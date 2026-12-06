@@ -44,10 +44,7 @@ The integration's kernel configuration changes select existing upstream
 `generic-y += ring_buffer.h` line uses the documented Kbuild mechanism to
 select the unmodified generic header supplied by the pinned stable patch.
 These exact configuration/build changes are in `patches/lkl.patch`; no new
-kernel shutdown hook or syscall implementation is introduced. Competent users
-can review those selections and reproduce the build above. The source-scope
-review is recorded in
-`DIRECTIVES/PLAN/NATIVE_FRESH_20261127/KERNEL_SCOPE_AUDIT.md`.
+kernel shutdown hook or syscall implementation is introduced.
 
 https://docs.kernel.org/6.12/kbuild/makefiles.html#generic-y
 
@@ -110,5 +107,4 @@ python scripts/build-linux-userspace.py --crypto-only \
 The default is also crypto-only. `--only-creator` retains the narrower native
 creator artifact. A `veracrypt-userspace` stage now requires the explicit
 `private-crypto-external-filesystem` manifest contract and rejects old combined
-SDKs containing `lurker-fs`. Keep historical SDK evidence under its original
-identity; do not remove its driver and relabel its old envelope.
+SDKs containing `lurker-fs`.
