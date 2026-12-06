@@ -44,4 +44,3 @@ A privileged UFS1 pass gives no login-user UFS1 credit.
 | D06 | gentoo | Install the Portage artifact from its verified distfile. Record USE flags and kernel configuration. Run the UFS1 device payload. |
 
 Record package identity, boot identity, driver digest, receipt and cleanup for each distribution.
-Use the distribution results in `DIRECTIVES/PLAN/HOST_FINISH_20261128/results/` for the historical controls.
