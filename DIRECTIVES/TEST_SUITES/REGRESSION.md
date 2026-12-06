@@ -25,7 +25,7 @@ For R07, cancel during a fresh create prompt. Test invalid unlock against an exi
 For R08, include zero and newline bytes in the keyfile. Use a private file with restrictive permissions.
 
 Use `scripts/test-backends.py` for the application and terminal workloads.
-Use `scripts/test-folder-crash.py` and `docs/folder-supervision.md` for process-loss expectations.
+Use `scripts/test-folder-crash.py` for process-loss expectations.
 Run real mount and process controls in the assigned host environment.
 Keep native, staged, installed, helper/callback and interactive results in their actual evidence classes.
 Use only generated profiles and credentials. Never open the operator's browser profile, keyring or application database.
@@ -34,6 +34,6 @@ Use only generated profiles and credentials. Never open the operator's browser p
 
 The ordinary round uses orderly shutdown on assigned guests.
 Keep abrupt power loss on disposable guest copies in the separate `scripts/test-vm-powerloss.py` campaign.
-Keep full storage and injected I/O errors in the bounded campaigns described in `docs/folder-supervision.md`.
+Keep full storage and injected I/O errors in the bounded campaigns in [separate campaigns](CAMPAIGNS.md).
 Do not schedule those campaigns from the eleven-host entry point.
 Show these scope limits in the report. A passing ordinary round has no crash-durability claim.
