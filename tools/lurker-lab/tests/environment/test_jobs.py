@@ -16,7 +16,7 @@ class JobTests(unittest.TestCase):
             atomic_json(request, {"token": "a" * 32})
             tools.write_bytes(b"fixed tools")
             job = root / "job"
-            job.mkdir()
+            job.mkdir(mode=0o700)
             claim = {"token": "a" * 32, "request_sha256": sha256_file(request),
                      "tools_sha256": sha256_file(tools), "module": "lurker_lab.environment.worker"}
             atomic_json(job / "claim.json", claim)
