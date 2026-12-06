@@ -18,7 +18,7 @@ Maturity is independent of feature completeness. Linux HAMMER2 physical-device r
 
 The Linux, macOS and BSD planning matrix combines achieved and achievable
 native capabilities; it does not assert completed Lurker integration or
-runtime qualification. See the [native-only planning update](filesystem-support-matrix.md#native-only-planning-update).
+runtime qualification. See the [native qualification benchmark](../DIRECTIVES/TEST_SUITES/SUPPORT.md).
 Read-only access and missing creation are shortcomings against Create +
 Read/Write, not separate desired features. Windows entries were not reassessed.
 
