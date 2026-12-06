@@ -7,6 +7,7 @@
   "rust": "rustup",
   "bootstrap": ["git", "python3", "ca-certificates", "curl", "xz"],
   "packages": [
+    "bc",
     "direnv",
     "gcc", "gcc-c++", "make", "git", "python313", "python3-devel", "curl", "go",
     "java-25-openjdk-devel", "maven", "cmake", "ninja", "pkgconf-pkg-config", "boost-devel",
