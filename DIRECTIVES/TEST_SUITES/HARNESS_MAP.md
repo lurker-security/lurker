@@ -18,7 +18,7 @@ The destination identifies the required evidence class. Review each assertion be
 | linux-filesystem-round, linux-filesystem-imports, gentoo-native-fresh | Linux V01, V02 and D01–D06. Use the selected distribution and current driver cohort. |
 | macos-filesystems, macos-gocryptfs-fuse-t, build-macos-lkl-filesystem-driver | M01–M06. Keep driver build, native controls and installed workflows distinct. |
 | bsd-veracrypt, freebsd-filesystem-imports, openbsd-filesystem-imports, openbsd-raid1c | BSD V01 and V03, O01–O05. Use ordinary mount for current reader cases. |
-| dragonfly-directory-prerequisites, dragonfly-cryfs-retained-fixes, dragonfly-filesystem-imports | Y01–Y08. Use admitted native routes and the active patches. Research imports give no writable credit. |
+| dragonfly-cryfs-retained-fixes, dragonfly-filesystem-imports | Y01–Y08. Use admitted native routes and the active patches. Research imports give no writable credit. |
 | build-netbsd-lkl | Component control only. No NetBSD Btrfs/XFS product admission follows from a driver build. |
 | folder-fault, vm-powerloss | Separate bounded fault and guest-copy power-loss campaigns. Never run them implicitly on an assigned build host. |
 

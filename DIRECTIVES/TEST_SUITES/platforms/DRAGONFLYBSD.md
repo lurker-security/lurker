@@ -35,4 +35,4 @@ Exclude full-storage workloads and kernel-panic reproduction.
 If ordinary I/O stalls, retain the fixture and report the interrupted phase.
 
 
-The remote harness accepts the [build controls](../recipes/dragonfly-build-recipe.json) and [prerequisite checks](../recipes/dragonfly-prerequisites-recipe.json) as job recipes.
+The remote harness accepts the [build controls](../recipes/dragonfly-build-recipe.json) as a component job recipe.
