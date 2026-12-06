@@ -27,3 +27,6 @@ Never use an operator keyring, network key lookup, private key dump or recorded 
 Pass the installed binary explicitly. Its global prerequisite check can stop all three backends.
 In the new suite, attach each capability check to its own cases. A missing CMS provider blocks E07 and E08.
 It cannot cancel E01. Record the actual executable and matching library versions for each external backend.
+
+
+The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
