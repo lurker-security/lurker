@@ -22,5 +22,5 @@ Keep VeraCrypt, gocryptfs and Cryptomator outside the positive matrix.
 | N06 | Reboot an assigned guest with a CGD/ZFS fixture under the documented graceful pool-export configuration. | Match the pool GUID, recovery parameters, new boot identity and five reopened hashes. Forced import fails this case. |
 
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
-Use `native/netbsd/README.md` for the exact host prerequisites.
+Use `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md` for the exact host prerequisites.
 Never classify a missing sidecar, forced import or successful retry as a clean first open or close.
