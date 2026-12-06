@@ -8,6 +8,7 @@
   "bootstrap": ["git", "python312", "ca_root_nss", "curl"],
   "tool_search": ["/usr/local/go126/bin", "/usr/local/openjdk25/bin"],
   "packages": [
+    "age",
     "direnv", "bash",
     "git", "python312", "rust", "gmake", "pkgconf", "cmake-core", "ninja", "binutils",
     "boost-libs", "range-v3", "spdlog", "libfmt", "libuuid", "go126", "openjdk25",
