@@ -77,6 +77,14 @@ def package_adapter(manager, sudo):
             [brew_packages.BREW, "--version"], [brew_packages.BREW, "install", "--formula"],
             lambda name, version: name,
         )
+    if manager == "pacman":
+        from . import pacman_packages
+        return PackageAdapter(
+            manager, pacman_packages.installed, pacman_packages.candidate, pacman_packages.repository_state,
+            [sudo, "-n", pacman_packages.PACMAN, "-Sy", "--noconfirm"],
+            [sudo, "-n", pacman_packages.PACMAN, "-S", "--needed", "--noconfirm"],
+            lambda name, version: name + "=" + version,
+        )
     raise ValueError(f"native package adapter is unavailable: {manager}")
 
 
