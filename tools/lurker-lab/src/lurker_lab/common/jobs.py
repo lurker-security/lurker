@@ -1,0 +1,93 @@
+"""Launch one detached native worker and observe it after SSH interruptions."""
+
+import json
+from pathlib import Path
+import subprocess
+
+from .records import atomic_json, read_json, sha256_file
+from .source import private_directory
+
+
+def process_identity(pid):
+    result = subprocess.run(["ps", "-p", str(pid), "-o", "lstart="], capture_output=True, text=True, timeout=10)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def live_identity(record):
+    return bool(record.get("signature")) and process_identity(record["pid"]) == record["signature"]
+
+
+def launch_job(root, request_path, request_digest, tools_path, tools_digest, module):
+    """The immutable claim precedes Popen. An uncertain launch is retained."""
+    root = Path(root)
+    if module not in ("lurker_lab.environment.worker", "lurker_lab.suites.worker"):
+        raise ValueError("unknown native worker module")
+    if sha256_file(request_path) != request_digest or sha256_file(tools_path) != tools_digest:
+        raise ValueError("worker input digest mismatch")
+    request = read_json(request_path)
+    expected = {"token": request["token"], "request_sha256": request_digest, "tools_sha256": tools_digest,
+                "module": module}
+    if root.exists():
+        private_directory(root)
+        if read_json(root / "claim.json") != expected:
+            raise ValueError("worker launch claim differs from the existing operation")
+        return observe_job(root)
+    private_directory(root.parent)
+    root.mkdir(mode=0o700)
+    atomic_json(root / "claim.json", expected)
+    code = "import sys; sys.path.insert(0,sys.argv.pop(1)); from " + module + " import main; raise SystemExit(main())"
+    with (root / "worker.log").open("xb") as log:
+        process = subprocess.Popen(
+            [request["python"], "-c", code, str(tools_path), str(request_path), str(root)],
+            stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True,
+        )
+    atomic_json(root / "launcher.json", {"pid": process.pid, "signature": process_identity(process.pid)})
+    return observe_job(root)
+
+
+def start_worker(root):
+    import os
+    root = Path(root)
+    record = {"pid": os.getpid(), "signature": process_identity(os.getpid())}
+    atomic_json(root / "worker.json", record)
+    return record
+
+
+def observe_job(root):
+    root = Path(root)
+    if not root.exists():
+        return {"status": "absent"}
+    private_directory(root)
+    terminal = root / "terminal.json"
+    if terminal.exists():
+        return {"status": "terminal", "result": read_json(terminal), "root": str(root)}
+    worker = root / "worker.json"
+    launcher = root / "launcher.json"
+    identity_path = worker if worker.exists() else launcher
+    if identity_path.exists():
+        record = read_json(identity_path)
+        if live_identity(record):
+            return {"status": "running", "worker": record, "root": str(root)}
+        return {"status": "stopped", "worker": record, "root": str(root),
+                "reason": "worker process is absent or replaced; ownership requires reconciliation"}
+    return {"status": "uncertain", "root": str(root), "reason": "launch claim has no observable worker identity"}
+
+
+REMOTE = r'''
+import hashlib,json,pathlib,sys
+tools=pathlib.Path(sys.argv[1])
+if hashlib.sha256(tools.read_bytes()).hexdigest()!=sys.argv[2]: raise ValueError('tool digest mismatch')
+sys.path.insert(0,str(tools))
+from lurker_lab.common.jobs import launch_job,observe_job
+action,root=sys.argv[3:5]
+if action=='launch':
+    result=launch_job(root,sys.argv[5],sys.argv[6],tools,sys.argv[2],sys.argv[7])
+elif action=='observe': result=observe_job(root)
+else: raise ValueError('invalid job operation')
+print(json.dumps(result))
+'''
+
+
+def remote_job(transport, python, tools_path, tools_digest, action, root, *args):
+    result = transport.python(python, REMOTE, [tools_path, tools_digest, action, root, *args])
+    return json.loads(result.stdout)
