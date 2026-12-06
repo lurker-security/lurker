@@ -108,29 +108,3 @@ never execute a user-writable private driver or formatter with sudo.
 The development launcher uses the separately installed Homebrew .NET 8 runtime;
 this stage is not a relocatable or offline-qualified release package. The
 qualified host is Apple-silicon Buran, macOS 27.2.1 with macFUSE 5.5.0.
-
-## Creation and lifecycle
-
-Lurker creates a normal fully initialized VeraCrypt container without an inner
-filesystem, opens its authenticated decrypted image, and normally detaches the
-unused hdiutil device. It reserves a private mode-0600 blank raw file in the
-creation staging directory and formats that file with:
-
-```sh
-ufs2tool newfs -O 2 -b 32768 -f 4096 -s EXACT_512_BYTE_SECTOR_COUNT NEW_PRIVATE_RAW
-fuse-ufs --initialize-owner UID:GID NEW_PRIVATE_RAW
-```
-
-UFS2Tool truncates its output, so never point it at a live decrypted view or a
-block device. Lurker checks the new raw file's identity, ownership, private mode,
-link count and exact geometry, then copies the initialized blank filesystem to
-the decrypted image without truncating it and synchronizes it. The blank staging
-file contains only new filesystem metadata/zero blocks, never existing user data
-or credentials. It is removed after normal crypto close. No soft updates or SUJ
-are requested. Imported filesystem ownership is never changed.
-
-Mount uses `fuse-ufs -f -o rw,nodev,nosuid`. Normal close drains the identified
-filesystem before closing encryption. Startup and close use the same private
-identity-checked filesystem registry as the other macOS adapters. Native controls
-and actual encrypted CLI receipts are recorded in
-`DIRECTIVES/PLAN/FILESYSTEM_ROUND/MACOS_RETEST.md`.
