@@ -117,6 +117,14 @@ def package_adapter(manager, sudo):
             lambda: bsd_packages.repository_state(manager, sudo), refresh, install,
             lambda name, version: name + "-" + version,
         )
+    if manager == "emerge":
+        from . import portage_packages
+        return PackageAdapter(
+            manager, portage_packages.installed, portage_packages.candidate, portage_packages.repository_state,
+            [sudo, "-n", portage_packages.EMERGE, "--sync"],
+            [sudo, "-n", portage_packages.EMERGE, "--ask=n", "--autounmask=n", "--usepkg", "--noreplace", "--oneshot"],
+            lambda name, version: "=" + version,
+        )
     raise ValueError(f"native package adapter is unavailable: {manager}")
 
 
