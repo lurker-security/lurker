@@ -1,9 +1,11 @@
 """Freeze native package choices before changing the installed package state."""
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
 import re
 import subprocess
+from typing import Callable
 
 from lurker_lab.common.records import atomic_json, sha256_file
 
@@ -38,30 +40,58 @@ def apt_repository_state():
             "sources": {str(path): sha256_file(path) for path in paths if path.is_file()}}
 
 
+@dataclass(frozen=True)
+class PackageAdapter:
+    manager: str
+    installed: Callable
+    candidate: Callable
+    repository_state: Callable
+    refresh: list[str]
+    install: list[str]
+    argument: Callable
+
+
+def package_adapter(manager, sudo):
+    if manager == "apt":
+        return PackageAdapter(
+            manager, apt_installed, apt_candidate, apt_repository_state,
+            [sudo, "-n", "/usr/bin/apt-get", "update"],
+            [sudo, "-n", "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/apt-get",
+             "install", "-y", "--no-install-recommends"],
+            lambda name, version: name + "=" + version,
+        )
+    if manager == "pkg":
+        from . import pkg_packages
+        return PackageAdapter(
+            manager, pkg_packages.installed, pkg_packages.candidate, pkg_packages.repository_state,
+            [sudo, "-n", pkg_packages.PKG, "update"],
+            [sudo, "-n", pkg_packages.PKG, "install", "-y", "-U"],
+            lambda name, version: name + "-" + version,
+        )
+    raise ValueError(f"native package adapter is unavailable: {manager}")
+
+
 def prepare_packages(profile, sudo, journal, *, apply):
     """Save the selected versions and original state before the first install."""
-    if profile["manager"] != "apt":
-        raise ValueError(f"native package adapter is unavailable: {profile['manager']}")
+    adapter = package_adapter(profile["manager"], sudo)
     journal = Path(journal)
-    before = {name: apt_installed(name) for name in profile["packages"]}
+    before = {name: adapter.installed(name) for name in profile["packages"]}
     missing = [name for name, version in before.items() if version is None]
     if missing and apply:
-        update = command([sudo, "-n", "/usr/bin/apt-get", "update"], timeout=600)
-        (journal / "apt-update.log").write_text(update.stdout + update.stderr)
-    selected = {name: version or apt_candidate(name) for name, version in before.items()}
-    lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": "apt",
-            "packages": selected, "repository": apt_repository_state()}
+        update = command(adapter.refresh, timeout=600)
+        (journal / (adapter.manager + "-update.log")).write_text(update.stdout + update.stderr)
+    selected = {name: version or adapter.candidate(name) for name, version in before.items()}
+    lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": adapter.manager,
+            "packages": selected, "repository": adapter.repository_state()}
     atomic_json(journal / "dependency-lock.json", lock)
     changes = []
     if missing and apply:
         proposed = {"id": "native-packages", "owner": "root", "before": before,
                     "requested": {name: selected[name] for name in missing}, "status": "started"}
         atomic_json(journal / "packages-step.json", proposed)
-        result = command([sudo, "-n", "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive",
-                          "/usr/bin/apt-get", "install", "-y", "--no-install-recommends",
-                          *[name + "=" + selected[name] for name in missing]], timeout=3600)
-        (journal / "apt-install.log").write_text(result.stdout + result.stderr)
-        observed = {name: apt_installed(name) for name in missing}
+        result = command([*adapter.install, *[adapter.argument(name, selected[name]) for name in missing]], timeout=3600)
+        (journal / (adapter.manager + "-install.log")).write_text(result.stdout + result.stderr)
+        observed = {name: adapter.installed(name) for name in missing}
         if observed != proposed["requested"]:
             raise RuntimeError("installed native package versions differ from the frozen lock")
         proposed.update(observed=observed, status="ready")
