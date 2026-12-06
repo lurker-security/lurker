@@ -6,7 +6,7 @@ import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import private_directory
-from .build_inputs import fingerprint
+from .build_inputs import compatible_retained_inputs, fingerprint
 from .probes import capability
 from .protected_install import install, observe_installation
 from .sdk_steps import command
@@ -33,12 +33,20 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         inputs = expected.get("inputs") if expected else None
     installed = observe_installation(ROLE, "lurker-fs")
     accepted = False
+    saved = None
     if installed:
         manifest = Path(installed["manifest"])
         saved = read_json(manifest.parent / "lab-inputs.json")
-        accepted = key is not None and saved["fingerprint"] == key
+        accepted = key is not None and (saved["fingerprint"] == key
+                                       or (apply and compatible_retained_inputs(saved["inputs"], inputs)))
+        if accepted:
+            observed_marker = marker(installed["path"], environment)
+            accepted = observed_marker == {"exit": 0, "marker": "lurker-userspace-5"}
     changes = []
     record = {"schema": 1, "role": ROLE, "fingerprint": key, "inputs": inputs, "installed": installed}
+    if accepted:
+        record.update(fingerprint=saved["fingerprint"], inputs=saved["inputs"], requested_fingerprint=key,
+                      origin=saved, reused="verified-installed-prerequisite")
     if not accepted and apply:
         available = shutil.disk_usage(roots["cache_root"]).free
         if available < RESERVE:
@@ -80,5 +88,5 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
     if installed and accepted:
         observed.update(marker(installed["path"], environment))
         accepted = observed["exit"] == 0 and observed["marker"] == "lurker-userspace-5"
-    return changes, capability("host.linux-filesystem", {"protocol": 5, "fingerprint": key}, observed, accepted,
+    return changes, capability("host.linux-filesystem", {"protocol": 5, "fingerprint": record["fingerprint"]}, observed, accepted,
                                "Apply setup to build and install the verified external Linux filesystem helper."), record
