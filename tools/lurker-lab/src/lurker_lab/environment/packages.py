@@ -12,7 +12,9 @@ from lurker_lab.common.records import atomic_json, sha256_file
 
 def command(argv, *, check=True, timeout=120):
     result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
-                            env=dict(os.environ, LC_ALL="C", DEBIAN_FRONTEND="noninteractive"))
+                            env=dict(os.environ, LC_ALL="C", DEBIAN_FRONTEND="noninteractive",
+                                     HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_INSTALL_CLEANUP="1",
+                                     HOMEBREW_NO_ENV_HINTS="1"))
     if check and result.returncode:
         raise RuntimeError(f"command failed ({result.returncode}): {argv!r}\n{result.stderr[-4000:]}")
     return result
@@ -67,6 +69,13 @@ def package_adapter(manager, sudo):
             [sudo, "-n", pkg_packages.PKG, "update"],
             [sudo, "-n", pkg_packages.PKG, "install", "-y", "-U"],
             lambda name, version: name + "-" + version,
+        )
+    if manager == "brew":
+        from . import brew_packages
+        return PackageAdapter(
+            manager, brew_packages.installed, brew_packages.candidate, brew_packages.repository_state,
+            [brew_packages.BREW, "--version"], [brew_packages.BREW, "install", "--formula"],
+            lambda name, version: name,
         )
     raise ValueError(f"native package adapter is unavailable: {manager}")
 
