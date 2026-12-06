@@ -78,7 +78,7 @@ def apply_settings():
     os.chmod(device, 0o660)
     os.lchown(link, 0, group.gr_gid)
     os.lchmod(link, 0o770)
-    subprocess.run(['/sbin/sysctl', 'vfs.generic.usermount=1'], check=True, capture_output=True)
+    subprocess.run(['/sbin/sysctl', '-w', 'vfs.generic.usermount=1'], check=True, capture_output=True)
     if observe()['at_boot'] != '1':
         descriptor = os.open(config, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o644)
         try:
