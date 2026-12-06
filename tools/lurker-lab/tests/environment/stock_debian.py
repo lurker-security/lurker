@@ -139,7 +139,10 @@ def status(args):
         values = dict(line.split("\t", 1) for line in result.stdout.splitlines())
         if values["uid"] != "1401" or values["sudo_uid"] != "0":
             raise ValueError("stock guest login preconditions differ")
-        record.update(phase="ready", baseline=values)
+        if "baseline" not in record:
+            record["baseline"] = values
+        record.update(phase="ready", current=values)
+        record.pop("last_observation", None)
     else:
         record["last_observation"] = {"exit": result.returncode, "diagnostic": result.stderr[-1000:]}
     atomic_json(root / "fixture.json", record)
