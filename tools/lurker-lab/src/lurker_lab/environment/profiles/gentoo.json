@@ -8,6 +8,7 @@
   "bootstrap": ["dev-vcs/git", "dev-lang/python:3.14", "app-misc/ca-certificates", "net-misc/curl"],
   "tool_search": ["/etc/java-config-2/current-system-vm/bin"],
   "packages": [
+    "dev-util/direnv",
     "dev-vcs/git", "dev-lang/python:3.14", "sys-devel/gcc", "dev-build/make", "dev-util/pkgconf",
     "dev-build/cmake", "dev-build/ninja", "dev-python/uv", "dev-lang/go", "dev-libs/boost", "dev-java/openjdk-bin:25",
     "dev-java/maven-bin", "sys-fs/fuse:0", "sys-fs/fuse:3", "dev-libs/openssl", "dev-libs/libgcrypt",
