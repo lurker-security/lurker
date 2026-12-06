@@ -21,15 +21,18 @@ def observe(path, arguments, environment):
     return record
 
 
-def command(name, argv, environment, journal, *, source=None):
+def command(name, argv, environment, journal, *, source=None, executable=None):
     path = Path(journal)
     record = {"id": name, "owner": os.getuid(), "argv": list(map(str, argv)), "status": "started"}
     if source is not None:
         record["source"] = source
+    if executable is not None:
+        record["executable"] = str(executable)
     atomic_json(path / (name + ".json"), record)
     try:
         with (path / (name + ".log")).open("wb") as output:
-            result = subprocess.run(argv, env=environment, stdout=output, stderr=subprocess.STDOUT, timeout=7200)
+            result = subprocess.run(argv, executable=executable, env=environment,
+                                    stdout=output, stderr=subprocess.STDOUT, timeout=7200)
         record.update(exit=result.returncode, log_sha256=sha256_file(path / (name + ".log")),
                       status="ready" if result.returncode == 0 else "failed")
         atomic_json(path / (name + ".json"), record)

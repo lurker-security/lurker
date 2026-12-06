@@ -36,9 +36,9 @@ def prepare(host, identity, profile, cache, journal, *, apply):
         else:
             native = str(fetch_pinned(source["installer"], Path(cache) / "downloads"))
             Path(native).chmod(0o700)
-        changes.append(command("sdk-rustup", [native, "-y", "--no-modify-path", "--profile", "minimal",
+        changes.append(command("sdk-rustup", ["rustup-init", "-y", "--no-modify-path", "--profile", "minimal",
                                                 "--default-toolchain", source["version"]],
-                               environment, journal, source=source))
+                               environment, journal, source=source, executable=native))
         cargo_home = Path(environment.get("CARGO_HOME", str(Path.home() / ".cargo")))
         rustup = str(cargo_home / "bin/rustup")
     selected = active_toolchain(rustup, environment) if rustup else None
