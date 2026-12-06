@@ -95,20 +95,7 @@ install a distro font package or configure Fontconfig to expose an existing
 font. This requirement is recorded in `desktop_runtime.system_fonts` in
 `manifest.json` and applies only to the desktop.
 
-FreeBSD gocryptfs runs as the login user. The prepared test guest required loaded
-`fusefs`, access to `/dev/fuse`, and `vfs.usermount=1` in addition to
-`mount_fusefs`. An administrator must provide the intended mount/device access
-policy; the package does not change it. Native qualification temporarily enabled
-the required access and restored the original settings afterwards.
-
-FreeBSD/amd64 Cryptomator uses the same login-user device/mount prerequisites,
-plus the separately installed native FUSE3 library. Its private JRE needs no
-system Java at runtime. The native builder runs header/FFM and lifecycle controls
-and retains the genuine FreeBSD provider derivation. Staging records the external
-FUSE3 provider even though Java loads it dynamically; the native package declares
-the package owning that library. See
-`native/folder/cryptomator/freebsd/README.md` for native build details and
-`DIRECTIVES/PLAN/HOST_FINISH_20261128/results/freebsd.md` for qualification scope.
+For FreeBSD mount authorization, FUSE and shutdown configuration see [host setup](../HOSTS.md).
 
 Build the Rust products in a clean checkout at one exact commit, then record their identities. Use the user's managed toolchains. `--source-commit` requires the full 40-character SHA. A deployed Git archive uses its verified `--source-manifest source-manifest.json` instead of Git metadata. Build outputs should be outside the immutable deployed source tree.
 
