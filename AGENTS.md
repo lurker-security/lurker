@@ -20,6 +20,8 @@ Non-negotiables:
 - Create profiles are hardcoded and opinionated. Do not move them into an external config file.
 - If create cipher behavior changes, update `crates/lurker-core/src/workflow.rs`, `DIRECTIVES/LLM/ENCRYPTION.md`, and any user-facing docs together.
 
+Keep current development and test host setup, configuration, prerequisites and packaging specs in `DIRECTIVES/ENVIRONMENT_SETUP/`. Keep current test cases, platform matrices, acceptance rules, test recipes and report templates in `DIRECTIVES/TEST_SUITES/`. Index modules from the respective README. Link to these specifications from other documentation. Keep historical run reports, failure logs and retired plans out of the tracked specifications. Use a plain filesystem for directory encryption cases and exercise disk encryption separately.
+
 For setup and packaging read [the environment specifications](DIRECTIVES/ENVIRONMENT_SETUP/README.md). For verification read [the test suite](DIRECTIVES/TEST_SUITES/README.md).
 
 ## README encryption table layout
