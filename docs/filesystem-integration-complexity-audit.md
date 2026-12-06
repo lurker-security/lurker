@@ -93,20 +93,20 @@ adaptation. It does not establish that every eligible alternative needs it.
 
 | Case or mechanism | Concrete reason and current behaviour | Judgment | Evidence |
 | --- | --- | --- | --- |
-| OpenBSD / NTFS and exFAT partition layout | Their formatters overwrite the label area with an offset-zero partition. Creation places partition `a` at sector 64, verifies its geometry/type, then formats the block node. | Necessary with the current tools; a small disk-layout adapter. The earlier report records the actual label failure and correction. | [S5], [R1] |
-| NetBSD / non-UFS inner partitions | Create a disklabel partition at sector 2048 with an appropriate type; choose raw or block nodes for each tool. Non-FFS CGD creation also selects the existing disklabel-verification route. | Necessary for the current CGD/layout/tool combination; share the layout code across filesystems. | [S6], [R2] |
+| OpenBSD / NTFS and exFAT partition layout | Their formatters overwrite the label area with an offset-zero partition. Creation places partition `a` at sector 64, verifies its geometry/type, then formats the block node. | Necessary with the current tools; a small disk-layout adapter. The earlier report records the actual label failure and correction. | [S5],  |
+| NetBSD / non-UFS inner partitions | Create a disklabel partition at sector 2048 with an appropriate type; choose raw or block nodes for each tool. Non-FFS CGD creation also selects the existing disklabel-verification route. | Necessary for the current CGD/layout/tool combination; share the layout code across filesystems. | [S6],  |
 | NetBSD / ext4 format profile | Disable `64bit`, `metadata_csum` and `orphan_file` for the selected fuse-ext2 driver. | Necessary compatibility configuration; only a few formatter arguments. | [S6] |
 | NetBSD / HAMMER2 size | The device ioctl reports whole-disk geometry even for a partition. Calculate and supply a size bounded to the inner partition. | Necessary bounds protection with this formatter interface; a small calculation and argument. | [S6] |
 | Linux / UFS1 and UFS2 | Select the FreeBSD-compatible formatter, detect the UFS version, select the driver, and reject an unexpected mount without write support. | Necessary compatibility adapter. Does not implement UFS in Lurker. A formatter binary alone does not establish a compatible writer. | [S1], [S2] |
 | New filesystem root ownership | A filesystem formatted as root must still be privately usable by the invoking user. Initialize only a newly created root; use mount options for synthetic owners. | Necessary behaviour. Prefer shared initialization with small formatter-specific arguments. | [S1], [S7] |
 | Mount identity and ordered close | FUSE may publish a generic source name. Prove which mount belongs to the decrypted device; stop if normal unmount fails; close filesystem state before encryption. | Necessary behaviour. Exact fields, duplicated parsers and recovery branches require their own justification. | [S5], [S6], [S7] |
 | DragonFly / HAMMER2 direct syscall | `mount_hammer2_local` says the normal helper starts a cluster service that can inherit the registry lock. It calls the native mount syscall with local-PFS arguments instead. | Justified current workaround; not established as the minimum solution. Check helper options and descriptor inheritance before assuming Rust must maintain this native argument structure. No simpler alternative was validated in this audit. | [S8] |
-| ZFS / Linux, FreeBSD, NetBSD, macOS | Create/import a pool, identify its device, mount the dataset, then export before closing encryption. Scope operations to the container's pool and preserve other mounts. | Substantial additional lifecycle integration is necessary. The current amount of parsing, duplication and recovery machinery is not thereby certified minimal. | [S1], [S3], [S6], [S9], [R2] |
+| ZFS / Linux, FreeBSD, NetBSD, macOS | Create/import a pool, identify its device, mount the dataset, then export before closing encryption. Scope operations to the container's pool and preserve other mounts. | Substantial additional lifecycle integration is necessary. The current amount of parsing, duplication and recovery machinery is not thereby certified minimal. | [S1], [S3], [S6], [S9],  |
 | macOS / NTFS corrective remount | Let VeraCrypt mount first. If it succeeds through Apple's driver without write support, unmount that filesystem and use TT NTFS FSKit on the same decrypted device. | Avoidable complexity in the current orchestration. Explicit driver selection after opening encryption could remove this corrective path; that replacement still needs validation. | [S10], [S11] |
 | macOS / UFS2 formatter staging | UFS2Tool truncates its output. Format a separate blank image, initialize its root, verify identity/size, copy it into the decrypted view without truncating that view, sync and close. | Necessary with the selected formatter. A compatible formatter accepting an existing device/image could remove this workaround; an adequate replacement was not established here. | [S11], [S12] |
-| macOS / UFS2 provider patches | Patches fix flush/fsync, indirect-block initialization, Darwin/macFUSE compatibility, rename request layout and a formatter backup superblock. Unsupported cross-parent directory moves are refused. | Actual provider compatibility/correctness work, not wrapper configuration. It is a maintenance cost of the selected tools; it does not establish complete UFS2 semantics. | [S12], [R3] |
+| macOS / UFS2 provider patches | Patches fix flush/fsync, indirect-block initialization, Darwin/macFUSE compatibility, rename request layout and a formatter backup superblock. Unsupported cross-parent directory moves are refused. | Actual provider compatibility/correctness work, not wrapper configuration. It is a maintenance cost of the selected tools; it does not establish complete UFS2 semantics. | [S12],  |
 | FreeBSD / APFS reader input | The selected reader route requires a regular decrypted image. The adapter finds and verifies VeraCrypt's backing image; GELI's raw provider is refused. | Necessary input adaptation for this reader. A reader accepting the block device would avoid it. Reading remains a shortcoming against Create + Read/Write. | [S3] |
-| NFS/SMB/VM filesystem routes | macOS Btrfs uses a supervised Linux guest; ext4 uses NFS; XFS uses SMB. They require transport-specific startup, identity and close handling. | Large architectural tradeoffs, not inherent native-filesystem requirements. Justify them by a demonstrated gap in adequate free local alternatives. Removing them alone does not provide a replacement. | [S11], [S13], [R3] |
+| NFS/SMB/VM filesystem routes | macOS Btrfs uses a supervised Linux guest; ext4 uses NFS; XFS uses SMB. They require transport-specific startup, identity and close handling. | Large architectural tradeoffs, not inherent native-filesystem requirements. Justify them by a demonstrated gap in adequate free local alternatives. Removing them alone does not provide a replacement. | [S11], [S13],  |
 
 Native APFS encryption is a separate case: its createContainer/addVolume,
 unlockVolume and lockVolume sequence manages APFS-provided encryption. It is
@@ -116,7 +116,7 @@ filesystem inside an already encrypted Apple or VeraCrypt image. See [S14].
 The table classifies filesystem adapters, not the entire encryption transport.
 In particular, a local macOS NTFS, ZFS or UFS2 driver does not make the current
 VeraCrypt path network-free: its decrypted-image underlay uses FUSE-T SMB.
-See [R3] and the transport contract in [the codebase directive](../DIRECTIVES/LLM/CODEBASE.md).
+See  and the transport contract in [the codebase directive](../DIRECTIVES/LLM/CODEBASE.md).
 
 ## Simplification candidates, not validated changes
 
@@ -211,7 +211,7 @@ historical records, and later receipts supersede earlier attempts where noted.
 - [S11]: `open_image`, `format_ufs2`, `start_native_ntfs`, `replace_native_ntfs`,
   `start`, `mount_missing`, `close_session` in
   [macOS filesystem adapters](../crates/lurker-core/src/macos/filesystems.rs).
-- [S12]: [macOS UFS2 patch recipe, pins and input restriction](../native/macos/fuse-ufs.md)
+- [S12]: [macOS UFS2 patch recipe, pins and input restriction](../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/fuse-ufs.md)
   and the patch files named there.
 - [S13]: [macOS filesystem VM integration](../crates/lurker-core/src/macos/vm_filesystem.rs).
 - [S14]: `initialize_partition`, `add_volume`, `mount`, `unmount` in
@@ -219,13 +219,6 @@ historical records, and later receipts supersede earlier attempts where noted.
 - [S15]: `create`, `start_filesystem`, `unmount` in
   [Linux login-user lifecycle](../crates/lurker-core/src/userspace.rs), with
   the architectural contract in [the codebase directive](../DIRECTIVES/LLM/CODEBASE.md).
-- [R1]: [OpenBSD results](../DIRECTIVES/PLAN/FILESYSTEM_ROUND/OPENBSD_RESULTS.md),
-  especially the implementation/label correction narrative.
-- [R2]: [NetBSD results](../DIRECTIVES/PLAN/FILESYSTEM_ROUND/NETBSD_RESULTS.md),
-  especially partition verification, mount identities and restricted ZFS discovery.
-- [R3]: [macOS retest results](../DIRECTIVES/PLAN/FILESYSTEM_ROUND/MACOS_RETEST.md),
-  including the later UFS2 patches and actual encrypted lifecycle qualification.
-
 [S1]: ../crates/lurker-core/src/linux_workflow.rs
 [S2]: ../crates/lurker-core/src/system.rs
 [S3]: ../crates/lurker-core/src/bsd/freebsd/filesystems.rs
@@ -237,10 +230,7 @@ historical records, and later receipts supersede earlier attempts where noted.
 [S9]: ../crates/lurker-core/src/macos/zfs.rs
 [S10]: ../crates/lurker-core/src/macos.rs
 [S11]: ../crates/lurker-core/src/macos/filesystems.rs
-[S12]: ../native/macos/fuse-ufs.md
+[S12]: ../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/fuse-ufs.md
 [S13]: ../crates/lurker-core/src/macos/vm_filesystem.rs
 [S14]: ../crates/lurker-core/src/macos/apfs.rs
 [S15]: ../crates/lurker-core/src/userspace.rs
-[R1]: ../DIRECTIVES/PLAN/FILESYSTEM_ROUND/OPENBSD_RESULTS.md
-[R2]: ../DIRECTIVES/PLAN/FILESYSTEM_ROUND/NETBSD_RESULTS.md
-[R3]: ../DIRECTIVES/PLAN/FILESYSTEM_ROUND/MACOS_RETEST.md
