@@ -1,10 +1,12 @@
 """Copy reviewed Linux host tools through root-owned, digest-checked staging."""
 
 import hashlib
+import os
 from pathlib import Path
+import stat
 import subprocess
 
-from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 
 
 ROOT_INSTALL = r'''
@@ -124,6 +126,7 @@ receipt_path=Path('/var/db/lurker-lab')/(data['role']+'-installation.json')
 with tempfile.NamedTemporaryFile(dir=receipt_path.parent,delete=False) as output:
  temporary=Path(output.name)
  output.write((json.dumps(receipt,sort_keys=True)+'\n').encode());output.flush();os.fsync(output.fileno())
+temporary.chmod(0o644)
 os.replace(temporary,receipt_path)
 print(json.dumps(receipt,sort_keys=True))
 '''
@@ -145,6 +148,48 @@ def artifact_inventory(directory):
     if not files or ".installation.json" in files:
         raise ValueError("invalid host artifact inventory")
     return files
+
+
+def trusted_path(path):
+    path = Path(path)
+    for value in [path, *path.parents]:
+        info = value.lstat()
+        if info.st_uid != 0 or (not stat.S_ISLNK(info.st_mode) and info.st_mode & 0o022):
+            raise ValueError(f"unsafe administrator-owned path: {value}")
+        if stat.S_ISLNK(info.st_mode):
+            trusted_path(value.resolve(strict=True))
+
+
+def observe_installation(role, binary):
+    paths = {"linux-filesystem": ("/usr/local/libexec/lurker-fs", "lurker-fs"),
+             "linux-ufs2": ("/usr/local/bin/fuse-ufs", "fuse-ufs")}
+    target, expected = paths[role]
+    if binary != expected:
+        raise ValueError("unexpected host artifact executable")
+    receipt_path = Path("/var/db/lurker-lab") / (role + "-installation.json")
+    if not receipt_path.exists():
+        return None
+    trusted_path(receipt_path)
+    receipt = read_json(receipt_path)
+    manifest_path = Path(receipt["manifest"])
+    trusted_path(manifest_path)
+    if hashlib.sha256(manifest_path.read_bytes()).hexdigest() != receipt["artifact"]:
+        raise ValueError("protected host artifact manifest digest mismatch")
+    manifest = read_json(manifest_path)
+    if manifest["role"] != role or manifest["binary"] != binary or receipt["path"] != target:
+        raise ValueError("protected host artifact identity mismatch")
+    for name, record in manifest["files"].items():
+        relative = Path(name)
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ValueError("unsafe protected artifact path")
+        path = manifest_path.parent / relative
+        trusted_path(path)
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != record["bytes"] or sha256_file(path) != record["sha256"]:
+            raise ValueError("protected host artifact file digest mismatch")
+    trusted_path(target)
+    if sha256_file(target) != manifest["files"][binary]["sha256"] or sha256_file(target) != receipt["sha256"]:
+        raise ValueError("installed host executable digest mismatch")
+    return receipt
 
 
 def install(role, binary, output, lock, identity, journal):
