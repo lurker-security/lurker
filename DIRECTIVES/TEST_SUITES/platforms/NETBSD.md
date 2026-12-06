@@ -23,5 +23,4 @@ Keep VeraCrypt, gocryptfs and Cryptomator outside the positive matrix.
 
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
 Use `native/netbsd/README.md` for the exact host prerequisites.
-The first-close regression and configured export evidence are in `DIRECTIVES/PLAN/HOST_FINISH_20261128/results/netbsd-close-investigation.md` and `results/netbsd.md`.
 Never classify a missing sidecar, forced import or successful retry as a clean first open or close.
