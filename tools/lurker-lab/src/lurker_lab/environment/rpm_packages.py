@@ -16,7 +16,8 @@ ZYPPER = "/usr/bin/zypper"
 def query(argv, check=True):
     result = subprocess.run(argv, capture_output=True, text=True, timeout=120, env=dict(os.environ, LC_ALL="C"))
     if check and result.returncode:
-        raise RuntimeError(f"native RPM query failed: {result.stderr[-4000:]}")
+        diagnostic = result.stderr.strip() or result.stdout.strip()
+        raise RuntimeError(f"native RPM query failed: {argv!r}\n{diagnostic[-4000:]}")
     return result
 
 
