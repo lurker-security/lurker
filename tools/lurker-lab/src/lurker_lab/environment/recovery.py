@@ -40,7 +40,7 @@ def observe_recovery(root, request_sha256, token):
             workers.append(identity["pid"])
     if not workers:
         return {"eligible": False, "reason": "setup has no recorded worker identity"}
-    observed = subprocess.run(["ps", "-ax", "-o", "pid=,pgid=,state=,comm="],
+    observed = subprocess.run(["ps", "-ax", "-o", "pid=", "-o", "pgid=", "-o", "state=", "-o", "comm="],
                               capture_output=True, text=True, timeout=30, check=True)
     active = []
     for line in observed.stdout.splitlines():
