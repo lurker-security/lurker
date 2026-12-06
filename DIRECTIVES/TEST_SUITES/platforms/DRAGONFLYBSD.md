@@ -33,3 +33,6 @@ Check the active CryFS fixes with `scripts/test-dragonfly-cryfs-retained-fixes.p
 Verify the private Java runtime and stock libfuse2 route for Cryptomator.
 Exclude full-storage workloads and kernel-panic reproduction.
 If ordinary I/O stalls, retain the fixture and report the interrupted phase.
+
+
+The remote harness accepts the [build controls](../recipes/dragonfly-build-recipe.json) and [prerequisite checks](../recipes/dragonfly-prerequisites-recipe.json) as job recipes.
