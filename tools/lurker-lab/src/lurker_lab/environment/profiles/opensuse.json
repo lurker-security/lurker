@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "opensuse",
+  "release_pattern": "16\\.1",
+  "manager": "zypper",
+  "candidate_format": "rpm",
+  "rust": "rustup",
+  "bootstrap": ["git", "python3", "ca-certificates", "curl", "xz"],
+  "packages": [
+    "gcc", "gcc-c++", "make", "git", "python313", "python3-devel", "curl", "go",
+    "java-25-openjdk-devel", "maven", "cmake", "ninja", "pkgconf-pkg-config", "boost-devel",
+    "libfuse2", "fuse-devel", "fuse3", "fuse3-devel", "libopenssl-devel", "wxWidgets-3_2-devel",
+    "libxkbcommon-devel", "fontconfig-devel", "libX11-devel", "libXcursor-devel",
+    "libXrandr-devel", "libXi-devel", "wayland-devel", "Mesa-libGL-devel", "systemd-devel",
+    "pam-devel", "libuuid-devel", "zlib-devel", "libbz2-devel", "xz-devel", "libzstd-devel",
+    "lzo-devel", "libjson-c-devel", "rpm-build", "cryptsetup", "btrfsprogs", "xfsprogs",
+    "e2fsprogs", "dosfstools", "exfatprogs", "ntfs-3g", "gpg2", "openssl", "pinentry",
+    "xorg-x11-server-Xvfb", "xauth", "xdotool", "dejavu-fonts", "autoconf", "automake",
+    "libtool", "bison", "flex", "patch", "binutils", "unzip", "zip"
+  ]
+}
