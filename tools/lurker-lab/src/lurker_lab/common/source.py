@@ -63,7 +63,18 @@ def package_tools(destination, identity=None):
 
 def private_directory(path):
     path = Path(path)
-    path.mkdir(parents=True, mode=0o700, exist_ok=True)
+    missing, parent = [], path
+    while not parent.exists() and not parent.is_symlink():
+        missing.append(parent)
+        parent = parent.parent
+    for directory in reversed(missing):
+        try:
+            directory.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError(f"require a login-owned private directory: {directory}")
     info = path.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise ValueError(f"require a login-owned private directory: {path}")

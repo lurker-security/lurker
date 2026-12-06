@@ -1,5 +1,6 @@
 from pathlib import Path
 import hashlib
+import os
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,17 @@ from lurker_lab.common.source import bundle_source, checkout_source, package_too
 
 
 class SourceTests(unittest.TestCase):
+    def test_every_new_parent_is_private_under_a_permissive_umask(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            previous = os.umask(0o002)
+            try:
+                private_directory(root / "cache/sdks/uv")
+            finally:
+                os.umask(previous)
+            for name in ("cache", "cache/sdks", "cache/sdks/uv"):
+                self.assertEqual((root / name).stat().st_mode & 0o777, 0o700)
+
     def test_full_bundle_and_edit_preservation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
