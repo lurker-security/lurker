@@ -18,7 +18,7 @@ for these items. Desktop interaction testing remains outside the agreed scope.
 | [gocryptfs on ext4](GOCRYPTFS_EXT4_METADATA.md) | The recorded fresh backing configuration with `noapplexattr` passes namespace and persistence checks | Evaluate an established driver with complete native attribute handling; preserve existing vaults | Deferred improvement |
 | [Physical Btrfs and XFS](BTRFS_XFS_PHYSICAL.md) | The macOS native guardian route is qualified for writable VeraCrypt file containers; the physical route accepts exFAT | Assess reuse of VeraCrypt's existing decrypted-file interface for an external GPT partition | Deferred integration and qualification |
 | [VeraCrypt flush forwarding](VERACRYPT_MACOS_FLUSH.md) | The reviewed pinned source registers its FUSE `fsync` callback only for Linux | Establish actual macOS forwarding, native synchronization and error propagation | Open source-review question; no runtime failure established |
-| [Round-trip qualification](CROSS_PLATFORM_QUALIFICATION.md) | The completed Mac tests demonstrate the recorded local workflows | Exercise the same encrypted storage on both OSes, including ownership, attributes and filesystem features | Proposed qualification, not executed in this future-work batch |
+| Round-trip interoperability | The completed Mac tests demonstrate the recorded local workflows | Exercise the same encrypted storage on both OSes, including ownership, attributes and filesystem features | Proposed qualification, not executed in this future-work batch |
 
 The flush question also concerns existing VeraCrypt file containers. It should
 not be treated solely as an optional physical-device feature. Investigate it
