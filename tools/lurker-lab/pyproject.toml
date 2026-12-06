@@ -9,6 +9,9 @@ description = "Native SSH development setup and qualification for Lurker"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+lurker-env = "lurker_lab.environment.cli:main"
+
 [tool.hatch.build.hooks.custom]
 
 [tool.hatch.build.targets.wheel]

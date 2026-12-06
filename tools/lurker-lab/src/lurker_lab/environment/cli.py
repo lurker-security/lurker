@@ -1,0 +1,186 @@
+"""Coordinate native setup operations from an independent installation."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import sys
+import subprocess
+import time
+import uuid
+
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.jobs import remote_job
+from lurker_lab.common.lock import HostLock
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.common.source import bundle_source, package_tools, transfer_file
+from lurker_lab.common.ssh import RemoteCommandError, SSH, inspect_hosts
+from lurker_lab.common.version import tools_identity
+from .bootstrap import bootstrap, resolve
+from .profiles import check_release, load_profile
+
+
+def operation_id():
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+
+
+def inspect(site, selected, identities, errors):
+    records = {}
+    for host in selected:
+        if host.id in errors:
+            records[host.id] = {"status": "blocked", "reason": errors[host.id]}
+            continue
+        try:
+            profile = load_profile(host.id)
+            check_release(profile, identities[host.id])
+            tools = resolve(SSH(host))
+            missing = [name for name in ("python", "git") if not tools[name]]
+            records[host.id] = {"status": "ready" if not missing else "blocked", "identity": identities[host.id].record(),
+                                "profile_sha256": profile["sha256"], "bootstrap": tools,
+                                "proposed_bootstrap": profile["bootstrap"] if missing else [],
+                                "dependency_packages": profile["packages"]}
+        except (OSError, ValueError, RuntimeError) as error:
+            records[host.id] = {"status": "blocked", "reason": str(error)}
+    print(json.dumps({"schema": 1, "command": "inspect", "hosts": records}, indent=2), flush=True)
+    return 2 if any(record["status"] != "ready" for record in records.values()) else 0
+
+
+def run_host(site, host, identity, profile, directory, manifest):
+    transport = SSH(host)
+    local = directory / "hosts" / host.id
+    local.mkdir(parents=True, exist_ok=True)
+    request_file = local / "request.json"
+    roots = host.resolved_roots(identity.home)
+    job_root = str(Path(roots["work_root"]) / "operations" / manifest["operation"])
+    try:
+        if request_file.exists():
+            request = read_json(request_file)
+            if request["identity"] != identity.record():
+                raise ValueError("host identity changed since the setup operation started")
+        else:
+            token = manifest["tokens"][host.id]
+            lock = HostLock(transport, identity, token, manifest["operation"])
+            lock.acquire()
+            tools, changes = bootstrap(transport, identity, profile)
+            tools_path = transfer_file(transport, tools["python"], directory / "tools.zip", roots["work_root"])
+            bundle_path = None
+            if manifest["action"] == "apply":
+                bundle_path = transfer_file(transport, tools["python"], directory / "source.bundle", roots["work_root"])
+            request = {
+                "schema": 1, "action": manifest["action"], "operation": manifest["operation"], "token": token,
+                "host": asdict(host), "identity": identity.record(), "profile_sha256": profile["sha256"],
+                "python": tools["python"], "git": tools["git"], "tools_path": tools_path,
+                "tools_sha256": manifest["tools"]["sha256"], "tools_commit": manifest["tools_commit"],
+                "inventory_sha256": site.sha256, "source": manifest.get("source"), "bundle_path": bundle_path,
+                "bootstrap_changes": changes, "reserve_bytes": 2 * 1024**3,
+            }
+            atomic_json(request_file, request)
+        state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "observe", job_root)
+        if state["status"] == "absent":
+            remote_request = transfer_file(transport, request["python"], request_file, roots["work_root"])
+            state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "launch", job_root,
+                               remote_request, sha256_file(request_file), "lurker_lab.environment.worker")
+        while state["status"] in ("running", "uncertain"):
+            print(f"{host.id} setup {state['status']}", flush=True)
+            time.sleep(10)
+            state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "observe", job_root)
+            if state["status"] == "uncertain":
+                break
+        if state["status"] == "terminal":
+            result = state["result"]
+            receipt = result.get("receipt")
+            if receipt:
+                actual = hashlib.sha256(json_bytes(receipt)).hexdigest()
+                if actual != result["receipt_sha256"]:
+                    raise ValueError("setup receipt digest mismatch")
+                atomic_json(local / "receipt.json", receipt)
+            record = dict(result, remote_root=job_root)
+        else:
+            record = {"status": "blocked", "reason": state.get("reason", "worker has no terminal receipt"),
+                      "remote_root": job_root, "lock_retained": True}
+    except RemoteCommandError as error:
+        record = {"status": "blocked" if error.returncode in (69, 73) else "failed", "reason": str(error),
+                  "remote_root": job_root, "lock_retained": True}
+    except (OSError, ValueError, RuntimeError) as error:
+        record = {"status": "blocked", "reason": str(error), "remote_root": job_root, "lock_retained": True}
+    atomic_json(local / "result.json", record)
+    print(f"{host.id} setup {record['status']}", flush=True)
+    return record
+
+
+def run(args, site, selected, identities, errors):
+    profiles = {}
+    for host in selected:
+        if host.id in errors:
+            continue
+        profiles[host.id] = load_profile(host.id)
+        check_release(profiles[host.id], identities[host.id])
+    if args.resume:
+        if not all(character.isalnum() or character == "-" for character in args.resume):
+            raise ValueError("invalid setup operation ID")
+        directory = site.output_root / "setup" / args.resume
+        manifest = read_json(directory / "manifest.json")
+        if manifest["inventory_sha256"] != site.sha256 or manifest["action"] != args.action or manifest["hosts"] != [host.id for host in selected]:
+            raise ValueError("resume inputs differ from the original setup operation")
+    else:
+        version = tools_identity()
+        identifier = operation_id()
+        directory = site.output_root / "setup" / identifier
+        directory.mkdir(parents=True)
+        manifest = {"schema": 1, "operation": identifier, "action": args.action, "inventory_sha256": site.sha256,
+                    "hosts": [host.id for host in selected], "tokens": {host.id: uuid.uuid4().hex for host in selected},
+                    "tools_commit": version["commit"]}
+        manifest["tools"] = package_tools(directory / "tools.zip")
+        if args.action == "apply":
+            manifest["source"] = bundle_source(args.repo, args.commit, directory / "source.bundle")
+        atomic_json(directory / "manifest.json", manifest)
+    print("setup_operation=" + manifest["operation"], flush=True)
+    results = {host.id: {"status": "blocked", "reason": errors[host.id]} for host in selected if host.id in errors}
+    with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
+        futures = {pool.submit(run_host, site, host, identities[host.id], profiles[host.id], directory, manifest): host.id
+                   for host in selected if host.id not in errors}
+        for future in as_completed(futures):
+            results[futures[future]] = future.result()
+    atomic_json(directory / "results.json", {"schema": 1, "operation": manifest["operation"], "hosts": results})
+    print("setup_results=" + str(directory / "results.json"), flush=True)
+    statuses = [record["status"] for record in results.values()]
+    if "failed" in statuses:
+        return 1
+    return 0 if all(status == "ready" for status in statuses) else 2
+
+
+class UsageParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(64, self.prog + ": " + message + "\n")
+
+
+def main(argv=None):
+    parser = UsageParser(prog="lurker-env")
+    commands = parser.add_subparsers(dest="action", required=True)
+    for name in ("inspect", "apply", "verify"):
+        command = commands.add_parser(name)
+        command.add_argument("--config", type=Path, required=True)
+        command.add_argument("--host")
+        if name != "inspect":
+            command.add_argument("--resume")
+        if name == "apply":
+            command.add_argument("--repo", type=Path, required=True)
+            command.add_argument("--commit", default="HEAD")
+    args = parser.parse_args(argv)
+    try:
+        site = load_site(args.config)
+        selected = site.selected(args.host)
+        identities, errors = inspect_hosts(site.selected())
+        if args.action == "inspect":
+            return inspect(site, selected, identities, errors)
+        return run(args, site, selected, identities, errors)
+    except (OSError, ValueError, RuntimeError, KeyError, subprocess.CalledProcessError) as error:
+        print(str(error), file=sys.stderr)
+        return 64
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
