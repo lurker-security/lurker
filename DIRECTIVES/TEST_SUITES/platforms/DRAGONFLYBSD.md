@@ -29,7 +29,7 @@ Btrfs, XFS, APFS, UFS2 and ZFS have no qualified disk workflow here.
 
 Use the active files in `native/folder/gocryptfs/dragonfly/`, including `adapter_test.go`, `build.py`, `backing.py` and `recovery.py`.
 Use the nine named pure tests in `adapter_test.go`. Keep broad upstream mount tests outside the ABI check.
-Check the active CryFS fixes with `scripts/test-dragonfly-cryfs-retained-fixes.py`.
+Use the [CryFS component recipe](../recipes/dragonfly-retained-fixes.json) for the block publication and workspace controls.
 Verify the private Java runtime and stock libfuse2 route for Cryptomator.
 Exclude full-storage workloads and kernel-panic reproduction.
 If ordinary I/O stalls, retain the fixture and report the interrupted phase.
