@@ -3,7 +3,7 @@
 Read these before editing:
 
 1. `DIRECTIVES/LLM/CODEBASE.md`
-2. `DIRECTIVES/LLM/DEVELOPMENT.md` for the development, build, test, and validation process
+2. `DIRECTIVES/LLM/DEVELOPMENT.md` for development policy
 3. `DIRECTIVES/LLM/ENCRYPTION.md` if the task touches create defaults, ciphers, crypto flags, or related docs
 4. `README.md` only for current user-facing build/install wording
 
@@ -20,11 +20,7 @@ Non-negotiables:
 - Create profiles are hardcoded and opinionated. Do not move them into an external config file.
 - If create cipher behavior changes, update `crates/lurker-core/src/workflow.rs`, `DIRECTIVES/LLM/ENCRYPTION.md`, and any user-facing docs together.
 
-Default verification:
-
-- `cargo check --workspace`
-- `cargo test --workspace`
-- For desktop-only work, at minimum `cargo test -p lurker-desktop`
+For setup and packaging read [the environment specifications](DIRECTIVES/ENVIRONMENT_SETUP/README.md). For verification read [the test suite](DIRECTIVES/TEST_SUITES/README.md).
 
 ## README encryption table layout
 
