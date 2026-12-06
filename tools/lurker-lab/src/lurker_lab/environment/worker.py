@@ -75,6 +75,10 @@ def execute(request, job):
         from . import dragonfly
         native_changes, settings = dragonfly.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
+    if host.id == "netbsd":
+        from . import netbsd
+        native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")
+        changes.extend(native_changes)
     checkout = None
     if request["action"] == "apply":
         destination = Path(roots["source_root"]) / "development"
@@ -105,6 +109,9 @@ def execute(request, job):
     if host.id == "dragonflybsd":
         capabilities.append(capability("setting.dragonfly.stock-fuse", dragonfly.EXPECTED, settings,
                                        settings == dragonfly.EXPECTED, "Apply the stock DragonFly FUSE setup setting."))
+    if host.id == "netbsd":
+        capabilities.append(capability("setting.netbsd.puffs", netbsd.EXPECTED, settings,
+                                       settings == netbsd.EXPECTED, "Apply the native NetBSD puffs setup settings."))
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
     if request["action"] == "verify":
