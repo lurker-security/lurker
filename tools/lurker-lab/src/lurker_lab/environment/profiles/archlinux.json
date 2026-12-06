@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "archlinux",
+  "release_pattern": "",
+  "manager": "pacman",
+  "candidate_format": "pkg.tar.zst",
+  "rust": "rustup",
+  "bootstrap": ["git", "python", "ca-certificates", "curl", "xz"],
+  "packages": [
+    "base-devel", "linux-headers", "git", "python", "uv", "rustup", "go", "jdk-openjdk",
+    "maven", "cmake", "ninja", "boost", "boost-libs", "wxwidgets-gtk3", "fuse2", "fuse3",
+    "cryptsetup", "btrfs-progs", "xfsprogs", "e2fsprogs", "ntfs-3g", "exfatprogs",
+    "dosfstools", "zstd", "lzo", "util-linux", "pkgconf", "libxkbcommon", "fontconfig",
+    "libx11", "libxcursor", "libxrandr", "libxi", "wayland", "ttf-dejavu", "openssl",
+    "gnupg", "pinentry", "xorg-server-xvfb", "xorg-xauth", "xdotool", "autoconf",
+    "automake", "libtool", "bison", "flex", "unzip", "zip", "binutils"
+  ]
+}
