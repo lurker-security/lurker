@@ -78,6 +78,9 @@ def execute(request, job):
         for name, expected in freebsd.EXPECTED.items():
             capabilities.append(capability("setting.freebsd." + name, expected, settings[name],
                                            settings[name] == expected, "Apply the managed FreeBSD setup settings."))
+    if host.id == "macos":
+        from . import macos
+        capabilities.extend(macos.capabilities(identity))
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
     if request["action"] == "verify":
