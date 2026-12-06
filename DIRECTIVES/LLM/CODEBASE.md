@@ -47,7 +47,7 @@ Follow `DIRECTIVES/LLM/DEVELOPMENT.md` for implementation, batched builds and te
   - `src/folder.rs`: shared gocryptfs/CryFS/Cryptomator lifecycle, fixed profiles, private backend discovery and identity-checked sessions. Directory engines normally run as the login user. DragonFly Go/Cryptomator retain that identity while the existing authorized helper owns native mount/unmount. DragonFly CryFS runs its trusted engine as root with upstream memory locking and stock inherited-FUSE descriptors; `folder/openbsd.rs` supplies OpenBSD's native CryFS confinement. Both authorized CryFS routes reuse `folder/publication.rs` for caller-owned publication from private initialization.
   - `src/bsd.rs`, `src/bsd/`: shared BSD file-container lifecycle with FreeBSD GELI and PEFS, NetBSD CGD, OpenBSD CRYPTO and RAID1C, and DragonFly LUKS1. FreeBSD and OpenBSD use the private VeraCrypt engine. DragonFly VeraCrypt uses the private `tcplay` wrapper and native device mapper.
   - `src/bsd/physical.rs`, `src/bsd/physical/`: physical-device identity and lifecycle using the same native session journal. FreeBSD GELI/VeraCrypt validate GEOM topology, GPT identity and disk serial; NetBSD CGD validates GPT wedge geometry/UUID and keeps mandatory recovery parameters under `/var/db/lurker-cgd/`. OpenBSD CRYPTO/RAID1C use checked whole disks, while VeraCrypt uses checked data partitions. DragonFly LUKS1/VeraCrypt use native GPT partition geometry and storage UUIDs. Physical providers are never treated as owned vnode leases. Final native package/matrix qualification remains separate from adapter implementation.
-  - `src/bsd/freebsd/guardian.rs`: independently journaled external native LKL guardian ownership and saved-context RPC. Close/recovery first verifies the exact original source, private lease, live peer and owned mount; live released-clean proof precedes crypto/file-provider detach and terminal retirement follows it. Writable GELI and private VeraCrypt XFS/Btrfs file containers and inspected data partitions use this persisted route, retaining source/provider/physical-proof and live-completion checks. Native/core, installed package/frontend and configured ordinary-reboot results are recorded with their exact artifacts in `DIRECTIVES/PLAN/HOST_FINISH_20261128/results/freebsd.md`. Status discovery alone never authorizes detach.
+  - `src/bsd/freebsd/guardian.rs`: independently journaled external native LKL guardian ownership and saved-context RPC. Close/recovery first verifies the exact original source, private lease, live peer and owned mount; live released-clean proof precedes crypto/file-provider detach and terminal retirement follows it. Writable GELI and private VeraCrypt XFS/Btrfs file containers and inspected data partitions use this persisted route, retaining source/provider/physical-proof and live-completion checks. Status discovery alone never authorizes detach.
   - `src/api.rs`: shared serde command/response types
   - `src/model.rs`: enums such as `VolumeType`, `CreateCipher`, `SourceKind`
   - `src/credentials.rs`: password/keyfile exclusivity and keyfile validation
@@ -80,7 +80,7 @@ Follow `DIRECTIVES/LLM/DEVELOPMENT.md` for implementation, batched builds and te
 - `scripts/build-dragonfly-tcplay.py`: verifies and builds the pinned DragonFly userspace `tcplay` sources, then stages the private wrapper and notices for `scripts/stage-unix.py`.
 - `scripts/build-macos-backends.py`: pinned native VeraCrypt/wx build and audited private dependency staging; compatible FUSE remains external
 - `scripts/build-folder-backends.py`, `scripts/build-cryptomator.py`: pinned private directory engines and a private Cryptomator Java runtime
-- `scripts/remote-test.py`: isolated exact-commit remote jobs with bounded summaries; see `docs/remote-testing.md`
+- `scripts/remote-test.py`: isolated exact-commit remote jobs with bounded summaries; see `DIRECTIVES/TEST_SUITES/REMOTE.md`
 - `scripts/test-backends.py`: CLI conformance using private `/tmp` fixtures, PTY passwords and retained JSON evidence
 - `scripts/build-macos-dmg.py`: native release app bundle and drag-to-Applications DMG packaging; helper stays beside the desktop executable inside `Contents/MacOS`
 - `scripts/build-linux-userspace.py`: builds only the private VeraCrypt userspace transport and creator from verified sources, without installation or elevation. `native/linux-userspace/build-host-filesystem.py` separately builds the administrator-installed LKL filesystem prerequisite, applying the pinned Linux stable and integration patches. Filesystem drivers and FUSE stay outside the application bundle.
@@ -92,7 +92,7 @@ Follow `DIRECTIVES/LLM/DEVELOPMENT.md` for implementation, batched builds and te
   components. Discover actual OS capabilities and wrap ordinary native format,
   mount and dismount operations. Bundle independent eligible encryption engines
   privately; install OS-coupled crypto facilities and FUSE on the host. The fresh
-  qualification contract is `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/BRIEF.md`;
+  qualification contract is `DIRECTIVES/TEST_SUITES/SUPPORT.md`;
   paid-only/trial routes and VM/network-filesystem compatibility workarounds do
   not satisfy its native filesystem acceptance.
 
@@ -100,8 +100,8 @@ Follow `DIRECTIVES/LLM/DEVELOPMENT.md` for implementation, batched builds and te
 - **There is one mount action and one unmount action.** Do not add a user-selectable read-only/read-write mode, CLI flag, API option or desktop toggle. Ordinary mount uses read/write when an eligible filesystem/driver route supports it; otherwise it automatically uses the available read-only route, without an additional warning, prompt or special notice. Preserve the access restriction at every applicable layer. Creation still requires a writable route. Document reader-only capability in support tables; do not disable an existing reader merely because it cannot satisfy Create + Read/Write.
 - **The README filesystem table benchmarks VeraCrypt or native OS disk/container encryption.** Qualify directory-encryption backing filesystems separately; their engine-specific limitations do not lower a disk/container filesystem cell. Routine packages, drivers, configuration and matching kernel modules are prerequisites, not filesystem limitations by themselves.
 - Qualify filesystem support with the ordinary create, mount, write, normal close, reopen, verify, append and reopen flow. Research establishes the expected filesystem/driver capabilities; a successful representative Lurker flow with no discovered blocker can fulfill that expectation without an exhaustive filesystem-feature audit. Record every shortcoming against Create + Read/Write, including any historical promise limited to imports or reading.
-- Use [FILESYSTEM_QUALIFICATION.md](FILESYSTEM_QUALIFICATION.md) for the reusable acceptance benchmark and two-axis reports. A completed unsupported assessment can have Completion FINISHED and filesystem support 0/5 or 1/5; unavailable native capability is not an unfinished implementation job.
-- The matrix in `ENCRYPTION.md` defines approved backend scope and current support. Physical-device setup is in scope on Linux, macOS, and the four BSDs where feasible. Implemented device routes include Linux, macOS external APFS data partitions, FreeBSD GELI, NetBSD CGD and OpenBSD CRYPTO; shared FreeBSD/OpenBSD VeraCrypt device integration has landed and native qualification continues. BSD physical providers use the existing identity-checked session journal without vnode detach ownership. Exact container, qcow2 and Toshiba USB results, remaining backends and frontend qualification are recorded in `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/`.
+- Use the [filesystem qualification benchmark](../TEST_SUITES/SUPPORT.md) when assessing support.
+- The matrix in `ENCRYPTION.md` defines approved backend scope and current support. Physical-device setup is in scope on Linux, macOS, and the four BSDs where feasible. Implemented device routes include Linux, macOS external APFS data partitions, FreeBSD GELI, NetBSD CGD and OpenBSD CRYPTO; shared FreeBSD/OpenBSD VeraCrypt device integration has landed and native qualification continues. BSD physical providers use the existing identity-checked session journal without vnode detach ownership.
 - Container defaults: Linux `luks` (LUKS2), macOS `apple`, FreeBSD `geli`, NetBSD `cgd`, OpenBSD `softraid`, DragonFly `luks1`. Explicit Linux `luks1` preserves its compatible PBKDF2 profile. Directory backends are explicit selections with no size or generic cipher option.
 - Apple image encryption is fixed AES-256 at the disk-image layer, with APFS by default and native host-tool routes for explicit exFAT/ext4/NTFS/ZFS. Its profiles remain in `workflow.rs`; it is distinct from FileVault and native APFS-volume encryption.
 - Supported create ciphers: `aes`, `serpent`, `twofish`.
@@ -166,12 +166,7 @@ If you add or remove a supported create cipher, also update:
 - `apps/lurker-desktop/src/logic.rs`
 - `apps/lurker-desktop/ui/app-window.slint`
 
-## Verification
-
-- `cargo check --workspace`
-- `cargo test --workspace`
-- On Linux, build the optional native helpers, then run `scripts/test-linux-userspace.sh` as a normal user for the real userspace cipher/filesystem and recovery suites. Do not run this suite with sudo.
-- For desktop-only changes, also run `cargo test -p lurker-desktop`
+See the [workspace and native verification specs](../TEST_SUITES/README.md).
 
 ## macOS Rules
 
