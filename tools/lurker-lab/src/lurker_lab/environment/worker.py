@@ -18,6 +18,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
+from . import tool_aliases
 
 
 class LocalTransport:
@@ -42,7 +43,8 @@ def execute(request, job):
     check_release(profile, identity)
     if profile["sha256"] != request["profile_sha256"]:
         raise ValueError("setup profile differs from the frozen request")
-    host = replace(host, tools=dict(profile.get("tools", {}), **host.tools))
+    host = replace(host, tools=dict(profile.get("tools", {})) | host.tools |
+                   {"python": request["python"], "git": request["git"]})
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
     lock.acquire()
     roots = host.resolved_roots(identity.home)
@@ -59,6 +61,11 @@ def execute(request, job):
     environment = tool_environment(host, profile)
     os.environ["PATH"] = environment["PATH"]
     lockfile, changes, missing = prepare_packages(profile, identity.sudo, job, apply=request["action"] == "apply")
+    alias_changes, alias_capability, alias_directory = tool_aliases.prepare(
+        host, roots["cache_root"], job, apply=request["action"] == "apply")
+    changes.extend(alias_changes)
+    environment = tool_environment(host, profile, alias_directory)
+    os.environ["PATH"] = environment["PATH"]
     settings = {}
     if host.id == "freebsd":
         from . import freebsd
@@ -73,8 +80,17 @@ def execute(request, job):
         if not existed:
             changes.append({"id": "development-checkout", "owner": identity.uid, "before": None,
                             "observed": checkout, "status": "ready"})
-    selected = replace(host, tools=dict(host.tools, python=request["python"], git=request["git"]))
-    capabilities = probe_capabilities(selected, identity, profile)
+    capabilities = probe_capabilities(host, identity, profile, alias_directory)
+    capabilities.append(alias_capability)
+    exported = {"PATH": environment["PATH"]}
+    java = next((record for record in capabilities if record["id"] == "tool.java"), None)
+    if java:
+        home = java["observed"].get("java_home")
+        ready = bool(home) and Path(home).is_absolute() and (Path(home) / "bin/javac").is_file()
+        capabilities.append(capability("build.java-home", {"complete_jdk": True}, {"path": home}, ready,
+                                       "Select a complete native JDK for the Java backend build."))
+        if ready:
+            exported["JAVA_HOME"] = home
     if host.id == "freebsd":
         for name, expected in freebsd.EXPECTED.items():
             capabilities.append(capability("setting.freebsd." + name, expected, settings[name],
@@ -100,7 +116,7 @@ def execute(request, job):
         "source": request.get("source"), "inventory_sha256": request["inventory_sha256"],
         "profile_sha256": profile["sha256"], "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
         "dependency_lock": lockfile, "checkout": checkout, "changes": request["bootstrap_changes"] + changes,
-        "capacity": capacity, "settings": settings, "capabilities": capabilities,
+        "capacity": capacity, "settings": settings, "environment": exported, "capabilities": capabilities,
         "missing_packages": missing if request["action"] != "apply" else [],
         "status": "blocked" if blocked or (missing and request["action"] != "apply") else "ready",
     }

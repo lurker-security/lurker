@@ -48,7 +48,7 @@ class WorkerTests(unittest.TestCase):
                  patch("lurker_lab.environment.worker.probe_capabilities", return_value=[]):
                 result = execute(request, root)
                 self.assertEqual(result["status"], "blocked")
-                self.assertEqual(result["receipt"]["capabilities"][0]["id"], "receipt.identity")
+                self.assertIn("receipt.identity", [record["id"] for record in result["receipt"]["capabilities"]])
                 self.assertFalse((Path(host.roots["result_root"]) / "latest-setup.json").exists())
 
 
