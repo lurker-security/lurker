@@ -1,6 +1,5 @@
 """Build the existing reviewed Linux UFS2 prerequisite from its public pin."""
 
-import os
 from pathlib import Path
 import shutil
 
@@ -9,7 +8,7 @@ from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .build_inputs import fingerprint
 from .probes import capability
-from .protected_install import install, observe_installation
+from .protected_install import artifact_inventory, install, observe_installation
 from .sdk_steps import command
 
 
@@ -51,7 +50,18 @@ def build(host, roots, source, directory, proof, environment, journal, lock):
         shutil.copyfile(Path(source) / name, output / Path(name).name)
     atomic_json(output / "lab-inputs.json", proof | {"upstream": SOURCE, "build": step,
                                                     "binary_sha256": sha256_file(output / "fuse-ufs")})
+    atomic_json(directory / "output-inventory.json", {"schema": 1, "fingerprint": proof["fingerprint"],
+                                                     "files": artifact_inventory(output)})
     return output
+
+
+def verify_output(output, key):
+    saved = read_json(output / "lab-inputs.json")
+    inventory = read_json(output.parent / "output-inventory.json")
+    if (saved["fingerprint"] != key or inventory["fingerprint"] != key
+            or sha256_file(output / "fuse-ufs") != saved["binary_sha256"]
+            or artifact_inventory(output) != inventory["files"]):
+        raise ValueError("retained UFS2 prerequisite output identity mismatch")
 
 
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
@@ -73,11 +83,10 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         proof = {"schema": 1, "fingerprint": key, "inputs": inputs, "source": source_record, "operation": lock["operation"]}
         output = directory / "output"
         if output.exists():
-            saved = read_json(output / "lab-inputs.json")
-            if saved["fingerprint"] != key or sha256_file(output / "fuse-ufs") != saved["binary_sha256"]:
-                raise ValueError("retained UFS2 prerequisite output identity mismatch")
+            verify_output(output, key)
         else:
             output = build(host, roots, source, directory, proof, environment, journal, lock)
+            verify_output(output, key)
         step = install(ROLE, "fuse-ufs", output, lock, identity, journal)
         if step["observed"]["changed"]:
             changes.append(step)
