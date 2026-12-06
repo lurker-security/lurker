@@ -13,6 +13,7 @@
     "/opt/homebrew/opt/e2fsprogs/sbin"
   ],
   "packages": [
+    "age",
     "direnv",
     "git", "uv", "rustup", "go", "cmake", "ninja", "pkgconf", "maven", "openjdk",
     "autoconf", "automake", "libtool", "gettext", "llvm@19", "gnupg", "openssl@4",
