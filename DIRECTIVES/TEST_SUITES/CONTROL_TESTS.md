@@ -1,0 +1,33 @@
+# Coordinator and report acceptance cases
+
+Run these tests against the future coordinator with a fixed clock, local SSH substitute and read-only fixture bundles.
+Use the same planner, collector and renderer as a real round. Use no product storage, actual reboot or model service.
+Record the exit, ordered event trace, case counts and digest of each output.
+
+| ID | Change to a valid input | Required observation |
+| --- | --- | --- |
+| T01 | Parse the inventory example. Change every SSH alias and all four Mac tool paths. | Produce eleven host plans with the same case keys. Dispatch to the new aliases. Invoke the configured tool paths. |
+| T02 | Remove one host, repeat an alias, overlap two roots or give an unknown key. Test each separately. | Exit 64 before SSH. Report the invalid field. No host changes. |
+| T03 | Resolve two aliases to one native host identity. Then supply a Linux host with the wrong distribution. | Refuse work on the conflicting hosts before installation. Preserve the other hosts' evidence. |
+| T04 | Omit remote Git and Python on one host. Start with the declared shell and native package manager. | Bootstrap before clone. Verify the bundle and exact tree. Repeat setup with zero changes. |
+| T05 | Disconnect after the host accepts a launch token but before the coordinator reads the reply. | Reconnect to the same worker. Count one launch, one build and one terminal receipt per case key. |
+| T06 | Withhold one host at the collection deadline. Give the other ten one passing case each. | Show all eleven rows. Count 10 PASS and 1 MISSING. Return INCOMPLETE and exit 2. |
+| T07 | Deliver the eleventh passing receipt later. Repeat the same transfer twice. | The new snapshot has 11 PASS and exit 0. Preserve the first snapshot. Count the new case once. |
+| T08 | Change one evidence byte, swap host IDs, supply a duplicate JSON key or change the product revision. | Reject the affected input. Mark it INVALID. Never turn corrupt evidence into a product assertion failure. |
+| T09 | Mark a partial assertion list PASS. Then use a valid FAIL prefix in a separate round. | The first receipt is INVALID. The second is FAIL with its first failed assertion. |
+| T10 | Block a required driver. Fail an independent product assertion on another host. | Keep both causes. Return FAIL and exit 1. Continue unrelated cases. |
+| T11 | Exceed the storage action deadline while its native worker is still live. | Record FAIL with reason timeout. Retain the resource and lock. A later collector cannot start a replacement worker. |
+| T12 | Change a verified case receipt after terminal publication. Replay the earlier snapshot. | Detect the conflict. Preserve the original verified bytes. Rendering the original snapshot produces identical HTML. |
+| T13 | Supply markup, Unicode, a long case key and a redacted multiline log larger than 4096 bytes. | Display literal text. End the excerpt on a complete character. Verify the full log length and link. |
+| T14 | Supply a traversal path, absolute path, symbolic link or external URL in an evidence manifest. | Reject the bundle before copying or linking its contents. No reference leaves the evidence root. |
+| T15 | Render 101 cases on each of eleven hosts. Assign three hosts PASS and two each FAIL, BLOCKED, MISSING and INVALID. | Count 1111 cases, 303 PASS and 202 in each other status. Show 20 exceptions and 788 additional exceptions. Preserve 1111 detail rows. |
+| T16 | Change only the baseline recipe digest for one formerly passing case. Fail that case. | The current case is FAIL. Mark the comparison incomparable. Never label it a new regression from that baseline. |
+| T17 | Make host scratch space smaller than the recipe reserve. Leave adequate space on another host. | Refuse allocation on the first host. Record its measured bytes and required reserve. The other host continues. |
+| T18 | Render an empty presentation scope, then a host with one BLOCKED case and no log. | Show “No cases” for the empty scope. Use no zero-denominator bar. The blocked case has a reason and no broken log link. |
+
+T06–T07 use a reduced planner fixture with one required case per host.
+T15 uses synthetic repeated cases solely to test counting and presentation.
+For each template test, render the host summary, host detail, round summary and round detail.
+Open the output with the network disabled. Check local links and fragment targets.
+Check a 375-pixel viewport and a desktop viewport. Keep wide tables inside their scroll area.
+A renderer check provides report evidence only. It supplies no native build or product result.
