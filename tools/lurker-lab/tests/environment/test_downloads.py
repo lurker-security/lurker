@@ -49,6 +49,7 @@ class DownloadTests(unittest.TestCase):
                 output.addfile(member, io.BytesIO(b"sdk"))
             destination = Path(directory) / "sdk"
             extract_sdk(archive, destination)
+            self.assertEqual(destination.stat().st_mode & 0o777, 0o700)
             self.assertEqual((destination / "bin/go").read_bytes(), b"sdk")
             self.assertEqual((destination / "bin/go").stat().st_mode & 0o777, 0o755)
             verify_sdk(archive, destination)

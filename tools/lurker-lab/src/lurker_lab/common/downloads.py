@@ -96,11 +96,14 @@ def extract_sdk(archive, destination, *, root="go"):
                     with source.extractfile(member) as incoming, target.open("xb") as outgoing:
                         shutil.copyfileobj(incoming, outgoing)
                     target.chmod(0o755 if member.mode & 0o111 else 0o644)
+        (temporary / root).chmod(0o700)
         os.replace(temporary / root, destination)
 
 
 def verify_sdk(archive, destination, *, root="go"):
-    destination = private_directory(destination)
+    destination = Path(destination)
+    if destination.is_symlink() or not destination.is_dir() or destination.stat().st_uid != os.getuid():
+        raise ValueError("retained SDK must be a login-owned directory")
     expected, total = {}, 0
     with tarfile.open(archive, "r:gz") as source:
         for member in source:
