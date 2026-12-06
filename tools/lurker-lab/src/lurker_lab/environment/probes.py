@@ -7,9 +7,11 @@ import shutil
 import subprocess
 
 
-def tool_environment(host, profile=None):
+def tool_environment(host, profile=None, alias_directory=None):
     home = Path.home()
     directories = [str(Path(path).parent) for path in host.tools.values()]
+    if alias_directory:
+        directories.insert(0, str(alias_directory))
     directories += [str(home / ".local/bin"), str(home / ".cargo/bin")]
     if profile:
         directories += [str(home) + path[1:] if path.startswith("~/") else path
@@ -17,7 +19,10 @@ def tool_environment(host, profile=None):
     directories += ["/opt/homebrew/bin",
                     "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin", "/usr/pkg/bin",
                     "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
-    return dict(os.environ, PATH=os.pathsep.join(dict.fromkeys(directories)), LC_ALL="C")
+    environment = dict(os.environ, PATH=os.pathsep.join(dict.fromkeys(directories)), LC_ALL="C")
+    for name in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH"):
+        environment.pop(name, None)
+    return environment
 
 
 def resolve_tool(name, host, environment):
@@ -47,6 +52,11 @@ def tool_probe(name, host, environment, args, *, minimum=None):
             if minimum is not None:
                 match = re.search(r"(?:version\s+)?[\"']?(\d+)(?:[.](\d+))?", observed["version"])
                 ready = ready and bool(match) and int(match[1]) >= minimum
+            if name == "java" and ready:
+                settings = subprocess.run([path, "-XshowSettings:properties", "-version"], capture_output=True,
+                                          text=True, env=environment, timeout=30)
+                home = re.search(r"^\s*java[.]home\s*=\s*(.+)$", settings.stdout + settings.stderr, re.MULTILINE)
+                observed["java_home"] = home[1].strip() if settings.returncode == 0 and home else None
         except (OSError, subprocess.TimeoutExpired) as error:
             observed["error"] = str(error)
     expected = {"exit": 0}
@@ -66,8 +76,8 @@ def jdk_tool(name, host, environment):
     return None
 
 
-def probe_capabilities(host, identity, profile):
-    environment = tool_environment(host, profile)
+def probe_capabilities(host, identity, profile, alias_directory=None):
+    environment = tool_environment(host, profile, alias_directory)
     definitions = {
         "git": ["--version"], "python": ["--version"], "cc": ["--version"], "c++": ["--version"],
         "cargo": ["--version"], "rustc": ["--version"], "go": ["version"], "cmake": ["--version"],
