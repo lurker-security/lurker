@@ -26,6 +26,7 @@ Only a verified passing round qualifies the candidate within its recorded scope.
 | Specification | Use |
 | --- | --- |
 | [Host inventory](../ENVIRONMENT_SETUP/INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
+| [Existing SSH jobs](REMOTE.md) | Run a committed workspace check or a selected native job. |
 | [Round procedure](ROUND.md) | Clone the exact commit, build, resume observation and collect a round. |
 | [Test recipes](RECIPES.md) | Define setup locks, commands, comparisons and native package dispatch. |
 | [OS test scripts](ADAPTERS.md) | Select the worker adapter and native observers for each OS. |
