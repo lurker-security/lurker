@@ -4,12 +4,12 @@ from dataclasses import replace
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json
-from . import go_sdk, rust_sdk, uv_sdk
+from . import direnv_sdk, go_sdk, rust_sdk, uv_sdk
 
 
 def prepare(host, identity, profile, cache, journal, *, apply, select_python):
     changes, capabilities = [], []
-    for module in (uv_sdk, rust_sdk, go_sdk):
+    for module in (uv_sdk, rust_sdk, go_sdk, direnv_sdk):
         options = {"apply": apply}
         if module is uv_sdk:
             options["select_python"] = select_python
