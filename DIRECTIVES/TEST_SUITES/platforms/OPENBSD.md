@@ -12,7 +12,7 @@ Use passwords and binary keyfiles for the three VeraCrypt ciphers.
 | V02 | CryFS on plain scratch filesystems | ufs1, ufs2, ntfs |
 | V03 | Existing VeraCrypt file, automatic reader | ext4, xfs, apfs |
 
-Use the compatible ext4 feature set from the automatic-reader directive.
+Use the [compatible ext4 seed](../FIXTURES.md) and ordinary mount.
 Record the actual mapped partition or auxiliary file extent for each reader.
 CryFS cannot publish safely on exFAT. Keep this backing limit separate from the writable disk case.
 Btrfs, HAMMER2 and ZFS have no qualified product route.
@@ -26,6 +26,4 @@ Btrfs, HAMMER2 and ZFS have no qualified product route.
 | O05 | Mount each V03 fixture through the ordinary CLI. Try creation with that inner filesystem on a new file. | Read and hash the imported bytes without an access-mode prompt. Creation fails. No new formatted target remains. |
 
 Use `scripts/test-openbsd-raid1c.py` for the member and survivor controls.
-Use `DIRECTIVES/PLAN/FILESYSTEM_ROUND/AUTOMATIC_READERS_20261129.md` for the three reader fixtures.
-Older reader harnesses can request an explicit access mode. Use the current ordinary mount interface.
 Record the scoped fixture identity, access flags, hashes and normal unmount for each reader.
