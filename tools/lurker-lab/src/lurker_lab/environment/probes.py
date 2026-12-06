@@ -55,6 +55,17 @@ def tool_probe(name, host, environment, args, *, minimum=None):
     return capability("tool." + name, expected, observed, ready, f"Install or configure the native {name} tool.")
 
 
+def jdk_tool(name, host, environment):
+    java = resolve_tool("java", host, environment)
+    if java:
+        sibling = Path(java).resolve().parent / name
+        if sibling.is_file() and os.access(sibling, os.X_OK):
+            return str(sibling)
+    if "java" not in host.tools:
+        return shutil.which(name, path=environment["PATH"])
+    return None
+
+
 def probe_capabilities(host, identity, profile):
     environment = tool_environment(host, profile)
     definitions = {
@@ -68,8 +79,7 @@ def probe_capabilities(host, identity, profile):
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
     probes.append(tool_probe("java", host, environment, ["-version"], minimum=25))
     for tool in ("javac", "jlink"):
-        configured_java = host.tools.get("java")
-        path = str(Path(configured_java).parent / tool) if configured_java else shutil.which(tool, path=environment["PATH"])
+        path = jdk_tool(tool, host, environment)
         args = ["-version"] if tool == "javac" else ["--version"]
         if path:
             from dataclasses import replace

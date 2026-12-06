@@ -1,11 +1,12 @@
 from pathlib import Path
 from dataclasses import replace
 import subprocess
+import tempfile
 from unittest.mock import patch
 import unittest
 
 from lurker_lab.common.inventory import load_site
-from lurker_lab.environment.probes import resolve_tool, tool_environment, tool_probe
+from lurker_lab.environment.probes import jdk_tool, resolve_tool, tool_environment, tool_probe
 
 
 class ProbeTests(unittest.TestCase):
@@ -26,6 +27,19 @@ class ProbeTests(unittest.TestCase):
                 result = tool_probe("java", self.host, {}, ["-version"], minimum=25)
                 self.assertEqual(result["status"], "ready" if ready else "blocked")
                 self.assertEqual(result["observed"]["path"], "/jdk/bin/java")
+
+    def test_jdk_tools_follow_the_selected_java_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            binaries = root / "jdk/bin"
+            binaries.mkdir(parents=True)
+            for name in ("java", "javac", "jlink"):
+                (binaries / name).write_text("native tool")
+                (binaries / name).chmod(0o700)
+            alias = root / "java"
+            alias.symlink_to(binaries / "java")
+            host = replace(self.host, tools={"java": str(alias)})
+            self.assertEqual(jdk_tool("jlink", host, tool_environment(host)), str(binaries / "jlink"))
 
 
 if __name__ == "__main__":
