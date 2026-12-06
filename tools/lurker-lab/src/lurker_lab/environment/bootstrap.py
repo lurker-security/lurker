@@ -1,0 +1,108 @@
+"""Find Python and Git through a POSIX shell before deploying Python code."""
+
+import json
+
+from lurker_lab.common.ssh import RemoteError
+
+
+RESOLVE = r'''
+set -eu
+PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/sbin:/usr/pkg/sbin"
+export PATH
+configured_python=$1
+configured_uv=$2
+configured_git=$3
+if [ -n "$configured_git" ]; then
+    test -x "$configured_git"
+    git=$configured_git
+else
+    git=$(command -v git || true)
+fi
+python=
+if [ -n "$configured_python" ]; then
+    test -x "$configured_python"
+    "$configured_python" -c 'import sys; assert sys.version_info >= (3,11)'
+    python=$configured_python
+else
+    uv=$configured_uv
+    if [ -z "$uv" ]; then uv=$(command -v uv || true); fi
+    if [ -n "$uv" ]; then
+        test -x "$uv"
+        python=$("$uv" python find --offline --managed-python --no-python-downloads --no-project --no-config 3 2>/dev/null || true)
+    fi
+    if [ -z "$python" ]; then
+        for name in python3 python3.15 python3.14 python3.13 python3.12 python3.11; do
+            candidate=$(command -v "$name" || true)
+            if [ -n "$candidate" ] && "$candidate" -c 'import sys; assert sys.version_info >= (3,11)' 2>/dev/null; then
+                python=$candidate
+                break
+            fi
+        done
+    fi
+fi
+printf 'python\t%s\n' "$python"
+printf 'git\t%s\n' "$git"
+'''
+
+
+INSTALL = r'''
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin:/usr/pkg/bin:/usr/pkg/sbin:/opt/homebrew/bin
+export PATH
+sudo=$1
+manager=$2
+shift 2
+case "$manager" in
+apt)
+    "$sudo" -n /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
+    "$sudo" -n /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends "$@"
+    ;;
+pacman) "$sudo" -n /usr/bin/pacman -S --needed --noconfirm "$@";;
+dnf) "$sudo" -n /usr/bin/dnf install -y "$@";;
+zypper) "$sudo" -n /usr/bin/zypper --non-interactive install --no-recommends "$@";;
+emerge) "$sudo" -n /usr/bin/emerge --noreplace --usepkg "$@";;
+pkg) "$sudo" -n /usr/local/sbin/pkg install -y "$@";;
+pkgin) "$sudo" -n /usr/pkg/bin/pkgin -y install "$@";;
+pkg_add) "$sudo" -n /usr/sbin/pkg_add "$@";;
+brew)
+    if [ ! -x /opt/homebrew/bin/brew ]; then
+        printf 'Homebrew requires its approved native installation before bootstrap\n' >&2
+        exit 69
+    fi
+    HOMEBREW_NO_AUTO_UPDATE=1 /opt/homebrew/bin/brew install "$@"
+    ;;
+*) exit 64;;
+esac
+'''
+
+
+def resolve(transport):
+    tools = transport.host.tools
+    result = transport.shell(RESOLVE, [tools.get("python", ""), tools.get("uv", ""), tools.get("git", "")])
+    values = {}
+    for line in result.stdout.decode().splitlines():
+        key, separator, value = line.partition("\t")
+        if not separator or key in values or key not in ("python", "git"):
+            raise RemoteError("malformed bootstrap tool paths")
+        if value and not value.startswith("/"):
+            raise RemoteError("bootstrap tool did not resolve to an absolute path")
+        values[key] = value
+    if set(values) != {"python", "git"}:
+        raise RemoteError("incomplete bootstrap tool paths")
+    if values["python"]:
+        # Resolve and check again through a fresh noninteractive connection.
+        code = "import json,sys; assert sys.version_info >= (3,11); print(json.dumps({'python':sys.executable,'version':list(sys.version_info[:3])}))"
+        values["interpreter"] = json.loads(transport.python(values["python"], code).stdout)
+    return values
+
+
+def bootstrap(transport, identity, profile):
+    before = resolve(transport)
+    if before["python"] and before["git"]:
+        return before, []
+    result = transport.shell(INSTALL, [identity.sudo, profile["manager"], *profile["bootstrap"]], timeout=3600)
+    after = resolve(transport)
+    if not after["python"] or not after["git"]:
+        raise RemoteError("bootstrap completed without a supported Python and Git")
+    return after, [{"id": "bootstrap", "before": before, "after": after,
+                    "exit": result.returncode, "owner": identity.uid}]
