@@ -148,7 +148,7 @@ VeraCrypt provides no message signing, detached signature verification, public-k
 
 Lurker exposes create/mount/unmount for normal VeraCrypt volumes and selects **AES, Serpent or Twofish**, fixed **SHA-512**, **PIM 0**, and **password or one binary keyfile**. It intentionally does not expose cascades, hidden volumes, adjustable KDF/hash/PIM, combined password-and-keyfile authentication or upstream maintenance actions.
 
-Linux privileged mounting uses `cryptsetup --type tcrypt --veracrypt`; creation and other native routes use private engines with restricted integration contracts. Therefore this upstream command catalog is not a promise that Lurker's private helper binaries accept these flags. DragonFly uses its own pinned tcplay wrapper, covered separately. Local evidence: `DIRECTIVES/LLM/ENCRYPTION.md`, `crates/lurker-core/src/workflow.rs`, `native/bsd-veracrypt/README.md`.
+Linux privileged mounting uses `cryptsetup --type tcrypt --veracrypt`; creation and other native routes use private engines with restricted integration contracts. Therefore this upstream command catalog is not a promise that Lurker's private helper binaries accept these flags. DragonFly uses its own pinned tcplay wrapper, covered separately. Local evidence: `DIRECTIVES/LLM/ENCRYPTION.md`, `crates/lurker-core/src/workflow.rs`, `DIRECTIVES/ENVIRONMENT_SETUP/packaging/bsd-veracrypt.md`.
 
 ## Sources
 
