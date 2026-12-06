@@ -25,7 +25,8 @@ def build(host, roots, source, directory, proof, environment, journal, lock):
     # A partial patch operation is never adopted. Each attempt has a new source tree.
     trees = private_directory(directory / "sources")
     tree = trees / lock["operation"]
-    extract_sdk(archive, tree, root="fuse-ufs-" + REVISION)
+    extract_sdk(archive, tree, root="fuse-ufs-" + REVISION,
+                source_links={"fuse-ufs/README.md": "../README.md", "rufs/README.md": "../README.md"})
     upstream_file = tree / "rufs/src/ufs/balloc.rs"
     if sha256_file(upstream_file) != "917fc29e0abb2c761e90877978c06e65b1f6c46671bee13f95a4f3a084e89c53":
         raise ValueError("pinned UFS2 correction precondition differs")

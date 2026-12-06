@@ -69,25 +69,31 @@ def fetch_pinned(record, cache):
     return destination
 
 
-def extract_sdk(archive, destination, *, root="go"):
+def extract_sdk(archive, destination, *, root="go", source_links=None):
     """Require one top directory, regular files, no links and bounded expansion."""
     destination = Path(destination)
     if destination.exists() or destination.is_symlink():
         raise ValueError("SDK destination already exists")
     with tempfile.TemporaryDirectory(prefix=".sdk-", dir=destination.parent) as temporary:
         temporary = Path(temporary)
+        links, observed_links = source_links or {}, {}
         with tarfile.open(archive, "r:gz") as source:
             seen, total = set(), 0
             for member in source:
                 path = PurePosixPath(member.name)
                 if path.is_absolute() or ".." in path.parts or not path.parts or path.parts[0] != root:
                     raise ValueError("unsafe SDK archive path")
-                if member.name in seen or not (member.isfile() or member.isdir()):
+                relative = str(PurePosixPath(*path.parts[1:]))
+                allowed_link = member.issym() and relative in links and member.linkname == links[relative]
+                if member.name in seen or not (member.isfile() or member.isdir() or allowed_link):
                     raise ValueError("SDK archive contains a duplicate, link or special file")
                 seen.add(member.name)
                 total += member.size
                 if total > 4 * 1024**3 or len(seen) > 200000:
                     raise ValueError("SDK archive expansion exceeds limits")
+                if allowed_link:
+                    observed_links[relative] = member.linkname
+                    continue
                 target = temporary.joinpath(*path.parts)
                 if member.isdir():
                     target.mkdir(parents=True, exist_ok=True)
@@ -96,6 +102,16 @@ def extract_sdk(archive, destination, *, root="go"):
                     with source.extractfile(member) as incoming, target.open("xb") as outgoing:
                         shutil.copyfileobj(incoming, outgoing)
                     target.chmod(0o755 if member.mode & 0o111 else 0o644)
+        if observed_links != links:
+            raise ValueError("source archive links differ from their fixed allowlist")
+        for relative, link in observed_links.items():
+            output = temporary / root / relative
+            target = (output.parent / link).resolve()
+            if not target.is_relative_to(temporary / root) or not target.is_file() or target.is_symlink():
+                raise ValueError("source archive link has no regular in-tree target")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(target, output)
+            output.chmod(0o755 if target.stat().st_mode & 0o111 else 0o644)
         (temporary / root).chmod(0o700)
         os.replace(temporary / root, destination)
 

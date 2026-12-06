@@ -10,6 +10,24 @@ from lurker_lab.common.downloads import extract_sdk, fetch_pinned, https_bytes, 
 
 
 class DownloadTests(unittest.TestCase):
+    def test_only_fixed_in_tree_source_links_can_be_materialized(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "source.tar.gz"
+            with tarfile.open(archive, "w:gz") as output:
+                member = tarfile.TarInfo("source/README.md")
+                member.size = 6
+                output.addfile(member, io.BytesIO(b"notice"))
+                member = tarfile.TarInfo("source/component/README.md")
+                member.type, member.linkname = tarfile.SYMTYPE, "../README.md"
+                output.addfile(member)
+            with self.assertRaisesRegex(ValueError, "link or special"):
+                extract_sdk(archive, root / "rejected", root="source")
+            extract_sdk(archive, root / "accepted", root="source", source_links={"component/README.md": "../README.md"})
+            copied = root / "accepted/component/README.md"
+            self.assertEqual(copied.read_bytes(), b"notice")
+            self.assertFalse(copied.is_symlink())
+
     def test_cache_bytes_are_checked_before_reuse(self):
         with tempfile.TemporaryDirectory() as directory:
             digest = hashlib.sha256(b"expected").hexdigest()
