@@ -1,0 +1,31 @@
+# OpenBSD cases
+
+Use the native amd64 package. Test softraid CRYPTO, RAID1C, private VeraCrypt and confined CryFS.
+Use FFSv2 for default backing tests. Use passwords for CRYPTO, RAID1C and CryFS.
+Use passwords and binary keyfiles for the three VeraCrypt ciphers.
+
+| Case | Backend and source | Filesystems |
+| --- | --- | --- |
+| V01 | CRYPTO file or assigned whole disk | ufs1, ufs2, ntfs, exfat |
+| V01 | RAID1C with two independent files or two assigned whole disks | ufs1, ufs2, ntfs, exfat |
+| V01 | VeraCrypt file or assigned data partition | ufs1, ufs2, ntfs, exfat |
+| V02 | CryFS on CRYPTO file and whole-disk backings | ufs1, ufs2, ntfs |
+| V03 | Existing VeraCrypt file, automatic reader | ext4, xfs, apfs |
+
+Use the compatible ext4 feature set from the automatic-reader directive.
+Record the actual mapped partition or auxiliary file extent for each reader.
+CryFS cannot publish safely on exFAT. Keep this backing limit separate from the writable disk case.
+Btrfs, HAMMER2 and ZFS have no qualified product route.
+
+| ID | Procedure | Required result |
+| --- | --- | --- |
+| O01 | Create a two-member RAID1C array. Reopen with both files. | Both distinct members and the published descriptor identify one array. The native status is healthy. Caller bytes survive a normal close. |
+| O02 | On separate closed fixture copies, remove one member from each pair. Test ordinary and explicit degraded open. | Ordinary open refuses the incomplete pair. The explicit surviving member opens with native degraded status. Verify the payload in both directions. |
+| O03 | Supply the same file as both RAID1C members. Supply a regular keyfile to CRYPTO. | Both requests refuse the inputs. Existing members and the native resource inventory remain intact. |
+| O04 | Initialize CryFS through the authorized helper. Check the published vault and caller-visible list. | The configured native confinement applies. The invoking user owns the private vault. An unrelated account cannot read its plaintext. |
+| O05 | Mount each V03 fixture through the ordinary CLI. Try creation with that inner filesystem on a new file. | Read and hash the imported bytes without an access-mode prompt. Creation fails. No new formatted target remains. |
+
+Use `scripts/test-openbsd-raid1c.py` for the member and survivor controls.
+Use `DIRECTIVES/PLAN/FILESYSTEM_ROUND/AUTOMATIC_READERS_20261129.md` for the three reader fixtures.
+Older reader harnesses can request an explicit access mode. Use the current ordinary mount interface.
+Record the scoped fixture identity, access flags, hashes and normal unmount for each reader.
