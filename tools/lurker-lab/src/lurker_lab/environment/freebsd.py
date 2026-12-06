@@ -9,6 +9,7 @@ from .packages import command
 
 CONFIGURE = r'''
 set -eu
+umask 022
 check_file() {
     if [ -e "$1" ] && { [ -L "$1" ] || [ -z "$(find "$1" -prune -type f -user root ! -perm -0022)" ]; }; then
         printf 'unsafe native configuration file\n' >&2
