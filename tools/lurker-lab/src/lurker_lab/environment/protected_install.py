@@ -1,0 +1,167 @@
+"""Copy reviewed Linux host tools through root-owned, digest-checked staging."""
+
+import hashlib
+from pathlib import Path
+import subprocess
+
+from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
+
+
+ROOT_INSTALL = r'''
+import hashlib,json,os,shutil,stat,sys,tempfile
+from pathlib import Path,PurePosixPath
+assert os.getuid()==0
+data=json.loads(sys.stdin.buffer.read(2*1024**2))
+assert set(data)=={'schema','role','binary','files','source','lock'} and data['schema']==1
+targets={'linux-filesystem':('/usr/local/libexec/lurker-fs','lurker-fs'),
+         'linux-ufs2':('/usr/local/bin/fuse-ufs','fuse-ufs')}
+target_name,binary=targets[data['role']]
+assert data['binary']==binary and binary in data['files']
+def digest(path):
+ h=hashlib.sha256()
+ with open(path,'rb') as stream:
+  for block in iter(lambda:stream.read(1024**2),b''):h.update(block)
+ return h.hexdigest()
+def trusted(path):
+ path=Path(path)
+ for value in [path,*path.parents]:
+  info=value.lstat()
+  assert info.st_uid==0 and (stat.S_ISLNK(info.st_mode) or not info.st_mode&0o022), 'unsafe administrator-owned path: '+str(value)
+  if stat.S_ISLNK(info.st_mode):trusted(value.resolve(strict=True))
+def protected_directory(path,mode=0o755):
+ path=Path(path)
+ if not path.exists():
+  protected_directory(path.parent)
+  path.mkdir(mode=mode)
+ trusted(path)
+ assert path.is_dir()
+ return path
+trusted('/var/db/lurker-lab/active')
+owner=json.loads(Path('/var/db/lurker-lab/active/owner.json').read_text())
+assert owner==data['lock'] and Path('/var/db/lurker-lab/active/token').read_text().strip()==owner['token']
+assert owner['uid']>0
+files=data['files']
+assert 0<len(files)<=20000
+for name,record in files.items():
+ path=PurePosixPath(name)
+ assert not path.is_absolute() and '..' not in path.parts and str(path)==name and name!='.'
+ assert set(record)=={'sha256','bytes'} and record['bytes']>=0
+ assert len(record['sha256'])==64 and all(c in '0123456789abcdef' for c in record['sha256'])
+identity={'schema':1,'role':data['role'],'binary':binary,'files':files}
+encoded=(json.dumps(identity,sort_keys=True,separators=(',',':'))+'\n').encode()
+key=hashlib.sha256(encoded).hexdigest()
+parent=protected_directory('/usr/local/share/lurker-lab/'+data['role'])
+destination=parent/key
+if not destination.exists():
+ stage=Path(tempfile.mkdtemp(prefix='.install-',dir=parent))
+ try:
+  source=Path(data['source'])
+  assert source.is_absolute()
+  for name,record in sorted(files.items()):
+   original=source/name
+   descriptor=os.open(original,os.O_RDONLY|os.O_NOFOLLOW)
+   with os.fdopen(descriptor,'rb') as incoming:
+    info=os.fstat(incoming.fileno())
+    assert stat.S_ISREG(info.st_mode) and info.st_uid==owner['uid'] and info.st_size==record['bytes']
+    output=stage/name
+    output.parent.mkdir(parents=True,exist_ok=True)
+    with output.open('xb') as outgoing:
+     shutil.copyfileobj(incoming,outgoing)
+     outgoing.flush();os.fsync(outgoing.fileno())
+   assert digest(output)==record['sha256'], 'staged input digest mismatch'
+   output.chmod(0o555 if name==binary else 0o444)
+  (stage/'.installation.json').write_bytes(encoded)
+  (stage/'.installation.json').chmod(0o444)
+  for directory in sorted(stage.rglob('*')):
+   if directory.is_dir():directory.chmod(0o755)
+  stage.chmod(0o755)
+  os.rename(stage,destination)
+ finally:
+  if stage.exists():shutil.rmtree(stage)
+trusted(destination)
+assert (destination/'.installation.json').read_bytes()==encoded
+for name,record in files.items():
+ installed=destination/name
+ trusted(installed)
+ assert installed.is_file() and not installed.is_symlink() and installed.stat().st_size==record['bytes']
+ assert digest(installed)==record['sha256'], 'protected input digest mismatch'
+target=Path(target_name)
+protected_directory(target.parent)
+before=None
+if target.exists() or target.is_symlink():
+ trusted(target)
+ assert target.is_file()
+ before={'sha256':digest(target),'mode':target.stat().st_mode&0o777,
+         'link':os.readlink(target) if target.is_symlink() else None}
+changed=before is None or before['sha256']!=files[binary]['sha256']
+backup=None
+if changed:
+ if before:
+  inode=target.stat()
+  for proc in Path('/proc').glob('[0-9]*/exe'):
+   try:active=proc.stat()
+   except (FileNotFoundError,ProcessLookupError):continue
+   assert (inode.st_dev,inode.st_ino)!=(active.st_dev,active.st_ino), 'host tool is still running'
+  backups=protected_directory('/var/db/lurker-lab/install-backups/'+data['role'],0o700)
+  backup=backups/before['sha256']
+  if not backup.exists():
+   with target.open('rb') as incoming,backup.open('xb') as outgoing:shutil.copyfileobj(incoming,outgoing)
+   backup.chmod(0o500)
+  trusted(backup)
+  assert digest(backup)==before['sha256']
+ stage=Path(tempfile.mkdtemp(prefix='.lurker-install-',dir=target.parent))
+ try:
+  link=stage/target.name
+  link.symlink_to(destination/binary)
+  os.replace(link,target)
+ finally:stage.rmdir()
+trusted(target)
+assert digest(target)==files[binary]['sha256']
+receipt={'schema':1,'role':data['role'],'path':str(target),'artifact':key,'before':before,
+         'sha256':files[binary]['sha256'],'changed':changed,'backup':str(backup) if backup else None,
+         'manifest':str(destination/'.installation.json')}
+receipt_path=Path('/var/db/lurker-lab')/(data['role']+'-installation.json')
+with tempfile.NamedTemporaryFile(dir=receipt_path.parent,delete=False) as output:
+ temporary=Path(output.name)
+ output.write((json.dumps(receipt,sort_keys=True)+'\n').encode());output.flush();os.fsync(output.fileno())
+os.replace(temporary,receipt_path)
+print(json.dumps(receipt,sort_keys=True))
+'''
+
+
+def artifact_inventory(directory):
+    directory = Path(directory)
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError("host artifact must be a directory")
+    files = {}
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            raise ValueError("host artifact cannot contain symbolic links")
+        if path.is_dir():
+            continue
+        if not path.is_file():
+            raise ValueError("host artifact cannot contain special files")
+        files[str(path.relative_to(directory))] = {"sha256": sha256_file(path), "bytes": path.stat().st_size}
+    if not files or ".installation.json" in files:
+        raise ValueError("invalid host artifact inventory")
+    return files
+
+
+def install(role, binary, output, lock, identity, journal):
+    request = {"schema": 1, "role": role, "binary": binary, "source": str(Path(output).resolve()),
+               "files": artifact_inventory(output), "lock": lock}
+    record = {"id": "install-" + role, "owner": "root", "request": request,
+              "request_sha256": hashlib.sha256(json_bytes(request)).hexdigest(), "status": "started"}
+    path = Path(journal) / ("install-" + role + ".json")
+    atomic_json(path, record)
+    result = subprocess.run([identity.sudo, "-n", "/usr/bin/python3", "-I", "-S", "-c", ROOT_INSTALL],
+                            input=json_bytes(request), capture_output=True, timeout=300)
+    if result.returncode:
+        record.update(status="failed", exit=result.returncode, error=result.stderr.decode(errors="replace")[-4000:])
+        atomic_json(path, record)
+        raise RuntimeError(f"protected host installation failed: {record['error']}")
+    import json
+    receipt = json.loads(result.stdout)
+    record.update(status="ready", observed=receipt)
+    atomic_json(path, record)
+    return record
