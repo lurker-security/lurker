@@ -13,6 +13,7 @@
     "xz-utils"
   ],
   "packages": [
+    "bc",
     "direnv",
     "build-essential",
     "pkg-config",
