@@ -1,0 +1,187 @@
+"""Validate all site data before making a connection to any host."""
+
+from dataclasses import dataclass
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import re
+import tomllib
+
+
+HOST_IDS = (
+    "archlinux", "debian", "ubuntu", "fedora", "opensuse", "gentoo",
+    "freebsd", "netbsd", "openbsd", "dragonflybsd", "macos",
+)
+ROOT_NAMES = ("source_root", "cache_root", "work_root", "result_root")
+TOOL_NAMES = {
+    "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake",
+}
+HOST_FIELDS = {*ROOT_NAMES, "ssh", "build_jobs", "tools", "devices", "reboot_guest"}
+
+
+@dataclass(frozen=True)
+class Host:
+    id: str
+    ssh: str
+    roots: dict[str, str]
+    tools: dict[str, str]
+    build_jobs: int
+    devices: tuple[dict, ...]
+    reboot_guest: bool
+
+    def resolved_roots(self, home: str) -> dict[str, str]:
+        resolved = {
+            name: home + value[1:] if value.startswith("~/") else value
+            for name, value in self.roots.items()
+        }
+        validate_roots(resolved, self.id)
+        return resolved
+
+
+@dataclass(frozen=True)
+class Site:
+    path: Path
+    hosts: dict[str, Host]
+    output_root: Path
+    fixture_cache: Path
+    baseline_snapshot: Path | None
+    parallel_hosts: int
+    sha256: str
+
+    def selected(self, host_id: str | None = None) -> tuple[Host, ...]:
+        if host_id is None:
+            return tuple(self.hosts.values())
+        if host_id not in self.hosts:
+            raise ValueError(f"unknown host ID {host_id}")
+        return (self.hosts[host_id],)
+
+
+def table(value, label):
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a table")
+    return value
+
+
+def known_fields(value, allowed, label):
+    table(value, label)
+    unknown = set(value) - allowed
+    if unknown:
+        raise ValueError(f"unknown {label} field {sorted(unknown)[0]}")
+
+
+def positive_integer(value, label, maximum=None):
+    if type(value) is not int or value < 1 or (maximum is not None and value > maximum):
+        raise ValueError(f"{label} must be a positive integer" + (f" <= {maximum}" if maximum else ""))
+    return value
+
+
+def clean_text(value, label):
+    if not isinstance(value, str) or not value or any(ord(char) < 32 for char in value):
+        raise ValueError(f"{label} must be nonempty text without control characters")
+    return value
+
+
+def remote_path(value, label, allow_home=True):
+    clean_text(value, label)
+    absolute = value.startswith("/")
+    relative_home = allow_home and value.startswith("~/")
+    parts = PurePosixPath(value).parts
+    if not (absolute or relative_home) or ".." in parts or value in ("/", "~/"):
+        raise ValueError(f"{label} must be an absolute directory or start with ~/ without traversal")
+    normalized = str(PurePosixPath(value))
+    if "//" in value or value.rstrip("/") != normalized:
+        raise ValueError(f"{label} must use a normalized path")
+    return normalized
+
+
+def validate_roots(roots, label):
+    paths = [(name, PurePosixPath(remote_path(value, f"{label}.{name}"))) for name, value in roots.items()]
+    for index, (name, path) in enumerate(paths):
+        for other_name, other in paths[index + 1:]:
+            if path == other or path in other.parents or other in path.parents:
+                raise ValueError(f"{label}.{name} overlaps {other_name}")
+
+
+def tools_table(value, label):
+    known_fields(value, TOOL_NAMES, label)
+    return {name: remote_path(path, f"{label}.{name}", allow_home=False) for name, path in value.items()}
+
+
+def device_list(value, label):
+    if not isinstance(value, list):
+        raise ValueError(f"{label} must be an array of tables")
+    serials = set()
+    devices = []
+    for index, device in enumerate(value):
+        name = f"{label}[{index}]"
+        known_fields(device, {"kind", "serial", "bytes", "transport", "partition_uuid"}, name)
+        if device.get("kind") not in ("guest-disk", "physical-sample"):
+            raise ValueError(f"invalid {name}.kind")
+        for key in ("serial", "transport"):
+            clean_text(device.get(key), f"{name}.{key}")
+        positive_integer(device.get("bytes"), f"{name}.bytes")
+        if device["serial"] in serials:
+            raise ValueError(f"duplicate {name}.serial")
+        serials.add(device["serial"])
+        if device["kind"] == "physical-sample" or "partition_uuid" in device:
+            uuid = device.get("partition_uuid", "")
+            if not isinstance(uuid, str) or not re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", uuid):
+                raise ValueError(f"invalid {name}.partition_uuid")
+        devices.append(dict(device))
+    return tuple(devices)
+
+
+def local_path(value, directory, label):
+    clean_text(value, label)
+    if value.startswith("~"):
+        raise ValueError(f"{label} must be absolute or relative to the site file")
+    return (directory / value).resolve()
+
+
+def load_site(path: Path) -> Site:
+    path = path.resolve()
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise ValueError(f"invalid site file {path}: {error}") from error
+    known_fields(data, {
+        "version", "output_root", "parallel_hosts", "defaults", "hosts",
+        "fixture_cache", "baseline_snapshot",
+    }, "site")
+    if type(data.get("version")) is not int or data["version"] != 1:
+        raise ValueError("site.version must be 1")
+    parallel = positive_integer(data.get("parallel_hosts"), "parallel_hosts", 11)
+    output = local_path(data.get("output_root"), path.parent, "output_root")
+    defaults = data.get("defaults", {})
+    known_fields(defaults, {*ROOT_NAMES, "build_jobs", "tools"}, "defaults")
+    default_tools = tools_table(defaults.get("tools", {}), "defaults.tools")
+    raw_hosts = table(data.get("hosts"), "hosts")
+    if set(raw_hosts) != set(HOST_IDS):
+        raise ValueError(f"hosts must contain exactly {', '.join(HOST_IDS)}")
+    hosts = {}
+    aliases = set()
+    for host_id in HOST_IDS:
+        raw = raw_hosts[host_id]
+        known_fields(raw, HOST_FIELDS, f"hosts.{host_id}")
+        alias = raw.get("ssh")
+        if not isinstance(alias, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@+-]*", alias):
+            raise ValueError(f"invalid hosts.{host_id}.ssh")
+        if alias in aliases:
+            raise ValueError(f"duplicate SSH alias {alias}")
+        aliases.add(alias)
+        merged = dict(defaults, **raw)
+        roots = {name: remote_path(merged.get(name), f"hosts.{host_id}.{name}") for name in ROOT_NAMES}
+        validate_roots(roots, host_id)
+        tools = dict(default_tools, **tools_table(raw.get("tools", {}), f"hosts.{host_id}.tools"))
+        jobs = positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")
+        reboot = raw.get("reboot_guest", False)
+        if type(reboot) is not bool or (host_id == "macos" and reboot):
+            raise ValueError(f"invalid hosts.{host_id}.reboot_guest")
+        devices = device_list(raw.get("devices", []), f"hosts.{host_id}.devices")
+        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot)
+    fixture = local_path(data.get("fixture_cache", str(output / "fixtures")), path.parent, "fixture_cache")
+    baseline = None
+    if "baseline_snapshot" in data:
+        baseline = local_path(data["baseline_snapshot"], path.parent, "baseline_snapshot")
+    digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return Site(path, hosts, output, fixture, baseline, parallel, digest)

@@ -1,0 +1,39 @@
+version = 1
+output_root = "./results"
+parallel_hosts = 2
+
+[defaults]
+source_root = "~/lurker-lab/source"
+cache_root = "~/lurker-lab/cache"
+work_root = "~/lurker-lab/work"
+result_root = "~/lurker-lab/results"
+build_jobs = 2
+
+[hosts.archlinux]
+ssh = "qa-arch"
+[hosts.debian]
+ssh = "qa-debian"
+[hosts.ubuntu]
+ssh = "qa-ubuntu"
+[hosts.fedora]
+ssh = "qa-fedora"
+[hosts.opensuse]
+ssh = "qa-suse"
+[hosts.gentoo]
+ssh = "qa-gentoo"
+[hosts.freebsd]
+ssh = "qa-freebsd"
+[hosts.netbsd]
+ssh = "qa-netbsd"
+[hosts.openbsd]
+ssh = "qa-openbsd"
+[hosts.dragonflybsd]
+ssh = "qa-dragonfly"
+[hosts.macos]
+ssh = "qa-mac"
+
+[hosts.macos.tools]
+uv = "/opt/homebrew/bin/uv"
+cargo = "/opt/homebrew/opt/rustup/bin/cargo"
+rustc = "/opt/homebrew/opt/rustup/bin/rustc"
+go = "/opt/homebrew/bin/go"

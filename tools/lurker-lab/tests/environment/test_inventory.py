@@ -1,0 +1,62 @@
+"""Reject invalid inventories before any transport can be constructed."""
+
+from pathlib import Path
+import tempfile
+import unittest
+
+from lurker_lab.common.inventory import HOST_IDS, load_site
+
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples/site.toml"
+
+
+class InventoryTests(unittest.TestCase):
+    def parse(self, text):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "site.toml"
+            path.write_text(text)
+            return load_site(path)
+
+    def test_complete_site_and_overrides(self):
+        text = EXAMPLE.read_text().replace("qa-", "another-")
+        site = self.parse(text)
+        self.assertEqual(tuple(site.hosts), HOST_IDS)
+        self.assertEqual(site.hosts["debian"].ssh, "another-debian")
+        self.assertEqual(site.hosts["macos"].tools["cargo"], "/opt/homebrew/opt/rustup/bin/cargo")
+        self.assertEqual(site.hosts["debian"].resolved_roots("/home/other")["source_root"], "/home/other/lurker-lab/source")
+        self.assertEqual(len(site.selected()), 11)
+
+    def test_invalid_inputs(self):
+        text = EXAMPLE.read_text()
+        changes = (
+            ('[hosts.debian]\nssh = "qa-debian"', ''),
+            ('qa-debian', 'qa-arch'),
+            ('cache_root = "~/lurker-lab/cache"', 'cache_root = "~/lurker-lab/source/cache"'),
+            ('build_jobs = 2', 'unknown = true\nbuild_jobs = 2'),
+            ('qa-debian', '-oProxyCommand=oops'),
+            ('build_jobs = 2', 'build_jobs = true'),
+            ('parallel_hosts = 2', 'parallel_hosts = 12'),
+            ('[hosts.macos]\nssh = "qa-mac"', '[hosts.macos]\nssh = "qa-mac"\nreboot_guest = true'),
+            ('~/lurker-lab/cache', '~/lurker-lab/../cache'),
+            ('/opt/homebrew/bin/uv', 'uv'),
+            ('[hosts.debian]\nssh = "qa-debian"', '[hosts.debian]\nssh = "qa-debian"\ntools = "python"'),
+        )
+        for old, new in changes:
+            with self.subTest(new=new), self.assertRaises(ValueError):
+                self.parse(text.replace(old, new))
+
+    def test_overlap_after_home_expansion(self):
+        site = self.parse(EXAMPLE.read_text().replace('cache_root = "~/lurker-lab/cache"', 'cache_root = "/home/other/lurker-lab/source/sub"'))
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            site.hosts["debian"].resolved_roots("/home/other")
+
+    def test_device_assignment_validation(self):
+        device = '\n[[hosts.macos.devices]]\nkind="physical-sample"\nserial="USB-1"\nbytes=1024\ntransport="usb"\n'
+        with self.assertRaisesRegex(ValueError, "partition_uuid"):
+            self.parse(EXAMPLE.read_text() + device)
+        site = self.parse(EXAMPLE.read_text() + device + 'partition_uuid="60e634a2-9acd-4c08-99fa-dd84c0e50836"\n')
+        self.assertEqual(site.hosts["macos"].devices[0]["serial"], "USB-1")
+
+
+if __name__ == "__main__":
+    unittest.main()
