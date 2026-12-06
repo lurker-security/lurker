@@ -1,0 +1,36 @@
+# DragonFly BSD cases
+
+Use the installed native package. Use the normal kernel storage settings.
+Record the native kernel, private wrapper, private engine and patch digests.
+Keep disk encryption, ciphertext backing and plaintext FUSE mount identities in separate fields.
+
+| Case | Backend and source | Filesystems |
+| --- | --- | --- |
+| V01 | LUKS1 and private tcplay VeraCrypt on files and checked data partitions | ext4, ufs1, hammer2, ntfs, exfat |
+| V01 | Private VeraCrypt file, exchange profile | fat32 |
+| V02 | gocryptfs, CryFS and Cryptomator on file-backed native mounts | ext4, ufs1, hammer2, ntfs, exfat |
+| V02 | Each of the three directory engines on the assigned plain scratch disk | hammer2 |
+
+Use UFS1 for default LUKS1 fixtures and HAMMER2 for default VeraCrypt and directory fixtures.
+Test AES, Serpent and Twofish with passwords and binary keyfiles on both disk engines.
+Test the fixed password profile for each directory engine. LUKS2 has no native adapter.
+Btrfs, XFS, APFS, UFS2 and ZFS have no qualified disk workflow here.
+
+| ID | Procedure | Required result |
+| --- | --- | --- |
+| Y01 | Inspect LUKS1 and VeraCrypt profiles after create. Open each by explicit type and by Auto. | LUKS1 uses PBKDF2/SHA-256. VeraCrypt uses the tcplay profile. Confirm the actual filesystem and five hashes after normal close. |
+| Y02 | Create a default VeraCrypt HAMMER2 file. Use ordinary sync, rename, reopen and append. Repeat on the assigned data partition. | Verify the DATA label, owner, private root and native HAMMER2 mount. Preserve normal clustering settings. |
+| Y03 | Build the pinned gocryptfs and Go-FUSE with the active DragonFly patches. Run the named native adapter tests. | Match header layout, directory cookies, INIT size, padded writes, error replies and statfs units to native controls. Record each test name and exit. |
+| Y04 | Mount the installed Go engine on each of the five backings. Compare statfs capacity with the backing capacity. | Observe page-rounded capacity, caller UID for engine I/O and authorized native mount/close. Verify file and directory sync and all five reopened hashes. |
+| Y05 | Run the Go source/target replacement controls on disposable directories. | The held source and FSID still identify the original mount. The replacement sentinel remains intact. Refused startup creates no live mount. |
+| Y06 | For each directory engine, observe the worker during an installed helper lifecycle. Then test worker loss and monitor loss on separate owned fixtures. | Go and Cryptomator use the login UID. CryFS uses its trusted root engine and upstream allocator. An abnormal exit retains its failure evidence. Recover committed bytes. |
+| Y07 | Reboot one assigned guest with the three directory engines on its plain HAMMER2 test disk. | Verify the new boot identity. Reopen each original vault and verify five hashes per engine. |
+| Y08 | Create a FAT32 exchange file of at least 260 MiB. Reopen with the installed wrapper. | Verify the FAT capacity, cluster size of at least 4 KiB, aligned data region and caller ownership. |
+
+Use the active files in `native/folder/gocryptfs/dragonfly/`, including `adapter_test.go`, `build.py`, `backing.py` and `recovery.py`.
+Use the nine named pure tests in `adapter_test.go`. Keep broad upstream mount tests outside the ABI check.
+Check the active CryFS fixes with `scripts/test-dragonfly-cryfs-retained-fixes.py`.
+Verify the private Java runtime and stock libfuse2 route for Cryptomator.
+Exclude archived invention samples, full-storage workloads and kernel-panic reproduction.
+If ordinary I/O stalls, retain the fixture and report the interrupted phase.
+Prior CLI/helper coverage gives no credit for a desktop action in this round.
