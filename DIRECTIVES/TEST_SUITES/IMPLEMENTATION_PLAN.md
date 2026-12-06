@@ -1,0 +1,148 @@
+# Implementation plan for the qualification tool
+
+## Purpose
+
+Implement `lurker-test` to qualify one product revision on eleven native hosts.
+A round is one execution of a fixed test plan. A receipt records the result of one case on one host.
+The coordinator selects the cases before it contacts the hosts. Each host builds its package and tests the installed product.
+The coordinator collects the receipts and publishes a report. An operator can reproduce the report without a network connection.
+
+Use the [host setup implementation plan](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md) for the Python package, SSH transport, host lock, and setup receipt.
+Install the tool outside the product checkout. Accept the product repository as an explicit input.
+Record the tools commit as the suite commit. Permit the product commit and the suite commit to differ.
+
+## Code and command interfaces
+
+Put the implementation under `tools/lurker-lab/src/lurker_lab/suites/`.
+Keep product unit tests with the product. Put tests for the qualification tool in `tools/lurker-lab/tests/suites/`.
+
+| Component | Input | Output |
+| --- | --- | --- |
+| Catalog and planner | Versioned case definitions, host profiles, fixture lock, and site inventory | Ordered case keys, assertions, dependencies, and deadlines |
+| Coordinator | Valid plan, verified tool package, and product Git bundle | Round manifest, host launch tokens, and collection state |
+| Worker | Verified host plan, setup receipt, and clean product checkout | Native package, installed file inventory, case receipts, and cleanup record |
+| OS adapters | A typed operation and an assigned resource | Native observations of process, mount, device, boot, or display identity |
+| Collector | Host manifests and case receipts | Verified host bundles and an immutable round snapshot |
+| Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
+
+Implement these commands. The first command starts a development run on one host.
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian
+lurker-test run --config site.toml --repo ./lurker --commit HEAD
+lurker-test collect --config site.toml --round ROUND_ID
+lurker-test report --round ROUND_ID --output-root ./target/test-rounds
+```
+
+Label every pilot report as a development result. Store it separately from qualification results.
+Use all eleven host IDs for `run`. Print the round ID before dispatch. Wait for the round report.
+Use `collect` to continue observation after an interruption. Use `report` to read a local snapshot.
+Preserve the command behavior in the [round procedure](ROUND.md).
+Implement its specified script path as a thin entry point to the installed package. Apply the same rule to the [worker interface](ADAPTERS.md).
+Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
+
+## Prepare the catalog
+
+1. Implement the types and fields in the [recipe contract](RECIPES.md). Store executable recipes in the tool package.
+2. Give each case a catalog ID, input dimensions, fixture type, privilege, ordered assertions, deadlines, and cleanup requirements.
+3. Implement the [selection rules](PLAN.md). Expand the OS profile once for each assigned host.
+4. Include B01–B06, S01–S08, E01–E11, V01–V10, and R01–R08 where the selection rules apply.
+5. Add the native platform cases. For each Linux host, add its distribution case.
+6. Generate the complete ordered keys and dependency graph before SSH. Reject missing recipes, duplicate keys, empty assertion lists, and cycles.
+7. Compare the scope table with the [filesystem](FILESYSTEMS.md) and [encryption](ENCRYPTION.md) specifications. Check all ten filesystem cells per host.
+8. Keep the expected result in the suite revision. A missing host capability can block a planned case.
+9. Give the pilot a fixed development catalog. Require a complete qualification catalog before `run` can start.
+10. Implement separate campaigns through explicit selection. Keep their results outside the ordinary round. See the [campaign specification](CAMPAIGNS.md).
+
+Use three storage fixture types. Enforce the fixture type in the planner and in the native worker.
+
+| Case | Required fixture | Required observation |
+| --- | --- | --- |
+| V01 | One encrypted file container or assigned device with an inner filesystem | Identify the decrypted device and the mounted inner filesystem. Verify writes after close and reopen. |
+| V02 | One directory engine on a plain scratch filesystem | Verify the backing mount and its plain source before creating the vault. Reject encrypted backing. |
+| V03 | A verified reader seed in the specified container | Check the native read-only mount flags and the expected file digests. |
+
+Use the [fixture specification](FIXTURES.md) for payload bytes, seed images, and stable device identities.
+Implement a reproducible native procedure for each reader seed. Record its formatter options, origin, byte length, and SHA-256 digest.
+Verify the inputs before dispatch. If an input is unavailable, block only its dependent cases.
+Test the V02 guard with synthetic topology records. The guard test requires no second encryption layer.
+
+## Execute a round
+
+1. Resolve the product and suite commits. Save the inventory, recipe catalog, fixture lock, setup locks, and expected case list.
+2. Write the round manifest before SSH. Use its digest to identify the plan in every host receipt.
+3. Use the common setup code to identify each host. Compare all reachable identities before setup changes.
+4. Acquire the shared host lock for this round. Pass the same lock ownership to the setup steps and the worker.
+5. Verify current host capabilities against the setup receipt. Apply missing setup steps through the environment tool.
+   Record the verified receipt digest in the `setup_sha256` field of `host.json`.
+6. Transfer the verified suite and product sources. Use a separate detached product checkout under `source_root/ROUND_ID/`.
+7. Compare the commit, tree ID, and clean worktree with the manifest. Reserve the space specified by the recipe.
+8. Persist the launch token and worker identity before executing a case. Start one detached worker per host.
+9. Execute B01–B03 against the selected source. Record unexpected skips and empty selections as failed assertions.
+10. For B04, invoke the product's native builders as the login user. Use a fresh Cargo target for this build identity.
+11. For B05, record the initial package state. Verify that the worker can restore it before installation.
+12. Install the verified native artifact. Record each installed executable path and digest. On macOS, detach the DMG before application checks.
+13. Run installed cases with the recorded paths. Clear development overrides. Run independent cases after an unrelated failure.
+14. Run one storage case at a time on each host. Check the device identity immediately before each device change.
+15. For a desktop case, verify the native graphical session and the installed binary. Use actual input events for S06.
+16. Write the ordered observations and redacted logs for each case. Use a private pipe or terminal for generated credentials.
+17. After the final storage case, compare the live resource inventory with the initial inventory.
+18. Run B06 after the worker closes its live test resources. Restore the initial package state.
+19. Publish the host manifest by atomic rename. Collect the verified bundle. Release the lock after verified cleanup.
+
+Use the six [native OS adapters](ADAPTERS.md) to inspect resources. Use the eleven setup profiles to select native packages.
+Apply the deadlines in the [case plan](PLAN.md). If a storage operation times out, record the timeout and retain its lock.
+If ownership is uncertain, preserve the worker and its fixture. Continue work on independent hosts.
+After an SSH interruption, read the saved launch token and worker state. Collect a terminal receipt without repeating the case.
+At the round deadline, publish a snapshot that includes every planned host. Publish late evidence in a new snapshot.
+
+## Reuse existing code
+
+| Existing component | Implementation task |
+| --- | --- |
+| `scripts/remote-test.py` and its worker | Reuse tested process observation and digest checks. Replace archive deployment and per-account locks with the common setup code. |
+| `scripts/build-unix.py` and `scripts/stage-unix.py` | Invoke the selected revision's native builders. Verify source, engine manifests, and staged artifacts. |
+| `scripts/build-linux-package.py`, `scripts/build-bsd-package.py`, and `scripts/build-macos-dmg.py` | Select the wrapper for that target. Verify the package digest and the installed payload for B05. |
+| `scripts/test-file-encryption-cli.py` | Map each observation to its E-series case. Add the missing recipient, output preservation, and damaged input assertions. |
+| Mounted payload and filesystem import scripts | Supply pinned fixtures and explicit binary paths. Compare observed hashes with the fixture lock. |
+| Desktop and recovery scripts | Record the actual frontend, native worker, and resource identities. Keep callback and installed desktop results distinct. |
+
+Use the [harness map](HARNESS_MAP.md) to assign the remaining scripts.
+For each retained assertion, record its original entry point, expected value, installed artifact, and native privilege.
+Remove any dependency on a lab username, a fixed UID, a dated cache, or a previous run.
+Test each adapter with a passing fixture and a deliberately failed assertion. A script exit alone cannot prove a case.
+
+## Evidence and report acceptance
+
+Implement the exact records in the [evidence specification](EVIDENCE.md).
+Verify the host ID, plan digest, recipe digest, artifact digest, and ordered assertion IDs before accepting a receipt.
+Reject unsafe paths and inconsistent terminal receipts. Store each verified bundle by its manifest digest.
+Keep earlier snapshots available after a late transfer.
+
+Use the [report contract](REPORT.md) to distinguish PASS, FAIL, BLOCKED, MISSING, and INVALID.
+Return 0 for PASS, 1 for FAIL, 2 for INCOMPLETE, and 64 for invalid input.
+Show the host counts and all planned cases. Preserve incomplete counts when another case fails.
+Render host and round views from the same verified data. Repeated offline renders must produce identical bytes.
+Package the specified report template with the tool. Keep report contracts and case specifications in this directory.
+
+## Implementation and native acceptance
+
+| Order | Work | Acceptance evidence |
+| --- | --- | --- |
+| 1 | Implement the shared inventory, planner, launch token, and collection state. | Pass T01–T07 with a fixed clock and a test SSH service. A repeated collection produces one terminal receipt. |
+| 2 | Run the Debian pilot on a stock disposable guest. | Build and install a full DEB. Pass S01 and E01 with its installed CLI. Restore the initial package state. |
+| 3 | Repeat the pilot on FreeBSD and arm64 macOS. | Verify the installed FreeBSD package and the copied Mac application. Record missing approvals or display access separately. |
+| 4 | Add the other eight host profiles from the setup plan. | Produce one native package and installed smoke result per host. Repeat with different SSH aliases and checkout paths. |
+| 5 | Add file, filesystem, device, desktop, regression, and native cases in small groups. | Compare catalog coverage with every applicable specification row. Record each native observation and cleanup result. |
+| 6 | Complete the [coordinator acceptance tests](CONTROL_TESTS.md). | Pass T01–T19. Verify detection of corrupt evidence, timeout retention, report counts, offline replay, and operation without a model. |
+| 7 | Run the complete suite on the project build hosts. | Publish the eleven-host snapshot, both HTML views, and the verdict for the exact product and suite commits. |
+
+Run tool tests on an assigned build host. Keep the workstation as the SSH coordinator.
+Use the private site file from the setup plan. Start each pilot with disposable fixtures.
+For device cases, verify the serial number, geometry, mount state, and assignment before use.
+Allow a reboot only on an assigned disposable guest. Never reboot the shared Mac.
+Verify a second setup run with zero configuration changes before accepting the Debian milestone.
+Test installation of the tool outside the product tree against a different product revision.
+Use setup results from configured lab hosts only for capabilities actually observed.
+Accept full qualification only when every planned case and the required cleanup pass.
+Keep run output outside Git. Commit one case adapter, report rule, or shared operation with its required tests.

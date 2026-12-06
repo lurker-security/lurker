@@ -16,6 +16,7 @@ Use [existing SSH jobs](REMOTE.md) for workspace and reviewed native recipes. Th
 
 | Specification | Use |
 | --- | --- |
+| [Implementation plan](IMPLEMENTATION_PLAN.md) | Build the qualification tool and verify it on the eleven hosts. |
 | [Host inventory](../ENVIRONMENT_SETUP/INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
 | [Existing SSH jobs](REMOTE.md) | Run a committed workspace check or a selected native job. |
 | [Round procedure](ROUND.md) | Clone the exact commit, build, resume observation and collect a round. |
