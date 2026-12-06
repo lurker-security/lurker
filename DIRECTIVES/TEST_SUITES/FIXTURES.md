@@ -1,0 +1,46 @@
+# Storage fixtures
+
+Use these bytes for the mounted storage cases. Stage the files before dispatch.
+Supply a verified offline copy or obtain the exact files from the listed sources.
+Reject a changed download. Never set the expected digest from a test output.
+
+| File | Bytes | SHA-256 before use | Source |
+| --- | ---: | --- | --- |
+| bitcoin.pdf | 184292 | `b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553` | https://bitcoin.org/bitcoin.pdf |
+| ethereum.pdf | 597589 | `d67c009c5d5a0542c8288aee3c4d470b3e2dbe6e664f72f00011543608477fa9` | https://ethereum.github.io/yellowpaper/paper.pdf |
+| transformer.pdf | 2215244 | `bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697` | https://arxiv.org/pdf/1706.03762 |
+| page.txt | 1674 | `3dd28fcbabe78fd1a6e5e0a2d5a71761328ad9680cd07eaddfce4167b07db861` | Text below |
+
+Repeat this five-line block six times. Use UTF-8 and one LF after each line.
+
+```text
+Lurker native filesystem qualification round.
+Write bytes to newly encrypted storage, close, reopen, compare, append and verify again.
+Use the downloaded Bitcoin, Ethereum and Transformer papers.
+Unicode: Việt Nam — 日本語.
+No historical receipt establishes this new run.
+```
+
+Use the `write`, `append` and `verify` phases of `scripts/test-mounted-payload.py`.
+Select `--third-paper transformer.pdf`. After append, require these two digests and the original three PDF digests.
+
+| File | Bytes | Final SHA-256 |
+| --- | ---: | --- |
+| page.txt | 1731 | `d75cfddb44bc2b7d10676e25e1ff75556e3e81eda9a9543bf838224a0b14a705` |
+| second.txt | 54 | `762925d808ef8158e2ed9a3a059558dc9aa51a43bd03bc813301de17ff4bbb6f` |
+
+## Device identity
+
+Use a new regular file per case. For device cases, create a disposable virtual disk.
+Use a loop device on Linux or an image attachment on the Mac.
+On BSD, use a disposable test disk with the topology required by the OS profile.
+Give the test disk a unique serial or storage UUID. Use two independent disks for RAID1C.
+Record the backing file, disk identity, partition identifiers, size, geometry and mount inventory.
+Recheck the complete identity immediately before each destructive operation. Refuse a changed, busy, shared or system target.
+Never select a disk by its device name alone. Never treat an existing host disk as a default fixture.
+
+Record the medium as file, virtual disk, assigned guest disk or physical sample.
+Use a physical sample only with an explicit site assignment by stable identity.
+If no safe device exists, block the device case. Continue file cases.
+Keep the virtual and physical results distinct. File results cannot fill an empty device row.
+Close directory vaults before their backing mounts. Detach only a verified resource owned by this case.
