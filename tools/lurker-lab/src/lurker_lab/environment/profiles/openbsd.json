@@ -10,6 +10,7 @@
   "tool_search": ["/usr/X11R6/bin"],
   "tools": {"make": "/usr/local/bin/gmake", "openssl": "/usr/local/bin/eopenssl40"},
   "packages": [
+    "age",
     "direnv", "bash",
     "git", "python", "rust", "gmake", "cmake-core", "ninja", "boost", "range-v3", "fmt",
     "spdlog", "jsoncpp", "libxkbcommon", "epoll-shim", "wayland", "e2fsprogs", "ntfs_3g",
