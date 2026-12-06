@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.downloads import extract_sdk, fetch_pinned, https_bytes
+from lurker_lab.common.downloads import extract_sdk, fetch_pinned, https_bytes, verify_sdk
 
 
 class DownloadTests(unittest.TestCase):
@@ -51,6 +51,10 @@ class DownloadTests(unittest.TestCase):
             extract_sdk(archive, destination)
             self.assertEqual((destination / "bin/go").read_bytes(), b"sdk")
             self.assertEqual((destination / "bin/go").stat().st_mode & 0o777, 0o755)
+            verify_sdk(archive, destination)
+            (destination / "bin/go").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "differs"):
+                verify_sdk(archive, destination)
 
 
 if __name__ == "__main__":

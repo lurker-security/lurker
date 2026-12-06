@@ -97,3 +97,36 @@ def extract_sdk(archive, destination, *, root="go"):
                         shutil.copyfileobj(incoming, outgoing)
                     target.chmod(0o755 if member.mode & 0o111 else 0o644)
         os.replace(temporary / root, destination)
+
+
+def verify_sdk(archive, destination, *, root="go"):
+    destination = private_directory(destination)
+    expected, total = {}, 0
+    with tarfile.open(archive, "r:gz") as source:
+        for member in source:
+            path = PurePosixPath(member.name)
+            if path.is_absolute() or ".." in path.parts or not path.parts or path.parts[0] != root:
+                raise ValueError("unsafe SDK archive path")
+            if not (member.isfile() or member.isdir()):
+                raise ValueError("SDK archive contains a link or special file")
+            if member.isdir():
+                continue
+            name = str(PurePosixPath(*path.parts[1:]))
+            total += member.size
+            if name in expected or total > 4 * 1024**3 or len(expected) >= 200000:
+                raise ValueError("invalid SDK archive inventory")
+            with source.extractfile(member) as incoming:
+                digest = hashlib.file_digest(incoming, "sha256").hexdigest()
+            expected[name] = {"sha256": digest, "bytes": member.size, "mode": 0o755 if member.mode & 0o111 else 0o644}
+    actual = {}
+    for path in destination.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("retained SDK contains a symbolic link")
+        if path.is_dir():
+            continue
+        if not path.is_file():
+            raise ValueError("retained SDK contains a special file")
+        actual[str(path.relative_to(destination))] = {"sha256": sha256_file(path), "bytes": path.stat().st_size,
+                                                     "mode": path.stat().st_mode & 0o777}
+    if not expected or actual != expected:
+        raise ValueError("retained SDK differs from its verified archive")
