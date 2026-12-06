@@ -91,7 +91,7 @@ def package_adapter(manager, sudo):
             manager, rpm_packages.installed, lambda name: rpm_packages.dnf_candidate(name, sudo),
             lambda: rpm_packages.repository_state(manager),
             [sudo, "-n", rpm_packages.DNF, "makecache", "--refresh"],
-            [sudo, "-n", rpm_packages.DNF, "--cacheonly", "install", "-y"],
+            [sudo, "-n", rpm_packages.DNF, "--setopt=metadata_expire=never", "install", "-y"],
             lambda name, version: name + "-" + version,
         )
     if manager == "zypper":

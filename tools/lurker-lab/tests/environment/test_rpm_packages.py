@@ -11,6 +11,11 @@ class RPMTests(unittest.TestCase):
         self.assertEqual(package_adapter("dnf", "/usr/bin/sudo").argument("cmake", "4.3.0-7.fc45"), "cmake-4.3.0-7.fc45")
         self.assertEqual(package_adapter("zypper", "/usr/bin/sudo").argument("cmake", "3.31.7-160100.2.1"), "cmake=3.31.7-160100.2.1")
 
+    def test_install_can_download_frozen_packages_without_refreshing_metadata(self):
+        install = package_adapter("dnf", "/usr/bin/sudo").install
+        self.assertNotIn("--cacheonly", install)
+        self.assertIn("--setopt=metadata_expire=never", install)
+
     def test_missing_and_ambiguous_native_versions(self):
         with patch("lurker_lab.environment.rpm_packages.query", return_value=CompletedProcess([], 1, "", "")):
             self.assertIsNone(installed("package"))
