@@ -32,9 +32,11 @@ def sha(path):
 def main():
     if platform.system() != "DragonFly" or not os.getuid() or os.getuid() != os.geteuid():
         raise RuntimeError("Native login-user control required")
-    old = Path.home() / ".cache/lurker/native-fresh-20261127-dragonflybsd/cryfs-native"
-    src, built = old / "patched", old / "patched-build"
-    work = Path(os.environ["LURKER_NATIVE_CACHE_DIR"]) / "cryfs-retained-fixes"
+    cache = Path(os.environ["LURKER_NATIVE_CACHE_DIR"])
+    inputs = cache / "cryfs-inputs"
+    src, built = inputs / "patched", inputs / "patched-build"
+    job = Path(os.environ["LURKER_TEST_JOB_DIR"])
+    work = cache / ("cryfs-blockstore-" + job.name)
     work.mkdir(mode=0o700)
     report = {"status": "incomplete", "source": os.environ["LURKER_TEST_SOURCE_COMMIT"],
               "scope": "actual blockstore unit only; no full engine, mount or product admission",
@@ -61,7 +63,7 @@ def main():
             if sha(src / name) != digest:
                 raise RuntimeError("Native durability headers changed: " + name)
         for name in [UNIT, HEADER]:
-            data = subprocess.check_output(["git", "-C", str(old / "source"), "show",
+            data = subprocess.check_output(["git", "-C", str(inputs / "source"), "show",
                                             "5d0cc36785d93e12250696a3ffc928042f2e8d61:" + name])
             path = work / name
             path.parent.mkdir(parents=True, exist_ok=True)
