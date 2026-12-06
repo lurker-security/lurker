@@ -59,20 +59,6 @@ Build only the creator with `python scripts/build-linux-userspace.py --only-crea
 
 `python scripts/test-linux-bundled.py --cli /path/to/lurker --result /tmp/lurker-result.json` runs the native CLI matrix as root **inside a disposable test VM**. It uses private `/tmp/lurker-bundled-test-*` images, checks all three algorithms for LUKS2, LUKS1 and VeraCrypt, and tests persistence, SQLite WAL, rename, incorrect keys, duplicate mounts and no-clobber create. It does not invoke a separately installed VeraCrypt. Logs/results survive failure, and backing storage is retained when safe unmount fails. The runner also checks native mounts/loop attachments before removing fixtures and preserves uncertain state after an operation timeout. This is additional coverage; optional stock-VeraCrypt interoperability tests remain separate. `python scripts/test-linux-creator.py --creator /path/to/lurker-veracrypt-create` checks rejection of mount/service/formatter operations, option injection and unsupported crypto arguments without creating a volume. Adding `--cli /path/to/lurker` as root in the test VM also verifies a backend beneath writable `/tmp` is rejected before execution.
 
-### Native validation recorded 2026-11-14
-
-On `archlinux-core-01` (x86-64, Linux 7.2.15, glibc 2.44), the CLI built from `1f03193cb574be085ad1fd5036f9dce1ad6b2889` passed all **9** privileged-route file-container cases: LUKS2/LUKS1/VeraCrypt × AES/Serpent/Twofish, binary-keyfile authentication, wrong keys, persistence, SQLite WAL/fsync, rename, duplicate/no-clobber guards and readonly. No separate `veracrypt` executable was installed. The root-refusing userspace stack passed all **3** native regression suites (265.94 s), including password/keyfile profiles, external filesystem interoperability and driver-crash recovery. No suite mounts remained.
-
-The tightened creator and elevated discovery passed **10** native argument/trust boundary checks. Generated reports with artifact hashes are retained under `target/remote-tests/linux-bundled-1f03193/`; full guest logs remain under private `/tmp/lurker-*` test directories. These are development-revision results, not qualification of later revisions, other distributions, release packages or physical devices. Runtime encryption tests ran only on the disposable guest; local work was limited to code/builds.
-
-### Staged package qualification recorded 2026-11-14
-
-The exact `76f05fbd2167313273c53201a070252719e4f4ea` package passed **195/195** CLI conformance checks on the Arch guest: LUKS2/LUKS1/kernel VeraCrypt and userspace VeraCrypt across all three ciphers, plus gocryptfs, CryFS and Cryptomator. It also passed **8** cross-mode exclusion cases, **9** owned-loop block-create profiles and **30** directory-daemon crash checks with committed, uncheckpointed SQLite FULL/WAL data. No separate VeraCrypt, Java or Go executable was on PATH. Cryptomator used private FUSE-NIO 5.1.0; CryFS included the reviewed fsync/mutation-lock patch. The terminal driver used committed ECHO-readiness fix `8bf9f0e`; a corrected user-process environment resumed the remaining phases without repeating passed kernel cells.
-
-The final `a16cd18b8462293c670e66803fc4e37fc4a9c59f` package includes guarded forced-publication fixes added after that baseline. Its focused delta passed **8/8** cross-mode cases and **4/4** real forced-replacement cases (24 checks: privileged LUKS2/LUKS1/VeraCrypt and userspace VeraCrypt, AES), including unchanged-target replacement, no-force preservation, filesystem replacement, persistence and readonly. The four new publication race/identity regressions passed within **41** core unit tests at `fd0e06c`. The final desktop release build passed; this is build evidence, not a desktop runtime test. No loops, Lurker mappings or backend processes remained after either completed package run.
-
-The native protocol-3 helpers are byte-identical to those that passed all **3** native userspace regression suites at `03ae13b` (262.63 s), including binary keyfiles, multiple inner filesystems and LKL crash recovery. Evidence and file hashes are retained under `target/linux-package-{76f05fbd21,a16cd18b84}/qualification/` and `target/native-source3-03ae13b96e/`. Final archive SHA-256: `4af894b74c1bc424ce6155f85c73c2917516c156e1ef7d9c06999787da5cb02b`. These runs qualify the staged Arch/glibc dependency closure and private fixtures; they do not establish cross-distribution binary portability, physical-disk behavior or a security audit. All encryption runtime work used the guest; endeavour was used only for code and builds.
-
 ## Supported unprivileged operations
 
 - Create normal VeraCrypt file containers with AES, Serpent or Twofish, SHA-512, PIM 0 and either a password or one binary keyfile. Cipher profiles match the privileged route. Files are fully initialized, protected with mode 0600, and contain Btrfs; minimum size is 128 MiB.
@@ -115,57 +101,6 @@ The architectural advantage is a smaller initial privilege scope for some failur
 - **Pinned dependencies need ongoing maintenance.** Host kernel updates do not update the filesystem code embedded in lurker-fs. Review upstream VeraCrypt/LKL security fixes and refresh/rebuild the private crypto helper and external host filesystem prerequisite when needed; pinning provides reproducibility, not an assurance that a revision has no vulnerabilities.
 
 Further work should verify memory/dump/debugger policies, assess a dedicated process sandbox, and extend fault injection to resource exhaustion and abrupt termination across startup/shutdown stages.
-
-On Debian KVM (`6.12.117+deb13-cloud-amd64`), the hash-verified `a60e4bc`
-package was extracted without installation. UID 1300 created, opened, wrote
-to, and closed a disposable VeraCrypt volume. The live LKL driver and two
-VeraCrypt processes reported `VmLck: 0 kB` and an 8 MiB locked-memory limit.
-The guest had no active swap. All three processes inherited a zero soft core
-size limit with an unlimited hard limit and had `coredump_filter` set to
-`00000033`. The guest's `core_pattern` was `core` and `ptrace_scope` was 0.
-This observation establishes the settings for that login session. It leaves
-dumpability, tracing, and paging on other environments untested. Teardown
-removed the fixture and left neither FUSE layer, any live owned process, nor
-a session record. The package and binary digests and raw `/proc` fields are
-in `target/goal-validation/linux-runtime-audit-a5a1857/lkl-runtime.json`.
-
-The `ca3c845` package used LKL revision
-`d0f76a77e8c2ca68bd7d96190b8da09040eab072`. Its 140-file Btrfs tree matched
-mainline `v6.12`, and the `v6.12.118` stable release changed 85 of those files.
-
-New userspace builds apply the pinned `v6.12.118` stable patch to that LKL
-revision before Lurker's integration patch. The integration uses the stable
-kernel's generic tracing header for the LKL architecture. The builder verifies
-the patch archive on every build and independently reconstructs affected source
-files to check the build cache. Offline builds use an existing verified
-`patch-6.12.118.xz` in the source cache. The versioned LKL source directory
-leaves earlier caches available. The package provenance includes the stable
-patch version, source URL and SHA-256.
-
-The stable update applied to 14,215 paths. Comparing the result with the
-signed kernel.org release verified 14,055 file and mode matches, 142 matching
-deletions, and 18 LKL differences. All 85 changed Btrfs files matched the
-signed release. Arch KVM built the helper and passed 39 unprivileged VeraCrypt
-checks with AES, Serpent, and Twofish using the `ca3c845` CLI and the updated
-filesystem driver. An additional AES vault created with the previous driver
-reopened with the updated driver, which read the original file and SQLite
-row and wrote a second pair. Reopening with the previous driver verified both
-pairs and SQLite integrity. The signed-tree comparison, build and runtime
-logs are under `target/goal-validation/release-inputs-review/`.
-
-The integrated Arch build verified 87,060 source inputs before a cold
-compilation and again when reusing the resulting cache. Its historical packaged `lurker-fs`
-SHA-256 is `34eccca4ab65712f4e14e80023f09b0b4bc42518a8046ece175968a8d99c0ebe`.
-The full `1e04b85` Arch archive passed all five login-user VeraCrypt AES
-recovery checks after an actual KVM power cut. See the [power-loss campaign](../DIRECTIVES/TEST_SUITES/POWER_LOSS.md).
-
-https://github.com/lkl/linux/tree/d0f76a77e8c2ca68bd7d96190b8da09040eab072/fs/btrfs
-
-https://github.com/torvalds/linux/tree/v6.12/fs/btrfs
-
-https://github.com/gregkh/linux/tree/v6.12.118/fs/btrfs
-
-https://www.kernel.org/signature.html
 
 ## Source identity and cross-mode exclusion
 
