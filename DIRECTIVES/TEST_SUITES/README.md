@@ -8,18 +8,9 @@ This directory specifies the future test runner. The case definitions, expected 
 The runner uses no LLM or AI agent for setup, execution, analysis or reporting.
 Random test credentials and native encryption randomness are permitted. Compare operations, identities and restored bytes.
 
-## Run a round
+## Using the specifications
 
-1. Start from a clean clone. Select the product commit.
-2. Prepare the eleven hosts using the [environment and packaging specifications](../ENVIRONMENT_SETUP/README.md).
-3. Fill in the TOML inventory. Assign disposable disks and guest reboot permissions where required.
-4. Run the coordinator command specified in [Round procedure](ROUND.md).
-5. Open `reports/REVISION/index.html` under the local round directory.
-6. Open the detail view for a case's assertions, redacted log and cleanup evidence.
-
-Use all eleven hosts for every submitted change and build.
-An unavailable host or prerequisite stays visible in the report.
-Only a verified passing round qualifies the candidate within its recorded scope.
+Use [existing SSH jobs](REMOTE.md) for workspace and reviewed native recipes. The [round procedure](ROUND.md) defines the full qualification coordinator interface. Each submitted build targets all eleven hosts. A full passing qualification requires verified installed-product results for every applicable case. The two report views summarize the round and its individual assertions.
 
 ## Coordinator specifications
 
