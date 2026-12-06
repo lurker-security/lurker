@@ -100,7 +100,8 @@ def create(args):
         "virt-install", "--connect", args.uri, "--name", name, "--uuid", str(identifier),
         "--memory", "4096", "--vcpus", "2", "--cpu", "host-passthrough", "--osinfo", "generic",
         "--import", "--disk", f"path={disk},format=qcow2,bus=virtio", "--disk", f"path={seed},device=cdrom",
-        "--network", f"network={args.network},model=virtio,mac={mac}", "--graphics", "none",
+        "--network", f"network={args.network},model=virtio,mac={mac}",
+        "--graphics", "vnc,listen=127.0.0.1", "--video", "vga",
         "--console", "pty,target.type=serial", "--noautoconsole",
         "--metadata", "description=Lurker lab stock fixture " + str(identifier),
     ])
