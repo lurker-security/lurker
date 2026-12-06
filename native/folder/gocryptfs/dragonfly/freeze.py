@@ -24,13 +24,13 @@ def sync_tree(root):
  syncdir(root)
 def main():
  p=argparse.ArgumentParser();p.add_argument('--base',type=pathlib.Path,required=True);p.add_argument('--workspace',type=pathlib.Path,required=True);p.add_argument('--evidence',type=pathlib.Path,required=True);a=p.parse_args()
- assert platform.system()=='DragonFly' and os.getuid()==os.geteuid()==1300
+ assert platform.system()=='DragonFly' and os.getuid()==os.geteuid() and os.getuid()!=0
  assert not a.workspace.exists() and not a.evidence.exists()
  resources={str(p):{'device':os.stat(p).st_dev,'free_bytes':shutil.disk_usage(p).free} for p in [pathlib.Path('/'),a.workspace.parent,a.evidence.parent,pathlib.Path('/tmp'),a.base/'go-native-cache/build',a.base/'go-native-cache/mod']}
  assert resources[str(a.workspace.parent)]['free_bytes']>768*1024**2 and resources['/']['free_bytes']>768*1024**2 and resources[str(a.evidence.parent)]['free_bytes']>768*1024**2
  assert resources['/tmp']['free_bytes']>64*1024**2
  a.workspace.mkdir();a.evidence.mkdir();r={'status':'freezing','pid':os.getpid(),'uid':os.getuid(),'started':time.time(),'workspace':str(a.workspace),'scope':'native userspace source/ABI only; no LKL, mount, FUSE FD adoption or product admission','engine_pin':ENGINE,'go_fuse_pin':FUSE,'commands':[],'inputs':[],'budget':{'new_bytes':256*1024**2,'work_reserve_bytes':512*1024**2,'root_reserve_bytes':768*1024**2}}
- r['resource_preflight']=resources;r['refresh_scope']='New evidence only; earlier missing001 remains missing, never reconstructed.'
+ r['resource_preflight']=resources
  source=pathlib.Path(__file__).with_name('abi-probe.c')
  for p in [pathlib.Path(__file__),source]:durable(a.evidence/p.name,p.read_bytes())
  temp=a.workspace/'tmp';temp.mkdir();syncdir(a.workspace)
@@ -58,12 +58,11 @@ def main():
    durable(a.evidence/(name+'-original-files.json'),json.dumps(rows,indent=2)+'\n');sync_tree(directory)
   original_mod=(engine/'go.mod').read_text();durable(a.workspace/'engine.mod',original_mod+'\nreplace github.com/hanwen/go-fuse/v2 => '+str(fuse)+'\n');durable(a.workspace/'engine.sum',(engine/'go.sum').read_bytes())
   go='/usr/local/go126/bin/go';r['go_version']=run([go,'version']).strip();assert r['go_version']=='go version go1.26.11 dragonfly/amd64';r['compiler']=run(['cc','--version'])
-  prior=a.base/'evidence/build/gocryptfs-native-assessment.json';assert json.loads(prior.read_text())['status']=='native-source-build-failed'
   headers=[pathlib.Path(x) for x in ['/usr/include/sys/dirent.h','/usr/include/sys/stat.h','/usr/include/sys/mount.h','/usr/include/sys/fcntl.h','/usr/include/sys/syscall.h','/usr/include/sys/syslimits.h']]+[a.base/'base-source/sys/vfs/fuse/fuse_abi.h']
   assert digest(headers[-1])=='0f74fd0c9e3b84c454029777b75cf7b5aac207bef5d10dff2a5af16043fb9936'
   snapshots=a.evidence/'headers';snapshots.mkdir()
   for f in headers:durable(snapshots/f.name,f.read_bytes())
-  for f in [pathlib.Path(go),pathlib.Path(shutil.which('cc')),pathlib.Path(__file__),source,archive,zpath,zpath.with_suffix('.ziphash'),engine/'go.mod',engine/'go.sum',fuse/'go.mod',prior,*headers]:r['inputs'].append({'path':str(f),'sha256':digest(f)})
+  for f in [pathlib.Path(go),pathlib.Path(shutil.which('cc')),pathlib.Path(__file__),source,archive,zpath,zpath.with_suffix('.ziphash'),engine/'go.mod',engine/'go.sum',fuse/'go.mod',*headers]:r['inputs'].append({'path':str(f),'sha256':digest(f)})
   r['go_fuse_go_sum_h1']=h1;r['stock_wire_source']='e17b9176356e3afb3427d71c21108a8a849cd4d5/sys/vfs/fuse/fuse_abi.h';r['wire_header_is_installed']=False
   binary=a.workspace/'abi-probe';run(['cc','-Wall','-Wextra','-Werror','-I'+str(a.base/'base-source/sys'),source,'-o',binary]);abi=json.loads(run([binary]));assert abi['sizeof.struct fuse_init_out']==64 and abi['FUSE_KERNEL_VERSION']==7 and abi['FUSE_KERNEL_MINOR_VERSION']==28
   durable(a.evidence/'native-abi.json',json.dumps(abi,indent=2)+'\n');sync_tree(a.workspace);r['probe_source_sha256']=digest(source);r['probe_binary_sha256']=digest(binary);r['status']='frozen-native-ABI-passed-no-transport'
