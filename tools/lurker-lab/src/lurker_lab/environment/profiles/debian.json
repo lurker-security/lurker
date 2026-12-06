@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "debian",
+  "release_pattern": "13(?:\\..*)?",
+  "manager": "apt",
+  "candidate_format": "deb",
+  "rust": "rustup",
+  "bootstrap": ["git", "python3", "ca-certificates", "curl", "xz-utils"],
+  "packages": [
+    "build-essential", "pkg-config", "cmake", "ninja-build", "autoconf", "automake",
+    "libtool", "make", "patch", "binutils", "bison", "flex", "gettext", "unzip", "zip",
+    "libfuse-dev", "libfuse3-dev", "libboost-all-dev", "libssl-dev", "libwxgtk3.2-dev",
+    "libxkbcommon-dev", "libxkbcommon-x11-dev", "libwayland-dev", "libfontconfig1-dev",
+    "libx11-dev", "libxcursor-dev", "libxrandr-dev", "libxi-dev", "libgl1-mesa-dev",
+    "libudev-dev", "libpam0g-dev", "uuid-dev", "zlib1g-dev", "libbz2-dev", "liblzma-dev",
+    "libzstd-dev", "liblzo2-dev", "libjson-c-dev", "golang-go", "openjdk-25-jdk-headless",
+    "maven", "python3-venv", "cryptsetup-bin", "btrfs-progs", "xfsprogs", "e2fsprogs",
+    "dosfstools", "exfatprogs", "ntfs-3g", "gnupg", "openssl", "pinentry-curses",
+    "fuse3", "xvfb", "xauth", "xdotool", "fonts-dejavu-core"
+  ]
+}
