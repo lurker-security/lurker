@@ -7,6 +7,7 @@
   "rust": "rustup",
   "bootstrap": ["git", "python315", "ca_root_nss", "curl"],
   "packages": [
+    "direnv",
     "git", "python315", "uv", "rustup-init", "gmake", "pkgconf", "cmake-core", "ninja",
     "binutils", "bison", "boost-libs", "range-v3", "spdlog", "jsoncpp", "libuuid",
     "go", "openjdk25", "maven39", "fusefs-libs", "fusefs-libs3", "libxkbcommon",
