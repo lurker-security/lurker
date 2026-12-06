@@ -85,6 +85,24 @@ def package_adapter(manager, sudo):
             [sudo, "-n", pacman_packages.PACMAN, "-S", "--needed", "--noconfirm"],
             lambda name, version: name + "=" + version,
         )
+    if manager == "dnf":
+        from . import rpm_packages
+        return PackageAdapter(
+            manager, rpm_packages.installed, lambda name: rpm_packages.dnf_candidate(name, sudo),
+            lambda: rpm_packages.repository_state(manager),
+            [sudo, "-n", rpm_packages.DNF, "makecache", "--refresh"],
+            [sudo, "-n", rpm_packages.DNF, "--cacheonly", "install", "-y"],
+            lambda name, version: name + "-" + version,
+        )
+    if manager == "zypper":
+        from . import rpm_packages
+        return PackageAdapter(
+            manager, rpm_packages.installed, rpm_packages.zypper_candidate,
+            lambda: rpm_packages.repository_state(manager),
+            [sudo, "-n", rpm_packages.ZYPPER, "--non-interactive", "refresh"],
+            [sudo, "-n", rpm_packages.ZYPPER, "--non-interactive", "--no-refresh", "install", "--no-recommends"],
+            lambda name, version: name + "=" + version,
+        )
     raise ValueError(f"native package adapter is unavailable: {manager}")
 
 
