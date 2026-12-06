@@ -4,13 +4,7 @@ These are host libraries, installed separately from Lurker. Never place them in
 Lurker's private backend directory or include them in its packages. The pinned
 NetBSD 11 source and correction were natively qualified on NetBSD 11.1 amd64.
 
-The stock userland stack has three demonstrated access problems: native vnode
-access bits differ from the stable libpuffs API bits, libperfuse can use stale
-cached attributes, and ReFUSE lacks complete access and mounting-user admission.
-Reported inode ownership/modes alone do not prove permission enforcement. Native
-controls reproduced foreign-user reads despite private modes.
-
-`fuse-access.patch` corrects the userland access boundary without changing the
+`native/netbsd/fuse-access.patch` corrects the userland access boundary without changing the
 kernel, cache flags, flush behavior or encryption profiles. It accepts native and
 legacy basic access bits, keeps libperfuse attributes current, and applies FUSE
 mounting-user admission across credential-bearing ReFUSE operations. Standard

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 fn prerequisite(detail: &str) -> AppError {
     AppError::new(format!(
-        "NetBSD native FUSE permission support is unavailable ({detail}). Install the host prerequisite described in native/netbsd/README.md before retrying; no filesystem driver was started."
+        "NetBSD native FUSE permission support is unavailable ({detail}). Install the host prerequisite described in DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md before retrying; no filesystem driver was started."
     ))
 }
 
