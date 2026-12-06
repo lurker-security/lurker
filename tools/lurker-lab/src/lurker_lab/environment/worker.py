@@ -18,7 +18,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
-from . import tool_aliases
+from . import sdks, tool_aliases
 
 
 class LocalTransport:
@@ -61,6 +61,10 @@ def execute(request, job):
     environment = tool_environment(host, profile)
     os.environ["PATH"] = environment["PATH"]
     lockfile, changes, missing = prepare_packages(profile, identity.sudo, job, apply=request["action"] == "apply")
+    host, sdk_changes, sdk_capabilities, toolchains = sdks.prepare(
+        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
+        select_python="python" not in request["host"]["tools"])
+    changes.extend(sdk_changes)
     alias_changes, alias_capability, alias_directory = tool_aliases.prepare(
         host, roots["cache_root"], job, apply=request["action"] == "apply")
     changes.extend(alias_changes)
@@ -89,6 +93,7 @@ def execute(request, job):
             changes.append({"id": "development-checkout", "owner": identity.uid, "before": None,
                             "observed": checkout, "status": "ready"})
     capabilities = probe_capabilities(host, identity, profile, alias_directory)
+    capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
     exported = {"PATH": environment["PATH"]}
     java = next((record for record in capabilities if record["id"] == "tool.java"), None)
@@ -123,13 +128,17 @@ def execute(request, job):
             observed = lockfile["packages"]
             capabilities.append(capability("packages.lock", expected, observed, expected == observed,
                                            "Reconcile changed native packages and apply setup again."))
+            expected_tools = previous.get("toolchains")
+            capabilities.append(capability("toolchains.lock", expected_tools, toolchains,
+                                           expected_tools == toolchains,
+                                           "Reconcile changed user SDKs and apply setup again."))
     blocked = [record["id"] for record in capabilities if record["status"] == "blocked"]
     receipt = {
         "schema": 1, "action": request["action"], "operation": request["operation"], "host_id": host.id, "identity": identity.record(),
         "tools_commit": request["tools_commit"], "tools_sha256": request["tools_sha256"],
         "source": request.get("source"), "inventory_sha256": request["inventory_sha256"],
         "profile_sha256": profile["sha256"], "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
-        "dependency_lock": lockfile, "checkout": checkout, "changes": request["bootstrap_changes"] + changes,
+        "dependency_lock": lockfile, "toolchains": toolchains, "checkout": checkout, "changes": request["bootstrap_changes"] + changes,
         "capacity": capacity, "settings": settings, "environment": exported, "capabilities": capabilities,
         "missing_packages": missing if request["action"] != "apply" else [],
         "status": "blocked" if blocked or (missing and request["action"] != "apply") else "ready",

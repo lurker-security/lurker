@@ -44,6 +44,7 @@ class WorkerTests(unittest.TestCase):
             atomic_json(root / "dependency-lock.json", {"packages": {}})
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
+                 patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
                  patch("lurker_lab.environment.worker.prepare_packages", return_value=({"packages": {}}, [], [])), \
                  patch("lurker_lab.environment.worker.probe_capabilities", return_value=[]):
                 result = execute(request, root)
