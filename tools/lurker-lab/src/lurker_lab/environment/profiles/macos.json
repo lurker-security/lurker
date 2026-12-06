@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "macos",
+  "release_pattern": "27\\..*",
+  "manager": "brew",
+  "candidate_format": "dmg",
+  "rust": "rustup",
+  "bootstrap": ["git", "python@3.15", "uv"],
+  "tool_search": [
+    "/opt/homebrew/opt/openjdk/bin",
+    "/opt/homebrew/opt/llvm@19/bin",
+    "/opt/homebrew/opt/openssl@4/bin",
+    "/opt/homebrew/opt/e2fsprogs/sbin"
+  ],
+  "packages": [
+    "git", "uv", "rustup", "go", "cmake", "ninja", "pkgconf", "maven", "openjdk",
+    "autoconf", "automake", "libtool", "gettext", "llvm@19", "gnupg", "openssl@4",
+    "pinentry", "e2fsprogs", "fontconfig", "xz", "zstd", "curl"
+  ]
+}
