@@ -1,0 +1,82 @@
+# Native BSD packages
+
+Build and stage the exact product commit on the target BSD using
+`scripts/build-unix.py` or the verified remote runner. Then wrap that archive
+on the same guest, as the build user. The wrapper verifies the archive digest,
+source commit, native audit, packaged payload bytes, links and file ownership.
+It preserves the original staged manifest inside the native package.
+
+```sh
+python scripts/build-bsd-package.py \
+  --archive /absolute/stage/package.tar.gz \
+  --sha256 FULL_STAGED_ARCHIVE_SHA256 --commit FULL_SOURCE_COMMIT \
+  --version 0.1.0 --output /absolute/output/lurker-0.1.0.pkg
+```
+
+On NetBSD and OpenBSD, use `lurker-0.1.0.tgz` for the output name. Save the
+JSON receipt printed by the wrapper. It identifies the product source, archive,
+package and wrapper digests, package ABI, selected backends and desktop payload.
+An output path already in use is refused.
+
+| Target | Native tool | Install prefix |
+| --- | --- | --- |
+| FreeBSD | `pkg create` | `/usr/local` |
+| DragonFly BSD | `pkg create` | `/usr/local` |
+| NetBSD | `pkg_create` | `/usr/pkg` |
+| OpenBSD | `pkg_create` | `/usr/local` |
+
+Stage with the backends for the target. A CLI-only stage produces a CLI-only
+package. Desktop packages need the native X11 libraries, xkbcommon and sudo.
+Use the distribution's X11 sets on NetBSD and OpenBSD. The package installs
+the private helper alongside the desktop binary. Administrators supply the
+sudo policy and any native FUSE device access. FreeBSD PEFS requires the
+`pefs-kmod` package matching the running kernel. The wrapper confirms that
+the staged PEFS utility and matching module come from that package and adds
+it as a dependency.
+
+FreeBSD Cryptomator packages declare the host FUSE3 library separately from the
+private Java runtime, including the library loaded dynamically through Java FFM.
+The package does not configure user mounts, load fusefs or grant device access.
+Also check package origins during host maintenance: this project's local
+`security/lurker` package differs from the repository's unrelated
+`mail/lurker` package. Do not let an ordinary upgrade replace the test candidate
+with that package; a scoped native package lock can protect the intended artifact.
+
+NetBSD CryFS and the CGD NTFS, exFAT and ext4 adapters require the separately
+installed native FUSE permission corrections in `native/netbsd/README.md`.
+That guide covers the pinned host-library build, administrator installation,
+backups and native caller-access checks. Lurker requires puffs access ABI 1,
+perfuse access-cache 1 for NTFS, and ReFUSE access policy 2 for CryFS/exFAT/ext4;
+the ext4 adapter requests `default_permissions`. Stock libraries lacking these
+capabilities are refused before the affected filesystem operation. FUSE runtime
+libraries and filesystem drivers stay on the host, outside the Lurker package.
+
+The BSD VeraCrypt build ships both the wxWidgets exception and its full
+Library GPL text from the pinned wxWidgets archive. The backend manifest
+records both SHA-256 digests, and Unix staging requires both entries.
+
+
+DragonFly VeraCrypt candidate packages use `--select veracrypt` explicitly
+with `scripts/build-unix.py`. Add `--select luks1` to include both native routes.
+The corresponding artifact kind is `veracrypt-dragonfly`. Use
+`scripts/build-dragonfly-tcplay.py --source-dir CACHE --output-dir OUTPUT` to
+build it separately. Add `--offline` after populating the source cache. When
+refreshing the DragonFly source pin, review `native/dragonfly-tcplay/lurker.patch`
+and verify every source hash in `native/dragonfly-tcplay/sources.json` before rerunning
+native qualification. The package includes the wrapper, provenance and notices.
+At runtime it uses DragonFly's base libraries, vnode and device-mapper facilities,
+`fstyp`, and the native HAMMER2 and FAT32 formatters. HAMMER2 mounts use the
+native system call in local mode. FAT32 mounts use `mount_msdos`.
+
+Use `pkg add` and `pkg delete` on FreeBSD and DragonFly. Use `pkg_add` and
+`pkg_delete` on NetBSD and OpenBSD. OpenBSD's distribution policy requires a
+trusted source or signed packages for normal distribution. Use `-Dunsigned`
+only for a locally built artifact with verified provenance in a disposable
+test. The wrapper creates artifacts and declares dependencies without
+installing them or changing administrator policy.
+
+During tests, keep the package database and install prefix both isolated.
+OpenBSD `pkg_add -B` relocates payload paths and needs an explicit
+`PKG_DBDIR` for database isolation. Seed the alternate root with the
+distribution runtime dependencies before checking native install, and
+verify the original database and install paths independently.
