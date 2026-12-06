@@ -2,11 +2,12 @@
 
 from pathlib import Path
 import shutil
+import subprocess
 
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .build_inputs import fingerprint
+from .build_inputs import compatible_retained_inputs, fingerprint
 from .probes import capability
 from .protected_install import artifact_inventory, install, observe_installation
 from .sdk_steps import command
@@ -72,9 +73,16 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         (expected.get("fingerprint"), expected.get("inputs")) if expected else (None, None))
     installed = observe_installation(ROLE, "fuse-ufs")
     saved = read_json(Path(installed["manifest"]).parent / "lab-inputs.json") if installed else None
-    accepted = bool(saved) and key is not None and saved["fingerprint"] == key
+    accepted = bool(saved) and key is not None and (saved["fingerprint"] == key
+                                                  or (apply and compatible_retained_inputs(saved["inputs"], inputs)))
+    if accepted:
+        probe = subprocess.run([installed["path"], "--help"], env=environment, capture_output=True, timeout=30)
+        accepted = probe.returncode == 0
     changes = []
     record = {"schema": 1, "role": ROLE, "fingerprint": key, "inputs": inputs, "installed": installed}
+    if accepted:
+        record.update(fingerprint=saved["fingerprint"], inputs=saved["inputs"], requested_fingerprint=key,
+                      origin=saved, reused="verified-installed-prerequisite")
     if not accepted and apply:
         free = shutil.disk_usage(roots["cache_root"]).free
         if free < RESERVE:
@@ -94,5 +102,10 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
         installed = observe_installation(ROLE, "fuse-ufs")
         record["installed"] = installed
         accepted = installed is not None
-    return changes, capability("host.linux-ufs2", {"fingerprint": key}, {"installation": installed}, accepted,
+    observed = {"installation": installed}
+    if installed and accepted:
+        probe = subprocess.run([installed["path"], "--help"], env=environment, capture_output=True, timeout=30)
+        observed["help_exit"] = probe.returncode
+        accepted = probe.returncode == 0
+    return changes, capability("host.linux-ufs2", {"fingerprint": record["fingerprint"], "help_exit": 0}, observed, accepted,
                                "Apply setup to build and install the pinned UFS2 driver with its reviewed corrections."), record
