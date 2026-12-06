@@ -17,7 +17,7 @@ from lurker_lab.common.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import bundle_source, package_tools, transfer_file
-from lurker_lab.common.ssh import RemoteCommandError, SSH, inspect_hosts
+from lurker_lab.common.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from .bootstrap import bootstrap, resolve
 from .profiles import check_release, load_profile
@@ -175,6 +175,7 @@ def main(argv=None):
     try:
         site = load_site(args.config)
         selected = site.selected(args.host)
+        ssh_options()
         identities, errors = inspect_hosts(site.selected())
         if args.action == "recover":
             if not args.operation or not all(character.isalnum() or character == "-" for character in args.operation):

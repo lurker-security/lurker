@@ -1,6 +1,7 @@
 from pathlib import Path
 from unittest.mock import patch
 import subprocess
+import tempfile
 import unittest
 
 from lurker_lab.common.inventory import load_site
@@ -21,6 +22,17 @@ def probe(host_id="debian", machine="machine-1"):
 
 
 class SSHTests(unittest.TestCase):
+    def test_isolated_ssh_configuration_preserves_strict_verification(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "ssh config"
+            config.write_text("Host lab-host\n  HostName 127.0.0.1\n")
+            with patch.dict("os.environ", {"LURKER_LAB_SSH_CONFIG": str(config)}), \
+                 patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"", b"")) as run:
+                SSH(SITE.hosts["debian"]).run(["/usr/bin/true"])
+            argv = run.call_args.args[0]
+            self.assertEqual(argv[argv.index("-F") + 1], str(config))
+            self.assertIn("-oStrictHostKeyChecking=yes", argv)
+
     def test_command_failure_and_transport_failure_are_distinct(self):
         transport = SSH(SITE.hosts["debian"])
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 7, b"", b"failure")):

@@ -2,6 +2,8 @@
 
 from dataclasses import asdict, dataclass
 import hashlib
+import os
+from pathlib import Path
 import shlex
 import subprocess
 
@@ -20,14 +22,25 @@ class RemoteCommandError(RemoteError):
         self.returncode = returncode
 
 
+def ssh_options():
+    options = ["ssh", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oConnectTimeout=10",
+               "-oServerAliveInterval=15", "-oServerAliveCountMax=3"]
+    configured = os.environ.get("LURKER_LAB_SSH_CONFIG")
+    if configured:
+        path = Path(configured).expanduser().resolve()
+        if not path.is_file():
+            raise ValueError("LURKER_LAB_SSH_CONFIG must identify an OpenSSH configuration file")
+        options += ["-F", str(path)]
+    return options
+
+
 class SSH:
     def __init__(self, host: Host):
         self.host = host
 
     def run(self, argv, *, data=None, timeout=60, check=True):
         command = [
-            "ssh", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
-            "-oConnectTimeout=10", "-oServerAliveInterval=15", "-oServerAliveCountMax=3",
+            *ssh_options(),
             self.host.ssh, shlex.join(list(map(str, argv))),
         ]
         try:
