@@ -1,0 +1,59 @@
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.common.source import bundle_source, checkout_source, package_tools, private_directory
+
+
+class SourceTests(unittest.TestCase):
+    def test_full_bundle_and_edit_preservation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "product"
+            subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+            (repo / "file").write_text("first revision\n")
+            subprocess.run(["git", "-C", str(repo), "add", "file"], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                            "commit", "--quiet", "-m", "local-only input"], check=True)
+            bundle = root / "source.bundle"
+            expected = bundle_source(repo, "HEAD", bundle)
+            development = root / "development"
+            initial = checkout_source(bundle, development, expected, development=True)
+            self.assertFalse(initial["dirty"])
+            (development / "file").write_text("developer's edit\n")
+            repeated = checkout_source(bundle, development, expected, development=True)
+            self.assertTrue(repeated["dirty"])
+            self.assertEqual((development / "file").read_text(), "developer's edit\n")
+            round_path = root / "round-1"
+            checkout_source(bundle, round_path, expected)
+            self.assertEqual((round_path / "file").read_text(), "first revision\n")
+            (round_path / "extra").write_text("unexpected")
+            with self.assertRaisesRegex(ValueError, "differs"):
+                checkout_source(bundle, round_path, expected)
+            bundle.write_bytes(bundle.read_bytes() + b"corruption")
+            with self.assertRaisesRegex(ValueError, "digest"):
+                checkout_source(bundle, root / "round-2", expected)
+
+    def test_tool_package_is_reproducible(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertEqual(package_tools(root / "one.zip"), package_tools(root / "two.zip"))
+
+    def test_private_root_and_strict_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            private = private_directory(root / "private")
+            atomic_json(private / "record.json", {"schema": 1})
+            self.assertEqual(read_json(private / "record.json"), {"schema": 1})
+            (private / "record.json").write_text('{"schema":1,"schema":2}')
+            with self.assertRaisesRegex(ValueError, "duplicate JSON"):
+                read_json(private / "record.json")
+            (root / "alias").symlink_to(private, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "private directory"):
+                private_directory(root / "alias")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,130 @@
+"""Transfer an exact Git revision and preserve the developer's existing checkout."""
+
+import os
+from pathlib import Path
+import stat
+import subprocess
+import tempfile
+import zipfile
+
+from .records import sha256_file
+
+
+SOURCE_REF = "refs/heads/lurker-source"
+
+
+def git(repo, *args, executable="git"):
+    return subprocess.check_output([executable, "-C", str(repo), *args], text=True).strip()
+
+
+def bundle_source(repo, revision, destination):
+    repo = Path(repo).resolve()
+    commit = git(repo, "rev-parse", "--verify", "--end-of-options", revision + "^{commit}")
+    tree = git(repo, "rev-parse", commit + "^{tree}")
+    destination = Path(destination).resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="lurker-bundle-") as directory:
+        subprocess.run(["git", "init", "--bare", "--quiet", directory], check=True)
+        subprocess.run(["git", "-C", directory, "fetch", "--quiet", "--no-tags", str(repo),
+                        commit + ":" + SOURCE_REF], check=True)
+        subprocess.run(["git", "-C", directory, "bundle", "create", str(destination), SOURCE_REF], check=True)
+    return {"commit": commit, "tree": tree, "ref": SOURCE_REF,
+            "sha256": sha256_file(destination), "bytes": destination.stat().st_size}
+
+
+def package_tools(destination):
+    """Create a deterministic importable ZIP with only package sources and data."""
+    package = Path(__file__).resolve().parents[1]
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(package.rglob("*")):
+            if not path.is_file() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):
+                continue
+            info = zipfile.ZipInfo(str(path.relative_to(package.parent)), date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            archive.writestr(info, path.read_bytes())
+    return {"sha256": sha256_file(destination), "bytes": destination.stat().st_size}
+
+
+def private_directory(path):
+    path = Path(path)
+    path.mkdir(parents=True, mode=0o700, exist_ok=True)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError(f"require a login-owned private directory: {path}")
+    return path
+
+
+def checkout_source(bundle, destination, expected, git_path="git", development=False):
+    bundle = Path(bundle)
+    if sha256_file(bundle) != expected["sha256"]:
+        raise ValueError("Git bundle digest mismatch")
+    destination = Path(destination)
+    if destination.is_symlink():
+        raise ValueError("checkout root cannot be a symbolic link")
+    if destination.exists():
+        if not (destination / ".git").is_dir() or (destination / ".git").is_symlink():
+            raise ValueError("existing checkout lacks its own Git directory")
+        if not development:
+            actual_commit = git(destination, "rev-parse", "HEAD", executable=git_path)
+            actual_tree = git(destination, "rev-parse", "HEAD^{tree}", executable=git_path)
+            dirty = git(destination, "status", "--porcelain", "--untracked-files=all", executable=git_path)
+            if actual_commit != expected["commit"] or actual_tree != expected["tree"] or dirty:
+                raise ValueError("existing qualification checkout differs from the frozen source")
+    else:
+        with tempfile.TemporaryDirectory(prefix=".clone-", dir=destination.parent) as directory:
+            checkout = Path(directory) / "checkout"
+            subprocess.run([git_path, "clone", "--quiet", "--branch", "lurker-source", str(bundle), str(checkout)], check=True)
+            if not development:
+                subprocess.run([git_path, "-C", str(checkout), "checkout", "--quiet", "--detach", expected["commit"]], check=True)
+            subprocess.run([git_path, "-C", str(checkout), "bundle", "verify", str(bundle)], check=True, capture_output=True)
+            actual_commit = git(checkout, "rev-parse", "HEAD", executable=git_path)
+            actual_tree = git(checkout, "rev-parse", "HEAD^{tree}", executable=git_path)
+            if actual_commit != expected["commit"] or actual_tree != expected["tree"]:
+                raise ValueError("cloned commit or tree differs from the source manifest")
+            # The persistent bundle remains the local origin until the developer configures a server.
+            os.rename(checkout, destination)
+    return {
+        "path": str(destination), "requested_commit": expected["commit"],
+        "commit": git(destination, "rev-parse", "HEAD", executable=git_path),
+        "tree": git(destination, "rev-parse", "HEAD^{tree}", executable=git_path),
+        "dirty": bool(git(destination, "status", "--porcelain", "--untracked-files=all", executable=git_path)),
+    }
+
+
+RECEIVE = r'''
+import hashlib, os, pathlib, stat, sys, tempfile
+root = pathlib.Path(sys.argv[1])
+root.mkdir(parents=True, mode=0o700, exist_ok=True)
+info = root.lstat()
+if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+    raise ValueError('unsafe transfer root')
+name, expected = sys.argv[2:4]
+if '/' in name or name in ('', '.', '..'):
+    raise ValueError('unsafe transfer name')
+fd, temporary = tempfile.mkstemp(prefix='.receive-', dir=root)
+try:
+    digest = hashlib.sha256()
+    with os.fdopen(fd, 'wb') as output:
+        for block in iter(lambda: sys.stdin.buffer.read(1024 * 1024), b''):
+            digest.update(block)
+            output.write(block)
+        output.flush()
+        os.fsync(output.fileno())
+    if digest.hexdigest() != expected:
+        raise ValueError('transfer digest mismatch')
+    os.replace(temporary, root / name)
+    print(root / name)
+finally:
+    if os.path.exists(temporary): os.unlink(temporary)
+'''
+
+
+def transfer_file(transport, interpreter, path, remote_root):
+    path = Path(path)
+    digest = sha256_file(path)
+    name = digest + path.suffix
+    result = transport.python(interpreter, RECEIVE, [remote_root, name, digest], data=path.read_bytes(), timeout=300)
+    return result.stdout.decode().strip()
