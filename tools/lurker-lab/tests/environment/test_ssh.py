@@ -4,7 +4,7 @@ import subprocess
 import unittest
 
 from lurker_lab.common.inventory import load_site
-from lurker_lab.common.ssh import SSH, inspect_hosts, parse_identity
+from lurker_lab.common.ssh import RemoteCommandError, RemoteError, SSH, inspect_hosts, parse_identity
 
 
 SITE = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
@@ -21,6 +21,17 @@ def probe(host_id="debian", machine="machine-1"):
 
 
 class SSHTests(unittest.TestCase):
+    def test_command_failure_and_transport_failure_are_distinct(self):
+        transport = SSH(SITE.hosts["debian"])
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 7, b"", b"failure")):
+            with self.assertRaises(RemoteCommandError) as failure:
+                transport.run(["/usr/bin/false"])
+            self.assertEqual(failure.exception.returncode, 7)
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 255, b"", b"unreachable")):
+            with self.assertRaises(RemoteError) as failure:
+                transport.run(["/usr/bin/true"])
+            self.assertNotIsInstance(failure.exception, RemoteCommandError)
+
     def test_strict_transport_and_argument_quoting(self):
         with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"", b"")) as run:
             SSH(SITE.hosts["debian"]).run(["/usr/bin/python3", "-c", "print('$value; `literal`')"])

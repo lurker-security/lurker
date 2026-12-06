@@ -12,6 +12,14 @@ class RemoteError(RuntimeError):
     """The host could not complete a transport operation."""
 
 
+class RemoteCommandError(RemoteError):
+    """A reachable host rejected or failed the requested operation."""
+
+    def __init__(self, message, returncode):
+        super().__init__(message)
+        self.returncode = returncode
+
+
 class SSH:
     def __init__(self, host: Host):
         self.host = host
@@ -28,7 +36,10 @@ class SSH:
             raise RemoteError(f"{self.host.id}: SSH observation failed: {error}") from error
         if check and result.returncode:
             diagnostic = result.stderr.decode("utf-8", errors="replace")[-4000:]
-            raise RemoteError(f"{self.host.id}: remote exit {result.returncode}: {diagnostic}")
+            message = f"{self.host.id}: remote exit {result.returncode}: {diagnostic}"
+            if result.returncode == 255:
+                raise RemoteError(message)
+            raise RemoteCommandError(message, result.returncode)
         return result
 
     def shell(self, script, args=(), **kwargs):
