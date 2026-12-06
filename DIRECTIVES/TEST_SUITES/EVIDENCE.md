@@ -1,0 +1,55 @@
+# Evidence format, version 1
+
+Use UTF-8 JSON for records. Reject duplicate object keys, unknown fields, nonfinite numbers and unknown versions.
+Use UTC timestamps in RFC 3339 format with a final Z. Use nonnegative integer milliseconds for durations.
+Use lowercase SHA-256 hex for file digests. Use full Git object IDs for revisions.
+Use relative POSIX paths for evidence. Reject absolute paths, traversal, links and paths outside the evidence root.
+
+## Record types
+
+The fields below are required. A question mark permits JSON null. Brackets specify an array.
+Use JSON strings unless a field has an explicit type. `id` in a plan row names its catalog case.
+
+| File or type | Fields |
+| --- | --- |
+| `round.json` | `schema` (integer 1), `round`, `created`, `deadline`, `product_commit`, `product_tree`, `suite_commit`, `inventory_sha256`, `fixtures_sha256`, `hosts` [host ID], `plan` [Plan] |
+| Plan | `key`, `id`, `host`, `suite`, `recipe_sha256`, `requires` [case key], `assertions` [step ID]. The key contains the dimensions in PLAN.md. |
+| `host.json` | `schema`, `round`, `host`, `plan_sha256`, `os`, `release`, `arch`, `kernel`, `boot_ids` [ID], `login_uid` (integer), `product_commit`, `suite_commit`, `tools` [Tool], `packages` [Artifact], `cleanup`, `retained` [resource ID] |
+| Tool | `name`, `path`, `version`, `sha256`. Include external drivers and the running kernel in the host inventory. |
+| Artifact | `name`, `kind`, `sha256`, `bytes` (integer). Use kinds `package`, `installed`, `staged`, `test` or `source`. |
+| Case receipt | `schema`, `round`, `host`, `key`, `plan_sha256`, `recipe_sha256`, `artifact_sha256`?, `status`, `reason`, `started`?, `ended`, `duration_ms` (integer), `steps` [Step], `cleanup`, `evidence` [relative path] |
+| Step | `id`, `argv` [redacted token], `exit` (integer or null), `duration_ms` (integer), `expected`, `observed`, `status`, `log`?. Expected and observed values accept JSON scalars, arrays or objects. |
+| `manifest.json` | `schema`, `round`, `host`, `plan_sha256`, `files` [File]. Include every published file except this manifest. |
+| File | `path`, `bytes` (integer), `sha256` |
+| `snapshot.json` | `schema`, `round`, `revision` (positive integer), `plan_sha256`, `cutoff`, `inputs` [Input]. Include one Input per planned host. |
+| Input | `host`, `manifest_sha256`?, `transfer`, `reason`. Use transfer values `verified`, `missing` or `invalid`. |
+
+`schema` is always integer 1. `plan_sha256` is the digest of the exact published bytes of `round.json`.
+Use suite values `build`, `smoke`, `file`, `storage`, `regression` and `platform`.
+Use cleanup values `clean`, `retained`, `unknown` or `not-needed`.
+Record the exact installed executable digest for product cases. Use null only before a relevant artifact exists.
+Use ordered step IDs from the plan. A successful receipt requires every assertion, in order.
+For setup or dependency failure, use a blocked receipt with the measured reason and dependency key or probe evidence.
+A failed action keeps its measured steps, even if later steps cannot start.
+
+## Publication and collection
+
+1. Write beneath `result_root/ROUND_ID/HOST/` on the host.
+2. Put case receipts in `cases/<SHA-256 of UTF-8 case key>.json`. Put private redacted text logs in `logs/`.
+3. Keep raw evidence, inventories and native mount observations under `evidence/`. Retain cases on a persistent filesystem.
+4. Generate the host views from the frozen plan and current host receipts. Add them to the manifest.
+5. Sync each closed file. Publish the manifest by atomic rename after syncing its contents. Sync the parent directory.
+6. Copy to a temporary directory under `output_root/ROUND_ID/hosts/HOST/`. Verify lengths, hashes and identities before use.
+7. Store each verified host bundle under its manifest digest. Publish an immutable numbered snapshot from those digests.
+8. Write the round views under `output_root/ROUND_ID/reports/REVISION/`. Publish the completed directory atomically.
+
+Use an authenticated SSH transfer. Keep files private to the assigned accounts.
+A repeated identical bundle is one input. A later host manifest can add receipts. It cannot replace terminal case facts.
+Allow a later snapshot to replace a missing transfer with newly verified evidence.
+Quarantine a changed terminal receipt or an unexpected case key. Preserve earlier snapshots.
+On a first unusable bundle, mark its input invalid. Never import partial files as verified case results.
+
+Record safe argv tokens, stdout, stderr, exit status, signal, deadline and native identifiers for each executed operation.
+Replace sensitive input tokens with a fixed redaction marker before persistence. Disable terminal input echo during secret capture.
+Keep keys, test passwords, private application data and unfiltered environment dumps outside every evidence bundle.
+An oversized log stays in a verified local file. Put its byte count and digest in the manifest.
