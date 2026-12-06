@@ -18,7 +18,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
-from . import activation, build_inputs, linux_filesystem, sdks, tool_aliases
+from . import activation, build_inputs, linux_filesystem, linux_ufs2, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -111,21 +111,29 @@ def execute(request, job):
             exported[name] = os.environ[name]
     prerequisites = {}
     if identity.system == "Linux":
-        required = {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.pkg-config", "headers.fuse3", "tool.readelf"}
-        blocked_build = [record["id"] for record in capabilities if record["id"] in required and record["status"] != "ready"]
-        if blocked_build:
-            capabilities.append(capability("host.linux-filesystem", {"build_inputs": "ready"},
-                                           {"blocked": blocked_build}, False, "Restore the required native build tools."))
-        else:
-            build_source, build_source_record = (build_inputs.checkout(request, roots["source_root"])
-                                                  if request["action"] == "apply" else (None, None))
-            context = {"profile_sha256": profile["sha256"], "packages": lockfile["packages"], "toolchains": toolchains,
-                       "platform": {name: identity.record()[name] for name in ("system", "arch", "release", "distribution", "distribution_release")}}
-            expected = previous.get("prerequisites", {}).get("linux-filesystem") if previous else None
-            native_changes, native_capability, native_record = linux_filesystem.prepare(
-                host, identity, roots, build_source, build_source_record, context, environment | exported, lock_owner, job,
+        observed_capabilities = {record["id"]: record for record in capabilities}
+        build_source, build_source_record = None, None
+        build_environment = environment | exported
+        environment_names = ("CC", "CXX", "AR", "LD", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS",
+                             "RUSTFLAGS", "RUSTDOCFLAGS", "CARGO_ENCODED_RUSTFLAGS", "MAKEFLAGS", "PKG_CONFIG_PATH")
+        context = {"profile_sha256": profile["sha256"], "packages": lockfile["packages"], "toolchains": toolchains,
+                   "environment": {name: build_environment[name] for name in environment_names if name in build_environment},
+                   "platform": {name: identity.record()[name] for name in ("system", "arch", "release", "distribution", "distribution_release")}}
+        recipes = ((linux_filesystem, {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.pkg-config", "headers.fuse3", "tool.readelf"}),
+                   (linux_ufs2, {"tool.cc", "tool.cargo", "tool.rustc", "tool.pkg-config", "headers.fuse3"}))
+        for module, required in recipes:
+            blocked_build = sorted(name for name in required if observed_capabilities.get(name, {}).get("status") != "ready")
+            if blocked_build:
+                capabilities.append(capability("host." + module.ROLE, {"build_inputs": "ready"},
+                                               {"blocked": blocked_build}, False, "Restore the required native build tools."))
+                continue
+            if request["action"] == "apply" and build_source is None:
+                build_source, build_source_record = build_inputs.checkout(request, roots["source_root"])
+            expected = previous.get("prerequisites", {}).get(module.ROLE) if previous else None
+            native_changes, native_capability, native_record = module.prepare(
+                host, identity, roots, build_source, build_source_record, context, build_environment, lock_owner, job,
                 apply=request["action"] == "apply", expected=expected)
-            prerequisites["linux-filesystem"] = native_record
+            prerequisites[module.ROLE] = native_record
             changes.extend(native_changes)
             capabilities.append(native_capability)
     destination = Path(roots["source_root"]) / "development"
