@@ -63,4 +63,4 @@ def repository_state(manager, sudo):
                 "repositories": config.read_text(), "configuration_sha256": sha256_file(config)}
     config = Path("/etc/installurl")
     return {"installurl": config.read_text(), "configuration_sha256": sha256_file(config),
-            "release": query(["/bin/uname", "-r"])}
+            "release": os.uname().release}

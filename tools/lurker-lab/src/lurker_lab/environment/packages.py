@@ -109,7 +109,7 @@ def package_adapter(manager, sudo):
             refresh = [sudo, "-n", bsd_packages.PKGIN, "-y", "update"]
             install = [sudo, "-n", bsd_packages.PKGIN, "-y", "install"]
         else:
-            refresh = ["/bin/uname", "-r"]
+            refresh = []
             install = [sudo, "-n", "/usr/sbin/pkg_add", "-I"]
         return PackageAdapter(
             manager, lambda name: bsd_packages.installed(manager, name),
@@ -126,7 +126,7 @@ def prepare_packages(profile, sudo, journal, *, apply):
     journal = Path(journal)
     before = {name: adapter.installed(name) for name in profile["packages"]}
     missing = [name for name, version in before.items() if version is None]
-    if missing and apply:
+    if missing and apply and adapter.refresh:
         update = command(adapter.refresh, timeout=600)
         (journal / (adapter.manager + "-update.log")).write_text(update.stdout + update.stderr)
     selected = {name: version or adapter.candidate(name) for name, version in before.items()}
