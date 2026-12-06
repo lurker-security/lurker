@@ -80,3 +80,6 @@ OpenBSD `pkg_add -B` relocates payload paths and needs an explicit
 `PKG_DBDIR` for database isolation. Seed the alternate root with the
 distribution runtime dependencies before checking native install, and
 verify the original database and install paths independently.
+
+
+See the [FreeBSD and OpenBSD VeraCrypt build](bsd-veracrypt.md) for native compiler inputs, patches and private dependencies.
