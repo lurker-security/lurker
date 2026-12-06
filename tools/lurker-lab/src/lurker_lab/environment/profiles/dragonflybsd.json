@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "dragonflybsd",
+  "release_pattern": "6\\.5.*",
+  "manager": "pkg",
+  "candidate_format": "pkg",
+  "rust": "system",
+  "bootstrap": ["git", "python312", "ca_root_nss", "curl"],
+  "tool_search": ["/usr/local/go126/bin", "/usr/local/openjdk25/bin"],
+  "packages": [
+    "git", "python312", "rust", "gmake", "pkgconf", "cmake-core", "ninja", "binutils",
+    "boost-libs", "range-v3", "spdlog", "libfmt", "libuuid", "go126", "openjdk25",
+    "maven", "fusefs-libs", "fusefs-libs3", "libxkbcommon", "fontconfig", "libX11",
+    "libXcursor", "libXrandr", "libXi", "wayland", "dejavu", "xorg-vfbserver", "xauth",
+    "xdotool", "e2fsprogs", "fusefs-ext2", "fusefs-ntfs", "fusefs-exfat", "gnupg",
+    "openssl", "pinentry-curses", "curl", "zstd", "autoconf", "automake", "libtool"
+  ]
+}
