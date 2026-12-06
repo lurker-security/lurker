@@ -109,7 +109,7 @@ A device assignment never authorizes use of a boot disk, system partition or unk
 Use the native kernel name and machine type. On Linux, also read `ID` from `os-release`.
 Accept a machine name alias only if the target profile lists it.
 Verify the native machine identity after login. Two aliases for one machine invalidate the inventory.
-Use [the existing inventory](../../scripts/remote-test/hosts.json) for the project lab.
+Use [the existing inventory](hosts.json) for the project lab.
 
 ## Setup recipes
 

@@ -15,7 +15,7 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-INVENTORY = ROOT / "scripts/remote-test/hosts.json"
+INVENTORY = ROOT / "DIRECTIVES/ENVIRONMENT_SETUP/hosts.json"
 STATE = ROOT / "target/remote-test"
 SSH = ["ssh", "-oBatchMode=yes", "-oConnectTimeout=10"]
 
