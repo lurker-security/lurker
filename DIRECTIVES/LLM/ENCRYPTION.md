@@ -14,7 +14,7 @@ prerequisites alone do not lower a cell. Follow `CODEBASE.md`.
 
 ## Approved Backend Scope
 
-✅ implemented with packaged native CLI lifecycle coverage; 🟦 selected, native qualification incomplete; — outside approved scope. These are backend/format names, not cipher algorithms. A tick does not establish desktop, security-audit or complete fault/release qualification; exact tested revisions and limits are in `DIRECTIVES/PLAN/CROSS_PLATFORMS_STATUS.md`.
+✅ implemented with packaged native CLI lifecycle coverage; 🟦 selected, native qualification incomplete; — outside approved scope. These are backend/format names, not cipher algorithms. A tick does not establish desktop, security-audit or complete fault/release qualification.
 
 | Backend / format | macOS | Linux | FreeBSD | DragonFly BSD | Windows | NetBSD | OpenBSD |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -34,25 +34,9 @@ prerequisites alone do not lower a cell. Follow `CODEBASE.md`.
 | securefs | 🟦 | 🟦 | 🟦 | — | 🟦 | 🟦 | 🟦 |
 
 - Do not add other backend/OS pairs without an explicit scope change. EncFS, fscrypt, OpenZFS, plain dm-crypt, Loop-AES, TCG Opal, commercial-only backends, encrypted archives, backups and rclone crypt are excluded. LUKS still uses dm-crypt internally. Research availability is not approval to integrate.
-- macOS runtime policy: VeraCrypt packages declare their separately installed FUSE runtime. The default VeraCrypt build uses native macFUSE/kext; product packages reject the historical network-based FUSE-T variant. gocryptfs, CryFS and Cryptomator use local FUSE-T FSKit. The full bundle requires the qualified FUSE-T 1.2.9 helper for gocryptfs. Exact package/host evidence is recorded with its actual transport; see `docs/macos-backends.md` and `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/MACOS_RESULTS.md`.
-- Backend support is scoped to its qualified host/filesystem/source kind; see `docs/support-status.md` for the 2026-11-29 evidence reconciliation. FreeBSD CryFS/Cryptomator, OpenBSD/NetBSD CryFS and native macOS APFS have packaged lifecycle coverage. FreeBSD CryFS now builds unmodified upstream 1.0.3; the withdrawn durability patch caused the older package's NTFS/exFAT exclusions. Keep vanilla qualification separate from that package's historical results. OpenBSD/NetBSD CryFS exclude exFAT. NetBSD CryFS still lacks shared writable mappings/SQLite WAL.
-- Existing VeraCrypt file containers have focused ordinary-mount reader coverage for FreeBSD APFS and OpenBSD compatible ext4/XFS/APFS. The filesystem reader is selected automatically; these are not writable creation routes. See `DIRECTIVES/PLAN/FILESYSTEM_ROUND/AUTOMATIC_READERS_20261129.md` for the native mount/hash/read-only/normal-close results and exact source scope.
-- Planned support requires native validation: gocryptfs macOS is beta and FreeBSD is basic; VeraCrypt targets FreeBSD x86-64 14+ and OpenBSD x86-64 7.8+, subject to inner-filesystem support. CryFS 2.0 alpha is excluded.
-- DragonFly gocryptfs, CryFS and Cryptomator have installed native CLI/helper
-  coverage and normal lifecycle passes on ext4, UFS1, HAMMER2, NTFS and
-  exFAT backings, plus worker/
-  monitor-loss recovery and a shared ordinary reboot with five matching payload
-  hashes per engine. Go/Cryptomator create and engine I/O run as the login user;
-  native mounting/closing uses administrator authorization. CryFS runs its trusted
-  engine as root with the upstream allocator. Cryptomator uses pinned jFUSE0.7.3,
-  native bindings generated with upstream jextract and stock libfuse2. CryptoFS,
-  cryptolib and SIV JARs are unchanged. Exact package/artifact identities and the
-  CLI/helper-only qualification scope are in
-  `DIRECTIVES/PLAN/HOST_FINISH_20261128/DRAGONFLY_REMAINING_20261129.md`.
-  The documented full-disk stall and a later HAMMER2 kernel panic remain OS risks;
-  OS repair and storage-exhaustion tests are excluded from this qualification.
-  The interrupted exFAT case resumed with all five hashes intact. Preserve normal
-  kernel settings; the rejected no-clustering workaround lost acknowledged data.
+- macOS uses native macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. FreeBSD CryFS uses upstream 1.0.3. OpenBSD and NetBSD CryFS exclude exFAT. NetBSD CryFS also lacks shared writable mappings.
+- FreeBSD APFS and OpenBSD compatible ext4/XFS/APFS support automatic readers on VeraCrypt file containers.
+- DragonFly gocryptfs and Cryptomator use login-user engine I/O with authorized native mount/close. CryFS runs its trusted engine with the upstream allocator. Cryptomator uses pinned jFUSE 0.7.3, upstream jextract bindings and stock libfuse2.
 - Prefer LUKS2 for new Linux volumes; LUKS1 adds compatibility and the DragonFly native path. Do not apply LUKS2/Argon2id format arguments to LUKS1. Qualify DragonFly cryptsetup versions, patches, profiles and disk/file-container behavior before release; selection is not security approval. PEFS needs a matching FreeBSD kernel module. Cryptomator requires create/mount/credential API and application-filesystem validation.
 - Existing profiles below remain authoritative. Select and document profiles for new backends during implementation; do not apply LUKS/VeraCrypt cipher options to folder backends automatically.
 
@@ -66,7 +50,7 @@ The [OS/encryption effort assessment](../../docs/os-encryption-effort.md) record
 numerical feasibility scores, reusable engines, missing native adapters and
 code/testing burdens. It is research, not a change to qualification or profiles.
 
-- **Batch 1** — DragonFly BSD VeraCrypt via native `tcplay`/device mapper and macOS APFS encrypted data volumes via `diskutil` now have native lifecycle coverage. securefs on Linux, macOS and FreeBSD remains planned. See `docs/support-status.md` for the qualified source kinds and artifacts.
+- **Batch 1** — DragonFly BSD VeraCrypt via native `tcplay`/device mapper and macOS APFS encrypted data volumes via `diskutil` now have native lifecycle coverage. securefs on Linux, macOS and FreeBSD remains planned.
 - **Batch 2** — VeraCrypt on NetBSD.
 - **Batch 3**
   - LUKS1 and LUKS2 on macOS, FreeBSD, OpenBSD, and NetBSD, plus LUKS2 on DragonFly BSD. Start with file-backed AES profiles. Qualify Btrfs access separately for existing Linux Lurker vaults.
@@ -84,13 +68,13 @@ Windows packaging and native qualification are planned. Use `cppcryptfs` for the
 ## Physical-device setup scope
 
 - Support physical-device encryption setup where feasible on Linux, macOS, FreeBSD, DragonFly BSD, NetBSD and OpenBSD. Qualify each backend and device type on its native OS before advertising support.
-- Physical-device adapters cover Linux, FreeBSD GELI/VeraCrypt, NetBSD CGD, OpenBSD CRYPTO/RAID1C/VeraCrypt and DragonFly LUKS1/VeraCrypt. FreeBSD checks the complete GEOM topology, partition identity and disk serial before destructive operations; system disks, mounted or consumed providers, and whole disks carrying partitions are refused. NetBSD stores mandatory recovery parameters persistently by checked GPT partition UUID under `/var/db/lurker-cgd/`; wedge numbers are not stable identifiers. OpenBSD mirrored recovery descriptors remain under `/var/db/lurker-raid1c/`. DragonFly binds GPT storage UUID, offset/size and native device identity, checks whole-disk consumers, and requires a physical-capable private wrapper before VeraCrypt initialization. macOS APFS and VeraCrypt accept guarded external data partitions. Implemented adapters do not establish completed package or full filesystem-matrix qualification; fresh evidence and remaining gates are recorded in `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/`.
+- Physical-device adapters cover Linux, FreeBSD GELI/VeraCrypt, NetBSD CGD, OpenBSD CRYPTO/RAID1C/VeraCrypt and DragonFly LUKS1/VeraCrypt. FreeBSD checks the complete GEOM topology, partition identity and disk serial before destructive operations; system disks, mounted or consumed providers, and whole disks carrying partitions are refused. NetBSD stores mandatory recovery parameters persistently by checked GPT partition UUID under `/var/db/lurker-cgd/`; wedge numbers are not stable identifiers. OpenBSD mirrored recovery descriptors remain under `/var/db/lurker-raid1c/`. DragonFly binds GPT storage UUID, offset/size and native device identity, checks whole-disk consumers, and requires a physical-capable private wrapper before VeraCrypt initialization. macOS APFS and VeraCrypt accept guarded external data partitions. Implemented adapters do not establish completed package or full filesystem-matrix qualification.
 - The APFS Encrypted scope covers native data-volume setup and unlocking, mounting, and locking existing encrypted APFS volumes via `diskutil`. Apple Encrypted Disk Image uses the existing `hdiutil` backend. The earlier FileVault name referred to this APFS data-volume integration; startup-volume FileVault management is outside the planned scope.
 
 ## Create Profile Scope
 
 - Applies to create flows only.
-- `--filesystem` selects the inner filesystem of a file container or a privileged Linux device where supported by the native adapter and installed filesystem tools. Native macOS APFS data partitions may explicitly select APFS. It does not select a different encryption engine or alter cipher/KDF profiles. Omitting it preserves existing native defaults. Directory engines do not accept this option; native APFS encryption accepts APFS only. Current installation and CLI payload qualification is recorded under `DIRECTIVES/PLAN/FILESYSTEM_ROUND/`; fresh device qualification is in `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/`.
+- `--filesystem` selects the inner filesystem of a file container or a privileged Linux device where supported by the native adapter and installed filesystem tools. Native macOS APFS data partitions may explicitly select APFS. It does not select a different encryption engine or alter cipher/KDF profiles. Omitting it preserves existing native defaults. Directory engines do not accept this option; native APFS encryption accepts APFS only.
 - Linux UFS1 uses `makefs-freebsd` and the native `44bsd` driver. Writable creation requires a matching module built with upstream `CONFIG_UFS_FS_WRITE`; stock distribution modules commonly omit it. LUKS2 creation selects 512-byte logical sectors for UFS1 because the driver's initial probe requires them. This hardcoded filesystem geometry overrides Twofish's usual 4096-byte sectors and leaves every cipher, key size and KDF cost unchanged. Other filesystems retain their existing sector policy; unlocking existing volumes preserves their geometry.
 - Supported `--cipher` values: `aes`, `serpent`, `twofish` for LUKS/VeraCrypt. Apple images accept only `aes`.
 - No cascades.
@@ -210,9 +194,7 @@ the native driver's probe. The defaults below apply to other filesystems.
   correlated native FSID normal-unmount worker receipt and natural FUSE loop
   completion precede adapter/CryptoFS disposal. Busy or uncertain close retains
   the JVM and session. FUSE3 and the fusefs module remain external host
-  prerequisites. The fixed format profile is unchanged; per-backing and
-  installed-package qualification is recorded separately in
-  `DIRECTIVES/PLAN/HOST_FINISH_20261128/results/freebsd.md`.
+  prerequisites. See the [FreeBSD test profile](../TEST_SUITES/platforms/FREEBSD.md).
 - gocryptfs, CryFS and Cryptomator accept a password and their fixed format profile. They take no size, keyfile, alternate `--cipher` or destructive replacement option. PEFS has a separate native FreeBSD profile and module qualification.
 - FreeBSD PEFS: AES-256-XTS with PBKDF2/600000, a verifier chain in `.pefs.db` and profile metadata in `.pefs.conf`; password or binary keyfile. Requires the matching kernel module and native utility. Preserve these metadata files with the encrypted directory.
 - Profiles describe implementation policy, not completed platform qualification. Keep matrix entries marked selected until packaged native lifecycle tests pass.
@@ -267,7 +249,7 @@ the native driver's probe. The defaults below apply to other filesystems.
 - Native external GPT data partitions require `--force`, no file size, and the currently qualified exFAT filesystem. Reuse the fixed cipher/hash/PIM/credential profile and existing device `--quick` policy from `workflow.rs`; never silently substitute file-only filesystem adapters.
 - The private engine and ancestor path must be administrator-controlled before its native core service can authorize device access. Frontend/helper remain in the login-user session. Native device ownership is restored after creation.
 - Bind the selected partition UUID, offset/size, native node and parent model/transport/tree/hardware serial. Refuse whole/internal/system/mounted/reserved targets and existing APFS containers or system-role parents; recheck identity before operation. Virtual data partitions must match their owned backing image and attachment. Auto detects actual encrypted APFS data volumes instead of treating every `/dev` path as APFS.
-- Fresh native virtual, desktop-callback and Toshiba USB proof is recorded in `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/MACOS_RESULTS.md`. Native-only qualification uses the audited macFUSE build. Interactive authorization outside Buran's pre-authorized privilege route remains unqualified. See `native/macos/veracrypt-partitions.md`.
+- Physical VeraCrypt requires an administrator-controlled native macFUSE installation.
 
 ### DragonFly VeraCrypt file containers
 
@@ -337,7 +319,7 @@ If cipher choices change, also update:
 
 ## Native APFS encrypted data volumes (macOS)
 
-- Packaged native file and virtual-partition lifecycles have passed, including recorded CLI/helper/frontend checks. A separate same-round staged CLI passed the scoped external APFS data-partition sample; it was not rerun against the final package. Keep these artifact and hardware boundaries in `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/MACOS_RESULTS.md`; they do not qualify every physical disk or release interaction.
+- See [macOS cases](../TEST_SUITES/platforms/MACOS.md) for image and assigned partition coverage.
 - Explicit `apfs` uses `/usr/sbin/diskutil apfs` and its native encryption profile. Password only.
 - File vaults use a plain GUID-partitioned disk image carrying one encrypted APFS volume. The password unlocks the APFS volume.
 - New volumes are encrypted from creation with `addVolume -stdinpassphrase`. File creation stages and publishes through the existing atomic image workflow.
