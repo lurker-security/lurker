@@ -13,6 +13,14 @@ python scripts/test-round.py report --round ROUND_ID --output-root ./target/test
 `collect` resumes observation and evidence transfer for that round.
 `report` renders the verified local evidence without SSH.
 All three commands run without prompts, model services, or AI agents.
+Start a full round for every committed change and each build submitted for qualification.
+A clean clone can use its local HEAD, including a commit absent from the remote repository.
+The CI entry point uses the same command, site file and exit codes as an operator.
+A path filter or a previous successful round cannot replace this round.
+
+Use a UTC timestamp and a random 128-bit suffix for the round ID.
+Generate the suffix once. Reuse the recorded ID for collect and report.
+Keep the planned checkout across an SSH interruption. A new build gets a new round ID.
 
 ## Plan and dispatch
 
@@ -27,7 +35,10 @@ All three commands run without prompts, model services, or AI agents.
 9. Use the target setup recipe before any command that needs its tools.
 10. Build the candidate on each of the eleven hosts.
 
-Perform SSH preflight, locking, and bootstrap before a step needs Git or a writable run directory.
+Probe native identities in a read-only first pass. Check for duplicate identities before installation on the reachable hosts.
+Check each late identity against the saved inventory before setup. Preserve any earlier terminal evidence.
+Acquire the host lock before changing its setup. Bootstrap shell-level prerequisites before clone.
+Freeze all remaining dependencies before build. Verify setup again after a reboot into a selected kernel cohort.
 Never reuse a historical checkout or fetch a moving branch during a round.
 Use an exclusive host lock across accounts, aliases, reboots, and dispatcher restarts.
 Bind the lock to the round, host identity, worker instance, and boot identity.
