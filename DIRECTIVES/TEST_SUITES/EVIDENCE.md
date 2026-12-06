@@ -14,7 +14,7 @@ Use JSON strings unless a field has an explicit type. `id` in a plan row names i
 | --- | --- |
 | `round.json` | `schema` (integer 1), `round`, `created`, `deadline`, `product_commit`, `product_tree`, `suite_commit`, `inventory_sha256`, `fixtures_sha256`, `hosts` [host ID], `plan` [Plan] |
 | Plan | `key`, `id`, `host`, `suite`, `recipe_sha256`, `requires` [case key], `assertions` [step ID]. The key contains the dimensions in PLAN.md. |
-| `host.json` | `schema`, `round`, `host`, `plan_sha256`, `os`, `release`, `arch`, `kernel`, `boot_ids` [ID], `login_uid` (integer), `product_commit`, `suite_commit`, `tools` [Tool], `packages` [Artifact], `cleanup`, `retained` [resource ID] |
+| `host.json` | `schema`, `round`, `host`, `plan_sha256`, `os`, `release`, `arch`, `kernel`, `boot_ids` [ID], `login_uid` (integer), `started`, `ended`, `profile_sha256`, `setup_sha256`, `product_commit`, `suite_commit`, `tools` [Tool], `packages` [Artifact], `cleanup`, `retained` [resource ID] |
 | Tool | `name`, `path`, `version`, `sha256`. Include external drivers and the running kernel in the host inventory. |
 | Artifact | `name`, `kind`, `sha256`, `bytes` (integer). Use kinds `package`, `installed`, `staged`, `test` or `source`. |
 | Case receipt | `schema`, `round`, `host`, `key`, `plan_sha256`, `recipe_sha256`, `artifact_sha256`?, `status`, `reason`, `started`?, `ended`, `duration_ms` (integer), `steps` [Step], `cleanup`, `evidence` [relative path] |
@@ -31,6 +31,34 @@ Record the exact installed executable digest for product cases. Use null only be
 Use ordered step IDs from the plan. A successful receipt requires every assertion, in order.
 For setup or dependency failure, use a blocked receipt with the measured reason and dependency key or probe evidence.
 A failed action keeps its measured steps, even if later steps cannot start.
+
+## Validate the observations
+
+Resolve the planned host, key, suite, revision, recipe and expected artifact before reading a claimed status.
+Use the plan's recipe for expected values. Compare each recorded expected value with that recipe.
+Evaluate the assertion against its observed value. Reject a verdict that contradicts the comparison.
+A FAIL receipt contains the required ordered prefix and its failing observation.
+For a cleanup failure after the assertions, retain the full passing prefix and the failed cleanup inventory.
+A BLOCKED receipt identifies the failed probe or planned dependency. It cannot erase an earlier failing observation.
+
+Use the native mount evidence in this form for V01, V02 and V03.
+
+| Record | Required fields |
+| --- | --- |
+| Mount observation | `phase`, `boot_id`, `mount_id`, `source_id`, `target`, `backend`, `filesystem`, `role`, `driver`, `access`, `uid` and `gid` |
+| Device observation | `medium`, `disk_id`, `serial`, `parent`, `partition_uuid`?, `offset_bytes`, `length_bytes`, `sector_bytes` and `holders` [ID] |
+| Payload observation | `phase`, `mount_id`, `name`, `bytes`, `expected_sha256`, `observed_sha256` |
+| Resource observation | `kind`, `id`, `owner_case`, `before`, `after`, `disposition` |
+
+Use integers for byte counts, offsets, UID and GID. Use `rw` or `ro` for access.
+Store one record for each observed layer. Link these records from the receipt.
+For V03, compare the reader's inner access flags. The encrypted outer provider can remain writable.
+For an unavailable native observation, record the failed probe. Never fill a field from an earlier round.
+
+Verify the bundle manifest before validating individual receipts.
+An invalid bundle marks every key for that input INVALID.
+A receipt error in an otherwise verified bundle marks its case INVALID.
+A changed terminal identity or an unplanned key invalidates the affected host input.
 
 ## Publication and collection
 
