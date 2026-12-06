@@ -255,7 +255,7 @@ Protect disks, file containers and directories with the CLI or native desktop ap
 
 The included/wrapper icons identify the encryption integration with native lifecycle coverage, within the tested backend and source-kind scope. They do not qualify every filesystem, physical device, desktop flow or failure scenario. Windows, BitLocker, EFS and securefs remain planned within their approved scope.
 
-CryFS is qualified on all six Unix OSes; OpenBSD and NetBSD exclude exFAT backing. FreeBSD now builds unmodified upstream CryFS; its previous NTFS/exFAT exclusions came from the withdrawn Lurker durability patch. FreeBSD PEFS still excludes NTFS/exFAT. See `docs/support-status.md` for artifact-specific qualification. NetBSD CryFS needs the documented native puffs/ReFUSE corrections and user-mount permissions; SQLite WAL remains unsupported.
+CryFS is qualified on all six Unix OSes; OpenBSD and NetBSD exclude exFAT backing. FreeBSD uses unmodified upstream CryFS. FreeBSD PEFS still excludes NTFS/exFAT. NetBSD CryFS needs the documented native puffs/ReFUSE corrections and user-mount permissions; SQLite WAL remains unsupported.
 
 🛈 DragonFly LUKS1 has limited sudden-power-loss resilience. HAMMER2 data-loss, full-storage stall and kernel-panic risks remain documented; ordinary lifecycle/reboot passes do not resolve them. Latest DragonFly directory-engine qualification covers the CLI/helper; GUI storage interaction was excluded.
 
@@ -325,7 +325,7 @@ lurker unmount vault
 
 Lurker chooses the native format for your OS. Use administrator authorization where required.
 
-FreeBSD GELI and VeraCrypt XFS/Btrfs containers and guarded data partitions require the separately installed native guardian and an empty, private mountpoint owned by the login user below administrator-controlled ancestors. VeraCrypt partitions also require the current private backend with native device-cache flush support. See `native/freebsd/lkl/README.md` for the driver build and mountpoint prerequisites, and `DIRECTIVES/PLAN/HOST_FINISH_20261128/results/freebsd.md` for exact installed qualification, desktop validation and the required opt-in shutdown setup.
+FreeBSD GELI and VeraCrypt XFS/Btrfs containers and guarded data partitions require the separately installed native guardian and an empty, private mountpoint owned by the login user below administrator-controlled ancestors. VeraCrypt partitions also require the current private backend with native device-cache flush support. See [FreeBSD setup](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
 
 ## Generate unlock credentials
 
@@ -351,7 +351,7 @@ Repeat `--public-key` for multiple recipients. Use `--private-key` for age or CM
 
 Each operation takes one file and produces one file. Archiving, compression and key management are outside the file-encryption workflow.
 
-Native CLI tests passed on all 11 build hosts across six Linux distributions, macOS and four BSDs, with 220 byte-identical PDF restores and 33 expected wrong-passphrase rejections. See the [file-encryption results](DIRECTIVES/PLAN/FILE_ENCRYPTION.md#5-native-cli-results) and [CLI examples](docs/usage.md#encrypt-and-decrypt-individual-files).
+See the [file encryption cases](DIRECTIVES/TEST_SUITES/FILE_CRYPTO.md) and [CLI examples](docs/usage.md#encrypt-and-decrypt-individual-files).
 
 ## Filesystem Tested
 
@@ -377,7 +377,7 @@ Linux, macOS and BSD cells benchmark the filesystem inside VeraCrypt or native O
 - **⚠️ R/O** Existing filesystem reading qualified; no creation or writes. Ordinary mount selects the available reader automatically, without an access-mode selector or additional notice.
 - **○** Planned; no qualified current Lurker implementation.
 - **—** No qualified current Lurker workflow. Diagnostic host readers do not establish product support.
-- **¹** Separately installed native guardian required. macOS supports VeraCrypt regular-file containers only; FreeBSD supports GELI and private VeraCrypt containers and guarded data partitions. See the setup and mountpoint requirements in `docs/support-status.md`.
+- **¹** Separately installed native guardian required. macOS supports VeraCrypt regular-file containers only; FreeBSD supports GELI and private VeraCrypt containers and guarded data partitions. See the [host setup guide](DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
 - **²** Experimental driver or unresolved reliability limits; successful ordinary workflows are not a reliability certification. macOS UFS2 also refuses directory moves between parents.
 - **³** NetBSD NTFS uses fixed caller UID/GID and modes; named ACL changes are unsupported.
 - **⁴** NetBSD encrypted ZFS reboot qualification requires configured graceful pool export; direct reboot, crash and stock recovery behavior are not covered.
@@ -386,14 +386,14 @@ Linux coverage includes Arch, Debian, Ubuntu, Fedora, openSUSE and Gentoo on the
 
 macOS uses local macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Btrfs/XFS do not use the historical VM/network transport and do not support Apple images or physical providers. macOS reboot and the deferred Linux/macOS interoperability work remain unqualified.
 
-FreeBSD APFS and OpenBSD ext4/XFS/APFS readers passed ordinary CLI mount, known PDF/text hashes, observed read-only access and normal close on VeraCrypt file containers. OpenBSD ext4 requires its compatible feature profile. See `DIRECTIVES/PLAN/FILESYSTEM_ROUND/AUTOMATIC_READERS_20261129.md` for the focused evidence and source scope.
+FreeBSD APFS and OpenBSD compatible ext4/XFS/APFS use automatic read-only import on VeraCrypt files. See the [reader fixtures](DIRECTIVES/TEST_SUITES/FIXTURES.md).
 
 FreeBSD ordinary-reboot results require the opt-in shutdown service and a correctly sized watchdog; stock shutdown is not qualified. NetBSD's ext4 profile, corrected native libraries and mandatory CGD recovery parameters also apply. The CryFS/PEFS backing restrictions listed above describe directory encryption separately from this disk/container benchmark.
 
-Filesystem drivers and formatters are host prerequisites, separate from included encryption engines. Setup and the dated audit of code, history, installed artifacts and limitations are in `docs/support-status.md`. The older OS/filesystem research remains a historical survey; finalized numeric support assessments are unchanged.
+Filesystem drivers and formatters are host prerequisites, separate from included encryption engines. See the [native filesystem cases](DIRECTIVES/TEST_SUITES/FILESYSTEMS.md).
 
 ## Get started
 
-[Build & usage](docs/usage.md) · [Linux & BSD packaging](docs/unix-packaging.md) · [MacOS packaging](docs/macos-backends.md) · [Validation results](DIRECTIVES/PLAN/CROSS_PLATFORMS_STATUS.md)
+[Usage](docs/usage.md) · [Development environment and packaging](DIRECTIVES/ENVIRONMENT_SETUP/README.md) · [Test suites](DIRECTIVES/TEST_SUITES/README.md)
 
 [GPL-3.0-only](LICENSE)
