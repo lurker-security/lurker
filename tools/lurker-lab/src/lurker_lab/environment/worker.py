@@ -18,7 +18,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
-from . import sdks, tool_aliases
+from . import activation, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -104,6 +104,18 @@ def execute(request, job):
                                        "Select a complete native JDK for the Java backend build."))
         if ready:
             exported["JAVA_HOME"] = home
+    for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR"):
+        if name in os.environ:
+            exported[name] = os.environ[name]
+    destination = Path(roots["source_root"]) / "development"
+    if destination.is_dir():
+        activation_changes, activation_capability = activation.prepare(
+            destination, exported, roots["cache_root"], job, apply=request["action"] == "apply")
+        changes.extend(activation_changes)
+        capabilities.append(activation_capability)
+    else:
+        capabilities.append(capability("development.activation", {"checkout": True}, {"path": str(destination)}, False,
+                                       "Apply setup to create the development clone and its activation file."))
     if host.id == "freebsd":
         for name, expected in freebsd.EXPECTED.items():
             capabilities.append(capability("setting.freebsd." + name, expected, settings[name],
