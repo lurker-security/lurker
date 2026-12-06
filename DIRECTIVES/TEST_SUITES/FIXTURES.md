@@ -29,6 +29,22 @@ Select `--third-paper transformer.pdf`. After append, require these two digests 
 | page.txt | 1731 | `d75cfddb44bc2b7d10676e25e1ff75556e3e81eda9a9543bf838224a0b14a705` |
 | second.txt | 54 | `762925d808ef8158e2ed9a3a059558dc9aa51a43bd03bc813301de17ff4bbb6f` |
 
+## Reader fixtures
+
+Supply versioned raw seed images with the suite fixture bundle.
+Use one APFS seed for FreeBSD and OpenBSD, one XFS seed for OpenBSD and one compatible ext4 seed for OpenBSD.
+Create the seeds on native writable filesystems before qualification. Include `bitcoin.pdf` and `page.txt` from the table above.
+Close each seed normally. Publish its formatter options, partition layout, file length and SHA-256 in the fixture lock.
+For OpenBSD ext4, disable 64bit, metadata_csum_seed and orphan_file during fixture preparation.
+Require the XFS and APFS partition extent to end at the verified auxiliary image boundary on OpenBSD.
+
+On the test host, copy the verified seed into a new disposable VeraCrypt fixture with a private case credential.
+Keep seed preparation and encryption separate from the product import test.
+Open through the installed CLI with no access-mode option. Check the expected two hashes.
+Use native mount flags for reader access. Some OpenBSD readers return ENOSYS for statvfs.
+A failed writable mount on another filesystem cannot supply reader evidence.
+A missing seed blocks only its dependent imports. Never use a previous operator's vault as an input.
+
 ## Device identity
 
 Use a new regular file per case. For device cases, create a disposable virtual disk.
