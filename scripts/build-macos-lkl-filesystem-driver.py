@@ -3,7 +3,7 @@
 
 The static Darwin LKL archive and its matching exported headers are explicit,
 verified inputs. Build them from the pinned source with lkl-darwin-flush.patch
-as described in native/macos/lkl-macfuse.md. This script does not change them.
+as described in DIRECTIVES/ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md. This script does not change them.
 """
 from __future__ import annotations
 
