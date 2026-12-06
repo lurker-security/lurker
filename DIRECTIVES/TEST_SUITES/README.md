@@ -11,7 +11,7 @@ Random test credentials and native encryption randomness are permitted. Compare 
 ## Run a round
 
 1. Start from a clean clone. Select the product commit.
-2. Prepare eleven SSH accounts with noninteractive, passwordless sudo.
+2. Prepare the eleven hosts using the [environment and packaging specifications](../ENVIRONMENT_SETUP/README.md).
 3. Fill in the TOML inventory. Assign disposable disks and guest reboot permissions where required.
 4. Run the coordinator command specified in [Round procedure](ROUND.md).
 5. Open `reports/REVISION/index.html` under the local round directory.
@@ -25,11 +25,16 @@ Only a verified passing round qualifies the candidate within its recorded scope.
 
 | Specification | Use |
 | --- | --- |
-| [Host inventory](INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
+| [Host inventory](../ENVIRONMENT_SETUP/INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
 | [Round procedure](ROUND.md) | Clone the exact commit, build, resume observation and collect a round. |
 | [Test recipes](RECIPES.md) | Define setup locks, commands, comparisons and native package dispatch. |
 | [OS test scripts](ADAPTERS.md) | Select the worker adapter and native observers for each OS. |
 | [Case plan](PLAN.md) | Expand case keys, dependencies, scope and deadlines before dispatch. |
+
+## Support matrices
+
+- [Filesystem cases by OS and distribution](FILESYSTEMS.md)
+- [Encryption methods by OS and distribution](ENCRYPTION.md)
 
 ## Shared cases
 
@@ -62,7 +67,4 @@ Only a verified passing round qualifies the candidate within its recorded scope.
 | [HTML template](report.html.j2) | Render both offline views from the same verified data. |
 | [Coordinator acceptance](CONTROL_TESTS.md) | Check restart, duplicate dispatch, bad evidence, scale and operation without a model. |
 | [Existing harness map](HARNESS_MAP.md) | Reuse assertions from the existing scripts with the correct evidence class. |
-| [Specification stress test](REVIEW.md) | Inspect the code, matrix, fixture and template checks from this review. |
-
-Use the frozen [encryption profiles](../LLM/ENCRYPTION.md) and [filesystem qualification rules](../LLM/FILESYSTEM_QUALIFICATION.md).
-Keep historical outcomes attached to their original revisions. Update the catalog and its regression vectors when the product contract changes.
+| [Separate campaigns](CAMPAIGNS.md) | Select application, fault, release and platform recovery checks. |
