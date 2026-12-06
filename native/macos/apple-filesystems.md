@@ -25,15 +25,7 @@ The fixed AES-256 profile is unchanged. Filesystem tools and drivers are separat
 host prerequisites, discovered through administrator-installed host locations;
 they are never bundled or elevated from a private Lurker package.
 
-- ext4 uses the host e2fsprogs formatter and fuse-ext2 with the local FUSE-T
-  FSKit transport. Its new filesystem root belongs to the invoking login user.
-- NTFS uses the host mkntfs formatter and the permanently free TT NTFS Native
-  FSKit driver. A writable request that first encounters Apple's read-only
-  NTFS mount is closed normally and remounted through the identified native
-  FSKit route. A silent read-only downgrade is refused.
-- OpenZFS uses the separately installed native OpenZFSonOsX driver and trusted
-  administrator-owned ZFS utilities. Existing single-device pool/sole-vdev GUID
-  checks, private mounts and normal pool export apply to Apple images too.
+See the [native filesystem prerequisites](../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 
 Creation reserves a private zero-only raw file, attaches that exact file as a
 native virtual disk, and asks hdiutil to create an AES-256 UDRW image from it.
@@ -51,21 +43,3 @@ retain their VeraCrypt meaning. Normal close checks these identities, unmounts
 or exports the filesystem, waits for an owned driver to drain, and only then
 detaches the matching hdiutil image. An uncertain teardown preserves recovery
 state and storage. No credentials are written into the record.
-
-UFS2's regular-file driver route does not qualify its native block-device
-transport: backing-device fsync returns ENOTTY/EIO. The current XFS driver also
-failed ordinary persistence qualification. These routes remain refused. Btrfs
-VM/network-export routes cannot supply native Apple-image support.
-
-New Btrfs file-container sessions also refuse the legacy VM/network path before
-creation or detected-filesystem mount dispatch. Its historical close machinery
-is retained for already owned sessions. Native guardian integration and encrypted
-product qualification remain pending; this refusal does not claim Btrfs support.
-
-Host prerequisites and sources:
-https://github.com/alperakcan/fuse-ext2
-https://e2fsprogs.sourceforge.net/
-https://github.com/macos-fuse-t/fuse-t
-https://github.com/tuxera/ntfs-3g
-https://ntfs.techtag.ch/
-https://github.com/openzfsonosx/openzfs-fork/releases

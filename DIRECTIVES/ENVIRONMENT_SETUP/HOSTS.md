@@ -33,6 +33,7 @@ Test each optional tool's actual operation. A matching executable name or versio
 
 ## macOS filesystem prerequisites
 
+- [Tools for Apple encrypted images](native/macos/apple-filesystems.md)
 - [ext4 macFUSE backing driver](native/macos/fuse-ext2-macfuse.md)
 - [exFAT macFUSE backing driver](native/macos/exfat-macfuse.md)
 - [UFS2 formatter and driver](native/macos/fuse-ufs.md)
