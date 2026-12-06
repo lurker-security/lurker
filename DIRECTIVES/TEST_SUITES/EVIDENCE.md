@@ -32,6 +32,28 @@ Use ordered step IDs from the plan. A successful receipt requires every assertio
 For setup or dependency failure, use a blocked receipt with the measured reason and dependency key or probe evidence.
 A failed action keeps its measured steps, even if later steps cannot start.
 
+## Round archive
+
+Store `round.json`, the canonical merged inventory, setup locks, fixture lock and recipe catalog under the local round directory.
+Verify their digests before dispatch and before replay. Give each host its own plan inputs before native execution.
+Keep secret SSH credentials outside the archive. A public report can identify a host by its inventory ID.
+Store `snapshot.json` beside each revision's HTML files. Resolve every host input by its recorded manifest digest.
+
+Write `results.json` next to both HTML views on each host and on the coordinator.
+Use the following fixed fields. The two views use the same data.
+
+| Field | Type and meaning |
+| --- | --- |
+| `schema`, `round`, `scope`, `revision` | Version 1, round ID, host ID or `round`, and positive integer revision |
+| `plan_sha256`, `cutoff`, `verdict` | Plan digest, evidence time and verdict from REPORT.md |
+| `counts` | Object with integer fields `planned`, `PASS`, `FAIL`, `BLOCKED`, `MISSING` and `INVALID` |
+| `hosts` | Ordered array of host ID, verdict and counts objects. Use fields `host`, `verdict` and `counts`. |
+| `cases` | Ordered array with one object per planned key. Use `key`, `status`, `reason`, `receipt_sha256`? and `first_step`?. |
+
+Compute aggregates from verified evidence. The host's rendered totals cannot override a receipt.
+For a missing receipt, use null for its digest. For a blocked dependency without an executed step, use null for its first step.
+Verify that the sum of the five status counts equals the planned count in each scope.
+
 ## Validate the observations
 
 Resolve the planned host, key, suite, revision, recipe and expected artifact before reading a claimed status.
