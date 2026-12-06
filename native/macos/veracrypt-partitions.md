@@ -44,10 +44,3 @@ to an actual encrypted APFS data volume or its physical store. An arbitrary
 `/dev` path no longer implies APFS. Physical VeraCrypt must publish a native
 writable exFAT mount; uncertain or unsupported filesystem state is preserved or
 closed normally, never changed into a read-only compatibility mode.
-
-Fresh evidence includes root-restricted virtual partitions, actual Slint
-create/open/reopen/close callbacks through the trusted helper, and a small
-Toshiba USB data-partition sample. The physical sample retained the downloaded
-PDF/text payload through four opens, appended data and a second file, and
-restored root:operator device ownership. Its earlier APFS and directory samples
-were preserved. See `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/MACOS_RESULTS.md`.
