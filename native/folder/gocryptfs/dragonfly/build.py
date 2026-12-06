@@ -17,9 +17,9 @@ def digest(path):
 def main():
     if platform.system() != "DragonFly" or platform.machine() != "x86_64" or os.getuid() != os.geteuid() or os.getuid() == 0:
         raise RuntimeError("native unprivileged DragonFly build required")
-    base = Path.home() / ".cache/lurker/native-fresh-20261127-dragonflybsd"
-    pristine = Path("/var/lurker-native-fresh-20261127/lkl-work/build/gocryptfs-abi-002")
-    original = base / "evidence/build/gocryptfs-abi-002"
+    base = Path(os.environ["LURKER_NATIVE_CACHE_DIR"]) / "go-inputs"
+    pristine = base / "sources"
+    original = base / "manifests"
     job = Path(os.environ["LURKER_TEST_JOB_DIR"])
     # The runner source lives in a ~1 GiB tmpfs. Put copies, compiler temporary
     # files and the linked executable on measured persistent cache storage.
@@ -89,7 +89,7 @@ def main():
         run([work / "abi-probe"])
         abi = json.loads((work / result["commands"][-1]["log"]).read_text())
         if abi != json.loads((original / "native-abi.json").read_text()):
-            raise RuntimeError("native ABI differs from frozen ABI002")
+            raise RuntimeError("native ABI differs from the verified input manifest")
         run(["cc", "-Wall", "-Wextra", "-Werror", Path(__file__).with_name("time-control.c").resolve(),
              "-o", work / "time-control"])
         env["DF_TIME_CONTROL"] = str(work / "time-control")

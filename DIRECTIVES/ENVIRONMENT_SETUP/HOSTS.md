@@ -41,3 +41,7 @@ Test each optional tool's actual operation. A matching executable name or versio
 
 
 For opt-in logout and shutdown integration see [managed close hooks](SHUTDOWN.md).
+
+## DragonFly native Go component inputs
+
+For the optional Go ABI job, use `go-inputs/` in the remote runner's native cache. Supply the pinned gocryptfs source tar as `gocryptfs-pinned-source.tar`, the Go module and compiler caches under `go-native-cache/{mod,build}`, and matching DragonFly kernel sources under `base-source/`. With the pinned native Go toolchain installed, run `python native/folder/gocryptfs/dragonfly/freeze.py --base "$inputs" --workspace "$inputs/sources" --evidence "$inputs/manifests"` as the login user, where `inputs` is the absolute `go-inputs` directory. The freeze verifies the source and headers and creates both output directories. The [native Go recipe](../TEST_SUITES/recipes/dragonfly-build-recipe.json) reads those outputs.
