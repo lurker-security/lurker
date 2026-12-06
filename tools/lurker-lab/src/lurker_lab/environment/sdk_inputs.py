@@ -26,7 +26,7 @@ def uv_input(identity):
     release = version(data["info"]["version"])
     tags = {("Linux", "x86_64"): "manylinux_2_17_x86_64",
             ("Darwin", "arm64"): "macosx_11_0_arm64"}
-    tag = tags[(identity.system, identity.architecture)]
+    tag = tags[(identity.system, identity.arch)]
     matches = [item for item in data["urls"] if item["filename"].endswith(".whl")
                and tag in item["filename"] and not item["yanked"]]
     if len(matches) != 1:
@@ -41,7 +41,7 @@ def uv_input(identity):
 def go_input(identity):
     raw, origin = metadata("https://go.dev/dl/?mode=json")
     system = {"Linux": "linux", "Darwin": "darwin", "FreeBSD": "freebsd", "DragonFly": "dragonfly"}[identity.system]
-    arch = {"x86_64": "amd64", "amd64": "amd64", "arm64": "arm64"}[identity.architecture]
+    arch = {"x86_64": "amd64", "amd64": "amd64", "arm64": "arm64"}[identity.arch]
     for release in json.loads(raw):
         if not release["stable"]:
             continue
@@ -66,7 +66,7 @@ def rust_input(identity):
     triple = {("Linux", "x86_64"): "x86_64-unknown-linux-gnu",
               ("Darwin", "arm64"): "aarch64-apple-darwin",
               ("FreeBSD", "amd64"): "x86_64-unknown-freebsd",
-              ("NetBSD", "amd64"): "x86_64-unknown-netbsd"}[(identity.system, identity.architecture)]
+              ("NetBSD", "amd64"): "x86_64-unknown-netbsd"}[(identity.system, identity.arch)]
     if not manifest["pkg"]["rust"]["target"][triple]["available"]:
         raise ValueError("stable Rust is unavailable on the native platform")
     raw, installer_origin = metadata("https://static.rust-lang.org/rustup/release-stable.toml")
