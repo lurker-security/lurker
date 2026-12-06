@@ -1,0 +1,129 @@
+# Isolated KVM abrupt-poweroff tests
+
+`scripts/test-vm-powerloss.py` is an explicit fault-suite coordinator, separate
+from ordinary remote jobs. It uses `qemu:///system` on every libvirt command and
+never stops, reboots, redefines, pivots or repairs a primary guest. Its source
+allowlist contains the Arch Linux and four BSD primary development guests.
+
+Prepare a concrete plan without changing libvirt state:
+
+```sh
+python scripts/test-vm-powerloss.py prepare --os archlinux --run example2026 --subnet 192.168.231.0/24
+```
+
+The new `/mnt/virt/lurker-fault-RUN` directory retains a private manifest, exact
+source XML, sanitized clone XML and isolated network XML. Review these before
+running `copy-boot DIRECTORY`. The preflight rejects overlapping routes/libvirt
+networks, existing disk jobs, extra source media, writable firmware paths and
+insufficient space for a full copy. The run directory permits traversal by
+QEMU, but manifests and logs remain private. Ciphertext test fixtures and
+random test credentials must also remain private and outside Git.
+
+`copy-boot` performs a bounded full live `virsh blockcopy --wait --finish
+--transient-job` at 32 MiB/s by default. `--finish` leaves the original source
+active; `--pivot` and shallow copies are forbidden. It verifies the original
+persistent XML, active source disk and running state afterwards and records
+standalone-copy evidence before booting. It never reads an active qcow2 with
+`qemu-img`. On failure, retain the run and inspect the block-copy log. Do not
+abort a job unless its exact source and private destination establish ownership.
+Upstream command semantics: https://www.libvirt.org/manpages/virsh.html#blockcopy
+
+The clone has a fresh UUID/MAC and only its private copied disk. Host device
+passthrough, shared filesystems, extra disks, channels, old socket/PTY paths,
+graphics listeners and writable firmware are removed or rejected. Its transient
+network has no forwarding or DNS; no change is made to the primary network.
+Original hostnames and SSH keys are copied, so SSH requires the already trusted
+original domain host key through `HostKeyAlias` with strict checking. The address
+must come from the clone MAC's DHCP lease inside its verified isolated subnet.
+No hypervisor private SSH key is transferred to a guest; disk copies naturally retain existing guest keys.
+
+`inspect DIRECTORY`, `ssh DIRECTORY COMMAND`, `poweroff DIRECTORY` and
+`boot DIRECTORY` resume from the saved manifest. Poweroff uses `virsh destroy`
+after rechecking UUID, name, description, private disk and network identities.
+This is abrupt KVM poweroff, not a claim of sending literal SIGKILL. Restart
+recreates the saved transient definition. No command targets original guest
+names for shutdown or repairs filesystems. If a clone cannot boot without
+filesystem repair, stop and retain the concrete boot failure for characterization.
+
+Run one copy/clone workload at a time. Stage the exact candidate package and
+record its source revision and binary hashes. All encrypted data must live under
+the guest's persistent `$HOME/.cache/lurker/fault-RUN`, with ownership and marker
+checks. `/tmp` may be tmpfs. The application workload checks individual file
+fsync, atomic rename plus directory fsync, and SQLite `WAL`/`synchronous=FULL`
+commit while keeping its connection open. Do not call global `sync` or cleanly
+unmount before cutting power. Reopen through the candidate CLI and verify only
+acknowledged durable data; preserve database/WAL evidence before opening SQLite.
+The recovery result reports the acknowledged file and the committed SQLite row
+independently, including when one of them is missing.
+Record interrupted writes separately. This characterizes tested operations and
+never promises general corruption immunity. An unavailable guest, package or
+recovery path is blocked/incomplete rather than a passing skip.
+
+The ownership tests run without libvirt or product storage operations:
+
+```sh
+python -m unittest discover -s scripts/tests -p test_vm_powerloss.py -v
+```
+
+The coordinator alone does not qualify any backend. Retain full logs under the
+private run directory and publish only concise result JSON with candidate
+revision, package digest, OS/kernel/backend/filesystem, phase, poweroff method,
+durable checks and any blockers. Cleanup may discard only verified owned clone
+resources after evidence collection; never force unmount or repair unrelated
+storage.
+
+Inside the verified clone, copy this script and `test-backends.py` beside each
+other. Run `guest-setup --run RUN --cli ABSOLUTE_PACKAGE_CLI --backend BACKEND
+--commit FULL_COMMIT --persistent-home-confirmed` using the native privilege
+route (root for native containers, login user for directory backends). Add
+`--unprivileged` only for Linux's VeraCrypt user route. Check the guest's mount
+table before confirming persistent home storage; Linux tmpfs/ramfs is rejected
+by the script as well. Setup starts a detached worker and returns its PID and
+persistent directory. A returned PID alone is not readiness: read and retain
+`ready.json`, whose status must be `ready-for-abrupt-poweroff`, before using
+the coordinator's guarded `poweroff` and `boot` operations. Keep the worker
+alive at the power cut. After boot, `guest-verify --run RUN` reopens through the
+same hash-checked candidate CLI and writes `result.json`. It rechecks the
+staged package manifest and files before reopening. It records the application
+readback results, then confirms normal close removed the mount and records
+`native_close: passed` even if readback found missing data. Preserve the separate
+hypervisor poweroff/boot evidence alongside the guest result; invoking a guest
+verification command alone does not prove a power cut happened. Setup and
+verification retain fixtures and never run filesystem repair.
+
+Add `--prepare-only` to `guest-setup` to publish a vault before the measured
+boot. After a clean reboot, run `guest-arm --run RUN` to verify the package,
+mount the published vault, and start the same worker. Use `--filesystem hammer2`
+at setup to explicitly select the DragonFly VeraCrypt application
+profile. The host must retain the worker's readiness and verify its liveness
+before cutting power to the owned clone.
+
+Use `--filesystem fat32` to test the DragonFly VeraCrypt exchange profile.
+Setup publishes two synced files and closes the vault. The worker later
+overwrites one file, creates a new file, and fsyncs each. Its `ready.json`
+records both successful file syncs and all three expected SHA-256 values
+under `marker_sha256`. After a cut, `guest-verify` reports each file's result
+under `fat32_recovery` and records whether native close succeeded even when
+a file is missing or reverted.
+
+A completed daemon-owned copy can be mode 0600 and unreadable to the coordinator.
+`finish-copy-boot DIRECTORY` resumes only when the retained copy log confirms
+success and the source checks still pass. For this permission case, a unique
+transient `dir` pool registers only the owned run directory without `--build`.
+The daemon's volume XML proves qcow2 format, positive capacity and no backing
+file; the full copy completion is retained separately. The coordinator checks
+pool name, UUID and target before stopping that metadata registration with
+`pool-destroy`. It never uses `pool-delete`, deletes volumes, changes permissions
+or modifies existing pools. `copy-volume.xml` and `probe-pool.json` retain this
+inspection evidence.
+
+If host DHCP policy prevents a lease, configure only the owned clone with the
+manifest subnet's host 10 address and disable DHCP in that clone. Do not change
+host firewall or primary networking. `static-transport DIRECTORY` accepts no
+arbitrary address: it checks the owned domain/network, an exact direct host
+route over the owned bridge, and that the address's ARP neighbor is the clone's
+fresh MAC. The explicit assignment is saved in `static-transport.json`; every
+SSH connection repeats route and MAC verification and retains strict original
+`HostKeyAlias` trust. A changed bridge, gateway, neighbor MAC or incomplete ARP
+entry fails closed. Persist the clone's static guest configuration so recovery
+uses the same isolated address after reboot.
