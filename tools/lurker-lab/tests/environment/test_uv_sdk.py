@@ -1,14 +1,52 @@
 import hashlib
+from dataclasses import replace
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
 
-from lurker_lab.environment.uv_sdk import install_uv
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.records import read_json
+from lurker_lab.common.ssh import Identity
+from lurker_lab.environment.uv_sdk import install_uv, prepare
 
 
 class UVTests(unittest.TestCase):
+    def test_missing_python_freezes_catalog_then_reuses_completed_install(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+        identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", 1401,
+                            "/home/test", "fixture", "boot", "/usr/bin/sudo")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "uv"
+            script.write_text(f'''#!{sys.executable}
+import json,sys
+from pathlib import Path
+state=Path(__file__).with_suffix('.state')
+args=sys.argv[1:]
+if args==['--version']: print('uv 0.13.13')
+elif args[:2]==['python','find']:
+ if state.exists(): print(sys.executable)
+ else: sys.exit(1)
+elif args[:2]==['python','list']:
+ print(json.dumps([{{'key':'cpython-3.15.2-linux-x86_64-gnu','version':'3.15.2','implementation':'cpython','variant':'default'}}]))
+elif args[:2]==['python','install']: state.write_text(args[-1])
+else: sys.exit(64)
+''')
+            script.chmod(0o700)
+            host = replace(host, tools={"uv": str(script)})
+            tools, changes, records = prepare(host, identity, {}, root / "cache", root, apply=True, select_python=True)
+            self.assertEqual([step["id"] for step in changes], ["sdk-python"])
+            self.assertEqual(script.with_suffix(".state").read_text(), "cpython-3.15.2-linux-x86_64-gnu")
+            self.assertEqual(tools["python"], sys.executable)
+            self.assertTrue(all(record["status"] == "ready" for record in records))
+            step = read_json(root / "sdk-python.json")
+            self.assertEqual(len(step["source"]["catalog_sha256"]), 64)
+            _, changes, _ = prepare(host, identity, {}, root / "cache", root, apply=True, select_python=True)
+            self.assertEqual(changes, [])
+
     def test_only_native_entry_points_are_extracted(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

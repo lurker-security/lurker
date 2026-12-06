@@ -92,7 +92,7 @@ def prepare(host, identity, profile, cache, journal, *, apply, select_python):
         if not values:
             raise ValueError("uv has no stable native CPython distribution")
         source = max(values, key=lambda item: tuple(map(int, item["version"].split("."))))
-        source = source | {"uv_sha256": observed["sha256"], "catalog_sha256": hashlib.sha256(listing.stdout.encode()).hexdigest()}
+        source = source | {"uv_sha256": observed["sha256"], "catalog_sha256": hashlib.sha256(listing.stdout).hexdigest()}
         step = command("sdk-python", [path, "python", "install", "--no-bin", "--no-config", source["key"]],
                        environment, journal, source=source)
         changes.append(step)
