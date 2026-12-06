@@ -36,3 +36,10 @@ def fingerprint(source, names, context):
         raise ValueError("prerequisite recipe input selection is empty")
     record = {"schema": 1, "files": files, "context": context}
     return hashlib.sha256(json_bytes(record)).hexdigest(), record
+
+
+def compatible_retained_inputs(original, requested):
+    """Keep original build provenance when the installed recipe still applies."""
+    return (bool(original) and bool(requested) and original["files"] == requested["files"]
+            and original["context"]["platform"] == requested["context"]["platform"]
+            and original["context"].get("environment", {}) == requested["context"].get("environment", {}))

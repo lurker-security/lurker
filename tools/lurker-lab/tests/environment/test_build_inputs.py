@@ -3,10 +3,21 @@ import subprocess
 import tempfile
 import unittest
 
-from lurker_lab.environment.build_inputs import fingerprint
+from lurker_lab.environment.build_inputs import compatible_retained_inputs, fingerprint
 
 
 class BuildInputTests(unittest.TestCase):
+    def test_retained_driver_keeps_its_build_origin_when_unrelated_packages_change(self):
+        original = {"files": {"builder": "a" * 64}, "context": {"platform": {"system": "Linux", "arch": "x86_64"},
+                                                                 "packages": {"gcc": "14", "age": "1.2"}}}
+        requested = {"files": dict(original["files"]), "context": dict(original["context"], packages={"gcc": "14", "age": "1.4"})}
+        self.assertTrue(compatible_retained_inputs(original, requested))
+        requested["files"]["builder"] = "b" * 64
+        self.assertFalse(compatible_retained_inputs(original, requested))
+        requested["files"] = dict(original["files"])
+        requested["context"]["platform"] = {"system": "Linux", "arch": "arm64"}
+        self.assertFalse(compatible_retained_inputs(original, requested))
+
     def test_recipe_and_toolchain_changes_have_distinct_cache_identities(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
