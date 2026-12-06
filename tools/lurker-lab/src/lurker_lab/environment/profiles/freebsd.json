@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "freebsd",
+  "release_pattern": "15\\.1(?:-.*)?",
+  "manager": "pkg",
+  "candidate_format": "pkg",
+  "rust": "rustup",
+  "bootstrap": ["git", "python315", "ca_root_nss", "curl"],
+  "packages": [
+    "git", "python315", "uv", "rustup-init", "gmake", "pkgconf", "cmake-core", "ninja",
+    "binutils", "bison", "boost-libs", "range-v3", "spdlog", "jsoncpp", "libuuid",
+    "go", "openjdk25", "maven39", "fusefs-libs", "fusefs-libs3", "libxkbcommon",
+    "fontconfig", "libX11", "libXcursor", "libXrandr", "libXi", "wayland", "dejavu",
+    "xorg-vfbserver", "xauth", "xdotool", "pefs-kmod", "e2fsprogs", "fusefs-ext2",
+    "fusefs-ntfs", "fusefs-exfat", "hammer2", "ntfs2btrfs", "xfsprogs", "gnupg",
+    "openssl36", "pinentry-curses", "curl", "zstd", "lzo2"
+  ]
+}
