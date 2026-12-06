@@ -37,3 +37,6 @@ Test each optional tool's actual operation. A matching executable name or versio
 - [exFAT macFUSE backing driver](native/macos/exfat-macfuse.md)
 - [UFS2 formatter and driver](native/macos/fuse-ufs.md)
 - [Native guardian and XFS/Btrfs tools](native/macos/lkl-macfuse.md)
+
+
+For opt-in logout and shutdown integration see [managed close hooks](SHUTDOWN.md).
