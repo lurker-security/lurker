@@ -212,19 +212,16 @@ Directory create takes no size, `--cipher` or replacement flag. Select `cryfs`,
 it. Packaged gocryptfs, CryFS and Cryptomator on macOS require separately
 installed FUSE-T with its File System Extensions entry enabled in System
 Settings. Install FUSE-T 1.2.9 for the full bundle, which uses its versioned
-gocryptfs helper. [macOS requirements](macos-backends.md)
+gocryptfs helper. [macOS requirements](../DIRECTIVES/ENVIRONMENT_SETUP/packaging/macos-backends.md)
 
 FreeBSD can use privately packaged stable CryFS 1.0.3 with the host's FUSE
-facilities. It runs as the login user. Filesystem-specific qualification and
-prerequisites are recorded in `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/`.
+facilities. It runs as the login user.
 
 FreeBSD/amd64 Cryptomator uses a private Java runtime and the separately
 installed native FUSE3 library and fusefs module. Run it as the login user.
 Normal close preserves a busy vault; close its consumers and retry. Install
 the helper and desktop from the same candidate: explicit Cryptomator and Auto
-requests require the helper's managed-close capability. The current backing
-and package qualification checkpoint is
-`DIRECTIVES/PLAN/HOST_FINISH_20261128/results/freebsd.md`.
+requests require the helper's managed-close capability.
 
 OpenBSD can use privately packaged stable CryFS with base FUSE. Run CLI
 create/mount/unmount through administrator authorization while preserving the
@@ -264,10 +261,7 @@ FreeBSD Btrfs and XFS selections require separately installed native formatters
 and `/usr/local/sbin/lklfuse-host-guardian` with guardian marker5. New GELI
 containers or data partitions with either explicit filesystem use 512-byte
 encrypted sectors. Other GELI selections retain 4096-byte sectors and the same
-AES-XTS/password profile. Existing volumes keep their geometry. Native driver,
-mountpoint and shutdown prerequisites and the qualified artifact identities are
-recorded in `DIRECTIVES/PLAN/HOST_FINISH_20261128/results/freebsd.md` and
-`native/freebsd/lkl/README.md`.
+AES-XTS/password profile. Existing volumes keep their geometry. See the [FreeBSD host requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md).
 
 DragonFly uses the stock `dm_target_linear` module. Unlock accepts the
 DragonFly LUKS1 cipher and keyslot profiles in
@@ -333,7 +327,7 @@ Open `dist/Lurker-0.1.0-macos-arm64.dmg` on Apple Silicon (or the `x86_64` DMG w
 
 The installer opens an 800-point-wide Finder window with an illustrated Retina background, fixed app/Applications icon positions, and hidden supporting files. Its saved Finder settings are authored directly, so building does not require Finder automation or changing system preferences.
 
-The script builds the architecture of the current Rust toolchain, derives the minimum macOS version from the binaries, verifies the bundle signature and disk-image checksum, and writes a `.sha256` checksum next to the DMG. Apple encryption uses built-in system tools. The private VeraCrypt backend is bundled; its matching FUSE runtime remains a separately installed prerequisite. Optional directory backends include their private runtimes; a system Java or Go installation is not required. See `docs/macos-backends.md` for the qualified runtime boundaries and build arguments.
+The script builds the architecture of the current Rust toolchain, derives the minimum macOS version from the binaries, verifies the bundle signature and disk-image checksum, and writes a `.sha256` checksum next to the DMG. Apple encryption uses built-in system tools. The private VeraCrypt backend is bundled; its matching FUSE runtime remains a separately installed prerequisite. Optional directory backends include their private runtimes; a system Java or Go installation is not required. See the [macOS packaging guide](../DIRECTIVES/ENVIRONMENT_SETUP/packaging/macos-backends.md).
 
 Local builds are ad-hoc signed and are not Apple-notarized. Distribution signing can use `CODESIGN_IDENTITY`, but notarization is a separate release step requiring a Developer ID distribution certificate and Apple credentials. See https://developer.apple.com/developer-id/.
 
