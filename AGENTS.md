@@ -29,4 +29,4 @@ For setup and packaging read [the environment specifications](DIRECTIVES/ENVIRON
 - Keep the encryption table within GitHub's rendered README width without horizontal scrolling. Size OS columns to their contents; avoid oversized fixed-width columns or footer cells that force overflow.
 - Keep every OS name on one unbroken line. Do not insert zero-width spaces, soft breaks, or line breaks inside OS headers.
 - Render the merged softraid label on exactly two lines: `softraid`, then `CRYPTO / RAID1C`. Keep the entire second line together.
-- Verify the rendered GitHub layout, including header wrapping and horizontal overflow; source inspection and cell counts alone are insufficient.
+- See [frontend checks](DIRECTIVES/TEST_SUITES/FRONTENDS.md) for rendered layout verification.
