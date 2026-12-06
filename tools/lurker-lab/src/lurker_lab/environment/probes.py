@@ -74,11 +74,18 @@ def probe_capabilities(host, identity, profile):
         "maven": ["--version"], "make": ["--version"], "patch": ["--version"],
         "pkg-config": ["--version"], "gpg": ["--version"], "openssl": ["version"], "readelf": ["--version"],
     }
+    engines = profile.get("directory_engines", ["gocryptfs", "cryfs", "cryptomator"])
+    if "gocryptfs" not in engines:
+        definitions.pop("go")
+    if "cryptomator" not in engines:
+        definitions.pop("maven")
     if profile["rust"] == "rustup":
         definitions["rustup"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
-    probes.append(tool_probe("java", host, environment, ["-version"], minimum=25))
-    for tool in ("javac", "jlink"):
+    java_tools = ("javac", "jlink") if "cryptomator" in engines else ()
+    if java_tools:
+        probes.append(tool_probe("java", host, environment, ["-version"], minimum=25))
+    for tool in java_tools:
         path = jdk_tool(tool, host, environment)
         args = ["-version"] if tool == "javac" else ["--version"]
         if path:
@@ -91,8 +98,18 @@ def probe_capabilities(host, identity, profile):
     native_package = {"apt": "dpkg-deb", "pacman": "makepkg", "dnf": "rpmbuild", "zypper": "rpmbuild",
                       "emerge": "emerge", "pkg": "pkg", "pkgin": "pkg_create", "pkg_add": "pkg_create",
                       "brew": "hdiutil"}[profile["manager"]]
-    package_args = ["help"] if native_package == "hdiutil" else ["--version"]
-    probes.append(tool_probe(native_package, host, environment, package_args))
+    if identity.system == "OpenBSD":
+        path = resolve_tool(native_package, host, environment)
+        probes.append(capability("tool." + native_package, {"executable": True},
+                                 {"path": path, "base_release": identity.release}, bool(path),
+                                 "Restore the native OpenBSD package tools."))
+    else:
+        package_args = ["--version"]
+        if native_package == "hdiutil":
+            package_args = ["help"]
+        if identity.system == "NetBSD":
+            package_args = ["-V"]
+        probes.append(tool_probe(native_package, host, environment, package_args))
     if identity.system in ("Linux", "FreeBSD", "DragonFly"):
         ready = os.access("/dev/fuse", os.R_OK | os.W_OK)
         probes.append(capability("fuse.device-access", {"read": True, "write": True}, {"accessible": ready}, ready,

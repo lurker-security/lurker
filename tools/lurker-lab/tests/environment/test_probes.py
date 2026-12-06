@@ -3,10 +3,11 @@ from dataclasses import replace
 import subprocess
 import tempfile
 from unittest.mock import patch
+from types import SimpleNamespace
 import unittest
 
 from lurker_lab.common.inventory import load_site
-from lurker_lab.environment.probes import jdk_tool, resolve_tool, tool_environment, tool_probe
+from lurker_lab.environment.probes import jdk_tool, probe_capabilities, resolve_tool, tool_environment, tool_probe
 
 
 class ProbeTests(unittest.TestCase):
@@ -40,6 +41,17 @@ class ProbeTests(unittest.TestCase):
             alias.symlink_to(binaries / "java")
             host = replace(self.host, tools={"java": str(alias)})
             self.assertEqual(jdk_tool("jlink", host, tool_environment(host)), str(binaries / "jlink"))
+
+    def test_cryfs_only_profiles_select_their_own_build_tools(self):
+        profile = {"manager": "pkg_add", "rust": "system", "directory_engines": ["cryfs"]}
+        identity = SimpleNamespace(system="OpenBSD", release="8.0")
+        with patch("lurker_lab.environment.probes.tool_probe", return_value={}) as probe, \
+             patch("lurker_lab.environment.probes.resolve_tool", return_value="/usr/sbin/pkg_create"):
+            probe_capabilities(self.host, identity, profile)
+        names = [call.args[0] for call in probe.call_args_list]
+        self.assertNotIn("go", names)
+        self.assertNotIn("java", names)
+        self.assertNotIn("maven", names)
 
 
 if __name__ == "__main__":

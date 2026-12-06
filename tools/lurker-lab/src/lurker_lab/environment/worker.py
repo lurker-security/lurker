@@ -42,6 +42,7 @@ def execute(request, job):
     check_release(profile, identity)
     if profile["sha256"] != request["profile_sha256"]:
         raise ValueError("setup profile differs from the frozen request")
+    host = replace(host, tools=dict(profile.get("tools", {}), **host.tools))
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
     lock.acquire()
     roots = host.resolved_roots(identity.home)
