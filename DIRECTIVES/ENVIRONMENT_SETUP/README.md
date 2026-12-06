@@ -8,6 +8,8 @@ The workstation edits the repository, dispatches jobs over SSH and collects resu
 4. Stage, package and install the exact checkout using the native guide below.
 5. Verify the installed candidate using the [test suite](../TEST_SUITES/README.md).
 
+Use the [host setup implementation plan](IMPLEMENTATION_PLAN.md) to build and qualify the SSH setup tool.
+
 | Target | Packaging |
 | --- | --- |
 | Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo | [Unix staging, DEB and release signing](packaging/unix-packaging.md) and [distribution packages](packaging/linux-native-packaging.md) |
