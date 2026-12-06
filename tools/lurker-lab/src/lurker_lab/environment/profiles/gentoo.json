@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "gentoo",
+  "release_pattern": "2\\.18",
+  "manager": "emerge",
+  "candidate_format": "portage",
+  "rust": "rustup",
+  "bootstrap": ["dev-vcs/git", "dev-lang/python:3.14", "app-misc/ca-certificates", "net-misc/curl"],
+  "tool_search": ["/etc/java-config-2/current-system-vm/bin"],
+  "packages": [
+    "dev-vcs/git", "dev-lang/python:3.14", "sys-devel/gcc", "dev-build/make", "dev-util/pkgconf",
+    "dev-build/cmake", "dev-build/ninja", "dev-python/uv", "dev-lang/go", "dev-libs/boost", "dev-java/openjdk-bin:25",
+    "dev-java/maven-bin", "sys-fs/fuse:0", "sys-fs/fuse:3", "dev-libs/openssl", "dev-libs/libgcrypt",
+    "sys-fs/cryptsetup", "sys-fs/btrfs-progs", "sys-fs/xfsprogs", "sys-fs/e2fsprogs", "sys-fs/ntfs3g",
+    "sys-fs/exfatprogs", "sys-fs/dosfstools", "sys-apps/util-linux", "x11-libs/libxkbcommon",
+    "x11-libs/libX11", "x11-libs/libXcursor", "x11-libs/libXrandr", "x11-libs/libXi", "dev-libs/wayland",
+    "dev-util/wayland-scanner", "media-libs/fontconfig", "media-fonts/dejavu", "x11-base/xorg-server",
+    "x11-apps/xauth", "x11-misc/xdotool", "app-crypt/gnupg", "app-crypt/pinentry", "net-misc/curl",
+    "app-misc/ca-certificates", "sys-libs/zlib", "app-arch/bzip2", "app-arch/xz-utils", "app-arch/zstd",
+    "dev-libs/json-c", "sys-libs/pam", "dev-build/autoconf", "dev-build/automake", "dev-build/libtool",
+    "sys-devel/bison", "sys-devel/flex", "sys-devel/binutils", "sys-devel/patch", "app-arch/unzip", "app-arch/zip"
+  ]
+}
