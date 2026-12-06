@@ -9,8 +9,7 @@ These are engineering judgments reconciled against the latest recorded evidence,
 not measured probabilities or quotations of earlier provisional ratings. They
 supersede optimistic estimates that treated a missing native port as ordinary
 integration. No new backend build or storage test was run for this document.
-Current qualification and its exact artifact boundaries are in
-[support-status.md](support-status.md); approved scope and profiles remain in
+Approved scope and profiles are in
 [ENCRYPTION.md](../DIRECTIVES/LLM/ENCRYPTION.md). This assessment does not change
 README support cells or the separately frozen filesystem-support scores.
 
@@ -115,7 +114,7 @@ Both can apply to the same pair.
 - **FreeBSD / Cryptomator**
   - Research: already implemented and natively qualified using the private
     Java runtime and FreeBSD FUSE provider. The missing-provider port is no
-    longer future work. See [FreeBSD evidence](support-status.md#freebsd).
+    longer future work. See the [FreeBSD test profile](../DIRECTIVES/TEST_SUITES/platforms/FREEBSD.md).
   - Dev Effort: low new porting effort within the qualified scope; maintenance
     and regression testing remain for FFM layouts/callbacks, JVM shutdown,
     managed native close, backing filesystems and packaged helper/frontend use.
@@ -287,31 +286,3 @@ The [LUKS note](native-luks-feasibility.md#first-proof-and-acceptance-gates)
 records the concrete gates. DragonFly LUKS2 can be assessed independently using
 its existing mapper. Linux's default stays LUKS2. No implementation campaign or
 previously deferred work is started by recording this recommendation.
-
-## Evidence and maintenance references
-
-The per-platform sections of [support-status.md](support-status.md) reconcile
-later successes with earlier failures, and identify installed-artifact, frontend,
-reboot and backing-filesystem boundaries. The
-[NetBSD assessment](../DIRECTIVES/PLAN/NATIVE_FRESH_20261127/NETBSD_RESULTS.md)
-contains the pinned missing-platform build observations. The
-[native LUKS note](native-luks-feasibility.md) supplies QEMU, cryptsetup and CGD
-sources and distinguishes proposed routes from executed tests.
-
-Upstream references checked for this consolidation:
-
-- securefs native platforms/dependencies: https://github.com/netheril96/securefs
-- securefs maintained 2.0 release and macOS compatibility changes:
-  https://github.com/netheril96/securefs/releases/tag/v2.0.0
-- gocryptfs pinned v2 dependency: https://github.com/rfjakob/gocryptfs/blob/v2.7.0/go.mod
-- gocryptfs development v3 dependency: https://github.com/rfjakob/gocryptfs/blob/master/go.mod
-- go-fuse OpenBSD adapter and release/operation restrictions:
-  https://github.com/hanwen/go-fuse/blob/master/openbsd/README.md
-- jFUSE native API/platform scope: https://github.com/cryptomator/jfuse
-- VeraCrypt supported operating systems:
-  https://veracrypt.io/en/Supported%20Operating%20Systems.html
-
-Moving branches show research candidates, not stable release qualification or
-build pins. Recheck exact source versions and OS releases before implementation.
-Upstream maturity qualifies the reusable component; it does not certify a newly
-written adapter or eliminate the need to maintain our changes.
