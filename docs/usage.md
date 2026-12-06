@@ -1,6 +1,6 @@
-# Usage and build guide
+# Usage
 
-Run commands from the repository root. See the [README](../README.md) for current platform support and the [validation report](../DIRECTIVES/PLAN/CROSS_PLATFORMS_STATUS.md) for tested behavior and remaining limits.
+See the [product support tables](../README.md), [environment setup](../DIRECTIVES/ENVIRONMENT_SETUP/README.md), and [test suites](../DIRECTIVES/TEST_SUITES/README.md).
 
 ## Repository Layout
 
@@ -47,12 +47,6 @@ For example, on a Linux host with the required ext4 tools:
 lurker create --type luks --filesystem ext4 ./vault.img 1
 lurker mount ./vault.img /mnt/vault
 lurker unmount /mnt/vault
-```
-
-Build it:
-
-```bash
-cargo build --release -p lurker-cli
 ```
 
 Run it:
@@ -180,43 +174,11 @@ It uses:
 - `lurker-helper` for desktop operations; native operations authorize when required, while portable directory engines run as the login user
 - Slint + winit + software renderer for the GUI shell
 
-Run the desktop app in development:
-
-```bash
-cargo build -p lurker-helper
-cargo run -p lurker-desktop
-```
-
-Build the desktop app:
-
-```bash
-cargo build --release -p lurker-helper -p lurker-desktop
-```
-
-Install the desktop binaries:
-
-```bash
-install -m 755 ./target/release/lurker-desktop /usr/local/bin/lurker-desktop
-install -m 755 ./target/release/lurker-helper /usr/local/bin/lurker-helper
-```
-
-For system packaging, keep `lurker-desktop` and `lurker-helper` together.
-BSD form defaults and backend choices are implemented; native BSD desktop
-runtime qualification remains separate from the tested CLI backends.
+See the [build and packaging guide](../DIRECTIVES/ENVIRONMENT_SETUP/README.md).
 
 ## Linux Without Administrator Prompts
 
 Choose **Unprivileged** in the desktop header. It supports VeraCrypt file containers with AES, Serpent or Twofish, the same SHA-512/PIM defaults, and Btrfs with zstd compression. LUKS and physical devices remain available under **Privileged**. Both modes' volumes appear in Manage; unprivileged sessions keep their original mode when unmounted.
-
-Build the additional helpers as your normal user:
-
-```bash
-python scripts/build-linux-userspace.py
-cargo build --release --workspace --locked
-./target/release/lurker-desktop
-```
-
-The script downloads fixed upstream VeraCrypt and Linux Kernel Library revisions, applies the tracked integration patches, and places a private creator and two userspace executables in `target/release/userspace/`. It never installs packages, invokes sudo, or modifies system configuration. It needs a C/C++ toolchain, Python 3.12+, make, patch, pkg-config, wxWidgets base, FUSE3 development files, flex, bison, bc and Perl. For a debug desktop, set `LURKER_USERSPACE_DIR="$PWD/target/release/userspace"` when launching it. For a system-wide installation, place the helpers under `/usr/lib/lurker/userspace`.
 
 The CLI exposes the same route:
 
@@ -269,15 +231,14 @@ create/mount/unmount through administrator authorization while preserving the
 invoking account; the desktop uses its trusted helper. Use a private directory
 owned by that account for both the new vault's parent and the mountpoint's
 parent. CryFS takes a passphrase, without a size, keyfile or alternate cipher.
-Native integration does not establish every backing filesystem; see the fresh
-round's `OPENBSD_RESULTS.md` for qualified cases and current limitations.
+See the [OpenBSD profile](../DIRECTIVES/TEST_SUITES/platforms/OPENBSD.md) for applicable filesystems.
 
 Native BSD defaults are GELI/UFS (FreeBSD), CGD/FFSv2 (NetBSD), softraid CRYPTO/FFS
 (OpenBSD), and LUKS1/UFS (DragonFly). Native containers take `<file> <size-gb>` and
 administrator authorization. NetBSD CGD also accepts GPT data partitions.
 Keep NetBSD `.cgdparams` and PEFS `.pefs.conf`/`.pefs.db` metadata with their
 encrypted data. OpenBSD CRYPTO and RAID1C refuse read-only attachment.
-See `docs/backend-testing.md` for the exact tested revisions and remaining gates.
+
 
 On NetBSD, identify the intended GPT wedge before using destructive creation:
 
