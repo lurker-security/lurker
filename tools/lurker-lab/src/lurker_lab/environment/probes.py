@@ -7,10 +7,14 @@ import shutil
 import subprocess
 
 
-def tool_environment(host):
+def tool_environment(host, profile=None):
     home = Path.home()
     directories = [str(Path(path).parent) for path in host.tools.values()]
-    directories += [str(home / ".local/bin"), str(home / ".cargo/bin"), "/opt/homebrew/bin",
+    directories += [str(home / ".local/bin"), str(home / ".cargo/bin")]
+    if profile:
+        directories += [str(home) + path[1:] if path.startswith("~/") else path
+                        for path in profile.get("tool_search", [])]
+    directories += ["/opt/homebrew/bin",
                     "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin", "/usr/pkg/bin",
                     "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     return dict(os.environ, PATH=os.pathsep.join(dict.fromkeys(directories)), LC_ALL="C")
@@ -20,7 +24,10 @@ def resolve_tool(name, host, environment):
     configured = host.tools.get(name)
     if configured:
         return configured if Path(configured).is_file() and os.access(configured, os.X_OK) else None
-    return shutil.which({"maven": "mvn", "python": "python3"}.get(name, name), path=environment["PATH"])
+    path = shutil.which({"maven": "mvn", "python": "python3"}.get(name, name), path=environment["PATH"])
+    if name == "readelf" and not path:
+        path = shutil.which("llvm-readelf", path=environment["PATH"])
+    return path
 
 
 def capability(name, expected, observed, ready, action=""):
@@ -49,7 +56,7 @@ def tool_probe(name, host, environment, args, *, minimum=None):
 
 
 def probe_capabilities(host, identity, profile):
-    environment = tool_environment(host)
+    environment = tool_environment(host, profile)
     definitions = {
         "git": ["--version"], "python": ["--version"], "cc": ["--version"], "c++": ["--version"],
         "cargo": ["--version"], "rustc": ["--version"], "go": ["version"], "cmake": ["--version"],
@@ -74,7 +81,8 @@ def probe_capabilities(host, identity, profile):
     native_package = {"apt": "dpkg-deb", "pacman": "makepkg", "dnf": "rpmbuild", "zypper": "rpmbuild",
                       "emerge": "emerge", "pkg": "pkg", "pkgin": "pkg_create", "pkg_add": "pkg_create",
                       "brew": "hdiutil"}[profile["manager"]]
-    probes.append(tool_probe(native_package, host, environment, ["--version"]))
+    package_args = ["help"] if native_package == "hdiutil" else ["--version"]
+    probes.append(tool_probe(native_package, host, environment, package_args))
     if identity.system in ("Linux", "FreeBSD", "DragonFly"):
         ready = os.access("/dev/fuse", os.R_OK | os.W_OK)
         probes.append(capability("fuse.device-access", {"read": True, "write": True}, {"accessible": ready}, ready,

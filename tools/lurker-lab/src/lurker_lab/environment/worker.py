@@ -55,7 +55,7 @@ def execute(request, job):
         atomic_json(job / "receipt.json", receipt)
         lock.release()
         return {"status": "blocked", "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
-    environment = tool_environment(host)
+    environment = tool_environment(host, profile)
     os.environ["PATH"] = environment["PATH"]
     lockfile, changes, missing = prepare_packages(profile, identity.sudo, job, apply=request["action"] == "apply")
     settings = {}
