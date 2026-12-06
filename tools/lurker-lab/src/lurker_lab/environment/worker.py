@@ -18,7 +18,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
-from . import activation, sdks, tool_aliases
+from . import activation, build_inputs, linux_filesystem, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -46,10 +46,12 @@ def execute(request, job):
     host = replace(host, tools=dict(profile.get("tools", {})) | host.tools |
                    {"python": request["python"], "git": request["git"]})
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
-    lock.acquire()
+    lock_owner = lock.acquire()
     roots = host.resolved_roots(identity.home)
     for path in roots.values():
         private_directory(path)
+    previous_path = Path(roots["result_root"]) / "latest-setup.json"
+    previous = read_json(previous_path) if previous_path.exists() else None
     capacity = {name: {"path": path, "free_bytes": shutil.disk_usage(path).free} for name, path in roots.items()}
     atomic_json(job / "capacity.json", capacity)
     if any(record["free_bytes"] < request["reserve_bytes"] for record in capacity.values()):
@@ -107,6 +109,25 @@ def execute(request, job):
     for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR"):
         if name in os.environ:
             exported[name] = os.environ[name]
+    prerequisites = {}
+    if identity.system == "Linux":
+        required = {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.pkg-config", "headers.fuse3", "tool.readelf"}
+        blocked_build = [record["id"] for record in capabilities if record["id"] in required and record["status"] != "ready"]
+        if blocked_build:
+            capabilities.append(capability("host.linux-filesystem", {"build_inputs": "ready"},
+                                           {"blocked": blocked_build}, False, "Restore the required native build tools."))
+        else:
+            build_source, build_source_record = (build_inputs.checkout(request, roots["source_root"])
+                                                  if request["action"] == "apply" else (None, None))
+            context = {"profile_sha256": profile["sha256"], "packages": lockfile["packages"], "toolchains": toolchains,
+                       "platform": {name: identity.record()[name] for name in ("system", "arch", "release", "distribution", "distribution_release")}}
+            expected = previous.get("prerequisites", {}).get("linux-filesystem") if previous else None
+            native_changes, native_capability, native_record = linux_filesystem.prepare(
+                host, identity, roots, build_source, build_source_record, context, environment | exported, lock_owner, job,
+                apply=request["action"] == "apply", expected=expected)
+            prerequisites["linux-filesystem"] = native_record
+            changes.extend(native_changes)
+            capabilities.append(native_capability)
     destination = Path(roots["source_root"]) / "development"
     if destination.is_dir():
         activation_changes, activation_capability = activation.prepare(
@@ -129,8 +150,6 @@ def execute(request, job):
     if host.id == "netbsd":
         capabilities.append(capability("setting.netbsd.puffs", netbsd.EXPECTED, settings,
                                        settings == netbsd.EXPECTED, "Apply the native NetBSD puffs setup settings."))
-    previous_path = Path(roots["result_root"]) / "latest-setup.json"
-    previous = read_json(previous_path) if previous_path.exists() else None
     if request["action"] == "verify":
         matching = previous is not None and previous["identity"] == identity.record() and previous["profile_sha256"] == profile["sha256"]
         capabilities.append(capability("receipt.identity", {"matching": True}, {"matching": matching}, matching,
@@ -152,6 +171,7 @@ def execute(request, job):
         "profile_sha256": profile["sha256"], "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
         "dependency_lock": lockfile, "toolchains": toolchains, "checkout": checkout, "changes": request["bootstrap_changes"] + changes,
         "capacity": capacity, "settings": settings, "environment": exported, "capabilities": capabilities,
+        "prerequisites": prerequisites,
         "missing_packages": missing if request["action"] != "apply" else [],
         "status": "blocked" if blocked or (missing and request["action"] != "apply") else "ready",
     }
