@@ -6,7 +6,7 @@ Use FFSv2 for default fixtures. Record the puffs, ReFUSE and perfuse prerequisit
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
 | V01 | CGD on a regular file and a checked GPT wedge | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs, fat32 |
-| V02 | CryFS on CGD file and wedge backings | ext4, ufs1, ufs2, hammer2, ntfs, zfs |
+| V02 | CryFS on plain scratch filesystems | ext4, ufs1, ufs2, hammer2, ntfs, zfs |
 
 Use the NetBSD ext4 feature profile. Verify active WAPBL for writable FFS and the write-enabled external HAMMER2 driver.
 Exclude exFAT as a CryFS backing. Btrfs, XFS and APFS have no qualified product route.

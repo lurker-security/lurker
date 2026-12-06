@@ -16,7 +16,7 @@ Never derive an expectation from the candidate, a tool probe, a previous pass or
 9. Sort the hosts by ID. Sort their cases by case ID and then by the ordered dimension values below.
 
 Use the default password and cipher profile for V01 and V02. V09 supplies the credential and cipher variations.
-For V02, reuse the encrypted backing specified by the profile. Where it specifies a native mount, use a private file-backed filesystem.
+For V02, use one directory engine on a verified plain scratch filesystem. Format a disposable image or an assigned plain scratch disk for the native mount.
 For V04–V07 and V09, use one file fixture per disk backend and one default backing per directory engine.
 Use both privileged and login-user file routes for Linux VeraCrypt.
 Use Auto on a qualified reopen. If the public API requires an explicit type, record that selection.

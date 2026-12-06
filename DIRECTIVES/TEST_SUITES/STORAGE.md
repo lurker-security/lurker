@@ -1,8 +1,8 @@
 # Storage cases
 
 Use the installed CLI for each row in the OS profile. Use [the fixed payload](FIXTURES.md).
-A disk case tests an inner filesystem. A directory case tests a vault on a backing filesystem.
-Record the outer mount identity again after each reopen.
+A disk case tests an inner filesystem. A directory case uses only the directory engine on a plain scratch filesystem. Verify the fixture mount source before creating the vault.
+Record the fixture mount identity again after each reopen.
 
 ## Writable lifecycle
 
@@ -16,11 +16,11 @@ Use case **V01** for each disk tuple. Use **V02** for each directory tuple.
 6. Run the mounted namespace test from `scripts/test-mounted-namespace.py`.
 7. Verify file creation, rename, cross-parent file move, removal and parent directory sync.
 8. Verify that protected files and the held mount identity survived the namespace test.
-9. Close the vault normally. For V02, also close the outer backing.
-10. Reopen each layer. Use Auto discovery where the profile supports it.
-11. Run the append phase as the login user. Close all layers normally.
-12. Reopen each layer again. Verify all five final digests.
-13. Close each layer. Compare the final native inventory with the initial one.
+9. Close the vault normally. Keep the plain fixture mounted between directory vault opens.
+10. Reopen the vault. Use Auto discovery where the profile supports it.
+11. Run the append phase as the login user. Close the vault normally.
+12. Reopen the vault again. Verify all five final digests.
+13. Close the vault and release the fixture. Compare the final native inventory with the initial one.
 
 Use the driver identity and superblock for ambiguous FUSE or UFS labels.
 Record namespace actions individually. Check caller UID, GID and the private root on routes that provide them.

@@ -9,7 +9,7 @@ Use passwords and binary keyfiles for the three VeraCrypt ciphers.
 | V01 | CRYPTO file or assigned whole disk | ufs1, ufs2, ntfs, exfat |
 | V01 | RAID1C with two independent files or two assigned whole disks | ufs1, ufs2, ntfs, exfat |
 | V01 | VeraCrypt file or assigned data partition | ufs1, ufs2, ntfs, exfat |
-| V02 | CryFS on CRYPTO file and whole-disk backings | ufs1, ufs2, ntfs |
+| V02 | CryFS on plain scratch filesystems | ufs1, ufs2, ntfs |
 | V03 | Existing VeraCrypt file, automatic reader | ext4, xfs, apfs |
 
 Use the compatible ext4 feature set from the automatic-reader directive.

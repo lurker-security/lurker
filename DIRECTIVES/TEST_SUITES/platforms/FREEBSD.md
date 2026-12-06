@@ -6,8 +6,8 @@ Test installed GELI and PEFS system integrations. Test the private VeraCrypt, go
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
 | V01 | GELI and VeraCrypt, each on a file and a guarded GEOM data partition | ext4, btrfs, xfs, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
-| V02 | gocryptfs, vanilla CryFS and Cryptomator on GELI file and partition backings | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
-| V02 | PEFS on GELI file and partition backings | ext4, ufs1, ufs2, hammer2, zfs |
+| V02 | gocryptfs, vanilla CryFS and Cryptomator on plain scratch filesystems | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
+| V02 | PEFS on plain scratch filesystems | ext4, ufs1, ufs2, hammer2, zfs |
 | V03 | Existing VeraCrypt regular file, automatic reader | apfs |
 
 VeraCrypt accepts AES, Serpent and Twofish. GELI and PEFS use fixed native profiles.
@@ -26,5 +26,5 @@ Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for
 
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
-Use `native/freebsd/lkl/README.md`, `scripts/test-freebsd-filesystem-imports.py` and `scripts/test-freebsd-directory-filesystems.py`.
+Use `native/freebsd/lkl/README.md`, `scripts/test-freebsd-filesystem-imports.py` and `scripts/test-filesystem-cli.py` for directory cases on prepared plain mounts.
 Do not use earlier patched CryFS receipts for F03. A configured shutdown gives no stock-shutdown result.
