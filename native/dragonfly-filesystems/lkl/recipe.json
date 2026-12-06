@@ -142,7 +142,7 @@
   "kernel_dependent_build_or_execution_allowed": false,
   "scope_cut": {
     "date": "2026-11-27",
-    "record": "SCOPE_CUT.md",
+    "record": "README.md",
     "reason": "Locally invented timer_quiesce kernel host-operations ABI and shutdown hook; novel kernel behavior is outside scope.",
     "handling": "Preserve all source/artifacts/evidence; no restart, workaround or upstream-interface project. Independent userspace work remains separate.",
     "allowed_boundary": "Established pre-made kernel patches remain allowed even if applied specifically for Lurker; existing supported parameters/configuration before build remain allowed. Novel means kernel code/behavior invented by Lurker, not all source patches or userspace work."
