@@ -74,7 +74,7 @@ PEFS metadata for individual files is carried in encrypted filenames. Copying or
 
 Lurker currently exposes directory create, mount and unmount, with a fixed `aes256-xts:600000` profile. Creation writes `.pefs.conf` and invokes `addchain -fZ`; mounting invokes `mount`, then `addkey -c`. It supports either password or binary keyfile authentication. It closes through normal OS unmount and deliberately does not flush keys before checking whether unmount succeeds.
 
-Lurker does not expose PEFS algorithm/KDF tuning, keychain administration, per-directory `setkey`, fingerprint inspection or force-unmount controls. It requires administrator-controlled official `pefs-kmod` runtime files and checks the package kernel build identifier against the running kernel. See `crates/lurker-core/src/bsd/pefs.rs` for this integration boundary and `docs/support-status.md` for qualified backing filesystems.
+Lurker does not expose PEFS algorithm/KDF tuning, keychain administration, per-directory `setkey`, fingerprint inspection or force-unmount controls. It requires administrator-controlled official `pefs-kmod` runtime files and checks the package kernel build identifier against the running kernel. See `crates/lurker-core/src/bsd/pefs.rs` for this integration boundary and `DIRECTIVES/TEST_SUITES/FILESYSTEMS.md` for qualified backing filesystems.
 
 ## Sources
 
