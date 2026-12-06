@@ -7,6 +7,7 @@
   "rust": "rustup",
   "bootstrap": ["git", "python", "ca-certificates", "curl", "xz"],
   "packages": [
+    "direnv",
     "base-devel", "linux-headers", "git", "python", "uv", "rustup", "go", "jdk-openjdk",
     "maven", "cmake", "ninja", "boost", "boost-libs", "fuse2", "fuse3",
     "cryptsetup", "btrfs-progs", "xfsprogs", "e2fsprogs", "ntfs-3g", "exfatprogs",
