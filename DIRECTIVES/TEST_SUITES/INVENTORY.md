@@ -6,7 +6,7 @@ The host ID selects the test cases. An alias can change without a change to the 
 
 ## Site file
 
-This example specifies a complete round. The aliases are examples.
+This example selects all eleven hosts. The aliases are examples.
 The operator can use different paths on each host.
 
 ```toml
@@ -59,11 +59,36 @@ go = "/opt/homebrew/bin/go"
 | `build_jobs` | Require a positive integer. Use this limit for each native build. |
 | `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, and `cmake`. Verify each configured path. |
+| `fixture_cache` | Optional local directory. Resolve from the site file. Load inputs by their frozen digest. The default is `output_root/fixtures`. |
+| `baseline_snapshot` | Optional local path to a verified comparison snapshot. Resolve from the site file. |
+| `hosts.ID.devices` | Optional array of assigned disposable devices. Omit to use only new image-backed devices. Use the identity fields below. |
 | `reboot_guest` | Optional Boolean. Default to false. Permit true only for an assigned disposable Linux or BSD guest. |
 
 Use host values in preference to defaults. Merge tool paths by tool name.
 Reject unknown keys, missing hosts, invalid types, and unresolved paths before dispatch.
 Never accept commands, credentials, test expectations, or case exclusions from the site file.
+
+## Assigned resources
+
+Put `fixture_cache` and `baseline_snapshot` at the top level.
+Put `reboot_guest` in the host table. Use the assignment below only for an expendable test device.
+
+```toml
+[[hosts.macos.devices]]
+kind = "physical-sample"
+serial = "QA-USB-EXAMPLE"
+bytes = 128000000000
+transport = "usb"
+partition_uuid = "60e634a2-9acd-4c08-99fa-dd84c0e50836"
+```
+
+Use `kind = "guest-disk"` for an assigned disposable guest disk.
+Require `serial`, positive `bytes` and `transport` for each assigned disk.
+Require `partition_uuid` for an assigned physical partition.
+Require an exact single match in the native device tree. Bind the resolved geometry to the case receipt.
+For a whole-disk test, use only an explicitly assigned guest disk or a new verified virtual disk.
+If the OS rejects a virtual provider, record the device case as blocked until an eligible device is assigned.
+A device assignment never authorizes use of a boot disk, system partition or unknown mount.
 
 ## Target profiles
 
