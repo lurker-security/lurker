@@ -137,7 +137,7 @@ def execute(request, job):
                                        "Apply setup for the current host identity and profile."))
         if matching:
             expected = previous["dependency_lock"]["packages"]
-            observed = lockfile["packages"]
+            observed = lockfile.get("observed_before", lockfile["packages"])
             capabilities.append(capability("packages.lock", expected, observed, expected == observed,
                                            "Reconcile changed native packages and apply setup again."))
             expected_tools = previous.get("toolchains")

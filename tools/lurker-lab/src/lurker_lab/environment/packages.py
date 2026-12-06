@@ -133,13 +133,14 @@ def prepare_packages(profile, sudo, journal, *, apply):
     adapter = package_adapter(profile["manager"], sudo)
     journal = Path(journal)
     before = {name: adapter.installed(name) for name in profile["packages"]}
-    missing = [name for name, version in before.items() if version is None]
+    pins = profile.get("package_pins", {})
+    missing = [name for name, version in before.items() if version is None or (name in pins and version != pins[name])]
     if missing and apply and adapter.refresh:
         update = command(adapter.refresh, timeout=600)
         (journal / (adapter.manager + "-update.log")).write_text(update.stdout + update.stderr)
-    selected = {name: version or adapter.candidate(name) for name, version in before.items()}
+    selected = {name: pins.get(name) or version or adapter.candidate(name) for name, version in before.items()}
     lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": adapter.manager,
-            "packages": selected, "repository": adapter.repository_state()}
+            "packages": selected, "observed_before": before, "repository": adapter.repository_state()}
     atomic_json(journal / "dependency-lock.json", lock)
     changes = []
     if missing and apply:

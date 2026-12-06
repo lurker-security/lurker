@@ -9,6 +9,21 @@ from lurker_lab.environment.profiles import load_profile
 
 
 class PackageTests(unittest.TestCase):
+    def test_version_pin_selects_one_branch_before_querying_ambiguous_catalog(self):
+        profile = dict(load_profile("debian"), packages=["bash"], package_pins={"bash": "5.3.20"})
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("lurker_lab.environment.packages.apt_installed", return_value="2.05"), \
+             patch("lurker_lab.environment.packages.apt_candidate") as candidate, \
+             patch("lurker_lab.environment.packages.apt_repository_state", return_value={}), \
+             patch("lurker_lab.environment.packages.command") as run:
+            lock, changes, missing = prepare_packages(profile, "/usr/bin/sudo", directory, apply=False)
+            self.assertEqual(lock["packages"], {"bash": "5.3.20"})
+            self.assertEqual(lock["observed_before"], {"bash": "2.05"})
+            self.assertEqual(missing, ["bash"])
+            self.assertEqual(changes, [])
+            candidate.assert_not_called()
+            run.assert_not_called()
+
     def test_missing_packages_are_frozen_before_install(self):
         profile = dict(load_profile("debian"), packages=["one", "two"])
         installed = {"one": "1.0", "two": None}
