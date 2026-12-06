@@ -59,20 +59,3 @@ files; they do not demonstrate per-file Unix permission changes on exFAT. Check
 the actual local `macfuse` mount and exFAT boot signature before writing. Close
 vaults normally before unmounting the backing filesystem and wait for its driver
 to exit. Never format a guessed device or replace an existing mounted driver.
-
-Fresh controls passed four downloaded-payload opens across normal backing
-unmount/remount, private modes, file/parent fsync, new exclusive publication and
-sequential collision refusal. The installed frozen `3bfed46` package passed all
-three directory engines on this backing: four payload opens, append, second file
-and repeated hash verification for each. The source/binary receipts remain in
-`target/goal-validation/native-fresh-20261127/hosts/macos/`.
-
-The 16-way exclusive-publication stress control retained one winner and all 15
-losing source files. Some race losers received ERANGE instead of EEXIST from the
-installed macFUSE high-level path. The matching upstream library source has a
-positive EEXIST precheck before its negative-errno reply wrapper; this is the
-inferred explanation, not a verified source identity for the installed macFUSE library.
-No installed macFUSE library was changed. The exact errno contract is not a
-pass, and these normal persistence results do not qualify concurrent vault
-writers or crash recovery.
-https://github.com/macfuse/library/blob/7a6cdd2b6e11071a706f4295aa931c65223ba953/lib/fuse.c
