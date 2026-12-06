@@ -53,18 +53,12 @@ ability to expose them correctly on macOS.
 
 ## Existing implementation references
 
-- `native/macos/fuse-ext2-macfuse.md` records the working mount configuration.
+- `DIRECTIVES/ENVIRONMENT_SETUP/native/macos/fuse-ext2-macfuse.md` records the working mount configuration.
 - `native/macos/fuse-ext2-macfuse-xattr.patch` adapts the get callback ABI; it
   does not implement a complete attribute subsystem.
 - `native/macos/lklfuse-darwin.patch` already contains native attribute wrappers
   and Linux `user.` namespace mapping, with ext4 in its filesystem whitelist.
   This source availability does not itself qualify a new backing route.
-- `scripts/remote-test/macos-namespace-boundary.py` supplies the 15-operation
-  workload, exact native mount observations and actual driver/engine waits.
-- `scripts/remote-test/macos-native-policy-boundaries.py` audits the latest
-  packaged CLI and direct-engine controls against the frozen manifest.
-- `scripts/remote-test/macos-pristine-gocryptfs-control.py` and the corresponding
-  audit retain the upstream attribution boundary.
 
 ## Bounded alternatives
 
