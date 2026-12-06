@@ -23,6 +23,11 @@ class UVTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b"native uv")
             self.assertEqual({item.name for item in path.parent.iterdir()}, {"uv", "uvx", "source.json"})
             self.assertFalse((root.parent / "outside").exists())
+            with patch("lurker_lab.environment.uv_sdk.fetch_pinned", return_value=wheel):
+                self.assertEqual(install_uv(source, root), str(path))
+                path.write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "differs"):
+                    install_uv(source, root)
 
     def test_incomplete_wheel_cannot_publish_an_install(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -22,7 +22,18 @@ def install_uv(source, cache):
     parent = private_directory(Path(cache) / "sdks/uv")
     destination = parent / source["version"]
     if destination.exists() or destination.is_symlink():
-        raise ValueError("unreconciled uv SDK installation already exists")
+        private_directory(destination)
+        prior = read_json(destination / "source.json")
+        if any(prior.get(name) != source.get(name) for name in ("version", "url", "sha256", "bytes")):
+            raise ValueError("existing uv SDK has different source inputs")
+        with zipfile.ZipFile(archive) as wheel:
+            for name in ("uv", "uvx"):
+                path = destination / name
+                matches = [item for item in wheel.infolist() if item.filename.endswith(".data/scripts/" + name)]
+                if (len(matches) != 1 or path.is_symlink() or not path.is_file()
+                        or sha256_file(path) != hashlib.sha256(wheel.read(matches[0])).hexdigest()):
+                    raise ValueError("existing uv SDK executable differs from its verified wheel")
+        return str(destination / "uv")
     with tempfile.TemporaryDirectory(prefix=".uv-", dir=parent) as temporary:
         temporary = Path(temporary)
         with zipfile.ZipFile(archive) as wheel:
