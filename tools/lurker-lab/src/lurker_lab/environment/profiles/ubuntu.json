@@ -13,6 +13,7 @@
     "xz-utils"
   ],
   "packages": [
+    "direnv",
     "build-essential",
     "pkg-config",
     "cmake",
