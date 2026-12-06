@@ -208,10 +208,7 @@ behavior, record the blocker rather than treating it as routine integration.
 
 ## Relationship to earlier research
 
-The [FreeBSD assessment](../DIRECTIVES/PLAN/NATIVE_FRESH_20261127/FREEBSD_RESULTS.md)
-and [macOS assessment](../DIRECTIVES/PLAN/NATIVE_FRESH_20261127/MACOS_RESULTS.md)
-record why earlier candidates did not establish a complete native writable
-route. Those observations remain valid: libluksde is an experimental read-only
+Libluksde is an experimental read-only
 LUKS1 reader, userspaceLUKS warns of destructive writes, and LUKSbox's `.lbx`
 format is not standard LUKS. This note adds a mature QEMU engine candidate and
 an implementation order; it does not turn that candidate into a runtime pass.
