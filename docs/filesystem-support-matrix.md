@@ -29,103 +29,7 @@ This planning summary follows the stated use case: format a decrypted physical p
 
 Maturity is independent of feature completeness. Linux HAMMER2 physical-device reliability remains unqualified by its scratch-image tests. macOS UFS2 uses an experimental writer; moving directories between parents is unsupported. Windows OpenZFS is largely implemented; its remaining stream-renaming limitation does not prevent the core workflows.
 
-This remains a capability planning matrix, not an installed/runtime support matrix. Read-only access and missing creation remain shortcomings against the goal of Create + Read/Write. The native-only update below supersedes earlier planning conclusions where they relied on excluded transports; historical receipts remain evidence only for the routes actually exercised.
-
-## Native-only planning update
-
-Assessed 2026-11-26. Relative to the previous non-Windows promise, 45 of 50
-cells have an achieved or achievable native route to that promise: 38 Create +
-Read/Write cells and seven historical read-only promises. Those seven remain
-shortcomings against the ideal Create + Read/Write goal. The five exceptions
-are recorded below; OpenBSD HAMMER2 is version-dependent, not a missing driver.
-
-- **macOS / Btrfs: ☑️ → ☑️¹.** xlinuxfs supplies local FSKit read/write
-  access using an in-process LKL engine, but explicitly does not format.
-  No usable native Darwin creation route was established. The earlier
-  anylinuxfs guest/SSHFS creation pass is excluded from this native promise.
-  https://github.com/HuanchuanTech/xlinuxfs/blob/main/docs/architecture.md
-  https://github.com/HuanchuanTech/xlinuxfs/blob/main/docs/filesystem-capabilities.md
-- **FreeBSD / Btrfs and XFS: ☑️ → ⚠️ R/O.** Native formatters exist:
-  `mkntfs` plus `ntfs2btrfs` for Btrfs, and `mkfs.xfs` for XFS. The local
-  LKL writer fails appending/flushing with `EBADF`; successful fileshare/NFS
-  controls do not establish native writes. See the [retest evidence](../DIRECTIVES/PLAN/FILESYSTEM_ROUND/FREEBSD_RETEST.md).
-  https://github.com/freebsd/freebsd-ports/tree/main/filesystems/lkl
-  https://github.com/freebsd/freebsd-ports/tree/main/filesystems/ntfs2btrfs
-  https://github.com/freebsd/freebsd-ports/tree/main/filesystems/xfsprogs
-- **OpenBSD / HAMMER2: ☑️ → ☑️³.** The native writable port exists, but its
-  supplied integration patch targets OpenBSD 7.7. Compatibility with the
-  current 8.0 host needs adaptation/build verification; do not infer that
-  the 7.7 patch works unchanged on 8.0.
-  https://github.com/kusumi/openbsd_hammer2/blob/master/CHANGES
-  https://github.com/kusumi/openbsd_hammer2/blob/master/patch/openbsd77.patch
-- **DragonFly BSD / NTFS: ☑️ → ⚠️ R/O.** Creation and native reading work;
-  NTFS-3G fails device locking with `EINVAL`. DPorts' `LOCK=off` rebuild is
-  a repair candidate, not a demonstrated solution. See the [retest evidence](../DIRECTIVES/PLAN/FILESYSTEM_ROUND/DRAGONFLY_RETEST.md).
-  https://github.com/DragonFlyBSD/DPorts/blob/master/filesystems/ntfs/Makefile
-
-Conditions behind the achievable cells:
-
-- **Linux covers Arch, Debian, Ubuntu, Fedora, openSUSE and Gentoo.** Each
-  route requires compatible packages and kernel modules. HAMMER2 requires
-  Linux 7.3+, while released OpenZFS 2.4.4 documents support through 7.2.
-  This establishes separate native routes, not both on one booted kernel.
-  https://github.com/jdmanring/linux_hammer2
-  https://github.com/openzfs/zfs/releases/tag/zfs-2.4.4
-- **macOS requires local encryption transport as well as local filesystem
-  drivers.** The current private FUSE-T/SMB VeraCrypt build is excluded.
-  Upstream's macFUSE-compatible variant supplies a local architecture to
-  integrate and qualify inside Lurker's private bundle; users do not install
-  VeraCrypt separately. FUSE-T's local FSKit backend is another candidate,
-  not a qualified VeraCrypt/hdiutil combination. The native filesystem
-  routes include Ext4Kit for ext4 creation/RW, fuse-xfs's native formatter
-  and writer, and the [patched UFS2 tools](../native/macos/fuse-ufs.md).
-  https://veracrypt.io/en/Downloads.html
-  https://www.fuse-t.org/
-  https://github.com/rayhanadev/Ext4Kit/releases
-  https://github.com/karan-vk/fuse-xfs
-- **DragonFly XFS/APFS reading is achievable through a local I/O adapter.**
-  Existing readers work on regular images, while direct decrypted-device
-  reads fail on alignment. Both libraries accept a `libbfio` handle with
-  custom I/O callbacks: read surrounding aligned sectors and return the
-  requested bytes. This engineering deduction supports their historical
-  reading-only promise; the adapter is not implemented/qualified and does
-  not supply filesystem creation or writes. No VM, network transport or
-  plaintext image copy is required. The [retest record](../DIRECTIVES/PLAN/FILESYSTEM_ROUND/DRAGONFLY_RETEST.md)
-  retains the observed direct-device failures.
-  https://github.com/libyal/libbfio/blob/main/include/libbfio.h.in
-  https://github.com/libyal/libfsxfs/blob/main/libfsxfs/libfsxfs_volume.c
-  https://github.com/libyal/libfsapfs/blob/main/libfsapfs/libfsapfs_container.c
-
-The original promise, assessment, per-cell sources and six-distribution
-expansion are retained in the local round artifact
-`target/goal-validation/native-only-reassessment-20261126/reassessment.json`.
-This assessment adds no runtime qualification.
-
-## macOS promise updates
-
-Historical results: the 2026-11-25 follow-up exceeded two earlier promises
-using free tools. The native-only update above supersedes the Btrfs creation
-conclusion because that pass used a guest and SSHFS; the UFS2 filesystem
-capability remains, subject to qualifying a local encryption transport.
-
-- **Btrfs: ☑️¹ → ☑️.** Creation now works as well as read/write access.
-  Lurker uses anylinuxfs's Linux guest to format and mount the identified
-  decrypted virtual disk, with key-authenticated SFTP and macFUSE SSHFS for
-  host access. This approved microVM route replaces the earlier host-only
-  assumption for this cell; it does not use anylinuxfs's default NFS export.
-- **UFS2 / FFSv2: ⚠️ R/O → ☑️².** Patched UFS2Tool and fuse-ufs now provide
-  creation and read/write access through macFUSE. Moving a directory between
-  parents is safely refused. The writer remains experimental, lacks complete
-  filesystem-feature support, and has no established production reliability.
-
-Both passed actual VeraCrypt file-container CLI creation, writes, normal
-close/reopen and hash verification, append/add-file, and a final close/reopen
-verification. Source revisions and receipts are in
-[the macOS retest record](../DIRECTIVES/PLAN/FILESYSTEM_ROUND/MACOS_RETEST.md).
-[Setup and scope](macos-filesystems.md) and the
-[patched UFS2 tool recipe](../native/macos/fuse-ufs.md) document the required
-providers. These results do not qualify physical-device input, desktop flows
-or release packaging, and do not imply full metadata or crash-safety parity.
+The table is a technology survey. See the [native case catalog](../DIRECTIVES/TEST_SUITES/FILESYSTEMS.md) for current Lurker qualification.
 
 ## Detailed solution survey
 
@@ -413,12 +317,6 @@ Pro.
 
 ### macOS
 
-- **Current native-only scope.** The [native-only update](#native-only-planning-update)
-  supersedes the historical Btrfs guest/SSHFS creation result. Native Btrfs
-  creation remains unavailable; UFS2 retains experimental creation/RW through
-  the combined patched tools, with local encryption transport still requiring
-  qualification. The offering descriptions below retain historical and
-  excluded alternatives; UFS2Tool alone still supplies no macOS mount.
 - **ext4, Btrfs, XFS.** xlinuxfs covers attached images and partitions via
   FSKit, with the image attachment method depending on macOS version.
   PolyDrive Disk documents physical devices on Apple Silicon and macOS 26+.
