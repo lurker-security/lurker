@@ -1,0 +1,79 @@
+{% autoescape true -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Lurker test report · {{ scope }} · {{ round_id }}</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; color: #192e37; background: #f7f9f9; font: 1rem/1.5 system-ui, sans-serif }
+main { max-width: 86rem; margin: auto; padding: clamp(1rem, 3vw, 3rem) }
+header { border-top: .35rem solid #216c70; padding-block: 1rem; border-bottom: 1px solid #a6bbbc }
+h1, h2, h3 { line-height: 1.2; overflow-wrap: anywhere }
+h1 { font-size: clamp(1.6rem, 4vw, 2.8rem); margin: .4rem 0 }
+h2 { margin: 2rem 0 .6rem }
+a { color: #07585e }
+dl { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: .2rem .9rem }
+dd { margin: 0; overflow-wrap: anywhere }
+.scroll { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; background: white }
+caption { text-align: left; font-weight: bold; margin: .5rem 0 }
+th, td { padding: .5rem .6rem; border-bottom: 1px solid #c8d4d5; text-align: left; vertical-align: top }
+th { color: #27494c; background: #e8efef }
+pre, code { font-family: ui-monospace, monospace; overflow-wrap: anywhere }
+pre { white-space: pre-wrap; background: #eef2f2; padding: .6rem }
+article { border-top: 1px solid #a6bbbc; margin-top: 1rem }
+progress { width: 6rem; accent-color: #1d686c; display: block }
+.FAIL, .INVALID { color: #932626 }
+.BLOCKED, .MISSING, .INCOMPLETE { color: #794600 }
+.PASS { color: #14643d }
+@media print { body { background: white } main { padding: 0 } .scroll { overflow: visible } nav { display: none } }
+</style>
+</head>
+<body><main>
+<header>
+<nav aria-label="Report views"><a href="index.html">Summary</a> · <a href="detail.html">Detailed report</a></nav>
+<h1>Lurker test report</h1>
+<p><strong class="{{ verdict }}">{{ verdict }}</strong> · {{ scope }} · Revision {{ revision }}</p>
+<dl><dt>Round</dt><dd>{{ round_id }}</dd><dt>Product commit</dt><dd><code>{{ product_commit }}</code></dd>
+<dt>Suite commit</dt><dd><code>{{ suite_commit }}</code></dd><dt>Evidence cutoff</dt><dd>{{ cutoff }}</dd></dl>
+</header>
+{% if view == "summary" %}
+<h2>Case totals</h2>
+<div class="scroll"><table><thead><tr>{% for label, count in totals %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody><tr>{% for label, count in totals %}<td>{{ count }}</td>{% endfor %}</tr></tbody></table></div>
+<h2>Hosts</h2>
+<div class="scroll"><table><thead><tr><th>Host</th><th>Platform</th><th>Verdict</th><th>Cases executed</th><th>Outcomes</th><th>Build / package</th><th>Cleanup</th><th>Elapsed</th></tr></thead>
+<tbody>{% for h in hosts %}<tr>
+<th scope="row">{{ h.id }}</th><td>{{ h.platform }}</td><td class="{{ h.verdict }}">{{ h.verdict }}</td>
+<td>{% if h.planned %}<progress value="{{ h.executed }}" max="{{ h.planned }}" aria-label="Cases executed on {{ h.id }}"></progress>{{ h.executed }} / {{ h.planned }}{% else %}No cases{% endif %}</td>
+<td>{{ h.outcomes }}</td><td>{{ h.build }}<br><code>{{ h.digest }}</code></td><td>{{ h.cleanup }}</td><td>{{ h.elapsed }}</td></tr>{% endfor %}</tbody></table></div>
+<h2>Exceptions</h2>
+{% if exceptions %}<div class="scroll"><table><thead><tr><th>Case</th><th>Status</th><th>Reason</th><th>First observation</th></tr></thead>
+<tbody>{% for c in exceptions %}<tr><td><a href="detail.html#{{ c.anchor }}"><code>{{ c.key }}</code></a></td><td class="{{ c.status }}">{{ c.status }}</td><td>{{ c.reason }}</td><td>{{ c.first }}</td></tr>{% endfor %}</tbody></table></div>
+{% if omitted %}<p>{{ omitted }} additional exceptions. <a href="detail.html">View all cases</a>.</p>{% endif %}
+{% else %}<p>No exceptions.</p>{% endif %}
+<h2>Filesystem scope</h2>
+<div class="scroll"><table><thead><tr><th>Host</th>{% for fs in filesystems %}<th>{{ fs }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in matrix %}<tr><th scope="row">{{ row.host }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<h2>Scope limits</h2><ul>{% for limit in limits %}<li>{{ limit }}</li>{% endfor %}</ul>
+<h2>Baseline comparison</h2>{% for line in comparison %}<p>{{ line }}</p>{% endfor %}
+{% else %}
+<h2>Host evidence</h2><ul>{% for h in hosts %}<li>{{ h.id }} · {% if h.manifest %}<a href="{{ h.manifest }}">Verified manifest</a>{% else %}{{ h.build }}{% endif %}</li>{% endfor %}</ul>
+<h2>Case details</h2>
+{% for c in cases %}<article id="{{ c.anchor }}">
+<h3><code>{{ c.key }}</code></h3>
+<dl><dt>Status</dt><dd class="{{ c.status }}">{{ c.status }} · {{ c.reason }}</dd>
+<dt>Artifact SHA-256</dt><dd><code>{{ c.artifact }}</code></dd><dt>Started / ended</dt><dd>{{ c.started }} / {{ c.ended }}</dd>
+<dt>Duration</dt><dd>{{ c.duration }}</dd><dt>Cleanup</dt><dd>{{ c.cleanup }}</dd><dt>Observation</dt><dd>{{ c.first }}</dd></dl>
+{% for step in c.steps %}<section><h4>{{ step.id }} · {{ step.status }}</h4>
+<pre>{{ step.command }}</pre><dl><dt>Expected</dt><dd>{{ step.expected }}</dd><dt>Observed</dt><dd>{{ step.observed }}</dd>
+<dt>Exit / duration</dt><dd>{{ step.exit }} / {{ step.duration }}</dd></dl>
+{% if step.log_url %}<pre>{{ step.excerpt }}</pre><a href="{{ step.log_url }}">Full log ({{ step.bytes }} bytes)</a>{% endif %}</section>{% endfor %}
+{% if c.evidence %}<ul>{% for label, path in c.evidence %}<li><a href="{{ path }}">{{ label }}</a></li>{% endfor %}</ul>{% endif %}
+</article>{% endfor %}
+{% endif %}
+</main></body></html>
+{%- endautoescape %}
