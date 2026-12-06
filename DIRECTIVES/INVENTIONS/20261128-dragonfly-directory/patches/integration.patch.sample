@@ -1178,54 +1178,6 @@ index e219c45..3b6b49a 100644
  pub(crate) fn trusted_runtime_file(path: &Path, limit: u64) -> AppResult<Vec<u8>> {
      validate_runtime_ownership(path)?;
      let file = OpenOptions::new()
-diff --git a/native/folder/cryfs/dragonfly/README.md b/native/folder/cryfs/dragonfly/README.md
-new file mode 100644
-index 0000000..182d5c4
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/README.md
-@@ -0,0 +1,42 @@
-+# DragonFly CryFS allocator candidate
-+
-+This is a native dummy-key control, not CryFS admission. The native upstream
-+caller `mlock` failure remains a required negative control. The candidate locks
-+and touches an empty guarded, non-core, non-inherited 1MiB mapping as root, then
-+requires permanently caller real/effective/saved UID/GID and supplementary groups
-+before any key allocation. Key slots never fall back to ordinary heap memory.
-+Each release wipes its whole locked page; exhaustion fails. Final unmapping
-+follows a locked wipe after all allocations have been released. Any attempted
-+fork while the arena exists terminates before creating a secret-bearing child.
-+
-+Initialization, caller admission and final destruction must occur serially before
-+and after worker threads respectively. Allocation/release are synchronized. A
-+single implementation instance must be linked into the eventual engine; a copy
-+per translation unit would violate the lifetime contract. The fixed arena size
-+and maximum allocation are candidate limits to verify against actual CryFS use.
-+
-+The control checks dummy-key zeroing/reuse, size and double-release refusal,
-+exhaustion, concurrent allocation/release, live-allocation close refusal,
-+permanent credential drop, fork refusal, final unmapping and the raw caller
-+`mlock` error. Build and execute it only on DragonFly through the supplied remote
-+recipe. Elevation executes only the verified administrator-installed binary.
-+Actual CryFS key lifetimes, startup/confinement, caller I/O, adopted FUSE transport
-+and mounted persistence remain separate gates.
-+
-+The host-finish report records the subsequently passing full-engine pilots on
-+HAMMER2, encrypted ext4 and UFS1, including namespace, privacy, busy/signal,
-+reopen/append and all owned-worker exits0. Product admission and packaging remain
-+separate. `exclusive-create.patch` fixes new-block publication while preserving
-+synced atomic replacement of existing blocks; the full engine uses it.
-+
-+The shared folder builder now has a source-build candidate for DragonFly CryFS.
-+It applies the pinned common/platform/allocator/managed/publication patches and
-+adds the native C bootstrap to the ordinary upstream CMake executable. It builds
-+without the historical private archive cache, records source/header/submodule
-+identities and gathers package/static-vendor notices. The matching stock kernel
-+source `sys` directory is a build input supplied with
-+`LURKER_DRAGONFLY_KERNEL_HEADERS`; no kernel is built or changed. FUSE remains an
-+external prerequisite. It stages eligible DPorts libraries privately and verifies their loader resolution;
-+the native FUSE library and base-system runtime remain external. This shared build
-+and its private closure still require native validation and an identified trusted
-+broker before installed use.
 diff --git a/native/folder/cryfs/dragonfly/allocator.patch b/native/folder/cryfs/dragonfly/allocator.patch
 new file mode 100644
 index 0000000..7abe871
@@ -1281,21 +1233,6 @@ index 0000000..7abe871
 + }
 + 
 + }
-diff --git a/native/folder/cryfs/dragonfly/arena-control-recipe.json b/native/folder/cryfs/dragonfly/arena-control-recipe.json
-new file mode 100644
-index 0000000..db43892
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/arena-control-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-cryfs-key-arena-control",
-+  "privilege_route": "login-user build; root-controlled dummy-key control locks empty pages then permanently drops to UID1300",
-+  "stages": [{
-+    "name": "native-key-arena-controls",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/arena-control.py"]],
-+    "timeout": 180
-+  }]
-+}
 diff --git a/native/folder/cryfs/dragonfly/arena-control.c b/native/folder/cryfs/dragonfly/arena-control.c
 new file mode 100644
 index 0000000..dacf5c2
@@ -1493,22 +1430,6 @@ index 0000000..256c9f3
 +
 +if __name__ == "__main__":
 +    main()
-diff --git a/native/folder/cryfs/dragonfly/blockstore-control-recipe.json b/native/folder/cryfs/dragonfly/blockstore-control-recipe.json
-new file mode 100644
-index 0000000..576ba71
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/blockstore-control-recipe.json
-@@ -0,0 +1,10 @@
-+{
-+  "suite": "dragonfly-native-actual-cryfs-blockstore-publication",
-+  "privilege_route": "actual UID1300 compilation and dummy block I/O only; native mounted backing unchanged",
-+  "build_jobs": 1,
-+  "stages": [{
-+    "name": "native-upstream-current-exclusive-and-write-fault-controls",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/blockstore-control.py"]],
-+    "timeout": 900
-+  }]
-+}
 diff --git a/native/folder/cryfs/dragonfly/blockstore-control.cpp b/native/folder/cryfs/dragonfly/blockstore-control.cpp
 new file mode 100644
 index 0000000..1b1b6c5
@@ -1893,176 +1814,6 @@ index 0000000..3c1e64e
 +           "\"early_channel_end_refused\":true,\"duplicate_begin_refused\":true,\"cancel_without_begin_refused\":true,"
 +           "\"bad_token_refused\":true,\"commit_without_begin_refused\":true}\n",getuid(),geteuid(),native_access_mode);
 +    return 0;
-+}
-diff --git a/native/folder/cryfs/dragonfly/diagnose-ext4-recipe.json b/native/folder/cryfs/dragonfly/diagnose-ext4-recipe.json
-new file mode 100644
-index 0000000..d54513b
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/diagnose-ext4-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-cryfs-ext4-publication-diagnosis",
-+  "privilege_route": "actual UID1300 verified cipher-store copies and dummy file publication; original trusted broker normal close only; no force/repair",
-+  "stages": [{
-+    "name": "preserve-compare-publication-and-normal-close",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/diagnose-ext4.py"]],
-+    "timeout": 900
-+  }]
-+}
-diff --git a/native/folder/cryfs/dragonfly/diagnose-ext4.py b/native/folder/cryfs/dragonfly/diagnose-ext4.py
-new file mode 100644
-index 0000000..c820247
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/diagnose-ext4.py
-@@ -0,0 +1,134 @@
-+#!/usr/bin/env python3
-+"""Preserve the original failed cipher store; compare ordinary publication calls."""
-+import hashlib
-+import json
-+import os
-+from pathlib import Path
-+import platform
-+import secrets
-+import shutil
-+import stat
-+import subprocess
-+import time
-+
-+
-+def sha(path):
-+    with path.open("rb") as stream:return hashlib.file_digest(stream,"sha256").hexdigest()
-+
-+
-+def main():
-+    if platform.system()!="DragonFly" or os.getuid()!=1300 or os.geteuid()!=1300:
-+        raise RuntimeError("native caller1300 required")
-+    original=Path("/tmp/lhfb-o8wfh45l/cryfs-pilot-b84f689615dc4e05")
-+    failed=json.loads((original/"receipt.json").read_text())
-+    if failed["status"]!="failed-retained" or failed["brokers"][0]["worker_birth"]!=[1795865008,8975]:
-+        raise RuntimeError("failed cipher-store identity differs")
-+    base=Path.home()/".cache/lurker/host-finish-20261128-dragonflybsd"
-+    work=base/("cryfs-ext4-diagnosis-"+Path(os.environ["LURKER_TEST_JOB_DIR"]).name)
-+    work.mkdir(mode=0o700)
-+    record={"status":"incomplete","source":os.environ["LURKER_TEST_SOURCE_COMMIT"],"started":time.time(),
-+            "original_fixture":str(original),"original_receipt_sha256":sha(original/"receipt.json"),"commands":[]}
-+    def save():
-+        (work/"result.json").write_text(json.dumps(record,indent=2)+"\n")
-+    def run(argv):
-+        log=work/("command-%02d.log"%len(record["commands"]))
-+        with log.open("wb") as out:
-+            p=subprocess.run(list(map(str,argv)),stdout=out,stderr=subprocess.STDOUT,timeout=90)
-+        record["commands"].append({"argv":list(map(str,argv)),"exit":p.returncode,"log":str(log),"sha256":sha(log)});save()
-+        if p.returncode:raise RuntimeError("diagnosis command failed; retain resources: "+str(log))
-+        return log.read_text()
-+    def inventory(root):
-+        result={};total=0
-+        for path in sorted(root.rglob("*")):
-+            info=path.lstat()
-+            if stat.S_ISDIR(info.st_mode):continue
-+            if not stat.S_ISREG(info.st_mode):raise RuntimeError("unexpected special file in failed store")
-+            total+=info.st_size
-+            if len(result)>=10000 or total>512*1024**2:raise RuntimeError("failed-store inventory exceeds bound")
-+            result[str(path.relative_to(root))]={"sha256":sha(path),"bytes":info.st_size}
-+        return result
-+    def preserve(name):
-+        before=inventory(original/name);destination=work/(name+"-before-close")
-+        shutil.copytree(original/name,destination)
-+        if inventory(destination)!=before or inventory(original/name)!=before:
-+            raise RuntimeError("cipher-store copy differs or changed during copy; preserve both")
-+        return {"source":str(original/name),"copy":str(destination),"files":before,"verified_equal":True}
-+    def preserve_image(label):
-+        source=base/"directory-backing-20261128T111138Z-51f54a33-dragonflybsd/ext4/backing.img"
-+        target=work/("backing-"+label+".img")
-+        if shutil.disk_usage(work).free<source.stat().st_size+2*1024**3:
-+            raise RuntimeError("insufficient space for failed-image evidence plus2GiB floor")
-+        before=sha(source)
-+        fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-+        with source.open("rb") as src,os.fdopen(fd,"wb") as dst:
-+            shutil.copyfileobj(src,dst,1024**2);dst.flush();os.fsync(dst.fileno())
-+        copied=sha(target);after=sha(source)
-+        return {"source":str(source),"copy":str(target),"bytes":target.stat().st_size,
-+                "source_sha256_before":before,"copy_sha256":copied,"source_sha256_after":after,
-+                "stable_byte_copy":before==copied==after,"scope":"observed backing bytes, not a claim of clean filesystem or quiescent engine memory"}
-+    def sync_directory(path):
-+        fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
-+        try:os.fsync(fd)
-+        finally:os.close(fd)
-+    def publication(parent,label):
-+        directory=parent/("publication-"+label+"-"+secrets.token_hex(6));directory.mkdir(mode=0o700)
-+        result={"directory":str(directory),"uid":os.getuid(),"euid":os.geteuid(),"operations":[],"status":"running"}
-+        def observe(action,operation):
-+            entry={"action":action};result["operations"].append(entry)
-+            try:entry["observation"]=operation();entry["status"]="passed"
-+            except BaseException as error:entry.update(status="failed",error=repr(error));raise
-+        def write(path,body):
-+            fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-+            with os.fdopen(fd,"wb") as stream:stream.write(body);stream.flush();os.fsync(stream.fileno())
-+        try:
-+            for index in range(32):
-+                target=directory/("block-%02d"%index)
-+                first=b"new encrypted-block primitive\n"+bytes([index])*16384
-+                temp=directory/(".new-%02d"%index);write(temp,first)
-+                def publish():
-+                    os.link(temp,target);temp.unlink();sync_directory(directory)
-+                    if target.read_bytes()!=first:raise RuntimeError("exclusive new-block link/unlink changed bytes")
-+                    return {"sha256":sha(target),"bytes":target.stat().st_size}
-+                observe("new-block-link-unlink-fsync-%02d"%index,publish)
-+                for revision in range(3):
-+                    body=b"updated encrypted-block primitive\n"+bytes([index,revision])*8192
-+                    replacement=directory/(".replace-%02d-%d"%(index,revision));write(replacement,body)
-+                    def replace():
-+                        with target.open("rb") as held:
-+                            previous=held.read();os.rename(replacement,target);sync_directory(directory)
-+                            held.seek(0)
-+                            if held.read()!=previous:raise RuntimeError("replacement changed old open-file bytes")
-+                        if target.read_bytes()!=body:raise RuntimeError("atomic replacement differs from synced input")
-+                        return {"sha256":sha(target),"bytes":target.stat().st_size}
-+                    observe("replace-open-target-fsync-%02d-%d"%(index,revision),replace)
-+            result["status"]="passed"
-+        except BaseException as error:result.update(status="failed-retained",error=repr(error))
-+        return result
-+    try:
-+        record["mounts_before"]=run(["/sbin/mount","-p"])
-+        record["engine_log_before"]=run(["sudo","-n","/bin/cat","/var/run/ldf-e85f559514ea0de1/engine.log"])
-+        record["backing_before_close"]=preserve_image("before-close");save()
-+        record["preserved"]={}
-+        for name in ["vault","localstate"]:
-+            try:record["preserved"][name]=preserve(name)
-+            except BaseException as error:record["preserved"][name]={"status":"copy-failed-retained","error":repr(error)}
-+            save()
-+        record["hammer2_publication"]=publication(work,"hammer2");save()
-+        record["ext4_publication"]=publication(original.parent,"ext4");save()
-+        # Original failure/cipher store is never repaired or overwritten.
-+        # An ordinary close is recorded separately and cannot relabel its data.
-+        reply=run(["sudo","-n","/usr/local/libexec/lurker-dfly-pilot/cryfsmanaged05/broker","--close","/var/run/ldf-e85f559514ea0de1"])
-+        record["normal_close_reply"]=[json.loads(line) for line in reply.splitlines()]
-+        record["worker_wait"]=json.loads(run(["sudo","-n","/bin/cat","/var/run/ldf-e85f559514ea0de1/worker-exit.json"]))
-+        record["engine_log_after"]=run(["sudo","-n","/bin/cat","/var/run/ldf-e85f559514ea0de1/engine.log"])
-+        record["mounts_after"]=run(["/sbin/mount","-p"])
-+        record["backing_after_close"]=preserve_image("after-close");save()
-+        if sha(original/"receipt.json")!=record["original_receipt_sha256"]:raise RuntimeError("original failure receipt changed")
-+        record["status"]="failed-cipher-store-preserved-publication-compared-and-ordinary-close-recorded"
-+    finally:
-+        record["finished"]=time.time();save()
-+        print(json.dumps({"status":record["status"],"result":str(work/"result.json")}))
-+
-+
-+if __name__=="__main__":
-+    main()
-diff --git a/native/folder/cryfs/dragonfly/encryption-key-control-recipe.json b/native/folder/cryfs/dragonfly/encryption-key-control-recipe.json
-new file mode 100644
-index 0000000..bbcad33
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/encryption-key-control-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-cryfs-upstream-key-owner-controls",
-+  "privilege_route": "login-user build; administrator-installed dummy-key executable permanently drops to UID1300 before key objects",
-+  "stages": [{
-+    "name": "actual-cryfs-key-owner-controls",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/encryption-key-control.py"]],
-+    "timeout": 420
-+  }]
 +}
 diff --git a/native/folder/cryfs/dragonfly/encryption-key-control.cpp b/native/folder/cryfs/dragonfly/encryption-key-control.cpp
 new file mode 100644
@@ -2501,134 +2252,6 @@ index 0000000..7cd5084
 +}
 +#endif
 +#endif
-diff --git a/native/folder/cryfs/dragonfly/managed-build-recipe.json b/native/folder/cryfs/dragonfly/managed-build-recipe.json
-new file mode 100644
-index 0000000..c749526
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/managed-build-recipe.json
-@@ -0,0 +1,13 @@
-+{
-+  "suite": "dragonfly-native-managed-cryfs-build",
-+  "privilege_route": "login-user compilation only; no mounts or elevated private executables",
-+  "stages": [{
-+    "name": "native-zero-id-transport-controls",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/transport-control.py"]],
-+    "timeout": 180
-+  }, {
-+    "name": "managed-cryfs-build",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/build-managed.py"]],
-+    "timeout": 1200
-+  }]
-+}
-diff --git a/native/folder/cryfs/dragonfly/managed-pilot-existing-recipe.json b/native/folder/cryfs/dragonfly/managed-pilot-existing-recipe.json
-new file mode 100644
-index 0000000..1dc293e
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/managed-pilot-existing-recipe.json
-@@ -0,0 +1,20 @@
-+{
-+  "suite": "dragonfly-existing-native-managed-cryfs-pilot",
-+  "privilege_route": "administrator-controlled exact native candidate; empty locked arena bootstrap then permanent caller drop; root broker native mount only",
-+  "stages": [
-+    {
-+      "name": "native-mounted-cryfs-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/cryfsmanaged05",
-+          "--engine",
-+          "cryfs"
-+        ]
-+      ],
-+      "timeout": 900
-+    }
-+  ]
-+}
-diff --git a/native/folder/cryfs/dragonfly/managed-pilot-recipe.json b/native/folder/cryfs/dragonfly/managed-pilot-recipe.json
-new file mode 100644
-index 0000000..cf92540
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/managed-pilot-recipe.json
-@@ -0,0 +1,77 @@
-+{
-+  "suite": "dragonfly-native-managed-cryfs-pilot",
-+  "privilege_route": "administrator-controlled exact native candidate; empty locked arena bootstrap then permanent caller drop; root broker native mount only",
-+  "stages": [
-+    {
-+      "name": "stage-exact-native-candidate",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/cryfs/dragonfly/stage-managed.py",
-+          "--result",
-+          "/home/adjutant/.cache/lurker/remote-test/native/ccec95eafcd1a1c802f5/managed-20261128T142723Z-5ce09e96-dragonflybsd/result.json",
-+          "--source",
-+          "56495a21d2323a1594d7c39fbd569c9d01e3f21c",
-+          "--engine-sha256",
-+          "94579000afd30e9a88318dcf3583e127e164ca4fab52155bf4ca3428b1530a3a",
-+          "--broker-sha256",
-+          "9c89bf3eaf9e9acf797a5c874c9faac3406f93f37e8a506fe6578f2de052c874"
-+        ]
-+      ],
-+      "timeout": 120
-+    },
-+    {
-+      "name": "native-mounted-cryfs-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/cryfsmanaged07",
-+          "--engine",
-+          "cryfs",
-+          "--namespace"
-+        ]
-+      ],
-+      "timeout": 900
-+    },
-+    {
-+      "name": "native-corrected-cryfs-ext4-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/cryfsmanaged07",
-+          "--engine",
-+          "cryfs",
-+          "--fixture-parent",
-+          "/tmp/lhfb-o8wfh45l",
-+          "--backing-fs",
-+          "ext4",
-+          "--namespace"
-+        ]
-+      ],
-+      "timeout": 900
-+    },
-+    {
-+      "name": "native-corrected-cryfs-ufs1-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/cryfsmanaged07",
-+          "--engine",
-+          "cryfs",
-+          "--fixture-parent",
-+          "/tmp/lhfb-3xwpqo2p",
-+          "--backing-fs",
-+          "ufs1",
-+          "--namespace"
-+        ]
-+      ],
-+      "timeout": 900
-+    }
-+  ]
-+}
 diff --git a/native/folder/cryfs/dragonfly/managed.c b/native/folder/cryfs/dragonfly/managed.c
 new file mode 100644
 index 0000000..f4e1604
@@ -3076,21 +2699,6 @@ index 0000000..f83b1ff
 + 			_checkMountdirDoesntContainBasedir(options);
 + 		} else {
 + 			if (bf::exists(options.mountDir())) {
-diff --git a/native/folder/cryfs/dragonfly/namespace-control-recipe.json b/native/folder/cryfs/dragonfly/namespace-control-recipe.json
-new file mode 100644
-index 0000000..6ca7faa
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/namespace-control-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-held-source-namespace-control",
-+  "privilege_route": "login-user build; administrator-installed native mount control; actual caller/foreign payload I/O after permanent drop",
-+  "stages": [{
-+    "name": "native-held-source-namespace",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/namespace-control.py"]],
-+    "timeout": 180
-+  }]
-+}
 diff --git a/native/folder/cryfs/dragonfly/namespace-control.c b/native/folder/cryfs/dragonfly/namespace-control.c
 new file mode 100644
 index 0000000..553bb68
@@ -3336,163 +2944,6 @@ index 0000000..7142a76
 + 
 + #include <unistd.h>
 + 
-diff --git a/native/folder/cryfs/dragonfly/publication-control-recipe.json b/native/folder/cryfs/dragonfly/publication-control-recipe.json
-new file mode 100644
-index 0000000..f1c83a5
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/publication-control-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-ciphertext-publication-steps",
-+  "privilege_route": "actual UID1300 dummy files only; retained original cipher store and close untouched",
-+  "stages": [{
-+    "name": "publication-steps-native-comparison",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/publication-control.py"]],
-+    "timeout": 180
-+  }]
-+}
-diff --git a/native/folder/cryfs/dragonfly/publication-control.py b/native/folder/cryfs/dragonfly/publication-control.py
-new file mode 100644
-index 0000000..0038726
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/publication-control.py
-@@ -0,0 +1,114 @@
-+#!/usr/bin/env python3
-+"""Compare exact new-block publication calls on disposable caller-owned files."""
-+import errno
-+import hashlib
-+import json
-+import os
-+from pathlib import Path
-+import platform
-+import secrets
-+import stat
-+import subprocess
-+import time
-+
-+
-+def digest(body):return hashlib.sha256(body).hexdigest()
-+
-+
-+def main():
-+    if platform.system()!="DragonFly" or os.getuid()!=1300 or os.geteuid()!=1300:
-+        raise RuntimeError("native caller1300 required")
-+    work=Path.home()/".cache/lurker/host-finish-20261128-dragonflybsd"/("publication-control-"+Path(os.environ["LURKER_TEST_JOB_DIR"]).name)
-+    work.mkdir(mode=0o700)
-+    record={"source":os.environ["LURKER_TEST_SOURCE_COMMIT"],"status":"running","uid":os.getuid(),"euid":os.geteuid(),"started":time.time(),"cases":[]}
-+    prior=work.parent/"directory-backing-20261128T111138Z-51f54a33-dragonflybsd/result.json"
-+    frozen=json.loads(prior.read_text())
-+    session=frozen["cases"][0]["initial_identity"]["session"]
-+    if frozen["status"]!="failed-retained" or frozen["cases"][0]["filesystem"]!="ext4" or session["id"]!="8803-1795864399985867254-0":
-+        raise RuntimeError("retained backing identity changed")
-+    mounts=subprocess.check_output(["/sbin/mount","-p"],text=True,timeout=10)
-+    rows=[line.split() for line in mounts.splitlines()]
-+    expected=session["mounted"]
-+    if sum(row[:3]==[expected["source"],expected["target"],"fuse"] for row in rows)!=1:
-+        raise RuntimeError("exact retained external backing provider not mounted")
-+    info=Path(expected["target"]).stat()
-+    if info.st_uid!=1300 or stat.S_IMODE(info.st_mode)!=0o700:
-+        raise RuntimeError("retained backing root ownership changed")
-+    record["backing_identity"]={"prior_receipt":str(prior),"receipt_sha256":digest(prior.read_bytes()),"session":session,"mounts":mounts}
-+    def save():(work/"result.json").write_text(json.dumps(record,indent=2)+"\n")
-+    def syncdir(directory):
-+        fd=os.open(directory,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
-+        try:os.fsync(fd)
-+        finally:os.close(fd)
-+    def write(path,body):
-+        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-+        try:
-+            view=memoryview(body)
-+            while view:
-+                count=os.write(fd,view)
-+                if count<=0:raise RuntimeError("short dummy write")
-+                view=view[count:]
-+            os.fsync(fd)
-+            return fd
-+        except BaseException:os.close(fd);raise
-+    def observe(cell,label,operation):
-+        row={"action":label};cell["operations"].append(row)
-+        try:row.update(status="passed",observation=operation())
-+        except OSError as error:row.update(status="refused",errno=error.errno,path=error.filename)
-+        except BaseException as error:row.update(status="failed",error=repr(error))
-+        save();return row
-+    def read(path,expected):
-+        body=path.read_bytes()
-+        if body!=expected:raise RuntimeError("dummy publication bytes changed")
-+        return {"sha256":digest(body),"bytes":len(body)}
-+    for filesystem,parent in [("hammer2",work),("ext4",Path("/tmp/lhfb-o8wfh45l"))]:
-+        directory=parent/("publication-steps-"+secrets.token_hex(6));directory.mkdir(mode=0o700)
-+        cell={"filesystem":filesystem,"directory":str(directory),"operations":[]};record["cases"].append(cell);save()
-+        target=directory/"linked";temp=directory/"temporary"
-+        body=b"retained temporary descriptor\n"+bytes(range(256))*64
-+        fd=write(temp,body)
-+        try:
-+            observe(cell,"link-temporary-to-target",lambda:os.link(temp,target))
-+            observe(cell,"open-target-before-unlink",lambda:read(target,body))
-+            observe(cell,"unlink-temporary-with-fd-held",temp.unlink)
-+            observe(cell,"fsync-parent-after-unlink",lambda:syncdir(directory))
-+            observe(cell,"open-target-with-temporary-fd-held",lambda:read(target,body))
-+        finally:os.close(fd)
-+        observe(cell,"open-target-after-temporary-fd-close",lambda:read(target,body))
-+        def metadata():
-+            s=target.lstat();return {"inode":s.st_ino,"nlink":s.st_nlink,"bytes":s.st_size,"uid":s.st_uid,"mode":oct(s.st_mode&0o777)}
-+        observe(cell,"linked-target-metadata",metadata)
-+        # Existing upstream CryFS uses direct new-file creation. Compare the
-+        # stronger exclusive-create/file-fsync/parent-fsync sequence separately;
-+        # do not change the original failed CryFS store or its receipt.
-+        for index in range(8):
-+            target2=directory/("exclusive-%02d"%index)
-+            first=b"exclusive unpublished new block\n"+bytes([index])*16384
-+            def create():
-+                descriptor=write(target2,first);os.close(descriptor);syncdir(directory)
-+                return read(target2,first)
-+            observe(cell,"exclusive-new-write-file-parent-fsync-%02d"%index,create)
-+            def collision():
-+                try:descriptor=os.open(target2,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-+                except OSError as error:
-+                    if error.errno!=errno.EEXIST:raise
-+                else:os.close(descriptor);raise RuntimeError("exclusive collision did not refuse")
-+                return read(target2,first)
-+            observe(cell,"exclusive-existing-no-clobber-%02d"%index,collision)
-+            replacement=directory/("replacement-%02d"%index);updated=b"atomic replacement\n"+bytes([index])*16384
-+            def replace():
-+                descriptor=write(replacement,updated);os.close(descriptor)
-+                with target2.open("rb") as held:
-+                    previous=held.read();os.rename(replacement,target2);syncdir(directory)
-+                    held.seek(0)
-+                    if held.read()!=previous:raise RuntimeError("replacement changed held old bytes")
-+                return read(target2,updated)
-+            observe(cell,"replace-open-file-and-parent-fsync-%02d"%index,replace)
-+    record.update(status="native-publication-comparison-recorded",finished=time.time());save()
-+    print(json.dumps({"status":record["status"],"result":str(work/"result.json")}))
-+    if any(o["status"]!="passed" for c in record["cases"] for o in c["operations"] if not (c["filesystem"]=="ext4" and o["action"].startswith("open-target-"))):
-+        return 1
-+    return 0
-+
-+
-+if __name__=="__main__":raise SystemExit(main())
-diff --git a/native/folder/cryfs/dragonfly/shared-build-recipe.json b/native/folder/cryfs/dragonfly/shared-build-recipe.json
-new file mode 100644
-index 0000000..fa30fe2
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/shared-build-recipe.json
-@@ -0,0 +1,16 @@
-+{
-+  "suite": "dragonfly-shared-managed-cryfs-source-build",
-+  "privilege_route": "native UID1300 source build only; no installation or mount; direct bootstrap must refuse",
-+  "stages": [
-+    {
-+      "name": "shared-folder-builder-regression",
-+      "commands": [["{python}", "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_folder_build.py"]],
-+      "timeout": 120
-+    },
-+    {
-+      "name": "native-shared-managed-cryfs-build",
-+      "commands": [["env", "LURKER_DRAGONFLY_KERNEL_HEADERS=/home/adjutant/.cache/lurker/native-fresh-20261127-dragonflybsd/base-source/sys", "{python}", "scripts/build-folder-backends.py", "cryfs", "--jobs", "1", "--cache", "{native_cache}/shared-folder-build", "--output", "{native_cache}/shared-folder-output"]],
-+      "timeout": 3600
-+    }
-+  ]
-+}
 diff --git a/native/folder/cryfs/dragonfly/stage-managed.py b/native/folder/cryfs/dragonfly/stage-managed.py
 new file mode 100644
 index 0000000..5e51258
@@ -3590,21 +3041,6 @@ index 0000000..5e51258
 +
 +if __name__ == "__main__":
 +    main()
-diff --git a/native/folder/cryfs/dragonfly/target-control-recipe.json b/native/folder/cryfs/dragonfly/target-control-recipe.json
-new file mode 100644
-index 0000000..4ff192f
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/target-control-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-held-target-namespace",
-+  "privilege_route": "root native null mount and metadata; actual UID1300 namespace mutation and dummy read",
-+  "stages": [{
-+    "name": "native-target-namespace-control",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/namespace-control.py", "--target"]],
-+    "timeout": 180
-+  }]
-+}
 diff --git a/native/folder/cryfs/dragonfly/target-control.c b/native/folder/cryfs/dragonfly/target-control.c
 new file mode 100644
 index 0000000..ea5ea93
@@ -3709,21 +3145,6 @@ index 0000000..ea5ea93
 +    CHECK(statfs("target",&other)==0 && memcmp(&mounted.f_fsid,&other.f_fsid,sizeof(fsid_t)));
 +    CHECK(fchdir(root)==0);close(tfd);close(pfd);close(root);
 +    printf("{\"status\":\"passed-native-held-target-namespace\",\"caller_uid\":1300,\"prepublication_ancestor_replacement\":true,\"mounted_root_rename_and_remove_refused\":true,\"postpublication_ancestor_replacement\":true,\"caller_read\":true,\"busy_refused_fsid_retained\":true,\"parent_relative_normal_unmount\":true}\n");
-+}
-diff --git a/native/folder/cryfs/dragonfly/target-failure-close-recipe.json b/native/folder/cryfs/dragonfly/target-failure-close-recipe.json
-new file mode 100644
-index 0000000..57010ca
---- /dev/null
-+++ b/native/folder/cryfs/dragonfly/target-failure-close-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-normal-close-failed-dummy-target-controls",
-+  "privilege_route": "exact root-controlled native helper; native metadata and nonforced unmount only; source identity and both frozen FSIDs required",
-+  "stages": [{
-+    "name": "reconcile-and-normally-close-two-dummy-null-targets",
-+    "commands": [["{python}", "native/folder/cryfs/dragonfly/namespace-control.py", "--finish-failed-targets"]],
-+    "timeout": 180
-+  }]
 +}
 diff --git a/native/folder/cryfs/dragonfly/target-failure-close.c b/native/folder/cryfs/dragonfly/target-failure-close.c
 new file mode 100644
@@ -4541,54 +3962,6 @@ index 0000000..0e971c9
 +            +"\"fsync_registered\":true,\"fsyncdir_registered\":false,\"mount_invoked\":false}");
 +    }
 +}
-diff --git a/native/folder/cryptomator/dragonfly/README.md b/native/folder/cryptomator/dragonfly/README.md
-new file mode 100644
-index 0000000..d845260
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/README.md
-@@ -0,0 +1,42 @@
-+# Native DragonFly Cryptomator provider work
-+
-+Product admission and mounted Cryptomator behavior remain unqualified.
-+
-+The memory-only ABI gate derives its schema/generator/control pattern from the
-+committed FreeBSD implementation. It compiles every consumed offset, field width,
-+alignment, constant and callback signature against genuine DragonFly headers.
-+Generated Linux or FreeBSD layouts are never imported. The native C profile says
-+DragonFly; the Java control requires the actual JDK OS name `DragonFlyBSD`.
-+
-+DragonFly has no `stat.st_birthtim`, `statfs.f_owner` or `MNT_BYFSID` interface.
-+Those fields and interfaces are absent from this schema. Normal mount/unmount
-+authority will remain in the native broker, with no Java pathname fallback,
-+forced unmount binding or synthetic loop exit. No native mount operation occurs
-+in this gate. The current control covers the ordinary jFUSE fields and all thirty
-+registered operation signatures, including the native sixteen-bit `mode_t`.
-+
-+The separately installed FUSE3 package originally lacked its documented custom
-+I/O feature. The same upstream 3.18.3 source, without patches, builds with
-+`enable-custom-io=true`. Its public custom-I/O socket controls accept the native
-+INIT unique zero and emit the required 64-byte reply. Raw EOF returns `-EIO`;
-+mapping endpoint end to `ENODEV` returns zero even without a mount. Thus loop zero
-+cannot supply close authority. The external package is separate from the private
-+Lurker runtime and retains an original-package rollback archive.
-+
-+The directory-sync candidate registers FSYNCDIR and holds a native read channel
-+to the directory returned by CryptoFS 2.8's public `getCiphertextPath` API. It
-+calls `FileChannel.force(true)` on that held directory, including after a logical
-+rename, and reports invalid handles or actual I/O failures. The encrypted format
-+and CryptoFS jar remain unchanged. Build-time native controls exercise real
-+CryptoFS mapping/rename, directory force, invalid/released handles and retention
-+of live handles. Mounted lifecycle and backing persistence remain separate gates.
-+
-+API source: https://github.com/cryptomator/cryptofs/blob/2.8.0/src/main/java/org/cryptomator/cryptofs/CryptoFileSystem.java
-+Implementation: https://github.com/cryptomator/cryptofs/blob/2.8.0/src/main/java/org/cryptomator/cryptofs/CryptoFileSystemImpl.java
-+
-+The private native mount profile uses libFUSE's documented `umask=077` to mask
-+group/other permission bits in the served attributes. It preserves stored vault
-+metadata and owner permission bits. This is required because the privileged
-+native mount broker must admit the login user's requests, while ordinary
-+CryptoFS directory attributes may otherwise allow unrelated users to traverse.
-+No test harness chmod of an existing vault or mounted root supplies this policy.
 diff --git a/native/folder/cryptomator/dragonfly/abi-probe.c b/native/folder/cryptomator/dragonfly/abi-probe.c
 new file mode 100644
 index 0000000..fe224f1
@@ -5065,21 +4438,6 @@ index 0000000..82f1b78
 +           "\"bad_token_refused\":true,\"commit_without_begin_refused\":true}\n",getuid(),geteuid(),native_access_mode);
 +    return 0;
 +}
-diff --git a/native/folder/cryptomator/dragonfly/diagnose-first-pilot-recipe.json b/native/folder/cryptomator/dragonfly/diagnose-first-pilot-recipe.json
-new file mode 100644
-index 0000000..c5858f0
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/diagnose-first-pilot-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-cryptomator-failed-pilot-diagnosis-and-ordinary-close",
-+  "privilege_route": "actual UID1300 reads/fsync; exact original root broker validates worker birth/FSID and performs normal unmount; no force",
-+  "stages": [{
-+    "name": "preserve-fsyncdir-failure-and-close",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/diagnose-first-pilot.py"]],
-+    "timeout": 240
-+  }]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/diagnose-first-pilot.py b/native/folder/cryptomator/dragonfly/diagnose-first-pilot.py
 new file mode 100644
 index 0000000..bcacae3
@@ -5186,21 +4544,6 @@ index 0000000..bcacae3
 +
 +if __name__=="__main__":
 +    main()
-diff --git a/native/folder/cryptomator/dragonfly/fuse3-candidate-controls-recipe.json b/native/folder/cryptomator/dragonfly/fuse3-candidate-controls-recipe.json
-new file mode 100644
-index 0000000..a5e1fb1
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/fuse3-candidate-controls-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-frozen-uninstalled-fuse3-candidate-controls",
-+  "privilege_route": "login UID1300 only; reuse hashed candidate; no rebuild, install or mount",
-+  "stages": [{
-+    "name": "raw-and-device-eof-controls",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/fuse3-candidate-controls.py"]],
-+    "timeout": 240
-+  }]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/fuse3-candidate-controls.py b/native/folder/cryptomator/dragonfly/fuse3-candidate-controls.py
 new file mode 100644
 index 0000000..eefd43a
@@ -5290,70 +4633,6 @@ index 0000000..eefd43a
 +
 +if __name__ == "__main__":
 +    main()
-diff --git a/native/folder/cryptomator/dragonfly/fuse3-custom-io-build-recipe.json b/native/folder/cryptomator/dragonfly/fuse3-custom-io-build-recipe.json
-new file mode 100644
-index 0000000..c2ed703
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/fuse3-custom-io-build-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-external-fuse3-custom-io-candidate",
-+  "privilege_route": "actual login UID1300; official same-version userspace library build and unprivileged artifact controls only; no install/mount",
-+  "stages": [{
-+    "name": "native-fuse3-custom-io-build-controls",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/build-fuse3-custom-io.py"]],
-+    "timeout": 900
-+  }]
-+}
-diff --git a/native/folder/cryptomator/dragonfly/fuse3-maintenance-recipe.json b/native/folder/cryptomator/dragonfly/fuse3-maintenance-recipe.json
-new file mode 100644
-index 0000000..60b414d
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/fuse3-maintenance-recipe.json
-@@ -0,0 +1,13 @@
-+{
-+  "suite": "dragonfly-external-fuse3-custom-io-maintenance",
-+  "privilege_route": "login controller under exclusive runner lock; only verified root-owned system tools elevated; package data staged and hashed under root ownership before pkg add -I",
-+  "stages": [{
-+    "name": "install-external-prerequisite",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/install-fuse3-custom-io.py"]],
-+    "timeout": 240
-+  }, {
-+    "name": "installed-unprivileged-api-control",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/fuse3-transport.py"]],
-+    "timeout": 180
-+  }]
-+}
-diff --git a/native/folder/cryptomator/dragonfly/fuse3-package-recipe.json b/native/folder/cryptomator/dragonfly/fuse3-package-recipe.json
-new file mode 100644
-index 0000000..7d451d1
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/fuse3-package-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-external-fuse3-custom-io-package-preparation",
-+  "privilege_route": "UID1300 packaging only; retain rollback package; no installation or mount",
-+  "stages": [{
-+    "name": "prepare-external-package",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/package-fuse3-custom-io.py"]],
-+    "timeout": 240
-+  }]
-+}
-diff --git a/native/folder/cryptomator/dragonfly/fuse3-transport-recipe.json b/native/folder/cryptomator/dragonfly/fuse3-transport-recipe.json
-new file mode 100644
-index 0000000..944bb1f
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/fuse3-transport-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-fuse3-custom-io-prerequisite",
-+  "privilege_route": "actual login UID1300; packet socket and public library API only; no mounts or privilege",
-+  "stages": [{
-+    "name": "native-fuse3-custom-io-controls",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/fuse3-transport.py"]],
-+    "timeout": 180
-+  }]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/fuse3-transport.c b/native/folder/cryptomator/dragonfly/fuse3-transport.c
 new file mode 100644
 index 0000000..dbe33ba
@@ -6004,30 +5283,6 @@ index 0000000..a08a44a
 +
 +if __name__=="__main__":
 +    main()
-diff --git a/native/folder/cryptomator/dragonfly/managed-controls-recipe.json b/native/folder/cryptomator/dragonfly/managed-controls-recipe.json
-new file mode 100644
-index 0000000..fd88577
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/managed-controls-recipe.json
-@@ -0,0 +1,18 @@
-+{
-+  "suite": "dragonfly-cryptomator-managed-native-transport-controls",
-+  "privilege_route": "UID1300 socket/pipe/thread/public FUSE3 API controls; no mounts or root",
-+  "stages": [
-+    {
-+      "name": "managed-native-transport-and-authority",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/cryptomator/dragonfly/managed-controls.py",
-+          "--kernel-headers",
-+          "/home/adjutant/.cache/lurker/native-fresh-20261127-dragonflybsd/base-source/sys"
-+        ]
-+      ],
-+      "timeout": 240
-+    }
-+  ]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/managed-controls.py b/native/folder/cryptomator/dragonfly/managed-controls.py
 new file mode 100644
 index 0000000..6fc4b56
@@ -6475,45 +5730,6 @@ index 0000000..e8c252c
 +
 +if __name__=="__main__":
 +    main()
-diff --git a/native/folder/cryptomator/dragonfly/pilot-recipe.json b/native/folder/cryptomator/dragonfly/pilot-recipe.json
-new file mode 100644
-index 0000000..fd5ec7a
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/pilot-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-staged-native-cryptomator-mounted-pilot",
-+  "privilege_route": "identified administrator image; root broker native mount/unmount; permanent UID1300 drop before JVM/crypto/data I/O",
-+  "stages": [{
-+    "name": "native-mounted-cryptomator-pilot",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/pilot.py", "--prefix", "/usr/local/libexec/lurker-dfly-pilot/cryptomator01", "--engine", "cryptomator"]],
-+    "timeout": 900
-+  }]
-+}
-diff --git a/native/folder/cryptomator/dragonfly/platform-build-recipe.json b/native/folder/cryptomator/dragonfly/platform-build-recipe.json
-new file mode 100644
-index 0000000..1e34eb0
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/platform-build-recipe.json
-@@ -0,0 +1,18 @@
-+{
-+  "suite": "dragonfly-native-cryptomator-platform-build",
-+  "privilege_route": "native login user; fresh C/header/FFM/bridge/provider controls and private jlink runtime; no install or mount",
-+  "stages": [
-+    {
-+      "name": "native-platform-and-provider",
-+      "commands": [
-+        [
-+          "env",
-+          "LURKER_DRAGONFLY_KERNEL_HEADERS=/home/adjutant/.cache/lurker/native-fresh-20261127-dragonflybsd/base-source/sys",
-+          "{python}",
-+          "native/folder/cryptomator/dragonfly/build-platform.py"
-+        ]
-+      ],
-+      "timeout": 1800
-+    }
-+  ]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/prepare.py b/native/folder/cryptomator/dragonfly/prepare.py
 new file mode 100644
 index 0000000..b465f28
@@ -6640,21 +5856,6 @@ index 0000000..b465f28
 +    output.write_text((owned / output.name).read_text())
 +    output.with_name('DragonFlyDeferredAdapter.java').write_text((owned / 'DragonFlyDeferredAdapter.java').read_text())
 +    output.with_name('DragonFlyDirectorySync.java').write_text((owned / 'DragonFlyDirectorySync.java').read_text())
-diff --git a/native/folder/cryptomator/dragonfly/prerequisites-recipe.json b/native/folder/cryptomator/dragonfly/prerequisites-recipe.json
-new file mode 100644
-index 0000000..785ef8f
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/prerequisites-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-cryptomator-native-prerequisites",
-+  "privilege_route": "login-user",
-+  "stages": [{
-+    "name": "native-jdk-ffm",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/prerequisites.py"]],
-+    "timeout": 300
-+  }]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/prerequisites.py b/native/folder/cryptomator/dragonfly/prerequisites.py
 new file mode 100644
 index 0000000..18178a1
@@ -6712,21 +5913,6 @@ index 0000000..18178a1
 +
 +if __name__ == "__main__":
 +    raise SystemExit(main())
-diff --git a/native/folder/cryptomator/dragonfly/probe-recipe.json b/native/folder/cryptomator/dragonfly/probe-recipe.json
-new file mode 100644
-index 0000000..d3e6829
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/probe-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-jfuse-header-ffm-controls",
-+  "privilege_route": "actual UID1300, native compiler and native JDK25; memory/callback controls only; no mount",
-+  "stages": [{
-+    "name": "native-jfuse-abi",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/run-probe.py"]],
-+    "timeout": 420
-+  }]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/probe.py b/native/folder/cryptomator/dragonfly/probe.py
 new file mode 100644
 index 0000000..105a100
@@ -7439,21 +6625,6 @@ index 0000000..1106235
 +    }
 +  }
 +}
-diff --git a/native/folder/cryptomator/dragonfly/recover-sync-pilot-recipe.json b/native/folder/cryptomator/dragonfly/recover-sync-pilot-recipe.json
-new file mode 100644
-index 0000000..984a96e
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/recover-sync-pilot-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-cryptomator-sync-pilot-normal-recovery",
-+  "privilege_route": "original immutable native broker; caller payload verification and authenticated normal close",
-+  "stages": [{
-+    "name": "recover-original-sync-pilot",
-+    "commands": [["{python}", "native/folder/cryptomator/dragonfly/diagnose-first-pilot.py", "--sync-privacy-failure"]],
-+    "timeout": 180
-+  }]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/run-probe.py b/native/folder/cryptomator/dragonfly/run-probe.py
 new file mode 100644
 index 0000000..491e207
@@ -7471,47 +6642,6 @@ index 0000000..491e207
 +subprocess.run([sys.executable, str(Path(__file__).with_name("probe.py")),
 +                "--output", str(output), "--cc", "/usr/bin/cc",
 +                "--java-home", "/usr/local/openjdk25"], check=True, timeout=400)
-diff --git a/native/folder/cryptomator/dragonfly/stage-pilot-recipe.json b/native/folder/cryptomator/dragonfly/stage-pilot-recipe.json
-new file mode 100644
-index 0000000..fad0b65
---- /dev/null
-+++ b/native/folder/cryptomator/dragonfly/stage-pilot-recipe.json
-@@ -0,0 +1,35 @@
-+{
-+  "suite": "dragonfly-stage-native-cryptomator-pilot",
-+  "privilege_route": "compile/package as UID1300; hashed root-owned sealed data before trusted system tar; pilot JVM executes only unprivileged",
-+  "stages": [
-+    {
-+      "name": "compile-brokers-and-stage-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/cryptomator/dragonfly/stage-pilot.py",
-+          "--result",
-+          "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/cryptomator-platform-20261128T144756Z-4bec290b-dragonflybsd/result.json",
-+          "--source",
-+          "2cb3706a6ac32c2876e342acd820bc5b008ced1a"
-+        ]
-+      ],
-+      "timeout": 600
-+    },
-+    {
-+      "name": "native-mounted-cryptomator-directory-sync-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/cryptomator03",
-+          "--engine",
-+          "cryptomator",
-+          "--namespace"
-+        ]
-+      ],
-+      "timeout": 900
-+    }
-+  ]
-+}
 diff --git a/native/folder/cryptomator/dragonfly/stage-pilot.py b/native/folder/cryptomator/dragonfly/stage-pilot.py
 new file mode 100644
 index 0000000..cadca4e
@@ -7642,67 +6772,6 @@ index 0000000..cadca4e
 +
 +if __name__=="__main__":
 +    main()
-diff --git a/native/folder/gocryptfs/dragonfly/README.md b/native/folder/gocryptfs/dragonfly/README.md
-index 9336bf0..093a1ef 100644
---- a/native/folder/gocryptfs/dragonfly/README.md
-+++ b/native/folder/gocryptfs/dragonfly/README.md
-@@ -6,6 +6,56 @@ LKL, alter a kernel or change crypto profiles. No mount, broker or live FUSE-FD
- adoption is authorized by these checks. Never run `go test ./...` here: upstream
- integration tests can mount filesystems. Select only reviewed pure tests.
- 
-+`build.py` resumes the retained ABI002 sources without editing them. It verifies
-+both original-file manifests, copies the sources into a runner-owned directory,
-+applies `go-fuse.patch` and `gocryptfs.patch`, formats the changed Go files and
-+builds the engine with the existing native toolchain/cache. The transport
-+candidate accepts only its broker's inherited native FUSE FD and held source
-+directory as an ordinary user. Direct native mount/unmount remain refused;
-+product admission requires mounted lifecycle qualification. Dispatch the committed build recipe with
-+`scripts/remote-test.py start --hosts dragonflybsd --spec
-+native/folder/gocryptfs/dragonfly/build-recipe.json` after resource/host-lock
-+reconciliation. The persistent native-cache `adapters-JOB/result.json` binds
-+patch, pristine manifest, log and executable hashes. The recipe repeats the C
-+ABI probe and runs six native controls for syscall/stat/timestamp conversion,
-+directory cookies, malformed dirents/wire sizes, unsupported operations and the
-+actual request parser's native 16-byte INIT request/64-byte reply and padded
-+WRITE buffers. Stock DragonFly supplies a whole backing buffer while declaring
-+the true byte count in `fuse_write_in.size`. The adapter bounds both contiguous
-+and vectored writes to that count and rejects undersized payloads. The separate
-+`write-regression-recipe.json` reproduces the failure with the exact pinned
-+upstream parser before checking the corrected adapter.
-+The timestamp control compares native libc on the same backing filesystem.
-+No mounted tests run in this recipe.
-+
-+`broker.c` is a native userspace candidate for a protected mount target. It
-+checks the sudo caller, holds the private caller-owned source with a duplicate
-+lock, creates a new root-protected target/state namespace, and forks only before
-+permanently dropping all worker UID/GID identities and supplementary groups.
-+The engine receives FUSE/source/readiness descriptors 3/4/5, uses its held source
-+as foreground cwd, and acknowledges authenticated initialization before the
-+broker mounts. Readiness additionally requires the actual INIT reply, installed
-+signal handler and captured native FSID/source/target. SIGTERM/SIGINT retain
-+the engine until the broker performs normal unmount. Busy or uncertain close
-+retains resources; success requires normal unmount plus actual owned-worker
-+exit zero and a synced result. No forced unmount or signal-based cleanup exists.
-+The protected root-only control socket accepts a reconnecting authorized helper
-+after the original stdin transport closes. The server checks native peer UID
-+and the original sudo caller; ordinary and unrelated users cannot connect.
-+
-+The broker must be copied to an administrator-controlled prefix before sudo
-+execution, with its identified engine. This initial candidate accepts a new
-+`/var/run/ldf-NONCE` protected target, not arbitrary caller-controlled mount
-+ancestry. It is a staged native pilot, not an installed CLI/helper/desktop pass.
-+
-+`pilot.py` uses the identified, root-controlled candidate and existing pinned
-+payload harness. It tests caller payload persistence across three mounts,
-+actual UID65534 list/read/write/create/control refusal with traversable
-+ancestors, busy native close, SIGTERM retention and reconnected normal close.
-+DragonFly can return EEXIST for the foreign exclusive create; the control checks
-+that the name remains absent and the caller can create the identical name.
-+The original persistence failure and its ciphertext are preserved separately.
-+
- `freeze.py` requires native DragonFly UID 1300, the existing Go 1.26.11 toolchain,
- verified source/module caches and a new private workspace. It retains the prior
- pristine compiler failure and original source manifests, then compiles/runs
 diff --git a/native/folder/gocryptfs/dragonfly/adapter_test.go b/native/folder/gocryptfs/dragonfly/adapter_test.go
 new file mode 100644
 index 0000000..add6070
@@ -7966,252 +7035,6 @@ index 0000000..add6070
 +		}
 +	}
 +}
-diff --git a/native/folder/gocryptfs/dragonfly/backing-containers-recipe.json b/native/folder/gocryptfs/dragonfly/backing-containers-recipe.json
-new file mode 100644
-index 0000000..04422d5
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/backing-containers-recipe.json
-@@ -0,0 +1,12 @@
-+{
-+  "suite": "dragonfly-three-engines-five-directory-backing-containers",
-+  "privilege_route": "reuse root-controlled qualified8ca disk package solely for backing fixtures; root-controlled qualified engine/brokers; payload/namespace actual UID1300",
-+  "stages": [{
-+    "name": "five-backing-container-cases",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/backing.py",
-+      "--engine", "gocryptfs", "--engine", "cryfs", "--engine", "cryptomator",
-+      "--accounted-backing-receipt", "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T111138Z-51f54a33-dragonflybsd/result.json",
-+      "--accounted-backing-receipt", "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T115239Z-1b28439c-dragonflybsd/result.json"]],
-+    "timeout": 3600
-+  }]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/backing-resume-recipe.json b/native/folder/gocryptfs/dragonfly/backing-resume-recipe.json
-new file mode 100644
-index 0000000..5cf4252
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/backing-resume-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-retained-ext4-and-five-directory-backing-containers",
-+  "privilege_route": "reuse exact original retained ext4 session/image/key and unchanged root-controlled qualified disk/engine images; no reformat of retained fixture",
-+  "stages": [{
-+    "name": "resume-retained-backing-and-complete-cases",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/backing.py", "--resume-backing-receipt", "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T111138Z-51f54a33-dragonflybsd/result.json"]],
-+    "timeout": 3600
-+  }]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/backing.py b/native/folder/gocryptfs/dragonfly/backing.py
-new file mode 100644
-index 0000000..7d05d59
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/backing.py
-@@ -0,0 +1,207 @@
-+#!/usr/bin/env python3
-+"""Bounded directory-backing cases over the already qualified disk package."""
-+import argparse
-+import hashlib
-+import json
-+import os
-+from pathlib import Path
-+import platform
-+import secrets
-+import shutil
-+import stat
-+import subprocess
-+import sys
-+import tempfile
-+import time
-+
-+DISK=Path("/opt/lurker-native-fresh-20261127/candidate/bin/lurker")
-+DISK_SHA="9d6fb4e4a24ab192ec7dfcb8a3720035969517276c312354f4b0f622d6e3e93b"
-+PREFIX=Path("/usr/local/libexec/lurker-dfly-pilot")
-+ENGINES={"gocryptfs":PREFIX/"gocproducttarget01","cryfs":PREFIX/"cryfsmanaged07",
-+         "cryptomator":PREFIX/"cryptomator03"}
-+
-+
-+def sha(path):
-+    return hashlib.sha256(path.read_bytes()).hexdigest()
-+
-+
-+def trusted(path):
-+    for p in [path,*path.parents,path.resolve(),*path.resolve().parents]:
-+        info=p.lstat()
-+        if info.st_uid or (not stat.S_ISLNK(info.st_mode) and info.st_mode&0o022):
-+            raise RuntimeError("untrusted privileged executable ancestry: "+str(p))
-+
-+
-+def main():
-+    parser=argparse.ArgumentParser(description=__doc__)
-+    parser.add_argument("--filesystem",choices=["ext4","ufs1","hammer2","ntfs","exfat"],action="append")
-+    parser.add_argument("--resume-backing-receipt",type=Path,help="Resume the selected exact retained backing before any engine passed on that backing")
-+    parser.add_argument("--accounted-backing-receipt",type=Path,action="append",default=[],help="Leave each exact failed backing session untouched while testing separate containers")
-+    parser.add_argument("--engine",choices=list(ENGINES),action="append",help="Engines with completed representative pilots; defaults to Go and CryFS")
-+    args=parser.parse_args()
-+    selected=args.filesystem or ["ext4","ufs1","hammer2","ntfs","exfat"]
-+    engines={name:ENGINES[name] for name in args.engine or ["gocryptfs","cryfs"]}
-+    if args.engine and len(set(args.engine))!=len(args.engine):raise RuntimeError("duplicate engine cases refused")
-+    resumed=None
-+    baseline={}
-+    if args.accounted_backing_receipt:
-+        for receipt in args.accounted_backing_receipt:
-+            original=json.loads(receipt.read_text())
-+            if original["status"]!="failed-retained" or len(original["cases"])!=1:
-+                raise RuntimeError("each accounted baseline requires one failed retained backing")
-+            session=original["cases"][0]["initial_identity"]["session"]
-+            name=session["id"]+".json"
-+            if name in baseline:raise RuntimeError("duplicate retained baseline refused")
-+            baseline[name]=session
-+    if args.resume_backing_receipt:
-+        original=json.loads(args.resume_backing_receipt.read_text())
-+        candidates=[cell for cell in original["cases"] if cell["filesystem"]==selected[0]]
-+        if (original["status"]!="failed-retained" or len(candidates)!=1 or candidates[0]["engines"]
-+                or "initial_identity" not in candidates[0] or candidates[0].get("first_outer_close")
-+                or any(cell is not candidates[0] and cell["status"]!="passed-staged-directory-backing-container"
-+                       for cell in original["cases"])):
-+            raise RuntimeError("resume requires one exact retained backing before its engine qualification; other batch cases must be closed passes")
-+        resumed=candidates[0]
-+    if len(set(selected))!=len(selected):raise RuntimeError("duplicate backing cases refused")
-+    if platform.system()!="DragonFly" or os.getuid()!=1300 or os.geteuid()!=1300:
-+        raise RuntimeError("native caller1300 required")
-+    if any(n.startswith("LD_") for n in os.environ):raise RuntimeError("loader overrides refused")
-+    trusted(DISK)
-+    if sha(DISK)!=DISK_SHA:raise RuntimeError("qualified disk artifact changed")
-+    for name in ["/bin/dd","/bin/ls","/bin/cat"]:trusted(Path(name))
-+    for engine,prefix in engines.items():
-+        trusted(prefix)
-+        manifest=json.loads((prefix/"manifest.json").read_text())
-+        for name in [engine,"broker"]:
-+            trusted(prefix/name)
-+            if sha(prefix/name)!=manifest["sha256"][name]:raise RuntimeError("qualified engine image changed")
-+    here=Path(__file__).resolve().parent
-+    root=Path.home()/".cache/lurker/host-finish-20261128-dragonflybsd"/("directory-backing-"+Path(os.environ["LURKER_TEST_JOB_DIR"]).name)
-+    root.mkdir(mode=0o700)
-+    record={"status":"running","source":os.environ["LURKER_TEST_SOURCE_COMMIT"],"started":time.time(),
-+            "disk_source":"8ca1a4e26d5f3701c379bb256382a72b388e2078","disk_binary_sha256":DISK_SHA,
-+            "role":"directory-backing containers; native inner disk matrix remains closed; no directory product admission",
-+            "uid":os.getuid(),"euid":os.geteuid(),"gid":os.getgid(),"selected":selected,"commands":[],"cases":[]}
-+    record["selected_engines"]={name:str(prefix) for name,prefix in engines.items()}
-+    def save():
-+        temporary=root/"result.json.tmp";temporary.write_text(json.dumps(record,indent=2)+"\n");temporary.replace(root/"result.json")
-+    def run(argv,timeout=180,raw=False):
-+        if shutil.disk_usage(root).free<2*1024**3 or shutil.disk_usage("/tmp").free<256*1024**2:
-+            raise RuntimeError("resource safety floor reached; retain current state")
-+        log=root/("command-%03d.log"%len(record["commands"]))
-+        row={"argv":list(map(str,argv)),"log":str(log),"started":time.time()};record["commands"].append(row);save()
-+        with log.open("wb") as stream:
-+            p=subprocess.run(row["argv"],stdout=subprocess.PIPE if raw else stream,stderr=stream,timeout=timeout)
-+        row.update(exit=p.returncode,sha256=sha(log));save()
-+        if p.returncode:raise RuntimeError("backing command failed; preserve resources: "+str(log))
-+        if raw:
-+            binary=log.with_suffix(".bin");binary.write_bytes(p.stdout);row.update(binary=str(binary),binary_sha256=sha(binary));save();return p.stdout
-+        return log.read_text()
-+    def sessions():
-+        registry=Path("/var/run/lurker-bsd")
-+        if not registry.exists():return {}
-+        names=run(["sudo","-n","/bin/ls","-1",registry]).splitlines()
-+        result={}
-+        for name in names:
-+            if name.endswith(".json"):
-+                if Path(name).name!=name:raise RuntimeError("unexpected registry name")
-+                result[name]=json.loads(run(["sudo","-n","/bin/cat",registry/name]))
-+        return result
-+    def backing_identity(cell):
-+        current=sessions()
-+        if {name:current.get(name) for name in baseline}!=baseline:
-+            raise RuntimeError("accounted failed session changed; retain all fixtures")
-+        owned={name:value for name,value in current.items() if name not in baseline}
-+        if len(owned)!=1:raise RuntimeError("expected exactly one new owned outer disk session")
-+        session=next(iter(owned.values()));mounted=session["mounted"]
-+        if session["source"]!=cell["container"] or not mounted or mounted["target"]!=cell["mountpoint"] or mounted["readonly"]:
-+            raise RuntimeError("outer disk session identity differs")
-+        wanted={"ext4":"fuse","ntfs":"fuse","exfat":"fuse","ufs1":"ufs","hammer2":"hammer2"}[cell["filesystem"]]
-+        if mounted["filesystem"]!=wanted:raise RuntimeError("wrong native backing provider")
-+        mapped=session["mapped"]
-+        if not mapped.startswith("/dev/mapper/lurker_luks1_"):raise RuntimeError("unexpected owned mapper")
-+        raw=run(["sudo","-n","/bin/dd","if="+mapped,"bs=16384","count=1"],raw=True)
-+        if len(raw)!=16384:raise RuntimeError("short key-free filesystem metadata probe")
-+        fs=cell["filesystem"]
-+        correct={"ufs1":int.from_bytes(raw[9564:9568],"little")==0x11954,
-+                 "hammer2":int.from_bytes(raw[:8],"little")==0x48414d3205172011,
-+                 "ext4":raw[1080:1082]==bytes.fromhex("53ef") and bool(int.from_bytes(raw[1120:1124],"little")&0x40),
-+                 "ntfs":raw[3:11]==b"NTFS    ","exfat":raw[3:11]==b"EXFAT   "}[fs]
-+        if not correct:raise RuntimeError("backing superblock differs from exact requested filesystem")
-+        target=Path(cell["mountpoint"]);info=target.stat()
-+        if not os.path.ismount(target) or info.st_uid!=1300 or stat.S_IMODE(info.st_mode)!=0o700:
-+            raise RuntimeError("actual backing root is not privately caller accessible")
-+        return {"session":session,"superblock_sha256":hashlib.sha256(raw).hexdigest(),"superblock_matches":True,
-+                "native_mounts":run(["/sbin/mount","-p"]),"root_uid":info.st_uid,"root_gid":info.st_gid,"root_mode":oct(stat.S_IMODE(info.st_mode))}
-+    try:
-+        record["boot"]=run(["/sbin/sysctl","-n","kern.boottime"])
-+        record["mounts_before"]=run(["/sbin/mount","-p"])
-+        record["space_before"]={p:shutil.disk_usage(p).free for p in ["/","/tmp",str(root)]}
-+        existing=sessions()
-+        if resumed:
-+            session=resumed["initial_identity"]["session"]
-+            expected={**baseline,session["id"]+".json":session}
-+            if existing!=expected or session["id"]+".json" in baseline:
-+                raise RuntimeError("retained outer session or accounted baseline changed; reconcile before reuse")
-+            record["resumed_receipt"]={"path":str(args.resume_backing_receipt),"sha256":sha(args.resume_backing_receipt)}
-+        elif existing!=baseline:raise RuntimeError("existing disk sessions differ from the accounted baseline")
-+        if args.accounted_backing_receipt:
-+            record["accounted_baseline"]={"receipts":[{"path":str(p),"sha256":sha(p)} for p in args.accounted_backing_receipt],"sessions":baseline,
-+                    "scope":"retained failed backing is never read, closed or modified by this controller"};save()
-+        for fs in selected:
-+            fixture=root/fs;fixture.mkdir(mode=0o700)
-+            resume_this=resumed is not None and fs==resumed["filesystem"]
-+            if resume_this:
-+                container=Path(resumed["container"]);key=container.with_name("backing.key");target=Path(resumed["mountpoint"])
-+            else:
-+                key=fixture/"backing.key"
-+                descriptor=os.open(key,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-+                with os.fdopen(descriptor,"wb") as stream:
-+                    stream.write(secrets.token_bytes(4096));stream.flush();os.fsync(stream.fileno())
-+                container=fixture/"backing.img"
-+                target=Path(tempfile.mkdtemp(prefix="lhfb-",dir="/tmp"))
-+            cell={"filesystem":fs,"source_kind":"container","container":str(container),"mountpoint":str(target),"status":"starting","engines":{}}
-+            record["cases"].append(cell);record["live_backing"]=cell;save()
-+            common=["sudo","-n",DISK]
-+            if not resume_this:
-+                run([*common,"create","--type","luks1","--color=never","--key-file",key,"--filesystem",fs,"--cipher","aes",container,"0.3"],240)
-+            mount=[*common,"mount","--type","auto","--color=never","--key-file",key,container,target]
-+            close=[*common,"unmount","--type","luks1","--color=never",target]
-+            if not resume_this:run(mount)
-+            cell["initial_identity"]=backing_identity(cell);save()
-+            for engine,prefix in engines.items():
-+                text=run([sys.executable,here/"pilot.py","--prefix",prefix,"--engine",engine,
-+                          "--fixture-parent",target,"--backing-fs",fs,"--namespace",
-+                          *(["--product-target-control"] if engine=="gocryptfs" else [])],900)
-+                rows=[json.loads(line) for line in text.splitlines() if line.startswith("{")]
-+                if len(rows)!=1 or rows[0]["status"]!="passed-staged-native-pilot":raise RuntimeError("directory backing pilot incomplete")
-+                receipt=Path(rows[0]["receipt"]);observed=json.loads(receipt.read_text())
-+                preserved=fixture/(engine+"-pilot-receipt.json");shutil.copyfile(receipt,preserved)
-+                cell["engines"][engine]={"fixture":observed["fixture"],"receipt":str(receipt),"receipt_sha256":sha(receipt),"collected":str(preserved)};save()
-+            run(close)
-+            if sessions()!=baseline or os.path.ismount(target):raise RuntimeError("outer backing close remains unconfirmed or retained baseline changed")
-+            cell["first_outer_close"]=True;save()
-+            run(mount);cell["reopen_identity"]=backing_identity(cell);save()
-+            for engine,prefix in engines.items():
-+                entry=cell["engines"][engine]
-+                text=run([sys.executable,here/"pilot.py","--prefix",prefix,"--engine",engine,
-+                          "--backing-fs",fs,"--existing-fixture",entry["fixture"],
-+                          *(["--product-target-control"] if engine=="gocryptfs" else [])],900)
-+                rows=[json.loads(line) for line in text.splitlines() if line.startswith("{")]
-+                if len(rows)!=1 or rows[0]["status"]!="passed-staged-native-backing-reopen":raise RuntimeError("backing-reopen verification incomplete")
-+                receipt=Path(rows[0]["receipt"]);shutil.copyfile(receipt,fixture/(engine+"-backing-reopen-receipt.json"))
-+                entry.update(backing_reopen_receipt=str(receipt),backing_reopen_sha256=sha(receipt));save()
-+            run(close)
-+            if sessions()!=baseline or os.path.ismount(target):raise RuntimeError("final outer backing close remains unconfirmed or retained baseline changed")
-+            cell["status"]="passed-staged-directory-backing-container";record["live_backing"]=None;save()
-+        record["status"]="passed-staged-directory-backing-containers"
-+    except BaseException as error:
-+        record.update(status="failed-retained",error=repr(error))
-+    finally:
-+        record["finished"]=time.time();save()
-+        print(json.dumps({"status":record["status"],"result":str(root/"result.json")}))
-+    return record["status"]!="passed-staged-directory-backing-containers"
-+
-+
-+if __name__=="__main__":
-+    raise SystemExit(main())
 diff --git a/native/folder/gocryptfs/dragonfly/broker.c b/native/folder/gocryptfs/dragonfly/broker.c
 new file mode 100644
 index 0000000..c8913c0
@@ -9273,25 +8096,6 @@ index 0000000..fada153
 +
 +if __name__ == "__main__":
 +    main()
-diff --git a/native/folder/gocryptfs/dragonfly/build-recipe.json b/native/folder/gocryptfs/dragonfly/build-recipe.json
-new file mode 100644
-index 0000000..309e92c
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/build-recipe.json
-@@ -0,0 +1,13 @@
-+{
-+  "suite": "dragonfly-gocryptfs-userspace-build",
-+  "privilege_route": "login-user",
-+  "build_jobs": 1,
-+  "minimum_cache_free_bytes": 1073741824,
-+  "stages": [
-+    {
-+      "name": "adapter-build",
-+      "commands": [["{python}", "native/folder/gocryptfs/dragonfly/build.py"]],
-+      "timeout": 900
-+    }
-+  ]
-+}
 diff --git a/native/folder/gocryptfs/dragonfly/build.py b/native/folder/gocryptfs/dragonfly/build.py
 new file mode 100644
 index 0000000..e078df1
@@ -9418,119 +8222,6 @@ index 0000000..e078df1
 +
 +if __name__ == "__main__":
 +    raise SystemExit(main())
-diff --git a/native/folder/gocryptfs/dragonfly/core-recipe.json b/native/folder/gocryptfs/dragonfly/core-recipe.json
-new file mode 100644
-index 0000000..3b99ffe
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/core-recipe.json
-@@ -0,0 +1,71 @@
-+{
-+  "suite": "dragonfly-native-workspace-broker-and-exfat-recovery",
-+  "privilege_route": "native login user compilation/unit tests and metadata-only native process ABI control; no installed product or mount claim",
-+  "build_jobs": 1,
-+  "stages": [
-+    {
-+      "name": "workspace-check",
-+      "commands": [
-+        [
-+          "env",
-+          "CARGO_PROFILE_DEV_DEBUG=0",
-+          "CARGO_PROFILE_TEST_DEBUG=0",
-+          "cargo",
-+          "check",
-+          "--workspace",
-+          "--locked"
-+        ]
-+      ],
-+      "timeout": 2400
-+    },
-+    {
-+      "name": "workspace-test",
-+      "commands": [
-+        [
-+          "env",
-+          "CARGO_PROFILE_DEV_DEBUG=0",
-+          "CARGO_PROFILE_TEST_DEBUG=0",
-+          "cargo",
-+          "test",
-+          "--workspace",
-+          "--locked"
-+        ]
-+      ],
-+      "timeout": 2400
-+    },
-+    {
-+      "name": "native-product-broker-build",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/build-product-target.py"
-+        ]
-+      ],
-+      "timeout": 240
-+    },
-+    {
-+      "name": "resume-exact-exfat-backing",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/backing.py",
-+          "--engine",
-+          "gocryptfs",
-+          "--engine",
-+          "cryfs",
-+          "--engine",
-+          "cryptomator",
-+          "--accounted-backing-receipt",
-+          "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T111138Z-51f54a33-dragonflybsd/result.json",
-+          "--accounted-backing-receipt",
-+          "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T115239Z-1b28439c-dragonflybsd/result.json",
-+          "--filesystem",
-+          "exfat",
-+          "--resume-backing-receipt",
-+          "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T145357Z-662c23fb-dragonflybsd/result.json"
-+        ]
-+      ],
-+      "timeout": 1800
-+    }
-+  ]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/exfat-resume-recipe.json b/native/folder/gocryptfs/dragonfly/exfat-resume-recipe.json
-new file mode 100644
-index 0000000..9e094ca
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/exfat-resume-recipe.json
-@@ -0,0 +1,30 @@
-+{
-+  "suite": "dragonfly-exfat-directory-backing-recovery-and-lifecycle",
-+  "privilege_route": "reuse root-controlled qualified8ca disk package solely for backing fixtures; root-controlled qualified engine/brokers; payload/namespace actual UID1300",
-+  "stages": [
-+    {
-+      "name": "resume-exact-exfat-backing",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/backing.py",
-+          "--engine",
-+          "gocryptfs",
-+          "--engine",
-+          "cryfs",
-+          "--engine",
-+          "cryptomator",
-+          "--accounted-backing-receipt",
-+          "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T111138Z-51f54a33-dragonflybsd/result.json",
-+          "--accounted-backing-receipt",
-+          "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T115239Z-1b28439c-dragonflybsd/result.json",
-+          "--filesystem",
-+          "exfat",
-+          "--resume-backing-receipt",
-+          "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T145357Z-662c23fb-dragonflybsd/result.json"
-+        ]
-+      ],
-+      "timeout": 1800
-+    }
-+  ]
-+}
 diff --git a/native/folder/gocryptfs/dragonfly/go-fuse.patch b/native/folder/gocryptfs/dragonfly/go-fuse.patch
 new file mode 100644
 index 0000000..84a0f94
@@ -10526,66 +9217,6 @@ index 0000000..bc4f206
 + 	}()
 + }
 + 
-diff --git a/native/folder/gocryptfs/dragonfly/held-close-build-recipe.json b/native/folder/gocryptfs/dragonfly/held-close-build-recipe.json
-new file mode 100644
-index 0000000..7edc598
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/held-close-build-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-held-cwd-close-build",
-+  "privilege_route": "login-user; build only",
-+  "stages": [{
-+    "name": "held-cwd-control-build",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/build-held-close.py"]],
-+    "timeout": 120
-+  }]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/held-close-pilot-recipe.json b/native/folder/gocryptfs/dragonfly/held-close-pilot-recipe.json
-new file mode 100644
-index 0000000..8bcc1a8
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/held-close-pilot-recipe.json
-@@ -0,0 +1,39 @@
-+{
-+  "suite": "dragonfly-native-held-cwd-close-pilot",
-+  "privilege_route": "native broker root; engine and payload UID1300",
-+  "build_jobs": 1,
-+  "stages": [
-+    {
-+      "name": "stage-native-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/stage-pilot.py",
-+          "--result",
-+          "/home/adjutant/.cache/lurker/remote-test/native/a6140e3f60641bfbb54a/held-close-20261128T081959Z-d0abd3f9-dragonflybsd/result.json",
-+          "--source",
-+          "c88ac7db2a7dfddc5a1f23877ab6090dac539192",
-+          "--engine-sha256",
-+          "ea62435618061fbfc7058d214846b37cedeea112e1019e4f38af838a750b70cb",
-+          "--broker-sha256",
-+          "bcd8a7bbbed6dbbffa8b070829b95fd9f98d7ace8bf38d23887016502e4eb2df",
-+          "--name",
-+          "gocbrokerheld01"
-+        ]
-+      ],
-+      "timeout": 180
-+    },
-+    {
-+      "name": "native-broker-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/gocbrokerheld01"
-+        ]
-+      ],
-+      "timeout": 600
-+    }
-+  ]
-+}
 diff --git a/native/folder/gocryptfs/dragonfly/inspect-persistence.py b/native/folder/gocryptfs/dragonfly/inspect-persistence.py
 new file mode 100644
 index 0000000..a8c2a5f
@@ -10690,44 +9321,6 @@ index 0000000..096dc15
 +           fsid.val[0],fsid.val[1],held.f_mntfromname,fsid.val[0],fsid.val[1]);
 +    return 0;
 +}
-diff --git a/native/folder/gocryptfs/dragonfly/namespace-pilot-recipe.json b/native/folder/gocryptfs/dragonfly/namespace-pilot-recipe.json
-new file mode 100644
-index 0000000..01ecd97
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/namespace-pilot-recipe.json
-@@ -0,0 +1,13 @@
-+{
-+  "suite": "dragonfly-native-gocryptfs-cryfs-namespace-pilots",
-+  "privilege_route": "reuse exact previously qualified administrator engine/broker images; native held-FSID namespace guard as UID1300",
-+  "stages": [{
-+    "name": "gocryptfs-namespace-pilot",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/pilot.py", "--prefix", "/usr/local/libexec/lurker-dfly-pilot/gocbroker02", "--engine", "gocryptfs", "--namespace"]],
-+    "timeout": 900
-+  }, {
-+    "name": "cryfs-namespace-pilot",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/pilot.py", "--prefix", "/usr/local/libexec/lurker-dfly-pilot/cryfsmanaged05", "--engine", "cryfs", "--namespace"]],
-+    "timeout": 900
-+  }]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/namespace-resume-recipe.json b/native/folder/gocryptfs/dragonfly/namespace-resume-recipe.json
-new file mode 100644
-index 0000000..d21cf43
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/namespace-resume-recipe.json
-@@ -0,0 +1,13 @@
-+{
-+  "suite": "dragonfly-retained-gocryptfs-native-namespace-control",
-+  "privilege_route": "exact owned retained mount and full signed native FSID; caller namespace worker; original trusted broker normal close",
-+  "stages": [{
-+    "name": "native-namespace-on-retained-pilot",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/namespace.py", "/var/run/ldf-61296a90628ce008/m", "--expect-mount-id=-1914110071:12", "--expect-source", "/var/run/ldf-61296a90628ce008/fuse", "--expect-fstype", "fuse", "--expect-euid", "1300", "--receipt", "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/gocryptfs-pilot-dc85108a7627235d/namespace-resumed-2.json", "--protect-tree", "Lurker test payload"]],
-+    "timeout": 180
-+  }, {
-+    "name": "original-broker-normal-close",
-+    "commands": [["sudo", "-n", "/usr/local/libexec/lurker-dfly-pilot/gocbroker02/broker", "--close", "/var/run/ldf-61296a90628ce008"]],
-+    "timeout": 120
-+  }]
-+}
 diff --git a/native/folder/gocryptfs/dragonfly/namespace.py b/native/folder/gocryptfs/dragonfly/namespace.py
 new file mode 100644
 index 0000000..b754be9
@@ -10782,169 +9375,6 @@ index 0000000..b754be9
 +
 +if __name__=="__main__":
 +    raise SystemExit(main())
-diff --git a/native/folder/gocryptfs/dragonfly/native-backings-recipe.json b/native/folder/gocryptfs/dragonfly/native-backings-recipe.json
-new file mode 100644
-index 0000000..6a80579
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/native-backings-recipe.json
-@@ -0,0 +1,23 @@
-+{
-+  "suite": "dragonfly-directory-native-ufs1-hammer2-backing-containers",
-+  "privilege_route": "qualified root disk package; trusted root mount brokers; engine and payload UID1300",
-+  "build_jobs": 1,
-+  "stages": [
-+    {
-+      "name": "independent-native-backing-containers",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/backing.py",
-+          "--filesystem",
-+          "ufs1",
-+          "--filesystem",
-+          "hammer2",
-+          "--accounted-backing-receipt",
-+          "/home/adjutant/.cache/lurker/host-finish-20261128-dragonflybsd/directory-backing-20261128T111138Z-51f54a33-dragonflybsd/result.json"
-+        ]
-+      ],
-+      "timeout": 3600
-+    }
-+  ]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/parent-close-build-recipe.json b/native/folder/gocryptfs/dragonfly/parent-close-build-recipe.json
-new file mode 100644
-index 0000000..9d5c8fc
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/parent-close-build-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-parent-relative-close-build",
-+  "privilege_route": "login-user; build only; reuse exact qualified Go engine",
-+  "stages": [{
-+    "name": "parent-relative-control-build",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/build-held-close.py", "--parent"]],
-+    "timeout": 120
-+  }]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/parent-close-pilot-recipe.json b/native/folder/gocryptfs/dragonfly/parent-close-pilot-recipe.json
-new file mode 100644
-index 0000000..ce05eac
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/parent-close-pilot-recipe.json
-@@ -0,0 +1,51 @@
-+{
-+  "suite": "dragonfly-native-caller-mutable-parent-close-pilot",
-+  "privilege_route": "native broker root; engine and payload UID1300",
-+  "build_jobs": 1,
-+  "stages": [
-+    {
-+      "name": "recover-original-parent-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/recover-parent-pilot.py"
-+        ]
-+      ],
-+      "timeout": 120
-+    },
-+    {
-+      "name": "stage-native-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/stage-pilot.py",
-+          "--result",
-+          "/home/adjutant/.cache/lurker/remote-test/native/161b4710da1839ec961c/parent-close-20261128T141834Z-2560cd3c-dragonflybsd/result.json",
-+          "--source",
-+          "13897050dbcf34c9d7c0927c0ed5dfe519946438",
-+          "--engine-sha256",
-+          "ea62435618061fbfc7058d214846b37cedeea112e1019e4f38af838a750b70cb",
-+          "--broker-sha256",
-+          "ee12a6e059fe4dceb3e5bd235cf85855a3b242330a62025e409aa1eea5a61c5d",
-+          "--name",
-+          "gocbrokerparent02"
-+        ]
-+      ],
-+      "timeout": 180
-+    },
-+    {
-+      "name": "native-broker-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/gocbrokerparent02",
-+          "--parent-target-control",
-+          "--namespace"
-+        ]
-+      ],
-+      "timeout": 600
-+    }
-+  ]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/pilot-existing-recipe.json b/native/folder/gocryptfs/dragonfly/pilot-existing-recipe.json
-new file mode 100644
-index 0000000..356b002
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/pilot-existing-recipe.json
-@@ -0,0 +1,11 @@
-+{
-+  "suite": "dragonfly-gocryptfs-broker-existing-candidate-pilot",
-+  "privilege_route": "native broker root; engine/payload UID1300; foreign UID65534",
-+  "stages": [
-+    {
-+      "name": "native-broker-pilot",
-+      "commands": [["{python}", "native/folder/gocryptfs/dragonfly/pilot.py", "--prefix", "/usr/local/libexec/lurker-dfly-pilot/gocbroker02"]],
-+      "timeout": 600
-+    }
-+  ]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/pilot-recipe.json b/native/folder/gocryptfs/dragonfly/pilot-recipe.json
-new file mode 100644
-index 0000000..2c03b69
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/pilot-recipe.json
-@@ -0,0 +1,39 @@
-+{
-+  "suite": "dragonfly-gocryptfs-broker-pilot",
-+  "privilege_route": "native broker root; engine and payload UID1300",
-+  "build_jobs": 1,
-+  "stages": [
-+    {
-+      "name": "stage-native-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/stage-pilot.py",
-+          "--result",
-+          "/home/adjutant/.cache/lurker/remote-test/native/4ebc4830b9954a0e3c58/adapters-20261128T080623Z-5cdc2438-dragonflybsd/result.json",
-+          "--source",
-+          "25f814d765b1abd4f57e980eccb8de13a517b650",
-+          "--engine-sha256",
-+          "ea62435618061fbfc7058d214846b37cedeea112e1019e4f38af838a750b70cb",
-+          "--broker-sha256",
-+          "6766e11839dab16fde4b89a2dea44acea74d3b7f6ed538c1937558739dd7e2dc",
-+          "--name",
-+          "gocbroker02"
-+        ]
-+      ],
-+      "timeout": 180
-+    },
-+    {
-+      "name": "native-broker-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/gocbroker02"
-+        ]
-+      ],
-+      "timeout": 600
-+    }
-+  ]
-+}
 diff --git a/native/folder/gocryptfs/dragonfly/pilot.py b/native/folder/gocryptfs/dragonfly/pilot.py
 new file mode 100644
 index 0000000..0ff53f2
@@ -11495,90 +9925,6 @@ index 0000000..2db9650
 +           (long long)kp.kp_start.tv_sec, kp.kp_start.tv_usec, kp.kp_exitstat);
 +    return 0;
 +}
-diff --git a/native/folder/gocryptfs/dragonfly/product-target-build-recipe.json b/native/folder/gocryptfs/dragonfly/product-target-build-recipe.json
-new file mode 100644
-index 0000000..5a1a844
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/product-target-build-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-caller-target-broker-build",
-+  "privilege_route": "native UID1300 compilation only; verified shared-builder engine reused",
-+  "stages": [{
-+    "name": "native-caller-target-broker-build",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/build-product-target.py"]],
-+    "timeout": 240
-+  }]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/product-target-existing-recipe.json b/native/folder/gocryptfs/dragonfly/product-target-existing-recipe.json
-new file mode 100644
-index 0000000..357fcfa
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/product-target-existing-recipe.json
-@@ -0,0 +1,16 @@
-+{
-+  "suite": "dragonfly-caller-target-guard-correction-and-normal-recovery",
-+  "privilege_route": "same immutable shared-builder Go image and native broker; caller namespace guard correction only",
-+  "stages": [
-+    {
-+      "name": "normal-recovery-original-target-guard-failure",
-+      "commands": [["{python}", "native/folder/gocryptfs/dragonfly/recover-parent-pilot.py", "--external-guard-failure"]],
-+      "timeout": 120
-+    },
-+    {
-+      "name": "native-caller-target-complete-pilot",
-+      "commands": [["{python}", "native/folder/gocryptfs/dragonfly/pilot.py", "--prefix", "/usr/local/libexec/lurker-dfly-pilot/gocproducttarget01", "--product-target-control", "--namespace"]],
-+      "timeout": 600
-+    }
-+  ]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/product-target-pilot-recipe.json b/native/folder/gocryptfs/dragonfly/product-target-pilot-recipe.json
-new file mode 100644
-index 0000000..5c0707c
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/product-target-pilot-recipe.json
-@@ -0,0 +1,41 @@
-+{
-+  "suite": "dragonfly-native-caller-chosen-target-and-close",
-+  "privilege_route": "native broker root; engine and payload UID1300",
-+  "build_jobs": 1,
-+  "stages": [
-+    {
-+      "name": "stage-native-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/stage-pilot.py",
-+          "--result",
-+          "/home/adjutant/.cache/lurker/remote-test/native/6b8e95da46ee071ace61/caller-target-20261128T144316Z-2dc29333-dragonflybsd/result.json",
-+          "--source",
-+          "938754bd58c05040f93f07719ab75098b49231d5",
-+          "--engine-sha256",
-+          "7ef5fbcaf0213e9c83f7866cd4eb4c136fd031dcda5bc6bb4036afb70e0fd072",
-+          "--broker-sha256",
-+          "fc08088a32e24daf961ca8b2835c6088b3e1889f948f1ed63fc42bc511f375c4",
-+          "--name",
-+          "gocproducttarget01"
-+        ]
-+      ],
-+      "timeout": 180
-+    },
-+    {
-+      "name": "native-broker-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/gocproducttarget01",
-+          "--product-target-control",
-+          "--namespace"
-+        ]
-+      ],
-+      "timeout": 600
-+    }
-+  ]
-+}
 diff --git a/native/folder/gocryptfs/dragonfly/recover-parent-pilot.py b/native/folder/gocryptfs/dragonfly/recover-parent-pilot.py
 new file mode 100644
 index 0000000..3105b4a
@@ -11709,28 +10055,6 @@ index 0000000..3105b4a
 +
 +if __name__ == "__main__":
 +    main()
-diff --git a/native/folder/gocryptfs/dragonfly/shared-build-recipe.json b/native/folder/gocryptfs/dragonfly/shared-build-recipe.json
-new file mode 100644
-index 0000000..3613609
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/shared-build-recipe.json
-@@ -0,0 +1,16 @@
-+{
-+  "suite": "dragonfly-shared-gocryptfs-builder-and-notices",
-+  "privilege_route": "native UID1300 build and dependency notices only; no install or mount",
-+  "stages": [
-+    {
-+      "name": "shared-folder-builder-regression",
-+      "commands": [["{python}", "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_folder_build.py"]],
-+      "timeout": 120
-+    },
-+    {
-+      "name": "native-shared-gocryptfs-build",
-+      "commands": [["env", "PATH=/usr/local/go126/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "GOTOOLCHAIN=local", "GOTELEMETRY=off", "GOENV=off", "GOMAXPROCS=1", "GOCACHE=/home/adjutant/.cache/lurker/native-fresh-20261127-dragonflybsd/go-native-cache/build", "GOMODCACHE=/home/adjutant/.cache/lurker/native-fresh-20261127-dragonflybsd/go-native-cache/mod", "{python}", "scripts/build-folder-backends.py", "gocryptfs", "--jobs", "1", "--cache", "{native_cache}/shared-folder-build", "--output", "{native_cache}/shared-folder-output"]],
-+      "timeout": 900
-+    }
-+  ]
-+}
 diff --git a/native/folder/gocryptfs/dragonfly/stage-pilot.py b/native/folder/gocryptfs/dragonfly/stage-pilot.py
 new file mode 100644
 index 0000000..541bed4
@@ -11835,81 +10159,6 @@ index 0000000..d003a06
 +           (long long)st.st_mtim.tv_sec, st.st_mtim.tv_nsec);
 +    if (close(fd) || unlink(argv[1])) { perror("close/unlink"); return 1; }
 +    return 0;
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/underlay-close-build-recipe.json b/native/folder/gocryptfs/dragonfly/underlay-close-build-recipe.json
-new file mode 100644
-index 0000000..2f3669e
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/underlay-close-build-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-underlay-cwd-close-build",
-+  "privilege_route": "login-user; build only",
-+  "stages": [{
-+    "name": "underlay-cwd-control-build",
-+    "commands": [["{python}", "native/folder/gocryptfs/dragonfly/build-held-close.py", "--underlay"]],
-+    "timeout": 120
-+  }]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/underlay-close-pilot-recipe.json b/native/folder/gocryptfs/dragonfly/underlay-close-pilot-recipe.json
-new file mode 100644
-index 0000000..04a8637
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/underlay-close-pilot-recipe.json
-@@ -0,0 +1,39 @@
-+{
-+  "suite": "dragonfly-native-underlay-cwd-close-pilot",
-+  "privilege_route": "native broker root; engine and payload UID1300",
-+  "build_jobs": 1,
-+  "stages": [
-+    {
-+      "name": "stage-native-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/stage-pilot.py",
-+          "--result",
-+          "/home/adjutant/.cache/lurker/remote-test/native/1652c50bd7d1edceb30f/underlay-close-20261128T114912Z-f9cb9434-dragonflybsd/result.json",
-+          "--source",
-+          "1f607450a9a75825e91452eac9a06aadaeb8f678",
-+          "--engine-sha256",
-+          "ea62435618061fbfc7058d214846b37cedeea112e1019e4f38af838a750b70cb",
-+          "--broker-sha256",
-+          "721ca1eed2e29b31563f766c72b3c0f3ce3fa64e6458e3837faa65fcede212b0",
-+          "--name",
-+          "gocbrokerunderlay01"
-+        ]
-+      ],
-+      "timeout": 180
-+    },
-+    {
-+      "name": "native-broker-pilot",
-+      "commands": [
-+        [
-+          "{python}",
-+          "native/folder/gocryptfs/dragonfly/pilot.py",
-+          "--prefix",
-+          "/usr/local/libexec/lurker-dfly-pilot/gocbrokerunderlay01"
-+        ]
-+      ],
-+      "timeout": 600
-+    }
-+  ]
-+}
-diff --git a/native/folder/gocryptfs/dragonfly/write-regression-recipe.json b/native/folder/gocryptfs/dragonfly/write-regression-recipe.json
-new file mode 100644
-index 0000000..d5698dd
---- /dev/null
-+++ b/native/folder/gocryptfs/dragonfly/write-regression-recipe.json
-@@ -0,0 +1,9 @@
-+{
-+  "suite": "dragonfly-native-write-regression-and-broker-build",
-+  "privilege_route": "login-user; no mounted tests",
-+  "build_jobs": 1,
-+  "stages": [
-+    {"name": "upstream-write-parser-control", "commands": [["{python}", "native/folder/gocryptfs/dragonfly/write-regression.py"]], "timeout": 240},
-+    {"name": "fixed-adapter-and-broker-build", "commands": [["{python}", "native/folder/gocryptfs/dragonfly/build.py"]], "timeout": 900}
-+  ]
 +}
 diff --git a/native/folder/gocryptfs/dragonfly/write-regression.py b/native/folder/gocryptfs/dragonfly/write-regression.py
 new file mode 100644
