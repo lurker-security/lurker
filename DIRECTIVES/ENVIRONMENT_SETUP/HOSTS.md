@@ -4,7 +4,8 @@
 | Target | Bootstrap and native install | Required profile checks |
 | --- | --- | --- |
 | archlinux | pacman, then pacman package install | Matching kernel headers, write-enabled UFS, FUSE2/FUSE3 and Fontconfig fonts |
-| debian, ubuntu | APT, then local DEB install | dpkg-deb, matching kernel modules, corrected UFS2 driver and X11/Wayland dependencies |
+| debian | APT, then local DEB install | dpkg-deb, matching kernel modules, corrected UFS2 driver and X11/Wayland dependencies |
+| ubuntu | APT, then local DEB install | dpkg-deb, booted UFS write module, corrected UFS2 and session-authorized user FUSE |
 | fedora | DNF, then local RPM install | rpmbuild, matching kernel-devel, filesystem drivers and user FUSE |
 | opensuse | Zypper, then local RPM install | Leap package identity, rpmbuild, UFS module configuration and native UFS2 driver |
 | gentoo | Portage, then merge the local repository package | Verified distfile, package keywords, USE flags and running kernel configuration |
@@ -13,6 +14,16 @@
 | openbsd | pkg_add | bioctl, vnconfig, two independent mirror members, native readers and trusted CryFS |
 | dragonflybsd | pkg, then native package add | Native cryptsetup, dmsetup, HAMMER2, stock FUSE, Go adapters and private tcplay |
 | macos | Xcode command line tools and Homebrew, then app copy from DMG | Native arm64 tools, external macFUSE, FUSE-T FSKit, guardian and graphical login session |
+
+## Host customizations
+
+On the six Linux distributions install cryptsetup, util-linux, FUSE 2 and 3 with development headers, X11/Wayland libraries and fonts. Provide formatters for selected filesystems, the private userspace VeraCrypt transport and its separately installed [host filesystem driver](native/linux-userspace/HOST_FILESYSTEM.md). Match kernel headers and modules to the running kernel. UFS1 writes require CONFIG_UFS_FS_WRITE and 512-byte geometry. Build the [corrected UFS2 user driver](native/linux-ufs2/README.md). Check HAMMER2 and OpenZFS against each booted kernel. Use makepkg on Arch, dpkg-deb on Debian/Ubuntu, rpm-build on Fedora/Leap and Portage on Gentoo.
+
+- **FreeBSD.** Install X11, sudo, FUSE, PEFS matching the running kernel and the [external guardian](native/freebsd/lkl/README.md) for XFS/Btrfs. Enable the user mount sysctl and device permissions. Configure the [optional shutdown service](native/freebsd/README.md) only for its assigned cohort.
+- **NetBSD.** Install the X11 sets and pkgsrc tools. Use the [pinned puffs, perfuse and ReFUSE libraries](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem.
+- **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper. Assign two distinct scratch members for RAID1C.
+- **DragonFly BSD.** Install repository Rust, Python, cryptsetup, dmsetup, HAMMER2 tools and stock libfuse2. Build the private tcplay wrapper, patched gocryptfs/Go-FUSE, CryFS and private Cryptomator runtime with the project builders. Keep normal kernel storage settings.
+- **macOS.** Install the Xcode CLI tools, arm64 Homebrew build dependencies, rustup and uv. Set up macFUSE and local FUSE-T according to the [DMG guide](packaging/macos-backends.md). Provide a graphical login for desktop controls. Never reboot or shut down the shared Mac. Assign scratch images and only explicitly identified USB resources.
 
 Use the existing Unix, BSD and DMG builders with exact source and staging hashes.
 For the Mac DMG, select `--folder-backends gocryptfs cryfs cryptomator`.
