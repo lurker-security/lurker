@@ -164,8 +164,3 @@ https://raw.githubusercontent.com/veracrypt/VeraCrypt/7afc449f2bc69366e8b67b82ad
 Upstream command semantics, including device creation and no-filesystem mounting:
 
 https://veracrypt.io/en/Command%20Line%20Usage%20for%20Unix.html
-
-The existing native physical exFAT and file-container guardian results remain
-under their original artifact identities in
-`DIRECTIVES/PLAN/NATIVE_FRESH_20261127/MACOS_RESULTS.md` and
-`DIRECTIVES/PLAN/HOST_FINISH_20261128/results/macos.md`.
