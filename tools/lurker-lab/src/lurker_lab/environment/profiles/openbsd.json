@@ -8,7 +8,7 @@
   "directory_engines": ["cryfs"],
   "bootstrap": ["git", "python%3.14", "curl"],
   "tool_search": ["/usr/X11R6/bin"],
-  "tools": {"make": "/usr/local/bin/gmake", "openssl": "/usr/local/bin/eopenssl"},
+  "tools": {"make": "/usr/local/bin/gmake", "openssl": "/usr/local/bin/eopenssl40"},
   "packages": [
     "git", "python", "rust", "gmake", "cmake-core", "ninja", "boost", "range-v3", "fmt",
     "spdlog", "jsoncpp", "libxkbcommon", "epoll-shim", "wayland", "e2fsprogs", "ntfs_3g",
