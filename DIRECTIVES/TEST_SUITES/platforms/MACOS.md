@@ -1,0 +1,33 @@
+# macOS cases
+
+Use the installed arm64 app, CLI and helper from the same DMG.
+Use macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Verify the gocryptfs helper version 1.2.9.
+Record the backing driver and the plaintext mount driver independently.
+
+| Case | Backend and source | Filesystems |
+| --- | --- | --- |
+| V01 | Apple encrypted image file | apfs, exfat, ext4, ntfs, zfs, fat32 |
+| V01 | APFS encrypted data volume in an image or on an identified data partition | apfs |
+| V01 | VeraCrypt file | apfs, exfat, ext4, ntfs, ufs2, zfs, btrfs, xfs, fat32 |
+| V01 | VeraCrypt data partition | exfat |
+| V02 | gocryptfs, CryFS and Cryptomator on file-backed native mounts | apfs, exfat, ext4, ntfs, ufs2, zfs |
+
+Use APFS backing for the default directory cases. Apple images and APFS encryption use passwords only.
+For VeraCrypt, test AES, Serpent and Twofish with password and binary keyfile.
+Use an identified virtual partition for the SSH-only device tests. Label a separate assigned USB sample as physical.
+Use an APFS-encrypted data partition and a VeraCrypt exFAT partition for the USB sample.
+UFS1 and HAMMER2 have no qualified product route.
+
+| ID | Procedure | Required result |
+| --- | --- | --- |
+| M01 | Inspect a new Apple image and a new native APFS vault. Lock each and reopen it. | The Apple image requires hdiutil authentication. The APFS data volume requires diskutil unlock. Check the volume UUID before lock and image detach. |
+| M02 | Create VeraCrypt Btrfs and XFS regular files with the native guardian. Try an ineligible Apple image on each route. | Require native mount identity and normal guardian completion. Reject the Apple route. No VM or network mount supplies the result. |
+| M03 | Run the gocryptfs ext4 namespace and AppleDouble checks. Run CryFS mkdir and chmod on exFAT. | Verify actual file names, bytes and reopen. Use native macFUSE for these ciphertext backings and local FSKit for plaintext. |
+| M04 | Try a cross-parent directory move on UFS2. Perform a same-parent rename on a fresh fixture. | The first operation refuses the move and preserves contents. The second succeeds. Close and verify both fixtures. |
+| M05 | Repeat the final normal close and reopen for each admitted backend. | Verify all five hashes and the same boot identity. Record the extra reopen as its own case. |
+| M06 | Request a device create without force on the owned virtual partition. Test whole-disk and mounted-partition refusal with disposable images. | Each request fails before publication or formatting. The partition table and sentinel bytes match the baseline. |
+
+For M02, allocate at least 2049 MiB for Btrfs and 513 MiB for XFS.
+Use `scripts/test-macos-package.py`, `scripts/test-macos-gocryptfs-fuse-t.py` and the native guardian controls in `scripts/remote-test/`.
+Keep app launch, helper/callback coverage and actual UI storage interaction distinct.
+Exclude OS reboot and cross-host Linux/macOS interchange from this profile.
