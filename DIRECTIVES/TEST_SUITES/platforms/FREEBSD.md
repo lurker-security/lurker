@@ -27,4 +27,3 @@ Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
 Use `native/freebsd/lkl/README.md`, `scripts/test-freebsd-filesystem-imports.py` and `scripts/test-filesystem-cli.py` for directory cases on prepared plain mounts.
-Do not use earlier patched CryFS receipts for F03. A configured shutdown gives no stock-shutdown result.
