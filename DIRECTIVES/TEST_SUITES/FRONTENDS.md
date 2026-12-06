@@ -11,8 +11,8 @@ Use the OS default file container for the storage cases. Supply a test password 
 | S04 | Send create, mount and unmount actions to the installed helper through JSON on stdin. Repeat the mount and close. | Decode each `OperationResponse`. Require `ok=true` for each valid action. Match the native mount, payload and final inventory. |
 | S05 | Open the installed desktop in a native graphical session as the login user. | Observe a visible window from the expected PID and binary. Verify a readable font and the Slint software renderer. Close the window normally. |
 | S06 | Use a fixed sequence of desktop input events to create, unlock and lock a vault. Reopen it in the desktop. | Verify each control state and the refreshed volume list. Verify mounted bytes before final close. Observe the installed helper and its path. |
-| S07 | Enter unequal password confirmation values in the desktop create form. Then cancel. | The form prevents creation. No target, helper operation or session remains. |
-| S08 | Create a keyfile with `generate-keyfile`. Run `generate-passphrase` through a private capture. | Require a private 32-byte file and a passphrase with the encoded format in the credential generator. A second keyfile create at the same path preserves the original. Discard secret output. |
+| S07 | Enter unequal password confirmation values in the desktop create form. Then cancel. | The form prevents creation. No target, create action or new session appears. |
+| S08 | Create a keyfile with `generate-keyfile`. Run `generate-passphrase` through a private capture. | Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output. |
 
 Use the default privileged LUKS2 route on Linux, Apple image on macOS, GELI on FreeBSD and CGD on NetBSD.
 Use softraid CRYPTO on OpenBSD and LUKS1 on DragonFly BSD.
