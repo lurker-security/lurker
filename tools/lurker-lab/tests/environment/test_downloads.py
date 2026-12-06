@@ -1,0 +1,57 @@
+import hashlib
+import io
+from pathlib import Path
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.downloads import extract_sdk, fetch_pinned, https_bytes
+
+
+class DownloadTests(unittest.TestCase):
+    def test_cache_bytes_are_checked_before_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            digest = hashlib.sha256(b"expected").hexdigest()
+            path = Path(directory) / digest
+            path.write_bytes(b"expected")
+            with patch("urllib.request.build_opener") as network:
+                self.assertEqual(fetch_pinned({"sha256": digest, "url": "https://example.invalid/sdk"}, directory), path)
+                network.assert_not_called()
+            path.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                fetch_pinned({"sha256": digest}, directory)
+
+    def test_cleartext_metadata_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "HTTPS"):
+            https_bytes("http://example.invalid/sdk")
+
+    def test_archive_cannot_escape_or_create_links(self):
+        for name, kind in (("../outside", tarfile.REGTYPE), ("go/link", tarfile.SYMTYPE),
+                           ("/go/outside", tarfile.REGTYPE)):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                archive = Path(directory) / "sdk.tar.gz"
+                with tarfile.open(archive, "w:gz") as output:
+                    member = tarfile.TarInfo(name)
+                    member.type = kind
+                    member.linkname = "/etc/passwd"
+                    output.addfile(member, io.BytesIO())
+                with self.assertRaises(ValueError):
+                    extract_sdk(archive, Path(directory) / "sdk")
+                self.assertFalse((Path(directory) / "sdk").exists())
+
+    def test_regular_executable_is_published_after_extraction(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "sdk.tar.gz"
+            with tarfile.open(archive, "w:gz") as output:
+                member = tarfile.TarInfo("go/bin/go")
+                member.size, member.mode = 3, 0o755
+                output.addfile(member, io.BytesIO(b"sdk"))
+            destination = Path(directory) / "sdk"
+            extract_sdk(archive, destination)
+            self.assertEqual((destination / "bin/go").read_bytes(), b"sdk")
+            self.assertEqual((destination / "bin/go").stat().st_mode & 0o777, 0o755)
+
+
+if __name__ == "__main__":
+    unittest.main()
