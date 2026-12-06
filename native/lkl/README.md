@@ -38,10 +38,7 @@ setup. Core admission remains separate from the external driver implementation.
 
 Run the pure codec check natively on each target:
 
-```
-cc -std=c11 -Wall -Wextra -Werror -O2 native/lkl/tests/guardian-codec-control.c -o /private/owned/path/guardian-codec-control
-/private/owned/path/guardian-codec-control native/lkl/tests/released-clean-v2.hex native/lkl/tests/char-provider-v2.hex
-```
+See the [native guardian controls](../../DIRECTIVES/TEST_SUITES/GUARDIAN.md).
 
 This check exercises byte portability, rejected lengths/reserved values/ranges,
 startup incompleteness and structural error states. It does not test live peer
@@ -137,7 +134,4 @@ outcomes and birth values are explicit control inputs, not real mount proof.
 The test links native system libraries only; it executes no embedded kernel,
 FUSE, filesystem mount or device operation. Run in a new owned 0700 directory:
 
-```
-cc -std=c11 -Wall -Wextra -Werror -O2 native/lkl/tests/guardian-runtime-control.c -o /private/owned/runtime-control
-/private/owned/runtime-control /private/owned/new-runtime-fixtures
-```
+See the [native guardian controls](../../DIRECTIVES/TEST_SUITES/GUARDIAN.md).
