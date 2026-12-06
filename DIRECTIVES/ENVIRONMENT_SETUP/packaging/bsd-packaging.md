@@ -43,7 +43,7 @@ Also check package origins during host maintenance: this project's local
 with that package; a scoped native package lock can protect the intended artifact.
 
 NetBSD CryFS and the CGD NTFS, exFAT and ext4 adapters require the separately
-installed native FUSE permission corrections in `native/netbsd/README.md`.
+installed native FUSE permission corrections in `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md`.
 That guide covers the pinned host-library build, administrator installation,
 backups and native caller-access checks. Lurker requires puffs access ABI 1,
 perfuse access-cache 1 for NTFS, and ReFUSE access policy 2 for CryFS/exFAT/ext4;
