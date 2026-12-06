@@ -71,6 +71,10 @@ def execute(request, job):
         from . import freebsd
         native_changes, settings = freebsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
+    if host.id == "dragonflybsd":
+        from . import dragonfly
+        native_changes, settings = dragonfly.prepare(identity, job, apply=request["action"] == "apply")
+        changes.extend(native_changes)
     checkout = None
     if request["action"] == "apply":
         destination = Path(roots["source_root"]) / "development"
@@ -98,6 +102,9 @@ def execute(request, job):
     if host.id == "macos":
         from . import macos
         capabilities.extend(macos.capabilities(identity))
+    if host.id == "dragonflybsd":
+        capabilities.append(capability("setting.dragonfly.stock-fuse", dragonfly.EXPECTED, settings,
+                                       settings == dragonfly.EXPECTED, "Apply the stock DragonFly FUSE setup setting."))
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
     if request["action"] == "verify":
