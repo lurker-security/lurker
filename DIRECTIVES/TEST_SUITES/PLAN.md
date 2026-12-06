@@ -44,7 +44,7 @@ Publish a scope table for all ten benchmark filesystems on each of the eleven ho
 Mark every cell as writable, reader-only or outside the profile. Show the applicable backend and source details.
 List FAT32 exchange cases separately. Keep planned backends and known feature limits visible in the scope table.
 An absent driver for a selected tuple blocks that case. It cannot change the scope table.
-Use the [published capability scores](../../docs/filesystem-capabilities.md) when reporting capability separately from this round.
+Use the [published capability scores](CAPABILITIES.md) when reporting capability separately from this round.
 
 ## Dependencies and limits
 

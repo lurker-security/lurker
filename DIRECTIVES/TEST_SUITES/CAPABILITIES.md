@@ -1,6 +1,6 @@
 # Native filesystem capability assessments
 
-These scores describe assessed capability. The current qualification cases and observed round verdict have separate meanings. See [filesystem cases](../DIRECTIVES/TEST_SUITES/FILESYSTEMS.md).
+These scores describe assessed capability. The current qualification cases and observed round verdict have separate meanings. See [filesystem cases](FILESYSTEMS.md).
 
 | Hosts | Filesystems | Capability |
 | --- | --- | --- |

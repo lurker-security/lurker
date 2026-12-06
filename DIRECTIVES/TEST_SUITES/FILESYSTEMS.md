@@ -14,4 +14,4 @@ Run the applicable profile independently on each named build host. The platform 
 Apply [storage lifecycle assertions](STORAGE.md) with the [fixed fixtures](FIXTURES.md). Record boot and mount identity, caller access, hashes before and after close, append and reopen, and cleanup. Report disk support by OS, filesystem, backend and source. Record directory-engine restrictions separately. A missing prerequisite blocks only its dependent cases. A reader pass qualifies reading existing media. Grant writable support only for a successful native create, read/write, close and reopen on the installed artifact.
 
 
-Use the [qualification benchmark](SUPPORT.md) for availability labels and published support decisions.
+Use the [qualification benchmark](SUPPORT.md) for availability labels and the [assessed capability table](CAPABILITIES.md) for the fixed scores.
