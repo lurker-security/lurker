@@ -38,3 +38,6 @@ Use `scripts/tests/` for Python unit tests. Use the native adapter tests in the 
 
 A future code change that adds a supported action or fixes a defect needs a corresponding case.
 Add the expectation and regression vector before accepting its qualification round.
+
+
+See the [guardian component checks](GUARDIAN.md) for the portable wire-format and supervised worker tests.
