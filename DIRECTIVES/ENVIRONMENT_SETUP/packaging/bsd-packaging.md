@@ -83,3 +83,8 @@ verify the original database and install paths independently.
 
 
 See the [FreeBSD and OpenBSD VeraCrypt build](bsd-veracrypt.md) for native compiler inputs, patches and private dependencies.
+
+
+## OpenBSD package signing
+
+Use an authorized publisher package key with native `pkg_sign -s signify2`. Distribute its public key through an authenticated channel and enroll it under `/etc/signify/maintainer-pkg.pub` on the installation host. Install signed packages using default `pkg_add` enforcement. See the [release trust cases](../../TEST_SUITES/CAMPAIGNS.md) for acceptance.
