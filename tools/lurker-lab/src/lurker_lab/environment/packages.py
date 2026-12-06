@@ -103,6 +103,20 @@ def package_adapter(manager, sudo):
             [sudo, "-n", rpm_packages.ZYPPER, "--non-interactive", "--no-refresh", "install", "--no-recommends"],
             lambda name, version: name + "=" + version,
         )
+    if manager in ("pkgin", "pkg_add"):
+        from . import bsd_packages
+        if manager == "pkgin":
+            refresh = [sudo, "-n", bsd_packages.PKGIN, "-y", "update"]
+            install = [sudo, "-n", bsd_packages.PKGIN, "-y", "install"]
+        else:
+            refresh = ["/bin/uname", "-r"]
+            install = [sudo, "-n", "/usr/sbin/pkg_add", "-I"]
+        return PackageAdapter(
+            manager, lambda name: bsd_packages.installed(manager, name),
+            lambda name: bsd_packages.candidate(manager, name, sudo),
+            lambda: bsd_packages.repository_state(manager, sudo), refresh, install,
+            lambda name, version: name + "-" + version,
+        )
     raise ValueError(f"native package adapter is unavailable: {manager}")
 
 
