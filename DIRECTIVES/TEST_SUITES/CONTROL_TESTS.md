@@ -24,6 +24,7 @@ Record the exit, ordered event trace, case counts and digest of each output.
 | T16 | Change only the baseline recipe digest for one formerly passing case. Fail that case. | The current case is FAIL. Mark the comparison incomparable. Never label it a new regression from that baseline. |
 | T17 | Make host scratch space smaller than the recipe reserve. Leave adequate space on another host. | Refuse allocation on the first host. Record its measured bytes and required reserve. The other host continues. |
 | T18 | Render an empty presentation scope, then a host with one BLOCKED case and no log. | Show “No cases” for the empty scope. Use no zero-denominator bar. The blocked case has a reason and no broken log link. |
+| T19 | Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint. | All eleven workers finish the passing fixture. Compare the event trace to the fixed command list. Require zero model calls and the same report bytes on replay. |
 
 T06–T07 use a reduced planner fixture with one required case per host.
 T15 uses synthetic repeated cases solely to test counting and presentation.
