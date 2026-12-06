@@ -1,0 +1,15 @@
+# Development and test environment
+
+The workstation edits the repository, dispatches jobs over SSH and collects results. Build and exercise Lurker on the selected native host. Each ordinary qualification round uses six Linux distributions, four BSDs and one arm64 Mac.
+
+1. Prepare the [coordinator and common toolchains](COMMON.md).
+2. Select the [host profile](HOSTS.md) for prerequisites, drivers and customizations.
+3. Configure the [inventory and disposable resources](INVENTORY.md). Keep the populated site file outside Git.
+4. Stage, package and install the exact checkout using the native guide below.
+5. Verify the installed candidate using the [test suite](../TEST_SUITES/README.md).
+
+| Target | Packaging |
+| --- | --- |
+| Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo | [Unix staging, DEB and release signing](packaging/unix-packaging.md) and [distribution packages](packaging/linux-native-packaging.md) |
+| FreeBSD, NetBSD, OpenBSD, DragonFly BSD | [Unix staging](packaging/unix-packaging.md) and [BSD native packages](packaging/bsd-packaging.md) |
+| macOS | [App bundle and DMG](packaging/macos-backends.md) |
