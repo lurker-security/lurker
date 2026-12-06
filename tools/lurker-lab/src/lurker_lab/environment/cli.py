@@ -160,12 +160,14 @@ class UsageParser(argparse.ArgumentParser):
 def main(argv=None):
     parser = UsageParser(prog="lurker-env")
     commands = parser.add_subparsers(dest="action", required=True)
-    for name in ("inspect", "apply", "verify"):
+    for name in ("inspect", "apply", "verify", "recover"):
         command = commands.add_parser(name)
         command.add_argument("--config", type=Path, required=True)
-        command.add_argument("--host")
-        if name != "inspect":
+        command.add_argument("--host", required=name == "recover")
+        if name in ("apply", "verify"):
             command.add_argument("--resume")
+        if name == "recover":
+            command.add_argument("--operation", required=True)
         if name == "apply":
             command.add_argument("--repo", type=Path, required=True)
             command.add_argument("--commit", default="HEAD")
@@ -174,6 +176,17 @@ def main(argv=None):
         site = load_site(args.config)
         selected = site.selected(args.host)
         identities, errors = inspect_hosts(site.selected())
+        if args.action == "recover":
+            if not args.operation or not all(character.isalnum() or character == "-" for character in args.operation):
+                raise ValueError("invalid setup operation ID")
+            host = selected[0]
+            if host.id in errors:
+                print(json.dumps({"status": "blocked", "reason": errors[host.id]}), flush=True)
+                return 2
+            from .recovery import recover
+            record = recover(site, host, identities[host.id], args.operation)
+            print(json.dumps(record, indent=2), flush=True)
+            return 0 if record["status"] == "released" else 2
         if args.action == "inspect":
             return inspect(site, selected, identities, errors)
         return run(args, site, selected, identities, errors)

@@ -26,6 +26,11 @@ class CLITests(unittest.TestCase):
             main(["inspect"])
         self.assertEqual(error.exception.code, 64)
 
+    def test_recovery_requires_an_explicit_host(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            main(["recover", "--config", "/tmp/site.toml", "--operation", "setup-id"])
+        self.assertEqual(error.exception.code, 64)
+
 
 if __name__ == "__main__":
     unittest.main()
