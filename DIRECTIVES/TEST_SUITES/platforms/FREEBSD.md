@@ -1,0 +1,30 @@
+# FreeBSD cases
+
+Use the native amd64 package and the matching kernel modules. Use UFS2 for default backing tests.
+Test installed GELI and PEFS system integrations. Test the private VeraCrypt, gocryptfs, CryFS and Cryptomator engines.
+
+| Case | Backend and source | Filesystems |
+| --- | --- | --- |
+| V01 | GELI and VeraCrypt, each on a file and a guarded GEOM data partition | ext4, btrfs, xfs, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
+| V02 | gocryptfs, vanilla CryFS and Cryptomator on GELI file and partition backings | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs |
+| V02 | PEFS on GELI file and partition backings | ext4, ufs1, ufs2, hammer2, zfs |
+| V03 | Existing VeraCrypt regular file, automatic reader | apfs |
+
+VeraCrypt accepts AES, Serpent and Twofish. GELI and PEFS use fixed native profiles.
+Test each with password and binary keyfile. The other directory engines use passwords only.
+PEFS on HAMMER2 requires a compatible plaintext mountpoint. Exclude ZFS as its plaintext mountpoint.
+Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for their respective cases.
+
+| ID | Procedure | Required result |
+| --- | --- | --- |
+| F01 | Inspect a new GELI provider for each of XFS, Btrfs and UFS2. | Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count. |
+| F02 | Close GELI and VeraCrypt XFS/Btrfs through guardian marker5. Test files before partitions. | The live guardian confirms release before outer detach. Partition identity and geometry match. VeraCrypt uses the device-flush protocol for a partition. |
+| F03 | Check the CryFS package manifest. Initialize and reopen a vault on NTFS and exFAT. | The patch inventory is empty for FreeBSD CryFS. Installed-product payload and normal close succeed on each backing. |
+| F04 | Use PEFS with a private UFS2 backing. Reopen with the original password or keyfile in separate runs. | Preserve `.pefs.db` and `.pefs.conf`. Verify the restored content and the matching kernel module. |
+| F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
+| F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
+
+For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
+On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
+Use `native/freebsd/lkl/README.md`, `scripts/test-freebsd-filesystem-imports.py` and `scripts/test-freebsd-directory-filesystems.py`.
+Do not use earlier patched CryFS receipts for F03. A configured shutdown gives no stock-shutdown result.
