@@ -17,7 +17,7 @@ class DragonFlyTests(unittest.TestCase):
             command.assert_not_called()
 
     def test_verify_does_not_load_a_module(self):
-        original = {"device": False, "at_boot": None}
+        original = {"device": False, "at_boot": None, "mode": None, "rule": None}
         with tempfile.TemporaryDirectory() as directory, \
              patch("lurker_lab.environment.dragonfly.snapshot", return_value=original), \
              patch("lurker_lab.environment.dragonfly.command") as command:
