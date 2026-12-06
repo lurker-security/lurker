@@ -26,9 +26,6 @@ Use `tests/macos_cli.py` for native terminal controls. Use Rust workspace tests 
 Bind each applicable ignored native Rust test to a named recipe, its environment and its privilege.
 Record an excluded test name and scope when the recipe cannot use it.
 Use `scripts/tests/` for Python unit tests. Use the native adapter tests in the selected backend build.
-Historical `scripts/remote-test/`, `scripts/host-finish*/` and dated plan recipes can supply observations and input definitions.
-Replace machine-specific orchestration with the round contract. Keep historical receipts under their original revision.
-
 ## Admission to the new catalog
 
 1. Identify the original test's subject, entry point, artifact and expected result.
