@@ -115,7 +115,7 @@ Lurker-only encrypted attribute format to hide a mismatch.
 4. Add a small representative plaintext metadata sample through gocryptfs.
    Inspect actual backing attributes and sidecars before and after close.
 5. Run the same encrypted vault through the two-OS procedure in
-   [cross-platform qualification](CROSS_PLATFORM_QUALIFICATION.md). Verify both
+   the deferred macOS/Linux interoperability work. Verify both
    original data and required attribute values after each transfer.
 6. Choose a candidate only when its benefit, privacy, metadata boundary and
    normal teardown are demonstrated. A narrow missing-prerequisite diagnostic
