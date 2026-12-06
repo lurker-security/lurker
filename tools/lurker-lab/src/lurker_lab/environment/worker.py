@@ -58,6 +58,11 @@ def execute(request, job):
     environment = tool_environment(host)
     os.environ["PATH"] = environment["PATH"]
     lockfile, changes, missing = prepare_packages(profile, identity.sudo, job, apply=request["action"] == "apply")
+    settings = {}
+    if host.id == "freebsd":
+        from . import freebsd
+        native_changes, settings = freebsd.prepare(identity, job, apply=request["action"] == "apply")
+        changes.extend(native_changes)
     checkout = None
     if request["action"] == "apply":
         destination = Path(roots["source_root"]) / "development"
@@ -69,6 +74,10 @@ def execute(request, job):
                             "observed": checkout, "status": "ready"})
     selected = replace(host, tools=dict(host.tools, python=request["python"], git=request["git"]))
     capabilities = probe_capabilities(selected, identity, profile)
+    if host.id == "freebsd":
+        for name, expected in freebsd.EXPECTED.items():
+            capabilities.append(capability("setting.freebsd." + name, expected, settings[name],
+                                           settings[name] == expected, "Apply the managed FreeBSD setup settings."))
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
     if request["action"] == "verify":
@@ -87,7 +96,8 @@ def execute(request, job):
         "source": request.get("source"), "inventory_sha256": request["inventory_sha256"],
         "profile_sha256": profile["sha256"], "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
         "dependency_lock": lockfile, "checkout": checkout, "changes": request["bootstrap_changes"] + changes,
-        "capacity": capacity, "capabilities": capabilities, "missing_packages": missing if request["action"] != "apply" else [],
+        "capacity": capacity, "settings": settings, "capabilities": capabilities,
+        "missing_packages": missing if request["action"] != "apply" else [],
         "status": "blocked" if blocked or (missing and request["action"] != "apply") else "ready",
     }
     if previous:
