@@ -49,12 +49,6 @@ lurker mount ./vault.img /mnt/vault
 lurker unmount /mnt/vault
 ```
 
-The bounded native filesystem round uses disposable encrypted files and
-PDF/text close-and-reopen checks. Per-OS dependency choices, observed results
-and upstream limitations are recorded in
-`DIRECTIVES/PLAN/FILESYSTEM_ROUND/`. Its results do not establish complete
-filesystem feature parity or power-loss durability.
-
 Build it:
 
 ```bash
@@ -243,27 +237,6 @@ the source-inode guard must open the image before permitting attachment.
 
 This mode is experimental. It supports ordinary file access rather than kernel Btrfs management ioctls such as snapshots or scrub. See `docs/linux-userspace.md` for architecture, supported filesystems, recovery, and tests. macOS keeps its existing native workflows.
 
-## Linux Runtime Requirements
-
-Privileged mode uses these system tools; unprivileged requirements are listed above.
-
-- `cryptsetup`
-- `mkfs.btrfs`
-- `mount`
-- `umount`
-- `lsblk`
-- `pkexec` for preferred desktop privilege escalation
-- `sudo` for desktop fallback when launched from a terminal
-- optional `blkid`
-- the private `lurker-veracrypt-create` component for VeraCrypt creation; a separately installed VeraCrypt application is not used
-
-Complete Linux/BSD distributions are staged with `scripts/stage-unix.py`; see
-`docs/unix-packaging.md` for build inputs, dependency manifests and archive layout.
-A Cargo-only build supplies the Rust products, not the bundled encryption engines.
-Directory data I/O runs as the login user: gocryptfs needs host FUSE support,
-stable CryFS 1.0.3 uses FUSE ABI 2, and Cryptomator carries a private Java runtime.
-OpenBSD CryFS also needs administrator authorization for native FUSE mounting.
-
 ## Directory and native BSD CLI backends
 
 ```bash
@@ -395,15 +368,6 @@ RAID1C uses a password and refuses forced replacement of existing files.
 
 ## macOS Drag-and-Drop Installer
 
-Build a native release DMG on the Mac where you want to install it:
-
-```bash
-# One-time build tooling setup (not needed by people installing the app):
-uv venv build/macos-dmg-tools
-uv pip install --python build/macos-dmg-tools/bin/python -r scripts/requirements-macos-dmg.txt
-build/macos-dmg-tools/bin/python scripts/build-macos-dmg.py
-```
-
 Open `dist/Lurker-0.1.0-macos-arm64.dmg` on Apple Silicon (or the `x86_64` DMG when built on Intel), then drag **Lurker.app** onto **Applications** and eject the image. The app bundles its CLI, helper, selected private backends, fonts, icons and UI resources. No `.pkg`, terminal installation, or separately installed Lurker CLI is needed.
 
 The installer opens an 800-point-wide Finder window with an illustrated Retina background, fixed app/Applications icon positions, and hidden supporting files. Its saved Finder settings are authored directly, so building does not require Finder automation or changing system preferences.
@@ -491,76 +455,9 @@ lurker remove-key ./vault.img --slot 1 --key-file ./second.key
 
 VeraCrypt keyfiles are an alternative to a password, not an independent backup slot: a container created with a keyfile requires that keyfile's contents. Lurker does not combine a password with a VeraCrypt keyfile.
 
-## Verification
-
-Native tests use only disposable file containers. The installed FUSE-T runtime can leave VeraCrypt service processes alive after dismount during repeated runs; native fixtures clean up only services naming their unique test files. Production operations return native runtime errors without killing unrelated processes.
-
-Current verification target:
-
-```bash
-cargo check --workspace --locked
-cargo test --workspace --locked
-# Linux: native keyslot tests on disposable headers, no root needed
-cargo test -p lurker-core --test keyslots_native -- --ignored --test-threads=1
-cargo build -p lurker-cli -p lurker-helper
-python scripts/test-credentials.py target/debug
-# Linux: keyfile create/mount/persistence matrix using disposable loops and files
-./scripts/test-linux-core.sh keyfile_round_trips
-# Linux: run as your normal user after building the userspace helpers
-./scripts/test-linux-userspace.sh
-# macOS: native create/mount/remount/error tests using disposable files
-cargo test -p lurker-core --test macos_native -- --ignored --test-threads=1
-cargo test -p lurker-helper --test macos_native -- --include-ignored --test-threads=1
-cargo build -p lurker-cli
-python3 tests/macos_cli.py
-```
-
-Real Linux tests create fresh `/tmp` images and dedicated loop devices. They never target an existing vault. See `docs/linux-validation.md` for the full matrix and commands.
-
 ## License
 
 This project is licensed under the GNU General Public License v3.0 only. See [LICENSE](../LICENSE).
-
-### Cross-platform backend development
-
-The approved backend matrix and implementation plan are in
-`DIRECTIVES/LLM/ENCRYPTION.md` and `DIRECTIVES/PLAN/CROSS_PLATFORMS.md`.
-Native qualification and remaining limits are recorded in
-`DIRECTIVES/PLAN/CROSS_PLATFORMS_STATUS.md`. CLI directory creation uses
-`create --type gocryptfs|cryfs|cryptomator|pefs <directory>` without a size or
-cipher option. These backends retain their native fixed encryption profiles.
-Explicit Linux `--type luks1` uses XTS/PBKDF2-SHA-512; the `luks` default remains
-LUKS2/Argon2id. Backend/OS combinations outside the approved matrix are rejected.
-BSD native containers use GELI/UFS (FreeBSD), CGD/FFSv2 (NetBSD),
-softraid CRYPTO/FFS (OpenBSD), and LUKS1/UFS (DragonFly). Run native container
-operations through the OS administrator authorization tool. NetBSD images must
-be kept together with their `.cgdparams` recovery sidecars. NetBSD writable
-mounts require FFS journaling (WAPBL). The first writable mount of an older
-image may allocate a journal and requires free space inside the image.
-
-If an interrupted GELI, CGD, softraid CRYPTO, BSD VeraCrypt, or
-DragonFly LUKS1 create leaves a native session open while the requested
-file is still absent, run `lurker unmount --type auto <requested-path>`
-with administrator authority. Lurker verifies and closes the recorded
-session and reports where the unpublished image remains for inspection.
-For CGD, keep any staged `.cgdparams` file with that image.
-
-OpenBSD mounts writable FFS synchronously for softraid CRYPTO, RAID1C and
-VeraCrypt. OpenBSD read-only crypto attachment is unsupported. During
-ordinary shutdown the bundled VeraCrypt engine closes its FFS mount
-before detaching the backing device. A busy vault can prevent a clean
-close. Stop consumers first and use `unmount` or `session-close` before
-requesting shutdown if you need to confirm the close succeeded. An unclean
-FFS can require a manual filesystem check before a writable mount. Keep
-an untouched copy before performing any repair.
-Native packages carry private third-party engines; host kernel tools and FUSE
-remain prerequisites, with macOS FUSE installed separately. A Cargo-only build
-does not include every private native engine.
-
-Desktop administrator elevation requires an administrator-owned installed helper
-and backend, including their parent directories. A user-writable Cargo build is
-suitable for login-user workflows; it is not automatically elevated through
-pkexec/sudo. Install the verified package for privileged desktop operations.
 
 ### Native APFS vaults on macOS
 

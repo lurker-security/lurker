@@ -41,6 +41,7 @@ Only a verified passing round qualifies the candidate within its recorded scope.
 
 | Specification | Cases |
 | --- | --- |
+| [Targeted workspace checks](WORKSPACE.md) | Run native developer checks for the affected component. |
 | [Build and installation](BUILD.md) | B01–B06. Compile, test, package, install and reinstall. |
 | [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
 | [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
