@@ -30,3 +30,10 @@ For the Mac DMG, select `--folder-backends gocryptfs cryfs cryptomator`.
 For Linux, run the two private VeraCrypt transport components against the separate host filesystem driver.
 For DragonFly and OpenBSD, use the supported system Rust toolchain. Honor site tool paths on every target.
 Test each optional tool's actual operation. A matching executable name or version string alone is insufficient.
+
+## macOS filesystem prerequisites
+
+- [ext4 macFUSE backing driver](native/macos/fuse-ext2-macfuse.md)
+- [exFAT macFUSE backing driver](native/macos/exfat-macfuse.md)
+- [UFS2 formatter and driver](native/macos/fuse-ufs.md)
+- [Native guardian and XFS/Btrfs tools](native/macos/lkl-macfuse.md)
