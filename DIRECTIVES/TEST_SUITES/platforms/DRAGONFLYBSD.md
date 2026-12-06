@@ -31,6 +31,5 @@ Use the active files in `native/folder/gocryptfs/dragonfly/`, including `adapter
 Use the nine named pure tests in `adapter_test.go`. Keep broad upstream mount tests outside the ABI check.
 Check the active CryFS fixes with `scripts/test-dragonfly-cryfs-retained-fixes.py`.
 Verify the private Java runtime and stock libfuse2 route for Cryptomator.
-Exclude archived invention samples, full-storage workloads and kernel-panic reproduction.
+Exclude full-storage workloads and kernel-panic reproduction.
 If ordinary I/O stalls, retain the fixture and report the interrupted phase.
-Prior CLI/helper coverage gives no credit for a desktop action in this round.
