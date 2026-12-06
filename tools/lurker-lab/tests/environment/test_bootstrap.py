@@ -1,4 +1,5 @@
 from pathlib import Path
+from dataclasses import replace
 import subprocess
 import unittest
 
@@ -7,6 +8,20 @@ from lurker_lab.environment.bootstrap import bootstrap, resolve
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_absent_configured_tools_can_reach_the_bootstrap_step(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+        host = replace(host, tools={"python": "/missing/native/python", "git": "/missing/native/git",
+                                    "uv": "/missing/native/uv"})
+
+        class ShellTransport:
+            def __init__(self):
+                self.host = host
+
+            def shell(self, script, args):
+                return subprocess.run(["/bin/sh", "-c", script, "bootstrap-test", *args], capture_output=True, check=True)
+
+        self.assertEqual(resolve(ShellTransport()), {"python": "", "git": ""})
+
     def test_existing_tools_require_no_installation(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
 

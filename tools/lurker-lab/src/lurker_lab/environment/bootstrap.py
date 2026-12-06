@@ -13,21 +13,20 @@ configured_python=$1
 configured_uv=$2
 configured_git=$3
 if [ -n "$configured_git" ]; then
-    test -x "$configured_git"
-    git=$configured_git
+    git=
+    if [ -x "$configured_git" ]; then git=$configured_git; fi
 else
     git=$(command -v git || true)
 fi
 python=
 if [ -n "$configured_python" ]; then
-    test -x "$configured_python"
-    "$configured_python" -c 'import sys; assert sys.version_info >= (3,11)'
-    python=$configured_python
+    if [ -x "$configured_python" ] && "$configured_python" -c 'import sys; assert sys.version_info >= (3,11)' 2>/dev/null; then
+        python=$configured_python
+    fi
 else
     uv=$configured_uv
     if [ -z "$uv" ]; then uv=$(command -v uv || true); fi
-    if [ -n "$uv" ]; then
-        test -x "$uv"
+    if [ -n "$uv" ] && [ -x "$uv" ]; then
         python=$("$uv" python find --offline --managed-python --no-python-downloads --no-project --no-config 3 2>/dev/null || true)
     fi
     if [ -z "$python" ]; then
