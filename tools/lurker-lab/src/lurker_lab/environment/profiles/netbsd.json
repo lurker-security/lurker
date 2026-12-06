@@ -10,7 +10,7 @@
   "tool_search": ["/usr/X11R7/bin"],
   "tools": {"make": "/usr/pkg/bin/gmake", "openssl": "/usr/pkg/bin/openssl"},
   "packages": [
-    "direnv",
+    "direnv", "bash",
     "git-base", "python314", "gmake", "pkgconf", "cmake", "ninja-build", "boost-headers",
     "boost-libs", "fmtlib", "spdlog", "range-v3", "libxkbcommon", "libuuid", "e2fsprogs",
     "fuse", "fuse-ext2", "fuse-ntfs-3g", "fuse-exfat", "ntfsprogs", "gnupg2", "openssl",
