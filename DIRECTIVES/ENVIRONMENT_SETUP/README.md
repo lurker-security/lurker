@@ -13,3 +13,6 @@ The workstation edits the repository, dispatches jobs over SSH and collects resu
 | Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo | [Unix staging, DEB and release signing](packaging/unix-packaging.md) and [distribution packages](packaging/linux-native-packaging.md) |
 | FreeBSD, NetBSD, OpenBSD, DragonFly BSD | [Unix staging](packaging/unix-packaging.md) and [BSD native packages](packaging/bsd-packaging.md) |
 | macOS | [App bundle and DMG](packaging/macos-backends.md) |
+
+
+For Cryptomator builds see [private runtime packaging](packaging/cryptomator.md).
