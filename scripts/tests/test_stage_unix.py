@@ -28,7 +28,7 @@ class PackagingPolicy(unittest.TestCase):
     def test_freebsd_shutdown_materials_are_pinned_public_and_dormant(self):
         prefix = self.root / "prefix"
         source = mock.Mock()
-        expected = {"native/freebsd/README.md": b"Explicit administrator setup.\n",
+        expected = {"DIRECTIVES/ENVIRONMENT_SETUP/native/freebsd/README.md": b"Explicit administrator setup.\n",
                     "native/freebsd/lurker_shutdown": b"#!/bin/sh\n# Disabled by default.\n"}
         source.read.side_effect = expected.__getitem__
         previous = os.umask(0o077)

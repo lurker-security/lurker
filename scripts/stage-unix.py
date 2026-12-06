@@ -1313,8 +1313,8 @@ def stage_freebsd_host_setup(prefix, source):
     # enable host policy as a packaging side effect.
     destination = prefix / "share/lurker/host-setup/freebsd"
     destination.mkdir(parents=True)
-    for name in ("README.md", "lurker_shutdown"):
-        (destination / name).write_bytes(source.read("native/freebsd/" + name))
+    (destination / "README.md").write_bytes(source.read("DIRECTIVES/ENVIRONMENT_SETUP/native/freebsd/README.md"))
+    (destination / "lurker_shutdown").write_bytes(source.read("native/freebsd/lurker_shutdown"))
 
 
 def stage(args):

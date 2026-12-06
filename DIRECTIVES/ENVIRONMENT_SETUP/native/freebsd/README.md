@@ -43,12 +43,7 @@ Measure the complete `onestop` duration before enabling a large list. FreeBSD's
 `rcshutdown_timeout` limits the entire rc.shutdown sequence; allow time for this
 list and the other system services. Set it explicitly with, for example,
 `sudo sysrc rcshutdown_timeout=251` only when that value fits the measured host
-cohort. The qualified 43-mount cohort took 111 seconds to close explicitly and used
-251 seconds for its successful ordinary reboot. The stock 90 seconds would not
-cover that measured list. A smaller list needs its own measurement. This setting
-does not make a busy/refused close safe; close busy mounts normally first.
-See `DIRECTIVES/PLAN/HOST_FINISH_20261128/results/freebsd.md` for exact identities,
-configuration restoration and the separately preserved stock-shutdown failure.
+cohort. Close busy mounts normally before requesting shutdown.
 
 User FUSE also needs the ordinary host prerequisites. To persist the installed
 native module and user-mount authorization, an administrator can add fusefs to
@@ -61,8 +56,7 @@ system shutdown mechanism can still continue terminating processes; this service
 does not veto shutdown. Already-closed or unowned targets also produce refusal.
 Keep the list limited to mounts left open for this shutdown; close busy mounts
 normally and remove their entries before requesting shutdown.
-The failed stock shutdown and any later explicitly enabled service qualification
-must remain separate results in `DIRECTIVES/PLAN/NATIVE_FRESH_20261127/FREEBSD_RESULTS.md`.
+
 
 Native service references:
 
