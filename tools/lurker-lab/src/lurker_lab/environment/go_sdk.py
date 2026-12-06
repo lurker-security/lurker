@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 
-from lurker_lab.common.downloads import extract_sdk, fetch_pinned
+from lurker_lab.common.downloads import extract_sdk, fetch_pinned, verify_sdk
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .probes import capability, resolve_tool, tool_environment
@@ -40,7 +40,9 @@ def prepare(host, identity, profile, cache, journal, *, apply):
         archive = fetch_pinned(source, Path(cache) / "downloads")
         parent = private_directory(Path(cache) / "sdks/go")
         destination = parent / source["version"]
-        extract_sdk(archive, destination)
+        if not destination.exists():
+            extract_sdk(archive, destination)
+        verify_sdk(archive, destination)
         path = str(destination / "bin/go")
         after = observe(path, ["version"], environment)
         if not suitable(after):
