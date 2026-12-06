@@ -1,2 +1,5 @@
 # macOS guardian and native filesystem tools
 Build the external arm64 macFUSE driver with `scripts/build-macos-lkl-filesystem-driver.py`. Supply the pinned LKL source, matching archive, verified SHA-256 and matching include directory. Keep the native filesystem driver outside the application bundle. Use `scripts/build-macos-ntfs2btrfs.py` and `scripts/build-macos-xfsprogs.py` for native formatter dependencies. Use the builder's pinned inputs, host FLUSH and symbol checks. Install the reviewed binaries in administrator-controlled locations and configure the native guardian. The supported Btrfs and XFS routes use regular VeraCrypt files.
+
+
+Install the guardian components in the fixed protected prefix `/usr/local/libexec/lurker-filesystems/native-guardian-v2`. The executable names and peer checks are defined in `crates/lurker-core/src/macos/filesystems/guardian.rs`.
