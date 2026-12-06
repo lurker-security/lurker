@@ -1,0 +1,14 @@
+# Linux development hosts
+
+Install the [common build tools](COMMON.md) on each x86_64 host. Prepare both a login-user FUSE session and scoped administrator access for disk operations. Install X11/Wayland, xkbcommon, Fontconfig and a font for the desktop. Use the native distribution package for the installed-product qualification.
+
+| Host | Install and configure | Ready when |
+| --- | --- | --- |
+| Arch Linux | Install base-devel including makepkg, cryptsetup, btrfs-progs, fuse2/fuse3, util-linux and fonts. Select headers matching the booted kernel. | The login user can run makepkg and access FUSE. The loaded UFS module supports writes. |
+| Debian | Install the native compiler toolchain, dpkg-deb, cryptsetup-bin, btrfs-progs, util-linux, mount and the FUSE 2/3 development libraries. Build/install the corrected UFS2 driver and select a matching HAMMER2 kernel/module for that case. | dpkg-deb is available and the installed helper resolves the corrected host driver. |
+| Ubuntu | Install the DEB tools and dependencies as for Debian. Configure UFS write support for the booted kernel. Use a normal login session with a FUSE mountpoint permitted by the host's policy. | The UFS write module and the external UFS2 driver are usable under their intended identities. |
+| Fedora | Install rpm-build, matching kernel-devel, cryptsetup, btrfs-progs, fuse/fuse3 and their development headers. Configure writable UFS and install the corrected UFS2 driver. | rpmbuild works as the login user and the module vermagic matches the running kernel. |
+| openSUSE Leap | Install rpm-build, cryptsetup, btrfsprogs, libfuse2 and FUSE3 development tools. Select the writable UFS module for the running kernel and install the corrected UFS2 driver. | Zypper identifies the correct Leap package set and both filesystem drivers are available. |
+| Gentoo | Provide Portage, the native toolchain and kernel sources/config. Enable X and Wayland for libxkbcommon. Register the local package repository and verified distfile as described in [Portage packaging](packaging/linux-native-packaging.md#gentoo-portage). | Portage accepts the package's architecture keyword and USE dependencies. The booted kernel exposes the selected UFS/device route. |
+
+Use `uname -r` and the module's vermagic to match each kernel cohort. Check FUSE device access as the login user. Install [the external userspace filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) and [the UFS2 driver](native/linux-ufs2/README.md) when their cases are selected. Stage encryption engines privately. Supply filesystem formatters/drivers on the host, including compatible HAMMER2 and OpenZFS modules where required. The native package builder defines the target's complete runtime dependency list in `scripts/build-linux-package.py`.

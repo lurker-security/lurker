@@ -17,7 +17,7 @@
 
 ## Host customizations
 
-On the six Linux distributions install cryptsetup, util-linux, FUSE 2 and 3 with development headers, X11/Wayland libraries and fonts. Provide flex, bison, bc and Perl for the host driver build. Provide formatters for selected filesystems, the private userspace VeraCrypt transport and its separately installed [host filesystem driver](native/linux-userspace/HOST_FILESYSTEM.md). Match kernel headers and modules to the running kernel. UFS1 writes require CONFIG_UFS_FS_WRITE and 512-byte geometry. Build the [corrected UFS2 user driver](native/linux-ufs2/README.md). Check HAMMER2 and OpenZFS against each booted kernel. Use makepkg on Arch, dpkg-deb on Debian/Ubuntu, rpm-build on Fedora/Leap and Portage on Gentoo.
+Use the [six Linux distribution setup profiles](LINUX.md) for package names, kernel/module configuration and host driver installation.
 
 - **FreeBSD.** Install X11, sudo, FUSE, PEFS matching the running kernel and the [external guardian](native/freebsd/lkl/README.md) for XFS/Btrfs. Enable the user mount sysctl and device permissions. Configure the [optional shutdown service](native/freebsd/README.md) only for its assigned cohort.
 - **NetBSD.** Install the X11 sets and pkgsrc tools. Use the [pinned puffs, perfuse and ReFUSE libraries](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. For the assigned N06 guest configure a root-owned shutdown hook to export the identified single-device pool normally before CGD teardown. Verify the pool GUID, all children exited and clean export before shutdown completes. Preserve existing shutdown hooks.
