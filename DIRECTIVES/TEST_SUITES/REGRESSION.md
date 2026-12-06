@@ -1,0 +1,35 @@
+# Application and recovery regressions
+
+Use a fresh owned fixture for each case. Apply the fixed selection below, even when the changed file belongs to another component.
+Use the installed product unless the row specifies a component control.
+
+| ID | Selection and action | Pass condition |
+| --- | --- | --- |
+| R01 | On each host, use the default native file vault as a profile directory. Create a SQLite WAL database. Commit a fixed row. Close the application before locking the vault. | Reopen normally. Require the original row and a successful integrity check. Insert another row, close, reopen and verify both rows in order. |
+| R02 | On each default directory vault, replace a small preferences file through write, fsync, rename and parent sync. Repeat after reopen. | Read exactly the last committed bytes. Verify an unrelated file and the file count. No temporary plaintext remains. |
+| R03 | On each supervised directory engine, stop only the identified test worker after a committed write. Request an ordinary close. | Report the abnormal exit or missing terminal result. Preserve the failed session evidence. After documented recovery, verify the committed bytes. |
+| R04 | On each Linux distribution and BSD, invoke `session-close` on the default native file backend. Supply its explicit type and absolute source. | With consumers stopped, the authorized hook exits zero without a prompt. A busy attempt gives an error and preserves the mount. |
+| R05 | Run the bounded-close control from `crates/lurker-cli/src/session_close.rs` on the R04 hosts. | A deadline expires with the worker still alive. The CLI contract reserves 124 for an unfinished close. Record the worker observation. |
+| R06 | On each host, use the desktop to reopen a default file vault made by the CLI. Append through the mounted filesystem. Close in the desktop. | The CLI reopens the same bytes. Verify actual helper identity and normal close at both boundaries. |
+| R07 | On each host, supply a password with leading/trailing spaces and Unicode. Test empty input and cancellation in the applicable prompt. | The exact valid password unlocks the vault. Invalid or cancelled input leaves no new published target. Logs contain no secret. |
+| R08 | On each keyfile-capable disk backend, create with a binary keyfile. Use a clone of the keyfile, then a changed keyfile. | Identical bytes unlock. Changed bytes within the consumed range fail. Verify payload and final inventory. |
+
+For R03, use gocryptfs, CryFS and Cryptomator only on OS profiles that admit them.
+Record the PID, birth identity, expected exit, actual exit and archived result.
+Do not treat a missing mount row as proof of a successful backend exit.
+For R07, cancel during a fresh create prompt. Test invalid unlock against an existing closed fixture.
+For R08, include zero and newline bytes in the keyfile. Use a private file with restrictive permissions.
+
+Use `scripts/test-backends.py` for the application and terminal workloads.
+Use `scripts/test-folder-crash.py` and `docs/folder-supervision.md` for process-loss expectations.
+Run real mount and process controls in the assigned host environment.
+Keep native, staged, installed, helper/callback and interactive results in their actual evidence classes.
+Use only generated profiles and credentials. Never open the operator's browser profile, keyring or application database.
+
+## Separate campaigns
+
+The ordinary round uses orderly shutdown on assigned guests.
+Keep abrupt power loss on disposable guest copies in the separate `scripts/test-vm-powerloss.py` campaign.
+Keep full storage and injected I/O errors in the bounded campaigns described in `docs/folder-supervision.md`.
+Do not schedule those campaigns from the eleven-host entry point.
+Show these scope limits in the report. A passing ordinary round has no crash-durability claim.
