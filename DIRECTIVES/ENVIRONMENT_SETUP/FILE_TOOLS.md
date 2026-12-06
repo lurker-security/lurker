@@ -1,0 +1,18 @@
+# Single-file encryption toolchains
+
+The CLI embeds age. Install GnuPG and a compatible OpenSSL executable and libcrypto for the GnuPG and CMS cases. Select the tools under the same login environment as the installed CLI. Keep the user's own keys outside test fixtures.
+
+| Host | GnuPG and OpenSSL selection |
+| --- | --- |
+| Arch Linux | Install `gnupg` and `openssl` with pacman. |
+| Debian, Ubuntu | Install `gnupg` and `openssl` with APT. Provide gpg-agent and a terminal pinentry for interactive tests. |
+| Fedora | Install `gnupg2` and `openssl` with DNF. |
+| openSUSE Leap | Use the distribution GnuPG and OpenSSL packages through Zypper. Check the selected build's PQ capabilities. |
+| Gentoo | Use Portage `app-crypt/gnupg` and `dev-libs/openssl`. |
+| FreeBSD | Install `gnupg` with pkg. Use a compatible native OpenSSL and matching library. |
+| NetBSD | Install pkgsrc `gnupg2`. Check `/usr/pkg/bin` and the native OpenSSL and library selection. |
+| OpenBSD | Install `gnupg` and packaged OpenSSL. Select `/usr/local/bin/eopenssl` and its matching libcrypto. |
+| DragonFly BSD | Select packaged GnuPG and OpenSSL under `/usr/local`. Verify the selected cryptographic features. |
+| macOS | Use Homebrew GnuPG and OpenSSL. Select the executable in the installed openssl@3 or openssl@4 prefix and matching libcrypto. |
+
+Verify the actual GnuPG recipient and passphrase modes and CMS provider operations with an isolated keyring and generated credentials. The [file cases](../TEST_SUITES/FILE_CRYPTO.md) define the expected results and per-backend prerequisite handling.

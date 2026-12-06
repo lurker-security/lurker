@@ -16,3 +16,6 @@ The workstation edits the repository, dispatches jobs over SSH and collects resu
 
 
 For Cryptomator builds see [private runtime packaging](packaging/cryptomator.md).
+
+
+Install the [single-file encryption tools](FILE_TOOLS.md) on each target.
