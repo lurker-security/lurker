@@ -1,8 +1,7 @@
 # Optional FreeBSD shutdown setup
 
 `lurker_shutdown` is an opt-in native rc.d service for an administrator-selected
-list of active Lurker mountpoints. It closes them in the exact order supplied; inner
-user directory mounts must precede their outer native volumes. Each operation uses Lurker's
+list of active Lurker mountpoints. It closes them in the supplied order. Each operation uses Lurker's
 normal identity-checked close. It never force-unmounts, repairs filesystems,
 imports pools or obtains credentials.
 
@@ -21,13 +20,12 @@ sudo sysrc lurker_shutdown_enable=YES
 Prepare `shutdown-targets` before those commands. Each non-comment line contains
 an existing account name, one literal tab, and an absolute mountpoint. Spaces and
 Unicode in mountpoints are preserved; tabs and newlines cannot occur in a path.
-Duplicate mountpoints and extra or trailing tab separators are rejected. List
-user directory mounts before their outer mounts.
+Duplicate mountpoints and extra or trailing tab separators are rejected.
 For example, replace these paths with the actual managed mounts:
 
 ```text
-adjutant	/data/plain folder
-root	/data/outer volume
+adjutant	/data/documents
+root	/data/photos
 ```
 
 The list, installed CLI, any required sudo executable, and their ancestors must
