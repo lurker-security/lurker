@@ -1,0 +1,90 @@
+"""Collect explicit tool and native access observations for setup receipts."""
+
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+
+def tool_environment(host):
+    home = Path.home()
+    directories = [str(Path(path).parent) for path in host.tools.values()]
+    directories += [str(home / ".local/bin"), str(home / ".cargo/bin"), "/opt/homebrew/bin",
+                    "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin", "/usr/pkg/bin",
+                    "/usr/pkg/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    return dict(os.environ, PATH=os.pathsep.join(dict.fromkeys(directories)), LC_ALL="C")
+
+
+def resolve_tool(name, host, environment):
+    configured = host.tools.get(name)
+    if configured:
+        return configured if Path(configured).is_file() and os.access(configured, os.X_OK) else None
+    return shutil.which({"maven": "mvn", "python": "python3"}.get(name, name), path=environment["PATH"])
+
+
+def capability(name, expected, observed, ready, action=""):
+    return {"id": name, "probe": name + "/1", "expected": expected, "observed": observed,
+            "status": "ready" if ready else "blocked", "action": "" if ready else action}
+
+
+def tool_probe(name, host, environment, args, *, minimum=None):
+    path = resolve_tool(name, host, environment)
+    observed = {"path": path}
+    ready = False
+    if path:
+        try:
+            result = subprocess.run([path, *args], capture_output=True, text=True, env=environment, timeout=30)
+            observed.update(exit=result.returncode, version=(result.stdout + result.stderr).strip()[:4000])
+            ready = result.returncode == 0
+            if minimum is not None:
+                match = re.search(r"(?:version\s+)?[\"']?(\d+)(?:[.](\d+))?", observed["version"])
+                ready = ready and bool(match) and int(match[1]) >= minimum
+        except (OSError, subprocess.TimeoutExpired) as error:
+            observed["error"] = str(error)
+    expected = {"exit": 0}
+    if minimum is not None:
+        expected["minimum_major"] = minimum
+    return capability("tool." + name, expected, observed, ready, f"Install or configure the native {name} tool.")
+
+
+def probe_capabilities(host, identity, profile):
+    environment = tool_environment(host)
+    definitions = {
+        "git": ["--version"], "python": ["--version"], "cc": ["--version"], "c++": ["--version"],
+        "cargo": ["--version"], "rustc": ["--version"], "go": ["version"], "cmake": ["--version"],
+        "maven": ["--version"], "make": ["--version"], "patch": ["--version"],
+        "pkg-config": ["--version"], "gpg": ["--version"], "openssl": ["version"], "readelf": ["--version"],
+    }
+    if profile["rust"] == "rustup":
+        definitions["rustup"] = ["--version"]
+    probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
+    probes.append(tool_probe("java", host, environment, ["-version"], minimum=25))
+    for tool in ("javac", "jlink"):
+        configured_java = host.tools.get("java")
+        path = str(Path(configured_java).parent / tool) if configured_java else shutil.which(tool, path=environment["PATH"])
+        args = ["-version"] if tool == "javac" else ["--version"]
+        if path:
+            from dataclasses import replace
+            selected = replace(host, tools=dict(host.tools, **{tool: path}))
+            probes.append(tool_probe(tool, selected, environment, args, minimum=25))
+        else:
+            probes.append(capability("tool." + tool, {"minimum_major": 25}, {"path": None}, False,
+                                     "Select a complete JDK 25 or later."))
+    native_package = {"apt": "dpkg-deb", "pacman": "makepkg", "dnf": "rpmbuild", "zypper": "rpmbuild",
+                      "emerge": "emerge", "pkg": "pkg", "pkgin": "pkg_create", "pkg_add": "pkg_create",
+                      "brew": "hdiutil"}[profile["manager"]]
+    probes.append(tool_probe(native_package, host, environment, ["--version"]))
+    if identity.system in ("Linux", "FreeBSD", "DragonFly"):
+        ready = os.access("/dev/fuse", os.R_OK | os.W_OK)
+        probes.append(capability("fuse.device-access", {"read": True, "write": True}, {"accessible": ready}, ready,
+                                 "Enable the native FUSE device for the login account."))
+    if identity.system == "Linux":
+        for library in ("fuse", "fuse3", "xkbcommon", "fontconfig"):
+            path = resolve_tool("pkg-config", host, environment)
+            result = subprocess.run([path, "--modversion", library], env=environment, capture_output=True, text=True) if path else None
+            ready = result is not None and result.returncode == 0
+            probes.append(capability("headers." + library, {"exit": 0},
+                                     {"exit": result.returncode, "version": result.stdout.strip()} if result else {}, ready,
+                                     f"Install the native development package for {library}."))
+    return probes
