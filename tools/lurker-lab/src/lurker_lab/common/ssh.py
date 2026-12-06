@@ -1,0 +1,158 @@
+"""Use verified OpenSSH connections and a base-system identity probe."""
+
+from dataclasses import asdict, dataclass
+import hashlib
+import shlex
+import subprocess
+
+from .inventory import Host
+
+
+class RemoteError(RuntimeError):
+    """The host could not complete a transport operation."""
+
+
+class SSH:
+    def __init__(self, host: Host):
+        self.host = host
+
+    def run(self, argv, *, data=None, timeout=60, check=True):
+        command = [
+            "ssh", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
+            "-oConnectTimeout=10", "-oServerAliveInterval=15", "-oServerAliveCountMax=3",
+            self.host.ssh, shlex.join(list(map(str, argv))),
+        ]
+        try:
+            result = subprocess.run(command, input=data, capture_output=True, timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise RemoteError(f"{self.host.id}: SSH observation failed: {error}") from error
+        if check and result.returncode:
+            diagnostic = result.stderr.decode("utf-8", errors="replace")[-4000:]
+            raise RemoteError(f"{self.host.id}: remote exit {result.returncode}: {diagnostic}")
+        return result
+
+    def shell(self, script, args=(), **kwargs):
+        return self.run(["/bin/sh", "-c", script, "lurker-lab", *args], **kwargs)
+
+    def python(self, interpreter, code, args=(), **kwargs):
+        return self.run([interpreter, "-c", code, *args], **kwargs)
+
+
+IDENTITY_PROBE = r'''
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin:/usr/pkg/bin:/usr/pkg/sbin:/opt/homebrew/bin
+export PATH LC_ALL=C
+printf 'system\t%s\n' "$(uname -s)"
+printf 'arch\t%s\n' "$(uname -m)"
+printf 'release\t%s\n' "$(uname -r)"
+printf 'uid\t%s\n' "$(id -u)"
+printf 'home\t%s\n' "$HOME"
+if [ -r /etc/os-release ]; then
+    awk -F= '$1 == "ID" || $1 == "VERSION_ID" {
+        key=$1; value=substr($0,index($0,"=")+1); gsub(/[\047\042]/,"",value);
+        printf "%s\t%s\n",key,value
+    }' /etc/os-release
+fi
+if [ -r /etc/machine-id ]; then
+    printf 'machine\tmachine-id:%s\n' "$(cat /etc/machine-id)"
+elif [ -r /etc/ssh/ssh_host_ed25519_key.pub ]; then
+    printf 'machine\tssh-key:%s\n' "$(awk '{ print $1 " " $2 }' /etc/ssh/ssh_host_ed25519_key.pub)"
+else
+    printf 'machine\tnative:%s\n' "$(sysctl -n kern.hostuuid 2>/dev/null || true)"
+fi
+if [ -r /proc/sys/kernel/random/boot_id ]; then
+    printf 'boot\t%s\n' "$(cat /proc/sys/kernel/random/boot_id)"
+else
+    printf 'boot\t%s\n' "$(sysctl -n kern.boottime)"
+fi
+for sudo_path in /usr/bin/sudo /usr/local/bin/sudo /usr/pkg/bin/sudo; do
+    if [ -x "$sudo_path" ]; then
+        printf 'sudo\t%s\n' "$sudo_path"
+        printf 'sudo_uid\t%s\n' "$("$sudo_path" -n /usr/bin/id -u)"
+        exit 0
+    fi
+done
+exit 1
+'''
+
+
+NATIVE_IDENTITIES = {
+    "archlinux": ("Linux", "x86_64", "arch"),
+    "debian": ("Linux", "x86_64", "debian"),
+    "ubuntu": ("Linux", "x86_64", "ubuntu"),
+    "fedora": ("Linux", "x86_64", "fedora"),
+    "opensuse": ("Linux", "x86_64", "opensuse-leap"),
+    "gentoo": ("Linux", "x86_64", "gentoo"),
+    "freebsd": ("FreeBSD", "amd64", None),
+    "netbsd": ("NetBSD", "amd64", None),
+    "openbsd": ("OpenBSD", "amd64", None),
+    "dragonflybsd": ("DragonFly", "x86_64", None),
+    "macos": ("Darwin", "arm64", None),
+}
+
+
+@dataclass(frozen=True)
+class Identity:
+    host_id: str
+    system: str
+    arch: str
+    release: str
+    distribution: str
+    distribution_release: str
+    uid: int
+    home: str
+    machine: str
+    boot: str
+    sudo: str
+
+    def record(self):
+        return asdict(self)
+
+
+def parse_identity(host: Host, output: bytes) -> Identity:
+    values = {}
+    for line in output.decode("utf-8").splitlines():
+        key, separator, value = line.partition("\t")
+        if not separator or key in values:
+            raise ValueError(f"{host.id}: malformed native identity")
+        values[key] = value
+    required = {"system", "arch", "release", "uid", "home", "machine", "boot", "sudo", "sudo_uid"}
+    if not required <= values.keys() or any(not values[key] for key in required):
+        raise ValueError(f"{host.id}: incomplete native identity")
+    system, arch, distribution = NATIVE_IDENTITIES[host.id]
+    if values["system"] != system or values["arch"] != arch or (distribution and values.get("ID") != distribution):
+        raise ValueError(f"{host.id}: unexpected native OS, distribution, or architecture")
+    uid = int(values["uid"])
+    if uid <= 0 or values["sudo_uid"] != "0":
+        raise ValueError(f"{host.id}: require a non-root login with noninteractive sudo")
+    if values["machine"] in ("native:", "machine-id:", "ssh-key:"):
+        raise ValueError(f"{host.id}: stable native machine identity unavailable")
+    host.resolved_roots(values["home"])
+    return Identity(
+        host.id, system, arch, values["release"], values.get("ID", ""), values.get("VERSION_ID", ""),
+        uid, values["home"], hashlib.sha256(values["machine"].encode()).hexdigest(),
+        values["boot"], values["sudo"],
+    )
+
+
+def identify(transport: SSH) -> Identity:
+    return parse_identity(transport.host, transport.shell(IDENTITY_PROBE).stdout)
+
+
+def inspect_hosts(hosts, transport_factory=SSH):
+    """Probe the complete selection before returning any host eligible for changes."""
+    identities = {}
+    errors = {}
+    for host in hosts:
+        try:
+            identities[host.id] = identify(transport_factory(host))
+        except (RemoteError, ValueError) as error:
+            errors[host.id] = str(error)
+    machines = {}
+    for host_id, identity in identities.items():
+        machines.setdefault(identity.machine, []).append(host_id)
+    for aliases in machines.values():
+        if len(aliases) > 1:
+            for host_id in aliases:
+                errors[host_id] = "duplicate native machine identity: " + ", ".join(aliases)
+    return identities, errors

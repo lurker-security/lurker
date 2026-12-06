@@ -1,0 +1,57 @@
+from pathlib import Path
+from unittest.mock import patch
+import subprocess
+import unittest
+
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.ssh import SSH, inspect_hosts, parse_identity
+
+
+SITE = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
+
+
+def probe(host_id="debian", machine="machine-1"):
+    host = SITE.hosts[host_id]
+    values = {
+        "system": "Linux", "arch": "x86_64", "release": "6.12", "ID": host_id,
+        "VERSION_ID": "13", "uid": "1001", "home": "/home/tester", "machine": machine,
+        "boot": "boot-1", "sudo": "/usr/bin/sudo", "sudo_uid": "0",
+    }
+    return "".join(f"{key}\t{value}\n" for key, value in values.items()).encode()
+
+
+class SSHTests(unittest.TestCase):
+    def test_strict_transport_and_argument_quoting(self):
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, b"", b"")) as run:
+            SSH(SITE.hosts["debian"]).run(["/usr/bin/python3", "-c", "print('$value; `literal`')"])
+        argv = run.call_args.args[0]
+        self.assertIn("-oStrictHostKeyChecking=yes", argv)
+        self.assertIn("-oBatchMode=yes", argv)
+        self.assertEqual(argv[-2], "qa-debian")
+        import shlex
+        self.assertEqual(shlex.split(argv[-1])[-1], "print('$value; `literal`')")
+
+    def test_identity_guards(self):
+        host = SITE.hosts["debian"]
+        self.assertEqual(parse_identity(host, probe()).uid, 1001)
+        for old, new in ((b"ID\tdebian", b"ID\tubuntu"), (b"uid\t1001", b"uid\t0"), (b"sudo_uid\t0", b"sudo_uid\t1")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                parse_identity(host, probe().replace(old, new))
+        with self.assertRaises(ValueError):
+            parse_identity(host, probe() + b"uid\t1001\n")
+
+    def test_all_aliases_are_compared_before_mutation(self):
+        class FakeSSH:
+            def __init__(self, host):
+                self.host = host
+
+            def shell(self, script):
+                return subprocess.CompletedProcess([], 0, probe(self.host.id), b"")
+
+        identities, errors = inspect_hosts(SITE.selected("debian") + SITE.selected("ubuntu"), FakeSSH)
+        self.assertEqual(set(identities), {"debian", "ubuntu"})
+        self.assertEqual(set(errors), set(identities))
+        self.assertIn("duplicate native machine identity", errors["debian"])
+
+if __name__ == "__main__":
+    unittest.main()
