@@ -1,13 +1,14 @@
 """Transfer an exact Git revision and preserve the developer's existing checkout."""
 
 import os
+import hashlib
 from pathlib import Path
 import stat
 import subprocess
 import tempfile
 import zipfile
 
-from .records import sha256_file
+from .records import json_bytes, sha256_file
 
 
 SOURCE_REF = "refs/heads/lurker-source"
@@ -32,19 +33,31 @@ def bundle_source(repo, revision, destination):
             "sha256": sha256_file(destination), "bytes": destination.stat().st_size}
 
 
-def package_tools(destination):
+def package_tools(destination, identity=None):
     """Create a deterministic importable ZIP with only package sources and data."""
     package = Path(__file__).resolve().parents[1]
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
+    paths = [package / name for name in identity["files"]] if identity else package.rglob("*")
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(package.rglob("*")):
+        for path in sorted(paths):
             if not path.is_file() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):
                 continue
+            relative = str(path.relative_to(package))
+            if ".." in Path(relative).parts:
+                raise ValueError("invalid tool inventory path")
+            data = path.read_bytes()
+            if identity and hashlib.sha256(data).hexdigest() != identity["files"][relative]:
+                raise ValueError(f"tool source changed after version verification: {relative}")
             info = zipfile.ZipInfo(str(path.relative_to(package.parent)), date_time=(2020, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, path.read_bytes())
+            archive.writestr(info, data)
+        if identity:
+            info = zipfile.ZipInfo("lurker_lab/_build.json", date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            archive.writestr(info, json_bytes(identity))
     return {"sha256": sha256_file(destination), "bytes": destination.stat().st_size}
 
 

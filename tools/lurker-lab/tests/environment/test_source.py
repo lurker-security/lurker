@@ -1,7 +1,9 @@
 from pathlib import Path
+import hashlib
 import subprocess
 import tempfile
 import unittest
+import zipfile
 
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import bundle_source, checkout_source, package_tools, private_directory
@@ -40,6 +42,20 @@ class SourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.assertEqual(package_tools(root / "one.zip"), package_tools(root / "two.zip"))
+
+    def test_dispatch_archive_uses_only_the_verified_source_inventory(self):
+        import lurker_lab
+        package = Path(lurker_lab.__file__).parent
+        identity = {"schema": 1, "commit": "a" * 40,
+                    "files": {"__init__.py": hashlib.sha256((package / "__init__.py").read_bytes()).hexdigest()}}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "tools.zip"
+            package_tools(output, identity)
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(archive.namelist(), ["lurker_lab/__init__.py", "lurker_lab/_build.json"])
+            identity["files"]["__init__.py"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "source changed"):
+                package_tools(output, identity)
 
     def test_private_root_and_strict_records(self):
         with tempfile.TemporaryDirectory() as directory:

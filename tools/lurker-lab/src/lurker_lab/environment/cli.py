@@ -132,8 +132,8 @@ def run(args, site, selected, identities, errors):
         directory.mkdir(parents=True)
         manifest = {"schema": 1, "operation": identifier, "action": args.action, "inventory_sha256": site.sha256,
                     "hosts": [host.id for host in selected], "tokens": {host.id: uuid.uuid4().hex for host in selected},
-                    "tools_commit": version["commit"]}
-        manifest["tools"] = package_tools(directory / "tools.zip")
+                    "tools_commit": version["commit"], "tools_identity": version}
+        manifest["tools"] = package_tools(directory / "tools.zip", version)
         if args.action == "apply":
             manifest["source"] = bundle_source(args.repo, args.commit, directory / "source.bundle")
         atomic_json(directory / "manifest.json", manifest)
