@@ -19,9 +19,8 @@ read/write, close it normally and reopen it with the data intact.
   Filesystem drivers remain host prerequisites; independent encryption engines
   are packaged privately according to the product architecture.
 - Document required packages, versions, configuration and established patches.
-  Reproducible configured kernel builds are allowed under DEVELOPMENT.md's
-  kernel integration boundary; Lurker-invented kernel code is excluded.
-- Use the approved profiles and variations in ENCRYPTION.md. A round's brief
+  Reproducible configured kernel builds are allowed under the [kernel integration policy](../LLM/DEVELOPMENT.md); Lurker-invented kernel code is excluded.
+- Use the approved profiles and variations in the [product encryption profiles](../LLM/ENCRYPTION.md). A round's brief
   defines its host inventory, device samples and resource limits; it does not
   weaken this acceptance benchmark.
 
