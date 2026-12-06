@@ -14,6 +14,10 @@ Use the installed product unless the row specifies a component control.
 | R07 | On each host, supply a password with leading/trailing spaces and Unicode. Test empty input and cancellation in the applicable prompt. | The exact valid password unlocks the vault. Invalid or cancelled input leaves no new published target. Logs contain no secret. |
 | R08 | On each keyfile-capable disk backend, create with a binary keyfile. Use a clone of the keyfile, then a changed keyfile. | Identical bytes unlock. Changed bytes within the consumed range fail. Verify payload and final inventory. |
 
+For R01, require WAL mode and synchronous FULL. Use one integer primary key and one text value.
+Commit row `(1, 'first')` before the first close. Commit `(2, 'second')` after the first reopen.
+Compare both ordered rows after the second reopen. Require `PRAGMA integrity_check` to return only `ok`.
+For R02, use the UTF-8 bytes `first` and `second` without line endings. Preserve the separate sentinel file.
 For R03, use gocryptfs, CryFS and Cryptomator only on OS profiles that admit them.
 Record the PID, birth identity, expected exit, actual exit and archived result.
 Do not treat a missing mount row as proof of a successful backend exit.
