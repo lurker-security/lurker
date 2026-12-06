@@ -1,0 +1,123 @@
+"""Execute one setup operation on its assigned native host."""
+
+from dataclasses import replace
+from datetime import datetime, timezone
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import traceback
+
+from lurker_lab.common.inventory import Host
+from lurker_lab.common.jobs import start_worker
+from lurker_lab.common.lock import HostLock
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.source import checkout_source, private_directory
+from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
+from .packages import prepare_packages
+from .probes import capability, probe_capabilities, tool_environment
+from .profiles import check_release, load_profile
+
+
+class LocalTransport:
+    def run(self, argv):
+        result = subprocess.run(argv, capture_output=True, timeout=60)
+        if result.returncode:
+            raise RuntimeError(result.stderr.decode(errors="replace"))
+        return result
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def execute(request, job):
+    host = Host(**request["host"])
+    raw = subprocess.check_output(["/bin/sh", "-c", IDENTITY_PROBE])
+    identity = parse_identity(host, raw)
+    if identity.record() != request["identity"]:
+        raise ValueError("native host identity changed after dispatch")
+    profile = load_profile(host.id)
+    check_release(profile, identity)
+    if profile["sha256"] != request["profile_sha256"]:
+        raise ValueError("setup profile differs from the frozen request")
+    lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
+    lock.acquire()
+    roots = host.resolved_roots(identity.home)
+    for path in roots.values():
+        private_directory(path)
+    capacity = {name: {"path": path, "free_bytes": shutil.disk_usage(path).free} for name, path in roots.items()}
+    atomic_json(job / "capacity.json", capacity)
+    if any(record["free_bytes"] < request["reserve_bytes"] for record in capacity.values()):
+        receipt = {"schema": 1, "host_id": host.id, "identity": identity.record(), "status": "blocked",
+                   "reason": "insufficient scratch space", "capacity": capacity, "required_bytes": request["reserve_bytes"]}
+        atomic_json(job / "receipt.json", receipt)
+        lock.release()
+        return {"status": "blocked", "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
+    environment = tool_environment(host)
+    os.environ["PATH"] = environment["PATH"]
+    lockfile, changes, missing = prepare_packages(profile, identity.sudo, job, apply=request["action"] == "apply")
+    checkout = None
+    if request["action"] == "apply":
+        destination = Path(roots["source_root"]) / "development"
+        existed = destination.exists()
+        checkout = checkout_source(request["bundle_path"], destination, request["source"],
+                                   git_path=request["git"], development=True)
+        if not existed:
+            changes.append({"id": "development-checkout", "owner": identity.uid, "before": None,
+                            "observed": checkout, "status": "ready"})
+    selected = replace(host, tools=dict(host.tools, python=request["python"], git=request["git"]))
+    capabilities = probe_capabilities(selected, identity, profile)
+    previous_path = Path(roots["result_root"]) / "latest-setup.json"
+    previous = read_json(previous_path) if previous_path.exists() else None
+    if request["action"] == "verify":
+        matching = previous is not None and previous["identity"] == identity.record() and previous["profile_sha256"] == profile["sha256"]
+        capabilities.append(capability("receipt.identity", {"matching": True}, {"matching": matching}, matching,
+                                       "Apply setup for the current host identity and profile."))
+        if matching:
+            expected = previous["dependency_lock"]["packages"]
+            observed = lockfile["packages"]
+            capabilities.append(capability("packages.lock", expected, observed, expected == observed,
+                                           "Reconcile changed native packages and apply setup again."))
+    blocked = [record["id"] for record in capabilities if record["status"] == "blocked"]
+    receipt = {
+        "schema": 1, "action": request["action"], "operation": request["operation"], "host_id": host.id, "identity": identity.record(),
+        "tools_commit": request["tools_commit"], "tools_sha256": request["tools_sha256"],
+        "source": request.get("source"), "inventory_sha256": request["inventory_sha256"],
+        "profile_sha256": profile["sha256"], "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
+        "dependency_lock": lockfile, "checkout": checkout, "changes": request["bootstrap_changes"] + changes,
+        "capacity": capacity, "capabilities": capabilities, "missing_packages": missing if request["action"] != "apply" else [],
+        "status": "blocked" if blocked or (missing and request["action"] != "apply") else "ready",
+    }
+    if previous:
+        receipt["previous_sha256"] = sha256_file(previous_path)
+        receipt["drift"] = [record["id"] for record in capabilities
+                            if record not in previous.get("capabilities", [])]
+    atomic_json(job / "receipt.json", receipt)
+    output = private_directory(Path(roots["result_root"]) / "setup" / request["operation"])
+    atomic_json(output / "receipt.json", receipt)
+    if request["action"] == "apply":
+        atomic_json(previous_path, receipt)
+    lock.release()
+    return {"status": receipt["status"], "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
+
+
+def main():
+    request_path, root = map(Path, sys.argv[1:3])
+    job = private_directory(root)
+    start_worker(job)
+    started = timestamp()
+    try:
+        request = read_json(request_path)
+        result = execute(request, job)
+    except Exception as error:
+        traceback.print_exc()
+        result = {"status": "failed", "reason": str(error), "lock_retained": True}
+    result.update(started=started, ended=timestamp())
+    atomic_json(job / "terminal.json", result)
+    return 1 if result["status"] == "failed" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

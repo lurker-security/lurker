@@ -1,0 +1,56 @@
+from dataclasses import asdict, replace
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
+import unittest
+
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.common.ssh import Identity
+from lurker_lab.environment.profiles import load_profile
+from lurker_lab.environment.worker import execute
+
+
+class WorkerTests(unittest.TestCase):
+    def inputs(self, root):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+        host = replace(host, roots={name: str(root / name) for name in host.roots})
+        identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", 1001,
+                            "/home/tester", "machine-1", "boot-1", "/usr/bin/sudo")
+        request = {"host": asdict(host), "identity": identity.record(), "token": "a" * 32, "operation": "setup-test",
+                   "profile_sha256": load_profile("debian")["sha256"], "reserve_bytes": 1, "action": "verify",
+                   "tools_commit": "b" * 40, "tools_sha256": "c" * 64, "inventory_sha256": "d" * 64,
+                   "bootstrap_changes": [], "python": "/usr/bin/python3", "git": "/usr/bin/git"}
+        return host, identity, request
+
+    def test_small_scratch_blocks_before_package_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            host, identity, request = self.inputs(root)
+            request["reserve_bytes"] = 2**63
+            with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
+                 patch("lurker_lab.environment.worker.HostLock") as lock, \
+                 patch("lurker_lab.environment.worker.prepare_packages") as packages:
+                result = execute(request, root)
+                self.assertEqual(result["status"], "blocked")
+                self.assertEqual(result["receipt"]["reason"], "insufficient scratch space")
+                packages.assert_not_called()
+                lock.return_value.release.assert_called_once()
+
+    def test_verify_requires_a_matching_setup_receipt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            host, identity, request = self.inputs(root)
+            atomic_json(root / "dependency-lock.json", {"packages": {}})
+            with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
+                 patch("lurker_lab.environment.worker.HostLock"), \
+                 patch("lurker_lab.environment.worker.prepare_packages", return_value=({"packages": {}}, [], [])), \
+                 patch("lurker_lab.environment.worker.probe_capabilities", return_value=[]):
+                result = execute(request, root)
+                self.assertEqual(result["status"], "blocked")
+                self.assertEqual(result["receipt"]["capabilities"][0]["id"], "receipt.identity")
+                self.assertFalse((Path(host.roots["result_root"]) / "latest-setup.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
