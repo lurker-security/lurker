@@ -91,7 +91,7 @@ def pilot_recipes(host, lockfile_sha256):
          [assertion("source-clean"), assertion("native-build-exit", 0), assertion("staged-manifest-valid"),
           assertion("staged-products", PRODUCTS, "set"), assertion("backend-set", sorted(BACKENDS[family]), "set")]),
         ("B05", "build", "package-install", "package", 86400, ["B04"], "native-package", "package-held-for-tests", {"name": "lurker", "version": "0.1.0"},
-         [assertion("initial-installation-restorable"), assertion("native-package-exit", 0), assertion("native-package-valid"),
+         [assertion("source-clean"), assertion("initial-installation-restorable"), assertion("native-package-exit", 0), assertion("native-package-valid"),
           assertion("candidate-install-exit", 0), assertion("installed-bytes-match"), assertion("installed-admin-owned")]),
         ("B06", "build", "package-cycle", "installed", 7200, ["B05"], "native-package", "restore-initial-installation", {},
          [assertion("all-live-resources-closed"), assertion("candidate-remove-exit", 0), assertion("owned-package-files-absent"),
