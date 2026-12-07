@@ -1,0 +1,76 @@
+"""Observe and remove owned private file trees, preserving unresolved services."""
+
+import os
+from pathlib import Path
+import shutil
+import stat
+
+
+def observe_tree(path):
+    result = {'exists': True, 'private': False, 'files': 0, 'directories': 0, 'links': 0, 'sockets': 0, 'errors': 0}
+    descriptor = None
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        info = os.fstat(descriptor)
+        result.update(device=info.st_dev, inode=info.st_ino,
+                      private=info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700)
+        if not result['private']:
+            return result
+
+        def error(_):
+            result['errors'] += 1
+
+        for relative, directories, files, current in os.fwalk('.', dir_fd=descriptor, follow_symlinks=False, onerror=error):
+            if relative.count(os.sep) > 32 or result['files'] + result['directories'] + len(files) + len(directories) > 10000:
+                result['errors'] += 1
+                break
+            result['directories'] += 1
+            for name in directories + files:
+                mode = os.stat(name, dir_fd=current, follow_symlinks=False).st_mode
+                result['links'] += stat.S_ISLNK(mode)
+                result['sockets'] += stat.S_ISSOCK(mode)
+                result['files'] += not stat.S_ISDIR(mode)
+    except FileNotFoundError:
+        if descriptor is None:
+            result.update(exists=False, private=True)
+        else:
+            result['errors'] += 1
+    except OSError:
+        result['errors'] += 1
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+    return result
+
+
+def cleanup_private_trees(case, names=('payload', 'home', 'tmp')):
+    """Only direct, predefined children of the case work directory are eligible."""
+    if not names or len(set(names)) != len(names) or set(names) - {'payload', 'home', 'tmp'}:
+        raise ValueError('private cleanup requires predefined case directories')
+    if case.retained:
+        return {'clean': False, 'problem': 'retained-process-ownership', 'trees': {}}
+    paths = {name: Path(case.work) / name for name in names}
+    observations = {name: observe_tree(path) for name, path in paths.items()}
+    ready = (shutil.rmtree.avoids_symlink_attacks and all(item['private'] and not item['errors'] and not item['sockets']
+                                                       for item in observations.values()))
+    if not ready:
+        return {'clean': False, 'problem': 'private-tree-ownership-unresolved', 'trees': observations}
+    # Check every root before removing any tree. Never record private entry names.
+    for name, path in paths.items():
+        if observations[name]['exists']:
+            try:
+                info = path.lstat()
+                if (info.st_dev, info.st_ino) != (observations[name]['device'], observations[name]['inode']):
+                    return {'clean': False, 'problem': 'private-tree-identity-changed', 'trees': observations}
+            except OSError:
+                return {'clean': False, 'problem': 'private-tree-identity-unavailable', 'trees': observations}
+    removed, errors = 0, 0
+    for name, path in paths.items():
+        if observations[name]['exists']:
+            try:
+                shutil.rmtree(path)
+                removed += 1
+            except OSError:
+                errors += 1
+    return {'clean': errors == 0 and not any(os.path.lexists(path) for path in paths.values()),
+            'removed_trees': removed, 'errors': errors, 'trees': observations}
