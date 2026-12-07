@@ -75,7 +75,7 @@ pacman)
 dnf) "$sudo" -n /usr/bin/dnf install -y "$@";;
 zypper) "$sudo" -n /usr/bin/zypper --non-interactive install --no-recommends "$@";;
 emerge)
-    repository=$(/usr/bin/portageq get_repo_path / gentoo)
+    repository=$("$sudo" -n /usr/bin/portageq get_repo_path / gentoo)
     case "$repository" in
         /*) ;;
         *) printf 'The native Gentoo repository path is unavailable\n' >&2; exit 69;;

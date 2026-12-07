@@ -19,12 +19,16 @@ class BootstrapTests(unittest.TestCase):
             root.mkdir()
             repository, commands = root/'repository', root/'commands'
             portageq, sync, emerge, sudo = (root/name for name in ('portageq', 'sync', 'emerge', 'sudo'))
-            portageq.write_text('#!/bin/sh\nprintf "%s\\n" '+shlex.quote(str(repository))+'\n')
+            # A failed native sync can leave a private, empty repository. The
+            # repository path query must run through the administrator tool.
+            portageq.write_text('#!/bin/sh\ntest "$LURKER_TEST_ADMIN" = yes || exit 77\n'
+                                'printf "%s\\n" '+shlex.quote(str(repository))+'\n')
             sync.write_text('#!/bin/sh\nset -eu\nprintf "sync\\n" >> '+shlex.quote(str(commands))+
                             '\nmkdir -p '+shlex.quote(str(repository/'profiles'))+'\n')
             emerge.write_text('#!/bin/sh\nset -eu\ntest -d '+shlex.quote(str(repository/'profiles'))+
                               '\nprintf "%s\\n" "$*" >> '+shlex.quote(str(commands))+'\n')
-            sudo.write_text('#!/bin/sh\ntest "$1" = -n || exit 1\nshift\nexec "$@"\n')
+            sudo.write_text('#!/bin/sh\ntest "$1" = -n || exit 1\nshift\n'
+                            'export LURKER_TEST_ADMIN=yes\nexec "$@"\n')
             for path in (portageq, sync, emerge, sudo):
                 path.chmod(0o755)
             script = INSTALL.replace('/usr/bin/portageq', shlex.quote(str(portageq))).replace('/usr/bin/emerge-webrsync', shlex.quote(str(sync))).replace('/usr/bin/emerge', shlex.quote(str(emerge)))
