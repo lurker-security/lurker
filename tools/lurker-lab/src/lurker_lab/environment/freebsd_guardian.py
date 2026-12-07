@@ -89,7 +89,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             step = command("build-freebsd-guardian", [host.tools["python"], str(Path(source) / "scripts/build-freebsd-lkl.py"),
                            "--guardian", "--cc", "/usr/local/bin/gcc14", "--work-dir", str(work), "--output", str(output)],
                            environment, journal, source=proof)
-            proof["build"] = step
+            proof = proof | {"build": step}
             verify_output(output, proof, environment)
             kernel_parent = private_directory(directory / "kernels")
             kernel_cache = kernel_parent / operation
