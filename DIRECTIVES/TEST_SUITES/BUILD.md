@@ -241,4 +241,8 @@ Apply the memory-map prerequisite in the [host setup specification](../ENVIRONME
 Refuse removal while a candidate file or directory is in use.
 After native removal, retire only recorded empty private directories with matching inode identities.
 Restore the initial namespace before releasing the machine lock.
-These controls do not complete product pilot admission or full qualification.
+Use `openbsd_storage.py` for the native storage snapshots in S01.
+Observe mounts, disk names and DUIDs, every vnode device node, and the fixed softraid controller.
+Use `openbsd_smoke.py` for the shared CLI sequence and the complete storage comparison.
+Retain the original native child identity when an observer times out.
+These development controls do not complete filesystem, device, desktop, recovery, or full qualification cases.
