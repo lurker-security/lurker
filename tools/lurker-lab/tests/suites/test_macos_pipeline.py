@@ -1,0 +1,100 @@
+from copy import deepcopy
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.suites.macos_inputs import ASSETS
+from lurker_lab.suites.macos_pipeline import SCRIPT, build_commands, copy_reference, main, validate_request
+
+
+class MacPipelineControls(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.source = self.root / 'source'
+        for name in ASSETS:
+            path = self.source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'fixed asset')
+        self.request = {'source': str(self.source), 'product': {'commit': 'a' * 40, 'tree': 'b' * 40},
+                        'target': str(self.root / 'target'), 'cache': str(self.root / 'cache'), 'jobs': 2, 'architecture': 'arm64',
+                        'assets': {name: hashlib.sha256(b'fixed asset').hexdigest() for name in ASSETS},
+                        'tools': {name: str(Path(sys.executable).resolve()) for name in ('git', 'python', 'cargo', 'rustc', 'maven')},
+                        'environment': {'PATH': '/usr/bin:/bin', 'JAVA_HOME': str(self.root / 'jdk'), 'CARGO_TARGET_DIR': str(self.root / 'target')},
+                        'runtime': {'python': str(Path(sys.executable).resolve()), 'context': {'python': {'sha256': sha256_file(Path(sys.executable).resolve())}, 'inputs': {'pinned': True}},
+                                    'site': str(self.root / 'private-site'), 'files': {'fixed-file': 'c' * 64}}}
+
+    def validate(self, request):
+        with patch('lurker_lab.suites.macos_pipeline.runtime_inputs', return_value={'pinned': True}), \
+             patch('lurker_lab.suites.macos_pipeline.runtime_inventory', return_value={'fixed-file': 'c' * 64}):
+            return validate_request(request)
+
+    def test_request_binds_selected_sdk_and_separate_private_build_paths(self):
+        self.assertEqual(self.validate(self.request), self.request)
+        for mutate in (lambda r: r.update(target=r['source']),
+                       lambda r: r['environment'].update(PYTHONPATH='/uncontrolled/modules'),
+                       lambda r: r['runtime']['context']['python'].update(sha256='d' * 64),
+                       lambda r: r['assets'].update(LICENSE='e' * 64),
+                       lambda r: r.update(jobs=0)):
+            value = deepcopy(self.request)
+            mutate(value)
+            with self.assertRaises(ValueError):
+                self.validate(value)
+
+    def test_full_build_command_plan_selects_native_backends_without_installation(self):
+        commands = dict(build_commands(self.request, self.root / 'references'))
+        self.assertEqual(list(commands), ['veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg'])
+        self.assertEqual(commands['veracrypt'][-2:], ['--fuse-runtime', 'macfuse'])
+        self.assertIn('aarch64-apple-darwin', commands['products'])
+        self.assertEqual(commands['dmg'][-4:], ['--folder-backends', 'gocryptfs', 'cryfs', 'cryptomator'])
+        self.assertNotIn('--test', commands['cryptomator'])
+        self.assertTrue(all('sudo' not in argv and '/Applications' not in argv for argv in commands.values()))
+        intel = deepcopy(self.request)
+        intel['architecture'] = 'x86_64'
+        self.assertIn('x86_64-apple-darwin', dict(build_commands(intel, self.root / 'references'))['products'])
+
+    def test_script_wrapper_uses_private_site_and_controls_only_its_child_environment(self):
+        site = self.root / 'private-site'
+        site.mkdir()
+        (site / 'inert_sdk_probe.py').write_text('value = "selected-private-sdk"\n')
+        scripts = self.source / 'scripts'
+        scripts.mkdir()
+        builder = scripts / 'probe.py'
+        builder.write_text('import inert_sdk_probe,json,os,sys;print(json.dumps({"sdk":inert_sdk_probe.value,"jobs":os.environ["CARGO_BUILD_JOBS"],"argv":sys.argv,"mask":os.umask(0o022)}))')
+        result = subprocess.run([sys.executable, '-I', '-B', '-c', SCRIPT, str(site), '2', str(builder), '--probe'], capture_output=True, text=True, check=True)
+        value = json.loads(result.stdout)
+        self.assertEqual(value, {'sdk': 'selected-private-sdk', 'jobs': '2', 'argv': [str(builder), '--probe'], 'mask': 0o022})
+        self.assertFalse((site / '__pycache__').exists())
+        self.assertFalse((scripts / '__pycache__').exists())
+
+    def test_hardlinked_cargo_outputs_get_independent_stable_audit_copies(self):
+        source = self.root / 'compiled'
+        source.write_bytes(b'fixed code bytes' * 4)
+        alias = self.root / 'cargo-deps-alias'
+        os.link(source, alias)
+        destination = self.root / 'reference'
+        copy_reference(source, destination)
+        self.assertEqual(destination.read_bytes(), source.read_bytes())
+        self.assertEqual(source.stat().st_nlink, 2)
+        self.assertEqual(destination.stat().st_nlink, 1)
+        self.assertEqual(destination.stat().st_mode & 0o777, 0o755)
+        link = self.root / 'linked-input'
+        link.symlink_to(source.name)
+        with self.assertRaises(OSError):
+            copy_reference(link, self.root / 'bad-reference')
+
+    def test_changed_request_fails_before_build_and_preserves_a_fixed_result(self):
+        request, output, journal = self.root / 'request.json', self.root / 'output.json', self.root / 'journal'
+        atomic_json(request, self.request)
+        result = main(['--request', str(request), '--sha256', '0' * 64, '--journal', str(journal), '--output', str(output)])
+        self.assertEqual(result, 1)
+        self.assertFalse(read_json(output)['built'])
+        self.assertFalse(journal.exists())
