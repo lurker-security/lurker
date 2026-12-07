@@ -105,6 +105,32 @@ assert owner==data['lock'] and owner['uid']>0
 assert Path('/var/db/lurker-lab/active/token').read_text().strip()==owner['token']
 transaction=directory('/var/db/lurker-lab/library-transactions',0o700)/'netbsd-fuse.json'
 receipt_path=Path('/var/db/lurker-lab/netbsd-fuse-installation.json')
+activity_path=transaction.parent/'netbsd-fuse-active.json'
+def previous_activity():
+ if not activity_path.exists():return None
+ trusted(activity_path);value=json.loads(activity_path.read_text())
+ assert value['schema']==1 and value['status'] in ('running','installed','rolled-back','recovered'), 'unknown native installer state'
+ if value['status']=='running':
+  assert value['owner']==owner, 'native library installer belongs to another retained operation'
+  installer=value['installer'];pid=installer['pid']
+  assert type(pid) is int and pid>0 and installer['signature']
+  observed=subprocess.run(['/bin/ps','-p',str(pid),'-o','lstart='],capture_output=True,text=True,timeout=10)
+  if observed.returncode or not observed.stdout.strip():
+   try:os.kill(pid,0)
+   except ProcessLookupError:pass
+   else:raise ValueError('cannot verify the retained native library installer identity')
+  else:assert observed.stdout.strip()!=installer['signature'], 'native library installer is still live'
+ return value
+def start_activity(previous):
+ signature=subprocess.check_output(['/bin/ps','-p',str(os.getpid()),'-o','lstart='],text=True,timeout=10).strip()
+ assert signature
+ value={'schema':1,'owner':owner,'status':'running','action':data['action'],
+        'installer':{'pid':os.getpid(),'signature':signature},
+        'preceding':{name:previous[name] for name in ('owner','status','installer')} if previous else None}
+ write_json(activity_path,value)
+ return value
+def finish_activity(status):
+ activity['status']=status;write_json(activity_path,activity)
 def current(record):
  result={}
  for name,item in record['libraries'].items():
@@ -184,9 +210,16 @@ def recover(record):
  record['status']='rolled-back';write_json(transaction,record)
  return {'status':'ready','changed':bool(restore),'restored':restore,'transaction':str(transaction)}
 pending=json.loads(transaction.read_text()) if transaction.exists() else None
+if pending is not None:
+ validate(pending)
+ assert pending['status'] in ('prepared','installing','recovering','installed','rolled-back'), 'unknown native transaction state'
 unfinished=pending is not None and pending['status'] not in ('installed','rolled-back')
+previous=previous_activity()
+if unfinished:assert previous is not None and 'installer' in pending, 'retained native transaction has no installer identity'
+activity=start_activity(previous)
 if data['action']=='recover':
  result=recover(pending) if unfinished else {'status':'ready','changed':False,'transaction':str(transaction)}
+ finish_activity('recovered')
  print(json.dumps(result));raise SystemExit(0)
 if unfinished:recover(pending)
 files=data['files'];assert 0<len(files)<=20000 and set(NAMES).issubset(files)
@@ -232,7 +265,7 @@ for name in NAMES:
   'mode':stat.S_IMODE(info.st_mode),'uid':info.st_uid,'gid':info.st_gid,
   'original_identity':[os.major(info.st_dev),os.minor(info.st_dev),info.st_ino]}
 record={'schema':1,'role':'netbsd-fuse','owner':owner,'artifact':key,'manifest':str(destination/'.installation.json'),
-        'libraries':libraries,'status':'prepared','previous_receipt':None}
+        'libraries':libraries,'status':'prepared','previous_receipt':None,'installer':activity['installer']}
 validate(record);changed=[name for name,item in libraries.items() if item['before_sha256']!=item['after_sha256']]
 if changed:busy(record)
 directory(BACKUPS,0o700)
@@ -268,7 +301,9 @@ try:
  write_json(transaction,record)
 except BaseException:
  recover(record)
+ finish_activity('rolled-back')
  raise
+finish_activity('installed')
 print(json.dumps(record|{'changed':bool(changed)}))
 '''
 
