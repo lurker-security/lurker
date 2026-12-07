@@ -38,6 +38,9 @@ def verify_context(native, query):
         return result['stdout'].strip()
 
     check_tools()
+    configuration = Path('/etc/pkg_install.conf')
+    if configuration.exists() or configuration.is_symlink():
+        root_path(configuration, single=True)
     database = root_path(native['database'], True)
     refcount = root_path(native['refcount_database'], True)
     if (output(['/usr/sbin/pkg_admin', 'config-var', 'PKG_DBDIR']) != str(database)

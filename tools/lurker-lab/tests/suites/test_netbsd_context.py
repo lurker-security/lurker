@@ -25,7 +25,7 @@ class NetbsdContextControls(unittest.TestCase):
 
     def verify(self, native=None, query=None):
         with patch('platform.system', return_value='NetBSD'), patch('platform.release', return_value='11.1'), \
-                patch('lurker_lab.suites.netbsd_context.root_path', side_effect=lambda value, directory=False: Path(value)), \
+                patch('lurker_lab.suites.netbsd_context.root_path', side_effect=lambda value, directory=False, single=False: Path(value)), \
                 patch('lurker_lab.suites.netbsd_context.sha256_file', return_value=self.sha), \
                 patch.object(Path, 'resolve', autospec=True, side_effect=lambda path, strict=False: path):
             return verify_context(self.native if native is None else native, query or self.query)
@@ -62,3 +62,17 @@ class NetbsdContextControls(unittest.TestCase):
                        {'exit': 0, 'stdout': '/usr/pkg/pkgdb\n', 'stderr': 'warning'}):
             with self.subTest(result=result), self.assertRaises(ValueError):
                 self.verify(query=lambda argv: result)
+
+    def test_unprotected_native_configuration_fails_before_any_query(self):
+        def check_path(value, directory=False, single=False):
+            if str(value) == '/etc/pkg_install.conf':
+                self.assertTrue(single)
+                raise ValueError('unsafe native configuration')
+            return Path(value)
+        with patch('platform.system', return_value='NetBSD'), patch('platform.release', return_value='11.1'), \
+                patch.object(Path, 'exists', return_value=True), \
+                patch('lurker_lab.suites.netbsd_context.root_path', side_effect=check_path), \
+                patch('lurker_lab.suites.netbsd_context.sha256_file', return_value=self.sha):
+            with self.assertRaisesRegex(ValueError, 'unsafe native configuration'):
+                verify_context(self.native, self.query)
+        self.assertEqual(self.commands, [])
