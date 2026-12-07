@@ -11,16 +11,19 @@ from .linux_payload import PUBLIC
 from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
 from .rpm_build import build_rpm
 from .arch_build import build_arch
+from .gentoo_build import build_gentoo
 from .rpm_mutation import ROOT_MUTATE as RPM_MUTATE
 from .arch_mutation import ROOT_MUTATE as ARCH_MUTATE
 from .rpm_prepare import ROOT_PREPARE as RPM_PREPARE
 from .arch_prepare import ROOT_PREPARE as ARCH_PREPARE
+from .gentoo_mutation import ROOT_MUTATE as GENTOO_MUTATE
+from .gentoo_prepare import ROOT_PREPARE as GENTOO_PREPARE
 from .arch_program import PACMAN
 from .rpm_program import RPM, RPM_DB, RPM_MACROS, RPM_RC
 from .workspace import source_clean
 
 
-HOSTS = {'rpm': {'fedora', 'opensuse'}, 'arch': {'archlinux'}}
+HOSTS = {'rpm': {'fedora', 'opensuse'}, 'arch': {'archlinux'}, 'gentoo': {'gentoo'}}
 
 
 def native_programs(kind):
@@ -28,6 +31,8 @@ def native_programs(kind):
         return RPM_PREPARE, RPM_MUTATE
     if kind == 'arch':
         return ARCH_PREPARE, ARCH_MUTATE
+    if kind == 'gentoo':
+        return GENTOO_PREPARE, GENTOO_MUTATE
     raise ValueError('unknown native Linux package format')
 
 
@@ -37,6 +42,7 @@ def frozen_tools(inputs):
 
 
 def initial_installation(case, inputs, kind):
+    absent_code = 1
     if kind == 'rpm':
         base = [RPM, '--rcfile', RPM_RC, '--macros', RPM_MACROS, '--dbpath', RPM_DB]
         query_argv = [*base, '-q', '--qf', '%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\n', 'lurker']
@@ -45,6 +51,10 @@ def initial_installation(case, inputs, kind):
         base = [PACMAN, '--config', '/etc/pacman.conf', '--color', 'never']
         query_argv = [*base, '-Q', 'lurker']
         audit_argv, absent, healthy = [*base, '-Dk'], "error: package 'lurker' was not found\n", 'No database errors have been found!\n'
+    elif kind == 'gentoo':
+        query_argv = ['/usr/bin/portageq', 'match', '/', 'app-crypt/lurker']
+        audit_argv = ['/usr/bin/portageq', 'has_version', '/', 'sys-apps/portage']
+        absent, healthy, absent_code = '', '', 0
     else:
         raise ValueError('unknown native Linux package preflight')
     query = case.operation('initial-package-query', query_argv, inputs.source, inputs.environment, timeout_seconds=30)
@@ -57,7 +67,7 @@ def initial_installation(case, inputs, kind):
     case.add_evidence('initial-installation', observed)
     if case.retained:
         case.check('initial-installation-restorable', False)
-    ready = observed['query_exit'] == 1 and observed['query'] == absent and database['exit'] == 0 and observed['audit'] == healthy and not conflicts
+    ready = observed['query_exit'] == absent_code and observed['query'] == absent and database['exit'] == 0 and observed['audit'] == healthy and not conflicts
     if not ready:
         case.block('setup', {'capability': 'initial-installation-restore', 'observed': observed,
                              'required': 'absent candidate paths or a verified export of the initial installation'})
@@ -103,7 +113,7 @@ def install_linux(case, inputs, identity, state, assets, transaction_id, lock, k
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': 'native-administrator-python', 'error': str(error)})
     initial_installation(case, inputs, kind)
-    builder = build_rpm if kind == 'rpm' else build_arch
+    builder = {'rpm': build_rpm, 'arch': build_arch, 'gentoo': build_gentoo}[kind]
     candidate = builder(case, inputs, identity, state, assets)
     packet = {name: candidate[name] for name in ('sha256', 'bytes', 'files', 'version', 'architecture', 'distribution', 'glibc_floor')}
     packet.update(package=str(candidate['path']), source_commit=inputs.product['commit'])

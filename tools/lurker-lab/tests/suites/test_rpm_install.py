@@ -45,8 +45,11 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
         self.calls.append(label)
         code, data = 0, b''
         if label == 'initial-package-query':
-            code = 0 if self.existing else 1
-            data = (b'lurker 0.1.0-1\n' if self.existing else b"error: package 'lurker' was not found\n") if self.identity.host_id == 'archlinux' else (b'lurker\t0.1.0\t1\tx86_64\n' if self.existing else b'package lurker is not installed\n')
+            if self.identity.host_id == 'gentoo':
+                code, data = 0, b'app-crypt/lurker-0.1.0\n' if self.existing else b''
+            else:
+                code = 0 if self.existing else 1
+                data = (b'lurker 0.1.0-1\n' if self.existing else b"error: package 'lurker' was not found\n") if self.identity.host_id == 'archlinux' else (b'lurker\t0.1.0\t1\tx86_64\n' if self.existing else b'package lurker is not installed\n')
         elif control_input is not None:
             request = json.loads(control_input)
             if request['action'] == 'prepare':
