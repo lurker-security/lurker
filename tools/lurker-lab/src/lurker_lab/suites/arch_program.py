@@ -2,6 +2,7 @@
 
 import inspect
 
+from .arch_database import database_sections, inspect_database
 from .arch_metadata import BUILD_FIELDS, DEPENDENCIES, PKG_FIELDS, inspect_metadata, parse_metadata
 from .arch_mtree import inspect_mtree, mtree_word
 from .arch_package import CONTROLS, DIRECTORIES, ZSTD, archive_inventory, inspect_arch
@@ -38,7 +39,7 @@ def write_configuration(root, architecture):
     return root_path(path)
 
 
-FUNCTIONS = (parse_metadata, inspect_metadata, mtree_word, inspect_mtree, archive_inventory, inspect_arch,
+FUNCTIONS = (parse_metadata, inspect_metadata, mtree_word, inspect_mtree, archive_inventory, inspect_arch, database_sections, inspect_database,
              configuration_text, write_configuration)
 AUDITOR_SOURCE = BASE_SOURCE + '\nimport gzip,io\n'
 for name, value in (('PKG_FIELDS', PKG_FIELDS), ('BUILD_FIELDS', BUILD_FIELDS), ('DEPENDENCIES', DEPENDENCIES),
