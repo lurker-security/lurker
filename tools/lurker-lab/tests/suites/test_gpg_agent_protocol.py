@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import socket
 import tempfile
+import sys
 import threading
 import time
 import unittest
@@ -73,6 +74,24 @@ class AgentProtocolTests(unittest.TestCase):
                     connection.shutdown()
             finally:
                 connection.close()
+        self.assertEqual(commands, [])
+
+    def test_identity_discovery_has_no_shutdown_authority(self):
+        with self.server() as (path, commands):
+            connection = AgentConnection(path, socket_identity(path))
+            try:
+                self.assertEqual(connection.verify(), os.getpid())
+                with self.assertRaisesRegex(ValueError, 'lacks a fresh'):
+                    connection.shutdown()
+            finally:
+                connection.close()
+        self.assertEqual(commands, [b'GETINFO pid\n'])
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux exposes the listening socket creator PID')
+    def test_wrong_listening_socket_creator_is_rejected_before_the_pid_query(self):
+        with self.server() as (path, commands):
+            with self.assertRaisesRegex(ValueError, 'peer does not match'):
+                AgentConnection(path, socket_identity(path), peer_pid=os.getpid() + 100000)
         self.assertEqual(commands, [])
 
     def test_mismatched_reported_pid_never_receives_killagent(self):

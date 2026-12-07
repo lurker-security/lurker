@@ -7,6 +7,7 @@ import re
 import socket
 import stat
 import struct
+import sys
 import time
 
 
@@ -18,7 +19,7 @@ def socket_identity(path):
 
 
 def peer_identity(connection):
-    if hasattr(socket, 'SO_PEERCRED'):
+    if sys.platform.startswith('linux'):
         pid, uid, gid = struct.unpack('3i', connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i')))
         return {'pid': pid, 'uid': uid, 'gid': gid}
     library = ctypes.CDLL(None, use_errno=True)
@@ -33,11 +34,15 @@ def peer_identity(connection):
 
 class AgentConnection:
     """Only GETINFO pid and an explicitly authorized KILLAGENT are available."""
-    def __init__(self, path, expected_socket, expected_pid, timeout=5):
+    def __init__(self, path, expected_socket, expected_pid=None, timeout=5, *, peer_pid=None):
         self.path, self.expected_pid = Path(path), expected_pid
-        if not self.path.is_absolute() or len(os.fsencode(self.path)) > 100 or not 0 < timeout <= 10:
+        if (not self.path.is_absolute() or len(os.fsencode(self.path)) > 100 or not 0 < timeout <= 10
+                or (expected_pid is not None and (type(expected_pid) is not int or not 0 < expected_pid < 2**31))):
             raise ValueError('invalid bounded agent connection input')
         self.expected_socket = dict(expected_socket)
+        if peer_pid is not None and (type(peer_pid) is not int or not 0 < peer_pid < 2**31):
+            raise ValueError('invalid native socket creator PID')
+        self.expected_peer_pid = expected_pid if peer_pid is None else peer_pid
         self.deadline, self.buffer = time.monotonic() + timeout, bytearray()
         self.verified, self.kill_sent = False, False
         self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -46,8 +51,8 @@ class AgentConnection:
             self._remaining()
             self.socket.connect(str(self.path))
             self._socket_unchanged()
-            peer = peer_identity(self.socket)
-            if peer['uid'] != os.getuid() or peer['pid'] not in (None, expected_pid):
+            self.peer = peer_identity(self.socket)
+            if self.peer['uid'] != os.getuid() or (self.expected_peer_pid is not None and self.peer['pid'] not in (None, self.expected_peer_pid)):
                 raise ValueError('agent peer does not match the owned process')
             if self._reply():
                 raise ValueError('unexpected data in agent greeting')
@@ -98,14 +103,16 @@ class AgentConnection:
         self._remaining()
         self.socket.sendall(b'GETINFO pid\n')
         values = self._reply()
-        if len(values) != 1 or re.fullmatch(rb'[1-9][0-9]{0,9}', values[0]) is None or int(values[0]) != self.expected_pid:
+        if (len(values) != 1 or re.fullmatch(rb'[1-9][0-9]{0,9}', values[0]) is None
+                or (self.expected_pid is not None and int(values[0]) != self.expected_pid)
+                or (self.expected_peer_pid is None and self.peer['pid'] is not None and int(values[0]) != self.peer['pid'])):
             raise ValueError('agent protocol PID differs from the owned child')
         self._socket_unchanged()
         self.verified = True
-        return self.expected_pid
+        return int(values[0])
 
     def shutdown(self):
-        if not self.verified or self.kill_sent:
+        if self.expected_pid is None or not self.verified or self.kill_sent:
             raise ValueError('agent shutdown lacks a fresh identity query')
         self._socket_unchanged()
         self._remaining()
