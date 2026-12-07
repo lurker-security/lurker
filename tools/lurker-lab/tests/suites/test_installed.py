@@ -54,6 +54,14 @@ class InstalledRuntimeTests(unittest.TestCase):
             self.assertEqual(trusted.call_args_list[1].args, (app, True))
             observe.assert_called_once_with(app, files)
 
+    def test_openbsd_cli_keeps_its_native_readonly_payload_layout(self):
+        case = self.fixture.case('S01', host='openbsd')
+        installed = {'path': '/usr/local/bin/lurker', 'layout': 'openbsd', 'sha256': '3'*64, 'files': {}}
+        with patch('lurker_lab.suites.installed.observe_files', return_value={'bytes_match': True, 'admin_owned': True}) as observe:
+            self.assertEqual(installed_candidate(case, {'installed': installed}), '/usr/local/bin/lurker')
+            observe.assert_called_once_with({}, layout='openbsd')
+        self.assertEqual(case.artifact_sha256, installed['sha256'])
+
     def test_mac_cli_refuses_restored_or_mismatched_transactions_before_file_access(self):
         case = self.fixture.case("S01", host="macos")
         transaction = "a" * 32

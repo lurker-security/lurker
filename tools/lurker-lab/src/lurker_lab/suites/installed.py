@@ -24,7 +24,8 @@ def macos_candidate(installed, state):
 def installed_candidate(case, state):
     installed = state["installed"]
     layout = installed.get("layout", "linux")
-    expected = {"linux": "/usr/lib/lurker/bin/lurker", "pkg": "/usr/local/bin/lurker", "netbsd": "/usr/pkg/bin/lurker"}
+    expected = {"linux": "/usr/lib/lurker/bin/lurker", "pkg": "/usr/local/bin/lurker",
+                "netbsd": "/usr/pkg/bin/lurker", "openbsd": "/usr/local/bin/lurker"}
     if layout != "macos" and (layout not in expected or installed["path"] != expected[layout]):
         raise ValueError("installed CLI differs from the admitted native package layout")
     case.artifact_sha256 = installed["sha256"]
