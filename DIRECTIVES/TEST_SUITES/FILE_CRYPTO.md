@@ -106,4 +106,43 @@ The independent format and status references are:
 - https://www.gnupg.org/documentation/manuals/gnupg/GPG-Configuration-Options.html
 
 
+## Recipient agent ownership
+
+E04 and E05 need a separate native agent for each private recipient keyring.
+Use `gpg_agent.py` to start each agent with the documented `--daemon COMMAND` interface.
+The command stays active as the parent of that agent. `--no-detach` alone does not prevent a fork.
+Record the parent PID, child PID, birth times, tool digests, and private directory identities.
+Use `waitpid` to prove that the reported agent is a direct child. Interpret a child status only when the returned PID is nonzero.
+
+Ask the selected native `gpgconf` for the socket path before launch.
+Accept only an empty private home or its exact native hashed socket directory.
+Do not assume that `HOME` or `XDG_RUNTIME_DIR` selects the socket directory.
+Verify the socket inode and native peer UID before each protocol query.
+On Linux, verify the listening socket creator PID against the command-mode parent.
+Use the native BSD peer-credential interface on BSD systems.
+
+To close an agent, query `GETINFO pid` and send `KILLAGENT` on the same held connection.
+First recheck the original child birth time, parent ownership, and directory identities.
+Require the acknowledgement, a reaped child with exit 0, the parent exit, and absent private sockets.
+Remove only the empty socket directory for that exact home. Never remove its runtime parent.
+Do not use `killall`, `gpgconf --kill all`, or an operator agent.
+
+If a native product command remains active, do not request agent shutdown.
+If startup or close ownership is uncertain, keep the original parent and private fixture.
+Record the fixed failure class and startup stage. Do not record native agent output.
+Do not repeat a close request after a failed or incomplete observation.
+
+`test_gpg_agent_scope.py` checks ownership refusal, independent scopes, retained commands, and single-attempt close behavior.
+`test_gpg_agent_native.py` checks two real native agents and their separate normal close operations.
+Assign native GnuPG with `LURKER_LAB_GPG_TOOLS` as specified above.
+These controls do not qualify the installed product. A VM control does not prove native Mac acceptance.
+
+The native lifecycle references are:
+
+- https://www.gnupg.org/documentation/manuals/gnupg/Agent-Commands.html
+- https://www.gnupg.org/documentation/manuals/gnupg/Agent-Options.html
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/agent/gpg-agent.c
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/common/homedir.c
+- https://man.dragonflybsd.org/?command=wait&section=2
+
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
