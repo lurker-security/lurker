@@ -11,6 +11,18 @@ from .probes import capability, resolve_tool
 PAYLOAD = b"Lurker setup capability probe.\nUnicode: Vi\xe1\xbb\x87t Nam.\n"
 
 
+def hybrid_header(data):
+    lines = data.splitlines()
+    if not lines or lines[0] != b"age-encryption.org/v1":
+        return False
+    for line in lines[1:]:
+        if line.startswith(b"--- "):
+            break
+        if line.split()[:2] == [b"->", b"X25519MLKEM768"]:
+            return True
+    return False
+
+
 def probe(host, environment, journal):
     age = resolve_tool("age", host, environment)
     keygen = resolve_tool("age-keygen", host, environment)
@@ -30,7 +42,7 @@ def probe(host, environment, journal):
                     recipients.write_bytes(public.stdout)
                     if trace.succeeds("encrypt", [age, "-R", recipients, "-o", ciphertext, source]):
                         with ciphertext.open("rb") as incoming:
-                            observed["hybrid_stanza"] = b"-> X25519MLKEM768 " in incoming.read(4096)
+                            observed["hybrid_stanza"] = hybrid_header(incoming.read(4096))
                         if trace.succeeds("decrypt", [age, "-d", "-i", identity, "-o", restored, ciphertext]):
                             observed["round_trip"] = restored.read_bytes() == PAYLOAD
             records = trace.records
