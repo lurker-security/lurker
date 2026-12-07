@@ -85,6 +85,13 @@ class GnuPGRecipientFixtureTests(unittest.TestCase):
         self.assertTrue(self.recipients.close()['clean'])
         self.assertFalse(self.recipients.root.exists())
 
+    def test_recipient_agent_policy_is_frozen_in_both_original_launch_intents(self):
+        self.recipients.accepted_agent_exits = (0, 2)
+        self.recipients.prepare()
+        for scope in self.recipients.scopes.values():
+            self.assertEqual(scope.intent['accepted_agent_exits'], [0, 2])
+        self.assertTrue(self.recipients.close()['clean'])
+
     def test_retained_product_ownership_prevents_any_agent_close_or_private_tree_removal(self):
         scope = Mock()
         scope.retained.return_value = [{'kind': 'gnupg-agent-scope', 'reason': 'ownership'}]

@@ -21,8 +21,9 @@ PRIVATE_STDOUT = ('import os,sys;os.umask(0o077);fd=os.open(sys.argv[1],os.O_WRO
 
 
 class GnuPGRecipients:
-    def __init__(self, case, inputs):
+    def __init__(self, case, inputs, *, accepted_agent_exits=(0,)):
         self.case, self.inputs = case, inputs
+        self.accepted_agent_exits = accepted_agent_exits
         self.gpg = Path(inputs.tools['gpg']).resolve()
         self.agent, self.gpgconf = [self.gpg.with_name(name) for name in ('gpg-agent', 'gpgconf')]
         if os.geteuid() == 0 or any(not path.is_file() or not os.access(path, os.X_OK)
@@ -75,7 +76,8 @@ class GnuPGRecipients:
             namespace = admit_socket(realm.home, socket_path)
             self.namespaces[name] = namespace
             scope = GnuPGAgentScope(self.case.work / ('gpg-' + name + '-agent'), self.inputs, self.agent,
-                                   namespace, environment, round_deadline=self.case.plan['deadline'])
+                                   namespace, environment, round_deadline=self.case.plan['deadline'],
+                                   accepted_agent_exits=self.accepted_agent_exits)
             self.scopes[name] = scope
             if scope.ready.get('ready') is not True:
                 self.case.add_evidence(name + '-agent-startup', scope.ready)
