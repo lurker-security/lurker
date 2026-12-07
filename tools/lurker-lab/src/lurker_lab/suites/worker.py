@@ -1,0 +1,186 @@
+"""Execute one frozen native host plan and publish predefined host reports."""
+
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import traceback
+
+from lurker_lab.common.inventory import Host
+from lurker_lab.common.jobs import start_worker
+from lurker_lab.common.lock import HostLock
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.common.source import checkout_source, private_directory
+from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
+from lurker_lab.common.version import tools_identity
+from lurker_lab.environment.profiles import load_profile
+from lurker_lab.environment.worker import LocalTransport
+from .bundles import load_json, publish_manifest
+from .cases import Case
+from .catalog import pilot_catalog
+from .commands import utc_now, utc_text
+from .inputs_transfer import unpack_inputs
+from .native_inputs import observe_setup
+from .native_report import publish_host_report
+from .operations import execute_case, supported_operations
+from .receipts import host_record
+from .schema import digest, fields, schema
+from .snapshots import exit_code
+from .workspace import BuildInputs
+
+
+PHASES = {name: index for index, name in enumerate(("source", "build", "install", "exercise", "finalize"))}
+
+
+def native_identity(host):
+    return parse_identity(host, subprocess.check_output(["/bin/sh", "-c", IDENTITY_PROBE]))
+
+
+def required_tools(recipe):
+    operation = recipe["operation"]
+    if operation in {"workspace-check", "workspace-tests"}:
+        return {"git", "cargo", "rustc"}
+    if operation == "script-tests":
+        return {"git", "python", "cc"}
+    if operation == "release-build":
+        tools = {"git", "python", "cargo", "rustc", "cc", "c++", "cmake", "make", "patch"}
+        backends = recipe["parameters"]["backends"]
+        if "gocryptfs" in backends:
+            tools.add("go")
+        if "cryptomator" in backends:
+            tools.update({"java", "maven"})
+        return tools
+    return {"python"}
+
+
+def execute(request, job):
+    fields(request, "schema round host identity token plan_sha256 archive archive_sha256 tools_path tools_sha256 python report_runtime")
+    schema(request["schema"])
+    digest(request["plan_sha256"])
+    host = Host(**request["host"])
+    identity = native_identity(host)
+    if identity.record() != request["identity"]:
+        raise ValueError("native host identity changed after qualification dispatch")
+    lock = HostLock(LocalTransport(), identity, request["token"], request["round"])
+    owner = lock.acquire()
+    started = utc_text(utc_now())
+    job = Path(job)
+    frozen = unpack_inputs(request["archive"], request["archive_sha256"], job / "inputs")
+    plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
+    if plan["round"] != request["round"] or plan_sha != request["plan_sha256"] or host.id not in plan["hosts"]:
+        raise ValueError("native worker received a different frozen round")
+    if (sha256_file(request["tools_path"]) != request["tools_sha256"]
+            or hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest() != request["tools_sha256"]
+            or tools_identity()["commit"] != plan["suite_commit"]):
+        raise ValueError("native worker code differs from the frozen suite revision")
+    inventory = load_json(frozen["files"]["inventory.json"])
+    if json_bytes(inventory["hosts"][host.id]) != json_bytes(request["host"]):
+        raise ValueError("native host assignment differs from the frozen inventory")
+    profile = load_profile(host.id)
+    if load_json(frozen["files"]["profiles.json"])["hosts"][host.id] != profile:
+        raise ValueError("native setup profile differs from the frozen plan")
+    handoff = load_json(frozen["files"]["setup/" + host.id + ".json"])
+    if (handoff["status"] != "available" or handoff["receipt"].get("prerequisites", {}).get("report-runtime") != request["report_runtime"]
+            or request["report_runtime"]["python"] != request["python"]):
+        raise ValueError("native launch runtime differs from the frozen setup handoff")
+    if frozen["catalog"]["kind"] != "pilot":
+        raise ValueError("this worker requires an implemented qualification catalog before a full round")
+    first = next(recipe for recipe in frozen["catalog"]["recipes"].values() if recipe["id"] == "B01")
+    expected_catalog, expected_rows = pilot_catalog(plan["hosts"], first["parameters"]["lockfile_sha256"], supported_operations(host.id))
+    if expected_catalog != frozen["catalog"] or expected_rows != plan["plan"]:
+        raise ValueError("native executable recipes differ from the suite's predefined catalog")
+    roots = host.resolved_roots(identity.home)
+    facts = Path(roots["result_root"]) / plan["round"] / host.id / "facts"
+    if facts.exists() or facts.is_symlink():
+        raise ValueError("native host facts already exist; observe the original worker instead of restarting")
+    private_directory(facts)
+    observed = observe_setup(handoff, host, profile, identity, roots)
+    atomic_json(facts / "evidence/setup-recheck.json", observed)
+    if not all(observed["tool_ready"].get(name) for name in ("git", "python")):
+        observed["ready"] = False
+        observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable"})
+    source = load_json(frozen["files"]["source.json"])
+    checkout = Path(roots["source_root"]) / plan["round"]
+    if observed["ready"]:
+        private_directory(checkout.parent)
+        checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
+        if sha256_file(checkout / "Cargo.lock") != first["parameters"]["lockfile_sha256"]:
+            raise ValueError("native source lockfile differs from the predefined build input")
+    environment = observed["environment"] | {"CARGO_TARGET_DIR": str(job / "cargo-target")}
+    inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
+                         Path(request["tools_path"]), request["tools_sha256"])
+    state = {"artifacts": [{"name": "product-source", "kind": "source", "sha256": source["sha256"], "bytes": source["bytes"]}],
+             "retained": [], "resources": [], "pending_cleanup": []}
+    assets = load_json(frozen["files"]["source-assets.json"])
+    if assets["commit"] != source["commit"]:
+        raise ValueError("native integration assets differ from the selected product")
+    context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
+               "assets": assets["files"], "archive": str(job / "inputs")}
+    outcomes = {}
+    rows = [row for row in plan["plan"] if row["host"] == host.id]
+    rows.sort(key=lambda row: (PHASES[frozen["catalog"]["recipes"][row["recipe_sha256"]]["phase"]], row["key"]))
+    for row in rows:
+        recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
+        artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None
+        case = Case(plan, row, recipe, plan_sha, facts, job / "cases", artifact)
+
+        def run(current):
+            if any(outcomes[required]["status"] != "PASS" for required in row["requires"]):
+                current.block("dependency")
+            if not observed["ready"]:
+                current.block("setup", {"issues": observed["issues"]})
+            if state["retained"] and recipe["phase"] != "finalize":
+                current.block("setup", {"capability": "exclusive-native-resources", "retained": len(state["retained"])})
+            missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
+            if missing:
+                current.block("setup", {"capability": "native-case-tools", "missing": missing})
+            execute_case(current, context)
+
+        outcome = case.run(run)
+        outcomes[row["key"]] = outcome
+        state["retained"].extend(case.retained)
+        if case.cleanup in {"unknown", "retained"}:
+            state["pending_cleanup"].append(case.prefix)
+        atomic_json(job / "progress.json", {"schema": 1, "round": plan["round"], "host": host.id,
+                                           "completed": len(outcomes), "planned": len(rows), "last_key": row["key"]})
+    retained = sorted(set(state["pending_cleanup"]))
+    if state.get("package_transaction") and not state["package_transaction"]["restored"]:
+        retained.append("package-" + state["package_transaction"]["id"])
+    if state["retained"]:
+        retained.append("native-process-ownership")
+    tools = observed["tools"] + [{"name": "lurker-lab", "path": request["tools_path"], "version": plan["suite_commit"], "sha256": request["tools_sha256"]}]
+    value = {"schema": 1, "round": plan["round"], "host": host.id, "plan_sha256": plan_sha,
+             "os": identity.system, "release": identity.release, "arch": identity.arch,
+             "kernel": " ".join((identity.system, identity.release, os.uname().version)), "boot_ids": [identity.boot], "login_uid": identity.uid,
+             "started": started, "ended": utc_text(utc_now()), "profile_sha256": profile["sha256"], "setup_sha256": handoff["sha256"],
+             "product_commit": plan["product_commit"], "suite_commit": plan["suite_commit"], "tools": tools,
+             "packages": state["artifacts"], "cleanup": "retained" if retained else "clean", "retained": retained}
+    host_record(value, plan, host.id, plan_sha)
+    atomic_json(facts / "host.json", value)
+    publish_manifest(facts, plan["round"], host.id, plan_sha)
+    destination = facts.parent / "bundle"
+    published = publish_host_report(job / "inputs", host.id, facts, destination, value["ended"])
+    if not retained:
+        lock.release()
+    return {"schema": 1, "status": published["results"]["verdict"], "round": plan["round"], "host": host.id,
+            "bundle": str(destination), "manifest_sha256": published["manifest_sha256"],
+            "report": str(destination / published["report"]), "lock_retained": bool(retained)}
+
+
+def main():
+    request_path, job = Path(sys.argv[1]), Path(sys.argv[2])
+    start_worker(job)
+    try:
+        result = execute(read_json(request_path), job)
+        code = exit_code(result["status"])
+    except Exception as error:
+        traceback.print_exc()
+        result = {"schema": 1, "status": "failed", "reason": str(error), "lock_retained": True}
+        code = 1
+    atomic_json(job / "terminal.json", result)
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

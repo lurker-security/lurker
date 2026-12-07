@@ -1,0 +1,138 @@
+from copy import deepcopy
+import hashlib
+import io
+import os
+from pathlib import Path
+import sys
+from unittest.mock import patch
+import unittest
+
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.common.ssh import Identity
+from lurker_lab.environment.profiles import load_profile
+from lurker_lab.suites.frozen import freeze_archive, verify_archive
+from lurker_lab.suites.inputs_transfer import pack_inputs
+from lurker_lab.suites.worker import execute, main, required_tools
+from test_handoff import setup_receipt
+import test_planner as fixtures
+
+
+class NativeWorkerControlTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.FrozenPilotPlannerTests()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.root = self.fixture.fixture.root
+        self.identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", os.getuid(),
+                                 str(self.root / "home"), "e" * 64, "native-control-boot", "/usr/bin/sudo")
+        self.runtime = {"python": sys.executable, "site": str(self.root / "runtime"), "files": {},
+                        "context": {"python": {"sha256": sha256_file(Path(sys.executable).resolve())}}}
+        receipt = setup_receipt()
+        receipt.update(identity=self.identity.record(), profile_sha256=load_profile("debian")["sha256"],
+                       prerequisites={"report-runtime": self.runtime})
+        self.fixture.site.output_root.mkdir(mode=0o700)
+        atomic_json(self.fixture.site.output_root / "setup/001/hosts/debian/receipt.json", receipt)
+        self.archive = self.fixture.prepare()
+        self.frozen = verify_archive(self.archive)
+        self.job = self.root / "worker-job"
+        self.job.mkdir(mode=0o700)
+        self.request = self.packet(self.archive)
+
+    def packet(self, archive):
+        frozen = verify_archive(archive)
+        transfer = archive.parent / (archive.name + "-inputs.tar.gz")
+        packed = pack_inputs(archive, transfer)
+        return {"schema": 1, "round": frozen["plan"]["round"], "host": read_json(archive / "inventory.json")["hosts"]["debian"],
+                "identity": self.identity.record(), "token": "1" * 32, "plan_sha256": frozen["plan_sha256"],
+                "archive": str(transfer), "archive_sha256": packed["sha256"], "tools_path": str(archive / "tools.zip"),
+                "tools_sha256": sha256_file(archive / "tools.zip"), "python": sys.executable, "report_runtime": self.runtime}
+
+    def test_stale_setup_produces_all_predefined_receipts_and_an_offline_incomplete_report(self):
+        observed = {"ready": False, "issues": [{"id": "setup.receipt", "problem": "controlled stale setup"}],
+                    "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
+                    "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
+                    "tool_ready": {"git": True, "python": True},
+                    "tools": [{"name": "python", "path": sys.executable, "version": sys.version.splitlines()[0],
+                               "sha256": sha256_file(Path(sys.executable).resolve())}]}
+        with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
+             patch("lurker_lab.suites.worker.HostLock") as lock, \
+             patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
+             patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
+             patch("lurker_lab.suites.worker.checkout_source", side_effect=AssertionError("stale setup must not clone")), \
+             patch("lurker_lab.suites.worker.execute_case", side_effect=AssertionError("stale setup must not execute")):
+            lock.return_value.acquire.return_value = {"token": "1" * 32}
+            result = execute(self.request, self.job)
+            lock.return_value.release.assert_called_once()
+        self.assertEqual((result["status"], result["lock_retained"]), ("INCOMPLETE", False))
+        bundle = Path(result["bundle"])
+        results = read_json(bundle / "native" / result["round"] / "reports/1/hosts/debian/results.json")
+        self.assertEqual(results["counts"], {"planned": 8, "PASS": 0, "FAIL": 0, "BLOCKED": 8, "MISSING": 0, "INVALID": 0})
+        self.assertTrue(Path(result["report"]).is_file())
+        self.assertEqual(read_json(bundle / "host.json")["cleanup"], "clean")
+
+    def test_consistent_hash_relabeling_cannot_replace_the_native_recipe_catalog(self):
+        plan, catalog = deepcopy(self.frozen["plan"]), deepcopy(self.frozen["catalog"])
+        row = next(item for item in plan["plan"] if item["id"] == "B04")
+        recipe = catalog["recipes"].pop(row["recipe_sha256"])
+        recipe["parameters"]["backends"].remove("cryfs")
+        row["recipe_sha256"] = hashlib.sha256(json_bytes(recipe)).hexdigest()
+        catalog["recipes"][row["recipe_sha256"]] = recipe
+        inputs = {name: data for name, data in self.frozen["files"].items() if name != "round.json"}
+        inputs["catalog.json"] = json_bytes(catalog)
+        altered = self.root / "altered"
+        freeze_archive(altered, plan, inputs)
+        request = self.packet(altered)
+        with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
+             patch("lurker_lab.suites.worker.HostLock") as lock, \
+             patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
+             patch("lurker_lab.suites.worker.observe_setup", side_effect=AssertionError("must reject before native phases")):
+            with self.assertRaisesRegex(ValueError, "predefined catalog"):
+                execute(request, self.job)
+            lock.return_value.release.assert_not_called()
+
+    def test_native_failures_stop_dependencies_but_keep_independent_cases_and_reports(self):
+        from lurker_lab.suites.native_inputs import ARGUMENTS
+        observed = {"ready": True, "issues": [], "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
+                    "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
+                    "tool_ready": dict.fromkeys(ARGUMENTS, True),
+                    "tools": [{"name": "python", "path": sys.executable, "version": sys.version.splitlines()[0],
+                               "sha256": sha256_file(Path(sys.executable).resolve())}]}
+        executed = []
+        def native_failure(case, context):
+            # A real child supplies a failing first observation. This controls
+            # worker scheduling without running product builds or package actions.
+            executed.append(case.planned["id"])
+            case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
+                         context["inputs"].environment, observe=lambda result: result["exit"] == 0)
+        with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
+             patch("lurker_lab.suites.worker.HostLock") as lock, \
+             patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
+             patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
+             patch("lurker_lab.suites.worker.execute_case", side_effect=native_failure):
+            lock.return_value.acquire.return_value = {"token": "1" * 32}
+            result = execute(self.request, self.job)
+            lock.return_value.release.assert_called_once()
+        self.assertEqual(executed, ["B01", "B02", "B03", "B04"])
+        results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
+        self.assertEqual((result["status"], results["counts"]["FAIL"], results["counts"]["BLOCKED"]), ("FAIL", 4, 4))
+        self.assertFalse(result["lock_retained"])
+
+    def test_unexpected_tool_failure_publishes_a_terminal_error_without_claiming_cleanup(self):
+        request = self.root / "private-request.json"
+        atomic_json(request, self.request)
+        with patch.object(sys, "argv", ["worker", str(request), str(self.job)]), \
+             patch("lurker_lab.suites.worker.execute", side_effect=RuntimeError("native control fault")), \
+             patch("sys.stderr", new_callable=io.StringIO):
+            self.assertEqual(main(), 1)
+        result = read_json(self.job / "terminal.json")
+        self.assertEqual(result["status"], "failed")
+        self.assertTrue(result["lock_retained"])
+
+
+class NativeToolScopeTests(unittest.TestCase):
+    def test_cpp_only_release_does_not_depend_on_go_or_java(self):
+        recipe = {"operation": "release-build", "parameters": {"backends": ["cgd", "cryfs"]}}
+        self.assertNotIn("go", required_tools(recipe))
+        self.assertNotIn("java", required_tools(recipe))
+        recipe["parameters"]["backends"] = ["gocryptfs", "cryptomator"]
+        self.assertTrue({"go", "java", "maven"}.issubset(required_tools(recipe)))
