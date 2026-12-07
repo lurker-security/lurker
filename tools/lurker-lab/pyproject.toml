@@ -12,6 +12,7 @@ dependencies = ["Jinja2==3.1.6", "MarkupSafe==3.0.4"]
 [project.scripts]
 lurker-env = "lurker_lab.environment.cli:main"
 lurker-test = "lurker_lab.suites.cli:main"
+lurker-test-worker = "lurker_lab.suites.worker_cli:main"
 
 [tool.hatch.build.hooks.custom]
 
