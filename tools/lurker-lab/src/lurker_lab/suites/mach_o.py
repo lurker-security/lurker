@@ -58,6 +58,7 @@ def inspect_macho(path, architecture="arm64"):
             raise ValueError("native Mach-O header differs from its declared target")
         commands = read(start + 32, command_bytes)
         sections, ranges, cursor = {}, [], 0
+        libraries, rpaths, identifier = [], [], None
 
         def name(value):
             text, separator, padding = value.partition(b"\0")
@@ -71,6 +72,31 @@ def inspect_macho(path, architecture="arm64"):
             command, length = struct.unpack_from("<II", commands, cursor)
             if length < 8 or length % 8 or cursor + length > len(commands):
                 raise ValueError("native Mach-O load command has an invalid size")
+            if command in {0xC, 0xD, 0x80000018, 0x8000001F, 0x20, 0x80000023, 0x8000001C}:
+                minimum = 12 if command == 0x8000001C else 24
+                if length < minimum:
+                    raise ValueError("native Mach-O linkage command is truncated")
+                offset = struct.unpack_from("<I", commands, cursor + 8)[0]
+                if not minimum <= offset < length:
+                    raise ValueError("native Mach-O linkage name overlaps its command fields")
+                value, separator, padding = commands[cursor + offset:cursor + length].partition(b"\0")
+                if not value or not separator or any(padding) or any(byte < 32 or byte == 127 for byte in value):
+                    raise ValueError("native Mach-O linkage name is empty, unbounded or ambiguous")
+                value = value.decode("utf-8", errors="strict")
+                if command == 0x8000001C:
+                    if value in rpaths:
+                        raise ValueError("native Mach-O has duplicate runtime search paths")
+                    rpaths.append(value)
+                else:
+                    timestamp, current, compatibility = struct.unpack_from("<III", commands, cursor + 12)
+                    record = {"command": command, "name": value, "current_version": current,
+                              "compatibility_version": compatibility}
+                    if command == 0xD:
+                        if identifier is not None:
+                            raise ValueError("native Mach-O has multiple library identities")
+                        identifier = record
+                    else:
+                        libraries.append(record)
             if command == 0x19:  # LC_SEGMENT_64
                 if length < 72:
                     raise ValueError("native Mach-O segment command is truncated")
@@ -112,4 +138,4 @@ def inspect_macho(path, architecture="arm64"):
                 after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
             raise ValueError("native Mach-O changed during section observation")
     return {"schema": 1, "architecture": architecture, "filetype": filetype, "cpu_subtype": subtype,
-            "flags": flags, "sections": sections}
+            "flags": flags, "sections": sections, "libraries": libraries, "rpaths": rpaths, "identifier": identifier}

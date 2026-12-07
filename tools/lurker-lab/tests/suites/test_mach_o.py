@@ -17,6 +17,16 @@ def image(code=b'fixed native executable text', cpu=0x0100000C, extra_command=b'
     return (header + segment + section + extra_command).ljust(offset, b'\0') + code
 
 
+def linkage(command, name):
+    minimum = 12 if command == 0x8000001C else 24
+    data = name.encode() + b'\0'
+    length = (minimum + len(data) + 7) // 8 * 8
+    fields = struct.pack('<III', command, length, minimum)
+    if minimum == 24:
+        fields += struct.pack('<III', 0, 0x10000, 0x10000)
+    return (fields + data).ljust(length, b'\0')
+
+
 class NativeMachOSectionTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -38,6 +48,19 @@ class NativeMachOSectionTests(unittest.TestCase):
         before = self.inspect(image())
         after = self.inspect(image(extra_command=struct.pack('<IIII', 0x1D, 16, 0, 0)))
         self.assertEqual(before['sections'], after['sections'])
+
+    def test_native_linkages_and_runtime_paths_are_independently_observed(self):
+        result = self.inspect(image(extra_command=linkage(0xC, '/usr/lib/libSystem.B.dylib')))
+        self.assertEqual(result['libraries'], [{'command': 0xC, 'name': '/usr/lib/libSystem.B.dylib',
+                                              'current_version': 0x10000, 'compatibility_version': 0x10000}])
+        self.assertEqual(self.inspect(image(extra_command=linkage(0x8000001C, '@loader_path')))['rpaths'], ['@loader_path'])
+        self.assertEqual(self.inspect(image(extra_command=linkage(0xD, '@rpath/libprobe.dylib')))['identifier']['name'], '@rpath/libprobe.dylib')
+
+    def test_linkage_names_cannot_overlap_fields_or_lack_termination(self):
+        valid = linkage(0xC, '/usr/lib/libSystem.B.dylib')
+        for bad in (valid[:8] + struct.pack('<I', 8) + valid[12:], valid[:-1] + b'x', linkage(0xC, 'bad\npath')):
+            with self.assertRaises(ValueError):
+                self.inspect(image(extra_command=bad))
 
     def test_universal_arm64_slice_is_selected_without_cross_architecture_credit(self):
         arm, intel = image(), image(b'intel text', cpu=0x01000007)
