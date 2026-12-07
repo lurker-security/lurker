@@ -19,7 +19,7 @@ from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
 from .receipt_changes import compare as compare_capabilities
-from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_ufs2, netbsd_fuse_probe, sdks, tool_aliases
+from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_ufs2, netbsd_fuse, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -114,7 +114,7 @@ def execute(request, job):
         if name in os.environ:
             exported[name] = os.environ[name]
     prerequisites = {}
-    if identity.system in ("Linux", "FreeBSD"):
+    if identity.system in ("Linux", "FreeBSD", "NetBSD"):
         observed_capabilities = {record["id"]: record for record in capabilities}
         build_source, build_source_record = None, None
         build_environment = environment | exported
@@ -126,8 +126,10 @@ def execute(request, job):
         if identity.system == "Linux":
             recipes = ((linux_filesystem, {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.pkg-config", "headers.fuse3", "tool.readelf"}),
                        (linux_ufs2, {"tool.cc", "tool.cargo", "tool.rustc", "tool.pkg-config", "headers.fuse3"}))
-        else:
+        elif identity.system == "FreeBSD":
             recipes = ((freebsd_guardian, {"tool.gcc14", "tool.python", "tool.make", "tool.pkg-config", "tool.readelf"}),)
+        else:
+            recipes = ((netbsd_fuse, {"tool.cc", "tool.python"}),)
         for module, required in recipes:
             blocked_build = sorted(name for name in required if observed_capabilities.get(name, {}).get("status") != "ready")
             if blocked_build:
@@ -144,8 +146,6 @@ def execute(request, job):
             changes.extend(native_changes)
             capabilities.append(native_capability)
     capabilities.append(age_probe.probe(host, environment, job))
-    if identity.system == "NetBSD":
-        capabilities.append(netbsd_fuse_probe.probe(host, environment, job))
     capabilities.extend(gnupg_probe.probe(host, environment, job))
     capabilities.extend(cms_probe.probe(host, environment, job))
     destination = Path(roots["source_root"]) / "development"
