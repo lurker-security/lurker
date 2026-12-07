@@ -1,6 +1,7 @@
 """Opt-in upstream PQ fixture controls; these never execute Lurker."""
 
 from datetime import timedelta
+from dataclasses import replace
 import hashlib
 import json
 import os
@@ -19,6 +20,7 @@ from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.gpg_recipients_fixture import GnuPGRecipients
 from lurker_lab.suites.gpg_recipient_metadata import recipient_profile
 from test_schema import plan
+import test_gpg_recipients as controls
 
 
 @unittest.skipUnless(os.environ.get('LURKER_LAB_GPG_TOOLS'), 'native GnuPG tools were not explicitly assigned')
@@ -83,3 +85,24 @@ class NativeGnuPGRecipientFixtures(unittest.TestCase):
                 clean = recipients.close()['clean']
             if clean and case is not None and not case.retained:
                 shutil.rmtree(root)
+
+
+@unittest.skipUnless(os.environ.get('LURKER_LAB_GPG_TOOLS'), 'native GnuPG tools were not explicitly assigned')
+class NativeGnuPGRecipientCLIControls(unittest.TestCase):
+    def setUp(self):
+        self.control = controls.GnuPGRecipientCaseTests()
+        self.control.setUp()
+        self.addCleanup(self.control.doCleanups)
+        tools = json.loads(Path(os.environ['LURKER_LAB_GPG_TOOLS']).read_text())
+        self.control.inputs = replace(self.control.inputs, tools=self.control.inputs.tools | tools)
+
+    def verify(self, host):
+        result = self.control.execute(host)
+        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'),
+                         result['steps'][-1]['id'] if result['steps'] else 'no-executed-assertion')
+
+    def test_e04_with_native_pq_crypto_and_an_inert_cli_boundary(self):
+        self.verify('debian')
+
+    def test_e04_happy_only_mac_policy_with_native_crypto_on_this_vm(self):
+        self.verify('macos')
