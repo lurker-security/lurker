@@ -10,14 +10,19 @@ from .records import atomic_bytes, atomic_json, read_json, reject_constant, sha2
 from .source import private_directory
 
 
-def process_identity(pid):
+def process_identity(pid, signature_tz=None):
+    if signature_tz not in (None, "UTC"):
+        raise ValueError("unsupported process identity timezone")
+    environment = os.environ | {"LC_ALL": "C"}
+    if signature_tz is not None:
+        environment["TZ"] = signature_tz
     result = subprocess.run(["ps", "-p", str(pid), "-o", "lstart="], capture_output=True, text=True, timeout=10,
-                            env=os.environ | {"LC_ALL": "C"})
+                            env=environment)
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def live_identity(record):
-    return bool(record.get("signature")) and process_identity(record["pid"]) == record["signature"]
+    return bool(record.get("signature")) and process_identity(record["pid"], record.get("signature_tz")) == record["signature"]
 
 
 def launch_job(root, request_path, request_digest, tools_path, tools_digest, module):

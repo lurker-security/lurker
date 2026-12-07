@@ -7,7 +7,7 @@ from unittest.mock import patch
 import tempfile
 import unittest
 
-from lurker_lab.common.jobs import launch_job, observe_job, process_identity
+from lurker_lab.common.jobs import launch_job, live_identity, observe_job, process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
 from lurker_lab.environment.report_runtime import inventory
 
@@ -30,6 +30,16 @@ class JobTests(unittest.TestCase):
         with patch.dict(os.environ, {"LC_ALL": "unavailable-fixture-locale"}):
             self.assertEqual(process_identity(os.getpid()), expected)
             self.assertEqual(os.environ["LC_ALL"], "unavailable-fixture-locale")
+
+    def test_explicit_utc_child_identity_survives_a_different_observer_timezone(self):
+        record = {"pid": os.getpid(), "signature": process_identity(os.getpid(), "UTC"), "signature_tz": "UTC"}
+        with patch.dict(os.environ, {"TZ": "America/New_York"}):
+            self.assertTrue(live_identity(record))
+            legacy = {"pid": os.getpid(), "signature": process_identity(os.getpid())}
+            self.assertTrue(live_identity(legacy))
+        self.assertTrue(live_identity(record))
+        with self.assertRaises(ValueError):
+            process_identity(os.getpid(), "unknown")
 
     def test_terminal_receipt_is_observed_without_relaunch(self):
         with tempfile.TemporaryDirectory() as directory:
