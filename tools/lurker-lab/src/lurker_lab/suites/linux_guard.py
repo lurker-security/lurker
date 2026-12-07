@@ -1,0 +1,93 @@
+"""Fixed Linux administrator path and live machine-lock checks."""
+
+from .bundles import load_json
+
+
+def root_path(value, directory=False):
+    from pathlib import Path
+    import stat
+    path = Path(value)
+    if not path.is_absolute() or path != path.resolve(strict=True):
+        raise ValueError('administrator Linux path is not canonical')
+    for entry in (path, *path.parents):
+        info = entry.lstat()
+        if info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
+            raise ValueError('administrator Linux path has an unsafe owner, group, mode or link')
+    info = path.stat()
+    if not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1):
+        raise ValueError('administrator Linux path has the wrong type or multiple links')
+    return path
+
+
+def root_directory(value, mode=0o700):
+    from pathlib import Path
+    path = Path(value)
+    if not path.exists():
+        root_directory(path.parent, 0o755)
+        path.mkdir(mode=mode)
+        path.chmod(mode)
+    return root_path(path, True)
+
+
+def save_record(path, value):
+    import json
+    import os
+    from pathlib import Path
+    import tempfile
+    root_path(path.parent, True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            output.write((json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n').encode())
+            output.flush()
+            os.fsync(output.fileno())
+        temporary.chmod(0o600)
+        os.replace(temporary, path)
+        temporary = None
+        descriptor = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def guard_owner(owner):
+    import hashlib
+    import os
+    from pathlib import Path
+    import platform
+    import pwd
+    import re
+    if (os.geteuid() != 0 or platform.system() != 'Linux' or not isinstance(owner, dict)
+            or set(owner) != {'schema', 'token', 'operation', 'machine', 'boot', 'uid', 'host_id'}
+            or type(owner['schema']) is not int or owner['schema'] != 1 or type(owner['uid']) is not int or owner['uid'] <= 0
+            or not isinstance(owner['token'], str) or re.fullmatch('[a-f0-9]{32}', owner['token']) is None
+            or not isinstance(owner['machine'], str) or re.fullmatch('[a-f0-9]{64}', owner['machine']) is None
+            or not isinstance(owner['operation'], str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}', owner['operation']) is None):
+        raise ValueError('invalid Linux administrator or machine-lock identity')
+    distributions = {'archlinux': 'arch', 'debian': 'debian', 'ubuntu': 'ubuntu', 'fedora': 'fedora', 'opensuse': 'opensuse-leap', 'gentoo': 'gentoo'}
+    release = root_path(Path('/etc/os-release').resolve(strict=True)).read_text()
+    ids = [line[3:].strip().strip('"') for line in release.splitlines() if line.startswith('ID=')]
+    if owner['host_id'] not in distributions or ids != [distributions[owner['host_id']]]:
+        raise ValueError('Linux machine lock differs from the native distribution')
+    active = root_path('/var/db/lurker-lab/active', True)
+    if load_json(root_path(active/'owner.json').read_bytes()) != owner or root_path(active/'token').read_text().strip() != owner['token']:
+        raise ValueError('Linux administrator operation does not own the active machine lock')
+    machine = 'machine-id:' + root_path('/etc/machine-id').read_text().strip()
+    if (hashlib.sha256(machine.encode()).hexdigest() != owner['machine']
+            or Path('/proc/sys/kernel/random/boot_id').read_text().strip() != owner['boot']):
+        raise ValueError('Linux machine or boot identity changed')
+    pwd.getpwuid(owner['uid'])
+    return owner
+
+
+def administrator_python():
+    from pathlib import Path
+    path = root_path(Path('/usr/bin/python3').resolve(strict=True))
+    if path.parent != Path('/usr/bin') or not path.stat().st_mode & 0o111:
+        raise ValueError('Linux administrator Python is outside the native OS binary prefix')
+    return str(path)
