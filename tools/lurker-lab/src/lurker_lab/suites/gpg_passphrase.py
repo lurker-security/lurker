@@ -76,7 +76,8 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
             profile = symmetric_profile(cipher)
             case.add_evidence(name + '-packet-profile', profile)
             case.check(name + '-packet-profile', profile.get('valid') is True and all(
-                profile.get(key) == value for key, value in case.recipe['parameters']['gpg_profile'].items()))
+                profile.get(key) == value for key, value in case.recipe['parameters']['gpg_profile'].items())
+                and (profile.get('encrypted_data_version') != 2 or profile.get('encrypted_data_cipher') == 9))
             result = case.private_terminal_operation(name + '-decrypt',
                 [binary, 'decrypt', '--type', 'gnupg', '--passphrase', str(cipher), str(restored)],
                 case.work, environment, inputs, ['Passphrase: '], [credential])

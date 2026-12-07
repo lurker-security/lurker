@@ -84,8 +84,14 @@ def observe_symmetric_prefix(stream):
         data_version = number(1)
         if (version, data_version) not in ((4, 1), (6, 2)):
             raise ValueError('incompatible SKESK and SEIPD versions')
+        data_profile = {}
+        if data_version == 2:
+            if length < 4:
+                raise ValueError('incomplete SEIPDv2 parameters')
+            data_profile = {'encrypted_data_cipher': number(1), 'encrypted_data_aead': number(1)}
+            number(1)  # Chunk size is not a cipher or S2K parameter.
         return {'schema': 1, 'valid': True, 'skesk_version': version, 'cipher': cipher, **result,
-                'wrapped_session_key_bytes': wrapped, 'encrypted_data_tag': tag, 'encrypted_data_version': data_version}
+                'wrapped_session_key_bytes': wrapped, 'encrypted_data_tag': tag, 'encrypted_data_version': data_version, **data_profile}
     except (OSError, ValueError):
         return {'schema': 1, 'valid': False, 'problem': 'malformed-openpgp-symmetric-prefix'}
 

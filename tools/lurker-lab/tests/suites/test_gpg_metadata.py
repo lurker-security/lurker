@@ -54,13 +54,20 @@ class GnuPGMetadataTests(unittest.TestCase):
 
     def test_v6_profile_records_the_same_crypto_fields_and_validates_its_field_count(self):
         body = bytes([6, 26, 9, 3, 11]) + SKESK[2:] + bytes(12) + bytes(48)
-        prefix = packet(3, body) + bytes([0xd2, 233, 2])
+        prefix = packet(3, body) + bytes([0xd2, 233, 2, 9, 3, 0])
         value = observe_symmetric_prefix(io.BytesIO(prefix))
         self.assertTrue(value['valid'])
         self.assertEqual((value['skesk_version'], value['cipher'], value['count']), (6, 9, 65011712))
+        self.assertEqual((value['encrypted_data_cipher'], value['encrypted_data_aead']), (9, 3))
         malformed = bytearray(body)
         malformed[1] = 25
         self.assertFalse(observe_symmetric_prefix(io.BytesIO(packet(3, malformed) + bytes([0xd2, 233, 2])))['valid'])
+
+    def test_v6_payload_cipher_is_observed_independently_from_the_session_key_cipher(self):
+        body = bytes([6, 26, 9, 3, 11]) + SKESK[2:] + bytes(12) + bytes(48)
+        value = observe_symmetric_prefix(io.BytesIO(packet(3, body) + bytes([0xd2, 233, 2, 7, 3, 0])))
+        self.assertTrue(value['valid'])
+        self.assertEqual((value['cipher'], value['encrypted_data_cipher']), (9, 7))
 
     def test_mixed_packet_versions_or_unprotected_data_are_rejected(self):
         for data in (packet(3, SKESK) + bytes([0xd2, 233, 2]), packet(3, SKESK) + packet(9, b'\x01'),
