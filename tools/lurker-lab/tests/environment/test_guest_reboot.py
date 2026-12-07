@@ -1,0 +1,128 @@
+from dataclasses import replace
+from pathlib import Path
+import tempfile
+import subprocess
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.ssh import Identity
+from lurker_lab.environment.guest_reboot import PREFLIGHT, REBOOT, ROOT_REBOOT, owner_record, run
+
+
+class GuestRebootTests(unittest.TestCase):
+    def test_generated_reboot_programs_have_valid_native_posix_shell_syntax(self):
+        for script in (PREFLIGHT, REBOOT, ROOT_REBOOT):
+            result = subprocess.run(["/bin/sh", "-n"], input=script, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def fixture(self, temporary):
+        host = replace(load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["archlinux"], reboot_guest=True)
+        site = SimpleNamespace(output_root=Path(temporary), sha256="inventory")
+        before = Identity(host.id, "Linux", "x86_64", "old-kernel", "arch", "", 1401, "/home/tester", "machine", "boot-1", "/usr/bin/sudo")
+        return site, host, before
+
+    def test_verified_new_boot_releases_only_the_original_lock_and_can_be_collected_again(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            site, host, before = self.fixture(temporary)
+            after = replace(before, boot="boot-2", release="7.3.7-arch1-1")
+            locks = {}
+            def make_lock(transport, identity, token, operation):
+                lock = Mock()
+                owner = owner_record(identity, token, operation)
+                lock.inspect.side_effect = lambda: locks.get(operation)
+                lock.acquire.side_effect = lambda: locks.setdefault(operation, owner)
+                lock.release.side_effect = lambda: locks.pop(operation)
+                return lock
+            with patch("lurker_lab.environment.guest_reboot.SSH"), \
+                 patch("lurker_lab.environment.guest_reboot.capture", return_value="native-fixture"), \
+                 patch("lurker_lab.environment.guest_reboot.HostLock", side_effect=make_lock), \
+                 patch("lurker_lab.environment.guest_reboot.tools_identity", return_value={"commit": "a" * 40}), \
+                 patch("lurker_lab.environment.guest_reboot.identify", return_value=after), \
+                 patch("lurker_lab.environment.guest_reboot.observe", return_value={"status": "running"}) as launch:
+                result = run(site, host, before, expected_release=after.release)
+                self.assertEqual(result["status"], "ready")
+                self.assertFalse(result["lock_retained"])
+                again = run(site, host, after, resume=result["operation"])
+                self.assertEqual(again["status"], "ready")
+                self.assertEqual(launch.call_count, 1)
+
+    def test_unexpected_kernel_keeps_the_lock_and_resume_does_not_reboot_again(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            site, host, before = self.fixture(temporary)
+            after = replace(before, boot="boot-2", release="wrong-kernel")
+            lock = Mock()
+            def make_lock(transport, identity, token, operation):
+                lock.inspect.return_value = owner_record(identity, token, operation)
+                return lock
+            with patch("lurker_lab.environment.guest_reboot.SSH"), \
+                 patch("lurker_lab.environment.guest_reboot.capture", return_value="native-fixture"), \
+                 patch("lurker_lab.environment.guest_reboot.HostLock", side_effect=make_lock), \
+                 patch("lurker_lab.environment.guest_reboot.tools_identity", return_value={"commit": "a" * 40}), \
+                 patch("lurker_lab.environment.guest_reboot.identify", return_value=after), \
+                 patch("lurker_lab.environment.guest_reboot.observe", return_value={"status": "running"}) as launch:
+                result = run(site, host, before, expected_release="7.3.7-arch1-1")
+                self.assertEqual(result["status"], "blocked")
+                again = run(site, host, after, resume=result["operation"])
+                self.assertEqual(again["status"], "blocked")
+                self.assertEqual(launch.call_count, 1)
+                lock.release.assert_not_called()
+
+    def test_unassigned_guests_and_macos_are_rejected_before_any_connection(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            site, host, before = self.fixture(temporary)
+            for target, identity in ((replace(host, reboot_guest=False), before),
+                                     (replace(host, id="macos"), replace(before, system="Darwin"))):
+                with self.subTest(target=target.id), patch("lurker_lab.environment.guest_reboot.SSH") as ssh:
+                    with self.assertRaisesRegex(ValueError, "assigned disposable guest"):
+                        run(site, target, identity, expected_release="7.3.7")
+                    ssh.assert_not_called()
+
+    def test_timed_out_observation_reuses_the_same_persistent_claim_after_reconnection(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            site, host, before = self.fixture(temporary)
+            after = replace(before, boot="boot-2", release="7.3.7-arch1-1")
+            owner = None
+            lock = Mock()
+            def make_lock(transport, identity, token, operation):
+                nonlocal owner
+                expected = owner_record(identity, token, operation)
+                lock.inspect.side_effect = lambda: owner
+                def acquire():
+                    nonlocal owner
+                    owner = expected
+                lock.acquire.side_effect = acquire
+                return lock
+            with patch("lurker_lab.environment.guest_reboot.SSH"), \
+                 patch("lurker_lab.environment.guest_reboot.capture", return_value="native-fixture"), \
+                 patch("lurker_lab.environment.guest_reboot.HostLock", side_effect=make_lock), \
+                 patch("lurker_lab.environment.guest_reboot.tools_identity", return_value={"commit": "a" * 40}), \
+                 patch("lurker_lab.environment.guest_reboot.identify", side_effect=[before, after]), \
+                 patch("lurker_lab.environment.guest_reboot.observe", return_value={"status": "running"}) as launch:
+                first = run(site, host, before, expected_release=after.release, timeout=0)
+                self.assertEqual(first["status"], "blocked")
+                lock.release.assert_not_called()
+                again = run(site, host, before, resume=first["operation"])
+                self.assertEqual(again["status"], "ready")
+                self.assertEqual(launch.call_args_list[0], launch.call_args_list[1])
+
+    def test_foreign_lock_is_never_acquired_released_or_rebooted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            site, host, before = self.fixture(temporary)
+            lock = Mock()
+            lock.inspect.return_value = {"operation": "foreign"}
+            with patch("lurker_lab.environment.guest_reboot.SSH"), \
+                 patch("lurker_lab.environment.guest_reboot.capture", return_value="native-fixture"), \
+                 patch("lurker_lab.environment.guest_reboot.HostLock", return_value=lock), \
+                 patch("lurker_lab.environment.guest_reboot.tools_identity", return_value={"commit": "a" * 40}), \
+                 patch("lurker_lab.environment.guest_reboot.observe") as launch:
+                result = run(site, host, before, expected_release="7.3.7-arch1-1")
+            self.assertEqual(result["status"], "blocked")
+            lock.acquire.assert_not_called()
+            lock.release.assert_not_called()
+            launch.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

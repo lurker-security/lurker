@@ -1,0 +1,185 @@
+"""Continue one assigned guest reboot through a persistent machine lock."""
+
+from datetime import datetime, timezone
+import hashlib
+from pathlib import Path
+import re
+import json
+import shlex
+import time
+import uuid
+
+from lurker_lab.common.lock import HostLock
+from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.common.ssh import IDENTITY_PROBE, Identity, RemoteError, SSH, identify, parse_identity
+from lurker_lab.common.version import tools_identity
+from .bootstrap_jobs import observe
+from .profiles import check_release, load_profile
+
+
+PREFLIGHT = r'''
+set -eu
+test "$(uname -s)" = "$1"
+case "$1" in
+Darwin) exit 64;;
+Linux)
+    test -d "/lib/modules/$2"
+    if [ -d /run/systemd/system ] && [ -x /usr/bin/systemctl ]; then exit 0; fi
+    test -x /sbin/shutdown
+    ;;
+FreeBSD|NetBSD|OpenBSD|DragonFly) test -x /sbin/shutdown;;
+*) exit 64;;
+esac
+'''
+
+ROOT_REBOOT = r'''
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH LC_ALL=C
+test "$(uname -s)" != Darwin
+for path in /var/db/lurker-lab /var/db/lurker-lab/active; do
+    test ! -L "$path"
+    test -n "$(find "$path" -prune -type d -user root ! -perm -0022)"
+done
+test "$(cat /var/db/lurker-lab/active/token)" = "$1"
+test "$(cat /var/db/lurker-lab/active/owner.json)" = "$2"
+case "$(uname -s)" in
+Darwin) exit 64;;
+Linux)
+    if [ -d /run/systemd/system ] && [ -x /usr/bin/systemctl ]; then
+        /usr/bin/systemctl reboot --no-block
+    else
+        /sbin/shutdown -r now
+    fi
+    ;;
+FreeBSD|NetBSD|OpenBSD|DragonFly)
+    /sbin/shutdown -r now
+    ;;
+*) exit 64;;
+esac
+'''
+
+REBOOT = "\n".join(("set -eu", 'test "$(uname -s)" != Darwin',
+                    'test "$(/bin/sh -c ' + shlex.quote(IDENTITY_PROBE) + ')" = "$2"', "sleep 2",
+                    '"$1" -n /bin/sh -c ' + shlex.quote(ROOT_REBOOT) + ' guest-reboot "$3" "$4"', ""))
+
+
+def capture(transport, host, identity):
+    raw = transport.shell(IDENTITY_PROBE).stdout
+    if parse_identity(host, raw) != identity:
+        raise ValueError("guest identity changed before its reboot intent was saved")
+    return raw.decode().rstrip("\n")
+
+
+def same_machine(before, after):
+    fields = ("host_id", "system", "arch", "distribution", "distribution_release", "uid", "home", "machine", "sudo")
+    return all(getattr(before, name) == getattr(after, name) for name in fields)
+
+
+def owner_record(identity, token, operation):
+    return {"schema": 1, "token": token, "operation": operation, "machine": identity.machine,
+            "boot": identity.boot, "uid": identity.uid, "host_id": identity.host_id}
+
+
+def validate_target(host, expected_release, resume):
+    if host.id == "macos" or not host.reboot_guest:
+        raise ValueError("guest reboot requires an assigned disposable guest; macOS is excluded")
+    if resume and not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}", resume):
+        raise ValueError("invalid guest reboot operation ID")
+    if (not resume or expected_release is not None) and (
+            not isinstance(expected_release, str) or not re.fullmatch(r"[0-9][a-zA-Z0-9_.+-]*", expected_release)):
+        raise ValueError("guest reboot requires the exact expected native kernel release")
+
+
+def run(site, host, identity, *, expected_release=None, resume=None, timeout=300):
+    validate_target(host, expected_release, resume)
+    if identity.system == "Darwin":
+        raise ValueError("guest reboot requires an assigned disposable guest; macOS is excluded")
+    transport = SSH(host)
+    if resume:
+        directory = site.output_root / "reboot" / resume
+        manifest = read_json(directory / "manifest.json")
+        if manifest["inventory_sha256"] != site.sha256 or manifest["host_id"] != host.id:
+            raise ValueError("guest reboot resume inventory differs from the original operation")
+        if expected_release is not None and expected_release != manifest["expected_release"]:
+            raise ValueError("guest reboot resume kernel differs from the original operation")
+        before = Identity(**manifest["before"])
+    else:
+        check_release(load_profile(host.id), identity)
+        transport.shell(PREFLIGHT, [identity.system, expected_release])
+        native_probe = capture(transport, host, identity)
+        operation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+        directory = site.output_root / "reboot" / operation
+        directory.mkdir(parents=True, mode=0o700)
+        manifest = {"schema": 1, "operation": operation, "host_id": host.id, "inventory_sha256": site.sha256,
+                    "before": identity.record(), "expected_release": expected_release, "token": uuid.uuid4().hex,
+                    "tools_commit": tools_identity()["commit"], "script_sha256": hashlib.sha256(REBOOT.encode()).hexdigest(),
+                    "native_probe": native_probe}
+        atomic_json(directory / "manifest.json", manifest)
+        before = identity
+    operation = manifest["operation"]
+    print("reboot_operation=" + operation, flush=True)
+    # The root-owned lock binds the expected release as well as the operation.
+    lock_operation = operation + ":guest-reboot:" + manifest["expected_release"]
+    lock = HostLock(transport, before, manifest["token"], lock_operation)
+    expected_owner = owner_record(before, manifest["token"], lock_operation)
+    record = {"schema": 1, "operation": operation, "host_id": host.id, "before": before.record(),
+              "expected_release": manifest["expected_release"], "status": "blocked", "lock_retained": True}
+
+    def save(reason, **fields):
+        record.update(reason=reason, **fields)
+        atomic_json(directory / "result.json", record)
+        return record
+
+    if not same_machine(before, identity):
+        return save("guest identity changed; retain the original reboot lock")
+    owner = lock.inspect()
+    prior = directory / "result.json"
+    if prior.exists():
+        previous = read_json(prior)
+        if (previous.get("status") in ("verified", "ready") and previous.get("after") == identity.record()
+                and owner is None and identity.boot != before.boot and identity.release == manifest["expected_release"]):
+            return save("the verified reboot lock is already released", status="ready", lock_retained=False, after=identity.record())
+    if owner is not None and owner != expected_owner:
+        return save("the persistent reboot lock has a different owner")
+    if identity.boot == before.boot:
+        lock.acquire()
+        owner = lock.inspect()
+    if owner != expected_owner:
+        return save("the persistent reboot lock has a different owner")
+    if identity.boot == before.boot:
+        if hashlib.sha256(REBOOT.encode()).hexdigest() != manifest["script_sha256"]:
+            return save("restore the original tool version before observing its reboot claim")
+        roots = host.resolved_roots(before.home)
+        job = str(Path(roots["work_root"]) / "reboot" / operation)
+        try:
+            state = observe(transport, job, manifest["token"], REBOOT,
+                            [before.sudo, manifest["native_probe"], manifest["token"], json.dumps(expected_owner, sort_keys=True)], launch=True)
+            record["job"] = state
+            if state["status"] == "terminal" and state["exit"] != 0:
+                return save("the native reboot command failed; reconcile the retained operation", status="failed")
+        except RemoteError as error:
+            record["last_observation_error"] = str(error)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            current = identify(transport)
+            if not same_machine(before, current):
+                return save("guest identity changed after the reboot request")
+            if current.boot != before.boot:
+                if current.release != manifest["expected_release"]:
+                    return save("the guest booted an unexpected kernel; retain the original lock", after=current.record())
+                if lock.inspect() != expected_owner:
+                    return save("the reboot lock owner changed before completion", after=current.record())
+                save("the expected guest kernel and new boot identity are verified", status="verified", after=current.record())
+                try:
+                    lock.release()
+                except RemoteError as error:
+                    return save("resume to verify release of the completed reboot lock", status="verified", last_observation_error=str(error))
+                return save("the assigned guest reboot completed", status="ready", lock_retained=False)
+        except RemoteError as error:
+            record["last_observation_error"] = str(error)
+        if time.monotonic() >= deadline:
+            return save("resume the original reboot operation; a new boot is not yet verified")
+        print(host.id + " waiting for its assigned guest reboot", flush=True)
+        time.sleep(5)
