@@ -48,13 +48,19 @@ def probe(host, environment, journal):
     gpg = resolve_tool("gpg", host, environment)
     gpgconf = Path(gpg).resolve().with_name("gpgconf") if gpg else None
     observed = {"path": gpg, "passphrase": False, "pq_recipient": False, "pqc_option": False, "cleanup": False}
-    records = []
+    records, trace, fixture = [], None, None
     if gpg and gpgconf.is_file():
-        root = Path(tempfile.mkdtemp(prefix="gnupg-probe-", dir=journal))
+        # AF_UNIX limits the complete socket path on Linux, BSD and macOS.
+        root = Path(tempfile.mkdtemp(prefix="ll-gpg-", dir="/tmp"))
+        info = root.stat()
+        fixture = {"path": str(root), "uid": info.st_uid, "device": info.st_dev, "inode": info.st_ino}
         trace = None
         try:
             home = root / "keyring"
             home.mkdir(mode=0o700)
+            observed["retained_keyring"] = str(home)
+            atomic_json(Path(journal) / "gnupg-probe.json", {"schema": 1, "fixture": fixture,
+                                                           "observed": observed, "commands": records, "status": "started"})
             env = environment | {"GNUPGHOME": str(home)}
             env.pop("GPG_AGENT_INFO", None)
             trace = ProbeCommands(root, env)
@@ -89,12 +95,15 @@ def probe(host, environment, journal):
         finally:
             if observed["cleanup"]:
                 shutil.rmtree(root)
+                observed.pop("retained_keyring", None)
             else:
                 observed["retained_keyring"] = str(root / "keyring")
-                atomic_json(Path(journal) / "gnupg-probe.json", {"schema": 1, "observed": observed, "commands": records,
+                atomic_json(Path(journal) / "gnupg-probe.json", {"schema": 1, "fixture": fixture, "observed": observed, "commands": records,
                                                                "agent": getattr(trace, "agent_identity", None)})
                 raise RuntimeError("GnuPG probe cleanup is uncertain, retain the private keyring and machine lock")
-    atomic_json(Path(journal) / "gnupg-probe.json", {"schema": 1, "observed": observed, "commands": records})
+    atomic_json(Path(journal) / "gnupg-probe.json", {"schema": 1, "status": "finished", "fixture": fixture,
+                                                   "agent": getattr(trace, "agent_identity", None),
+                                                   "observed": observed, "commands": records})
     return [
         capability("file.gnupg-passphrase", {"round_trip": True, "cleanup": True}, observed,
                    observed["passphrase"] and observed["cleanup"], "Install GnuPG and its agent, then repeat the isolated passphrase probe."),

@@ -1,4 +1,6 @@
 from pathlib import Path
+import os
+import shutil
 from subprocess import CompletedProcess
 import tempfile
 from types import SimpleNamespace
@@ -39,7 +41,11 @@ class GnuPGProbeTests(unittest.TestCase):
                     probe(SimpleNamespace(), {}, root)
             record = read_json(root / "gnupg-probe.json")
             self.assertFalse(record["observed"]["cleanup"])
-            self.assertTrue(Path(record["observed"]["retained_keyring"]).is_dir())
+            home = Path(record["observed"]["retained_keyring"])
+            self.assertTrue(home.is_dir())
+            self.assertLess(len(os.fsencode(home / "S.gpg-agent")), 100)
+            self.assertEqual(record["fixture"]["inode"], home.parent.stat().st_ino)
+            shutil.rmtree(home.parent)
 
 
 if __name__ == "__main__":
