@@ -59,6 +59,12 @@ class PilotCatalogTests(unittest.TestCase):
         self.assertEqual(recipes["E01"]["parameters"]["input"]["bytes"], 184292)
         self.assertEqual(recipes["E01"]["privilege"], "login-user")
 
+    def test_openbsd_cli_requires_a_complete_native_storage_observation(self):
+        recipe = next(recipe for recipe in pilot_recipes('openbsd', '1'*64) if recipe['id'] == 'S01')
+        identifiers = [item['id'] for item in recipe['assertions']]
+        self.assertEqual(identifiers[:2], ['installed-artifact-match', 'storage-inventory-readable'])
+        self.assertEqual(identifiers[-1], 'storage-unchanged')
+
     def test_expectations_do_not_leak_mutations_to_a_later_plan(self):
         first = pilot_recipes("debian", "1" * 64)
         first[0]["parameters"]["workspace"].append("foreign-member")
