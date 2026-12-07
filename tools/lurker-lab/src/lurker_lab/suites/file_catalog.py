@@ -60,3 +60,31 @@ def gpg_passphrase_recipe(host):
             'operation': 'gpg-passphrase', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed', 'parameters': parameters, 'assertions': assertions}
+
+
+def gpg_recipient_recipe(host):
+    if host not in HOST_IDS:
+        raise ValueError('unknown native file case profile')
+    assertions = [assertion(name) for name in ('installed-artifact-match', 'pinned-input-match', 'recipient-fixtures-ready',
+                  'recipient-keyrings-distinct', 'recipient-keys-private', 'keys-list-terminal-protocol')]
+    assertions += [assertion('keys-list-exit', 0), assertion('listed-primary-fingerprint')]
+    diagnostics = {}
+    for run, recipients in (('fingerprint', ('alice',)), ('public-files', ('alice', 'bob'))):
+        assertions += [assertion(run + '-encrypt-terminal-protocol'), assertion(run + '-encrypt-exit', 0),
+                       assertion(run + '-cipher-private'), assertion(run + '-cipher-distinct'), assertion(run + '-recipient-profile')]
+        for person in recipients:
+            prefix = run + '-' + person
+            assertions += [assertion(prefix + '-decrypt-terminal-protocol'), assertion(prefix + '-decrypt-exit', 0),
+                           assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private'),
+                           assertion(prefix + '-reference-terminal-protocol'), assertion(prefix + '-reference-exit', 0),
+                           assertion(prefix + '-reference-byte-match'), assertion(prefix + '-reference-private'),
+                           assertion(prefix + '-reference-cipher-profile')]
+            diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+    assertions += [assertion(name) for name in ('gpg-invocations-confined', 'source-unchanged', 'agents-closed', 'cleanup-complete')]
+    return {'schema': 1, 'key': key_for(host, 'E04'), 'id': 'E04', 'host': host, 'suite': 'file',
+            'operation': 'gpg-recipients', 'artifact_kind': 'installed', 'timeout_seconds': 600,
+            'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
+            'phase': 'exercise', 'cleanup': 'private-files-removed',
+            'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': host == 'macos',
+                           'gpg_invocations': {'alice': 4, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
+            'assertions': assertions}

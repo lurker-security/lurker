@@ -3,11 +3,33 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
-from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, age_recipient_recipe, gpg_passphrase_recipe
+from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe
 from lurker_lab.suites.schema import case_key
 
 
 class FileCatalogTests(unittest.TestCase):
+    def test_gpg_recipient_recipe_keeps_fingerprint_and_two_file_encryption_separate(self):
+        for host in HOST_IDS:
+            recipe = gpg_recipient_recipe(host)
+            case_key(recipe['key'])
+            identifiers = [item['id'] for item in recipe['assertions']]
+            self.assertEqual(len(identifiers), len(set(identifiers)))
+            for run, people in (('fingerprint', ('alice',)), ('public-files', ('alice', 'bob'))):
+                self.assertIn(run + '-recipient-profile', identifiers)
+                for person in people:
+                    self.assertIn(run + '-' + person + '-restored-byte-match', identifiers)
+                    self.assertIn(run + '-' + person + '-reference-byte-match', identifiers)
+            self.assertEqual(recipe['parameters']['gpg_invocations'], {'alice': 4, 'bob': 1, 'empty': 1})
+            self.assertEqual(recipe['parameters']['happy_only'], host == 'macos')
+            self.assertEqual(identifiers[-2:], ['agents-closed', 'cleanup-complete'])
+            for item in recipe['assertions']:
+                validate_expected(item['comparison'], item['expected'])
+        first = gpg_recipient_recipe('debian')
+        first['parameters']['gpg_invocations']['alice'] = 0
+        self.assertEqual(gpg_recipient_recipe('debian')['parameters']['gpg_invocations']['alice'], 4)
+        with self.assertRaisesRegex(ValueError, 'unknown native'):
+            gpg_recipient_recipe('unknown')
+
     def test_gpg_shared_credentials_have_separate_runs_and_first_line_keyfile_decryption(self):
         for host in HOST_IDS:
             recipe = gpg_passphrase_recipe(host)
