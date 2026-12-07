@@ -8,9 +8,9 @@ from lurker_lab.common.records import atomic_bytes, read_json, sha256_file
 
 
 WRAPPER = r'''import hashlib,json,os,pathlib,stat,sys,tempfile
-tool,expected,roots,events=CONFIG
+tool,expected,roots,events,default_home=CONFIG
 arguments=sys.argv[1:]
-home=pathlib.Path(os.environ['HOME'])/'.gnupg'
+home=pathlib.Path(default_home)
 for index,value in enumerate(arguments):
  if value=='--':break
  if value=='--homedir':home=pathlib.Path(arguments[index+1])
@@ -26,7 +26,7 @@ record={'schema':1,'pid':os.getpid(),'tool_matches':actual==expected,'home_confi
 descriptor,name=tempfile.mkstemp(prefix='invocation-',dir=events)
 with os.fdopen(descriptor,'w') as output:json.dump(record,output,sort_keys=True)
 if os.geteuid()==0 or not confined or actual!=expected:raise SystemExit(126)
-os.execv(tool,[tool,'--no-autostart',*arguments])
+os.execv(tool,[tool,'--no-autostart','--homedir',default_home,*arguments])
 '''
 
 
@@ -37,9 +37,9 @@ class GnuPGIsolation:
         self.events, self.bin = case.work / 'gpg-invocations', case.work / 'gpg-tools'
         self.events.mkdir(mode=0o700)
         self.bin.mkdir(mode=0o700)
-        home = Path(environment['HOME']) / '.gnupg'
-        home.mkdir(mode=0o700)
-        config = (self.gpg, self.sha256, [environment['HOME'], environment['TMPDIR']], str(self.events))
+        self.home = Path(environment['HOME']) / 'keyring'
+        self.home.mkdir(mode=0o700)
+        config = (self.gpg, self.sha256, [environment['HOME'], environment['TMPDIR']], str(self.events), str(self.home))
         script = ('#!' + inputs.tools['python'] + '\n' + WRAPPER.replace('CONFIG', repr(config))).encode()
         for name in ('gpg', 'gpg2'):
             atomic_bytes(self.bin / name, script)

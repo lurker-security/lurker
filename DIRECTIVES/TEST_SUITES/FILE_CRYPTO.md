@@ -84,7 +84,9 @@ Require a complete native GnuPG decryption status line that confirms AES-256.
 Accept the documented legacy status form and the later zero compliance field. Reject embedded status text and duplicate complete lines.
 The packet observer does not authenticate ciphertext. Successful independent decryption and byte comparison supply that evidence.
 
-Use a fresh private home and temporary directory. Put a case-owned GnuPG wrapper first on `PATH`.
+Use a fresh private home and temporary directory. Select an explicit non-default keyring below that home.
+GnuPG can select a per-user runtime socket directory independently of `HOME`.
+Put a case-owned GnuPG wrapper first on `PATH`.
 The wrapper invokes the selected native executable with `--no-autostart` and checks its digest.
 Require five product invocations with confined homes. Do not start or stop an operator agent.
 E04 and E05 require separate recipient and agent fixtures.

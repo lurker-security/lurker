@@ -86,7 +86,7 @@ def gpg_passphrase(case, inputs, identity, state, fixture):
             restored_file(case, name + '-restored-file', restored, expected, data,
                           name + '-restored-byte-match', name + '-restored-private')
             argv = [inputs.tools['python'], '-c', PRIVATE_STDIN, str(reference_key), inputs.tools['gpg'],
-                    '--no-options', '--no-autostart', '--homedir', str(Path(environment['HOME']) / '.gnupg'),
+                    '--no-options', '--no-autostart', '--homedir', str(isolation.home),
                     '--batch', '--no-tty', '--no-symkey-cache', '--pinentry-mode', 'loopback', '--passphrase-fd', '0',
                     '--status-fd', '1', '--output', str(reference), '--decrypt', str(cipher)]
             result = case.private_operation(name + '-reference', argv, case.work, environment, inputs)

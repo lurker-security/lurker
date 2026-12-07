@@ -16,7 +16,8 @@ class GnuPGIsolationTests(unittest.TestCase):
         self.fixture = fixtures.WorkspaceAdapterTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
-        self.gpg = self.fixture.executable('native-gpg-fixture', 'import sys\nassert sys.argv[1]=="--no-autostart"\n')
+        self.gpg = self.fixture.executable('native-gpg-fixture', 'import os,pathlib,sys\nassert sys.argv[1]=="--no-autostart"\n'
+            'assert sys.argv[2]=="--homedir"\nassert pathlib.Path(sys.argv[3])==pathlib.Path(os.environ["HOME"])/"keyring"\n')
         archive = self.fixture.root / 'tools.zip'
         packaged = package_tools(archive)
         self.inputs = replace(self.fixture.inputs, tools={'python': sys.executable, 'gpg': str(self.gpg)},

@@ -35,7 +35,7 @@ class GnuPGNoAgentControls(unittest.TestCase):
             packaged = package_tools(archive)
             home = root / 'home'
             home.mkdir(mode=0o700)
-            keyring = home / '.gnupg'
+            keyring = home / 'keyring'
             keyring.mkdir(mode=0o700)
             source, key, cipher, restored = [root / name for name in ('input', 'passphrase', 'cipher.gpg', 'restored')]
             payload = b'Public GnuPG no-agent control.\n' * 10
