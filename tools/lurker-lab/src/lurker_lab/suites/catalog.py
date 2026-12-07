@@ -1,0 +1,142 @@
+"""The fixed development catalog. Full qualification refuses incomplete coverage."""
+
+import copy
+import hashlib
+
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.records import json_bytes
+from .assertions import validate_expected
+from .schema import case_key, digest, fields, sequence, slug
+
+
+DIMENSIONS = ("backend", "filesystem", "role", "source", "privilege", "frontend", "credential", "cipher", "variant")
+WORKSPACE = ["lurker-cli", "lurker-core", "lurker-desktop", "lurker-helper"]
+PRODUCTS = ["lurker", "lurker-desktop", "lurker-helper"]
+PILOT_IDS = ("B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01")
+LINUX = {"archlinux", "debian", "ubuntu", "fedora", "opensuse", "gentoo"}
+BACKENDS = {
+    "linux": ["luks", "luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
+    "freebsd": ["geli", "pefs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
+    "netbsd": ["cgd", "cryfs"], "openbsd": ["softraid", "raid1c", "veracrypt", "cryfs"],
+    "dragonflybsd": ["luks1", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
+    "macos": ["apple", "apfs", "veracrypt", "gocryptfs", "cryfs", "cryptomator"],
+}
+BITCOIN = {"name": "bitcoin.pdf", "url": "https://bitcoin.org/bitcoin.pdf", "bytes": 184292,
+           "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553"}
+
+
+def key_for(host, identifier):
+    values = dict.fromkeys(DIMENSIONS, "none")
+    values.update(privilege="login-user", variant="default")
+    if identifier in {"B05", "B06"}:
+        values["privilege"] = "mixed"
+    if identifier in {"S01", "E01"}:
+        values["frontend"] = "cli"
+    if identifier == "E01":
+        values.update(backend="age", source="file", credential="passphrase")
+    return "/".join([host, identifier, *(values[name] for name in DIMENSIONS)])
+
+
+def allowed_skips(host):
+    result = []
+    if host != "freebsd":
+        result.extend("test_build_freebsd_lkl.ExternalHostToolInputs." + name for name in (
+            "test_native_host_fuse_metadata_rejects_wrong_abi_or_loader_provider",
+            "test_native_channel_delegation_init_failure_and_single_descriptor_close",
+            "test_native_restore_failure_poison_keeps_process_alive_and_blocks_requests"))
+    if host != "openbsd":
+        result.append("test_build_openbsd_lkl.NativeTools.test_declared_native_bc_is_recorded_and_only_privately_aliased")
+        result.extend("test_build_openbsd_lkl.AdapterInputs." + name for name in (
+            "test_real_pinned_patch_context_and_shutdown_boundary",
+            "test_native_signal_aliases_restored_after_reviewed_import",
+            "test_native_endian_and_unchanged_elf_file_format_header"))
+    if host not in LINUX:
+        result.extend("test_cryfs_exclusive_publication.ExclusivePublicationTests." + name for name in (
+            "test_absent_collision_and_replace_preserve_durability_order",
+            "test_eight_creators_retain_exactly_one_complete_winner",
+            "test_only_unsupported_primitives_use_atomic_hardlink_fallback",
+            "test_permission_and_io_errors_do_not_fallback_or_publish",
+            "test_existing_winner_never_uses_fallback"))
+    return sorted(result)
+
+
+def assertion(identifier, expected=True, comparison="exact"):
+    return {"id": identifier, "comparison": comparison, "expected": expected}
+
+
+def pilot_recipes(host, lockfile_sha256):
+    if host not in HOST_IDS:
+        raise ValueError("unknown native pilot profile")
+    digest(lockfile_sha256)
+    family = "linux" if host in LINUX else host
+    target = "x86_64-unknown-" + ({"dragonflybsd": "dragonfly"}.get(family, family))
+    if family == "linux":
+        target += "-gnu"
+    if host == "macos":
+        target = "aarch64-apple-darwin"
+    definitions = [
+        ("B01", "build", "workspace-check", "source", 7200, [], "source", "none",
+         {"workspace": WORKSPACE, "target": target, "lockfile_sha256": lockfile_sha256},
+         [assertion("source-clean"), assertion("compiler-target", target), assertion("cargo-check-exit", 0),
+          assertion("workspace-members", WORKSPACE, "set"), assertion("lockfile-preserved")]),
+        ("B02", "build", "workspace-tests", "source", 7200, [], "source", "none", {},
+         [assertion("source-clean"), assertion("cargo-test-exit", 0),
+          assertion("test-count", {"min": 1, "max": 1000000}, "integer-range"),
+          assertion("test-records-complete"), assertion("test-failure-count", 0)]),
+        ("B03", "build", "script-tests", "source", 7200, [], "source", "none", {"allowed_skips": allowed_skips(host)},
+         [assertion("source-clean"), assertion("unittest-exit", 0),
+          assertion("test-count", {"min": 1, "max": 1000000}, "integer-range"),
+          assertion("unexpected-skips", []), assertion("individual-records-complete")]),
+        ("B04", "build", "release-build", "staged", 86400, [], "source", "none", {"backends": sorted(BACKENDS[family]), "products": PRODUCTS},
+         [assertion("source-clean"), assertion("native-build-exit", 0), assertion("staged-manifest-valid"),
+          assertion("staged-products", PRODUCTS, "set"), assertion("backend-set", sorted(BACKENDS[family]), "set")]),
+        ("B05", "build", "package-install", "package", 86400, ["B04"], "native-package", "package-held-for-tests", {"name": "lurker", "version": "0.1.0"},
+         [assertion("initial-installation-restorable"), assertion("native-package-exit", 0), assertion("native-package-valid"),
+          assertion("candidate-install-exit", 0), assertion("installed-bytes-match"), assertion("installed-admin-owned")]),
+        ("B06", "build", "package-cycle", "installed", 7200, ["B05"], "native-package", "restore-initial-installation", {},
+         [assertion("all-live-resources-closed"), assertion("candidate-remove-exit", 0), assertion("owned-package-files-absent"),
+          assertion("candidate-reinstall-exit", 0), assertion("reinstalled-bytes-match"), assertion("initial-installation-restored")]),
+        ("S01", "smoke", "cli-smoke", "installed", 600, ["B05"], "installed", "inventory-unchanged",
+         {"commands": ["create", "mount", "unmount", "encrypt", "decrypt"], "unknown": "lurker-lab-unrecognized-subcommand"},
+         [assertion("installed-artifact-match"), assertion("help-exit", 0),
+          assertion("help-subcommands", ["create", "mount", "unmount", "encrypt", "decrypt"], "set"),
+          assertion("unknown-completed"), assertion("unknown-exit", {"min": 1, "max": 255}, "integer-range"), assertion("storage-unchanged")]),
+        ("E01", "file", "age-passphrase", "installed", 600, ["B05"], "bitcoin-pdf", "private-files-removed", {"input": BITCOIN, "wrong_diagnostic": "Decrypting age file:"},
+         [assertion("installed-artifact-match"), assertion("pinned-input-match"), assertion("encrypt-exit", 0),
+          assertion("cipher-private"), assertion("ciphertext-nonempty-and-distinct"), assertion("correct-decrypt-exit", 0),
+          assertion("restored-byte-match"), assertion("restored-private"),
+          assertion("wrong-decrypt-completed"), assertion("wrong-decrypt-exit", {"min": 1, "max": 255}, "integer-range"), assertion("wrong-diagnostic"),
+          assertion("wrong-output-absent"), assertion("wrong-private-staging-absent"), assertion("source-unchanged"), assertion("cleanup-complete")]),
+    ]
+    phases = {"B01": "source", "B02": "source", "B03": "source", "B04": "build", "B05": "install", "B06": "finalize"}
+    return copy.deepcopy([{"schema": 1, "key": key_for(host, identifier), "id": identifier, "host": host, "suite": suite,
+             "operation": operation, "artifact_kind": artifact_kind, "timeout_seconds": timeout,
+             "requires": [key_for(host, dependency) for dependency in requires], "fixture": fixture,
+             "privilege": "mixed" if identifier in {"B05", "B06"} else "login-user", "phase": phases.get(identifier, "exercise"),
+             "cleanup": cleanup, "parameters": parameters, "assertions": assertions}
+            for identifier, suite, operation, artifact_kind, timeout, requires, fixture, cleanup, parameters, assertions in definitions])
+
+
+def pilot_catalog(hosts, lockfile_sha256, registered):
+    hosts = sequence(list(hosts), slug, unique=True)
+    if not hosts:
+        raise ValueError("pilot requires a native host selection")
+    recipes, rows = {}, []
+    for host in sorted(hosts):
+        for recipe in pilot_recipes(host, lockfile_sha256):
+            if recipe["operation"] not in registered:
+                raise ValueError("pilot operation is not implemented: " + recipe["operation"])
+            case_key(recipe["key"])
+            for item in recipe["assertions"]:
+                fields(item, "id comparison expected")
+                slug(item["id"])
+                validate_expected(item["comparison"], item["expected"])
+            recipe_sha256 = hashlib.sha256(json_bytes(recipe)).hexdigest()
+            recipes[recipe_sha256] = recipe
+            rows.append({name: recipe[name] for name in ("key", "id", "host", "suite", "requires")} |
+                        {"recipe_sha256": recipe_sha256, "assertions": [item["id"] for item in recipe["assertions"]]})
+    return {"schema": 1, "kind": "pilot", "recipes": recipes}, sorted(rows, key=lambda row: row["key"])
+
+
+def qualification_catalog(*args, **kwargs):
+    raise ValueError("the full qualification catalog is not complete; use an explicit development pilot")

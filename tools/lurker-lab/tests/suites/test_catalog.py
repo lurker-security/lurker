@@ -1,0 +1,69 @@
+import hashlib
+import unittest
+
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.catalog import (PILOT_IDS, WORKSPACE, allowed_skips, pilot_catalog,
+                                       pilot_recipes, qualification_catalog)
+from lurker_lab.suites.schema import round_plan
+from test_schema import plan
+
+
+OPERATIONS = {"workspace-check", "workspace-tests", "script-tests", "release-build", "package-install",
+              "package-cycle", "cli-smoke", "age-passphrase"}
+
+
+class PilotCatalogTests(unittest.TestCase):
+    def test_all_eleven_native_profiles_expand_the_same_fixed_pilot_ids(self):
+        catalog, rows = pilot_catalog(reversed(HOST_IDS), "1" * 64, OPERATIONS)
+        value = plan()
+        value.update(hosts=sorted(HOST_IDS), plan=rows)
+        round_plan(value)
+        self.assertEqual(len(rows), 11 * 8)
+        self.assertEqual(catalog["kind"], "pilot")
+        for host in HOST_IDS:
+            self.assertEqual(tuple(row["id"] for row in rows if row["host"] == host), PILOT_IDS)
+        for row in rows:
+            recipe = catalog["recipes"][row["recipe_sha256"]]
+            self.assertEqual(hashlib.sha256(json_bytes(recipe)).hexdigest(), row["recipe_sha256"])
+            self.assertEqual(recipe["requires"], row["requires"])
+            self.assertTrue(row["assertions"])
+
+    def test_unimplemented_operation_or_incomplete_qualification_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "not implemented"):
+            pilot_catalog(["debian"], "1" * 64, OPERATIONS - {"age-passphrase"})
+        with self.assertRaisesRegex(ValueError, "not complete"):
+            qualification_catalog()
+        for hosts in ([], ["debian", "debian"], ["unknown"]):
+            with self.subTest(hosts=hosts), self.assertRaises(ValueError):
+                pilot_catalog(hosts, "1" * 64, OPERATIONS)
+
+    def test_independent_build_and_final_package_cleanup_are_explicit(self):
+        recipes = {recipe["id"]: recipe for recipe in pilot_recipes("debian", "1" * 64)}
+        self.assertEqual(recipes["B04"]["requires"], [])
+        self.assertEqual(recipes["B06"]["phase"], "finalize")
+        self.assertEqual(recipes["B06"]["cleanup"], "restore-initial-installation")
+        self.assertNotIn(recipes["S01"]["key"], recipes["B06"]["requires"])
+        self.assertEqual(recipes["B05"]["privilege"], "mixed")
+        self.assertEqual(recipes["E01"]["parameters"]["input"]["bytes"], 184292)
+        self.assertEqual(recipes["E01"]["privilege"], "login-user")
+
+    def test_expectations_do_not_leak_mutations_to_a_later_plan(self):
+        first = pilot_recipes("debian", "1" * 64)
+        first[0]["parameters"]["workspace"].append("foreign-member")
+        second = pilot_recipes("debian", "1" * 64)
+        self.assertEqual(second[0]["parameters"]["workspace"], WORKSPACE)
+        self.assertNotIn("foreign-member", WORKSPACE)
+        self.assertIn("x86_64-unknown-freebsd", str(pilot_recipes("freebsd", "1" * 64)))
+        self.assertIn("aarch64-apple-darwin", str(pilot_recipes("macos", "1" * 64)))
+
+    def test_skip_policy_is_fixed_by_native_scope(self):
+        self.assertEqual(len(allowed_skips("debian")), 7)
+        self.assertEqual(len(allowed_skips("freebsd")), 9)
+        self.assertEqual(len(allowed_skips("macos")), 12)
+        self.assertFalse(any("freebsd_lkl" in name for name in allowed_skips("freebsd")))
+        self.assertFalse(any("openbsd_lkl" in name for name in allowed_skips("openbsd")))
+
+
+if __name__ == "__main__":
+    unittest.main()
