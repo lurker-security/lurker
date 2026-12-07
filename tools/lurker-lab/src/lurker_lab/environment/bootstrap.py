@@ -1,8 +1,11 @@
 """Find Python and Git through a POSIX shell before deploying Python code."""
 
 import json
+from pathlib import Path
 
+from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.ssh import RemoteError
+from . import bootstrap_jobs
 
 
 RESOLVE = r'''
@@ -95,13 +98,30 @@ def resolve(transport):
     return values
 
 
-def bootstrap(transport, identity, profile):
-    before = resolve(transport)
-    if before["python"] and before["git"]:
-        return before, []
-    result = transport.shell(INSTALL, [identity.sudo, profile["manager"], *profile["bootstrap"]], timeout=3600)
+def bootstrap(transport, identity, profile, *, root=None, token=None, journal=None):
+    journal = Path(journal) if journal else None
+    record = read_json(journal) if journal and journal.exists() else None
+    if record is None:
+        before = resolve(transport)
+        if before["python"] and before["git"]:
+            return before, []
+    else:
+        before = record["before"]
+    if not root or not token or journal is None:
+        raise ValueError("missing bootstrap requires a persistent job, lock token, and journal")
+    inputs = {"owner": identity.uid, "machine": identity.machine, "boot": identity.boot,
+              "root": str(root), "manager": profile["manager"], "packages": profile["bootstrap"]}
+    if record is not None and record["inputs"] != inputs:
+        raise ValueError("bootstrap resume inputs differ from the original operation")
+    if record is None:
+        record = {"schema": 1, "before": before, "inputs": inputs, "status": "started"}
+        atomic_json(journal, record)
+    state = bootstrap_jobs.run(transport, root, token, INSTALL,
+                               [identity.sudo, profile["manager"], *profile["bootstrap"]])
     after = resolve(transport)
     if not after["python"] or not after["git"]:
         raise RemoteError("bootstrap completed without a supported Python and Git")
+    record.update(status="ready", after=after, job=state)
+    atomic_json(journal, record)
     return after, [{"id": "bootstrap", "before": before, "after": after,
-                    "exit": result.returncode, "owner": identity.uid}]
+                    "exit": state["exit"], "owner": identity.uid, "job": state}]

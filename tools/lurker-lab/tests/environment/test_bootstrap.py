@@ -1,13 +1,39 @@
 from pathlib import Path
 from dataclasses import replace
 import subprocess
+import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
+from lurker_lab.common.records import read_json
 from lurker_lab.common.inventory import load_site
 from lurker_lab.environment.bootstrap import bootstrap, resolve
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_resume_collects_the_original_install_before_resolving_new_tools(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            journal = Path(temporary) / "bootstrap.json"
+            identity = SimpleNamespace(uid=1401, machine="machine", boot="boot", sudo="/usr/bin/sudo")
+            profile = {"manager": "apt", "bootstrap": ["git", "python3"]}
+            absent = {"python": "", "git": ""}
+            present = {"python": "/usr/bin/python3", "git": "/usr/bin/git"}
+            state = {"status": "terminal", "exit": 0, "root": "/work/bootstrap/op"}
+            with patch("lurker_lab.environment.bootstrap.resolve", side_effect=[absent, present, present]) as resolve_tools, \
+                 patch("lurker_lab.environment.bootstrap.bootstrap_jobs.run", return_value=state) as run_job:
+                first = bootstrap(None, identity, profile, root=state["root"], token="a" * 32, journal=journal)
+                second = bootstrap(None, identity, profile, root=state["root"], token="a" * 32, journal=journal)
+            self.assertEqual(first, second)
+            self.assertEqual(resolve_tools.call_count, 3)
+            self.assertEqual(run_job.call_count, 2)
+            self.assertEqual(read_json(journal)["before"], absent)
+            with patch("lurker_lab.environment.bootstrap.bootstrap_jobs.run") as run_job:
+                with self.assertRaisesRegex(ValueError, "resume inputs"):
+                    bootstrap(None, identity, profile | {"bootstrap": ["other"]}, root=state["root"],
+                              token="a" * 32, journal=journal)
+                run_job.assert_not_called()
+
     def test_absent_configured_tools_can_reach_the_bootstrap_step(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
         host = replace(host, tools={"python": "/missing/native/python", "git": "/missing/native/git",

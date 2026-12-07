@@ -64,7 +64,9 @@ def run_host(site, host, identity, profile, directory, manifest):
             token = manifest["tokens"][host.id]
             lock = HostLock(transport, identity, token, manifest["operation"])
             lock.acquire()
-            tools, changes = bootstrap(transport, identity, profile)
+            tools, changes = bootstrap(transport, identity, profile,
+                                       root=str(Path(roots["work_root"]) / "bootstrap" / manifest["operation"]),
+                                       token=token, journal=local / "bootstrap.json")
             tools_path = transfer_file(transport, tools["python"], directory / "tools.zip", roots["work_root"])
             bundle_path = None
             if manifest["action"] == "apply":
