@@ -11,8 +11,8 @@ def observe_files(expected, root="/", layout="linux"):
     if layout == "linux":
         public = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png"}
         private = ("usr/lib/lurker",)
-    elif layout in {"pkg", "netbsd"}:
-        prefix = "usr/local/" if layout == "pkg" else "usr/pkg/"
+    elif layout in {"pkg", "netbsd", "openbsd"}:
+        prefix = "usr/pkg/" if layout == "netbsd" else "usr/local/"
         public = {prefix + "bin/" + name for name in ("lurker", "lurker-helper", "lurker-desktop")}
         private = (prefix + "libexec/lurker", prefix + "share/lurker")
     else:
@@ -81,7 +81,9 @@ def observe_files(expected, root="/", layout="linux"):
                         raise ValueError("installed file changed during observation")
                     actual = hashlib.file_digest(stream, "sha256").hexdigest()
                 mode = stat.S_IMODE(info.st_mode)
-                if mode != (0o755 if record["executable"] else 0o644):
+                expected_mode = ((0o555 if record["executable"] else 0o444) if layout == "openbsd"
+                                 else (0o755 if record["executable"] else 0o644))
+                if mode != expected_mode:
                     unsafe.append(name)
                 if actual != record["sha256"]:
                     changed.append(name)

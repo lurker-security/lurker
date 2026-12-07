@@ -63,6 +63,21 @@ class InstalledInventoryTests(unittest.TestCase):
 
 
 class BsdInstalledInventoryTests(unittest.TestCase):
+    def test_openbsd_requires_native_readonly_payload_modes_without_relaxing_other_layouts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root, expected = Path(temporary), {}
+            for name, executable in (("usr/local/bin/lurker", True), ("usr/local/share/lurker/manifest.json", False)):
+                path = root/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                data = b'native OpenBSD installed inventory fixture'
+                path.write_bytes(data)
+                path.chmod(0o555 if executable else 0o444)
+                expected[name] = {"sha256": hashlib.sha256(data).hexdigest(), "executable": executable}
+            self.assertTrue(observe_files(expected, root, 'openbsd')['bytes_match'])
+            self.assertTrue(set(expected) <= set(observe_files(expected, root, 'pkg')['unsafe']))
+            (root/'usr/local/bin/lurker').chmod(0o755)
+            self.assertIn('usr/local/bin/lurker', observe_files(expected, root, 'openbsd')['unsafe'])
+
     def test_native_prefixes_observe_bytes_and_reject_unexpected_private_directories(self):
         for layout, prefix in (("pkg", "usr/local/"), ("netbsd", "usr/pkg/")):
             with self.subTest(layout=layout), tempfile.TemporaryDirectory() as temporary:
