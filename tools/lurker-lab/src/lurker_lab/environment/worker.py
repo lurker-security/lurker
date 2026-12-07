@@ -18,6 +18,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
+from .receipt_changes import compare as compare_capabilities
 from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_ufs2, netbsd_fuse_probe, sdks, tool_aliases
 
 
@@ -193,8 +194,7 @@ def execute(request, job):
     }
     if previous:
         receipt["previous_sha256"] = sha256_file(previous_path)
-        receipt["drift"] = [record["id"] for record in capabilities
-                            if record not in previous.get("capabilities", [])]
+        receipt.update(compare_capabilities(previous.get("capabilities", []), capabilities))
     atomic_json(job / "receipt.json", receipt)
     output = private_directory(Path(roots["result_root"]) / "setup" / request["operation"])
     atomic_json(output / "receipt.json", receipt)
