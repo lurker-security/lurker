@@ -1,10 +1,12 @@
 """Build the approved native FreeBSD guardian with independently fixed pins."""
 
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
 
+from lurker_lab.common.jobs import live_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .build_inputs import compatible_retained_inputs, fingerprint
@@ -46,6 +48,78 @@ def verify_output(output, proof, environment):
         raise ValueError("FreeBSD guardian binary or protocol differs before administrator installation")
 
 
+def recover_completed_output(directory, roots, key, inputs, environment):
+    """Publish an audited completed build after its failed producer has stopped."""
+    parent = directory / "outputs"
+    if not parent.exists():
+        return None
+    for output in sorted(parent.iterdir()):
+        operation = output.name
+        if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", operation):
+            continue
+        job = Path(roots["work_root"]) / "operations" / operation
+        kernel = directory / "kernels" / operation
+        required = [job / name for name in ("claim.json", "terminal.json", "worker.json",
+                    "freebsd-guardian-inputs.json", "build-freebsd-guardian.json", "audit-freebsd-guardian-kernel.json")]
+        required += [output / "kernel-inputs.json", kernel / "kernel-inputs.json"]
+        if not all(path.is_file() and not path.is_symlink() for path in required):
+            continue
+        terminal = read_json(job / "terminal.json")
+        if terminal.get("status") != "failed" or not terminal.get("lock_retained"):
+            continue
+        if any(live_identity(read_json(job / name)) for name in ("worker.json", "launcher.json") if (job / name).exists()):
+            raise ValueError("cannot adopt a FreeBSD build while its producer is live")
+        proof = read_json(job / "freebsd-guardian-inputs.json")
+        if proof.get("operation") != operation or proof.get("fingerprint") != key or proof.get("inputs") != inputs:
+            continue
+        claim = read_json(job / "claim.json")
+        digest = claim["request_sha256"]
+        if claim["module"] != "lurker_lab.environment.worker" or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("completed FreeBSD build has an invalid producer claim")
+        request_path = Path(roots["work_root"]) / (digest + ".json")
+        if sha256_file(request_path) != digest:
+            raise ValueError("completed FreeBSD build request digest mismatch")
+        request = read_json(request_path)
+        if (request["operation"] != operation or request["action"] != "apply" or request["token"] != claim["token"]
+                or request["tools_sha256"] != claim["tools_sha256"] or request["identity"]["system"] != "FreeBSD"
+                or request["source"]["commit"] != proof["source"]["commit"]
+                or request["source"]["tree"] != proof["source"]["tree"]):
+            raise ValueError("completed FreeBSD build differs from its frozen request")
+        records = []
+        for name in ("build-freebsd-guardian", "audit-freebsd-guardian-kernel"):
+            step = read_json(job / (name + ".json"))
+            argv = step["argv"]
+            if (step["id"] != name or step["status"] != "ready" or step["exit"] != 0 or step["owner"] != os.getuid()
+                    or sha256_file(job / (name + ".log")) != step["log_sha256"]
+                    or argv[argv.index("--output") + 1] != str(output if name.startswith("build-") else kernel)):
+                raise ValueError("completed FreeBSD build has unconfirmed native steps")
+            records.append(step)
+        if records[0]["source"] != proof or records[1]["source"] != {"fingerprint": key}:
+            raise ValueError("completed FreeBSD build has inconsistent input records")
+        verify_output(output, proof, environment)
+        receipt_path = kernel / "kernel-inputs.json"
+        receipt = read_json(receipt_path)
+        if sha256_file(receipt_path) != sha256_file(output / "kernel-inputs.json"):
+            raise ValueError("completed FreeBSD kernel receipt changed")
+        manifest = output / "host-tool.json"
+        if receipt["base_manifest_sha256"] != sha256_file(manifest) or receipt["base_binary_sha256"] != sha256_file(output / "lklfuse"):
+            raise ValueError("completed FreeBSD kernel audit differs from the output")
+        files = artifact_inventory(kernel)
+        actual = {name: value["sha256"] for name, value in files.items() if name != "kernel-inputs.json"}
+        if actual != receipt["compiled_files"]:
+            raise ValueError("completed FreeBSD kernel objects or headers changed")
+        proof = proof | {"build": records[0], "audit": records[1], "tools_commit": request["tools_commit"],
+                         "recovered_from": {"operation": operation, "request_sha256": digest},
+                         "kernel": {"receipt_sha256": sha256_file(receipt_path), "compiler_sha256": receipt["compiler_sha256"],
+                                    "configuration_sha256": receipt["configuration_sha256"],
+                                    "object_sha256": receipt["compiled_files"]["lkl.o"]}}
+        atomic_json(output / "lab-inputs.json", proof)
+        atomic_json(directory / "selected-output.json", {"schema": 1, "fingerprint": key, "operation": operation,
+                                                        "files": artifact_inventory(output)})
+        return output, proof
+    return None
+
+
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
     if identity.system != "FreeBSD":
         raise ValueError("the FreeBSD guardian recipe requires a native FreeBSD host")
@@ -68,6 +142,8 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
                                   False, "Provide 10 GiB free for the native FreeBSD guardian build."), record
         directory = private_directory(Path(roots["cache_root"]) / "prerequisites" / ROLE / key)
         selected = directory / "selected-output.json"
+        if not selected.exists():
+            recover_completed_output(directory, roots, key, inputs, environment)
         if selected.exists():
             selection = read_json(selected)
             operation = selection["operation"]
