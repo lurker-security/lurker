@@ -90,12 +90,35 @@ def installed_targets(cohort):
     return present
 
 
-def prepare(identity, journal, lock, owner, *, apply):
+def package_state(records):
+    if not isinstance(records, list):
+        raise ValueError('openSUSE managed header packages must be a list')
+    observed = {}
+    for item in records:
+        if (not isinstance(item, dict) or set(item) != {'name', 'edition', 'arch'}
+                or not all(isinstance(value, str) for value in item.values()) or item['name'] not in TARGETS | DEPENDENCIES
+                or not re.fullmatch(EDITION, item['edition']) or item['arch'] not in {'x86_64', 'noarch'}
+                or item['name'] in observed):
+            raise ValueError('openSUSE managed header package identity is invalid')
+        result = command(['/usr/bin/rpm', '-q', '--qf', '%{VERSION}-%{RELEASE}\t%{ARCH}\n', item['name']], check=False)
+        wanted = item['edition']+'\t'+item['arch']
+        observed[item['name']] = {'expected': item, 'ready': result.returncode == 0 and wanted in result.stdout.splitlines()}
+    return observed
+
+
+def prepare(identity, journal, lock, owner, *, apply, expected=None):
     if identity.host_id != 'opensuse' or identity.system != 'Linux' or identity.arch != 'x86_64':
         raise ValueError('openSUSE kernel header setup requires its native host profile')
     before = headers(identity.release)
     record = {'schema': 1, 'id': 'opensuse-kernel-headers', 'owner': 'root', 'before': before,
-              'status': 'ready' if before['status'] == 'ready' else 'blocked'}
+              'status': 'ready' if before['status'] == 'ready' else 'blocked', 'packages_ready': True}
+    managed = []
+    if expected and expected.get('cohort', {}).get('release') == identity.release:
+        managed = expected.get('managed_packages', expected.get('requested', []))
+        record.update(managed_packages=managed, cohort=expected['cohort'])
+    state = package_state(managed)
+    missing = [item['expected'] for item in state.values() if not item['ready']]
+    record.update(before_packages=state, package_state=state, packages_ready=not missing)
     path = Path(journal) / 'opensuse-kernel-headers.json'
 
     def save(reason, **fields):
@@ -103,17 +126,28 @@ def prepare(identity, journal, lock, owner, *, apply):
         atomic_json(path, record)
         return [], record
 
-    if before['status'] == 'ready' or not apply:
-        return save('The matching native development files are present.' if before['status'] == 'ready'
-                    else 'Apply setup to install available development files for the running kernel.')
+    if managed:
+        try:
+            observed_cohort = native_cohort(identity)
+            record['observed_cohort'] = observed_cohort
+            if observed_cohort != expected['cohort']:
+                return save('The managed kernel package changed. Reconcile its development cohort.', status='blocked', packages_ready=False)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            return save(str(error), status='blocked', packages_ready=False)
+    if (before['status'] == 'ready' and not missing) or not apply:
+        return save('Apply setup to restore the frozen native development packages.' if missing else
+                    'The matching native development files are present.' if before['status'] == 'ready' else
+                    'Apply setup to install available development files for the running kernel.',
+                    status='blocked' if missing else record['status'])
     try:
         cohort = native_cohort(identity)
         record['cohort'] = cohort
         present = installed_targets(cohort)
-        if present == TARGETS:
+        if present == TARGETS and before['status'] != 'ready':
             return save('The native development packages are installed but their prepared files are missing. Reconcile their installation.')
         trusted_path('/usr/bin/zypper')
         requested = [name+'='+cohort['edition'] for name in sorted(TARGETS)]
+        requested += [item['name']+'='+item['edition'] for item in missing if item['name'] not in TARGETS]
         result = command([identity.sudo, '-n', '/usr/bin/zypper', '--non-interactive', '--xmlout', '--no-refresh',
                           'install', '--dry-run', '--no-recommends', *requested], check=False, timeout=180)
         plan_path = Path(journal) / 'opensuse-kernel-headers-plan.xml'
@@ -122,6 +156,8 @@ def prepare(identity, journal, lock, owner, *, apply):
         if result.returncode != 0:
             return save('The native repository cannot supply the running kernel development cohort.', plan_exit=result.returncode)
         selected = header_plan(result.stdout, cohort, present)
+        managed = list({item['name']: item for item in [*managed, *selected]}.values())
+        record['managed_packages'] = managed
         record.update(requested=selected, installed_targets=sorted(present))
         if not selected:
             return save('The native package plan cannot restore the missing prepared development files.')
@@ -141,6 +177,9 @@ def prepare(identity, journal, lock, owner, *, apply):
     after = headers(identity.release)
     if after['status'] != 'ready' or installed_targets(cohort) != TARGETS:
         raise RuntimeError('openSUSE development files do not match the running kernel after installation')
-    record.update(status='ready', observed=after)
+    state = package_state(managed)
+    if not all(item['ready'] for item in state.values()):
+        raise RuntimeError('openSUSE managed header package versions differ after installation')
+    record.update(status='ready', observed=after, package_state=state, packages_ready=True)
     atomic_json(path, record)
     return [record], record

@@ -118,8 +118,14 @@ def execute(request, job):
     if host.id == 'opensuse':
         from . import opensuse_headers
         native_changes, settings['kernel_headers'] = opensuse_headers.prepare(
-            identity, job, lock, lock_owner, apply=request['action'] == 'apply')
+            identity, job, lock, lock_owner, apply=request['action'] == 'apply',
+            expected=(previous or {}).get('settings', {}).get('kernel_headers'))
         changes.extend(native_changes)
+        header_settings = settings['kernel_headers']
+        native_configuration_capabilities.append(capability(
+            'kernel.header-packages', {'managed_packages': 'unchanged'},
+            {'packages': header_settings['package_state'], 'cohort': header_settings.get('observed_cohort', header_settings.get('cohort'))},
+            header_settings['packages_ready'], 'Restore the frozen native kernel development packages.'))
     capabilities = probe_capabilities(host, identity, profile, alias_directory)
     capabilities.extend(native_configuration_capabilities)
     capabilities.extend(resource_capabilities)

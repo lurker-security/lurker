@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.environment.opensuse_headers import header_plan, kernel_cohort, prepare
+from lurker_lab.environment.opensuse_headers import header_plan, kernel_cohort, package_state, prepare
 from lurker_lab.common.records import read_json
 
 
@@ -79,6 +79,8 @@ class OpensuseHeaderPlanTests(unittest.TestCase):
                 patch('lurker_lab.environment.opensuse_headers.headers', side_effect=[{'status': 'blocked'}, {'status': 'ready'}]), \
                 patch('lurker_lab.environment.opensuse_headers.native_cohort', return_value=cohort), \
                 patch('lurker_lab.environment.opensuse_headers.installed_targets', side_effect=[set(), {'kernel-devel', 'kernel-default-devel'}]), \
+                patch('lurker_lab.environment.opensuse_headers.package_state', side_effect=lambda rows: {
+                    item['name']: {'expected': item, 'ready': True} for item in rows}), \
                 patch('lurker_lab.environment.opensuse_headers.trusted_path'):
             def run(argv, **kwargs):
                 if '--dry-run' in argv:
@@ -140,3 +142,63 @@ class OpensuseHeaderPlanTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare(SimpleNamespace(host_id='macos', system='Darwin', arch='arm64'), None, None, {}, apply=True)
             headers.assert_not_called()
+
+    def test_managed_versions_are_checked_by_version_and_architecture(self):
+        item = {'name': 'cpp13', 'edition': '13.4.0-1', 'arch': 'x86_64'}
+        for exit_code, output, ready in [(0, '13.4.0-1\tx86_64\n', True), (0, '13.4.0-1\ti586\n', False),
+                                          (0, '13.4.0-2\tx86_64\n', False), (1, '', False)]:
+            with self.subTest(output=output), patch('lurker_lab.environment.opensuse_headers.command',
+                    return_value=CompletedProcess([], exit_code, output, '')):
+                self.assertEqual(package_state([item])['cpp13']['ready'], ready)
+        with patch('lurker_lab.environment.opensuse_headers.command') as command:
+            with self.assertRaises(ValueError):
+                package_state([dict(item, name='kernel-default')])
+            command.assert_not_called()
+
+    def test_verify_detects_a_removed_auxiliary_package_with_unchanged_header_files(self):
+        identity = SimpleNamespace(host_id='opensuse', system='Linux', arch='x86_64', release=self.release)
+        cohort = kernel_cohort(self.provides, self.release)
+        expected = {'cohort': cohort, 'managed_packages': [{'name': 'cpp13', 'edition': '13.4.0-1', 'arch': 'x86_64'}]}
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch('lurker_lab.environment.opensuse_headers.headers', return_value={'status': 'ready'}), \
+                patch('lurker_lab.environment.opensuse_headers.native_cohort', return_value=cohort), \
+                patch('lurker_lab.environment.opensuse_headers.command', return_value=CompletedProcess([], 1, '', '')) as command:
+            changes, record = prepare(identity, temporary, None, {}, apply=False, expected=expected)
+            self.assertEqual(changes, [])
+            self.assertEqual(record['status'], 'blocked')
+            self.assertFalse(record['packages_ready'])
+            self.assertEqual(record['managed_packages'], expected['managed_packages'])
+            self.assertEqual(command.call_count, 1)
+            self.assertEqual(command.call_args.args[0][0], '/usr/bin/rpm')
+
+    def test_apply_restores_a_frozen_auxiliary_package_when_header_files_remain_ready(self):
+        identity = SimpleNamespace(host_id='opensuse', system='Linux', arch='x86_64', release=self.release, sudo='/usr/bin/sudo')
+        cohort = kernel_cohort(self.provides, self.release)
+        item = {'name': 'cpp13', 'edition': '13.4.0-1', 'arch': 'x86_64'}
+        expected = {'cohort': cohort, 'managed_packages': [item]}
+        plan = '<stream><install-summary need-reboot="0" packages-to-change="1"><to-install>' \
+               '<solvable type="package" name="cpp13" edition="13.4.0-1" arch="x86_64"/>' \
+               '</to-install></install-summary></stream>'
+        installed = False
+        def run(argv, **kwargs):
+            nonlocal installed
+            if argv[0] == '/usr/bin/rpm':
+                return CompletedProcess(argv, 0 if installed else 1, '13.4.0-1\tx86_64\n' if installed else '', '')
+            if '--dry-run' in argv:
+                self.assertIn('cpp13=13.4.0-1', argv)
+                return CompletedProcess(argv, 0, plan, '')
+            self.assertEqual(argv[-1], 'cpp13=13.4.0-1')
+            installed = True
+            return CompletedProcess(argv, 0, '', '')
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch('lurker_lab.environment.opensuse_headers.headers', return_value={'status': 'ready'}), \
+                patch('lurker_lab.environment.opensuse_headers.native_cohort', return_value=cohort), \
+                patch('lurker_lab.environment.opensuse_headers.installed_targets', return_value={'kernel-devel', 'kernel-default-devel'}), \
+                patch('lurker_lab.environment.opensuse_headers.trusted_path'), \
+                patch('lurker_lab.environment.opensuse_headers.command', side_effect=run):
+            changes, record = prepare(identity, temporary, Mock(inspect=Mock(return_value={})), {}, apply=True, expected=expected)
+            self.assertEqual(len(changes), 1)
+            self.assertTrue(record['packages_ready'])
+            self.assertEqual(record['managed_packages'], [item])
+            self.assertFalse(record['before_packages']['cpp13']['ready'])
+            self.assertTrue(record['package_state']['cpp13']['ready'])

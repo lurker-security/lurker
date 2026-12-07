@@ -19,6 +19,8 @@ It selects `kernel-devel` and `kernel-default-devel` from that package's version
 and source revision. It checks the native package plan before installation.
 The plan must preserve existing packages and the boot kernel. Setup freezes the
 development files and approved auxiliary packages in its operation record.
+Repeat setup preserves this package list. Verification checks each frozen
+version and architecture. Apply setup to restore a missing managed package.
 An unavailable matching cohort remains blocked. Preserve a custom kernel.
 
 For Gentoo bootstrap, resolve the native repository path with `portageq get_repo_path / gentoo`.
