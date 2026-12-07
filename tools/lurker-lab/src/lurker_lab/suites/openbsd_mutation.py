@@ -1,0 +1,197 @@
+"""Run journaled OpenBSD package actions under one immutable machine owner."""
+
+import inspect
+
+from .installed_files import observe_files
+from .bsd_directories import retire_private_directories
+from .openbsd_database import inspect_database
+from .openbsd_native import package_command, retire_directories
+from .openbsd_processes import active_references
+from .openbsd_program import AUDITOR_SOURCE
+from .openbsd_state import installed_state
+
+
+def mutate_openbsd(data):
+    import fcntl
+    import os
+
+    fields(data, 'schema action attempt transaction lock')
+    allowed = {'install', 'probe', 'remove', 'reinstall', 'restore'}
+    if type(data['schema']) is not int or data['schema'] != 1 or data['action'] not in allowed:
+        raise ValueError('invalid native OpenBSD lifecycle schema or action')
+    for name in ('transaction', 'attempt'):
+        if not isinstance(data[name], str) or re.fullmatch('[a-f0-9]{32}', data[name]) is None:
+            raise ValueError('invalid native OpenBSD transaction or attempt identity')
+    owner, transaction, action, attempt = data['lock'], data['transaction'], data['action'], data['attempt']
+    guard_owner(owner)
+    os.umask(0o022)
+    root = root_path('/var/db/lurker-lab/openbsd-transactions/' + transaction, True)
+    with os.fdopen(os.open(root_path(root/'guard', single=True), os.O_RDWR | os.O_NOFOLLOW), 'a+b') as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        claim = load_json(root_path(root/'claim.json', single=True).read_bytes())
+        if claim.get('transaction') != transaction or claim.get('lock') != owner or claim.get('action') != 'prepare':
+            raise ValueError('OpenBSD lifecycle differs from its immutable preparation claim')
+        candidate = claim['candidate']
+        validate_bsd_files(candidate['files'], PREFIX)
+        reference = root_path('/usr/local/share/lurker-lab/openbsd-candidates/' + transaction, True)
+        package = root_path(reference/('lurker-'+candidate['version']+'.tgz'), single=True)
+        prepared = load_json(root_path(root/'prepared.json', single=True).read_bytes())
+        marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}
+        if (prepared.get('ready') is not True or prepared.get('transaction') != transaction or prepared.get('candidate') != str(package)
+                or prepared.get('sha256') != candidate['sha256'] or set(os.listdir(reference)) != {package.name, 'owner.json'}
+                or load_json(root_path(reference/'owner.json', single=True).read_bytes()) != marker
+                or package.stat().st_size != candidate['bytes'] or sha256_file(package) != candidate['sha256']):
+            raise ValueError('OpenBSD lifecycle lost its protected artifact or preparation binding')
+        audited = load_json(root_path(root/'package-audit.json', single=True).read_bytes())
+        if audited.get('valid') is not True or audited.get('sha256') != candidate['sha256'] or audited.get('files') != candidate['files']:
+            raise ValueError('OpenBSD lifecycle lost its protected full package audit')
+        if native_toolchain() != candidate['native']['toolchain']:
+            raise ValueError('OpenBSD native package toolchain changed after preparation')
+        actions = root_directory(root/'actions')
+        state_path, proof_path = root/'state.json', root/'installed-proof.json'
+        stages = {'prepared', 'installed', 'removed', 'reinstalled', 'restored'}
+        journal, counter = root, 0
+
+        def query(argv, timeout=30):
+            nonlocal counter
+            counter += 1
+            administrator_file(argv[0])
+            value = native_query(journal, 'lifecycle-query-' + str(counter), argv, timeout=timeout, limit=16*1024**2)
+            return {'exit': value['exit'], 'stdout': Path(value['stdout']['path']).read_text(),
+                    'stderr': Path(value['stderr']['path']).read_text()}
+
+        def snapshot():
+            guard_owner(owner)
+            return installed_state(candidate, audited, query, transaction)
+
+        def verify_stage(stage, observation):
+            if (stage in {'installed', 'reinstalled'}) != observation['installed']:
+                raise ValueError('OpenBSD installed namespace differs from its recorded lifecycle stage')
+            if observation['installed']:
+                proof = load_json(root_path(proof_path, single=True).read_bytes())
+                fields(proof, 'schema transaction sha256 registration directories')
+                if (proof['schema'] != 1 or proof['transaction'] != transaction or proof['sha256'] != candidate['sha256']
+                        or proof['registration'] != observation['registration'] or proof['directories'] != observation['directories']):
+                    raise ValueError('OpenBSD installed registration or private directory identities changed after installation')
+
+        if not state_path.exists():
+            save_record(state_path, {'schema': 1, 'stage': 'prepared', 'pending': None})
+        state = load_json(root_path(state_path, single=True).read_bytes())
+        fields(state, 'schema stage pending')
+        if type(state['schema']) is not int or state['schema'] != 1 or state['stage'] not in stages:
+            raise ValueError('OpenBSD lifecycle stage is malformed')
+        if state['pending'] is not None:
+            pending = state['pending']
+            fields(pending, 'action attempt')
+            if (pending['action'] not in allowed or not isinstance(pending['attempt'], str)
+                    or re.fullmatch('[a-f0-9]{32}', pending['attempt']) is None):
+                raise ValueError('OpenBSD pending action has an invalid identity')
+            previous = actions/pending['attempt']
+            if not (previous/'result.json').exists():
+                raise ValueError('OpenBSD action is unresolved; retain its original worker, native process and intent')
+            request = load_json(root_path(previous/'request.json', single=True).read_bytes())
+            terminal = load_json(root_path(previous/'result.json', single=True).read_bytes())
+            if (request.get('lock') != owner or request.get('transaction') != transaction or request.get('action') != pending['action']
+                    or request.get('attempt') != pending['attempt'] or terminal.get('transaction') != transaction
+                    or terminal.get('attempt') != pending['attempt'] or terminal.get('action') != pending['action']
+                    or terminal.get('sha256') != candidate['sha256'] or terminal.get('stage') not in stages
+                    or type(terminal.get('exit')) is not int):
+                raise ValueError('OpenBSD terminal result does not complete its original pending action')
+            journal = root_directory(root/'reconciliations')/attempt
+            journal.mkdir(mode=0o700)
+            verify_stage(terminal['stage'], snapshot())
+            state = {'schema': 1, 'stage': terminal['stage'], 'pending': None}
+            save_record(state_path, state)
+        action_root = actions/attempt
+        if action_root.exists():
+            if load_json(root_path(action_root/'request.json', single=True).read_bytes()) != data:
+                raise ValueError('OpenBSD attempt changed its action or owner')
+            if not (action_root/'result.json').exists():
+                raise ValueError('OpenBSD attempt has no terminal result; do not restart it')
+            return load_json(root_path(action_root/'result.json', single=True).read_bytes())
+        if state['stage'] == 'restored' and action != 'probe':
+            raise ValueError('OpenBSD transaction already restored its initial installation')
+        if action in {'install', 'remove', 'reinstall'} and state['stage'] != {'install': 'prepared', 'remove': 'installed', 'reinstall': 'removed'}[action]:
+            raise ValueError('OpenBSD action is outside its declared lifecycle sequence')
+        action_root.mkdir(mode=0o700)
+        journal = action_root
+        save_record(action_root/'request.json', data)
+        save_record(action_root/'intent.json', {'schema': 1, 'worker_pid': os.getpid(), 'stage_before': state['stage']})
+        save_record(state_path, {'schema': 1, 'stage': state['stage'], 'pending': {'action': action, 'attempt': attempt}})
+        verify_context(candidate['native'], query)
+        selection = query(['/usr/sbin/pkg_info', '-q', '-m'])
+        if selection['exit'] != 0 or selection['stderr']:
+            raise ValueError('OpenBSD manual package selection is unavailable')
+        selection_path = root/'manual-selection.json'
+        if selection_path.exists():
+            if load_json(root_path(selection_path, single=True).read_bytes()) != selection:
+                raise ValueError('OpenBSD manual package selection changed after the first action')
+        elif state['stage'] != 'prepared':
+            raise ValueError('OpenBSD lifecycle lost its original manual package selection')
+        else:
+            save_record(selection_path, selection)
+        before = snapshot()
+        verify_stage(state['stage'], before)
+        references = active_references(['/'+name for name in candidate['files']] + ['/'+name for name in before['directories']], query)
+        save_record(action_root/'references.json', references)
+        processes, code, next_stage, native_log = references['processes'], 0, state['stage'], ''
+        if action == 'probe':
+            after = before
+        elif processes:
+            code, after = 75, before
+        elif action in {'install', 'reinstall'}:
+            fresh = inspect_openbsd(package, candidate['sha256'], candidate['files'], candidate['version'], candidate['release'],
+                                   candidate['architecture'], candidate['dependencies'], candidate['wantlibs'])
+            if fresh != audited:
+                raise ValueError('OpenBSD protected archive audit changed before installation')
+            verify_context(candidate['native'], query)
+            guard_owner(owner)
+            installed = query(package_command(transaction, 'install', candidate['version']), timeout=3600)
+            code, native_log = installed['exit'], installed['stdout'] + installed['stderr']
+            after = snapshot()
+            if after['installed']:
+                next_stage = 'installed' if action == 'install' else 'reinstalled'
+                save_record(proof_path, {'schema': 1, 'transaction': transaction, 'sha256': candidate['sha256'],
+                                         'registration': after['registration'], 'directories': after['directories']})
+            elif code == 0:
+                raise ValueError('successful OpenBSD installation did not publish its admitted payload')
+        else:
+            if before['installed']:
+                guard_owner(owner)
+                removed = query(package_command(transaction, 'remove', candidate['version']), timeout=600)
+                code, native_log = removed['exit'], removed['stdout'] + removed['stderr']
+                if code == 0:
+                    retired = retire_directories(before['directories'], candidate['native']['database'], query)
+                    save_record(action_root/'retired-directories.json', retired)
+            after = snapshot()
+            if after['absent']:
+                next_stage = 'removed' if action == 'remove' else 'restored'
+            elif code == 0:
+                raise ValueError('successful OpenBSD removal did not restore namespace absence')
+        guard_owner(owner)
+        verify_context(candidate['native'], query)
+        if query(['/usr/sbin/pkg_info', '-q', '-m']) != selection:
+            raise ValueError('OpenBSD package action changed native manual selection')
+        verify_stage(next_stage, after)
+        result = {'schema': 1, 'transaction': transaction, 'action': action, 'attempt': attempt, 'exit': code, 'stage': next_stage,
+                  'sha256': candidate['sha256'], 'path': '/usr/local/bin/lurker', 'files': after['files'],
+                  'candidate_processes': processes, 'initial_restored': after['absent'], 'native_log': native_log[:65536]}
+        save_record(action_root/'result.json', result)
+        save_record(state_path, {'schema': 1, 'stage': next_stage, 'pending': None})
+        return result
+
+
+FUNCTIONS = (retire_private_directories, observe_files, inspect_database, package_command, retire_directories, active_references, installed_state, mutate_openbsd)
+ROOT_MUTATE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in FUNCTIONS) + '''
+import sys
+try:
+ raw=sys.stdin.buffer.read(1024**2+1)
+ if len(raw)>1024**2:raise ValueError('OpenBSD lifecycle exceeds its bounded protocol')
+ result=mutate_openbsd(load_json(raw));code=0
+except NativeProbeTimeout as error:
+ result={'schema':1,'timed_out':True,'retained':error.activity};code=124
+except Exception as error:
+ result={'schema':1,'uncertain':True,'error':str(error)};code=1
+print(json.dumps(result,sort_keys=True),flush=True)
+raise SystemExit(code)
+'''
