@@ -63,7 +63,16 @@ pacman) "$sudo" -n /usr/bin/pacman -S --needed --noconfirm "$@";;
 dnf) "$sudo" -n /usr/bin/dnf install -y "$@";;
 zypper) "$sudo" -n /usr/bin/zypper --non-interactive install --no-recommends "$@";;
 emerge) "$sudo" -n /usr/bin/emerge --noreplace --usepkg "$@";;
-pkg) "$sudo" -n /usr/local/sbin/pkg install -y "$@";;
+pkg)
+    if [ ! -x /usr/local/sbin/pkg ]; then
+        if [ ! -x /usr/sbin/pkg ]; then
+            printf 'The native pkg bootstrap utility is unavailable\n' >&2
+            exit 69
+        fi
+        "$sudo" -n /usr/sbin/pkg bootstrap -y
+    fi
+    "$sudo" -n /usr/local/sbin/pkg install -y "$@"
+    ;;
 pkgin) "$sudo" -n /usr/pkg/bin/pkgin -y install "$@";;
 pkg_add) "$sudo" -n /usr/sbin/pkg_add "$@";;
 brew)

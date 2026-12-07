@@ -1,6 +1,7 @@
 from pathlib import Path
 from dataclasses import replace
 import subprocess
+import shlex
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -8,10 +9,30 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import read_json
 from lurker_lab.common.inventory import load_site
-from lurker_lab.environment.bootstrap import bootstrap, resolve
+from lurker_lab.environment.bootstrap import INSTALL, bootstrap, resolve
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_native_pkg_is_bootstrapped_once_before_installing_initial_tools(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "native tools"
+            root.mkdir()
+            package, base, sudo, template = (root / name for name in ("pkg", "base-pkg", "sudo", "pkg-template"))
+            log = root / "commands"
+            template.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + shlex.quote(str(log)) + "\n")
+            base.write_text("#!/bin/sh\nset -eu\ntest \"$1\" = bootstrap\ntest \"$2\" = -y\n"
+                            + "printf 'bootstrap\\n' >> " + shlex.quote(str(log)) + "\n"
+                            + "cp " + shlex.quote(str(template)) + " " + shlex.quote(str(package)) + "\n"
+                            + "chmod 755 " + shlex.quote(str(package)) + "\n")
+            sudo.write_text('#!/bin/sh\ntest "$1" = -n || exit 1\nshift\nexec "$@"\n')
+            for path in (base, sudo):
+                path.chmod(0o755)
+            script = INSTALL.replace("/usr/local/sbin/pkg", shlex.quote(str(package))).replace("/usr/sbin/pkg", shlex.quote(str(base)))
+            for _ in range(2):
+                subprocess.run(["/bin/sh", "-c", script, "native-pkg-fixture", str(sudo), "pkg", "git", "python315"],
+                               capture_output=True, check=True)
+            self.assertEqual(log.read_text().splitlines(), ["bootstrap", "install -y git python315", "install -y git python315"])
+
     def test_resume_collects_the_original_install_before_resolving_new_tools(self):
         with tempfile.TemporaryDirectory() as temporary:
             journal = Path(temporary) / "bootstrap.json"
