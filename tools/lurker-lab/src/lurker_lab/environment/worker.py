@@ -65,7 +65,16 @@ def execute(request, job):
         return {"status": "blocked", "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
     environment = tool_environment(host, profile)
     os.environ["PATH"] = environment["PATH"]
+    native_configuration_changes, native_configuration_capabilities = [], []
+    if host.id == 'gentoo':
+        from . import portage_use
+        native_configuration_changes, configured = portage_use.prepare(
+            identity, job, apply=request['action'] == 'apply', owner=lock_owner)
+        native_configuration_capabilities.append(capability(
+            'setting.gentoo.use-flags', {'configured': True}, configured, configured['ready'],
+            'Apply the scoped Gentoo X11, Wayland, and virtual-display configuration.'))
     lockfile, changes, missing = prepare_package_stage(request, profile, identity.sudo, job, package_prepare=prepare_packages)
+    changes.extend(native_configuration_changes)
     host, sdk_changes, sdk_capabilities, toolchains = sdks.prepare(
         host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
         select_python="python" not in request["host"]["tools"])
@@ -105,6 +114,7 @@ def execute(request, job):
         requested = (previous.get("checkout") or {}).get("requested_commit") if previous else None
         checkout = observe_checkout(destination, requested, request["git"])
     capabilities = probe_capabilities(host, identity, profile, alias_directory)
+    capabilities.extend(native_configuration_capabilities)
     capabilities.extend(resource_capabilities)
     capabilities.extend(linux_kernel.probe(identity, job))
     capabilities.extend(sdk_capabilities)

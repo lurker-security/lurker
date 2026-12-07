@@ -15,5 +15,11 @@ For Gentoo bootstrap, resolve the native repository path with `portageq get_repo
 If its profiles are absent, run `emerge-webrsync` before installing the initial packages.
 Use `emerge --noreplace --usepkg --getbinpkg` for those packages. Keep native snapshot and binary-package signature verification enabled.
 Preserve the original bootstrap job and lock after an unresolved or failed action.
+Before package selection, setup creates the scoped file `/etc/portage/package.use/zz-lurker-lab`.
+It enables X for libglvnd, X and Wayland for Mesa and libxkbcommon, and Xvfb for Xorg.
+Keep unrelated configuration files. A conflicting managed file, unsafe path, or
+file-form `package.use` requires reconciliation before setup can continue.
+The native administrator checks the current machine lock before publication.
+The setup receipt retains this change across a package-stage interpreter restart.
 
 Use `uname -r` and the module's vermagic to match each kernel cohort. Check FUSE device access as the login user. Install [the external userspace filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) and [the UFS2 driver](native/linux-ufs2/README.md) when their cases are selected. Stage encryption engines privately. Supply filesystem formatters/drivers on the host, including compatible HAMMER2 and OpenZFS modules where required. The native package builder defines the target's complete runtime dependency list in `scripts/build-linux-package.py`.
