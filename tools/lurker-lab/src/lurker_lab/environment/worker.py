@@ -171,6 +171,7 @@ def execute(request, job):
         development_environment = dict(exported)
         if identity.system == "Darwin" and packaging and packaging_capability["status"] == "ready":
             development_environment["PYTHONPATH"] = packaging["site"]
+            development_environment["PYTHONDONTWRITEBYTECODE"] = "1"
         activation_changes, activation_capability = activation.prepare(
             destination, development_environment, roots["cache_root"], job, apply=request["action"] == "apply")
         changes.extend(activation_changes)

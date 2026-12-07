@@ -1,4 +1,6 @@
 from dataclasses import asdict, replace
+from contextlib import ExitStack
+import os
 from pathlib import Path
 import tempfile
 from unittest.mock import patch
@@ -85,6 +87,43 @@ class WorkerTests(unittest.TestCase):
                 self.assertEqual(result["status"], "blocked")
                 self.assertIn("receipt.identity", [record["id"] for record in result["receipt"]["capabilities"]])
                 self.assertFalse((Path(host.roots["result_root"]) / "latest-setup.json").exists())
+
+    def test_mac_development_activation_keeps_its_verified_python_site_free_of_bytecode(self):
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+            root = Path(directory)
+            host, identity, request = self.inputs(root, "macos")
+            identity = replace(identity, system="Darwin", arch="arm64", release="27.2.0", distribution="", distribution_release="")
+            request["identity"] = identity.record()
+            for path in host.roots.values():
+                Path(path).mkdir(mode=0o700)
+            development = Path(host.roots["source_root"]) / "development"
+            development.mkdir(mode=0o700)
+            native_lock = {"manager": "brew", "packages": {}}
+            atomic_json(root / "dependency-lock.json", native_lock)
+            stack.enter_context(patch.dict(os.environ, dict(os.environ)))
+            stack.enter_context(patch("lurker_lab.environment.worker.HostLock"))
+            stack.enter_context(patch("lurker_lab.environment.macos.capabilities", return_value=[]))
+            replacements = {
+                "parse_identity": identity,
+                "measure_resources": ({}, []),
+                "sdks.prepare": (host, [], [], {}), "prepare_packages": (native_lock, [], []),
+                "probe_capabilities": [], "linux_kernel.probe": [],
+                "observe_checkout": {"path": str(development)},
+                "age_probe.probe": {"id": "file.age-pq", "status": "ready"},
+                "gnupg_probe.probe": [], "cms_probe.probe": [],
+            }
+            for name, value in replacements.items():
+                stack.enter_context(patch("lurker_lab.environment.worker." + name, return_value=value))
+            stack.enter_context(patch("lurker_lab.environment.worker.report_runtime.prepare", side_effect=[
+                ({"site": "/private/report-site"}, [], {"id": "report.runtime", "status": "ready"}),
+                ({"site": "/private/dmg-site"}, [], {"id": "build.macos-dmg-runtime", "status": "ready"}),
+            ]))
+            activation = stack.enter_context(patch("lurker_lab.environment.worker.activation.prepare", return_value=([], {"id": "development.activation", "status": "ready"})))
+            result = execute(request, root)
+            environment = activation.call_args.args[1]
+            self.assertEqual(environment["PYTHONPATH"], "/private/dmg-site")
+            self.assertEqual(environment["PYTHONDONTWRITEBYTECODE"], "1")
+            self.assertNotIn("PYTHONPATH", result["receipt"]["environment"])
 
 
 if __name__ == "__main__":
