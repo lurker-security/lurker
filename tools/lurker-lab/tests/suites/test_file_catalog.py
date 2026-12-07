@@ -31,6 +31,8 @@ class FileCatalogTests(unittest.TestCase):
         first['parameters']['private_diagnostics']['passphrase-reference']['mdc']['line'] = 'changed'
         self.assertEqual(gpg_passphrase_recipe('debian')['parameters']['gpg_profile']['cipher'], 9)
         self.assertIn('2 9 0', gpg_passphrase_recipe('debian')['parameters']['private_diagnostics']['passphrase-reference']['mdc']['line'])
+        patterns = gpg_passphrase_recipe('debian')['parameters']['private_diagnostics']['passphrase-reference']
+        self.assertEqual(patterns['mdc-compliance'], {'line': '[GNUPG:] DECRYPTION_INFO 2 9 0 0'})
         with self.assertRaisesRegex(ValueError, 'unknown native'):
             gpg_passphrase_recipe('unknown')
 
