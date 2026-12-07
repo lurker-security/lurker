@@ -26,7 +26,7 @@ class NativeRpmInspectionControls(unittest.TestCase):
         self.distribution = native_distribution()
         self.files = fixtures.files()
 
-    def build(self, *, scriptlet=False):
+    def build(self, *, scriptlet=False, contents=None):
         image = self.root / 'image'
         for name, record in self.files.items():
             path = image / name
@@ -36,7 +36,7 @@ class NativeRpmInspectionControls(unittest.TestCase):
             else:
                 # These bytes are inert. This package is never installed and
                 # gives no native product or backend qualification credit.
-                data = b'inert native RPM control bytes: ' + name.encode()
+                data = contents[name] if contents is not None else b'inert native RPM control bytes: ' + name.encode()
                 path.write_bytes(data)
                 path.chmod(0o755 if record['executable'] else 0o644)
                 record['sha256'] = sha256_file(path)
