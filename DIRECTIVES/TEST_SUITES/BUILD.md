@@ -51,3 +51,28 @@ Use inert compiler and image fixtures for tool controls.
 These controls do not qualify Lurker or its encryption backends.
 B05 and B06 must verify an administrator-owned app copy before installed product cases receive credit.
 Preserve the shared Mac's existing application, global commands, drivers, settings, and boot session.
+
+For B05, use `macos_install.py` to prepare a protected app reference from the detached B04 copy.
+Bind the reference to the DMG digest, complete file inventory, source commit, and host lock.
+Use the native Apple Python from an administrator-controlled path for privileged steps.
+Do not run the user SDK interpreter or product code as root.
+
+Install the candidate under `/usr/local/share/lurker-lab/macos-apps/TRANSACTION/Lurker.app`.
+Keep the reference under the protected `macos-app-inputs/TRANSACTION/` directory.
+Preserve existing app bundles and global CLI paths. Record their complete state before the first copy.
+Verify all installed bytes, links, owners, modes, and signatures before publication.
+Before each installed case, verify the complete app again and bind its CLI path to the active transaction.
+Run the CLI as the login user with a private home and temporary directory.
+
+For B06, check native executable, mapped-file, and open-file references before removal.
+Remove only the owned candidate. Reinstall the same reference, verify it, and restore the initial absence of the candidate.
+Record each action intent, child identity, and terminal result in the protected transaction journal.
+Replay a completed attempt from its saved result. Retain the lock for an unresolved attempt.
+Do not terminate a live process to remove an app. Keep the protected input reference as an audit artifact.
+
+The Mac S01 recipe runs only `--help`. It does not run the unknown-subcommand check.
+Compare native disk, APFS store, mounted snapshot, mount point, and image identities before and after execution.
+Preserve physical geometry. Exclude APFS usage counters from this topology comparison.
+Block before product execution if the initial native inventory is unavailable.
+Fail a retained observer deadline or a changed final inventory through the predefined assertions.
+The Mac E01 recipe uses the correct credential round trip only.
