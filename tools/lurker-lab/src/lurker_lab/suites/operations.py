@@ -16,6 +16,8 @@ from .macos_install import cycle_macos, install_macos
 from .macos_smoke import cli_smoke as macos_cli_smoke
 from .netbsd_install import cycle_netbsd, install_netbsd
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
+from .openbsd_install import cycle_openbsd, install_openbsd
+from .openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from .pkg_install import cycle_pkg, install_pkg
 from .rpm_install import cycle_rpm, install_rpm
 from .release import build_unix
@@ -29,8 +31,7 @@ def supported_operations(host_id):
     if host_id not in HOST_IDS:
         raise ValueError("unknown native case host")
     result = set(SOURCE) | {"release-build"}
-    if host_id in {"archlinux", "debian", "ubuntu", "fedora", "opensuse", "gentoo", "freebsd", "dragonflybsd", "netbsd", "macos"}:
-        result.update({"package-install", "package-cycle", "cli-smoke", "age-passphrase"})
+    result.update({"package-install", "package-cycle", "cli-smoke", "age-passphrase"})
     return result
 
 
@@ -54,6 +55,8 @@ def execute_case(case, context):
             return install_pkg(case, inputs, identity, state, transaction, context["lock"])
         if identity.host_id == "netbsd":
             return install_netbsd(case, inputs, identity, state, transaction, context["lock"])
+        if identity.host_id == "openbsd":
+            return install_openbsd(case, inputs, identity, state, transaction, context["lock"])
         if identity.host_id in {"fedora", "opensuse"}:
             return install_rpm(case, inputs, identity, state, context["assets"], transaction, context["lock"])
         if identity.host_id == "archlinux":
@@ -68,6 +71,8 @@ def execute_case(case, context):
             return cycle_pkg(case, inputs, identity, state)
         if identity.host_id == "netbsd":
             return cycle_netbsd(case, inputs, identity, state)
+        if identity.host_id == "openbsd":
+            return cycle_openbsd(case, inputs, identity, state)
         if identity.host_id in {"fedora", "opensuse"}:
             return cycle_rpm(case, inputs, identity, state)
         if identity.host_id == "archlinux":
@@ -84,6 +89,8 @@ def execute_case(case, context):
             return freebsd_cli_smoke(case, inputs, identity, state)
         if identity.host_id == "netbsd":
             return netbsd_cli_smoke(case, inputs, identity, state)
+        if identity.host_id == "openbsd":
+            return openbsd_cli_smoke(case, inputs, identity, state)
         return cli_smoke(case, inputs, identity, state)
     if operation == "age-passphrase":
         expected = case.recipe["parameters"]["input"]
