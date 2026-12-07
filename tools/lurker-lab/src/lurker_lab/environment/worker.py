@@ -15,6 +15,7 @@ from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import checkout_source, observe_checkout, private_directory
 from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
+from .package_checkpoint import prepare as prepare_package_stage
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
 from .receipt_changes import compare as compare_capabilities
@@ -64,7 +65,7 @@ def execute(request, job):
         return {"status": "blocked", "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
     environment = tool_environment(host, profile)
     os.environ["PATH"] = environment["PATH"]
-    lockfile, changes, missing = prepare_packages(profile, identity.sudo, job, apply=request["action"] == "apply")
+    lockfile, changes, missing = prepare_package_stage(request, profile, identity.sudo, job, package_prepare=prepare_packages)
     host, sdk_changes, sdk_capabilities, toolchains = sdks.prepare(
         host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
         select_python="python" not in request["host"]["tools"])
