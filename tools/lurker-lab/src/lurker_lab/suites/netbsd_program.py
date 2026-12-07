@@ -5,6 +5,7 @@ import inspect
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
 from .bsd_archive import complete_tar_stream, payload_links
 from .bsd_payload import validate_bsd_files
+from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_guard import save_record
 from .native_probe import NativeProbeTimeout, native_query
@@ -20,7 +21,7 @@ from .unix_stage import link_target, resolve_link
 FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
              link_target, resolve_link, complete_tar_stream, payload_links, validate_bsd_files, validate_dependencies, inspect_build_info, inspect_plist,
              archive_inventory, inspect_netbsd, NativeProbeTimeout, native_query,
-             root_path, root_directory, save_record, boot_identity, guard_owner, administrator_python, verify_context, administrator_file)
+             root_path, root_directory, save_record, boot_identity, guard_owner, administrator_python, verify_context, administrator_file, bsd_active_references)
 AUDITOR_SOURCE = 'import hashlib,json,platform,re,stat,tarfile\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
 AUDITOR_SOURCE += 'PREFIX=' + repr(PREFIX) + '\nCONTROLS=' + repr(CONTROLS) + '\n'
 AUDITOR_SOURCE += 'NATIVE_TOOLS=' + repr(NATIVE_TOOLS) + '\n'
