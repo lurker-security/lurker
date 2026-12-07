@@ -1,0 +1,122 @@
+import hashlib
+from pathlib import Path
+import plistlib
+import tempfile
+import unittest
+
+from lurker_lab.suites.mach_o import inspect_macho
+from lurker_lab.suites.macos_app import inspect_app, linkage_targets, tree_files
+from test_mach_o import image, linkage
+
+
+class MacAppAuditTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name) / 'Lurker.app'
+        self.root.mkdir(mode=0o755)
+        info = {'CFBundleName': 'Lurker', 'CFBundleDisplayName': 'Lurker', 'CFBundleIdentifier': 'org.lurker.desktop',
+                'CFBundleExecutable': 'lurker-desktop', 'CFBundleIconFile': 'Lurker.icns', 'CFBundlePackageType': 'APPL',
+                'CFBundleShortVersionString': '0.1.0', 'CFBundleVersion': '0.1.0', 'CFBundleInfoDictionaryVersion': '6.0',
+                'NSHighResolutionCapable': True, 'NSPrincipalClass': 'NSApplication',
+                'NSHumanReadableCopyright': 'Licensed under GPL-3.0-only. See LICENSE.txt.', 'LSMinimumSystemVersion': '26.0'}
+        self.put('Contents/Info.plist', plistlib.dumps(info))
+        self.put('Contents/PkgInfo', b'APPL????')
+        self.put('Contents/Resources/Lurker.icns', b'icns' + (8).to_bytes(4, 'big'))
+        self.put('Contents/_CodeSignature/CodeResources', b'inert fixture seal; native codesign tested separately')
+        self.expected = {}
+        for name in ('lurker', 'lurker-helper', 'lurker-desktop'):
+            relative = 'Contents/MacOS/' + name
+            path = self.put(relative, image(), 0o755)
+            self.expected[relative] = {'native': inspect_macho(path), 'mode': 0o755}
+        self.put('Contents/Resources/LICENSE.txt', b'fixed source license')
+        self.expected['Contents/Resources/LICENSE.txt'] = {'sha256': hashlib.sha256(b'fixed source license').hexdigest(), 'bytes': 20, 'mode': 0o644}
+
+    def put(self, name, data, mode=0o644):
+        path = self.root / name
+        path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+        path.write_bytes(data)
+        path.chmod(mode)
+        return path
+
+    def inspect(self):
+        return inspect_app(self.root, 'arm64', '0.1.0', self.expected)
+
+    def test_all_products_and_independent_resources_are_bound(self):
+        observed = self.inspect()
+        self.assertTrue(observed['valid'])
+        self.assertEqual(len(observed['native']), 3)
+        self.assertEqual(observed['files'], tree_files(self.root))
+
+    def test_executable_or_license_changes_are_rejected(self):
+        for name, data in [('Contents/MacOS/lurker', image(b'different code')), ('Contents/Resources/LICENSE.txt', b'changed license')]:
+            with self.subTest(name=name):
+                path = self.root / name
+                before = path.read_bytes()
+                path.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    self.inspect()
+                path.write_bytes(before)
+
+    def test_extra_files_links_and_unsafe_modes_are_rejected(self):
+        extra = self.put('Contents/Resources/unplanned.txt', b'extra')
+        with self.assertRaises(ValueError):
+            self.inspect()
+        extra.unlink()
+        path = self.root / 'Contents/Resources/LICENSE.txt'
+        path.chmod(0o666)
+        with self.assertRaises(ValueError):
+            self.inspect()
+        path.chmod(0o644)
+        path.unlink()
+        path.symlink_to('/etc/passwd')
+        with self.assertRaises(ValueError):
+            self.inspect()
+
+    def test_internal_links_are_bound_and_cycles_or_hardlinks_are_rejected(self):
+        link = self.root / 'Contents/Resources/license-alias'
+        link.symlink_to('LICENSE.txt')
+        self.expected['Contents/Resources/license-alias'] = {'symlink': 'LICENSE.txt'}
+        self.assertTrue(self.inspect()['valid'])
+        link.unlink()
+        link.symlink_to('license-alias')
+        with self.assertRaises(ValueError):
+            self.inspect()
+        link.unlink()
+        import os
+        os.link(self.root / 'Contents/Resources/LICENSE.txt', link)
+        with self.assertRaises(ValueError):
+            self.inspect()
+
+    def test_identity_and_generated_permissions_are_checked(self):
+        path = self.root / 'Contents/Info.plist'
+        info = plistlib.loads(path.read_bytes())
+        info['CFBundleIdentifier'] = 'unplanned.app'
+        path.write_bytes(plistlib.dumps(info))
+        with self.assertRaises(ValueError):
+            self.inspect()
+        info['CFBundleIdentifier'] = 'org.lurker.desktop'
+        path.write_bytes(plistlib.dumps(info))
+        path.chmod(0o755)
+        with self.assertRaises(ValueError):
+            self.inspect()
+
+    def test_dependencies_cannot_escape_or_use_developer_paths(self):
+        name = 'Contents/Helpers/engine'
+        library = 'Contents/Frameworks/libprivate.dylib'
+        binary = {'filetype': 2, 'rpaths': [], 'libraries': [{'command': 12, 'current_version': 65536,
+                  'compatibility_version': 65536, 'name': '@loader_path/../Frameworks/libprivate.dylib'}]}
+        self.assertEqual(linkage_targets(name, binary, {library: {}}, {library: {}})[0]['target'], library)
+        for value in ('/opt/homebrew/lib/libprivate.dylib', '@loader_path/../../../outside.dylib', '@rpath/libprivate.dylib'):
+            binary['libraries'][0]['name'] = value
+            with self.assertRaises(ValueError):
+                linkage_targets(name, binary, {library: {}}, {library: {}})
+
+    def test_linked_code_must_match_its_original_dependency_identity(self):
+        name = 'Contents/MacOS/lurker'
+        path = self.put(name, image(extra_command=linkage(12, '/usr/lib/libSystem.B.dylib')), 0o755)
+        self.expected[name]['native'] = inspect_macho(path)
+        self.assertTrue(self.inspect()['valid'])
+        self.put(name, image(extra_command=linkage(12, '/usr/lib/other.dylib')), 0o755)
+        with self.assertRaises(ValueError):
+            self.inspect()
