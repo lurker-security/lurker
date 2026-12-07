@@ -68,7 +68,8 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
                     raise ValueError("host receipt identifies an unplanned key")
             loaded[name] = value
     except INVALID_EVIDENCE as error:
-        return unavailable(round_record, host, invalid=True, error=str(error))
+        return replace(unavailable(round_record, host, invalid=True, error=str(error)),
+                       manifest_sha256=bundle.manifest_sha256)
     cases = []
     for name, row in expected_files.items():
         if name not in loaded:

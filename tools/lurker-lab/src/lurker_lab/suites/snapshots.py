@@ -1,0 +1,68 @@
+"""Frozen snapshot identities and one aggregate for both report views."""
+
+from .classification import counts, verdict
+from .receipts import choice
+from .schema import digest, fields, integer, schema, sequence, text, timestamp
+
+
+def snapshot_record(value, round_record, plan_sha256):
+    fields(value, "schema round revision plan_sha256 cutoff inputs")
+    schema(value["schema"])
+    integer(value["revision"], 1)
+    if value["round"] != round_record["round"] or value["plan_sha256"] != plan_sha256:
+        raise ValueError("snapshot differs from the frozen round")
+    if timestamp(value["cutoff"]) < timestamp(round_record["created"]):
+        raise ValueError("snapshot cutoff precedes the round")
+
+    def input_record(item):
+        fields(item, "host manifest_sha256 transfer reason")
+        text(item["host"])
+        text(item["reason"])
+        choice(item["transfer"], {"verified", "missing", "invalid"})
+        if item["manifest_sha256"] is not None:
+            digest(item["manifest_sha256"])
+        if item["transfer"] == "verified" and item["manifest_sha256"] is None:
+            raise ValueError("verified snapshot input lacks its manifest digest")
+        if item["transfer"] == "missing" and item["manifest_sha256"] is not None:
+            raise ValueError("missing input cannot identify a verified manifest")
+
+    sequence(value["inputs"], input_record)
+    if [item["host"] for item in value["inputs"]] != round_record["hosts"]:
+        raise ValueError("snapshot does not identify every planned host once in order")
+    return value
+
+
+def results_record(round_record, plan_sha256, snapshot, evidence, scope="round"):
+    snapshot_record(snapshot, round_record, plan_sha256)
+    if [item.host for item in evidence] != round_record["hosts"]:
+        raise ValueError("classified inputs differ from the planned hosts")
+    if scope != "round" and scope not in round_record["hosts"]:
+        raise ValueError("unknown report scope")
+    hosts, cases = [], []
+    for item, source in zip(evidence, snapshot["inputs"]):
+        expected = [row["key"] for row in round_record["plan"] if row["host"] == item.host]
+        if [case.key for case in item.cases] != expected:
+            raise ValueError("classified cases differ from the frozen selection")
+        if source["transfer"] == "verified":
+            if item.manifest_sha256 != source["manifest_sha256"]:
+                raise ValueError("classified evidence differs from the snapshot manifest")
+        else:
+            expected_status = "MISSING" if source["transfer"] == "missing" else "INVALID"
+            if any(case.status != expected_status for case in item.cases):
+                raise ValueError("unverified snapshot input contributed executed results")
+        if scope != "round" and scope != item.host:
+            continue
+        unresolved = item.inventory is not None and item.inventory["cleanup"] in {"unknown", "retained"}
+        hosts.append({"host": item.host, "verdict": verdict(item.cases, unresolved), "counts": counts(item.cases)})
+        cases.extend(item.cases)
+    result = {"schema": 1, "round": round_record["round"], "scope": scope,
+              "revision": snapshot["revision"], "plan_sha256": plan_sha256, "cutoff": snapshot["cutoff"],
+              "verdict": verdict(cases, any(host["verdict"] == "INCOMPLETE" for host in hosts)),
+              "counts": counts(cases), "hosts": hosts, "cases": [case.public() for case in cases]}
+    if sum(result["counts"][name] for name in ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")) != result["counts"]["planned"]:
+        raise ValueError("classified aggregate count mismatch")
+    return result
+
+
+def exit_code(verdict_value):
+    return {"PASS": 0, "FAIL": 1, "INCOMPLETE": 2}[verdict_value]

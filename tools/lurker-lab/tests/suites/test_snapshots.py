@@ -1,0 +1,65 @@
+import copy
+from dataclasses import replace
+import unittest
+
+from lurker_lab.suites.classification import CaseResult, HostEvidence, unavailable
+from lurker_lab.suites.snapshots import exit_code, results_record, snapshot_record
+from test_schema import key, plan
+
+
+class SnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = plan()
+        second = copy.deepcopy(self.plan["plan"][0])
+        second.update(host="ubuntu", key=key(host="ubuntu"))
+        self.plan["hosts"].append("ubuntu")
+        self.plan["plan"].append(second)
+        self.snapshot = {"schema": 1, "round": self.plan["round"], "revision": 1,
+                         "plan_sha256": "1" * 64, "cutoff": self.plan["created"],
+                         "inputs": [{"host": "debian", "manifest_sha256": "2" * 64, "transfer": "verified", "reason": "ok"},
+                                    {"host": "ubuntu", "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}]}
+        self.evidence = [HostEvidence("debian", {"cleanup": "clean"}, (CaseResult(key(), "PASS", "ok"),), "2" * 64),
+                         unavailable(self.plan, "ubuntu")]
+
+    def render(self, scope="round"):
+        return results_record(self.plan, "1" * 64, self.snapshot, self.evidence, scope)
+
+    def test_round_and_host_totals_share_classified_keys(self):
+        result = self.render()
+        self.assertEqual(result["verdict"], "INCOMPLETE")
+        self.assertEqual(result["counts"]["planned"], 2)
+        self.assertEqual(result["counts"]["PASS"], 1)
+        self.assertEqual(result["counts"]["MISSING"], 1)
+        self.assertEqual(self.render("debian")["verdict"], "PASS")
+        for status in ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID"):
+            self.assertEqual(result["counts"][status], sum(host["counts"][status] for host in result["hosts"]))
+        self.evidence[0] = replace(self.evidence[0], cases=(CaseResult(key(), "FAIL", "assertion"),))
+        self.assertEqual(self.render()["verdict"], "FAIL")
+        self.assertEqual(self.render()["counts"]["MISSING"], 1)
+
+    def test_replay_is_pure_and_verdict_exit_codes_are_fixed(self):
+        before = copy.deepcopy(self.snapshot)
+        self.assertEqual(self.render(), self.render())
+        self.assertEqual(self.snapshot, before)
+        self.assertEqual([exit_code(value) for value in ("PASS", "FAIL", "INCOMPLETE")], [0, 1, 2])
+
+    def test_snapshot_rejects_changed_identity_duplicate_inputs_and_unverified_credit(self):
+        for change in ({"schema": True}, {"revision": 0}, {"revision": True}, {"plan_sha256": "3" * 64},
+                       {"cutoff": "2026-12-06T00:00:00Z"}, {"inputs": []}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                snapshot_record(dict(self.snapshot, **change), self.plan, "1" * 64)
+        self.evidence[1] = HostEvidence("ubuntu", {"cleanup": "clean"}, (CaseResult(key(host="ubuntu"), "PASS", "ok"),))
+        with self.assertRaisesRegex(ValueError, "unverified"):
+            self.render()
+
+    def test_missing_manifest_and_changed_case_set_are_invalid(self):
+        self.evidence[0] = replace(self.evidence[0], manifest_sha256="3" * 64)
+        with self.assertRaisesRegex(ValueError, "manifest"):
+            self.render()
+        self.evidence[0] = replace(self.evidence[0], manifest_sha256="2" * 64, cases=())
+        with self.assertRaisesRegex(ValueError, "selection"):
+            self.render()
+
+
+if __name__ == "__main__":
+    unittest.main()
