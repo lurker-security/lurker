@@ -22,7 +22,7 @@ def query(argv):
     return result.stdout
 
 
-def one_version(names, name, *, required):
+def package_versions(names, name):
     pattern = re.compile(re.escape(name) + r"-([0-9].*)")
     versions = set()
     for line in names.splitlines():
@@ -31,6 +31,11 @@ def one_version(names, name, *, required):
             match = pattern.fullmatch(fields[0])
             if match:
                 versions.add(match[1])
+    return versions
+
+
+def one_version(names, name, *, required):
+    versions = package_versions(names, name)
     if not versions and not required:
         return None
     if len(versions) != 1:
@@ -52,6 +57,15 @@ def netbsd_available(sudo):
 
 def candidate(manager, name, sudo):
     names = netbsd_available(sudo) if manager == "pkgin" else query([OPENBSD_INFO, "-Q", name])
+    available = package_versions(names, name)
+    if manager == 'pkgin' and len(available) > 1:
+        # pkgin applies its native version ordering and preferred.conf policy.
+        # -n refuses installation and emits the selected plan one package per line.
+        plan = query([sudo, '-n', PKGIN, '-n', '-p', 'install', name])
+        selected = one_version(plan, name, required=True)
+        if selected not in available:
+            raise ValueError('pkgin selected a version outside the observed catalog for '+name)
+        return selected
     return one_version(names, name, required=True)
 
 

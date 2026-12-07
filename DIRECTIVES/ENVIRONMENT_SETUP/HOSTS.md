@@ -31,6 +31,9 @@ https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.0/All
 The native package supplies its repository configuration.
 Setup then runs `pkgin -y update` before installing Git, Python, and the other initial tools.
 Keep the native HTTPS and package verification policy. Preserve an unresolved bootstrap and its lock.
+If the NetBSD catalog offers multiple versions, use `pkgin -n -p install PACKAGE`
+to obtain the native selection without installation. Freeze that selected version.
+Do not substitute lexical version ordering for pkgin policy.
 
 Use the existing Unix, BSD and DMG builders with exact source and staging hashes.
 For the Mac DMG, select `--folder-backends gocryptfs cryfs cryptomator`.

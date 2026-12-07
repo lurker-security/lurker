@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.environment.bsd_packages import one_version
+from lurker_lab.environment.bsd_packages import candidate, one_version
 from lurker_lab.environment.packages import package_adapter
 
 
@@ -17,6 +18,29 @@ class BSDPackageTests(unittest.TestCase):
     def test_native_package_arguments_include_the_frozen_version(self):
         for manager in ("pkgin", "pkg_add"):
             self.assertEqual(package_adapter(manager, "/usr/bin/sudo").argument("cmake", "4.4.3"), "cmake-4.4.3")
+
+    def test_duplicate_netbsd_versions_use_the_native_no_install_plan(self):
+        catalog = 'pkgconf-2.3.0 API replacement\npkgconf-3.0.7 API replacement\n'
+        for version in ('2.3.0', '3.0.7'):
+            with self.subTest(version=version), \
+                    patch('lurker_lab.environment.bsd_packages.netbsd_available', return_value=catalog), \
+                    patch('lurker_lab.environment.bsd_packages.query', return_value='1 package to install:\npkgconf-'+version+'\n') as query:
+                self.assertEqual(candidate('pkgin', 'pkgconf', '/usr/pkg/bin/sudo'), version)
+                self.assertEqual(query.call_args.args[0], ['/usr/pkg/bin/sudo', '-n', '/usr/pkg/bin/pkgin',
+                                                          '-n', '-p', 'install', 'pkgconf'])
+
+    def test_unproven_native_selection_and_ambiguous_openbsd_catalog_remain_errors(self):
+        catalog = 'pkgconf-2.3.0\npkgconf-3.0.7\n'
+        for plan in (catalog, 'pkgconf-4.0\n', 'no changes\n'):
+            with self.subTest(plan=plan), \
+                    patch('lurker_lab.environment.bsd_packages.netbsd_available', return_value=catalog), \
+                    patch('lurker_lab.environment.bsd_packages.query', return_value=plan):
+                with self.assertRaises(ValueError):
+                    candidate('pkgin', 'pkgconf', '/usr/pkg/bin/sudo')
+        with patch('lurker_lab.environment.bsd_packages.query', return_value=catalog) as query:
+            with self.assertRaises(ValueError):
+                candidate('pkg_add', 'pkgconf', '/usr/local/bin/sudo')
+            self.assertEqual(query.call_count, 1)
 
 
 if __name__ == "__main__":
