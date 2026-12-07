@@ -1,0 +1,52 @@
+import ast
+import inspect
+from pathlib import Path
+import tempfile
+import unittest
+
+from lurker_lab.suites import macos_guard
+
+
+class MacTransactionGuardControls(unittest.TestCase):
+    def test_numeric_boot_identity_is_independent_of_local_display_timezone(self):
+        first = '{ sec = 1796559743, usec = 853208 } Sun Dec  6 19:22:23 2026'
+        second = '{ sec = 1796559743, usec = 853208 } Sun Dec  6 12:22:23 2026\n'
+        self.assertEqual(macos_guard.boot_fields(first), (1796559743, 853208))
+        self.assertEqual(macos_guard.boot_fields(first), macos_guard.boot_fields(second))
+        self.assertNotEqual(macos_guard.boot_fields(first), macos_guard.boot_fields('{ sec = 1796559744, usec = 853208 }'))
+        for invalid in ('', 'boot-id', '{ sec = 0, usec = 0 }', '{ sec = 1, usec = 1000000 }',
+                        '{ sec = 1, usec = 0 }\nother record', True):
+            with self.assertRaises(ValueError):
+                macos_guard.boot_fields(invalid)
+
+    def test_private_sdk_and_directory_links_cannot_be_administrator_paths(self):
+        native = Path('/bin/sh').resolve()
+        self.assertEqual(macos_guard.trusted_path(native), native)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'user-python'
+            path.write_bytes(b'inert untrusted executable')
+            path.chmod(0o755)
+            with self.assertRaises(ValueError):
+                macos_guard.trusted_path(path)
+            link = path.with_name('linked-native')
+            link.symlink_to(native)
+            with self.assertRaises(ValueError):
+                macos_guard.trusted_path(link)
+
+    def test_unscoped_commands_and_labels_fail_before_any_journal_creation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for label, argv, deadline in (('bad/../label', ['/bin/ps'], 30), ('probe', ['/untrusted/app'], 30),
+                                          ('probe', ['/bin/ps'], 0), ('probe', ['/bin/ps'], True)):
+                with self.assertRaises(ValueError):
+                    macos_guard.native_query(root, label, argv, deadline)
+                self.assertEqual(list(root.iterdir()), [])
+
+    def test_fixed_guard_functions_use_python39_syntax_and_no_private_packages(self):
+        functions = (macos_guard.boot_fields, macos_guard.trusted_path, macos_guard.trusted_directory,
+                     macos_guard.save_record, macos_guard.guard_owner, macos_guard.native_query)
+        source = '\n'.join(inspect.getsource(function) for function in functions)
+        tree = ast.parse(source, feature_version=(3, 9))
+        imports = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+        imports.update(node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom))
+        self.assertEqual(imports, {'re', 'pathlib', 'os', 'stat', 'json', 'tempfile', 'hashlib', 'subprocess', 'sys'})
