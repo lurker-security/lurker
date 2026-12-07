@@ -1,0 +1,100 @@
+"""Launch a private credential channel and observe a detached terminal guardian."""
+
+from datetime import timedelta
+from pathlib import Path
+import subprocess
+import time
+
+from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.common.source import private_directory
+from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
+from .schema import digest, integer, sequence, text, timestamp
+from .terminal_worker import redact
+
+
+_guardians = {}
+
+
+def retained_guardians():
+    active = []
+    for pid, process in list(_guardians.items()):
+        if process.poll() is None:
+            active.append(pid)
+        else:
+            del _guardians[pid]
+    return active
+
+
+def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadline, *, prompts, credentials, python, tools_archive, tools_sha256):
+    sequence(argv, text)
+    sequence(prompts, text)
+    integer(timeout_seconds, 1)
+    if not argv or not Path(argv[0]).is_absolute() or not Path(python).is_absolute():
+        raise ValueError("terminal commands require resolved absolute executables")
+    if (not isinstance(credentials, list) or not 1 <= len(credentials) == len(prompts) <= 8
+            or any(type(secret) is not bytes or not 16 <= len(secret) <= 256
+                   or any(char < 32 or char > 126 for char in secret) for secret in credentials)):
+        raise ValueError("terminal credentials must be private printable bytes for each declared prompt")
+    if any(not prompt.isascii() or len(prompt) > 256 for prompt in prompts):
+        raise ValueError("terminal prompts must be bounded ASCII literals")
+    if not isinstance(environment, dict) or set(environment) - BUILD_ENVIRONMENT:
+        raise ValueError("terminal environment contains an unapproved variable")
+    for value in environment.values():
+        if not isinstance(value, str) or "\x00" in value:
+            raise ValueError("terminal environment must contain strings without NUL")
+    if any(secret in value.encode("utf-8") for secret in credentials for value in [*argv, *environment.values(), *prompts, str(cwd), str(root)]):
+        raise ValueError("a terminal credential cannot occur in public command inputs")
+    if sha256_file(tools_archive) != digest(tools_sha256):
+        raise ValueError("terminal guardian differs from the frozen tool archive")
+    started = utc_now()
+    deadline = min(started + timedelta(seconds=timeout_seconds), timestamp(round_deadline))
+    if deadline <= started:
+        raise ValueError("round deadline has passed; no terminal command was launched")
+    root = Path(root)
+    private_directory(root.parent)
+    root.mkdir(mode=0o700)
+    actual_env = environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
+    intent = {"schema": 1, "argv": argv, "cwd": str(Path(cwd).resolve()), "environment": actual_env, "prompts": prompts,
+              "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
+              "credentials": "private-control-pipe", "tools_sha256": tools_sha256}
+    atomic_json(root / "intent.json", intent)
+    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.terminal_worker import main;raise SystemExit(main())"
+    with (root / "guardian.log").open("xb") as output:
+        process = subprocess.Popen([python, "-c", code, str(tools_archive), str(root)], stdin=subprocess.PIPE,
+                                   stdout=output, stderr=subprocess.STDOUT, cwd=cwd, env=actual_env, start_new_session=True, close_fds=True)
+    identity = {"pid": process.pid, "signature": process_identity(process.pid)}
+    atomic_json(root / "launcher.json", identity)
+    _guardians[process.pid] = process
+    # Only credentials cross this pipe. They never enter a request file or argv.
+    process.stdin.write(json_bytes([secret.decode("ascii") for secret in credentials]))
+    process.stdin.close()
+    observation_deadline = time.monotonic() + max(0, (deadline - utc_now()).total_seconds()) + 3
+    result_path = root / "result.json"
+    while not result_path.is_file() and time.monotonic() < observation_deadline:
+        if process.poll() is not None:
+            break
+        time.sleep(0.01)
+    result = read_json(result_path) if result_path.is_file() else None
+    valid = (isinstance(result, dict) and result.get("schema") == 1 and result.get("guardian") == identity
+             and result.get("deadline") == intent["deadline"] and result.get("log") == str(root / "terminal.log"))
+    if not valid:
+        result = {"schema": 1, "status": "observer-timeout", "exit": None, "protocol_valid": False,
+                  "protocol_error": "guardian-observation-unavailable", "prompts": 0, "started": intent["started"],
+                  "ended": utc_text(utc_now()), "deadline": intent["deadline"], "duration_ms": timeout_seconds * 1000,
+                  "guardian": identity, "process": read_json(root / "child.json") if (root / "child.json").is_file() else identity,
+                  "retained": True, "captured_native_bytes": 0}
+        data = b"terminal guardian observation unavailable; retain original ownership\n"
+    else:
+        data = Path(result["log"]).read_bytes()
+    if not result["retained"]:
+        try:
+            process.wait(timeout=3)
+            del _guardians[process.pid]
+        except subprocess.TimeoutExpired:
+            result = result | {"status": "observer-timeout", "protocol_valid": False, "protocol_error": "guardian-exit-unconfirmed", "retained": True}
+    destination = root / "observed.log"
+    atomic_bytes(destination, redact(data, credentials))
+    result = result | {"argv": argv, "log": str(destination)}
+    atomic_json(root / "observation.json", result)
+    return result

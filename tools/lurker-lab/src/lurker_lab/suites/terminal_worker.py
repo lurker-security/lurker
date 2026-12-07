@@ -1,0 +1,206 @@
+"""Detached terminal guardian. Keep a timed-out child's controlling TTY open."""
+
+import errno
+import os
+from pathlib import Path
+import pty
+import re
+import select
+import sys
+import termios
+import time
+
+from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
+from .bundles import load_json
+from .commands import utc_now, utc_text
+from .schema import timestamp
+
+
+MAX_TRANSCRIPT = 1024**2
+AUTHORIZATION = re.compile(rb"(?:\[sudo\]|\bsudo\b|\bdoas\b|polkit|authentication|authorization|password for\b)", re.I)
+CREDENTIAL = re.compile(rb"(?:passphrase|password)[^\r\n]{0,128}:[ \t]*$", re.I)
+OSC = re.compile(rb"\x1b\].*?(?:\x07|\x1b\\)", re.S)
+CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
+def redact(transcript, credentials):
+    data = bytes(transcript)
+    for secret in sorted(set(credentials), key=len, reverse=True):
+        data = data.replace(secret, b"[REDACTED]")
+        # Observation can close in the middle of an exposed credential.
+        for length in range(len(secret) - 1, 0, -1):
+            if data.endswith(secret[:length]):
+                data = data[:-length] + b"[REDACTED]"
+                break
+    return data.decode("utf-8", errors="replace").encode("utf-8")
+
+
+def serve(root, credentials):
+    root = Path(root)
+    intent = read_json(root / "intent.json")
+    guardian = {"pid": os.getpid(), "signature": process_identity(os.getpid())}
+    atomic_json(root / "guardian.json", guardian)
+    started, beginning = utc_now(), time.monotonic()
+    remaining = (timestamp(intent["deadline"]) - started).total_seconds()
+    if remaining <= 0:
+        raise ValueError("terminal deadline passed before native dispatch")
+    deadline = beginning + max(0, remaining)
+    prompts = [value.encode("ascii") for value in intent["prompts"]]
+    if len(credentials) != len(prompts):
+        raise ValueError("terminal credentials differ from the declared prompt count")
+    pid, master = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(intent["cwd"])
+            os.execve(intent["argv"][0], intent["argv"], intent["environment"])
+        except BaseException:
+            os.write(2, b"native terminal command could not execute\n")
+            os._exit(127)
+    child_identity = {"pid": pid, "signature": process_identity(pid)}
+    atomic_json(root / "child.json", child_identity)
+    transcript, consumed, supplied = bytearray(), 0, 0
+    pending, hidden_since = None, None
+    eof, child_status, failure = False, None, None
+
+    def read_available(wait):
+        nonlocal eof
+        if eof or not select.select([master], [], [], wait)[0]:
+            return b""
+        try:
+            chunk = os.read(master, 65536)
+        except OSError as error:
+            if error.errno != errno.EIO:
+                raise
+            chunk = b""
+        if not chunk:
+            eof = True
+        return chunk
+
+    try:
+        while True:
+            now = time.monotonic()
+            if now >= deadline:
+                failure = "deadline"
+                break
+            chunk = read_available(min(0.01 if pending is not None else 0.05, deadline - now))
+            if chunk:
+                available = MAX_TRANSCRIPT - len(transcript)
+                transcript.extend(chunk[:available])
+                if len(chunk) > available:
+                    failure = "transcript-limit"
+                    break
+                if any(secret in transcript for secret in credentials):
+                    failure = "credential-exposed"
+                    break
+                visible = CSI.sub(b"", OSC.sub(b"", bytes(transcript)))
+                tail = visible[consumed:]
+                if AUTHORIZATION.search(tail):
+                    failure = "authorization-prompt"
+                    break
+                if pending is None:
+                    if supplied < len(prompts) and tail.rstrip(b" \t").endswith(prompts[supplied].rstrip(b" \t")):
+                        pending, hidden_since = time.monotonic(), None
+                        consumed = len(visible)
+                    elif CREDENTIAL.search(tail):
+                        failure = "unexpected-credential-prompt"
+                        break
+            child, status = os.waitpid(pid, os.WNOHANG)
+            if child:
+                child_status = status
+                break
+            if pending is not None:
+                now = time.monotonic()
+                flags = termios.tcgetattr(master)[3]
+                if not flags & (termios.ECHO | termios.ECHONL):
+                    hidden_since = now if hidden_since is None else hidden_since
+                    if now - hidden_since >= 0.1:
+                        os.write(master, credentials[supplied] + b"\n")
+                        supplied += 1
+                        pending, hidden_since = None, None
+                else:
+                    hidden_since = None
+                if pending is not None and now - pending >= 1.0:
+                    failure = "terminal-echo-enabled"
+                    break
+        # Drain only immediately available bytes before freezing the observation.
+        while child_status is not None and not eof:
+            chunk = read_available(0)
+            if not chunk:
+                break
+            available = MAX_TRANSCRIPT - len(transcript)
+            transcript.extend(chunk[:available])
+            if len(chunk) > available:
+                failure = failure or "transcript-limit"
+                break
+        if any(secret in transcript for secret in credentials):
+            failure = "credential-exposed"
+        if child_status is None:
+            child, status = os.waitpid(pid, os.WNOHANG)
+            if child:
+                child_status = status
+        retained = child_status is None
+        if not failure and supplied != len(prompts):
+            failure = "incomplete-prompt-sequence"
+        if child_status is not None:
+            os.close(master)
+            master = None
+        atomic_bytes(root / "terminal.log", redact(transcript, credentials))
+        result = {"schema": 1, "status": "timeout" if failure == "deadline" else "protocol-error" if failure else "completed",
+                  "exit": os.waitstatus_to_exitcode(child_status) if child_status is not None else None,
+                  "protocol_valid": failure is None, "protocol_error": failure, "prompts": supplied,
+                  "started": utc_text(started), "ended": utc_text(utc_now()), "deadline": intent["deadline"],
+                  "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)), "guardian": guardian,
+                  "process": child_identity, "retained": retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
+        atomic_json(root / "result.json", result)
+        # A closed observation is immutable. Keep draining without persisting late
+        # bytes so the retained child can finish without a HUP or a full PTY buffer.
+        while retained:
+            if not eof:
+                read_available(0.1)
+            else:
+                time.sleep(0.1)
+            child, status = os.waitpid(pid, os.WNOHANG)
+            if child:
+                retained = False
+                child_status = status
+                atomic_json(root / "eventual.json", {"schema": 1, "exit": os.waitstatus_to_exitcode(status),
+                            "ended": utc_text(utc_now()), "process": child_identity})
+    finally:
+        if master is not None:
+            # An internal observer error also retains the controlling terminal.
+            # Closing a live child's master would deliver HUP and change its result.
+            while child_status is None:
+                try:
+                    child, status = os.waitpid(pid, os.WNOHANG)
+                    if child:
+                        child_status = status
+                        break
+                except ChildProcessError:
+                    break
+                try:
+                    if eof:
+                        time.sleep(0.1)
+                    else:
+                        read_available(0.1)
+                except OSError:
+                    time.sleep(0.1)
+            os.close(master)
+
+
+def main():
+    root = Path(sys.argv[1])
+    packet = sys.stdin.buffer.read(8193)
+    if len(packet) > 8192:
+        raise ValueError("private terminal control exceeds its size limit")
+    values = load_json(packet)
+    if (not isinstance(values, list) or not 1 <= len(values) <= 8
+            or any(not isinstance(value, str) or not 16 <= len(value) <= 256 or not value.isascii()
+                   or any(ord(char) < 32 or ord(char) > 126 for char in value) for value in values)):
+        raise ValueError("invalid private terminal credentials")
+    serve(root, [value.encode("ascii") for value in values])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
