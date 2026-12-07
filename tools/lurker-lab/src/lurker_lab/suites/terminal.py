@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, rea
 from lurker_lab.common.source import private_directory
 from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .schema import digest, integer, sequence, text, timestamp
-from .terminal_worker import redact
+from .terminal_worker import WITHHELD_LOG, output_options, redact
 
 
 _guardians = {}
@@ -26,13 +26,18 @@ def retained_guardians():
     return active
 
 
-def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadline, *, prompts, credentials, python, tools_archive, tools_sha256):
+def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadline, *, prompts, credentials, python,
+                     tools_archive, tools_sha256, withhold_output=False, diagnostics=None):
     sequence(argv, text)
     sequence(prompts, text)
     integer(timeout_seconds, 1)
+    options = output_options(withhold_output, diagnostics)
     if not argv or not Path(argv[0]).is_absolute() or not Path(python).is_absolute():
         raise ValueError("terminal commands require resolved absolute executables")
-    if (not isinstance(credentials, list) or not 1 <= len(credentials) == len(prompts) <= 8
+    empty_private = withhold_output and credentials == [] and prompts == []
+    if withhold_output and not empty_private:
+        raise ValueError('private-file commands cannot supply terminal credentials')
+    if (not isinstance(credentials, list) or not (empty_private or 1 <= len(credentials) == len(prompts) <= 8)
             or any(type(secret) is not bytes or not 16 <= len(secret) <= 256
                    or any(char < 32 or char > 126 for char in secret) for secret in credentials)):
         raise ValueError("terminal credentials must be private printable bytes for each declared prompt")
@@ -57,7 +62,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     actual_env = environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
     intent = {"schema": 1, "argv": argv, "cwd": str(Path(cwd).resolve()), "environment": actual_env, "prompts": prompts,
               "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
-              "credentials": "private-control-pipe", "tools_sha256": tools_sha256}
+              "credentials": "none" if withhold_output else "private-control-pipe", "tools_sha256": tools_sha256, **options}
     atomic_json(root / "intent.json", intent)
     code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.terminal_worker import main;raise SystemExit(main())"
     with (root / "guardian.log").open("xb") as output:
@@ -78,6 +83,10 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     result = read_json(result_path) if result_path.is_file() else None
     valid = (isinstance(result, dict) and result.get("schema") == 1 and result.get("guardian") == identity
              and result.get("deadline") == intent["deadline"] and result.get("log") == str(root / "terminal.log"))
+    if withhold_output and valid:
+        matches = result.get('diagnostics')
+        valid = (result.get('output_policy') == 'withhold' and isinstance(matches, dict)
+                 and matches.keys() == options['diagnostics'].keys() and all(type(value) is bool for value in matches.values()))
     if not valid:
         result = {"schema": 1, "status": "observer-timeout", "exit": None, "protocol_valid": False,
                   "protocol_error": "guardian-observation-unavailable", "prompts": 0, "started": intent["started"],
@@ -86,7 +95,11 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
                   "retained": True, "captured_native_bytes": 0}
         data = b"terminal guardian observation unavailable; retain original ownership\n"
     else:
-        data = Path(result["log"]).read_bytes()
+        data = WITHHELD_LOG if withhold_output else Path(result["log"]).read_bytes()
+    if withhold_output:
+        data = WITHHELD_LOG
+        result = result | {'output_policy': 'withhold'}
+        result.setdefault('diagnostics', {name: None for name in options['diagnostics']})
     if not result["retained"]:
         try:
             process.wait(timeout=3)

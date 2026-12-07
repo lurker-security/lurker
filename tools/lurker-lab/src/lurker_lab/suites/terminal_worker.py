@@ -14,7 +14,7 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from .bundles import load_json
 from .commands import utc_now, utc_text
-from .schema import timestamp
+from .schema import slug, timestamp
 
 
 MAX_TRANSCRIPT = 1024**2
@@ -22,6 +22,25 @@ AUTHORIZATION = re.compile(rb"(?:\[sudo\]|\bsudo\b|\bdoas\b|polkit|(?:authentica
 CREDENTIAL = re.compile(rb"(?:passphrase|password)[^\r\n]{0,128}:[ \t]*$", re.I)
 OSC = re.compile(rb"\x1b\].*?(?:\x07|\x1b\\)", re.S)
 CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
+WITHHELD_LOG = b'Native command output is withheld for this private-file case.\n'
+
+
+def output_options(withhold_output, diagnostics):
+    if type(withhold_output) is not bool:
+        raise ValueError('terminal output policy must be Boolean')
+    if not withhold_output:
+        if diagnostics not in (None, {}):
+            raise ValueError('diagnostic matches require withheld native output')
+        return {}
+    diagnostics = {} if diagnostics is None else diagnostics
+    if not isinstance(diagnostics, dict) or len(diagnostics) > 32:
+        raise ValueError('private diagnostic declarations exceed their input bound')
+    for name, literal in diagnostics.items():
+        slug(name)
+        if (not isinstance(literal, str) or not 1 <= len(literal) <= 256
+                or any(ord(character) < 32 or ord(character) > 126 for character in literal)):
+            raise ValueError('private diagnostic patterns must be bounded printable ASCII literals')
+    return {'output_policy': 'withhold', 'diagnostics': dict(diagnostics)}
 
 
 def redact(transcript, credentials):
@@ -39,6 +58,11 @@ def redact(transcript, credentials):
 def serve(root, credentials):
     root = Path(root)
     intent = read_json(root / "intent.json")
+    if intent.get('output_policy') not in (None, 'withhold'):
+        raise ValueError('unknown native terminal output policy')
+    options = output_options(intent.get('output_policy') == 'withhold', intent.get('diagnostics'))
+    if options and (intent['prompts'] or credentials):
+        raise ValueError('private-file commands cannot supply terminal credentials')
     guardian = {"pid": os.getpid(), "signature": process_identity(os.getpid())}
     atomic_json(root / "guardian.json", guardian)
     started, beginning = utc_now(), time.monotonic()
@@ -145,13 +169,16 @@ def serve(root, credentials):
         if child_status is not None:
             os.close(master)
             master = None
-        atomic_bytes(root / "terminal.log", redact(transcript, credentials))
+        atomic_bytes(root / "terminal.log", WITHHELD_LOG if options else redact(transcript, credentials))
         result = {"schema": 1, "status": "timeout" if failure == "deadline" else "protocol-error" if failure else "completed",
                   "exit": os.waitstatus_to_exitcode(child_status) if child_status is not None else None,
                   "protocol_valid": failure is None, "protocol_error": failure, "prompts": supplied,
                   "started": utc_text(started), "ended": utc_text(utc_now()), "deadline": intent["deadline"],
                   "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)), "guardian": guardian,
                   "process": child_identity, "retained": retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
+        if options:
+            result.update(output_policy='withhold', diagnostics={
+                name: literal.encode('ascii') in transcript for name, literal in options['diagnostics'].items()})
         atomic_json(root / "result.json", result)
         # A closed observation is immutable. Keep draining without persisting late
         # bytes so the retained child can finish without a HUP or a full PTY buffer.
@@ -194,7 +221,8 @@ def main():
     if len(packet) > 8192:
         raise ValueError("private terminal control exceeds its size limit")
     values = load_json(packet)
-    if (not isinstance(values, list) or not 1 <= len(values) <= 8
+    private_files = read_json(root / 'intent.json').get('output_policy') == 'withhold'
+    if (not isinstance(values, list) or not (len(values) == 0 if private_files else 1 <= len(values) <= 8)
             or any(not isinstance(value, str) or not 16 <= len(value) <= 256 or not value.isascii()
                    or any(ord(char) < 32 or ord(char) > 126 for char in value) for value in values)):
         raise ValueError("invalid private terminal credentials")
