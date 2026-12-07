@@ -6,11 +6,45 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.records import read_json
-from lurker_lab.environment.netbsd_library_install import NATIVE_PYTHON, NAMES, ROOT_SCRIPT, execute
+from lurker_lab.common.records import atomic_json, json_bytes, read_json
+from lurker_lab.environment.netbsd_library_install import NATIVE_PYTHON, NAMES, ROOT_SCRIPT, execute, observe
+from lurker_lab.environment.netbsd_library_transaction import BACKUPS
 
 
 class NetBSDLibraryInstallTests(unittest.TestCase):
+    def test_observation_rejects_changed_or_unsafe_protected_artifacts(self):
+        import hashlib
+        for mutation in ("changed", "unsafe", "missing", "foreign-manifest"):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                files = {name: {"sha256": hashlib.sha256(b"library").hexdigest(), "bytes": 7} for name in NAMES}
+                if mutation == "unsafe":
+                    files["../foreign"] = files[NAMES[0]]
+                elif mutation == "missing":
+                    files.pop(NAMES[0])
+                manifest = {"schema": 1, "role": "netbsd-fuse", "files": files}
+                key = hashlib.sha256(json_bytes(manifest)).hexdigest()
+                prefix = root / "prefix"
+                directory = prefix / key
+                directory.mkdir(parents=True)
+                for name in NAMES:
+                    (directory / name).write_bytes(b"changed" if mutation == "changed" else b"library")
+                atomic_json(directory / ".installation.json", manifest)
+                receipt = root / "receipt.json"
+                record = {"schema": 1, "role": "netbsd-fuse", "status": "installed", "artifact": key,
+                          "manifest": str(directory / ".installation.json"), "libraries": {
+                              name: {"target": "/usr/lib/" + name + ".0", "alias": "/usr/lib/" + name,
+                                     "before_sha256": "a" * 64, "after_sha256": "b" * 64,
+                                     "backup": BACKUPS + "/" + "a" * 64, "mode": 0o444, "uid": 0, "gid": 0} for name in NAMES}}
+                if mutation == "foreign-manifest":
+                    record["manifest"] = "/etc/foreign"
+                atomic_json(receipt, record)
+                with patch("lurker_lab.environment.netbsd_library_install.PREFIX", prefix), \
+                     patch("lurker_lab.environment.netbsd_library_install.RECEIPT", receipt), \
+                     patch("lurker_lab.environment.netbsd_library_install.trusted_path"):
+                    with self.assertRaises(ValueError):
+                        observe()
+
     def test_native_installer_uses_fixed_isolated_root_python_and_a_frozen_request(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

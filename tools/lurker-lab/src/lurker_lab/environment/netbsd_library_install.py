@@ -5,13 +5,58 @@ import inspect
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
-from lurker_lab.common.records import atomic_json, json_bytes
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from .native_processes import netbsd_library_mappings
 from .netbsd import NATIVE_PYTHON
 from .netbsd_library_transaction import BACKUPS, NAMES, rollback_selection, validate
 from .protected_install import artifact_inventory, trusted_path
+
+
+PREFIX = Path("/usr/local/share/lurker-lab/netbsd-fuse")
+RECEIPT = Path("/var/db/lurker-lab/netbsd-fuse-installation.json")
+
+
+def observe():
+    if not RECEIPT.exists():
+        return None
+    trusted_path(RECEIPT)
+    record = validate(read_json(RECEIPT))
+    key = record["artifact"]
+    if record["status"] != "installed" or not re.fullmatch(r"[a-f0-9]{64}", key):
+        raise ValueError("invalid protected NetBSD library artifact identity")
+    manifest_path = PREFIX / key / ".installation.json"
+    if record["manifest"] != str(manifest_path):
+        raise ValueError("protected NetBSD library manifest has an unexpected path")
+    trusted_path(manifest_path)
+    if sha256_file(manifest_path) != key:
+        raise ValueError("protected NetBSD library manifest digest mismatch")
+    manifest = read_json(manifest_path)
+    if manifest["schema"] != 1 or manifest["role"] != "netbsd-fuse" or not set(NAMES).issubset(manifest["files"]):
+        raise ValueError("protected NetBSD library manifest has an incomplete native inventory")
+    for name, item in manifest["files"].items():
+        relative = Path(name)
+        if relative.is_absolute() or ".." in relative.parts or str(relative) != name or name == ".":
+            raise ValueError("unsafe protected NetBSD library artifact path")
+        path = manifest_path.parent / relative
+        trusted_path(path)
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != item["bytes"] or sha256_file(path) != item["sha256"]:
+            raise ValueError("protected NetBSD library artifact digest mismatch")
+    for name, item in record["libraries"].items():
+        alias, target = Path(item["alias"]), Path(item["target"])
+        trusted_path(alias)
+        trusted_path(target)
+        if alias.resolve(strict=True) != target or target.is_symlink():
+            raise ValueError("installed native NetBSD library alias changed")
+        link = os.readlink(alias) if alias.is_symlink() else None
+        info = target.stat()
+        if link != item["alias_link"] or (info.st_uid, info.st_gid, info.st_mode & 0o777) != (item["uid"], item["gid"], item["mode"]):
+            raise ValueError("installed native NetBSD library ownership or permissions changed")
+        if sha256_file(target) != item["after_sha256"] or item["after_sha256"] != manifest["files"][name]["sha256"]:
+            raise ValueError("installed native NetBSD library digest mismatch")
+    return record
 
 
 ROOT_SCRIPT = r'''
