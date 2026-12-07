@@ -18,3 +18,36 @@ Use the [environment and package specifications](../ENVIRONMENT_SETUP/README.md)
 ## Unix staging controls
 
 Run `python -m unittest discover -s scripts/tests -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Verify FreeBSD ships the dormant shutdown materials at their expected package paths.
+
+## Mac release controls
+
+Use the native Mac adapter in `tools/lurker-lab/src/lurker_lab/suites/macos_release.py` for B04.
+Freeze the license, icon source, DMG background, and native launcher source before SSH dispatch.
+Use the private Python site from the setup receipt.
+Keep Cargo output and backend caches outside the detached product checkout.
+
+Record each native build command, child identity, exit status, and log digest.
+Before packaging, record the three Rust products and all selected private backends.
+Check source pins, patches, backend manifests, and license files without importing product build modules.
+Seal this input manifest before the DMG builder starts.
+
+Attach the candidate read-only at a private mount point.
+Bind the image path, device inventory, mount point, and volume UUIDs to this operation.
+Check the complete app inventory against the sealed inputs.
+Compare native sections across stripping and signing.
+Resolve private libraries within the app and reject developer library paths.
+Check the app metadata, signatures, signer identity, and distribution resources.
+Record Finder metadata bytes; this does not give interactive installer credit.
+
+Copy the audited app, then detach only the identified virtual disk with the ordinary native command.
+Verify the copied app signature after detach.
+Confirm that the original attachment inventory is restored.
+Publish the verified DMG without replacing earlier evidence.
+Keep the machine lock if build ownership or attachment cleanup is uncertain.
+
+Run positive integration controls only on the shared Mac.
+Run malformed-input and ownership rejection controls on a disposable host.
+Use inert compiler and image fixtures for tool controls.
+These controls do not qualify Lurker or its encryption backends.
+B05 and B06 must verify an administrator-owned app copy before installed product cases receive credit.
+Preserve the shared Mac's existing application, global commands, drivers, settings, and boot session.
