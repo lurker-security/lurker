@@ -13,9 +13,9 @@ class StockCloudTransportControls(unittest.TestCase):
             self.assertEqual(files, [Path(directory)/'network-config'])
             value = json.loads(files[0].read_text())
             self.assertEqual(value['version'], 2)
-            self.assertEqual(value['ethernets']['primary']['match'], {'macaddress': '52:54:00:11:01:20'})
-            self.assertTrue(value['ethernets']['primary']['dhcp4'])
-            self.assertNotIn('set-name', value['ethernets']['primary'])
+            self.assertEqual(value['ethernets']['ens3']['match'], {'macaddress': '52:54:00:11:01:20'})
+            self.assertTrue(value['ethernets']['ens3']['dhcp4'])
+            self.assertNotIn('set-name', value['ethernets']['ens3'])
             self.assertEqual(seed_disk('gentoo', '/private/seed.iso'), 'path=/private/seed.iso,format=raw,bus=virtio,readonly=on')
 
     def test_bad_mac_or_existing_seed_does_not_replace_transport_configuration(self):
@@ -28,6 +28,23 @@ class StockCloudTransportControls(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 cloud_transport('gentoo', '52:54:00:11:01:20', directory)
             self.assertEqual(path.read_bytes(), b'original seed bytes')
+
+    def test_explicit_dns_replaces_only_dhcp_dns_and_keeps_dhcp_addressing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            files = cloud_transport('gentoo', '52:54:00:11:01:20', directory,
+                                    ['1.1.1.1', '2606:4700:4700:0:0:0:0:1111'])
+            primary = json.loads(files[0].read_text())['ethernets']['ens3']
+            self.assertTrue(primary['dhcp4'])
+            self.assertEqual(primary['nameservers']['addresses'], ['1.1.1.1', '2606:4700:4700::1111'])
+            self.assertEqual(primary['dhcp4-overrides'], {'use-dns': False})
+            self.assertNotIn('dnssec', primary)
+
+    def test_invalid_or_unsupported_dns_does_not_write_a_seed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for profile, servers in [('gentoo', ['dns.example']), ('debian', ['1.1.1.1'])]:
+                with self.subTest(profile=profile), self.assertRaises(ValueError):
+                    cloud_transport(profile, '52:54:00:11:01:20', directory, servers)
+                self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_other_stock_profiles_keep_their_native_seed_contract(self):
         with tempfile.TemporaryDirectory() as directory:

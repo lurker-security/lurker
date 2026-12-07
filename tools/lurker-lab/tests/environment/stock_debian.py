@@ -31,14 +31,24 @@ def virsh(uri, *args):
     return command(["virsh", "--connect", uri, *args])
 
 
-def cloud_transport(profile, mac, seed_input):
+def cloud_transport(profile, mac, seed_input, dns=()):
     """Give Gentoo cloud images a DHCP configuration matched to their MAC."""
+    servers = [str(ipaddress.ip_address(value)) for value in dns]
     if profile != 'gentoo':
+        if servers:
+            raise ValueError('explicit fixture DNS requires the Gentoo networkd profile')
         return []
     if not isinstance(mac, str) or re.fullmatch(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}', mac) is None:
         raise ValueError('Gentoo cloud transport requires a canonical MAC address')
     path = Path(seed_input)/'network-config'
-    network = {'version': 2, 'ethernets': {'primary': {'match': {'macaddress': mac}, 'dhcp4': True}}}
+    # The Gentoo networkd renderer finds DHCP overrides by the resolved link
+    # name. This fixture's fixed VirtIO PCI slot supplies ens3. A different
+    # configuration ID loses those overrides in cloud-init 25.1.
+    network = {'version': 2, 'ethernets': {'ens3': {'match': {'macaddress': mac}, 'dhcp4': True}}}
+    if servers:
+        primary = network['ethernets']['ens3']
+        primary['nameservers'] = {'addresses': servers}
+        primary['dhcp4-overrides'] = {'use-dns': False}
     with path.open('x') as stream:
         stream.write(json.dumps(network, sort_keys=True)+'\n')
     return [path]
@@ -66,6 +76,8 @@ def create(args):
     mac = args.mac.lower()
     if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", mac):
         raise ValueError("invalid fixture MAC")
+    if args.dns and args.profile != 'gentoo':
+        raise ValueError('explicit fixture DNS requires the Gentoo networkd profile')
     network = ET.fromstring(virsh(args.uri, "net-dumpxml", args.network))
     reservations = {entry.get("mac", "").lower(): entry.get("ip") for entry in network.findall("./ip/dhcp/host")}
     if reservations.get(mac) != address:
@@ -85,7 +97,8 @@ def create(args):
     seed_input.mkdir(mode=0o700)
     record = {
         "schema": 1, "kind": args.profile + "-cloud-stock", "profile": args.profile, "uri": args.uri, "uuid": str(identifier),
-        "name": name, "mac": mac, "address": address, "network": args.network, "phase": "preparing",
+        "name": name, "mac": mac, "address": address, "network": args.network,
+        "dns": list(map(str, args.dns)), "phase": "preparing",
         "login_uid": 1001 if args.profile == "freebsd" else 1401,
         "firmware": firmware,
         "created": datetime.now(timezone.utc).isoformat(), "fixture_script_sha256": sha256_file(__file__),
@@ -108,7 +121,7 @@ def create(args):
         user_data["packages"] = ["sudo"]
     (seed_input / "user-data").write_text("#cloud-config\n" + json.dumps(user_data, indent=2) + "\n")
     (seed_input / "meta-data").write_text(json.dumps({"instance-id": str(identifier), "local-hostname": name}) + "\n")
-    network_files = cloud_transport(args.profile, mac, seed_input)
+    network_files = cloud_transport(args.profile, mac, seed_input, args.dns)
     seed = root / "seed.iso"
     command(["xorriso", "-as", "mkisofs", "-quiet", "-volid", "cidata", "-joliet", "-rock",
              "-o", str(seed), str(seed_input / "user-data"), str(seed_input / "meta-data"), *map(str, network_files)])
@@ -209,6 +222,8 @@ def main():
     provision.add_argument("--network", required=True)
     provision.add_argument("--mac", required=True)
     provision.add_argument("--address", required=True)
+    provision.add_argument("--dns", type=ipaddress.ip_address, action="append", default=[],
+                           help="Gentoo fixture DNS address; repeat for more servers")
     provision.add_argument("--group", default="kvm")
     provision.add_argument("--ssh-include", type=Path, default=Path.home() / ".ssh/config")
     observe = actions.add_parser("status")
