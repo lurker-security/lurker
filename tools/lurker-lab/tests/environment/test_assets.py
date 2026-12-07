@@ -1,0 +1,66 @@
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+from lurker_lab.common.assets import ASSETS, source_path
+from lurker_lab.common.source import package_tools
+from lurker_lab.common.version import tools_identity
+
+
+class AssetTests(unittest.TestCase):
+    def test_canonical_template_is_included_as_a_derived_verified_zip_asset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "tools/lurker-lab/src/lurker_lab"
+            package.mkdir(parents=True)
+            name, canonical = next(iter(ASSETS.items()))
+            template = root / canonical
+            template.parent.mkdir(parents=True)
+            template.write_bytes(b"canonical report {{ scope }}\n")
+            self.assertEqual(source_path(package, name), template)
+            identity = {"schema": 1, "commit": "a" * 40, "tree": "b" * 40,
+                        "files": {name: hashlib.sha256(template.read_bytes()).hexdigest()}}
+            with patch("lurker_lab.common.source.__file__", str(package / "common/source.py")):
+                package_tools(root / "tools.zip", identity)
+                with zipfile.ZipFile(root / "tools.zip") as archive:
+                    self.assertEqual(archive.read("lurker_lab/" + name), template.read_bytes())
+                    self.assertEqual(json.loads(archive.read("lurker_lab/_build.json")), identity)
+                template.write_bytes(b"changed template")
+                with self.assertRaisesRegex(ValueError, "changed after"):
+                    package_tools(root / "changed.zip", identity)
+                template.unlink()
+                with self.assertRaisesRegex(ValueError, "missing or excluded"):
+                    package_tools(root / "missing.zip", identity)
+
+    def test_installed_source_distribution_uses_its_packaged_asset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory) / "lib/python/site-packages/lurker_lab"
+            asset = package / "_assets/report.html.j2"
+            asset.parent.mkdir(parents=True)
+            asset.write_text("packaged template")
+            self.assertEqual(source_path(package, "_assets/report.html.j2"), asset)
+
+    def test_source_identity_binds_template_and_checks_its_git_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "tools/lurker-lab/src/lurker_lab"
+            package.mkdir(parents=True)
+            name, canonical = next(iter(ASSETS.items()))
+            template = root / canonical
+            template.parent.mkdir(parents=True)
+            template.write_text("frozen report")
+            responses = [str(root), "", "a" * 40, "b" * 40, b""]
+            with patch("lurker_lab.common.version.files", return_value=package), \
+                 patch("lurker_lab.common.version.__file__", str(package / "common/version.py")), \
+                 patch("lurker_lab.common.version.subprocess.check_output", side_effect=responses) as git:
+                identity = tools_identity()
+                self.assertEqual(identity["files"][name], hashlib.sha256(template.read_bytes()).hexdigest())
+                self.assertIn(canonical, git.call_args_list[1].args[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

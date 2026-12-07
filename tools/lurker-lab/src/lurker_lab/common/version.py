@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 
+from .assets import ASSETS, source_path
 
 def tools_identity():
     embedded = files("lurker_lab").joinpath("_build.json")
@@ -25,7 +26,7 @@ def tools_identity():
     try:
         root = subprocess.check_output(["git", "-C", str(package), "rev-parse", "--show-toplevel"], text=True).strip()
         relative = str(package.parents[1].relative_to(root))
-        dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain", "--", relative], text=True)
+        dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain", "--", relative, *ASSETS.values()], text=True)
         if dirty:
             raise ValueError("commit the tool sources before dispatch")
         commit = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()
@@ -36,6 +37,10 @@ def tools_identity():
             if name:
                 source = Path(root) / name
                 sources[str(source.relative_to(package))] = hashlib.sha256(source.read_bytes()).hexdigest()
+        for name in ASSETS:
+            if name in sources:
+                raise ValueError("canonical report assets must not have tracked package copies")
+            sources[name] = hashlib.sha256(source_path(package, name).read_bytes()).hexdigest()
         return {"schema": 1, "commit": commit, "tree": tree, "files": sources}
     except subprocess.CalledProcessError as error:
         raise ValueError("installed tool package has no build revision record") from error

@@ -9,6 +9,7 @@ import tempfile
 import zipfile
 
 from .records import json_bytes, sha256_file
+from .assets import ASSETS, source_path
 
 
 SOURCE_REF = "refs/heads/lurker-source"
@@ -38,18 +39,22 @@ def package_tools(destination, identity=None):
     package = Path(__file__).resolve().parents[1]
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    paths = [package / name for name in identity["files"]] if identity else package.rglob("*")
+    names = list(identity["files"]) if identity else [str(path.relative_to(package)) for path in package.rglob("*") if path.is_file()]
+    if identity is None:
+        names.extend(name for name in ASSETS if name not in names and source_path(package, name).is_file())
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(paths):
-            if not path.is_file() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):
-                continue
-            relative = str(path.relative_to(package))
-            if ".." in Path(relative).parts:
+        for relative in sorted(names):
+            if Path(relative).is_absolute() or ".." in Path(relative).parts:
                 raise ValueError("invalid tool inventory path")
+            path = source_path(package, relative)
+            if not path.is_file() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):
+                if identity:
+                    raise ValueError(f"tool inventory source is missing or excluded: {relative}")
+                continue
             data = path.read_bytes()
             if identity and hashlib.sha256(data).hexdigest() != identity["files"][relative]:
                 raise ValueError(f"tool source changed after version verification: {relative}")
-            info = zipfile.ZipInfo(str(path.relative_to(package.parent)), date_time=(2020, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo("lurker_lab/" + relative, date_time=(2020, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
             archive.writestr(info, data)
