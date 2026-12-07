@@ -100,7 +100,7 @@ def pilot_recipes(host, lockfile_sha256):
           assertion("candidate-reinstall-exit", 0), assertion("reinstalled-bytes-match"), assertion("initial-installation-restored")]),
         ("S01", "smoke", "cli-smoke", "installed", 600, ["B05"], "installed", "inventory-unchanged",
          {"commands": ["create", "mount", "unmount", "encrypt", "decrypt"], "unknown": "lurker-lab-unrecognized-subcommand"},
-         [assertion("installed-artifact-match")] + ([assertion("storage-inventory-readable")] if host in {"freebsd", "macos"} else []) + [assertion("help-exit", 0),
+         [assertion("installed-artifact-match")] + ([assertion("storage-inventory-readable")] if host in {"freebsd", "dragonflybsd", "macos"} else []) + [assertion("help-exit", 0),
           assertion("help-subcommands", ["create", "mount", "unmount", "encrypt", "decrypt"], "set"),
           assertion("unknown-completed"), assertion("unknown-exit", {"min": 1, "max": 255}, "integer-range"), assertion("storage-unchanged")]),
         ("E01", "file", "age-passphrase", "installed", 600, ["B05"], "bitcoin-pdf", "private-files-removed", {"input": BITCOIN, "wrong_diagnostic": "Decrypting age file:"},
