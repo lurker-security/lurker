@@ -1,0 +1,120 @@
+"""Installed GnuPG passphrase and first-line keyfile round trips in isolation."""
+
+import hashlib
+import os
+from pathlib import Path
+import secrets
+
+from lurker_lab.common.records import atomic_bytes, sha256_file
+from .age_passphrase import file_observation, terminal_check
+from .gpg_isolation import GnuPGIsolation
+from .gpg_metadata import symmetric_profile
+from .installed import installed_candidate, private_environment
+from .private_cleanup import cleanup_private_trees, observe_tree
+
+
+PRIVATE_STDIN = 'import os,sys;fd=os.open(sys.argv[1],os.O_RDONLY|os.O_NOFOLLOW);os.dup2(fd,0);os.close(fd);os.umask(0o077);os.execv(sys.argv[2],sys.argv[2:])'
+
+
+def restored_file(case, label, path, expected, data, match, privacy):
+    observed = file_observation(path)
+    case.add_evidence(label, observed)
+    same = observed.get('regular') is True and observed.get('sha256') == expected['sha256'] and observed.get('bytes') == len(data)
+    case.check(match, same and path.read_bytes() == data)
+    case.check(privacy, observed['private'])
+
+
+def gpg_passphrase(case, inputs, identity, state, fixture):
+    if identity.system == 'Darwin' and case.recipe['parameters'].get('happy_only') is not True:
+        raise ValueError('the physical Mac requires a frozen happy-only file recipe')
+    if os.geteuid() == 0 or not inputs.tools.get('gpg'):
+        case.block('setup', {'capability': 'login-user-gnupg-passphrase', 'available': False})
+    binary = installed_candidate(case, state)
+    expected, fixture = case.recipe['parameters']['input'], Path(fixture)
+    if not fixture.is_file():
+        case.block('setup', {'capability': 'pinned-bitcoin-pdf', 'available': False})
+    observed = file_observation(fixture)
+    case.add_evidence('pinned-input', observed)
+    case.check('pinned-input-match', observed.get('regular') is True and observed.get('bytes') == expected['bytes']
+               and observed.get('sha256') == expected['sha256'])
+    environment = private_environment(case, inputs)
+    isolation = GnuPGIsolation(case, inputs, environment)
+    environment = isolation.environment
+    payload = case.work / 'payload'
+    payload.mkdir(mode=0o700)
+    source, entered, keyfile = [payload / name for name in ('input.pdf', 'reference-passphrase', 'shared-keyfile')]
+    cleanup = {'clean': False}
+    case.cleanup = 'unknown'
+    try:
+        data = fixture.read_bytes()
+        if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
+            raise ValueError('pinned input changed before private staging')
+        atomic_bytes(source, data)
+        credentials = [secrets.token_urlsafe(32).encode('ascii') for _ in range(3)]
+        if len(set(credentials)) != 3:
+            raise ValueError('private case credentials unexpectedly match')
+        atomic_bytes(entered, credentials[0] + b'\n')
+        # Trailing lines, including NUL, must never become part of the credential.
+        atomic_bytes(keyfile, credentials[1] + b'\n' + credentials[2] + b'\n\x00ignored trailing data\n')
+        original = {path: sha256_file(path) for path in (source, entered, keyfile)}
+        ciphers = {}
+        for name, credential, reference_key in (('passphrase', credentials[0], entered), ('keyfile', credentials[1], keyfile)):
+            cipher, restored, reference = [payload / (name + suffix) for suffix in ('.gpg', '-restored.pdf', '-reference.pdf')]
+            flags = ['--passphrase'] if name == 'passphrase' else ['--key-file', str(keyfile)]
+            result = case.private_terminal_operation(name + '-encrypt',
+                [binary, 'encrypt', '--type', 'gnupg', *flags, str(source), str(cipher)], case.work, environment, inputs,
+                ['Passphrase: ', 'Confirm passphrase: '] if name == 'passphrase' else [],
+                [credential, credential] if name == 'passphrase' else [])
+            terminal_check(case, name + '-encrypt-terminal-protocol', result)
+            case.check(name + '-encrypt-exit', result['exit'])
+            encrypted = file_observation(cipher)
+            case.add_evidence(name + '-encrypted-file', encrypted)
+            case.check(name + '-cipher-private', encrypted['private'])
+            case.check(name + '-cipher-distinct', encrypted.get('bytes', 0) > 0 and encrypted.get('sha256') != expected['sha256'])
+            original[cipher] = encrypted['sha256']
+            ciphers[name] = cipher
+            profile = symmetric_profile(cipher)
+            case.add_evidence(name + '-packet-profile', profile)
+            case.check(name + '-packet-profile', profile.get('valid') is True and all(
+                profile.get(key) == value for key, value in case.recipe['parameters']['gpg_profile'].items()))
+            result = case.private_terminal_operation(name + '-decrypt',
+                [binary, 'decrypt', '--type', 'gnupg', '--passphrase', str(cipher), str(restored)],
+                case.work, environment, inputs, ['Passphrase: '], [credential])
+            terminal_check(case, name + '-decrypt-terminal-protocol', result)
+            case.check(name + '-decrypt-exit', result['exit'])
+            restored_file(case, name + '-restored-file', restored, expected, data,
+                          name + '-restored-byte-match', name + '-restored-private')
+            argv = [inputs.tools['python'], '-c', PRIVATE_STDIN, str(reference_key), inputs.tools['gpg'],
+                    '--no-options', '--no-autostart', '--homedir', str(Path(environment['HOME']) / '.gnupg'),
+                    '--batch', '--no-tty', '--no-symkey-cache', '--pinentry-mode', 'loopback', '--passphrase-fd', '0',
+                    '--status-fd', '1', '--output', str(reference), '--decrypt', str(cipher)]
+            result = case.private_operation(name + '-reference', argv, case.work, environment, inputs)
+            terminal_check(case, name + '-reference-terminal-protocol', result)
+            case.check(name + '-reference-exit', result['exit'])
+            restored_file(case, name + '-reference-file', reference, expected, data,
+                          name + '-reference-byte-match', name + '-reference-private')
+            case.check(name + '-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
+        destination = payload / 'keyfile-restored-with-file.pdf'
+        result = case.private_operation('keyfile-decrypt-file',
+            [binary, 'decrypt', '--type', 'gnupg', '--key-file', str(keyfile), str(ciphers['keyfile']), str(destination)],
+            case.work, environment, inputs)
+        terminal_check(case, 'keyfile-decrypt-file-terminal-protocol', result)
+        case.check('keyfile-decrypt-file-exit', result['exit'])
+        restored_file(case, 'keyfile-restored-with-file', destination, expected, data,
+                      'keyfile-decrypt-file-byte-match', 'keyfile-decrypt-file-private')
+        proof = isolation.observation()
+        case.add_evidence('gpg-isolation', proof)
+        case.check('gpg-invocations-confined', proof['valid'] and proof['all_confined'] and proof['all_match']
+                   and proof['autostart_disabled'] and proof['invocations'] == case.recipe['parameters']['gpg_invocations'])
+        case.check('source-unchanged', all(file_observation(path).get('sha256') == value for path, value in original.items())
+                   and sha256_file(fixture) == expected['sha256'])
+        trees = {name: observe_tree(case.work / name) for name in ('payload', 'home', 'tmp')}
+        case.add_evidence('private-services', trees)
+        case.check('private-services-absent', all(item['private'] and not item['sockets'] and not item['errors'] for item in trees.values()))
+    finally:
+        cleanup = cleanup_private_trees(case)
+        case.add_evidence('private-file-cleanup', cleanup)
+        case.cleanup = 'clean' if cleanup['clean'] else 'unknown'
+        if not cleanup['clean'] and not case.retained:
+            case.retained.append({'kind': 'private-fixture', 'path': str(case.work), 'reason': 'ownership'})
+    case.check('cleanup-complete', cleanup['clean'])
