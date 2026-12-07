@@ -1,0 +1,42 @@
+"""Bind the complete protected Portage registration to installed candidate bytes."""
+
+import hashlib
+from pathlib import Path
+
+from .gentoo_database import EMPTY_FIELDS, IDENTITY_FIELDS, inspect_database
+from .gentoo_native import reference_inventory
+from .linux_guard import root_path
+
+
+def registration_snapshot(registration, candidate, audit):
+    root_path(registration, True)
+    inventory = reference_inventory(registration)
+    if len(inventory) > 512 or sum(record.get('bytes', 0) for record in inventory.values()) > 64 * 1024**2:
+        raise ValueError('Portage candidate registration exceeds its bounded metadata inventory')
+    names = EMPTY_FIELDS | IDENTITY_FIELDS | {'lurker-' + candidate['version'] + '.ebuild'}
+    projection = {}
+    for name in names:
+        path = registration/name
+        if name in EMPTY_FIELDS and not path.exists() and not path.is_symlink():
+            continue
+        path = root_path(path)
+        if path.stat().st_size > (32 * 1024**2 if name == 'CONTENTS' else 1024**2):
+            raise ValueError('Portage candidate metadata projection exceeds its byte limit')
+        projection[name] = path.read_bytes()
+    inspected = inspect_database(projection, candidate['files'], audit['directories'], candidate['version'],
+                                 candidate['source_commit'], candidate['architecture'], candidate['glibc_floor'])
+    for name, record in inspected['contents'].items():
+        path = Path('/') / name
+        if record['kind'] == 'obj':
+            root_path(path)
+            with path.open('rb') as stream:
+                # Portage uses MD5 as removal metadata. SHA-256 independently
+                # binds the installed payload; this is only its native cross-check.
+                actual = hashlib.file_digest(stream, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
+            if actual != record['md5'] or int(path.stat().st_mtime) != record['mtime']:
+                raise ValueError('Portage object metadata differs from the observed installed file')
+        elif record['kind'] == 'sym' and int(path.lstat().st_mtime) != record['mtime']:
+            raise ValueError('Portage symlink metadata differs from the observed installed link')
+    if reference_inventory(registration) != inventory:
+        raise ValueError('Portage candidate registration changed during its inspection')
+    return {'inventory': inventory, 'scope': inspected}
