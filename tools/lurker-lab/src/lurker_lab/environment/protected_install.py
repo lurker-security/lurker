@@ -1,23 +1,28 @@
-"""Copy reviewed Linux host tools through root-owned, digest-checked staging."""
+"""Copy reviewed native host tools through root-owned, digest-checked staging."""
 
 import hashlib
+import inspect
 import os
 from pathlib import Path
 import stat
 import subprocess
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from .native_processes import freebsd_executable_users, linux_executable_users
 
 
 ROOT_INSTALL = r'''
-import hashlib,json,os,shutil,stat,sys,tempfile
+import hashlib,json,os,platform,shutil,stat,subprocess,sys,tempfile
 from pathlib import Path,PurePosixPath
+# NATIVE_PROCESS_HELPERS
 assert os.getuid()==0
 data=json.loads(sys.stdin.buffer.read(2*1024**2))
 assert set(data)=={'schema','role','binary','files','source','lock'} and data['schema']==1
 targets={'linux-filesystem':('/usr/local/libexec/lurker-fs','lurker-fs'),
-         'linux-ufs2':('/usr/local/bin/fuse-ufs','fuse-ufs')}
+         'linux-ufs2':('/usr/local/bin/fuse-ufs','fuse-ufs'),
+         'freebsd-guardian':('/usr/local/sbin/lklfuse-host-guardian','lklfuse')}
 target_name,binary=targets[data['role']]
+assert platform.system()==('FreeBSD' if data['role']=='freebsd-guardian' else 'Linux')
 assert data['binary']==binary and binary in data['files']
 def digest(path):
  h=hashlib.sha256()
@@ -100,10 +105,12 @@ backup=None
 if changed:
  if before:
   inode=target.stat()
-  for proc in Path('/proc').glob('[0-9]*/exe'):
-   try:active=proc.stat()
-   except (FileNotFoundError,ProcessLookupError):continue
-   assert (inode.st_dev,inode.st_ino)!=(active.st_dev,active.st_ino), 'host tool is still running'
+  identity=(inode.st_dev,inode.st_ino)
+  if platform.system()=='Linux':active=linux_executable_users(identity,binary)
+  else:
+   observed=subprocess.run(['/usr/bin/procstat','--libxo','json','-a','-b'],capture_output=True,text=True,check=True,timeout=30)
+   active=freebsd_executable_users(json.loads(observed.stdout),identity,binary)
+  assert not active, 'host tool is still running: '+str(active)
   backups=protected_directory('/var/db/lurker-lab/install-backups/'+data['role'],0o700)
   backup=backups/before['sha256']
   if not backup.exists():
@@ -129,7 +136,7 @@ with tempfile.NamedTemporaryFile(dir=receipt_path.parent,delete=False) as output
 temporary.chmod(0o644)
 os.replace(temporary,receipt_path)
 print(json.dumps(receipt,sort_keys=True))
-'''
+'''.replace("# NATIVE_PROCESS_HELPERS", inspect.getsource(freebsd_executable_users) + "\n" + inspect.getsource(linux_executable_users))
 
 
 def artifact_inventory(directory):
@@ -162,7 +169,8 @@ def trusted_path(path):
 
 def observe_installation(role, binary):
     paths = {"linux-filesystem": ("/usr/local/libexec/lurker-fs", "lurker-fs"),
-             "linux-ufs2": ("/usr/local/bin/fuse-ufs", "fuse-ufs")}
+             "linux-ufs2": ("/usr/local/bin/fuse-ufs", "fuse-ufs"),
+             "freebsd-guardian": ("/usr/local/sbin/lklfuse-host-guardian", "lklfuse")}
     target, expected = paths[role]
     if binary != expected:
         raise ValueError("unexpected host artifact executable")
@@ -193,13 +201,20 @@ def observe_installation(role, binary):
 
 
 def install(role, binary, output, lock, identity, journal):
+    expected_system = {"linux-filesystem": "Linux", "linux-ufs2": "Linux", "freebsd-guardian": "FreeBSD"}[role]
+    if identity.system != expected_system:
+        raise ValueError("host artifact role differs from the native operating system")
+    python = {"Linux": "/usr/bin/python3", "FreeBSD": "/usr/local/bin/python3.15"}[identity.system]
+    trusted_path(python)
+    if not os.access(python, os.X_OK):
+        raise ValueError("administrator-controlled native Python is unavailable")
     request = {"schema": 1, "role": role, "binary": binary, "source": str(Path(output).resolve()),
                "files": artifact_inventory(output), "lock": lock}
     record = {"id": "install-" + role, "owner": "root", "request": request,
               "request_sha256": hashlib.sha256(json_bytes(request)).hexdigest(), "status": "started"}
     path = Path(journal) / ("install-" + role + ".json")
     atomic_json(path, record)
-    result = subprocess.run([identity.sudo, "-n", "/usr/bin/python3", "-I", "-S", "-c", ROOT_INSTALL],
+    result = subprocess.run([identity.sudo, "-n", python, "-I", "-S", "-c", ROOT_INSTALL],
                             input=json_bytes(request), capture_output=True, timeout=300)
     if result.returncode:
         record.update(status="failed", exit=result.returncode, error=result.stderr.decode(errors="replace")[-4000:])
