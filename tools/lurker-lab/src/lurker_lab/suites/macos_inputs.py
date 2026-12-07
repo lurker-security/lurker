@@ -138,18 +138,20 @@ def verify_cryptomator(source, root, architecture, inventory):
             or manifest.get('fenced_mountpoint_protocol') != 1):
         raise ValueError('Cryptomator differs from its reviewed native sources or FSKit profile')
     verify_hashes(inventory, manifest.get('files'), resolve_links=True)
-    if set(manifest['files']) != set(inventory) - {'manifest.json'}:
+    if set(manifest['files']) != {name for name, record in inventory.items() if 'directory' not in record} - {'manifest.json'}:
         raise ValueError('Cryptomator build omits payload files from its manifest')
     for name in ('pom.xml', 'src/main/java/module-info.java', 'src/main/java/org/lurker/cryptomator/Main.java'):
         if manifest['files'].get('source/' + name) != sha256_file(source / name):
             raise ValueError('Cryptomator helper source differs from the frozen source')
-    if not {'runtime/bin/java', 'lurker-cryptomator'}.issubset(inventory) or not any(name.startswith('licenses/') for name in inventory):
+    if (not {'runtime/bin/java', 'lurker-cryptomator'}.issubset(inventory)
+            or not any(name.startswith('licenses/') and 'sha256' in record and record.get('bytes', 0) > 0
+                       for name, record in inventory.items())):
         raise ValueError('Cryptomator build lacks its runtime, helper or notices')
     return manifest
 
 
 def input_record(path, observed, architecture, executable=False):
-    if 'symlink' in observed:
+    if 'symlink' in observed or observed == {'directory': True}:
         return dict(observed)
     with Path(path).open('rb') as stream:
         magic = stream.read(4)
@@ -210,13 +212,13 @@ def snapshot_inputs(source, target, references, architecture, commit, assets):
         name = backend + '.json'
         add('Contents/Resources/' + backend + '-provenance.json', root / name, inventory[name])
     root = root / 'cryptomator'
-    inventory = tree_files(root)
+    inventory = tree_files(root, include_empty=True)
     provenance['cryptomator'] = verify_cryptomator(source, root, architecture, inventory)
     for name, record in inventory.items():
         prefix, separator, suffix = name.partition('/')
         moved = {'source': 'backend-sources', 'licenses': 'backend-licenses', 'build-evidence': 'backend-build-evidence'}
-        if prefix in moved and separator:
-            destination = 'Contents/Resources/' + moved[prefix] + '/cryptomator/' + suffix
+        if prefix in moved and (separator or record == {'directory': True}):
+            destination = 'Contents/Resources/' + moved[prefix] + '/cryptomator' + ('/' + suffix if separator else '')
         else:
             destination = 'Contents/Resources/backends/cryptomator/' + name
         add(destination, root / name, record)

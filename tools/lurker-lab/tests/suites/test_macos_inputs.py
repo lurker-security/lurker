@@ -85,13 +85,14 @@ class MacBuildInputTests(unittest.TestCase):
             self.put(self.output, 'source/' + name, b'original source')
         for name in ('runtime/bin/java', 'lurker-cryptomator', 'licenses/NOTICE'):
             self.put(self.output, name, b'fixed build input')
+        (self.output / 'runtime/empty-config').mkdir(mode=0o755)
         (self.output / 'licenses/NOTICE-alias').symlink_to('NOTICE')
         manifest = {'os': 'Darwin', 'architecture': 'arm64', 'sources': lock, 'fenced_mountpoint_protocol': 1,
                     'mount': {'provider': 'org.cryptomator.frontend.fuse.mount.FuseTMountProvider', 'runtime': 'fuse-t', 'transport': 'fskit', 'minimum_os': '26.0'},
                     'files': {str(path.relative_to(self.output)): hashlib.sha256(path.read_bytes()).hexdigest()
                               for path in self.output.rglob('*') if path.is_file()}}
         self.put(self.output, 'manifest.json', json.dumps(manifest).encode())
-        self.assertEqual(verify_cryptomator(self.source, self.output, 'arm64', tree_files(self.output)), manifest)
+        self.assertEqual(verify_cryptomator(self.source, self.output, 'arm64', tree_files(self.output, include_empty=True)), manifest)
         self.put(source, 'pom.xml', b'changed source')
         with self.assertRaises(ValueError):
             verify_cryptomator(self.source, self.output, 'arm64', tree_files(self.output))
@@ -117,6 +118,7 @@ class MacBuildInputTests(unittest.TestCase):
         self.put(java, 'runtime/bin/java', image()).chmod(0o755)
         for name in ('manifest.json', 'source/pom.xml', 'licenses/NOTICE', 'build-evidence/inputs.json'):
             self.put(java, name, b'bound resource')
+        (java / 'build-evidence/empty-directory').mkdir(mode=0o755)
         # Provenance checks have separate byte/source controls above. This control
         # checks the app destination map with real tree and Mach-O observations.
         with patch('lurker_lab.suites.macos_inputs.verify_veracrypt', return_value={'artifacts': {'lurker-veracrypt': 'a' * 64}}), \
@@ -128,6 +130,7 @@ class MacBuildInputTests(unittest.TestCase):
         self.assertIn('Contents/Resources/backend-sources/cryptomator/pom.xml', result['files'])
         self.assertIn('Contents/Resources/backend-licenses/cryptomator/NOTICE', result['files'])
         self.assertIn('Contents/Resources/backend-build-evidence/cryptomator/inputs.json', result['files'])
+        self.assertEqual(result['files']['Contents/Resources/backend-build-evidence/cryptomator/empty-directory'], {'directory': True})
         self.assertNotIn('Contents/Resources/backends/cryptomator/source/pom.xml', result['files'])
         self.put(self.source, 'LICENSE', b'changed source license')
         with self.assertRaises(ValueError):

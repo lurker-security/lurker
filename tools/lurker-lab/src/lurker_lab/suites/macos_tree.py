@@ -15,7 +15,9 @@ def validate_app_files(files):
                 or str(PurePosixPath(name)) != name or any(part in {'', '.', '..'} for part in name.split('/'))
                 or not isinstance(record, dict)):
             raise ValueError('app inventory contains an unsafe payload path')
-        if set(record) == {'symlink'}:
+        if set(record) == {'directory'} and record['directory'] is True:
+            pass
+        elif set(record) == {'symlink'}:
             target = record['symlink']
             if (not isinstance(target, str) or not target or target.startswith('/') or '\\' in target
                     or any(ord(char) < 32 for char in target) or len(target) > 4096):
@@ -66,6 +68,7 @@ def observe_app_files(root, expected):
 
     validate_app_files(expected)
     directories = {str(parent) for name in expected for parent in PurePosixPath(name).parents if str(parent) != '.'}
+    directories.update(name for name, record in expected.items() if record == {'directory': True})
     descriptors, missing, changed, unsafe, unexpected = {}, [], [], [], []
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     try:
@@ -90,6 +93,10 @@ def observe_app_files(root, expected):
             if info.st_uid != 0 or info.st_gid != 0 or stat.S_IMODE(info.st_mode) != 0o755:
                 unsafe.append(name or '.')
         for name, record in sorted(expected.items()):
+            if record == {'directory': True}:
+                if name not in descriptors:
+                    missing.append(name)
+                continue
             parent, _, leaf = name.rpartition('/')
             if parent not in descriptors:
                 missing.append(name)

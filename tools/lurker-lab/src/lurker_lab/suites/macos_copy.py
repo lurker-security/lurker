@@ -14,6 +14,7 @@ def copy_app_files(source, destination, expected, login_uid):
     if type(login_uid) is not int or login_uid <= 0:
         raise ValueError('app copy requires its nonroot source owner')
     directories = {str(parent) for name in expected for parent in PurePosixPath(name).parents if str(parent) != '.'}
+    directories.update(name for name, record in expected.items() if record == {'directory': True})
     ordered = sorted(directories, key=lambda value: (value.count('/'), value))
     incoming, outgoing, identities = {}, {}, {}
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -46,6 +47,8 @@ def copy_app_files(source, destination, expected, login_uid):
             if set(os.listdir(descriptor)) != children:
                 raise ValueError('source app has unexpected or missing entries')
         for name, record in sorted(expected.items()):
+            if record == {'directory': True}:
+                continue
             parent, _, leaf = name.rpartition('/')
             info = os.stat(leaf, dir_fd=incoming[parent], follow_symlinks=False)
             if info.st_uid != login_uid or info.st_nlink != 1:

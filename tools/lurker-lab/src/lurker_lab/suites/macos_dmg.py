@@ -80,7 +80,8 @@ def validate_inputs(expected, request):
         if 'sha256' not in record or record.get('bytes', 0) <= 0:
             raise ValueError('DMG input manifest omits a private backend manifest, helper or notice')
     for name in ('gocryptfs', 'cryfs', 'cryptomator'):
-        if not any(path.startswith('Contents/Resources/backend-licenses/' + name + '/') for path in files):
+        if not any(path.startswith('Contents/Resources/backend-licenses/' + name + '/') and 'sha256' in record
+                   and record.get('bytes', 0) > 0 for path, record in files.items()):
             raise ValueError('DMG input manifest omits selected backend notices')
 
 
@@ -140,7 +141,7 @@ def inspect_dmg(request, journal):
             raise ValueError('Mac candidate does not have the frozen ad-hoc app signing identity')
         copy = journal / 'Lurker.app'
         shutil.copytree(app, copy, symlinks=True)
-        if tree_files(copy) != audited['files']:
+        if tree_files(copy, include_empty=True) != audited['files']:
             raise ValueError('copied Mac app differs from the audited read-only image')
         atomic_json(journal / 'app-audit.json', audited)
         result.update(valid=True, sha256=request['sha256'], bytes=request['bytes'], source_commit=request['commit'],

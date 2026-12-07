@@ -48,6 +48,19 @@ class MacAppAuditTests(unittest.TestCase):
         self.assertEqual(len(observed['native']), 3)
         self.assertEqual(observed['files'], tree_files(self.root))
 
+    def test_declared_empty_runtime_directories_and_generated_frameworks_are_recorded(self):
+        name = 'Contents/Resources/backends/cryptomator/empty-runtime-directory'
+        for directory in ('Contents/Resources/backends', 'Contents/Resources/backends/cryptomator', name):
+            (self.root / directory).mkdir(mode=0o755)
+        self.expected[name] = {'directory': True}
+        (self.root / 'Contents/Frameworks').mkdir(mode=0o755)
+        observed = self.inspect()
+        self.assertEqual(observed['files'][name], {'directory': True})
+        self.assertEqual(observed['files']['Contents/Frameworks'], {'directory': True})
+        (self.root / 'Contents/unexpected-empty-directory').mkdir(mode=0o755)
+        with self.assertRaises(ValueError):
+            self.inspect()
+
     def test_executable_or_license_changes_are_rejected(self):
         for name, data in [('Contents/MacOS/lurker', image(b'different code')), ('Contents/Resources/LICENSE.txt', b'changed license')]:
             with self.subTest(name=name):

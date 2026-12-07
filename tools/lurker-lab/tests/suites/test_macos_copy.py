@@ -24,9 +24,13 @@ class ProtectedMacCopyControls(unittest.TestCase):
         link = self.fixture.app / 'Contents/MacOS/alias'
         link.symlink_to('lurker')
         self.fixture.expected['Contents/MacOS/alias'] = {'symlink': 'lurker'}
+        empty = 'Contents/MacOS/empty-directory'
+        (self.fixture.app / empty).mkdir(mode=0o755)
+        self.fixture.expected[empty] = {'directory': True}
         self.copy()
         self.assertTrue(observe_app_files(self.destination, self.fixture.expected)['bytes_match'])
         self.assertEqual(os.readlink(self.destination / 'Contents/MacOS/alias'), 'lurker')
+        self.assertTrue((self.destination / empty).is_dir())
         with self.assertRaises(FileExistsError):
             self.copy()
 

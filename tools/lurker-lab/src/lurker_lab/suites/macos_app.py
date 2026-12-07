@@ -18,7 +18,7 @@ EXTERNAL = {"/usr/local/lib/libfuse.2.dylib", "/usr/local/lib/libfuse-t.dylib"}
 MACHO_MAGIC = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"}
 
 
-def tree_files(root):
+def tree_files(root, include_empty=False):
     """Read a bounded tree with descriptor-relative traversal and stable files."""
     root = Path(root)
     result, total = {}, 0
@@ -29,7 +29,10 @@ def tree_files(root):
         before = os.fstat(descriptor)
         if before.st_mode & 0o7022:
             raise ValueError("app directory has special or writable group/other permissions")
-        for leaf in sorted(os.listdir(descriptor)):
+        leaves = sorted(os.listdir(descriptor))
+        if include_empty and prefix and not leaves:
+            result[prefix.rstrip('/')] = {'directory': True}
+        for leaf in leaves:
             name = prefix + leaf
             evidence_path(name)
             info = os.stat(leaf, dir_fd=descriptor, follow_symlinks=False)
@@ -163,14 +166,16 @@ def inspect_app(root, architecture, version, expected):
         raise ValueError("app audit requires a fixed native architecture and product version")
     if not isinstance(expected, dict) or not expected or GENERATED.intersection(expected):
         raise ValueError("app input manifest is empty or shadows generated resources")
-    inventory = tree_files(root)
-    if set(inventory) != set(expected) | GENERATED:
+    inventory = tree_files(root, include_empty=True)
+    generated_directories = {name for name, record in inventory.items()
+                             if name == 'Contents/Frameworks' and record == {'directory': True} and name not in expected}
+    if set(inventory) != set(expected) | GENERATED | generated_directories:
         raise ValueError("app payload differs from its independent input manifest")
     native = {}
     for name, actual in inventory.items():
         if HOST_FUSE.fullmatch(PurePosixPath(name).name) or any(part.endswith(".kext") for part in PurePosixPath(name).parts):
             raise ValueError("app bundles an external filesystem prerequisite")
-        if "symlink" not in actual:
+        if "symlink" not in actual and "directory" not in actual:
             with (root / name).open("rb") as stream:
                 magic = stream.read(4)
             if magic in MACHO_MAGIC:
@@ -180,7 +185,10 @@ def inspect_app(root, architecture, version, expected):
     for name, original in expected.items():
         evidence_path(name)
         actual = inventory[name]
-        if set(original) == {"symlink"}:
+        if set(original) == {"directory"} and original['directory'] is True:
+            if original != actual:
+                raise ValueError("app empty directory changed during packaging")
+        elif set(original) == {"symlink"}:
             if original != actual:
                 raise ValueError("app link changed during packaging")
         elif set(original) == {"sha256", "bytes", "mode"}:
@@ -252,7 +260,7 @@ def inspect_app(root, architecture, version, expected):
     if inventory[signature].get("bytes", 0) <= 0:
         raise ValueError("app code resource seal is absent")
     # Native codesign verification belongs to the caller's journaled operation.
-    if tree_files(root) != inventory:
+    if tree_files(root, include_empty=True) != inventory:
         raise ValueError("app changed during native and metadata inspection")
     return {"schema": 1, "valid": True, "architecture": architecture, "version": version,
             "files": inventory, "native": native, "dependencies": links, "info": info, "products": list(PRODUCTS)}
