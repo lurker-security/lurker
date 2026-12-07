@@ -60,3 +60,31 @@ class InstalledInventoryTests(unittest.TestCase):
         self.expected["usr/lib/lurker/bin/lurker"]["executable"] = 1
         with self.assertRaisesRegex(ValueError, "invalid installed regular"):
             observe_files(self.expected, self.root)
+
+
+class BsdInstalledInventoryTests(unittest.TestCase):
+    def test_native_prefixes_observe_bytes_and_reject_unexpected_private_directories(self):
+        for layout, prefix in (("pkg", "usr/local/"), ("netbsd", "usr/pkg/")):
+            with self.subTest(layout=layout), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                data = b"native BSD inventory fixture"
+                paths = [prefix + "bin/lurker", prefix + "libexec/lurker/backend", prefix + "share/lurker/manifest.json"]
+                expected = {}
+                for name in paths:
+                    path = root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(data)
+                    path.chmod(0o755)
+                    expected[name] = {"sha256": hashlib.sha256(data).hexdigest(), "executable": True}
+                self.assertTrue(observe_files(expected, root, layout)["bytes_match"])
+                extra = root / (prefix + "libexec/lurker/unexpected")
+                extra.mkdir()
+                result = observe_files(expected, root, layout)
+                self.assertFalse(result["bytes_match"])
+                self.assertEqual(result["unexpected"], [prefix + "libexec/lurker/unexpected"])
+                with self.assertRaisesRegex(ValueError, "unrelated system path"):
+                    observe_files(expected, root)
+
+    def test_layout_cannot_be_an_arbitrary_installation_prefix(self):
+        with self.assertRaisesRegex(ValueError, "unknown installed package layout"):
+            observe_files({}, layout="/etc")

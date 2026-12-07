@@ -1,14 +1,22 @@
 """Observe installed package bytes without following payload directory links."""
 
 
-def observe_files(expected, root="/"):
+def observe_files(expected, root="/", layout="linux"):
     # Keep the function self-contained so the fixed root transaction can use it.
     import hashlib
     import os
     from pathlib import PurePosixPath
     import stat
 
-    public = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png"}
+    if layout == "linux":
+        public = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png"}
+        private = ("usr/lib/lurker",)
+    elif layout in {"pkg", "netbsd"}:
+        prefix = "usr/local/" if layout == "pkg" else "usr/pkg/"
+        public = {prefix + "bin/" + name for name in ("lurker", "lurker-helper", "lurker-desktop")}
+        private = (prefix + "libexec/lurker", prefix + "share/lurker")
+    else:
+        raise ValueError("unknown installed package layout")
     if not isinstance(expected, dict) or not expected or len(expected) > 250000:
         raise ValueError("installed inventory must be nonempty and bounded")
     directories = set()
@@ -16,7 +24,7 @@ def observe_files(expected, root="/"):
         path = PurePosixPath(name)
         if str(path) != name or path.is_absolute() or any(part in {".", "..", ""} for part in name.split("/")):
             raise ValueError("installed inventory contains an unsafe path")
-        if name not in public and not name.startswith("usr/lib/lurker/"):
+        if name not in public and not any(name.startswith(prefix + "/") for prefix in private):
             raise ValueError("installed inventory contains an unrelated system path")
         if not isinstance(record, dict):
             raise ValueError("installed file expectation is not a record")
@@ -82,7 +90,7 @@ def observe_files(expected, root="/"):
         # Inspect every private directory, including empty directories and extras.
         count = 0
         for name, descriptor in descriptors.items():
-            if name != "usr/lib/lurker" and not name.startswith("usr/lib/lurker/"):
+            if not any(name == prefix or name.startswith(prefix + "/") for prefix in private):
                 continue
             with os.scandir(descriptor) as entries:
                 for entry in entries:
