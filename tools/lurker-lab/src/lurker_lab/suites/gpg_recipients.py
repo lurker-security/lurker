@@ -83,7 +83,8 @@ def gpg_recipients(case, inputs, identity, state, fixture):
             profile = recipient_profile(cipher)
             case.add_evidence(run + '-packet-profile', profile)
             case.check(run + '-recipient-profile', profile.get('valid') is True and profile.get('all_post_quantum') is True
-                       and len(profile.get('recipients', [])) == len(people) and profile.get('encrypted_data_cipher') in (None, 9))
+                       and not profile.get('symmetric_keys') and len(profile.get('recipients', [])) == len(people)
+                       and profile.get('encrypted_data_cipher') in (None, 9))
             for person in people:
                 prefix = run + '-' + person
                 environment = recipients.realms[person].environment

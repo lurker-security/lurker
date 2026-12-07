@@ -134,6 +134,13 @@ class GnuPGRecipientCaseTests(unittest.TestCase):
         result = self.execute()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'fingerprint-recipient-profile'))
 
+    def test_an_unrequested_shared_credential_packet_cannot_pass_the_recipient_only_case(self):
+        body = bytes([4, 9, 3, 10]) + b'Salt1234' + bytes([255])
+        packet = bytes([0xc3, len(body)]) + body
+        self.gpg.write_text(self.gpg.read_text().replace('# WRONG_RECIPIENT_PROFILE', 'prefix=' + repr(packet) + '+prefix'))
+        result = self.execute()
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'fingerprint-recipient-profile'))
+
     def test_world_readable_ciphertext_fails_its_permission_assertion(self):
         self.binary.write_text(self.binary.read_text().replace('# WRONG_MODE', "if args[0]=='encrypt':pathlib.Path(destination).chmod(0o644)"))
         result = self.execute()
