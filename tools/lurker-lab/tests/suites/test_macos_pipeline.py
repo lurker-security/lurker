@@ -101,11 +101,13 @@ class MacPipelineControls(unittest.TestCase):
 
     def test_native_child_logs_have_terminal_identity_and_are_not_restarted(self):
         environment = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TZ': 'UTC'}
-        command = [sys.executable, '-I', '-c', 'print("fixed native output")']
+        command = [sys.executable, '-I', '-c', 'import sys;print("fixed native output");print("fixed diagnostic", file=sys.stderr)']
         self.assertEqual(native_command(self.root, 'child', command, self.root, environment, capture=True), b'fixed native output\n')
         terminal = read_json(self.root / 'child/result.json')
         self.assertEqual(terminal['exit'], 0)
         self.assertEqual(terminal['log_sha256'], sha256_file(self.root / 'child/native.log'))
+        self.assertEqual((self.root / 'child/stderr.log').read_bytes(), b'fixed diagnostic\n')
+        self.assertEqual(terminal['stderr_sha256'], sha256_file(self.root / 'child/stderr.log'))
         self.assertGreater(read_json(self.root / 'child/process.json')['pid'], 0)
         with self.assertRaises(FileExistsError):
             native_command(self.root, 'child', command, self.root, environment)
