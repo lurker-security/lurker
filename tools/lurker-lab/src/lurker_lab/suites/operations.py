@@ -13,6 +13,7 @@ from .macos_release import build_macos
 from .macos_install import cycle_macos, install_macos
 from .macos_smoke import cli_smoke as macos_cli_smoke
 from .pkg_install import cycle_pkg, install_pkg
+from .rpm_install import cycle_rpm, install_rpm
 from .release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
 
@@ -24,7 +25,7 @@ def supported_operations(host_id):
     if host_id not in HOST_IDS:
         raise ValueError("unknown native case host")
     result = set(SOURCE) | {"release-build"}
-    if host_id in {"debian", "ubuntu", "freebsd", "dragonflybsd", "macos"}:
+    if host_id in {"debian", "ubuntu", "fedora", "opensuse", "freebsd", "dragonflybsd", "macos"}:
         result.update({"package-install", "package-cycle", "cli-smoke", "age-passphrase"})
     return result
 
@@ -47,12 +48,16 @@ def execute_case(case, context):
             return install_macos(case, inputs, identity, state, transaction, context["lock"])
         if identity.host_id in {"freebsd", "dragonflybsd"}:
             return install_pkg(case, inputs, identity, state, transaction, context["lock"])
+        if identity.host_id in {"fedora", "opensuse"}:
+            return install_rpm(case, inputs, identity, state, context["assets"], transaction, context["lock"])
         return install_deb(case, inputs, identity, state, context["assets"], transaction, context["lock"])
     if operation == "package-cycle":
         if identity.host_id == "macos":
             return cycle_macos(case, inputs, identity, state)
         if identity.host_id in {"freebsd", "dragonflybsd"}:
             return cycle_pkg(case, inputs, identity, state)
+        if identity.host_id in {"fedora", "opensuse"}:
+            return cycle_rpm(case, inputs, identity, state)
         return cycle_deb(case, inputs, identity, state)
     if operation == "cli-smoke":
         if identity.host_id == "macos":
