@@ -1,0 +1,74 @@
+from pathlib import Path
+import subprocess
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.inventory import load_site
+from lurker_lab.common.records import atomic_json
+from lurker_lab.common.source import package_tools
+from lurker_lab.environment.bootstrap_recovery import observe_failure
+from lurker_lab.environment.profiles import load_profile
+
+
+class BaseShellOnly:
+    def __init__(self, processes="9 9 S sshd\n"):
+        self.processes = processes
+        self.commands = []
+
+    def shell(self, script, arguments):
+        return subprocess.CompletedProcess([], 0, b"17\tMon Dec  7 00:00:00 2026\n", b"")
+
+    def run(self, arguments):
+        self.commands.append(arguments)
+        return subprocess.CompletedProcess([], 0, self.processes.encode(), b"")
+
+
+class BootstrapRecoveryTests(unittest.TestCase):
+    def fixture(self, root):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+        profile = load_profile(host.id)
+        identity = SimpleNamespace(home="/home/tester", uid=1001, machine="machine", boot="boot", sudo="/usr/bin/sudo")
+        operation = "20261207T003914Z-46870c06"
+        local = root / "hosts" / host.id
+        local.mkdir(parents=True)
+        artifact = package_tools(root / "tools.zip")
+        manifest = {"tools": artifact, "tokens": {host.id: "a" * 32}, "operation": operation}
+        job = str(Path(host.resolved_roots(identity.home)["work_root"]) / "bootstrap" / operation)
+        atomic_json(local / "result.json", {"status": "failed", "lock_retained": True})
+        atomic_json(local / "bootstrap.json", {"inputs": {"owner": identity.uid, "machine": identity.machine,
+                    "boot": identity.boot, "root": job, "manager": profile["manager"], "packages": profile["bootstrap"]}})
+        return host, identity, manifest, job
+
+    def test_failed_terminal_installer_can_be_reconciled_with_only_base_shell_tools(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host, identity, manifest, job = self.fixture(root)
+            transport = BaseShellOnly()
+            with patch("lurker_lab.environment.bootstrap_recovery.observe", return_value={"status": "terminal", "exit": 100, "root": job}):
+                proof = observe_failure(transport, host, identity, manifest, root)
+            self.assertTrue(proof["eligible"])
+            self.assertEqual(transport.commands, [["/bin/ps", "-ax", "-o", "pid=", "-o", "pgid=", "-o", "state=", "-o", "comm="]])
+
+    def test_uncertain_or_successful_initial_steps_require_resume_instead_of_lock_release(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host, identity, manifest, job = self.fixture(root)
+            for status, exit_code in (("absent", None), ("running", None), ("uncertain", None), ("stopped", None), ("terminal", 0)):
+                with self.subTest(status=status), patch("lurker_lab.environment.bootstrap_recovery.observe", return_value={"status": status, "exit": exit_code, "root": job}):
+                    transport = BaseShellOnly()
+                    self.assertFalse(observe_failure(transport, host, identity, manifest, root)["eligible"])
+                    self.assertEqual(transport.commands, [])
+
+    def test_live_worker_or_package_manager_keeps_the_bootstrap_lock(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host, identity, manifest, job = self.fixture(root)
+            for processes in ("17 17 S sh\n", "19 19 S apt-get\n"):
+                with self.subTest(processes=processes), patch("lurker_lab.environment.bootstrap_recovery.observe", return_value={"status": "terminal", "exit": 100, "root": job}):
+                    self.assertFalse(observe_failure(BaseShellOnly(processes), host, identity, manifest, root)["eligible"])
+
+
+if __name__ == "__main__":
+    unittest.main()
