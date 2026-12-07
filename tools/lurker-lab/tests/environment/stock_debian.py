@@ -1,4 +1,4 @@
-"""Create and observe a disposable Debian cloud-image acceptance guest."""
+"""Create and observe a disposable Debian or FreeBSD cloud-image guest."""
 
 import argparse
 from datetime import datetime, timezone
@@ -48,7 +48,7 @@ def create(args):
         if any(entry.get("address", "").lower() == mac for entry in existing.findall("./devices/interface/mac")):
             raise ValueError("fixture MAC already belongs to a domain")
     identifier = uuid.uuid4()
-    name = "lurker-lab-stock-debian-" + identifier.hex[:8]
+    name = "lurker-lab-stock-" + args.profile + "-" + identifier.hex[:8]
     root.mkdir(parents=True, mode=0o755, exist_ok=False)
     group = grp.getgrnam(args.group).gr_gid
     keys = root / "keys"
@@ -56,8 +56,9 @@ def create(args):
     seed_input = root / "seed-input"
     seed_input.mkdir(mode=0o700)
     record = {
-        "schema": 1, "kind": "debian-cloud-stock", "uri": args.uri, "uuid": str(identifier),
+        "schema": 1, "kind": args.profile + "-cloud-stock", "profile": args.profile, "uri": args.uri, "uuid": str(identifier),
         "name": name, "mac": mac, "address": address, "network": args.network, "phase": "preparing",
+        "login_uid": 1001 if args.profile == "freebsd" else 1401,
         "created": datetime.now(timezone.utc).isoformat(), "fixture_script_sha256": sha256_file(__file__),
         "image": {"path": str(image), "sha256": sha256_file(image), "bytes": image.stat().st_size},
     }
@@ -66,12 +67,16 @@ def create(args):
         command(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(keys / key)])
     user_data = {
         "hostname": name, "disable_root": True, "ssh_deletekeys": True, "ssh_genkeytypes": [],
-        "users": [{"name": "labqa", "uid": 1401, "groups": ["sudo"], "sudo": "ALL=(ALL) NOPASSWD:ALL",
+        "users": [{"name": "labqa", "uid": 1401, "groups": ["wheel" if args.profile == "freebsd" else "sudo"], "sudo": "ALL=(ALL) NOPASSWD:ALL",
                    "shell": "/bin/sh", "lock_passwd": True,
                    "ssh_authorized_keys": [(keys / "client.pub").read_text().strip()]}],
         "ssh_keys": {"ed25519_private": (keys / "host").read_text(),
                      "ed25519_public": (keys / "host.pub").read_text().strip()},
     }
+    if args.profile == "freebsd":
+        # RELEASE nuageinit allocates the UID and needs an explicit sudo package.
+        user_data["users"][0].pop("uid")
+        user_data["packages"] = ["sudo"]
     (seed_input / "user-data").write_text("#cloud-config\n" + json.dumps(user_data, indent=2) + "\n")
     (seed_input / "meta-data").write_text(json.dumps({"instance-id": str(identifier), "local-hostname": name}) + "\n")
     seed = root / "seed.iso"
@@ -137,7 +142,10 @@ def status(args):
     ], capture_output=True, text=True, timeout=30)
     if result.returncode == 0:
         values = dict(line.split("\t", 1) for line in result.stdout.splitlines())
-        if values["uid"] != "1401" or values["sudo_uid"] != "0":
+        expected_system = "FreeBSD" if record.get("profile") == "freebsd" else "Linux"
+        if values["system"] != expected_system:
+            raise ValueError("stock guest OS differs from its assigned image profile")
+        if values["uid"] != str(record.get("login_uid", 1401)) or values["sudo_uid"] != "0":
             raise ValueError("stock guest login preconditions differ")
         if "baseline" not in record:
             record["baseline"] = values
@@ -155,6 +163,7 @@ def main():
     provision = actions.add_parser("create")
     provision.add_argument("--root", type=Path, required=True)
     provision.add_argument("--image", type=Path, required=True)
+    provision.add_argument("--profile", choices=("debian", "freebsd"), default="debian")
     provision.add_argument("--uri", default="qemu:///system")
     provision.add_argument("--network", required=True)
     provision.add_argument("--mac", required=True)
