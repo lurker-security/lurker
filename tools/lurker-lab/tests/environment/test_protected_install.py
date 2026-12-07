@@ -1,4 +1,6 @@
 import hashlib
+import ast
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -9,6 +11,24 @@ from lurker_lab.environment.protected_install import ROOT_INSTALL, artifact_inve
 
 
 class ProtectedInstallTests(unittest.TestCase):
+    def test_new_artifact_directories_keep_their_explicit_modes_under_a_private_umask(self):
+        definition = next(node for node in ast.parse(ROOT_INSTALL).body if isinstance(node, ast.FunctionDef) and node.name == "protected_directory")
+        namespace = {"Path": Path, "trusted": lambda path: None}
+        exec(compile(ast.Module(body=[definition], type_ignores=[]), "protected-directory-helper", "exec"), namespace)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            original = root.stat().st_mode & 0o777
+            old = os.umask(0o077)
+            try:
+                namespace["protected_directory"](root / "public/nested")
+                namespace["protected_directory"](root / "private", 0o700)
+            finally:
+                os.umask(old)
+            self.assertEqual((root / "public").stat().st_mode & 0o777, 0o755)
+            self.assertEqual((root / "public/nested").stat().st_mode & 0o777, 0o755)
+            self.assertEqual((root / "private").stat().st_mode & 0o777, 0o700)
+            self.assertEqual(root.stat().st_mode & 0o777, original)
+
     def test_privileged_program_uses_the_same_checked_native_process_functions(self):
         compile(ROOT_INSTALL, "protected-installer", "exec")
 

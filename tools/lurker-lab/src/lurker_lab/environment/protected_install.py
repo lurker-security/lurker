@@ -40,6 +40,7 @@ def protected_directory(path,mode=0o755):
  if not path.exists():
   protected_directory(path.parent)
   path.mkdir(mode=mode)
+  path.chmod(mode)
  trusted(path)
  assert path.is_dir()
  return path
