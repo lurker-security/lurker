@@ -40,12 +40,11 @@ def capture_state(case, inputs, identity, environment, label):
     return command, observed
 
 
-def cli_smoke(case, inputs, identity, state):
-    if identity.system != "FreeBSD":
-        raise ValueError("this smoke adapter requires native FreeBSD observations")
+def exercise_cli(case, inputs, state, capture):
+    """Share the fixed CLI sequence; each BSD supplies its native observer."""
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
-    command, before = capture_state(case, inputs, identity, environment, "storage-before")
+    command, before = capture(case, inputs, environment, "storage-before")
     if case.retained:
         case.check("storage-inventory-readable", False, argv=command["argv"], exit_value=command["exit"],
                    duration_ms=command["duration_ms"], log=command["published_log"], failure_reason="timeout")
@@ -58,7 +57,14 @@ def cli_smoke(case, inputs, identity, state):
     case.check("unknown-completed", result["status"] == "completed", argv=result["argv"], exit_value=result["exit"],
                duration_ms=result["duration_ms"], log=result["published_log"])
     case.check("unknown-exit", result["exit"])
-    command, after = capture_state(case, inputs, identity, environment, "storage-after")
+    command, after = capture(case, inputs, environment, "storage-after")
     case.check("storage-unchanged", after == before, argv=command["argv"], exit_value=command["exit"],
                duration_ms=command["duration_ms"], log=command["published_log"])
     case.cleanup = "clean"
+
+
+def cli_smoke(case, inputs, identity, state):
+    if identity.system != "FreeBSD":
+        raise ValueError("this smoke adapter requires native FreeBSD observations")
+    return exercise_cli(case, inputs, state, lambda current, build, environment, label:
+                        capture_state(current, build, identity, environment, label))
