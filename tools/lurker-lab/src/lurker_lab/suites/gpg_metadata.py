@@ -9,6 +9,42 @@ import stat
 PREFIX_LIMIT = 4096
 
 
+def symmetric_key_fields(body):
+    """Decode one bounded SKESK body; return public profile fields only."""
+    if type(body) is not bytes or len(body) > PREFIX_LIMIT:
+        raise ValueError('symmetric key packet exceeds its bound')
+    def s2k(body):
+        if len(body) < 2 or body[0] not in (0, 1, 3, 4):
+            raise ValueError('unsupported S2K shape')
+        length = {0: 2, 1: 10, 3: 11, 4: 20}[body[0]]
+        if len(body) < length:
+            raise ValueError('truncated S2K')
+        count = (16 + (body[10] & 15)) << ((body[10] >> 4) + 6) if body[0] == 3 else None
+        return length, {'s2k_type': body[0], 'hash': body[1] if body[0] != 4 else None, 'count': count}
+
+    if len(body) < 4:
+        raise ValueError('incomplete SKESK')
+    version = body[0]
+    if version == 4:
+        cipher = body[1]
+        used, result = s2k(body[2:])
+        wrapped = len(body) - used - 2
+    elif version == 6:
+        if len(body) < 5:
+            raise ValueError('incomplete v6 SKESK')
+        cipher, aead, s2k_length = body[2:5]
+        used, result = s2k(body[5:5 + s2k_length])
+        iv_length = {1: 16, 2: 15, 3: 12}.get(aead)
+        if used != s2k_length or iv_length is None or body[1] != 3 + used + iv_length:
+            raise ValueError('invalid v6 SKESK fields')
+        wrapped = len(body) - body[1] - 2
+        if wrapped < 16:
+            raise ValueError('incomplete authenticated session key')
+    else:
+        raise ValueError('unsupported SKESK version')
+    return {'skesk_version': version, 'cipher': cipher, **result, 'wrapped_session_key_bytes': wrapped}
+
+
 def observe_symmetric_prefix(stream):
     """Observe SKESK and SEIPD prefixes only; decryption must prove authentication."""
     remaining = PREFIX_LIMIT
@@ -44,40 +80,12 @@ def observe_symmetric_prefix(stream):
             return tag, 1 << (length & 31), True
         return tag, number(4), False
 
-    def s2k(body):
-        if len(body) < 2 or body[0] not in (0, 1, 3, 4):
-            raise ValueError('unsupported S2K shape')
-        length = {0: 2, 1: 10, 3: 11, 4: 20}[body[0]]
-        if len(body) < length:
-            raise ValueError('truncated S2K')
-        count = (16 + (body[10] & 15)) << ((body[10] >> 4) + 6) if body[0] == 3 else None
-        return length, {'s2k_type': body[0], 'hash': body[1] if body[0] != 4 else None, 'count': count}
-
     try:
         tag, length, partial = packet()
         if tag != 3 or partial:
             raise ValueError('expected a definite SKESK')
-        body = read(length)
-        if len(body) < 4:
-            raise ValueError('incomplete SKESK')
-        version = body[0]
-        if version == 4:
-            cipher = body[1]
-            used, result = s2k(body[2:])
-            wrapped = len(body) - used - 2
-        elif version == 6:
-            if len(body) < 5:
-                raise ValueError('incomplete v6 SKESK')
-            cipher, aead, s2k_length = body[2:5]
-            used, result = s2k(body[5:5 + s2k_length])
-            iv_length = {1: 16, 2: 15, 3: 12}.get(aead)
-            if used != s2k_length or iv_length is None or body[1] != 3 + used + iv_length:
-                raise ValueError('invalid v6 SKESK fields')
-            wrapped = len(body) - body[1] - 2
-            if wrapped < 16:
-                raise ValueError('incomplete authenticated session key')
-        else:
-            raise ValueError('unsupported SKESK version')
+        profile = symmetric_key_fields(read(length))
+        version = profile['skesk_version']
         tag, length, partial = packet()
         if tag != 18 or length < 1 or (partial and length < 512):
             raise ValueError('expected an integrity-protected encrypted packet')
@@ -90,8 +98,7 @@ def observe_symmetric_prefix(stream):
                 raise ValueError('incomplete SEIPDv2 parameters')
             data_profile = {'encrypted_data_cipher': number(1), 'encrypted_data_aead': number(1)}
             number(1)  # Chunk size is not a cipher or S2K parameter.
-        return {'schema': 1, 'valid': True, 'skesk_version': version, 'cipher': cipher, **result,
-                'wrapped_session_key_bytes': wrapped, 'encrypted_data_tag': tag, 'encrypted_data_version': data_version, **data_profile}
+        return {'schema': 1, 'valid': True, **profile, 'encrypted_data_tag': tag, 'encrypted_data_version': data_version, **data_profile}
     except (OSError, ValueError):
         return {'schema': 1, 'valid': False, 'problem': 'malformed-openpgp-symmetric-prefix'}
 

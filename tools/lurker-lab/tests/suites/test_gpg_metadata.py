@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.gpg_metadata import PREFIX_LIMIT, observe_symmetric_prefix, symmetric_profile
+from lurker_lab.suites.gpg_metadata import PREFIX_LIMIT, observe_symmetric_prefix, symmetric_profile, symmetric_key_fields
 
 
 def packet(tag, body, encoding='new'):
@@ -20,6 +20,16 @@ ENCRYPTED = bytes([0xd2, 233, 1])  # Partial 512-byte encrypted packet, version1
 
 
 class GnuPGMetadataTests(unittest.TestCase):
+    def test_shared_skesk_decoder_exposes_only_bounded_profile_fields(self):
+        value = symmetric_key_fields(SKESK + b'PRIVATE-WRAPPED-SESSION-KEY')
+        self.assertEqual(value, {'skesk_version': 4, 'cipher': 9, 's2k_type': 3, 'hash': 10,
+                                 'count': 65011712, 'wrapped_session_key_bytes': 27})
+        self.assertNotIn('Salt1234', str(value))
+        self.assertNotIn('PRIVATE-WRAPPED', str(value))
+        for body in (b'', b'\x04\x09\x03', bytes(PREFIX_LIMIT + 1), 'private-text'):
+            with self.assertRaises(ValueError):
+                symmetric_key_fields(body)
+
     def test_pinned_aes256_sha512_iterated_salted_count_is_observed(self):
         value = observe_symmetric_prefix(io.BytesIO(packet(3, SKESK) + ENCRYPTED))
         self.assertEqual(value, {'schema': 1, 'valid': True, 'skesk_version': 4, 'cipher': 9, 's2k_type': 3, 'hash': 10,
