@@ -10,7 +10,7 @@ from test_gentoo_metadata import COMMIT
 class GentooProgramControls(unittest.TestCase):
     def test_fixed_source_uses_only_standard_library_imports_and_python_311_syntax(self):
         tree = ast.parse(AUDITOR_SOURCE, feature_version=(3, 11))
-        allowed = {'datetime', 'hashlib', 'json', 'os', 'pathlib', 'platform', 'pwd', 're', 'stat', 'subprocess', 'tarfile', 'tempfile', 'time'}
+        allowed = {'datetime', 'hashlib', 'json', 'os', 'pathlib', 'platform', 'pwd', 're', 'shutil', 'stat', 'subprocess', 'tarfile', 'tempfile', 'time'}
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 self.assertTrue(all(value.name.split('.')[0] in allowed for value in node.names))
