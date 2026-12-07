@@ -1,0 +1,109 @@
+# Use the host setup tool
+
+Use `lurker-env` from the independent Python project at `tools/lurker-lab/`.
+The tool does not import the Lurker Cargo workspace. The tool revision and the
+product revision can be different.
+
+## Prepare the coordinator
+
+1. Install Git, OpenSSH, Python 3.11 or later, and uv on the coordinator.
+2. Commit all changes in the tool project before you build or dispatch the tool.
+3. Build the wheel on a selected native build host.
+4. Install the verified wheel on the coordinator with uv.
+
+```sh
+uv build --wheel --out-dir /absolute/wheels /absolute/lurker/tools/lurker-lab
+uv tool install /absolute/wheels/lurker_lab-0.1.0-py3-none-any.whl
+```
+
+The wheel contains the tool commit, tree ID, and source file digests.
+Keep the wheel and its SHA-256 digest with the operation inputs.
+The installed command can run outside the product checkout.
+
+## Prepare the site file
+
+Copy `tools/lurker-lab/examples/site.toml` to a private directory outside Git.
+Follow the [inventory contract](INVENTORY.md).
+Include all eleven host IDs, even when you select one host for an operation.
+Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.
+
+For each host, provide a supported OS release, a POSIX shell, verified SSH access,
+and a login account with passwordless sudo. Use the ordinary SSH configuration
+to supply keys and connection settings. Verify the server key before setup.
+If you need a separate SSH configuration, set `LURKER_LAB_SSH_CONFIG` to its
+absolute path.
+
+Keep the four remote roots separate. Keep credentials and device assignments
+outside Git. Never assign a shared system disk as scratch storage.
+The current profiles apply to the releases in
+`tools/lurker-lab/src/lurker_lab/environment/profiles/`.
+Add and verify a profile before you use another release.
+
+## Run setup
+
+```sh
+lurker-env inspect --config /absolute/private/site.toml
+lurker-env apply --config /absolute/private/site.toml --repo /absolute/lurker --commit HEAD
+lurker-env verify --config /absolute/private/site.toml
+```
+
+Use `--host debian`, or another host ID, to select one host.
+The tool checks the full inventory and compares reachable machine identities
+before it changes a selected host.
+
+`inspect` reads native package state and reports proposed package changes.
+It does not perform the complete functional setup verification.
+`apply` installs prerequisites and creates an editable development clone.
+It preserves an existing developer revision and local changes.
+`verify` checks the current environment. It does not install missing prerequisites.
+
+The command prints `setup_operation=OPERATION_ID` before dispatch.
+Keep this ID. The coordinator saves the manifest, transferred inputs, receipts,
+and results under `output_root/setup/OPERATION_ID/`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | All selected hosts are ready. |
+| 1 | At least one setup operation failed. |
+| 2 | At least one host or capability is blocked, and no operation failed. |
+| 64 | The input is invalid. |
+
+Read each blocked capability's `action` field. A missing optional file backend
+does not remove the records for other capabilities. A ready setup receipt does
+not give installed-product or filesystem qualification credit.
+
+## Continue an interrupted operation
+
+Use the original inventory, action, selected hosts, and operation ID.
+
+```sh
+lurker-env apply --config /absolute/private/site.toml --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
+```
+
+Resume observes the saved initial installer or detached worker.
+It does not start a second installer when the saved owner is uncertain.
+For a terminal failure that retains its lock, use explicit recovery.
+
+```sh
+lurker-env recover --config /absolute/private/site.toml --host debian --operation OPERATION_ID
+```
+
+Recovery checks the saved owner, terminal records, live processes, and managed
+resources before it releases the lock. Recovery can inspect a failed initial
+installer when remote Git and Python are absent. Keep an uncertain lock and its
+original evidence. Do not remove the lock by hand.
+
+## Prepare disposable cloud guests
+
+The optional helper `tools/lurker-lab/tests/environment/stock_debian.py` can
+prepare a Debian or FreeBSD cloud-image guest on a libvirt coordinator.
+Use `--profile debian` or `--profile freebsd` with its `create` command.
+Use a new fixture directory and an unused, reserved DHCP address and MAC.
+The helper records the image digest and creates separate client and server keys.
+It does not clone or change an existing development VM.
+
+Run its `status` command until the guest is ready. Keep the first baseline.
+FreeBSD uses native `nuageinit` account allocation and installs sudo as a fixture
+prerequisite. The stock image can update packages and restart during its first
+boot. Wait for that work to finish before you start setup.
+The helper does not supply a clean Mac or cloud fixtures for the other OSes.

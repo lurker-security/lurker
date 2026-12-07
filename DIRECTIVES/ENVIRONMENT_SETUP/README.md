@@ -9,6 +9,7 @@ The workstation edits the repository, dispatches jobs over SSH and collects resu
 5. Verify the installed candidate using the [test suite](../TEST_SUITES/README.md).
 
 Use the [host setup implementation plan](IMPLEMENTATION_PLAN.md) to build and qualify the SSH setup tool.
+Use the [setup tool procedure](TOOL.md) to install it, prepare the private site file, run setup, and recover an interrupted operation.
 
 | Target | Packaging |
 | --- | --- |
