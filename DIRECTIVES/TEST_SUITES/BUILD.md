@@ -76,3 +76,26 @@ Preserve physical geometry. Exclude APFS usage counters from this topology compa
 Block before product execution if the initial native inventory is unavailable.
 Fail a retained observer deadline or a changed final inventory through the predefined assertions.
 The Mac E01 recipe uses the correct credential round trip only.
+
+## Linux RPM controls
+
+Use `rpm_build.py` for the Fedora and openSUSE build and audit stage of B05.
+Compare the native RPM header and CPIO payload with the verified staging files and frozen integration assets.
+Check the package identity, architecture, release, runtime dependencies, and compiled glibc floor.
+Reject scriptlets, verification hooks, triggers, extra paths, special files, capabilities, and changed payload bytes.
+Read the CPIO stream without extracting it. Resolve each symbolic link within the payload.
+
+Use the fixed OS-Python program for administrator preparation.
+Bind the transaction to the active machine lock, native distribution, boot, source commit, and artifact digest.
+Use the native RPM database at `/usr/lib/sysimage/rpm` on these two profiles.
+Require an absent candidate registration, absent candidate paths, and a valid native package database before preparation.
+Preserve an existing installation until a verified export procedure can restore it.
+Copy the candidate to the protected transaction reference and repeat the full header and payload audit as root.
+Keep the candidate bytes outside the product checkout. Replay a completed preparation from its immutable claim and terminal record.
+Retain the machine lock when a preparation child or its intent remains unresolved.
+
+Before removal, inspect Linux executable paths, process maps, and open descriptors for candidate references.
+Bind each process observation to its native start identity. Refuse an unreadable inventory.
+Use normal process close. Do not terminate an active process to make a package removal pass.
+Run installed cases only after B05 records the verified administrator-owned payload.
+Inert package controls give no product or backend qualification credit.
