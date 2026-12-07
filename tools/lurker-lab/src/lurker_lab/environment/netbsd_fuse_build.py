@@ -92,6 +92,9 @@ def build(host, identity, roots, source, source_record, context, environment, lo
     env["LD_LIBRARY_PATH"] = str(output)
     result = subprocess.run([host.tools["python"], "-c", PRIVATE_CHILD, str(Path(__file__).parents[2]), str(output)],
                             env=env, capture_output=True, text=True, timeout=30)
+    (Path(journal) / "verify-netbsd-fuse.log").write_text(result.stdout + result.stderr)
+    atomic_json(Path(journal) / "verify-netbsd-fuse.json", {"schema": 1, "fingerprint": key, "exit": result.returncode,
+                "log_sha256": sha256_file(Path(journal) / "verify-netbsd-fuse.log")})
     if result.returncode:
         raise ValueError("private NetBSD FUSE access-policy or native mapping verification failed")
     libraries = json.loads(result.stdout)
