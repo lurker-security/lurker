@@ -63,7 +63,7 @@ def verify_archive(root):
     for name, field in (("fixtures.json", "fixtures_sha256"), ("inventory.json", "inventory_sha256")):
         if hashlib.sha256(data[name]).hexdigest() != plan[field]:
             raise ValueError("frozen fixture or inventory differs from the round plan")
-    validate_lock(load_json(data["fixtures.json"]), data)
+    fixture_lock = validate_lock(load_json(data["fixtures.json"]), data)
     catalog = load_json(data["catalog.json"])
     fields(catalog, "schema kind recipes")
     schema(catalog["schema"])
@@ -76,6 +76,11 @@ def verify_archive(root):
         raise ValueError("frozen plan lacks a required recipe")
     for row in plan["plan"]:
         recipe = catalog["recipes"][row["recipe_sha256"]]
+        if recipe.get("operation") == "age-passphrase":
+            expected = recipe["parameters"]["input"]
+            actual = fixture_lock["payloads"].get(expected["name"])
+            if actual is None or any(actual[name] != expected[name] for name in ("url", "bytes", "sha256")):
+                raise ValueError("fixture lock differs from the recipe's predefined public input")
         choice(recipe["artifact_kind"], {"none", "package", "installed", "staged", "test", "source"})
         if not isinstance(recipe["assertions"], list):
             raise ValueError("recipe assertions must be an ordered array")
