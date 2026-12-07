@@ -90,6 +90,6 @@ def inspect_newc(stream):
             raise ValueError('CPIO member has a nondirectory ancestor')
         if member.issym():
             target = resolve_link(name, members)
-            if not members[target].isfile():
-                raise ValueError('CPIO symbolic link does not resolve to a regular payload file')
+            if not (members[target].isfile() or members[target].isdir()):
+                raise ValueError('CPIO symbolic link does not resolve to a payload file or directory')
     return {'files': files, 'directories': sorted(directories), 'bytes': total}

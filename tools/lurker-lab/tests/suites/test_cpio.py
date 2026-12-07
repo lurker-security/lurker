@@ -46,6 +46,12 @@ class NewcPayloadTests(unittest.TestCase):
             with self.subTest(items=items), self.assertRaises(ValueError):
                 inspect_newc(io.BytesIO(archive(items)))
 
+    def test_internal_directory_link_preserves_the_staging_link_contract(self):
+        items = self.fixture() + [('usr/runtime', stat.S_IFLNK | 0o777, b'private', {})]
+        result = inspect_newc(io.BytesIO(archive(items)))
+        self.assertEqual(result['files']['usr/runtime'], {'symlink': 'private'})
+        self.assertEqual(result['directories'], ['usr', 'usr/private'])
+
     def test_privileged_modes_owners_hardlinks_and_special_files_are_rejected(self):
         variants = [(stat.S_IFREG | 0o4755, {}), (stat.S_IFREG | 0o666, {}), (stat.S_IFREG | 0o644, {2: 1000}),
                     (stat.S_IFREG | 0o644, {3: 1000}), (stat.S_IFREG | 0o644, {4: 2}),
