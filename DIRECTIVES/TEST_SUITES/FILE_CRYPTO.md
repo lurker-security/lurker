@@ -28,5 +28,44 @@ Pass the installed binary explicitly. Its global prerequisite check can stop all
 In the new suite, attach each capability check to its own cases. A missing CMS provider blocks E07 and E08.
 It cannot cancel E01. Record the actual executable and matching library versions for each external backend.
 
+## E02 implementation and tool controls
+
+`tools/lurker-lab/src/lurker_lab/suites/file_catalog.py` defines the E02 recipe.
+`age_recipients.py` executes its assertions against the admitted installed CLI.
+The eight-case development pilot does not select E02. The full qualification catalog remains incomplete.
+
+Generate two hybrid identities with the selected native `age-keygen`.
+Write each public recipient to a separate file. Encrypt once with both recipients.
+Restore with each identity through the installed CLI. Repeat both restorations with the selected upstream `age` tool.
+Compare all four outputs with the pinned input, byte for byte. Check the private file permissions.
+Use the bounded independent header observer to require two `mlkem768x25519` recipient stanzas.
+Permit one ignorable `-grease` stanza from the Rust library. Reject every other recipient type.
+Check the encapsulation and wrapped-key lengths. The observer does not prove authentication; the independent restorations supply that evidence.
+
+On VMs, generate a classical identity in the same private case directory.
+Require the frozen post-quantum diagnostic, a nonzero exit, an absent destination and no private staging files.
+On the physical Mac, omit this refusal and its classical fixture. Use only the happy paths.
+Keep native command output in memory. Publish only the declared diagnostic matches and execution metadata.
+Remove the case credentials and payloads after terminal commands. Retain them when process ownership is unresolved.
+
+Run the tool controls on an assigned native build host. These controls use an inert CLI fixture and do not qualify Lurker.
+For controls with real upstream cryptography, set `LURKER_LAB_AGE_TOOLS` to an absolute JSON file path.
+Supply only the resolved `age` and `age-keygen` executable paths in that JSON object.
+Use the selected setup receipt to identify the executables and their versions.
+
+```sh
+LURKER_LAB_AGE_TOOLS=/absolute/native-age-tools.json \
+PYTHONPATH=tools/lurker-lab/src \
+python -m unittest discover -s tools/lurker-lab/tests/suites -p test_age_recipients_native.py
+```
+
+The optional controls skip when no tools are assigned. A skip supplies no native acceptance evidence.
+The VM control for the Mac happy-only policy supplies policy evidence only. It does not supply native Mac acceptance.
+
+The independent format references are:
+
+- https://raw.githubusercontent.com/FiloSottile/age/v1.4.0/internal/format/format.go
+- https://raw.githubusercontent.com/FiloSottile/age/v1.4.0/pq.go
+
 
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
