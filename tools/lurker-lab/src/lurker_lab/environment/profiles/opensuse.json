@@ -13,7 +13,7 @@
     "gcc", "gcc-c++", "make", "git", "python313", "python3-devel", "curl", "go",
     "java-25-openjdk-devel", "maven", "cmake", "ninja", "pkgconf-pkg-config", "boost-devel",
     "libfuse2", "fuse-devel", "fuse3", "fuse3-devel", "libopenssl-devel",
-    "libxkbcommon-devel", "fontconfig-devel", "libX11-devel", "libXcursor-devel",
+    "libxkbcommon-devel", "libxkbcommon-x11-devel", "fontconfig-devel", "libX11-devel", "libXcursor-devel",
     "libXrandr-devel", "libXi-devel", "wayland-devel", "Mesa-libGL-devel", "systemd-devel",
     "pam-devel", "libuuid-devel", "zlib-devel", "libbz2-devel", "xz-devel", "libzstd-devel",
     "lzo-devel", "libjson-c-devel", "rpm-build", "cryptsetup", "btrfsprogs", "xfsprogs",

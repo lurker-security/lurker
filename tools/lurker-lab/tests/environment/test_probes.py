@@ -53,6 +53,25 @@ class ProbeTests(unittest.TestCase):
         self.assertNotIn("java", names)
         self.assertNotIn("maven", names)
 
+    def test_linux_xkbcommon_does_not_hide_missing_x11_or_wayland_development_inputs(self):
+        profile = {'manager': 'apt', 'rust': 'system', 'directory_engines': ['cryfs']}
+        identity = SimpleNamespace(system='Linux')
+        for absent in ('xkbcommon-x11', 'wayland-client'):
+            def native_query(argv, **kwargs):
+                failed = argv[-1] == absent
+                return subprocess.CompletedProcess(argv, int(failed), '' if failed else '1.0\n', '')
+
+            with self.subTest(absent=absent), \
+                    patch('lurker_lab.environment.probes.tool_probe', return_value={}), \
+                    patch('lurker_lab.environment.probes.resolve_tool', return_value='/usr/bin/pkg-config'), \
+                    patch('subprocess.run', side_effect=native_query):
+                records = probe_capabilities(self.host, identity, profile)
+            headers = {item['id']: item for item in records if item.get('id', '').startswith('headers.')}
+            self.assertEqual(headers['headers.xkbcommon']['status'], 'ready')
+            self.assertEqual(headers['headers.'+absent]['status'], 'blocked')
+            other = 'wayland-client' if absent == 'xkbcommon-x11' else 'xkbcommon-x11'
+            self.assertEqual(headers['headers.'+other]['status'], 'ready')
+
 
 if __name__ == "__main__":
     unittest.main()

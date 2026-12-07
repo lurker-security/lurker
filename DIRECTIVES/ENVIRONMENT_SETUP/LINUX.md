@@ -1,6 +1,9 @@
 # Linux development hosts
 
 Install the [common build tools](COMMON.md) on each x86_64 host. Prepare both a login-user FUSE session and scoped administrator access for disk operations. Install X11/Wayland, xkbcommon, Fontconfig and a font for the desktop. Use the native distribution package for the installed-product qualification.
+Setup checks `xkbcommon`, `xkbcommon-x11`, and `wayland-client` separately through
+the selected `pkg-config`. A base xkbcommon library does not prove that its X11
+development interface or the Wayland client interface is available.
 
 | Host | Install and configure | Ready when |
 | --- | --- | --- |
