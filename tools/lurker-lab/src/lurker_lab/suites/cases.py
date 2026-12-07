@@ -117,6 +117,16 @@ class Case:
         return result | {"published_log": log}
 
     def terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None):
+        return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, {})
+
+    def private_operation(self, label, argv, cwd, environment, inputs, timeout_seconds=None):
+        """Withhold key-file command output; use only the frozen diagnostic literals."""
+        self.guard()
+        diagnostics = self.recipe.get('parameters', {}).get('private_diagnostics', {}).get(label, {})
+        return self._terminal_operation(label, argv, cwd, environment, inputs, [], [], timeout_seconds,
+                                        {'withhold_output': True, 'diagnostics': diagnostics})
+
+    def _terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, options):
         self.guard()
         if self.status != "PASS" or self.retained:
             raise ValueError("case cannot launch a terminal after a terminal observation")
@@ -124,7 +134,7 @@ class Case:
         operation_root = self.work / slug(label)
         result = execute_terminal(argv, cwd, environment, operation_root, limit, self.plan["deadline"],
                                   prompts=prompts, credentials=credentials, python=inputs.tools["python"],
-                                  tools_archive=inputs.tools_archive, tools_sha256=inputs.tools_sha256)
+                                  tools_archive=inputs.tools_archive, tools_sha256=inputs.tools_sha256, **options)
         self.add_evidence(label + "-terminal", result)
         log = self.add_log(label, Path(result["log"]).read_bytes())
         if result["retained"]:

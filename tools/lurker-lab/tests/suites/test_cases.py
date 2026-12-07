@@ -163,6 +163,35 @@ class CaseExecutionTests(unittest.TestCase):
             case.check("compile", None)
         self.assertEqual(case.finish()["reason"], "assertion")
 
+    def test_private_file_command_publishes_only_frozen_diagnostic_observations(self):
+        self.recipe['parameters'] = {'private_diagnostics': {'private-file': {'reported': 'fixed diagnostic class'}}}
+        self.row['recipe_sha256'] = hashlib.sha256(json_bytes(self.recipe)).hexdigest()
+        archive = self.root/'tools.zip'
+        packaged = package_tools(archive)
+        inputs = SimpleNamespace(tools={'python': sys.executable}, tools_archive=archive, tools_sha256=packaged['sha256'])
+        secret = b'Private-case-file-fixture-7350912486'
+        key = self.root/'private.key'
+        key.write_bytes(secret)
+        case = self.case()
+        code = "import pathlib,sys;print(pathlib.Path(sys.argv[1]).read_text());print('fixed diagnostic class')"
+        result = case.private_operation('private-file', [sys.executable, '-c', code, str(key)], self.root,
+                                        {'HOME': str(self.root), 'PATH': '/usr/bin:/bin'}, inputs)
+        self.assertEqual(result['diagnostics'], {'reported': True})
+        case.check('compile', result['exit'] if result['protocol_valid'] else None, log=result['published_log'])
+        self.assertEqual(case.finish()['status'], 'PASS')
+        for path in case.result_root.rglob('*'):
+            if path.is_file():
+                self.assertNotIn(secret, path.read_bytes())
+
+    def test_a_changed_private_diagnostic_cannot_launch_an_operation(self):
+        self.recipe['parameters'] = {'private_diagnostics': {'private-file': {'reported': 'fixed diagnostic'}}}
+        self.row['recipe_sha256'] = hashlib.sha256(json_bytes(self.recipe)).hexdigest()
+        case = self.case()
+        case.recipe['parameters']['private_diagnostics']['private-file']['reported'] = 'changed diagnostic'
+        with self.assertRaisesRegex(ValueError, 'frozen recipe'):
+            case.private_operation('private-file', [sys.executable, '-c', 'raise SystemExit(0)'], self.root, {}, None)
+        self.assertFalse((case.work/'private-file').exists())
+
 
 if __name__ == "__main__":
     unittest.main()
