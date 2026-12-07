@@ -11,6 +11,7 @@ from .classification import case_path
 from .commands import execute, utc_now, utc_text
 from .receipts import choice, receipt, step
 from .schema import digest, slug
+from .terminal import execute_terminal
 
 
 class CaseFailed(Exception):
@@ -78,7 +79,8 @@ class Case:
         if self.retained:
             if status == "PASS":
                 raise ValueError("a timed-out native operation cannot produce a passing assertion")
-            failure_reason = "timeout"
+            if any(resource.get("reason", "timeout") == "timeout" for resource in self.retained):
+                failure_reason = "timeout"
         observation = {"id": identifier, "argv": argv or [], "exit": exit_value, "duration_ms": duration_ms,
                        "expected": assertion["expected"], "observed": observed, "status": status, "log": log}
         step(observation)
@@ -111,7 +113,27 @@ class Case:
         log = self.add_log(label, Path(result["log"]).read_bytes())
         if result["retained"]:
             self.cleanup = "unknown"
-            self.retained.append({"kind": "process", **result["process"], "operation": str(self.work / label)})
+            self.retained.append({"kind": "process", **result["process"], "operation": str(self.work / label), "reason": "timeout"})
+        return result | {"published_log": log}
+
+    def terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None):
+        self.guard()
+        if self.status != "PASS" or self.retained:
+            raise ValueError("case cannot launch a terminal after a terminal observation")
+        limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
+        operation_root = self.work / slug(label)
+        result = execute_terminal(argv, cwd, environment, operation_root, limit, self.plan["deadline"],
+                                  prompts=prompts, credentials=credentials, python=inputs.tools["python"],
+                                  tools_archive=inputs.tools_archive, tools_sha256=inputs.tools_sha256)
+        self.add_evidence(label + "-terminal", result)
+        log = self.add_log(label, Path(result["log"]).read_bytes())
+        if result["retained"]:
+            self.cleanup = "unknown"
+            reason = "timeout" if result["status"] in {"timeout", "observer-timeout"} else "protocol"
+            identities = {record["pid"]: (kind, record) for kind, record in
+                          (("terminal-guardian", result["guardian"]), ("process", result["process"]))}
+            self.retained.extend({"kind": kind, **record, "operation": str(operation_root), "reason": reason}
+                                 for kind, record in identities.values())
         return result | {"published_log": log}
 
     def command(self, identifier, argv, cwd, environment, *, observe=None, collect=None, control_input=None):

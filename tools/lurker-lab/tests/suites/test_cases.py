@@ -3,9 +3,11 @@ import hashlib
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 from lurker_lab.common.records import json_bytes, read_json
+from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.commands import utc_now, utc_text
@@ -136,6 +138,30 @@ class CaseExecutionTests(unittest.TestCase):
         case.retained = [{"kind": "fixture-process"}]
         with self.assertRaisesRegex(ValueError, "cannot race"):
             case.cleanup_operation("restore", argv, self.root, {})
+
+    def test_private_terminal_observation_is_bound_to_the_case_evidence(self):
+        archive = self.root / "tools.zip"
+        packaged = package_tools(archive)
+        inputs = SimpleNamespace(tools={"python": sys.executable}, tools_archive=archive, tools_sha256=packaged["sha256"])
+        case = self.case()
+        code = "import termios;t=open('/dev/tty','r+b',buffering=0);a=termios.tcgetattr(t);a[3]&=~(termios.ECHO|termios.ECHONL);termios.tcsetattr(t,termios.TCSANOW,a);t.write(b'Passphrase: ');value=t.readline();raise SystemExit(0 if len(value)>16 else 1)"
+        result = case.terminal_operation("private-terminal", [sys.executable, "-c", code], self.root,
+                                         {"HOME": str(self.root), "PATH": "/usr/bin:/bin"}, inputs,
+                                         ["Passphrase: "], [b"Native-Case-Fixture-198531"])
+        case.check("compile", result["exit"] if result["protocol_valid"] else None,
+                   argv=result["argv"], exit_value=result["exit"], duration_ms=result["duration_ms"], log=result["published_log"])
+        receipt = case.finish()
+        self.assertEqual(receipt["status"], "PASS")
+        self.assertTrue(any(name.endswith("-private-terminal-terminal.json") for name in receipt["evidence"]))
+        self.assertFalse(case.retained)
+
+    def test_retained_protocol_failure_does_not_become_a_deadline_failure(self):
+        case = self.case()
+        case.retained = [{"kind": "terminal-guardian", "reason": "protocol", "pid": 12345}]
+        case.cleanup = "unknown"
+        with self.assertRaises(CaseFailed):
+            case.check("compile", None)
+        self.assertEqual(case.finish()["reason"], "assertion")
 
 
 if __name__ == "__main__":
