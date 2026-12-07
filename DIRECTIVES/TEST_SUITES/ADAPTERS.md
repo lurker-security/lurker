@@ -1,11 +1,19 @@
 # OS test scripts
 
-The paths in this specification belong to the future test runner.
-The coordinator dispatches the worker to the frozen suite checkout on each host.
+The installed `lurker-test-worker` command supplies the native worker interface.
+The script below calls the same installed command code.
+The coordinator starts the worker from the verified tool ZIP on each host.
 
 ```text
 python scripts/test-round/worker.py --plan ROUND_JSON --host HOST_ID --result-dir RESULT_DIR
 ```
+
+Set ROUND_JSON to `round.json` in the complete frozen input archive on that host.
+Set RESULT_DIR to `result_root/ROUND_ID/HOST_ID` from the frozen site inventory.
+The worker writes its facts and verified report bundle below this directory.
+Use `--no-wait` to observe or start the job without waiting for completion.
+Repeat the command to observe the same job. Do not remove a launch claim to retry it.
+An expired plan cannot start a new job. An existing job can still be observed.
 
 The worker accepts a plan stored on that host. It writes the launch token and worker identity before starting a phase.
 Return 0 for a terminal passing host, 1 for failure and 2 for incomplete execution.
@@ -21,7 +29,8 @@ Use the recipe Python after bootstrap. Run preflight with the initial POSIX shel
 | `openbsd.py` | openbsd | vnode disk, disklabel, bioctl array, member status, selected extent and inner mount flags |
 | `dragonflybsd.py` | dragonflybsd | vnode, native mapper, HAMMER2 label, FUSE FSID, engine UID, worker identity and terminal native close result |
 
-Each adapter supplies preflight, setup, build, install, fixture, observe, close and inventory operations.
+The table defines the required adapter scope. It does not declare implementation coverage.
+Each completed adapter must supply preflight, setup, build, install, fixture, observe, close and inventory operations.
 Use shared test steps for CLI, helper, UI, payload, comparison and HTML output.
 The Linux adapter selects one package profile by the frozen distribution ID.
 Each adapter emits the same evidence records. A host can render its report from local files after SSH loss.
