@@ -31,6 +31,26 @@ class ReportCommandTests(unittest.TestCase):
             main(["report"])
         self.assertEqual(error.exception.code, 64)
 
+    def test_pilot_uses_an_explicit_product_checkout_and_prints_only_the_fixed_summary(self):
+        result = {"round": "pilot-control", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 8},
+                  "cases": [{"key": "must-remain-in-the-report"}]}
+        site = object()
+        with patch("lurker_lab.suites.cli.load_site", return_value=site), \
+             patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()) as output:
+            code = main(["pilot", "--config", "/private/site.toml", "--repo", "/private/product", "--commit", "candidate", "--host", "debian"])
+        self.assertEqual(code, 2)
+        run.assert_called_once_with(site, Path("/private/product"), "candidate", "debian")
+        self.assertIn("INCOMPLETE", output.getvalue())
+        self.assertNotIn("must-remain-in-the-report", output.getvalue())
+
+    def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
+        with patch("lurker_lab.suites.cli.load_site", return_value=object()), \
+             patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")), \
+             redirect_stderr(io.StringIO()) as output:
+            code = main(["run", "--config", "/private/site.toml", "--repo", "/private/product"])
+        self.assertEqual(code, 64)
+        self.assertIn("not complete", output.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

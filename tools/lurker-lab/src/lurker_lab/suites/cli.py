@@ -3,9 +3,13 @@
 import argparse
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 from lurker_lab.common.records import json_bytes
+from lurker_lab.common.inventory import load_site
+from .catalog import qualification_catalog
+from .coordinator import collect_round, run_pilot
 from .publication import replay_snapshot
 from .snapshots import exit_code
 
@@ -29,13 +33,43 @@ def main(argv=None, default_repo=None):
     report.add_argument("--output-root", type=Path, required=True)
     report.add_argument("--revision", type=int)
     report.add_argument("--host")
+    for name in ("pilot", "run"):
+        command = commands.add_parser(name)
+        command.add_argument("--config", type=Path, required=True)
+        command.add_argument("--repo", type=Path, default=default_repo, required=default_repo is None)
+        command.add_argument("--commit", default="HEAD")
+        if name == "pilot":
+            command.add_argument("--host", required=True)
+    collect = commands.add_parser("collect")
+    collect.add_argument("--config", type=Path, required=True)
+    collect.add_argument("--round", required=True)
+    collect.add_argument("--no-wait", action="store_true")
     args = parser.parse_args(argv)
     try:
-        directory = args.output_root / round_id(args.round)
-        result = replay_snapshot(directory, args.revision, args.host or "round")
-        sys.stdout.write(json_bytes(result).decode())
+        if args.action == "report":
+            directory = args.output_root / round_id(args.round)
+            result = replay_snapshot(directory, args.revision, args.host or "round")
+            sys.stdout.write(json_bytes(result).decode())
+            return exit_code(result["verdict"])
+        site = load_site(args.config)
+        if args.action == "run":
+            # Full qualification cannot borrow the smaller development catalog.
+            qualification_catalog()
+            raise ValueError("full qualification dispatch requires its complete native catalog")
+        if args.action == "pilot":
+            result = run_pilot(site, args.repo, args.commit, args.host)
+        else:
+            identifier = round_id(args.round)
+            roots = [site.output_root / name / identifier for name in ("pilots", "rounds")]
+            available = [path for path in roots if path.is_dir() and not path.is_symlink()]
+            if len(available) != 1:
+                raise ValueError("round archive is missing or ambiguous")
+            result = collect_round(available[0], site, wait=not args.no_wait)
+            print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / "index.html"), flush=True)
+        summary = {name: result[name] for name in ("round", "revision", "verdict", "counts")}
+        sys.stdout.write(json_bytes(summary).decode())
         return exit_code(result["verdict"])
-    except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, RuntimeError, subprocess.SubprocessError) as error:
         print(str(error), file=sys.stderr)
         return 64
 
