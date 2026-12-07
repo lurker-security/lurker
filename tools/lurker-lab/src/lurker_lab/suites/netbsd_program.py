@@ -1,0 +1,23 @@
+"""Assemble fixed NetBSD inspection code for the isolated native OS Python."""
+
+import inspect
+
+from lurker_lab.common.records import reject_constant, sha256_file, unique_object
+from .bsd_payload import validate_bsd_files
+from .bundles import load_json
+from .linux_guard import save_record
+from .native_probe import NativeProbeTimeout, native_query
+from .netbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
+from .netbsd_metadata import PREFIX, inspect_build_info, inspect_plist, validate_dependencies
+from .netbsd_package import CONTROLS, archive_inventory, inspect_netbsd
+from .schema import digest, evidence_path, fields, text
+from .unix_stage import link_target, resolve_link
+
+
+FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
+             link_target, resolve_link, validate_bsd_files, validate_dependencies, inspect_build_info, inspect_plist,
+             archive_inventory, inspect_netbsd, NativeProbeTimeout, native_query,
+             root_path, root_directory, save_record, boot_identity, guard_owner, administrator_python)
+AUDITOR_SOURCE = 'import hashlib,json,platform,re,stat,tarfile\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
+AUDITOR_SOURCE += 'PREFIX=' + repr(PREFIX) + '\nCONTROLS=' + repr(CONTROLS) + '\n'
+AUDITOR_SOURCE += '\n'.join(inspect.getsource(function) for function in FUNCTIONS)
