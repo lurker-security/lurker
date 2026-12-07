@@ -53,6 +53,8 @@ def observe_recovery(root, request_sha256, token, *, reconcile_resources=False):
                         "resources": gnupg_proof or crypto.get("agent")}
     observed = subprocess.run(["ps", "-ax", "-o", "pid=", "-o", "pgid=", "-o", "state=", "-o", "comm="],
                               capture_output=True, text=True, timeout=30, check=True)
+    if not observed.stdout.strip():
+        return {"eligible": False, "reason": "native process inventory is empty"}
     active = []
     for line in observed.stdout.splitlines():
         fields = line.split(maxsplit=3)
@@ -62,7 +64,18 @@ def observe_recovery(root, request_sha256, token, *, reconcile_resources=False):
         name = Path(command).name
         if not state.startswith("Z") and (int(group) in workers or name in PACKAGE_PROCESSES):
             active.append({"pid": int(pid), "group": int(group), "command": name})
-    return {"eligible": not active, "active": active, "gnupg": gnupg_proof,
+    libraries = None
+    if not active and (root / "install-netbsd-fuse.json").exists():
+        if not reconcile_resources:
+            return {"eligible": False, "reason": "native NetBSD library installation requires verified reconciliation"}
+        try:
+            from .netbsd_library_recovery import reconcile
+            libraries = reconcile(root, request_sha256, token)
+        except (OSError, ValueError, RuntimeError) as error:
+            libraries = {"status": "blocked", "reason": str(error)}
+        if libraries.get("status") != "ready":
+            return {"eligible": False, "reason": "native NetBSD library recovery is unresolved", "libraries": libraries}
+    return {"eligible": not active, "active": active, "gnupg": gnupg_proof, "libraries": libraries,
             "reason": "native setup processes remain live" if active else "terminal setup has no live package or build processes"}
 
 

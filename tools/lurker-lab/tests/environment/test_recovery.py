@@ -20,6 +20,28 @@ class RecoveryTests(unittest.TestCase):
             self.fixture(root, "lurker_lab.suites.worker")
             self.assertFalse(observe_recovery(root, "digest", "token")["eligible"])
 
+    def test_native_library_transaction_requires_explicit_successful_reconciliation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            atomic_json(root / "install-netbsd-fuse.json", {"status": "failed"})
+            with patch("lurker_lab.environment.recovery.live_identity", return_value=False), \
+                 patch("subprocess.run", return_value=CompletedProcess([], 0, "9 9 S sshd\n", "")), \
+                 patch("lurker_lab.environment.netbsd_library_recovery.reconcile", return_value={"status": "ready"}) as reconcile:
+                self.assertFalse(observe_recovery(root, "digest", "token")["eligible"])
+                reconcile.assert_not_called()
+                self.assertTrue(observe_recovery(root, "digest", "token", reconcile_resources=True)["eligible"])
+                reconcile.return_value = {"status": "blocked"}
+                self.assertFalse(observe_recovery(root, "digest", "token", reconcile_resources=True)["eligible"])
+
+    def test_empty_native_process_inventory_cannot_release_a_retained_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            with patch("lurker_lab.environment.recovery.live_identity", return_value=False), \
+                 patch("subprocess.run", return_value=CompletedProcess([], 0, "", "")):
+                self.assertFalse(observe_recovery(root, "digest", "token")["eligible"])
+
     def test_unknown_gnupg_cleanup_cannot_release_the_machine_lock(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
