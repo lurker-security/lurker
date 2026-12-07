@@ -33,6 +33,10 @@ from .workspace import BuildInputs
 PHASES = {name: index for index, name in enumerate(("source", "build", "install", "exercise", "finalize"))}
 
 
+def required_capabilities(recipe):
+    return {'age-recipients': {'file.age-pq'}, 'gpg-passphrase': {'file.gnupg-passphrase'}}.get(recipe['operation'], set())
+
+
 def native_identity(host):
     return parse_identity(host, subprocess.check_output(["/bin/sh", "-c", IDENTITY_PROBE]))
 
@@ -45,6 +49,8 @@ def required_tools(recipe):
         return {"git", "python", "cc"}
     if operation == "age-recipients":
         return {"python", "age", "age-keygen"}
+    if operation == "gpg-passphrase":
+        return {"python", "gpg"}
     if operation == "release-build":
         tools = {"git", "python", "cargo", "rustc", "cc", "c++", "cmake", "make", "patch"}
         backends = recipe["parameters"]["backends"]
@@ -139,6 +145,13 @@ def execute(request, job):
             missing = sorted(name for name in required_tools(recipe) if not observed["tool_ready"].get(name))
             if missing:
                 current.block("setup", {"capability": "native-case-tools", "missing": missing})
+            required = required_capabilities(recipe)
+            if required:
+                capabilities = {item['id']: item['status'] for item in observed['capabilities']}
+                unavailable = {name: capabilities.get(name, 'missing') for name in sorted(required)
+                               if capabilities.get(name) != 'ready'}
+                if unavailable:
+                    current.block('setup', {'capability': 'native-case-capabilities', 'unavailable': unavailable})
             execute_case(current, context)
 
         outcome = case.run(run)

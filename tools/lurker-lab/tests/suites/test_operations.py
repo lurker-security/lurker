@@ -7,7 +7,7 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 9)
+        self.assertEqual(len(supported_operations("debian")), 10)
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("debian"))
@@ -31,15 +31,19 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_file_cases_select_only_their_own_adapter_and_pinned_payload(self):
         from pathlib import Path
-        from lurker_lab.suites.worker import required_tools
+        from lurker_lab.suites.worker import required_capabilities, required_tools
         context = {'inputs': object(), 'identity': SimpleNamespace(host_id='debian'), 'state': {}, 'archive': '/private/inputs'}
-        for operation in ('age-passphrase', 'age-recipients'):
+        expected_tools = {'age-passphrase': {'python'}, 'age-recipients': {'python', 'age', 'age-keygen'},
+                          'gpg-passphrase': {'python', 'gpg'}}
+        expected_capabilities = {'age-passphrase': set(), 'age-recipients': {'file.age-pq'},
+                                 'gpg-passphrase': {'file.gnupg-passphrase'}}
+        for operation in expected_tools:
             case = SimpleNamespace(recipe={'operation': operation, 'parameters': {'input': {'sha256': '1'*64}}})
             with patch.dict('lurker_lab.suites.operations.FILE', {operation: lambda *args: args}):
                 result = execute_case(case, context)
             self.assertEqual(result, (case, context['inputs'], context['identity'], context['state'], Path('/private/inputs/fixtures') / ('1'*64)))
-            self.assertFalse({'gpg', 'openssl'} & required_tools(case.recipe))
-        self.assertEqual(required_tools({'operation': 'age-recipients'}), {'python', 'age', 'age-keygen'})
+            self.assertEqual(required_tools(case.recipe), expected_tools[operation])
+            self.assertEqual(required_capabilities(case.recipe), expected_capabilities[operation])
 
     def test_mac_release_uses_its_native_distribution_auditor_and_verified_sdk(self):
         case = SimpleNamespace(recipe={"operation": "release-build"})

@@ -128,6 +128,34 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertTrue(result["lock_retained"])
 
+    def test_a_blocked_case_capability_keeps_independent_native_actions_and_both_report_causes(self):
+        from lurker_lab.suites.native_inputs import ARGUMENTS
+        observed = {'ready': True, 'issues': [], 'environment': {'HOME': self.identity.home, 'PATH': '/usr/bin:/bin'},
+                    'selected': {'git': self.fixture.fixture.git, 'python': sys.executable},
+                    'tool_ready': dict.fromkeys(ARGUMENTS, True), 'tools': [],
+                    'capabilities': [{'id': 'fixture.provider', 'status': 'blocked'}]}
+        executed = []
+
+        def native_failure(case, context):
+            executed.append(case.planned['id'])
+            case.command('source-clean', [sys.executable, '-c', 'raise SystemExit(17)'], context['inputs'].source,
+                         context['inputs'].environment, observe=lambda result: result['exit'] == 0)
+
+        with patch('lurker_lab.suites.worker.native_identity', return_value=self.identity), \
+             patch('lurker_lab.suites.worker.HostLock') as lock, \
+             patch('lurker_lab.suites.worker.tools_identity', return_value=fixtures.tool_identity()), \
+             patch('lurker_lab.suites.worker.observe_setup', return_value=observed), \
+             patch('lurker_lab.suites.worker.required_capabilities', side_effect=lambda recipe: {'fixture.provider'} if recipe['id'] == 'B01' else set()), \
+             patch('lurker_lab.suites.worker.execute_case', side_effect=native_failure):
+            lock.return_value.acquire.return_value = {'token': '1' * 32}
+            result = execute(self.request, self.job)
+            lock.return_value.release.assert_called_once()
+        results = read_json(Path(result['bundle']) / 'native' / result['round'] / 'reports/1/hosts/debian/results.json')
+        self.assertEqual(executed, ['B02', 'B03', 'B04'])
+        self.assertEqual((result['status'], results['counts']['FAIL'], results['counts']['BLOCKED']), ('FAIL', 3, 5))
+        blocked = next(item for item in results['cases'] if '/B01/' in item['key'])
+        self.assertEqual((blocked['status'], blocked['reason'], blocked['first_step']), ('BLOCKED', 'setup', None))
+
 
 class NativeToolScopeTests(unittest.TestCase):
     def test_cpp_only_release_does_not_depend_on_go_or_java(self):
