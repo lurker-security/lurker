@@ -1,0 +1,37 @@
+import platform
+import shutil
+import unittest
+
+from lurker_lab.suites.freebsd_state import observe, parse_geom, parse_mounts
+
+
+MESH = b'<mesh><class id="class"><name>DISK</name><geom id="geom"><class ref="class"/><provider id="provider"><geom ref="geom"/><name>disk0</name><mediasize>1048576</mediasize></provider></geom></class></mesh>'
+
+
+class FreeBsdInventoryParserTests(unittest.TestCase):
+    def test_mount_sources_targets_flags_and_fstab_fields_are_preserved(self):
+        result = parse_mounts('zroot/ROOT/default\t/\tzfs\trw,nfsv4acls\t0 0\n/dev/md0 /private\\040mount ufs ro,nosuid 0 0\n')
+        self.assertEqual(result[0], {"source": "zroot/ROOT/default", "target": "/", "type": "zfs", "flags": ["nfsv4acls", "rw"], "dump": 0, "pass": 0})
+        self.assertEqual(result[1]["target"], "/private\\040mount")
+        for invalid in ('', 'source relative ufs rw 0 0', 'source / ufs rw 0', 'source /bad\\escape ufs rw 0 0'):
+            with self.assertRaises(ValueError):
+                parse_mounts(invalid)
+
+    def test_geom_keeps_geometry_and_binds_all_native_object_references(self):
+        record = parse_geom(MESH)
+        self.assertEqual(record, parse_geom(MESH + b'\0'))
+        self.assertEqual(record["objects"], 3)
+        self.assertIn('<mediasize>1048576</mediasize>', record["xml"])
+        self.assertNotEqual(record["sha256"], parse_geom(MESH.replace(b'1048576', b'2097152'))["sha256"])
+        for invalid in (MESH.replace(b'ref="geom"', b'ref="absent"'), MESH.replace(b'id="provider"', b'id="geom"')):
+            with self.assertRaises(ValueError):
+                parse_geom(invalid)
+
+    @unittest.skipUnless(platform.system() == 'FreeBSD', 'native FreeBSD mount and GEOM observations are required')
+    def test_native_readonly_observation_is_complete_and_repeatable(self):
+        first = observe(shutil.which('sudo'))
+        second = observe(shutil.which('sudo'))
+        self.assertTrue(first['valid'])
+        self.assertGreater(first['geom']['objects'], 0)
+        self.assertTrue(any(row['target'] == '/' for row in first['mounts']))
+        self.assertEqual(first, second)
