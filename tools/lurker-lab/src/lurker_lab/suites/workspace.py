@@ -5,8 +5,9 @@ import os
 from pathlib import Path
 import re
 
-from lurker_lab.common.records import sha256_file
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from . import cargo_observations
+from .schema import fields
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,8 @@ class BuildInputs:
     tools: dict
     environment: dict
     jobs: int
+    tools_archive: Path | None = None
+    tools_sha256: str | None = None
 
 
 def source_clean(case, inputs):
@@ -90,3 +93,43 @@ def workspace_tests(case, inputs):
     case.check("test-count", observed["executed"])
     case.check("test-records-complete", observed["complete"])
     case.check("test-failure-count", observed["failed"])
+
+
+def script_tests(case, inputs):
+    source_clean(case, inputs)
+    if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
+        raise ValueError("script test helper differs from the frozen suite archive")
+    allowed = case.recipe["parameters"]["allowed_skips"]
+    skip_file, output = case.work / "allowed-skips.json", case.work / "script-tests.json"
+    atomic_json(skip_file, allowed)
+    code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.python_tests import main;raise SystemExit(main())"
+    argv = [inputs.tools["python"], "-c", code, str(inputs.tools_archive), "--source", str(inputs.source),
+            "--output", str(output), "--skip-file", str(skip_file)]
+    observed = {"executed": 0, "unexpected_skips": [], "complete": False}
+
+    def collect(result):
+        try:
+            record = read_json(output)
+            fields(record, "schema complete discovered executed passed failed skipped unexpected_skips active tests")
+            names = [item["id"] for item in record["tests"]]
+            outcomes = [item["outcome"] for item in record["tests"]]
+            skipped = [item["id"] for item in record["tests"] if item["outcome"] == "SKIP"]
+            skipped.extend(subtest["id"] for item in record["tests"] for subtest in item["subtests"] if subtest["outcome"] == "SKIP")
+            executed = sum(outcome != "SKIP" for outcome in outcomes)
+            failed = sum(outcome in {"FAIL", "ERROR", "XFAIL", "XPASS"} for outcome in outcomes)
+            complete = (record["schema"] == 1 and type(record["schema"]) is int and record["complete"] is True
+                        and all(type(record[name]) is int and record[name] >= 0 for name in ("discovered", "executed", "passed", "failed", "skipped"))
+                        and record["active"] is None and record["discovered"] == len(names) and len(names) == len(set(names))
+                        and record["executed"] == executed and record["failed"] == failed and failed == 0
+                        and record["passed"] == outcomes.count("PASS") and record["skipped"] == len(skipped)
+                        and all(outcome in {"PASS", "FAIL", "ERROR", "SKIP", "XFAIL", "XPASS", "PARTIAL"} for outcome in outcomes))
+            observed.update(executed=executed, unexpected_skips=sorted(set(skipped) - set(allowed)), complete=complete)
+            case.add_evidence("python-tests", record)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            case.add_evidence("python-tests-unavailable", {"path": str(output), "reason": str(error)})
+
+    environment = inputs.environment | {"PYTHONDONTWRITEBYTECODE": "1"}
+    case.command("unittest-exit", argv, inputs.source, environment, collect=collect)
+    case.check("test-count", observed["executed"])
+    case.check("unexpected-skips", observed["unexpected_skips"])
+    case.check("individual-records-complete", observed["complete"])

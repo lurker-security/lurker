@@ -7,13 +7,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 
 from lurker_lab.common.records import json_bytes, sha256_file
+from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.catalog import pilot_recipes
 from lurker_lab.suites.commands import utc_now, utc_text
-from lurker_lab.suites.workspace import BuildInputs, workspace_check, workspace_tests
+from lurker_lab.suites.workspace import BuildInputs, script_tests, workspace_check, workspace_tests
 from test_schema import plan
 
 
@@ -97,6 +99,43 @@ class WorkspaceAdapterTests(unittest.TestCase):
         result = self.case("B01").run(lambda item: workspace_check(item, self.inputs))
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual([step["id"] for step in result["steps"]], ["source-clean"])
+
+    def script_fixture(self, body):
+        tests = self.source / "scripts/tests"
+        tests.mkdir(parents=True)
+        (tests / "test_fixture.py").write_text(body)
+        subprocess.run([self.git, "-C", str(self.source), "add", "."], check=True)
+        subprocess.run([self.git, "-C", str(self.source), "-c", "user.name=Native fixture", "-c", "user.email=fixture@invalid",
+                        "commit", "--quiet", "-m", "Native script fixture"], check=True)
+        product = {"commit": subprocess.check_output([self.git, "-C", str(self.source), "rev-parse", "HEAD"], text=True).strip(),
+                   "tree": subprocess.check_output([self.git, "-C", str(self.source), "rev-parse", "HEAD^{tree}"], text=True).strip()}
+        self.product = product
+        archive = self.root / "tools.zip"
+        packaged = package_tools(archive)
+        self.inputs = replace(self.inputs, product=product, tools=self.inputs.tools | {"python": sys.executable},
+                              tools_archive=archive, tools_sha256=packaged["sha256"])
+
+    def test_script_tests_record_each_result_with_the_frozen_helper_archive(self):
+        self.script_fixture('import unittest\nclass Cases(unittest.TestCase):\n def test_pass(self): self.assertEqual(1,1)\n')
+        result = self.case("B03").run(lambda item: script_tests(item, self.inputs))
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["steps"][-3]["observed"], 1)
+        self.assertTrue(any("python-tests.json" in name for name in result["evidence"]))
+        self.assertFalse(list(self.source.rglob("*.pyc")))
+
+    def test_script_skip_is_not_accepted_as_successful_native_execution(self):
+        self.script_fixture('import unittest\nclass Cases(unittest.TestCase):\n @unittest.skip("unexpected")\n def test_skip(self): pass\n')
+        result = self.case("B03").run(lambda item: script_tests(item, self.inputs))
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["steps"][-1]["id"], "unittest-exit")
+
+    def test_script_process_exit_zero_cannot_hide_an_unfinished_test(self):
+        self.script_fixture('import os,unittest\nclass Cases(unittest.TestCase):\n def test_exit(self): os._exit(0)\n')
+        result = self.case("B03").run(lambda item: script_tests(item, self.inputs))
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["steps"][-2]["id"], "unittest-exit")
+        self.assertEqual(result["steps"][-2]["status"], "PASS")
+        self.assertEqual(result["steps"][-1]["id"], "test-count")
 
 
 if __name__ == "__main__":
