@@ -152,7 +152,10 @@ def build(request, journal):
         copy_reference(target / triple / 'release' / name, references / name)
     observed = snapshot_inputs(source, target, references, request['architecture'], request['product']['commit'], request['assets'])
     atomic_json(journal / 'inputs.json', observed)
+    inputs_sha = sha256_file(journal / 'inputs.json')
     run(*commands[-1])
+    if sha256_file(journal / 'inputs.json') != inputs_sha:
+        raise ValueError('pre-package input manifest changed while making the DMG')
     # The app audit will compare this candidate with inputs.json after a
     # read-only attachment. A successful build alone grants no B04 credit.
     candidates = list((source / 'dist').glob('Lurker-*-macos-' + request['architecture'] + '.dmg'))
@@ -167,7 +170,7 @@ def build(request, journal):
     if checksum.is_symlink() or checksum.stat().st_size > 4096 or checksum.read_text() != sha + '  ' + candidate.name + '\n':
         raise ValueError('Mac candidate checksum differs from the built distribution artifact')
     result = {'schema': 1, 'built': True, 'candidate': str(candidate), 'sha256': sha, 'bytes': info.st_size,
-              'inputs': str(journal / 'inputs.json'), 'source_commit': request['product']['commit']}
+              'inputs': str(journal / 'inputs.json'), 'inputs_sha256': inputs_sha, 'source_commit': request['product']['commit']}
     atomic_json(journal / 'result.json', result)
     return result
 
