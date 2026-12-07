@@ -64,6 +64,7 @@ import hashlib,json,os,platform,pwd,re,shutil,stat,subprocess,sys,tempfile
 from pathlib import Path,PurePosixPath
 # FIXED_HELPERS
 assert os.getuid()==0 and platform.system()=='NetBSD'
+os.environ['LC_ALL']='C'
 data=json.loads(sys.stdin.buffer.read(2*1024**2))
 assert set(data)=={'schema','action','source','files','lock'} and data['schema']==1
 assert data['action'] in ('install','recover')
