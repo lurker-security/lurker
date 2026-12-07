@@ -92,6 +92,19 @@ class Case:
         self.guard()
         if self.status != "PASS" or self.retained:
             raise ValueError("case cannot execute after a terminal observation")
+        return self._operation(label, argv, cwd, environment, timeout_seconds, control_input)
+
+    def cleanup_operation(self, label, argv, cwd, environment, timeout_seconds=600, control_input=None):
+        """Record declared cleanup without extending or replacing the assertion prefix."""
+        self.guard()
+        if self.status not in {"PASS", "FAIL"} or self.retained:
+            raise ValueError("cleanup cannot race a retained process or run after a blocked case")
+        if not self.recipe.get("cleanup") or self.recipe["cleanup"] in {"none", "not-needed"}:
+            raise ValueError("case recipe does not declare cleanup")
+        self.cleanup = "unknown"
+        return self._operation("cleanup-" + slug(label), argv, cwd, environment, timeout_seconds, control_input)
+
+    def _operation(self, label, argv, cwd, environment, timeout_seconds, control_input):
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
         result = execute(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"], control_input)
         self.add_evidence(label + "-command", result)

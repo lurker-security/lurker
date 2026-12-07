@@ -111,6 +111,32 @@ class CaseExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frozen recipe"):
             case.finish()
 
+    def test_declared_cleanup_preserves_the_first_failed_assertion(self):
+        self.recipe["cleanup"] = "restore-initial-installation"
+        self.row["recipe_sha256"] = hashlib.sha256(json_bytes(self.recipe)).hexdigest()
+        case = self.case()
+        with self.assertRaises(CaseFailed):
+            case.check("compile", 1)
+        result = case.cleanup_operation("restore", [sys.executable, "-c", "print('restored')"],
+                                        self.root, {"HOME": str(self.root), "PATH": "/usr/bin:/bin"})
+        self.assertEqual(result["exit"], 0)
+        self.assertEqual(case.cleanup, "unknown")
+        case.cleanup = "clean"  # The adapter must separately verify restored state.
+        receipt = case.finish()
+        self.assertEqual((receipt["status"], receipt["reason"]), ("FAIL", "assertion"))
+        self.assertEqual(len(receipt["steps"]), 1)
+        self.assertEqual(receipt["steps"][0]["observed"], 1)
+        self.assertTrue(any("cleanup-restore-command" in name for name in receipt["evidence"]))
+
+    def test_cleanup_requires_a_frozen_recipe_and_no_retained_operation(self):
+        case = self.case()
+        argv = [sys.executable, "-c", "raise SystemExit(0)"]
+        with self.assertRaisesRegex(ValueError, "does not declare"):
+            case.cleanup_operation("restore", argv, self.root, {})
+        case.retained = [{"kind": "fixture-process"}]
+        with self.assertRaisesRegex(ValueError, "cannot race"):
+            case.cleanup_operation("restore", argv, self.root, {})
+
 
 if __name__ == "__main__":
     unittest.main()
