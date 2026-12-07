@@ -14,7 +14,7 @@ def checkout(request, source_root):
     parent = private_directory(Path(source_root) / "setup-inputs")
     destination = parent / request["source"]["commit"]
     record = checkout_source(request["bundle_path"], destination, request["source"], git_path=request["git"])
-    return destination, record
+    return destination, record | {"tools_commit": request["tools_commit"]}
 
 
 def fingerprint(source, names, context):

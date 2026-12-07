@@ -2,11 +2,19 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.environment.build_inputs import compatible_retained_inputs, fingerprint
+from lurker_lab.environment.build_inputs import checkout, compatible_retained_inputs, fingerprint
 
 
 class BuildInputTests(unittest.TestCase):
+    def test_build_origin_keeps_product_and_tool_commits_separate(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("lurker_lab.environment.build_inputs.checkout_source", return_value={"commit": "product", "tree": "tree"}):
+            _, record = checkout({"action": "apply", "source": {"commit": "product"},
+                                  "tools_commit": "tools", "bundle_path": "bundle", "git": "git"}, directory)
+            self.assertEqual(record, {"commit": "product", "tree": "tree", "tools_commit": "tools"})
+
     def test_retained_driver_keeps_its_build_origin_when_unrelated_packages_change(self):
         original = {"files": {"builder": "a" * 64}, "context": {"platform": {"system": "Linux", "arch": "x86_64"},
                                                                  "packages": {"gcc": "14", "age": "1.2"}}}
