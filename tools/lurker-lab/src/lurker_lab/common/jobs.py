@@ -1,6 +1,7 @@
 """Launch one detached native worker and observe it after SSH interruptions."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -9,7 +10,8 @@ from .source import private_directory
 
 
 def process_identity(pid):
-    result = subprocess.run(["ps", "-p", str(pid), "-o", "lstart="], capture_output=True, text=True, timeout=10)
+    result = subprocess.run(["ps", "-p", str(pid), "-o", "lstart="], capture_output=True, text=True, timeout=10,
+                            env=os.environ | {"LC_ALL": "C"})
     return result.stdout.strip() if result.returncode == 0 else ""
 
 

@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 from unittest.mock import patch
 import tempfile
 import unittest
@@ -8,6 +9,13 @@ from lurker_lab.common.records import atomic_json, sha256_file
 
 
 class JobTests(unittest.TestCase):
+    def test_process_identity_is_stable_when_the_callers_locale_changes(self):
+        expected = process_identity(os.getpid())
+        self.assertTrue(expected)
+        with patch.dict(os.environ, {"LC_ALL": "unavailable-fixture-locale"}):
+            self.assertEqual(process_identity(os.getpid()), expected)
+            self.assertEqual(os.environ["LC_ALL"], "unavailable-fixture-locale")
+
     def test_terminal_receipt_is_observed_without_relaunch(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
