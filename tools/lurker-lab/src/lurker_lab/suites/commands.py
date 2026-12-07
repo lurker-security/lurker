@@ -1,0 +1,91 @@
+"""Native noninteractive commands with durable launch intent and fixed deadlines."""
+
+from datetime import datetime, timedelta, timezone
+import os
+from pathlib import Path
+import subprocess
+import time
+
+from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.records import atomic_bytes, atomic_json
+from lurker_lab.common.source import private_directory
+from .schema import integer, sequence, text, timestamp
+
+
+BUILD_ENVIRONMENT = {
+    "HOME", "USER", "LOGNAME", "PATH", "JAVA_HOME", "CARGO_HOME", "RUSTUP_HOME", "CARGO_TARGET_DIR",
+    "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "GOPATH", "GOCACHE", "GOENV", "GOFLAGS", "CGO_ENABLED",
+    "CC", "CXX", "AR", "LD", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS", "MAKE", "MAKEFLAGS",
+    "RUSTFLAGS", "RUSTDOCFLAGS", "CARGO_ENCODED_RUSTFLAGS", "PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR",
+    "PKG_CONFIG_SYSROOT_DIR", "CMAKE_PREFIX_PATH", "LIBRARY_PATH", "CPATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET",
+    "TMPDIR", "PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX",
+}
+_retained = {}
+
+
+def retained_children():
+    """Observe only this worker's retained children; persistent recovery uses the journal."""
+    active = []
+    for pid, (process, identity) in list(_retained.items()):
+        if process.poll() is None:
+            active.append(dict(identity))
+        else:
+            del _retained[pid]
+    return active
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def utc_text(value):
+    return value.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def execute(argv, cwd, environment, root, timeout_seconds, round_deadline):
+    """Launch argv directly, with no implicit elevation or timed-out child termination."""
+    sequence(argv, text)
+    if not argv or not Path(argv[0]).is_absolute():
+        raise ValueError("native command requires an explicitly resolved executable")
+    integer(timeout_seconds, 1)
+    if not isinstance(environment, dict) or set(environment) - BUILD_ENVIRONMENT:
+        raise ValueError("command environment contains an unapproved variable")
+    for value in environment.values():
+        if not isinstance(value, str) or "\x00" in value:
+            raise ValueError("command environment values must be strings without NUL")
+    started = utc_now()
+    deadline = min(started + timedelta(seconds=timeout_seconds), timestamp(round_deadline))
+    remaining = (deadline - started).total_seconds()
+    if remaining <= 0:
+        raise ValueError("round deadline has passed; no command was launched")
+    root = Path(root)
+    private_directory(root.parent)
+    root.mkdir(mode=0o700)
+    actual_env = environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
+    intent = {"schema": 1, "argv": argv, "cwd": str(Path(cwd).resolve()), "environment": actual_env,
+              "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds}
+    atomic_json(root / "intent.json", intent)
+    beginning = time.monotonic()
+    with (root / "native.log").open("xb") as output:
+        process = subprocess.Popen(argv, cwd=cwd, env=actual_env, stdin=subprocess.DEVNULL, stdout=output,
+                                   stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+        identity = {"pid": process.pid, "signature": process_identity(process.pid)}
+        atomic_json(root / "process.json", identity)
+        try:
+            exit_value = process.wait(timeout=max(0, remaining - (time.monotonic() - beginning)))
+            status = "completed"
+        except subprocess.TimeoutExpired:
+            exit_value, status = None, "timeout"
+            _retained[process.pid] = (process, identity)
+    # A timeout closes observation. The live child keeps its original output descriptor.
+    with (root / "native.log").open("rb") as source:
+        observed_bytes = os.fstat(source.fileno()).st_size
+        captured = source.read(observed_bytes)
+    atomic_bytes(root / "observed.log", captured.decode("utf-8", errors="replace").encode("utf-8"))
+    result = {"schema": 1, "status": status, "argv": argv, "exit": exit_value,
+              "started": intent["started"], "ended": utc_text(utc_now()), "deadline": intent["deadline"],
+              "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)),
+              "process": identity, "log": str(root / "observed.log"), "captured_native_bytes": len(captured),
+              "retained": status == "timeout"}
+    atomic_json(root / "result.json", result)
+    return result

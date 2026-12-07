@@ -1,0 +1,71 @@
+from datetime import datetime, timedelta, timezone
+import os
+from pathlib import Path
+import signal
+import sys
+import tempfile
+import time
+import unittest
+
+from lurker_lab.common.jobs import live_identity
+from lurker_lab.common.records import read_json
+from lurker_lab.suites.commands import execute, retained_children, utc_text
+
+
+class NativeCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.environment = {"HOME": str(self.root), "PATH": "/usr/bin:/bin"}
+        self.deadline = utc_text(datetime.now(timezone.utc) + timedelta(minutes=1))
+
+    def run_command(self, code, timeout=10, name="command"):
+        return execute([sys.executable, "-c", code], self.root, self.environment,
+                       self.root / name, timeout, self.deadline)
+
+    def test_native_exit_output_and_environment_are_recorded_without_shell_evaluation(self):
+        result = self.run_command('import os; print(os.environ["LC_ALL"]); print("literal $(id)"); raise SystemExit(7)')
+        self.assertEqual(result["exit"], 7)
+        self.assertEqual(result["status"], "completed")
+        self.assertFalse(result["retained"])
+        self.assertEqual(Path(result["log"]).read_text(), "C\nliteral $(id)\n")
+        self.assertEqual(read_json(self.root / "command/intent.json")["environment"]["TZ"], "UTC")
+        self.assertNotIn("SSH_AUTH_SOCK", read_json(self.root / "command/intent.json")["environment"])
+        with self.assertRaises(FileExistsError):
+            self.run_command('print("must not execute again")')
+
+    def test_timeout_retains_the_same_live_process_and_does_not_restart_it(self):
+        result = self.run_command('import time; print("started",flush=True); time.sleep(30)', timeout=1)
+        identity = result["process"]
+        try:
+            self.assertEqual(result["status"], "timeout")
+            self.assertIsNone(result["exit"])
+            self.assertTrue(result["retained"])
+            self.assertTrue(live_identity(identity))
+            self.assertIn(identity, retained_children())
+            self.assertIn("started", Path(result["log"]).read_text())
+            with self.assertRaises(FileExistsError):
+                self.run_command('print("replacement")')
+        finally:
+            # This disposable test owns this synthetic sleeper, not a product resource.
+            if live_identity(identity):
+                os.kill(identity["pid"], signal.SIGTERM)
+            deadline = time.monotonic() + 5
+            while identity in retained_children() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertNotIn(identity, retained_children())
+
+    def test_expired_round_and_unapproved_environment_do_not_launch(self):
+        self.deadline = "2000-01-01T00:00:00Z"
+        with self.assertRaisesRegex(ValueError, "deadline has passed"):
+            self.run_command('print("late")')
+        self.assertFalse((self.root / "command").exists())
+        self.environment["MODEL_API_KEY"] = "not-an-allowed-build-variable"
+        with self.assertRaisesRegex(ValueError, "unapproved"):
+            self.run_command('print("forbidden")')
+        self.assertFalse((self.root / "command").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
