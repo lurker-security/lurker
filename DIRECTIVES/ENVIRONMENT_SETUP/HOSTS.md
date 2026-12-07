@@ -34,6 +34,8 @@ Keep the native HTTPS and package verification policy. Preserve an unresolved bo
 If the NetBSD catalog offers multiple versions, use `pkgin -n -p install PACKAGE`
 to obtain the native selection without installation. Freeze that selected version.
 Do not substitute lexical version ordering for pkgin policy.
+Record the repository configuration and optional `preferred.conf` content and hashes.
+Read root-private configuration with native administrator tools. Keep its permissions.
 
 Use the existing Unix, BSD and DMG builders with exact source and staging hashes.
 For the Mac DMG, select `--folder-backends gocryptfs cryfs cryptomator`.

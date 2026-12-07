@@ -72,9 +72,21 @@ def candidate(manager, name, sudo):
 def repository_state(manager, sudo):
     if manager == "pkgin":
         available = netbsd_available(sudo)
-        config = Path("/usr/pkg/etc/pkgin/repositories.conf")
+        # The native installer can create this configuration directory with
+        # administrator-only access. Read it with native OS tools, without
+        # changing the operator's permissions or elevating the worker Python.
+        configuration = query([sudo, '-n', '/bin/cat', '/usr/pkg/etc/pkgin/repositories.conf'])
+        response = query([sudo, '-n', '/bin/sh', '-c',
+                          'if [ -e /usr/pkg/etc/pkgin/preferred.conf ]; then '
+                          "printf 'present\\n'; /bin/cat /usr/pkg/etc/pkgin/preferred.conf; "
+                          "else printf 'absent\\n'; fi"])
+        presence, separator, preferred = response.partition('\n')
+        if not separator or presence not in {'present', 'absent'} or (presence == 'absent' and preferred):
+            raise ValueError('incomplete native pkgin preference observation')
         return {"available_sha256": hashlib.sha256(available.encode()).hexdigest(),
-                "repositories": config.read_text(), "configuration_sha256": sha256_file(config)}
+                "repositories": configuration, "configuration_sha256": hashlib.sha256(configuration.encode()).hexdigest(),
+                "preferences": {'present': presence == 'present', 'content': preferred if presence == 'present' else None,
+                                'sha256': hashlib.sha256(preferred.encode()).hexdigest() if presence == 'present' else None}}
     config = Path("/etc/installurl")
     return {"installurl": config.read_text(), "configuration_sha256": sha256_file(config),
             "release": os.uname().release}

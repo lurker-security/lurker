@@ -1,7 +1,9 @@
+import hashlib
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.environment.bsd_packages import candidate, one_version
+from lurker_lab.environment.bsd_packages import candidate, one_version, repository_state
 from lurker_lab.environment.packages import package_adapter
 
 
@@ -41,6 +43,28 @@ class BSDPackageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 candidate('pkg_add', 'pkgconf', '/usr/local/bin/sudo')
             self.assertEqual(query.call_count, 1)
+
+    def test_private_native_repository_and_preference_files_are_frozen_without_permission_changes(self):
+        config = 'https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$arch/11.0/All\n'
+        for preferred in (None, 'pkgconf<3.0\n'):
+            response = 'absent\n' if preferred is None else 'present\n'+preferred
+            with self.subTest(preferred=preferred), \
+                    patch.object(Path, 'read_text', side_effect=PermissionError('root-only native configuration')), \
+                    patch('lurker_lab.environment.bsd_packages.netbsd_available', return_value='pkgconf-3.0.7\n'), \
+                    patch('lurker_lab.environment.bsd_packages.query', side_effect=[config, response]) as query:
+                state = repository_state('pkgin', '/usr/pkg/bin/sudo')
+            self.assertEqual(state['configuration_sha256'], hashlib.sha256(config.encode()).hexdigest())
+            self.assertEqual(state['preferences']['content'], preferred)
+            self.assertEqual(state['preferences']['present'], preferred is not None)
+            self.assertEqual(query.call_args_list[0].args[0], ['/usr/pkg/bin/sudo', '-n', '/bin/cat',
+                                                             '/usr/pkg/etc/pkgin/repositories.conf'])
+            self.assertEqual(query.call_args_list[1].args[0][:4], ['/usr/pkg/bin/sudo', '-n', '/bin/sh', '-c'])
+
+    def test_incomplete_preference_observations_do_not_create_a_repository_lock(self):
+        with patch('lurker_lab.environment.bsd_packages.netbsd_available', return_value='catalog'), \
+                patch('lurker_lab.environment.bsd_packages.query', side_effect=['repository', 'absent\nignored data']):
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                repository_state('pkgin', '/usr/pkg/bin/sudo')
 
 
 if __name__ == "__main__":
