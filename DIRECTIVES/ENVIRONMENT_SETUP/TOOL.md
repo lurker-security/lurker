@@ -95,6 +95,9 @@ Recovery checks the saved owner, terminal records, live processes, and managed
 resources before it releases the lock. Recovery can inspect a failed initial
 installer when remote Git and Python are absent. Keep an uncertain lock and its
 original evidence. Do not remove the lock by hand.
+An installer can return zero without installing the required tools. For this
+recorded failure, recovery repeats the original tool checks. It requires a
+missing tool and no live installer before it releases the lock.
 
 ## Start an assigned guest on its installed kernel
 

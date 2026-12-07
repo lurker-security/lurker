@@ -8,17 +8,19 @@ from unittest.mock import patch
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.source import package_tools
-from lurker_lab.environment.bootstrap_recovery import observe_failure
+from lurker_lab.environment.bootstrap_recovery import READ_WORKERS, observe_failure
 from lurker_lab.environment.profiles import load_profile
 
 
 class BaseShellOnly:
-    def __init__(self, processes="9 9 S sshd\n"):
+    def __init__(self, processes="9 9 S sshd\n", tools=b"python\t\ngit\t/usr/bin/git\n"):
         self.processes = processes
+        self.tools = tools
         self.commands = []
 
     def shell(self, script, arguments):
-        return subprocess.CompletedProcess([], 0, b"17\tMon Dec  7 00:00:00 2026\n", b"")
+        output = b"17\tMon Dec  7 00:00:00 2026\n" if script == READ_WORKERS else self.tools
+        return subprocess.CompletedProcess([], 0, output, b"")
 
     def run(self, arguments):
         self.commands.append(arguments)
@@ -37,7 +39,7 @@ class BootstrapRecoveryTests(unittest.TestCase):
         manifest = {"tools": artifact, "tokens": {host.id: "a" * 32}, "operation": operation}
         job = str(Path(host.resolved_roots(identity.home)["work_root"]) / "bootstrap" / operation)
         atomic_json(local / "result.json", {"status": "failed", "lock_retained": True})
-        atomic_json(local / "bootstrap.json", {"inputs": {"owner": identity.uid, "machine": identity.machine,
+        atomic_json(local / "bootstrap.json", {"status": "started", "inputs": {"owner": identity.uid, "machine": identity.machine,
                     "boot": identity.boot, "root": job, "manager": profile["manager"], "packages": profile["bootstrap"]}})
         return host, identity, manifest, job
 
@@ -68,6 +70,31 @@ class BootstrapRecoveryTests(unittest.TestCase):
             for processes in ("17 17 S sh\n", "19 19 S apt-get\n"):
                 with self.subTest(processes=processes), patch("lurker_lab.environment.bootstrap_recovery.observe", return_value={"status": "terminal", "exit": 100, "root": job}):
                     self.assertFalse(observe_failure(BaseShellOnly(processes), host, identity, manifest, root)["eligible"])
+
+    def test_zero_exit_with_missing_postconditions_requires_current_failure_and_no_live_installer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host, identity, manifest, job = self.fixture(root)
+            atomic_json(root / "hosts" / host.id / "result.json", {"status": "blocked", "lock_retained": True,
+                        "reason": "bootstrap completed without a supported Python and Git"})
+            with patch("lurker_lab.environment.bootstrap_recovery.observe", return_value={"status": "terminal", "exit": 0, "root": job}):
+                proof = observe_failure(BaseShellOnly(), host, identity, manifest, root)
+                self.assertTrue(proof["eligible"])
+                self.assertEqual(proof["missing_bootstrap"], ["python"])
+                present = BaseShellOnly(tools=b"python\t/usr/bin/python3\ngit\t/usr/bin/git\n")
+                self.assertFalse(observe_failure(present, host, identity, manifest, root)["eligible"])
+                self.assertFalse(observe_failure(BaseShellOnly("19 19 S pkg_add\n"), host, identity, manifest, root)["eligible"])
+
+    def test_zero_exit_recovery_rejects_incomplete_or_untrusted_tool_observations(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host, identity, manifest, job = self.fixture(root)
+            atomic_json(root / "hosts" / host.id / "result.json", {"status": "blocked", "lock_retained": True,
+                        "reason": "bootstrap completed without a supported Python and Git"})
+            with patch("lurker_lab.environment.bootstrap_recovery.observe", return_value={"status": "terminal", "exit": 0, "root": job}):
+                for output in (b"python\t\n", b"python\t\ngit\tgit\n", b"python\t\npython\t\n"):
+                    with self.subTest(output=output), self.assertRaises(ValueError):
+                        observe_failure(BaseShellOnly(tools=output), host, identity, manifest, root)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,20 @@ def literal(archive, module, name):
     raise ValueError("frozen bootstrap input is unavailable: " + module + "." + name)
 
 
+def missing_tools(transport, host, archive):
+    arguments = [host.tools.get(name, "") for name in ("python", "uv", "git")]
+    output = transport.shell(literal(archive, "bootstrap", "RESOLVE"), arguments).stdout.decode()
+    paths = {}
+    for line in output.splitlines():
+        name, separator, path = line.partition("\t")
+        if not separator or name not in {"python", "git"} or name in paths or (path and not path.startswith("/")):
+            raise ValueError("bootstrap recovery has malformed tool postconditions")
+        paths[name] = path
+    if set(paths) != {"python", "git"}:
+        raise ValueError("bootstrap recovery has incomplete tool postconditions")
+    return sorted(name for name, path in paths.items() if not path)
+
+
 def observe_failure(transport, host, identity, manifest, directory):
     local = directory / "hosts" / host.id
     result = read_json(local / "result.json")
@@ -42,7 +56,7 @@ def observe_failure(transport, host, identity, manifest, directory):
     xcode = local / "xcode-bootstrap.json"
     if xcode.exists() and read_json(xcode)["status"] != "ready":
         return {"eligible": False, "reason": "resume the original setup after the required Xcode console action"}
-    states = []
+    states, missing = [], []
     with zipfile.ZipFile(tools) as archive:
         profile = json.loads(archive.read("lurker_lab/environment/profiles/" + host.id + ".json"))
         homebrew = local / "homebrew-bootstrap.json"
@@ -67,9 +81,13 @@ def observe_failure(transport, host, identity, manifest, directory):
                 raise ValueError("native bootstrap recovery inputs changed")
             states.append(observe(transport, str(prefix), token, literal(archive, "bootstrap", "INSTALL"),
                                   [identity.sudo, profile["manager"], *profile["bootstrap"]]))
+        if (states and all(state["status"] == "terminal" and state["exit"] == 0 for state in states)
+                and bootstrap.exists() and saved.get("status") == "started"
+                and result.get("reason") == "bootstrap completed without a supported Python and Git"):
+            missing = missing_tools(transport, host, archive)
     if not states or any(state["status"] != "terminal" for state in states):
         return {"eligible": False, "reason": "resume the original operation; bootstrap ownership has no terminal proof", "jobs": states}
-    if not any(state["exit"] != 0 for state in states):
+    if not any(state["exit"] != 0 for state in states) and not missing:
         return {"eligible": False, "reason": "bootstrap commands succeeded; resume the original setup to verify its postconditions", "jobs": states}
     workers = transport.shell(READ_WORKERS, [state["root"] for state in states]).stdout.decode().splitlines()
     pids = set()
@@ -93,7 +111,7 @@ def observe_failure(transport, host, identity, manifest, directory):
         pid, group, state, command = fields
         if not state.startswith("Z") and (int(pid) in pids or int(group) in pids or Path(command).name in managers):
             active.append({"pid": int(pid), "group": int(group), "command": command})
-    return {"eligible": not active, "jobs": states, "active": active,
+    return {"eligible": not active, "jobs": states, "active": active, "missing_bootstrap": missing,
             "reason": "native bootstrap processes remain live" if active else "failed bootstrap has terminal receipts and no live installer processes"}
 
 
