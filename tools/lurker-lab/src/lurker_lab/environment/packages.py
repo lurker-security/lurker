@@ -141,18 +141,21 @@ def prepare_packages(profile, sudo, journal, *, apply):
     if missing and apply and adapter.refresh:
         update = command(adapter.refresh, timeout=600)
         (journal / (adapter.manager + "-update.log")).write_text(update.stdout + update.stderr)
-    selected = {name: pins.get(name) or version or adapter.candidate(name) for name, version in before.items()}
+    refresh_managed = bool(missing and apply and adapter.manager in ("apt", "dnf", "zypper"))
+    selected = {name: pins.get(name) or (None if refresh_managed else version) or adapter.candidate(name)
+                for name, version in before.items()}
     lock = {"schema": 1, "profile_sha256": profile["sha256"], "manager": adapter.manager,
             "packages": selected, "observed_before": before, "repository": adapter.repository_state()}
     atomic_json(journal / "dependency-lock.json", lock)
     changes = []
     if missing and apply:
+        targets = list(selected) if refresh_managed else missing
         proposed = {"id": "native-packages", "owner": "root", "before": before,
-                    "requested": {name: selected[name] for name in missing}, "status": "started"}
+                    "requested": {name: selected[name] for name in targets}, "status": "started"}
         atomic_json(journal / "packages-step.json", proposed)
-        result = command([*adapter.install, *[adapter.argument(name, selected[name]) for name in missing]], timeout=3600)
+        result = command([*adapter.install, *[adapter.argument(name, selected[name]) for name in targets]], timeout=3600)
         (journal / (adapter.manager + "-install.log")).write_text(result.stdout + result.stderr)
-        observed = {name: adapter.installed(name) for name in missing}
+        observed = {name: adapter.installed(name) for name in targets}
         if observed != proposed["requested"]:
             raise RuntimeError("installed native package versions differ from the frozen lock")
         proposed.update(observed=observed, status="ready")

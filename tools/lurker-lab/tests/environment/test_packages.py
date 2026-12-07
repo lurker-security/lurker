@@ -38,7 +38,7 @@ class PackageTests(unittest.TestCase):
                     lock = read_json(root / "dependency-lock.json")
                     self.assertEqual(lock["packages"]["two"], "2.0")
                     self.assertEqual(argv[-1], "two=2.0")
-                    installed["two"] = "2.0"
+                    installed.update(lock["packages"])
                 return CompletedProcess(argv, 0, "", "")
 
             with patch("lurker_lab.environment.packages.apt_installed", side_effect=lambda name: installed[name]), \
@@ -48,7 +48,7 @@ class PackageTests(unittest.TestCase):
                 lock, changes, missing = prepare_packages(profile, "/usr/bin/sudo", root, apply=True)
                 self.assertEqual(missing, ["two"])
                 self.assertEqual(len(changes), 1)
-                self.assertEqual(lock["packages"], {"one": "1.0", "two": "2.0"})
+                self.assertEqual(lock["packages"], {"one": "2.0", "two": "2.0"})
                 _, changes, missing = prepare_packages(profile, "/usr/bin/sudo", root, apply=True)
                 self.assertEqual(changes, [])
                 self.assertEqual(missing, [])
