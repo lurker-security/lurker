@@ -1,4 +1,6 @@
 from pathlib import Path
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +16,15 @@ class LinuxAdministratorPaths(unittest.TestCase):
         self.assertEqual(selected.parent, Path('/usr/bin'))
         self.assertEqual(selected.stat().st_uid, 0)
         self.assertFalse(selected.stat().st_mode & 0o022)
+
+    def test_selected_interpreter_accepts_the_isolated_standard_library_protocol(self):
+        selected = administrator_python()
+        code = 'import json,sys;print(json.dumps({"executable":sys.executable,"version":list(sys.version_info[:2])}))'
+        result = subprocess.run([selected, '-I', '-S', '-B', '-c', code], capture_output=True, timeout=10, check=True)
+        actual = json.loads(result.stdout)
+        self.assertEqual(actual['executable'], selected)
+        self.assertGreaterEqual(actual['version'], [3, 11])
+        self.assertEqual(result.stderr, b'')
 
     def test_user_files_links_and_writable_ancestors_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

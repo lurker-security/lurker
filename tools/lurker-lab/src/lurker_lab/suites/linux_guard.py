@@ -71,7 +71,7 @@ def guard_owner(owner):
         raise ValueError('invalid Linux administrator or machine-lock identity')
     distributions = {'archlinux': 'arch', 'debian': 'debian', 'ubuntu': 'ubuntu', 'fedora': 'fedora', 'opensuse': 'opensuse-leap', 'gentoo': 'gentoo'}
     release = root_path(Path('/etc/os-release').resolve(strict=True)).read_text()
-    ids = [line[3:].strip().strip('"') for line in release.splitlines() if line.startswith('ID=')]
+    ids = [line[3:].strip().strip('\'"') for line in release.splitlines() if line.startswith('ID=')]
     if owner['host_id'] not in distributions or ids != [distributions[owner['host_id']]]:
         raise ValueError('Linux machine lock differs from the native distribution')
     active = root_path('/var/db/lurker-lab/active', True)
@@ -87,7 +87,25 @@ def guard_owner(owner):
 
 def administrator_python():
     from pathlib import Path
+    import re
     path = root_path(Path('/usr/bin/python3').resolve(strict=True))
-    if path.parent != Path('/usr/bin') or not path.stat().st_mode & 0o111:
+    if path == Path('/usr/bin/python-exec2c'):
+        # Gentoo dispatches generic names through python-exec. Select its
+        # administrator preference directly, so argv[0] cannot select a wrapper.
+        config = Path('/etc/python-exec/python3.conf')
+        if not config.exists():
+            config = Path('/etc/python-exec/python-exec.conf')
+        preferences = root_path(config.resolve(strict=True)).read_text()
+        selected = None
+        for line in preferences.splitlines():
+            name = line.split('#', 1)[0].strip()
+            if re.fullmatch(r'python3\.[0-9]+', name) and Path('/usr/bin', name).exists():
+                selected = root_path(Path('/usr/bin', name).resolve(strict=True))
+                break
+        if selected is None:
+            raise ValueError('Gentoo administrator configuration has no supported versioned OS Python')
+        path = selected
+    if (path.parent != Path('/usr/bin') or re.fullmatch(r'python3\.[0-9]+', path.name) is None
+            or int(path.name.split('.')[1]) < 11 or not path.stat().st_mode & 0o111):
         raise ValueError('Linux administrator Python is outside the native OS binary prefix')
     return str(path)
