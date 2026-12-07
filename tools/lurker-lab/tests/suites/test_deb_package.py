@@ -3,9 +3,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.common.records import sha256_file
-from lurker_lab.suites.deb_package import DEPENDENCIES, inspect_deb
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.suites.deb_package import DEPENDENCIES, PackageProbeTimeout, inspect_deb, main
 
 
 @unittest.skipUnless(Path("/usr/bin/dpkg-deb").is_file(), "native Debian package tooling is required")
@@ -83,6 +84,30 @@ class NativeDebInspectionTests(unittest.TestCase):
         (self.image / "etc/unrelated-directory").mkdir(parents=True)
         with self.assertRaisesRegex(ValueError, "unrelated system directory"):
             self.inspect()
+
+    def test_integer_cannot_impersonate_the_expected_executable_boolean(self):
+        self.expected["usr/lib/lurker/bin/lurker"]["executable"] = 1
+        with self.assertRaisesRegex(ValueError, "must be a boolean"):
+            self.inspect()
+
+    def test_public_launcher_cannot_be_redirected_by_the_expected_inventory(self):
+        self.expected["usr/bin/lurker"] = {"symlink": "../lib/lurker/bin/lurker-helper"}
+        with self.assertRaisesRegex(ValueError, "fixed layout"):
+            self.inspect()
+
+
+class InspectionCommandTests(unittest.TestCase):
+    def test_fixed_timeout_record_preserves_nested_native_process_ownership(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            request = root / "request.json"
+            atomic_json(request, dict(package="candidate.deb", sha256="a" * 64, files={}, version="0.1.0",
+                                      architecture="amd64", scratch=str(root / "scratch"), glibc_floor="2.17"))
+            activity = {"pid": 12345, "signature": "fixed native start", "retained": True, "argv": ["/usr/bin/dpkg-deb"]}
+            with patch("lurker_lab.suites.deb_package.inspect_deb", side_effect=PackageProbeTimeout(activity)):
+                self.assertEqual(main(["--request", str(request), "--output", str(root / "output.json")]), 124)
+            self.assertEqual(read_json(root / "output.json"),
+                             {"schema": 1, "valid": False, "timed_out": True, "retained": activity})
 
 
 if __name__ == "__main__":

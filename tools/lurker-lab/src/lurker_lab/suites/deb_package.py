@@ -1,5 +1,6 @@
 """Read a DEB through native dpkg-deb before any package installation."""
 
+import argparse
 from email.parser import Parser
 import hashlib
 from pathlib import Path, PurePosixPath
@@ -10,7 +11,8 @@ import tarfile
 
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
-from .schema import digest, evidence_path
+from .bundles import load_json
+from .schema import digest, evidence_path, fields
 from .unix_stage import resolve_link
 
 
@@ -109,11 +111,31 @@ def inspect_deb(package, expected_sha256, expected_files, version, architecture,
     info = package.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or sha256_file(package) != digest(expected_sha256):
         raise ValueError("candidate package is not a single verified regular file")
+    if not isinstance(expected_files, dict) or not expected_files:
+        raise ValueError("candidate expectation requires a nonempty file inventory")
+    for name, record in expected_files.items():
+        evidence_path(name)
+        if not isinstance(record, dict):
+            raise ValueError("candidate file expectation must be a record")
+        if set(record) == {"symlink"}:
+            if not isinstance(record["symlink"], str) or not record["symlink"] or "\x00" in record["symlink"]:
+                raise ValueError("candidate symlink expectation is invalid")
+        else:
+            fields(record, "sha256 executable")
+            digest(record["sha256"])
+            if type(record["executable"]) is not bool:
+                raise ValueError("candidate executable expectation must be a boolean")
     if any(not (name.startswith("usr/lib/lurker/") or name in PUBLIC) for name in expected_files):
         raise ValueError("candidate expectation includes an unrelated system path")
     required = PUBLIC | {"usr/lib/lurker/bin/" + name for name in ("lurker", "lurker-helper", "lurker-desktop")} | {"usr/lib/lurker/share/lurker/manifest.json"}
     if not required.issubset(expected_files):
         raise ValueError("candidate expectation omits required product or integration files")
+    for name in ("lurker", "lurker-desktop"):
+        if expected_files["usr/bin/" + name] != {"symlink": "../lib/lurker/bin/" + name}:
+            raise ValueError("candidate public launcher expectation differs from the fixed layout")
+    for name in ("lurker", "lurker-helper", "lurker-desktop"):
+        if expected_files["usr/lib/lurker/bin/" + name].get("executable") is not True:
+            raise ValueError("candidate product expectation requires an executable regular file")
     scratch.mkdir(mode=0o700)
     controls, contents = tar_inventory(native_tar(package, "ctrl-tarfile", scratch), control=True)
     if set(controls) != {"control"} or controls["control"].get("executable") is not False:
@@ -124,17 +146,46 @@ def inspect_deb(package, expected_sha256, expected_files, version, architecture,
     names = [name.lower() for name in header.keys()]
     if len(names) != len(set(names)) or set(names) - CONTROL_FIELDS:
         raise ValueError("duplicate or unapproved native package control field")
-    fields = {name.lower(): value for name, value in header.items()}
-    if fields.get("package") != "lurker" or fields.get("version") != version or fields.get("architecture") != architecture:
+    control_fields = {name.lower(): value for name, value in header.items()}
+    if control_fields.get("package") != "lurker" or control_fields.get("version") != version or control_fields.get("architecture") != architecture:
         raise ValueError("native package identity differs from the planned candidate")
-    clauses = [set(re.findall(r"(?:^|\|)\s*([a-z0-9][a-z0-9+.-]*)", value)) for value in fields.get("depends", "").split(",")]
+    clauses = [set(re.findall(r"(?:^|\|)\s*([a-z0-9][a-z0-9+.-]*)", value)) for value in control_fields.get("depends", "").split(",")]
     if any({name} not in clauses for name in DEPENDENCIES) or not any(clause and clause.issubset({"sudo", "pkexec"}) for clause in clauses):
         raise ValueError("native package omits a required runtime dependency")
-    if glibc_floor is not None and not re.search(r"(?:^|,)\s*libc6\s*\(>=\s*" + re.escape(glibc_floor) + r"\)", fields["depends"]):
+    if glibc_floor is not None and not re.search(r"(?:^|,)\s*libc6\s*\(>=\s*" + re.escape(glibc_floor) + r"\)", control_fields["depends"]):
         raise ValueError("native package libc floor differs from the compiled dependency requirements")
     files, _ = tar_inventory(native_tar(package, "fsys-tarfile", scratch))
     if files != expected_files:
         raise ValueError("native package payload differs from the verified staged files and integration assets")
     return {"schema": 1, "valid": True, "package": "lurker", "version": version, "architecture": architecture,
             "sha256": expected_sha256, "bytes": info.st_size, "control_sha256": controls["control"]["sha256"],
-            "dependencies": fields.get("depends", ""), "files": files}
+            "dependencies": control_fields.get("depends", ""), "files": files}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--request", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args(argv)
+    if args.output.exists() or args.output.is_symlink():
+        parser.error("inspection output must be a new file")
+    try:
+        if args.request.stat().st_size > 2 * 1024**2:
+            raise ValueError("package inspection request exceeds its size limit")
+        request = load_json(args.request.read_bytes())
+        fields(request, "package sha256 files version architecture scratch glibc_floor")
+        result = inspect_deb(request["package"], request["sha256"], request["files"], request["version"],
+                             request["architecture"], request["scratch"], request["glibc_floor"])
+        code = 0
+    except PackageProbeTimeout as error:
+        result = {"schema": 1, "valid": False, "timed_out": True, "retained": error.activity}
+        code = 124
+    except (OSError, ValueError, TypeError, KeyError, tarfile.TarError) as error:
+        result = {"schema": 1, "valid": False, "error": str(error)}
+        code = 1
+    atomic_json(args.output, result)
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
