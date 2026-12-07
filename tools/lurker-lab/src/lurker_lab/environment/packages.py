@@ -122,7 +122,7 @@ def package_adapter(manager, sudo):
         return PackageAdapter(
             manager, portage_packages.installed, portage_packages.candidate, portage_packages.repository_state,
             [sudo, "-n", portage_packages.EMERGE, "--sync"],
-            [sudo, "-n", portage_packages.EMERGE, "--ask=n", "--autounmask=n", "--usepkg", "--noreplace", "--oneshot"],
+            [sudo, "-n", portage_packages.EMERGE, "--ask=n", "--autounmask=n", "--usepkg", "--getbinpkg", "--noreplace", "--oneshot"],
             lambda name, version: "=" + version,
         )
     raise ValueError(f"native package adapter is unavailable: {manager}")

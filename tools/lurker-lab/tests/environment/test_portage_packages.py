@@ -13,6 +13,8 @@ class PortageTests(unittest.TestCase):
         adapter = package_adapter("emerge", "/usr/bin/sudo")
         self.assertEqual(adapter.argument("sys-fs/fuse:3", "sys-fs/fuse-3.18.3"), "=sys-fs/fuse-3.18.3")
         self.assertIn("--autounmask=n", adapter.install)
+        self.assertIn("--usepkg", adapter.install)
+        self.assertIn("--getbinpkg", adapter.install)
 
     def test_invisible_atom_is_reported_before_installation(self):
         with patch("lurker_lab.environment.portage_packages.query", return_value=""):
