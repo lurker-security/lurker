@@ -74,9 +74,20 @@ def run_host(site, host, identity, profile, directory, manifest):
             token = manifest["tokens"][host.id]
             lock = HostLock(transport, identity, token, manifest["operation"])
             lock.acquire()
-            tools, changes = bootstrap(transport, identity, profile,
-                                       root=str(Path(roots["work_root"]) / "bootstrap" / manifest["operation"]),
-                                       token=token, journal=local / "bootstrap.json")
+            if manifest["action"] == "verify":
+                tools, changes = resolve(transport), []
+                missing = [name for name in ("python", "git") if not tools[name]]
+                if missing:
+                    lock.release()
+                    record = {"status": "blocked", "reason": "Apply setup or restore the configured bootstrap tool paths.",
+                              "missing_bootstrap": missing, "lock_retained": False, "remote_root": job_root}
+                    atomic_json(local / "result.json", record)
+                    print(f"{host.id} setup blocked", flush=True)
+                    return record
+            else:
+                tools, changes = bootstrap(transport, identity, profile,
+                                           root=str(Path(roots["work_root"]) / "bootstrap" / manifest["operation"]),
+                                           token=token, journal=local / "bootstrap.json")
             tools_path = transfer_file(transport, tools["python"], directory / "tools.zip", roots["work_root"])
             bundle_path = None
             if manifest["action"] == "apply":
