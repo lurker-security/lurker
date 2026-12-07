@@ -110,9 +110,15 @@ def exercise(path, expected_version):
             bio_free(value)
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    arguments = sys.argv[1:] if argv is None else argv
     try:
-        print(json.dumps(exercise(Path(sys.argv[1]), sys.argv[2]), sort_keys=True))
+        print(json.dumps(exercise(Path(arguments[0]), arguments[1]), sort_keys=True))
     except (OSError, ValueError, AttributeError) as error:
         print(json.dumps({"ready": False, "reason": str(error)}, sort_keys=True))
-        raise SystemExit(2)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
