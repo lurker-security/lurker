@@ -8,7 +8,8 @@ from .deb_build import glibc_floor, payload_expectations
 
 
 FORMATS = {'rpm': {'distributions': {'fedora', 'opensuse-leap'}, 'suffix': '.rpm', 'auditor': 'rpm_package'},
-           'arch': {'distributions': {'arch'}, 'suffix': '.pkg.tar.zst', 'auditor': 'arch_package'}}
+           'arch': {'distributions': {'arch'}, 'suffix': '.pkg.tar.zst', 'auditor': 'arch_package'},
+           'gentoo': {'distributions': {'gentoo'}, 'suffix': '.gentoo.tar.gz', 'auditor': 'gentoo_package'}}
 
 
 def build_linux(case, inputs, identity, state, assets, kind):
@@ -46,6 +47,9 @@ def build_linux(case, inputs, identity, state, assets, kind):
               'architecture': identity.arch, 'glibc_floor': floor, 'journal': str(case.work / 'package-native-audit')}
     if kind == 'rpm':
         packet['distribution'] = identity.distribution
+    elif kind == 'gentoo':
+        packet['commit'] = inputs.product['commit']
+        del packet['journal']
     atomic_json(request, packet)
     code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.' + selected['auditor'] + ' import main;raise SystemExit(main())'
     verifier = [inputs.tools['python'], '-I', '-B', '-c', code, str(inputs.tools_archive), '--request', str(request), '--output', str(output)]
