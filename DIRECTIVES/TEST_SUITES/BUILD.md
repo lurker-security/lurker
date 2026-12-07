@@ -110,3 +110,21 @@ Record the action request, native child, result, and lifecycle stage before the 
 Replay a completed attempt from its saved result. Retain ownership of an unresolved attempt.
 After removal, reinstall the same artifact and verify its bytes and administrator ownership.
 Restore the initial namespace absence before the worker releases the machine lock.
+
+## Arch package controls
+
+Use `arch_build.py` for native Arch packaging. Run makepkg as the login user.
+Read the package through the native zstd tool. Do not extract its members during inspection.
+Match file bytes, links, permissions, metadata, dependencies, and mtree records to the verified stage and frozen assets.
+Reject install scripts, extra files, special files, unsafe attributes, and inconsistent mtree records.
+
+Use `arch_install.py` for B05 and B06.
+Prepare a protected artifact under the active machine lock with the native OS Python.
+Use a private pacman configuration for this transaction. Keep the host configuration unchanged.
+Permit the unsigned local candidate only after its independent administrator audit.
+Use the system package database. Check installed dependencies before installation.
+Before removal, compare the local registration and complete native file list with the audited archive.
+Reject unexpected install scripts, backup actions, or removal paths.
+Check executable paths, process maps, and open descriptors before each change.
+Preserve every action intent, child identity, terminal result, and replay record.
+Restore the initial namespace absence before releasing the lock.
