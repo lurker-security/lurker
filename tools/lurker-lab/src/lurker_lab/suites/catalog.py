@@ -119,6 +119,8 @@ def pilot_recipes(host, lockfile_sha256):
             for identifier, suite, operation, artifact_kind, timeout, requires, fixture, cleanup, parameters, assertions in definitions])
     if host == "macos":
         for recipe in recipes:
+            if recipe["id"] == "B04":
+                recipe["parameters"]["version"] = "0.1.0"
             if recipe["id"] in {"S01", "E01"}:
                 recipe["parameters"]["happy_only"] = True
                 prefix, parameter = ("unknown-", "unknown") if recipe["id"] == "S01" else ("wrong-", "wrong_diagnostic")
