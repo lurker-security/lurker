@@ -43,13 +43,16 @@ def mapped_symbol(output, address, expected):
     return matches[0]
 
 
-def native():
+def native(directory="/usr/lib", *, administrator=True):
     if platform.system() != "NetBSD":
         raise ValueError("the native FUSE library check requires NetBSD")
     libraries, functions = {}, {}
     for name, (symbol, version) in LIBRARIES.items():
-        path = Path("/usr/lib") / name
-        trusted_path(path)
+        path = Path(directory) / name
+        if administrator:
+            trusted_path(path)
+        elif path.is_symlink() or not path.is_file() or path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o022:
+            raise ValueError("private NetBSD library must be a regular builder-owned file")
         library = ctypes.CDLL(str(path))
         function = getattr(library, symbol)
         function.argtypes = []
@@ -62,7 +65,7 @@ def native():
     output = subprocess.check_output(["/usr/bin/pmap", "-l", str(os.getpid())], text=True, timeout=30)
     result = {}
     for name, (function, observed) in functions.items():
-        path = mapped_symbol(output, ctypes.cast(function, ctypes.c_void_p).value, Path("/usr/lib") / name)
+        path = mapped_symbol(output, ctypes.cast(function, ctypes.c_void_p).value, Path(directory) / name)
         result[name] = {"symbol": LIBRARIES[name][0], "version": observed, "path": str(path),
                         "sha256": sha256_file(path)}
     return result
