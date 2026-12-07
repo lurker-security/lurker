@@ -21,6 +21,18 @@ class BSDPackageTests(unittest.TestCase):
         for manager in ("pkgin", "pkg_add"):
             self.assertEqual(package_adapter(manager, "/usr/bin/sudo").argument("cmake", "4.4.3"), "cmake-4.4.3")
 
+    def test_openbsd_unrelated_stable_match_does_not_hide_a_base_repository_package(self):
+        stable = 'debug-xwayland-24.1.15\nxwayland-24.1.15\n'
+        all_repositories = stable+'wayland-1.26.0\nwayland-protocols-1.49\n'
+        with patch('lurker_lab.environment.bsd_packages.query', side_effect=[stable, all_repositories]) as query:
+            self.assertEqual(candidate('pkg_add', 'wayland', '/usr/local/bin/sudo'), '1.26.0')
+            self.assertEqual(query.call_args_list[1].args[0], ['/usr/sbin/pkg_info', '-a', '-Q', 'wayland'])
+        for remaining in (stable, all_repositories+'wayland-1.25.0\n'):
+            with self.subTest(remaining=remaining), \
+                    patch('lurker_lab.environment.bsd_packages.query', side_effect=[stable, remaining]):
+                with self.assertRaises(ValueError):
+                    candidate('pkg_add', 'wayland', '/usr/local/bin/sudo')
+
     def test_duplicate_netbsd_versions_use_the_native_no_install_plan(self):
         catalog = 'pkgconf-2.3.0 API replacement\npkgconf-3.0.7 API replacement\n'
         for version in ('2.3.0', '3.0.7'):

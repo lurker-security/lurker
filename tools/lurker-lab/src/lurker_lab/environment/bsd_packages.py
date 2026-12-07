@@ -58,6 +58,11 @@ def netbsd_available(sudo):
 def candidate(manager, name, sudo):
     names = netbsd_available(sudo) if manager == "pkgin" else query([OPENBSD_INFO, "-Q", name])
     available = package_versions(names, name)
+    if manager == 'pkg_add' and not available:
+        # pkg_info -Q stops at the first repository with any substring match.
+        # An unrelated stable package (xwayland) can hide the base one (wayland).
+        names = query([OPENBSD_INFO, '-a', '-Q', name])
+        available = package_versions(names, name)
     if manager == 'pkgin' and len(available) > 1:
         # pkgin applies its native version ordering and preferred.conf policy.
         # -n refuses installation and emits the selected plan one package per line.
