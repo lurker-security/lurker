@@ -37,3 +37,29 @@ class InstalledRuntimeTests(unittest.TestCase):
             observe.assert_called_once_with({}, layout="pkg")
         self.assertEqual(case.steps[0]["id"], "installed-artifact-match")
         self.assertEqual(case.artifact_sha256, installed["sha256"])
+
+    def test_mac_cli_binds_the_active_transaction_and_observes_the_entire_protected_app(self):
+        case = self.fixture.case("S01", host="macos")
+        transaction = "c" * 32
+        app = "/usr/local/share/lurker-lab/macos-apps/" + transaction + "/Lurker.app"
+        files = {"Contents/MacOS/lurker": {"sha256": "d" * 64, "bytes": 8, "mode": 0o755}}
+        state = {"installed": {"path": app + "/Contents/MacOS/lurker", "layout": "macos", "sha256": "e" * 64,
+                               "files": files, "transaction": transaction},
+                 "candidate": {"sha256": "e" * 64, "files": files},
+                 "package_transaction": {"id": transaction, "restored": False}}
+        with patch("lurker_lab.suites.installed.trusted_path", side_effect=lambda path, directory=False: path) as trusted, \
+             patch("lurker_lab.suites.installed.observe_app_files", return_value={"bytes_match": True, "admin_owned": True}) as observe:
+            self.assertEqual(installed_candidate(case, state), state["installed"]["path"])
+            self.assertEqual(trusted.call_args_list[0].args, (state["installed"]["path"],))
+            self.assertEqual(trusted.call_args_list[1].args, (app, True))
+            observe.assert_called_once_with(app, files)
+
+    def test_mac_cli_refuses_restored_or_mismatched_transactions_before_file_access(self):
+        case = self.fixture.case("S01", host="macos")
+        transaction = "a" * 32
+        installed = {"layout": "macos", "transaction": transaction, "sha256": "b" * 64, "files": {},
+                     "path": "/usr/local/share/lurker-lab/macos-apps/" + transaction + "/Lurker.app/Contents/MacOS/lurker"}
+        for owner in ({}, {"id": "c" * 32, "restored": False}, {"id": transaction, "restored": True}):
+            with self.subTest(owner=owner), patch("lurker_lab.suites.installed.trusted_path", side_effect=AssertionError("must not observe")):
+                with self.assertRaisesRegex(ValueError, "active native package transaction"):
+                    installed_candidate(case, {"installed": installed, "package_transaction": owner})
