@@ -81,7 +81,7 @@ def package_adapter(manager, sudo):
         from . import pacman_packages
         return PackageAdapter(
             manager, pacman_packages.installed, pacman_packages.candidate, pacman_packages.repository_state,
-            [sudo, "-n", pacman_packages.PACMAN, "-Sy", "--noconfirm"],
+            [],
             [sudo, "-n", pacman_packages.PACMAN, "-S", "--needed", "--noconfirm"],
             lambda name, version: name + "=" + version,
         )
@@ -130,6 +130,9 @@ def package_adapter(manager, sudo):
 
 def prepare_packages(profile, sudo, journal, *, apply):
     """Save the selected versions and original state before the first install."""
+    if profile["manager"] == "pacman":
+        from .arch_packages import prepare
+        return prepare(profile, sudo, journal, apply=apply)
     adapter = package_adapter(profile["manager"], sudo)
     journal = Path(journal)
     before = {name: adapter.installed(name) for name in profile["packages"]}
