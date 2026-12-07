@@ -125,6 +125,11 @@ class ClassificationTests(unittest.TestCase):
         self.write(dict(self.value, key=blocked["key"], status="BLOCKED", reason="dependency", steps=[], started=None))
         self.assertEqual([case.status for case in self.collect().cases], ["MISSING", "BLOCKED", "INVALID"])
 
+    def test_non_utf8_log_invalidates_only_its_receipt(self):
+        self.write()
+        (self.root / "logs/compile.txt").write_bytes(b"\xff\xfe")
+        self.assertEqual(self.collect().cases[0].status, "INVALID")
+
 
 if __name__ == "__main__":
     unittest.main()

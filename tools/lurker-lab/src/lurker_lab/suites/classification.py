@@ -86,6 +86,9 @@ def classify_host(round_record, plan_sha256, host, bundle, recipes, cutoff):
             references = value["evidence"] + [step["log"] for step in value["steps"] if step["log"] is not None]
             if any(path not in bundle.files for path in references):
                 raise ValueError("receipt references unpublished evidence")
+            for step in value["steps"]:
+                if step["log"] is not None:
+                    bundle.read(step["log"]).decode("utf-8", errors="strict")
             artifact = value["artifact_sha256"]
             kind = recipe["artifact_kind"]
             if artifact is not None:
