@@ -204,3 +204,41 @@ Observe native mounts, disk names, modules, vnode disks, and CGD devices.
 Inspect each device node separately. Preserve nested native-child ownership after a timeout.
 Compare module configuration without live reference counters. Retain those counters in the raw journal.
 These controls do not complete the filesystem, device, desktop, or recovery qualification cases.
+
+## OpenBSD package controls
+
+Use `openbsd_build.py` to build the native package from the verified staging archive.
+Use `openbsd_package.py` to inspect the complete compressed stream without extraction.
+Match every payload file, SHA-256 digest, native permission, internal link, and packing-list record.
+Admit only `+CONTENTS` and `+DESC` in the archive. Refuse scripts and executable directives.
+
+Use `openbsd_inputs.py` and `openbsd_context.py` to bind the native package context.
+Check the protected package tools, Perl interpreter, and complete native Perl module trees.
+Match each runtime dependency to its exact installed owner and package path.
+Use `openbsd_prepare.py` to seal the package under the active machine lock.
+Keep its native `lurker-VERSION.tgz` filename. Bind exact preparation replay to the original request.
+Use an administrator-controlled native Python with isolated standard-library imports.
+
+Use `openbsd_native.py` for fixed native installation and removal commands.
+Use a private temporary directory and a local package path for each transaction.
+Permit the unsigned local candidate only for its installation command. Preserve global trust and repository settings.
+Do not install missing dependencies, update packages, or remove other packages in this lifecycle.
+
+Use `openbsd_database.py` and `openbsd_state.py` to inspect the complete installed registration.
+Bind the inserted native source URL to the protected candidate.
+Match `+REQUIRING` to the exact dependency owners. Refuse packages with dependents or changed controls.
+Require native payload modes `0555` and `0444`. Bind private directories to their original device and inode values.
+Match the native removal file list to the complete audited payload.
+An installer exit code of zero does not prove a valid installation.
+
+Use `openbsd_mutation.py` to journal installation, inspection, removal, reinstallation, and restoration.
+Use `openbsd_install.py` to connect B05 and B06 to the shared package receipt lifecycle.
+Check each request, stage, action result, and replay against its immutable transaction.
+Preserve the original manual package selection. Retain ownership when a native action is unresolved.
+Use native `procmap` device and inode values to find mapped files, including files with no open descriptor.
+Use native `fstat` to find open descriptors and working directories.
+Apply the memory-map prerequisite in the [host setup specification](../ENVIRONMENT_SETUP/HOSTS.md).
+Refuse removal while a candidate file or directory is in use.
+After native removal, retire only recorded empty private directories with matching inode identities.
+Restore the initial namespace before releasing the machine lock.
+These controls do not complete product pilot admission or full qualification.
