@@ -1,0 +1,153 @@
+"""Admit B04 only after the native Mac build and detached distribution audit."""
+
+from pathlib import Path
+import stat
+import time
+
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.source import private_directory
+from .artifact_file import publish_artifact
+from .schema import digest
+from .workspace import source_clean
+
+
+BUILD_JOBS = ('source-commit', 'source-tree', 'source-clean', 'veracrypt', 'folders', 'cryptomator', 'products', 'launcher', 'dmg')
+AUDIT_JOBS = ('images-before', 'verify-image', 'attach', 'images-attached', 'volume-info', 'verify-mounted-signature',
+              'signing-identity', 'images-before-detach', 'volume-before-detach', 'detach', 'images-after', 'verify-detached-copy')
+
+
+def worker_argv(inputs, module, request, journal, output):
+    if module not in {'macos_pipeline', 'macos_dmg'}:
+        raise ValueError('unknown Mac qualification worker')
+    code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.' + module + ' import main;raise SystemExit(main())'
+    return [inputs.tools['python'], '-I', '-B', '-c', code, str(inputs.tools_archive), '--request', str(request),
+            '--sha256', sha256_file(request), '--journal', str(journal), '--output', str(output)]
+
+
+def output_record(path):
+    info = Path(path).lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 1024**2:
+        raise ValueError('Mac worker result is linked, special or oversized')
+    return read_json(path)
+
+
+def capture_commands(case, journal, names, label):
+    records = {}
+    for name in names:
+        root = Path(journal) / name
+        if not (root / 'result.json').exists():
+            continue
+        record = output_record(root / 'result.json')
+        logs = {}
+        for filename, field in (('native.log', 'log_sha256'), ('stderr.log', 'stderr_sha256')):
+            if field not in record:
+                continue
+            path = root / filename
+            if path.is_symlink() or sha256_file(path) != digest(record[field]):
+                raise ValueError('completed Mac child log changed after its terminal record')
+            logs[filename] = case.add_log(label + '-' + name + '-' + ('stdout' if filename == 'native.log' else 'stderr'),
+                                         path.read_bytes().decode('utf-8', errors='replace').encode('utf-8'))
+        records[name] = record | {'logs': logs}
+    case.add_evidence(label + '-commands', records)
+
+
+def retain_uncertain(case, journal):
+    case.cleanup = 'unknown'
+    case.retained.append({'kind': 'macos-artifact-ownership', 'operation': str(journal), 'reason': 'protocol'})
+
+
+def checked_worker(case, identifier, argv, inputs, observe, limit):
+    remaining = int(case.recipe['timeout_seconds'] - (time.monotonic() - case.beginning))
+    if remaining <= 0:
+        case.check(identifier, None, failure_reason='timeout')
+    result = case.operation(identifier, argv, inputs.source, inputs.environment, timeout_seconds=min(limit, remaining))
+    observed = observe(result)
+    case.check(identifier, observed, argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'],
+               log=result['published_log'], failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
+
+
+def build_macos(case, inputs, identity, cache_root, state, assets, build_runtimes):
+    if identity.system != 'Darwin' or identity.host_id != 'macos' or identity.arch not in {'arm64', 'aarch64', 'x86_64'}:
+        raise ValueError('Mac release adapter requires its native Mac host profile')
+    source_clean(case, inputs)
+    runtime = build_runtimes.get('macos-dmg')
+    if runtime is None:
+        case.block('setup', {'capability': 'build.macos-dmg-runtime', 'problem': 'verified private packaging SDK is unavailable'})
+    if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
+        raise ValueError('Mac build and distribution auditors differ from the frozen suite archive')
+    architecture = 'arm64' if identity.arch == 'aarch64' else identity.arch
+    version = case.recipe['parameters']['version']
+    cache = private_directory(cache_root)
+    pipeline = case.work / 'native-build-pipeline'
+    request, output = case.work / 'macos-build-request.json', case.work / 'macos-build-result.json'
+    atomic_json(request, {'source': str(inputs.source), 'product': {key: inputs.product[key] for key in ('commit', 'tree')},
+                         'target': inputs.environment['CARGO_TARGET_DIR'], 'cache': str(cache), 'tools': inputs.tools,
+                         'environment': inputs.environment, 'jobs': inputs.jobs, 'architecture': architecture,
+                         'assets': assets, 'runtime': runtime})
+    built = {}
+
+    def observed_build(result):
+        try:
+            built.update(output_record(output))
+            capture_commands(case, pipeline, BUILD_JOBS, 'macos-build')
+            valid = (result['exit'] == 0 and built.get('built') is True
+                     and built.get('source_commit') == inputs.product['commit']
+                     and built.get('candidate') == str(inputs.source / 'dist' / ('Lurker-' + version + '-macos-' + architecture + '.dmg'))
+                     and built.get('inputs') == str(pipeline / 'inputs.json'))
+            if valid:
+                candidate = Path(built['candidate'])
+                info = candidate.lstat()
+                valid = (stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 0 < info.st_size <= 8 * 1024**3
+                         and info.st_size == built['bytes'] and sha256_file(candidate) == digest(built['sha256'])
+                         and sha256_file(pipeline / 'inputs.json') == digest(built['inputs_sha256']))
+        except (OSError, ValueError, KeyError, TypeError):
+            valid = False
+        case.add_evidence('macos-build-result', built)
+        if not valid:
+            # A failed product packager can retain its private image attachment.
+            # Keep the machine lock until the original journal is reconciled.
+            retain_uncertain(case, pipeline)
+        return 0 if valid else result['exit'] if result['exit'] not in (0, None) else None
+
+    checked_worker(case, 'native-build-exit', worker_argv(inputs, 'macos_pipeline', request, pipeline, output),
+                   inputs, observed_build, 86400)
+    case.artifact_sha256 = built['sha256']
+    candidate = Path(built['candidate'])
+    audit_root = case.work / 'distribution-audit'
+    request, output = case.work / 'macos-audit-request.json', case.work / 'macos-audit-result.json'
+    atomic_json(request, {'candidate': str(candidate), 'sha256': built['sha256'], 'bytes': built['bytes'],
+                         'inputs': built['inputs'], 'inputs_sha256': built['inputs_sha256'], 'version': version,
+                         'architecture': architecture, 'commit': inputs.product['commit'], 'assets': assets})
+    audited = {}
+
+    def observed_audit(result):
+        try:
+            audited.update(output_record(output))
+            capture_commands(case, audit_root, AUDIT_JOBS, 'macos-audit')
+            valid = (result['exit'] == 0 and audited.get('valid') is True and audited.get('retained') is False
+                     and audited.get('detached') is True and audited.get('sha256') == built['sha256']
+                     and audited.get('bytes') == built['bytes'] and audited.get('source_commit') == inputs.product['commit']
+                     and audited.get('app') == str(audit_root / 'Lurker.app')
+                     and audited.get('app_audit') == str(audit_root / 'app-audit.json'))
+        except (OSError, ValueError, KeyError, TypeError):
+            valid = False
+        case.add_evidence('macos-distribution-result', audited)
+        if audited.get('retained') is not False:
+            retain_uncertain(case, audit_root)
+        return valid
+
+    checked_worker(case, 'staged-manifest-valid', worker_argv(inputs, 'macos_dmg', request, audit_root, output),
+                   inputs, observed_audit, 7200)
+    case.check('staged-products', audited.get('products', []))
+    case.check('backend-set', audited.get('backends', []))
+    app_audit = read_json(audit_root / 'app-audit.json')
+    build_inputs = read_json(pipeline / 'inputs.json')
+    case.add_evidence('macos-app-audit', app_audit)
+    case.add_evidence('macos-build-inputs', build_inputs)
+    relative = 'evidence/' + case.prefix + '-staged.dmg'
+    destination = case.result_root / relative
+    published = publish_artifact(candidate, destination, built['sha256'])
+    case.evidence.append(relative)
+    state.setdefault('artifacts', []).append({'name': 'B04-native-dmg', 'kind': 'staged', **published})
+    state['staged'] = {'archive': destination, 'sha256': built['sha256'], 'kind': 'macos-dmg', 'version': version,
+                       'app': audit_root / 'Lurker.app', 'files': app_audit['files'], 'inputs': build_inputs, 'observation': audited}
