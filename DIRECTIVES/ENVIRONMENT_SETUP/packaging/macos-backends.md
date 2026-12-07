@@ -14,6 +14,7 @@ The setup receipt records the wheel digests and the installed file digests.
 `lurker-env verify` checks these files again.
 
 The managed development activation exports this site through `PYTHONPATH`.
+It sets `PYTHONDONTWRITEBYTECODE=1` to prevent unverified Python cache files.
 The qualification worker adds the verified site only to its build subprocess.
 Installed product commands use a separate environment without this override.
 Keep this site separate from the system Python and the application payload.
