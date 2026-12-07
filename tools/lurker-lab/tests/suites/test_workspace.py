@@ -50,8 +50,10 @@ class WorkspaceAdapterTests(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def case(self, identifier):
+    def case(self, identifier, configure=None):
         recipe = next(item for item in pilot_recipes("debian", sha256_file(self.source / "Cargo.lock")) if item["id"] == identifier)
+        if configure is not None:
+            configure(recipe)
         frozen = plan()
         frozen.update(created=utc_text(utc_now()), deadline=utc_text(utc_now() + timedelta(minutes=1)),
                       product_commit=self.product["commit"], product_tree=self.product["tree"])

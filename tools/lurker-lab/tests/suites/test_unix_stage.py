@@ -12,18 +12,18 @@ from lurker_lab.suites.unix_stage import MANIFEST, PRODUCTS, inspect_archive, ma
 COMMIT = "a" * 40
 
 
-def payload():
+def payload(commit=COMMIT):
     files = {"bin/" + name: b"\x7fELF\x02\x01" + b"\0" * 12 + b"\x3e\0" + name.encode() for name in PRODUCTS}
     files["share/lurker/licenses/LURKER-LICENSE"] = b"Fixture notice\n"
     files["share/lurker/licenses/rust/fixture/LICENSE"] = b"Fixture dependency notice\n"
-    files["share/lurker/licenses/rust/packages.json"] = json_bytes({"source_commit": COMMIT, "products": list(PRODUCTS), "packages": [{"name": "fixture"}]})
-    rust = {"source_commit": COMMIT, "backend": "binaries",
+    files["share/lurker/licenses/rust/packages.json"] = json_bytes({"source_commit": commit, "products": list(PRODUCTS), "packages": [{"name": "fixture"}]})
+    rust = {"source_commit": commit, "backend": "binaries",
             "files": {name: {"sha256": hashlib.sha256(files["bin/" + name]).hexdigest()} for name in PRODUCTS},
             "rust_notices": {"files": {name.removeprefix("share/lurker/licenses/rust/"):
                                 {"sha256": hashlib.sha256(data).hexdigest(), "executable": False}
                                 for name, data in files.items() if name.startswith("share/lurker/licenses/rust/")}}}
     files["share/lurker/provenance/rust-binaries.json"] = json_bytes(rust)
-    manifest = {"schema": 1, "source_commit": COMMIT, "os": "Linux", "architecture": "x86_64", "selected_backends": [],
+    manifest = {"schema": 1, "source_commit": commit, "os": "Linux", "architecture": "x86_64", "selected_backends": [],
                 "desktop_runtime": {"renderer": "Slint/winit software renderer"},
                 "native_dependencies": [{"file": "bin/" + name, "bundled": True, "dependencies": []} for name in PRODUCTS],
                 "files": {name: {"sha256": hashlib.sha256(data).hexdigest(), "executable": name.startswith("bin/")} for name, data in files.items()}}
