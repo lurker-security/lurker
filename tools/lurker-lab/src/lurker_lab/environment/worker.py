@@ -13,7 +13,7 @@ from lurker_lab.common.inventory import Host
 from lurker_lab.common.jobs import start_worker
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.common.source import checkout_source, private_directory
+from lurker_lab.common.source import checkout_source, observe_checkout, private_directory
 from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
@@ -86,15 +86,18 @@ def execute(request, job):
         from . import netbsd
         native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
+    destination = Path(roots["source_root"]) / "development"
     checkout = None
     if request["action"] == "apply":
-        destination = Path(roots["source_root"]) / "development"
         existed = destination.exists()
         checkout = checkout_source(request["bundle_path"], destination, request["source"],
                                    git_path=request["git"], development=True)
         if not existed:
             changes.append({"id": "development-checkout", "owner": identity.uid, "before": None,
                             "observed": checkout, "status": "ready"})
+    else:
+        requested = (previous.get("checkout") or {}).get("requested_commit") if previous else None
+        checkout = observe_checkout(destination, requested, request["git"])
     capabilities = probe_capabilities(host, identity, profile, alias_directory)
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)

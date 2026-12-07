@@ -7,7 +7,7 @@ import unittest
 import zipfile
 
 from lurker_lab.common.records import atomic_json, read_json
-from lurker_lab.common.source import bundle_source, checkout_source, package_tools, private_directory
+from lurker_lab.common.source import bundle_source, checkout_source, observe_checkout, package_tools, private_directory
 
 
 class SourceTests(unittest.TestCase):
@@ -37,6 +37,13 @@ class SourceTests(unittest.TestCase):
             initial = checkout_source(bundle, development, expected, development=True)
             self.assertFalse(initial["dirty"])
             (development / "file").write_text("developer's edit\n")
+            index = development / ".git/index"
+            before = (index.read_bytes(), index.stat().st_mtime_ns)
+            observed = observe_checkout(development, expected["commit"])
+            self.assertTrue(observed["dirty"])
+            self.assertEqual(observed["commit"], expected["commit"])
+            self.assertEqual((index.read_bytes(), index.stat().st_mtime_ns), before)
+            self.assertIsNone(observe_checkout(root / "absent"))
             repeated = checkout_source(bundle, development, expected, development=True)
             self.assertTrue(repeated["dirty"])
             self.assertEqual((development / "file").read_text(), "developer's edit\n")

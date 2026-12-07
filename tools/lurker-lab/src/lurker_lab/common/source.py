@@ -15,7 +15,7 @@ SOURCE_REF = "refs/heads/lurker-source"
 
 
 def git(repo, *args, executable="git"):
-    return subprocess.check_output([executable, "-C", str(repo), *args], text=True).strip()
+    return subprocess.check_output([executable, "--no-optional-locks", "-C", str(repo), *args], text=True).strip()
 
 
 def bundle_source(repo, revision, destination):
@@ -81,6 +81,22 @@ def private_directory(path):
     return path
 
 
+def observe_checkout(destination, requested_commit=None, git_path="git"):
+    destination = Path(destination)
+    if destination.is_symlink():
+        raise ValueError("checkout root cannot be a symbolic link")
+    if not destination.exists():
+        return None
+    if not (destination / ".git").is_dir() or (destination / ".git").is_symlink():
+        raise ValueError("existing checkout lacks its own Git directory")
+    return {
+        "path": str(destination), "requested_commit": requested_commit,
+        "commit": git(destination, "rev-parse", "HEAD", executable=git_path),
+        "tree": git(destination, "rev-parse", "HEAD^{tree}", executable=git_path),
+        "dirty": bool(git(destination, "status", "--porcelain", "--untracked-files=all", executable=git_path)),
+    }
+
+
 def checkout_source(bundle, destination, expected, git_path="git", development=False):
     bundle = Path(bundle)
     if sha256_file(bundle) != expected["sha256"]:
@@ -110,12 +126,7 @@ def checkout_source(bundle, destination, expected, git_path="git", development=F
                 raise ValueError("cloned commit or tree differs from the source manifest")
             # The persistent bundle remains the local origin until the developer configures a server.
             os.rename(checkout, destination)
-    return {
-        "path": str(destination), "requested_commit": expected["commit"],
-        "commit": git(destination, "rev-parse", "HEAD", executable=git_path),
-        "tree": git(destination, "rev-parse", "HEAD^{tree}", executable=git_path),
-        "dirty": bool(git(destination, "status", "--porcelain", "--untracked-files=all", executable=git_path)),
-    }
+    return observe_checkout(destination, expected["commit"], git_path)
 
 
 RECEIVE = r'''
