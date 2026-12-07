@@ -2,18 +2,18 @@
 
 import argparse
 import hashlib
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import platform
 import re
 import stat
 import tarfile
 
 from lurker_lab.common.records import atomic_json, sha256_file
+from .bsd_archive import complete_tar_stream, payload_links
 from .bsd_payload import validate_bsd_files
 from .bundles import load_json
 from .netbsd_metadata import PREFIX, inspect_build_info, inspect_plist, validate_dependencies
 from .schema import digest, evidence_path, fields
-from .unix_stage import resolve_link
 
 
 CONTROLS = {'+CONTENTS': 0o644, '+BUILD_INFO': 0o644, '+COMMENT': 0o444, '+DESC': 0o444}
@@ -71,35 +71,11 @@ def archive_inventory(package, expected_files):
                     raise ValueError('NetBSD payload file is truncated')
                 files[rooted] = {'sha256': sha.hexdigest(), 'executable': executable}
                 native_md5[rooted] = md5.hexdigest()
-        # Read the complete gzip stream. A second archive or hidden trailing
-        # header must not be accepted by a different native archive reader.
-        source.fileobj.seek(encoded_end)
-        padding = 0
-        for block in iter(lambda: source.fileobj.read(1024**2), b''):
-            padding += len(block)
-            if any(block) or padding > 1024**2:
-                raise ValueError('NetBSD archive has nonzero or excessive trailing data')
-        if padding < 1024:
-            raise ValueError('NetBSD archive omits its complete tar end records')
+        complete_tar_stream(source, encoded_end)
     if set(controls) != set(CONTROLS) or files != expected_files:
         raise ValueError('NetBSD archive control set or payload differs from the verified staging inputs')
-    complete = dict(members)
-    directories = set()
-    for name in members:
-        for parent in PurePosixPath(name).parents:
-            if str(parent) == '.':
-                continue
-            if str(parent) in members:
-                raise ValueError('NetBSD payload has a nondirectory ancestor')
-            directory = tarfile.TarInfo(str(parent))
-            directory.type = tarfile.DIRTYPE
-            complete[str(parent)] = directory
-            if str(parent).startswith(PREFIX):
-                directories.add(str(parent))
-    for name, member in members.items():
-        if member.issym() and not resolve_link(name, complete).startswith(PREFIX):
-            raise ValueError('NetBSD payload link leaves its native payload prefix')
-    return {'files': files, 'controls': controls, 'native_md5': native_md5, 'directories': sorted(directories),
+    directories = payload_links(members, PREFIX)
+    return {'files': files, 'controls': controls, 'native_md5': native_md5, 'directories': directories,
             'control_sha256': {name: hashlib.sha256(value).hexdigest() for name, value in sorted(controls.items())}}
 
 
