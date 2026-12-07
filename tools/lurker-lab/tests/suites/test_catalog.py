@@ -23,6 +23,7 @@ class PilotCatalogTests(unittest.TestCase):
             self.assertFalse(any(item["id"].startswith(excluded) for item in recipe["assertions"]))
         self.assertNotIn("unknown", recipes["S01"]["parameters"])
         self.assertNotIn("wrong_diagnostic", recipes["E01"]["parameters"])
+        self.assertNotIn("private_diagnostics", recipes["E01"]["parameters"])
         self.assertEqual(recipes["B04"]["parameters"]["version"], recipes["B05"]["parameters"]["version"])
 
     def test_all_eleven_native_profiles_expand_the_same_fixed_pilot_ids(self):

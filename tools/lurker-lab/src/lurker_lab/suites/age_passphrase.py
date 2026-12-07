@@ -82,7 +82,7 @@ def age_passphrase(case, inputs, identity, state, fixture):
             raise ValueError("pinned input changed before private staging")
         atomic_bytes(source, data)
         credential = secrets.token_urlsafe(32).encode("ascii")
-        result = case.terminal_operation("age-encrypt", [binary, "encrypt", "--type", "age", "--passphrase", str(source), str(cipher)],
+        result = case.private_terminal_operation("age-encrypt", [binary, "encrypt", "--type", "age", "--passphrase", str(source), str(cipher)],
                                          case.work, environment, inputs, ["Passphrase: ", "Confirm passphrase: "], [credential, credential])
         terminal_check(case, "encrypt-terminal-protocol", result)
         case.check("encrypt-exit", result["exit"])
@@ -90,7 +90,7 @@ def age_passphrase(case, inputs, identity, state, fixture):
         case.add_evidence("encrypted-file", encrypted)
         case.check("cipher-private", encrypted["private"])
         case.check("ciphertext-nonempty-and-distinct", encrypted.get("bytes", 0) > 0 and encrypted.get("sha256") != expected["sha256"])
-        result = case.terminal_operation("age-decrypt", [binary, "decrypt", "--type", "age", "--passphrase", str(cipher), str(restored)],
+        result = case.private_terminal_operation("age-decrypt", [binary, "decrypt", "--type", "age", "--passphrase", str(cipher), str(restored)],
                                          case.work, environment, inputs, ["Passphrase: "], [credential])
         terminal_check(case, "correct-decrypt-terminal-protocol", result)
         case.check("correct-decrypt-exit", result["exit"])
@@ -103,12 +103,12 @@ def age_passphrase(case, inputs, identity, state, fixture):
             wrong_credential = secrets.token_urlsafe(32).encode("ascii")
             if wrong_credential == credential:
                 raise ValueError("private case credentials unexpectedly match")
-            result = case.terminal_operation("age-wrong-decrypt", [binary, "decrypt", "--type", "age", "--passphrase", str(cipher), str(wrong)],
+            result = case.private_terminal_operation("age-wrong-decrypt", [binary, "decrypt", "--type", "age", "--passphrase", str(cipher), str(wrong)],
                                              case.work, environment, inputs, ["Passphrase: "], [wrong_credential])
             terminal_check(case, "wrong-decrypt-terminal-protocol", result)
             case.check("wrong-decrypt-completed", result["status"] == "completed")
             case.check("wrong-decrypt-exit", result["exit"])
-            case.check("wrong-diagnostic", case.recipe["parameters"]["wrong_diagnostic"] in Path(result["log"]).read_text())
+            case.check("wrong-diagnostic", result['diagnostics'].get('wrong') is True)
             case.check("wrong-output-absent", not os.path.lexists(wrong))
             staging = sum(len(list(directory.glob(".lurker-file-*"))) for directory in (payload, Path(environment["TMPDIR"]), Path(environment["HOME"])))
             case.add_evidence("wrong-private-staging", {"count": staging})

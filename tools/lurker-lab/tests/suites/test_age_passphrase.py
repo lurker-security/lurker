@@ -64,7 +64,7 @@ class NativeAgeCaseTests(unittest.TestCase):
         case = self.fixture.case("E01", configure, host=host)
         with patch("lurker_lab.suites.age_passphrase.installed_candidate", side_effect=self.installed), \
              patch("lurker_lab.suites.age_passphrase.secrets.token_urlsafe", side_effect=[RIGHT, WRONG]) as credentials, \
-             patch.object(case, "terminal_operation", wraps=case.terminal_operation) as terminal:
+             patch.object(case, "private_terminal_operation", wraps=case.private_terminal_operation) as terminal:
             system = "Darwin" if host == "macos" else platform.system()
             result = case.run(lambda item: age_passphrase(item, self.inputs, SimpleNamespace(system=system), {}, self.payload))
             if host == "macos":
@@ -76,6 +76,8 @@ class NativeAgeCaseTests(unittest.TestCase):
                     data = path.read_bytes()
                     self.assertNotIn(RIGHT.encode(), data, str(path))
                     self.assertNotIn(WRONG.encode(), data, str(path))
+                    self.assertNotIn(RIGHT.encode().hex().encode(), data, str(path))
+                    self.assertNotIn(WRONG.encode().hex().encode(), data, str(path))
         self.assertFalse(list((case.work / "payload").iterdir()))
         return result
 
@@ -84,6 +86,11 @@ class NativeAgeCaseTests(unittest.TestCase):
         self.assertEqual((result["status"], result["cleanup"]), ("PASS", "clean"))
         self.assertEqual(result["steps"][-1]["id"], "cleanup-complete")
         self.assertEqual(self.payload.read_bytes(), b"Public protocol fixture bytes.\n" * 20)
+
+    def test_encoded_terminal_credentials_are_withheld_before_any_output_is_persisted(self):
+        self.binary.write_text(self.binary.read_text().replace('# OUTPUT_MODE', 'print(credential.hex())'))
+        result = self.execute()
+        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
 
     def test_mac_policy_runs_only_the_successful_round_trip_and_owned_file_cleanup(self):
         result = self.execute(host="macos")

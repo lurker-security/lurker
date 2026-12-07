@@ -105,7 +105,8 @@ def pilot_recipes(host, lockfile_sha256):
          [assertion("installed-artifact-match")] + ([assertion("storage-inventory-readable")] if host in {"freebsd", "dragonflybsd", "netbsd", "openbsd", "macos"} else []) + [assertion("help-exit", 0),
           assertion("help-subcommands", ["create", "mount", "unmount", "encrypt", "decrypt"], "set"),
           assertion("unknown-completed"), assertion("unknown-exit", {"min": 1, "max": 255}, "integer-range"), assertion("storage-unchanged")]),
-        ("E01", "file", "age-passphrase", "installed", 600, ["B05"], "bitcoin-pdf", "private-files-removed", {"input": BITCOIN, "wrong_diagnostic": "Decrypting age file:"},
+        ("E01", "file", "age-passphrase", "installed", 600, ["B05"], "bitcoin-pdf", "private-files-removed",
+         {"input": BITCOIN, "private_diagnostics": {"age-wrong-decrypt": {"wrong": "Decrypting age file:"}}},
          [assertion("installed-artifact-match"), assertion("pinned-input-match"), assertion("encrypt-terminal-protocol"), assertion("encrypt-exit", 0),
           assertion("cipher-private"), assertion("ciphertext-nonempty-and-distinct"), assertion("correct-decrypt-terminal-protocol"), assertion("correct-decrypt-exit", 0),
           assertion("restored-byte-match"), assertion("restored-private"),
@@ -125,7 +126,7 @@ def pilot_recipes(host, lockfile_sha256):
                 recipe["parameters"]["version"] = "0.1.0"
             if recipe["id"] in {"S01", "E01"}:
                 recipe["parameters"]["happy_only"] = True
-                prefix, parameter = ("unknown-", "unknown") if recipe["id"] == "S01" else ("wrong-", "wrong_diagnostic")
+                prefix, parameter = ("unknown-", "unknown") if recipe["id"] == "S01" else ("wrong-", "private_diagnostics")
                 recipe["assertions"] = [item for item in recipe["assertions"] if not item["id"].startswith(prefix)]
                 recipe["parameters"].pop(parameter)
     return recipes
