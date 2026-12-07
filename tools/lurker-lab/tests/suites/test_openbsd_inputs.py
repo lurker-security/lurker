@@ -1,9 +1,12 @@
+from pathlib import Path
 import platform
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.openbsd_inputs import dependency_paths, native_toolchain, observe_inputs
+from lurker_lab.suites.openbsd_context import verify_context
+from lurker_lab.suites.native_probe import native_query
 import test_workspace as fixtures
 
 
@@ -42,6 +45,16 @@ class NativeOpenbsdInputControls(unittest.TestCase):
         self.assertIn('/usr/libdata/perl5/OpenBSD/PkgAdd.pm', observed['toolchain']['files'])
         self.assertIn('/usr/bin/perl', observed['toolchain']['files'])
         self.assertTrue(any(value.startswith('xkbcommon.') for value in observed['wantlibs']))
+        journal = case.work/'context-verification'
+        journal.mkdir()
+        counter = 0
+        def query(argv):
+            nonlocal counter
+            counter += 1
+            value = native_query(journal, 'query-'+str(counter), argv, timeout=30, limit=1024**2)
+            return {'exit': value['exit'], 'stdout': Path(value['stdout']['path']).read_text(),
+                    'stderr': Path(value['stderr']['path']).read_text()}
+        self.assertTrue(verify_context(observed, query)['valid'])
 
     def test_external_dependency_bytes_must_match_the_verified_stage(self):
         manifest = self.manifest | {'native_dependencies': [{'dependencies': [{'bundled': False, 'path': '/usr/local/bin/python3.14',
