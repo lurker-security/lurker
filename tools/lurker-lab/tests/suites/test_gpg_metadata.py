@@ -36,6 +36,18 @@ class GnuPGMetadataTests(unittest.TestCase):
                                  'count': 65011712, 'wrapped_session_key_bytes': 0, 'encrypted_data_tag': 18, 'encrypted_data_version': 1})
         self.assertNotIn('Salt1234', str(value))
 
+    def test_native_v5_authenticated_session_key_and_payload_fields_are_observed(self):
+        body = bytes([5, 9, 2]) + SKESK[2:] + bytes(15) + bytes(48)
+        result = observe_symmetric_prefix(io.BytesIO(packet(3, body) + bytes([0xd4, 233, 1, 9, 2, 16])))
+        self.assertTrue(result['valid'])
+        self.assertEqual((result['skesk_version'], result['cipher'], result['skesk_aead']), (5, 9, 2))
+        self.assertEqual((result['hash'], result['count'], result['wrapped_session_key_bytes']), (10, 65011712, 48))
+        self.assertEqual((result['encrypted_data_tag'], result['encrypted_data_cipher'], result['encrypted_data_aead']), (20, 9, 2))
+        for bad in (body[:20], bytes([5, 9, 9]) + body[3:]):
+            with self.assertRaises(ValueError):
+                symmetric_key_fields(bad)
+        self.assertFalse(observe_symmetric_prefix(io.BytesIO(packet(3, body) + ENCRYPTED))['valid'])
+
     def test_all_definite_legacy_headers_and_new_five_octet_lengths_are_supported(self):
         for encoding in ('old-one', 'old-two', 'old-four', 'new-five'):
             with self.subTest(encoding=encoding):

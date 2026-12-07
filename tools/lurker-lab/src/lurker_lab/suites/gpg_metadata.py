@@ -25,10 +25,23 @@ def symmetric_key_fields(body):
     if len(body) < 4:
         raise ValueError('incomplete SKESK')
     version = body[0]
+    extra = {}
     if version == 4:
         cipher = body[1]
         used, result = s2k(body[2:])
         wrapped = len(body) - used - 2
+    elif version == 5:
+        # Native GnuPG LibrePGP SKESKv5: cipher, AEAD, S2K, nonce,
+        # encrypted session key, and authentication tag (encrypt.c).
+        cipher, aead = body[1:3]
+        used, result = s2k(body[3:])
+        nonce = {1: 16, 2: 15, 3: 12}.get(aead)
+        if nonce is None:
+            raise ValueError('invalid v5 SKESK cipher mode')
+        wrapped = len(body) - 3 - used - nonce
+        if wrapped < 16:
+            raise ValueError('incomplete v5 authenticated session key')
+        extra['skesk_aead'] = aead
     elif version == 6:
         if len(body) < 5:
             raise ValueError('incomplete v6 SKESK')
@@ -42,7 +55,7 @@ def symmetric_key_fields(body):
             raise ValueError('incomplete authenticated session key')
     else:
         raise ValueError('unsupported SKESK version')
-    return {'skesk_version': version, 'cipher': cipher, **result, 'wrapped_session_key_bytes': wrapped}
+    return {'skesk_version': version, 'cipher': cipher, **result, 'wrapped_session_key_bytes': wrapped, **extra}
 
 
 def observe_symmetric_prefix(stream):
@@ -87,13 +100,13 @@ def observe_symmetric_prefix(stream):
         profile = symmetric_key_fields(read(length))
         version = profile['skesk_version']
         tag, length, partial = packet()
-        if tag != 18 or length < 1 or (partial and length < 512):
+        if tag not in (18, 20) or length < 1 or (partial and length < 512):
             raise ValueError('expected an integrity-protected encrypted packet')
         data_version = number(1)
-        if (version, data_version) not in ((4, 1), (6, 2)):
+        if (tag, data_version) != {4: (18, 1), 5: (20, 1), 6: (18, 2)}[version]:
             raise ValueError('incompatible SKESK and SEIPD versions')
         data_profile = {}
-        if data_version == 2:
+        if (tag, data_version) in ((18, 2), (20, 1)):
             if length < 4:
                 raise ValueError('incomplete SEIPDv2 parameters')
             data_profile = {'encrypted_data_cipher': number(1), 'encrypted_data_aead': number(1)}
