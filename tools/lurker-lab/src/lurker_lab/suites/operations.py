@@ -6,6 +6,7 @@ from pathlib import Path
 from lurker_lab.common.inventory import HOST_IDS
 from .age_passphrase import age_passphrase
 from .deb_install import cycle_deb, install_deb
+from .arch_install import cycle_arch, install_arch
 from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from .linux_smoke import cli_smoke
@@ -25,7 +26,7 @@ def supported_operations(host_id):
     if host_id not in HOST_IDS:
         raise ValueError("unknown native case host")
     result = set(SOURCE) | {"release-build"}
-    if host_id in {"debian", "ubuntu", "fedora", "opensuse", "freebsd", "dragonflybsd", "macos"}:
+    if host_id in {"archlinux", "debian", "ubuntu", "fedora", "opensuse", "freebsd", "dragonflybsd", "macos"}:
         result.update({"package-install", "package-cycle", "cli-smoke", "age-passphrase"})
     return result
 
@@ -50,6 +51,8 @@ def execute_case(case, context):
             return install_pkg(case, inputs, identity, state, transaction, context["lock"])
         if identity.host_id in {"fedora", "opensuse"}:
             return install_rpm(case, inputs, identity, state, context["assets"], transaction, context["lock"])
+        if identity.host_id == "archlinux":
+            return install_arch(case, inputs, identity, state, context["assets"], transaction, context["lock"])
         return install_deb(case, inputs, identity, state, context["assets"], transaction, context["lock"])
     if operation == "package-cycle":
         if identity.host_id == "macos":
@@ -58,6 +61,8 @@ def execute_case(case, context):
             return cycle_pkg(case, inputs, identity, state)
         if identity.host_id in {"fedora", "opensuse"}:
             return cycle_rpm(case, inputs, identity, state)
+        if identity.host_id == "archlinux":
+            return cycle_arch(case, inputs, identity, state)
         return cycle_deb(case, inputs, identity, state)
     if operation == "cli-smoke":
         if identity.host_id == "macos":

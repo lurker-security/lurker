@@ -13,6 +13,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("debian"))
         self.assertEqual(supported_operations("fedora"), supported_operations("debian"))
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
+        self.assertEqual(supported_operations("archlinux"), supported_operations("debian"))
         self.assertNotIn("package-install", supported_operations("netbsd"))
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"), supported_operations("debian"))
@@ -71,3 +72,11 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 with self.subTest(host=host, operation=operation), patch("lurker_lab.suites.operations." + adapter, return_value="native-control") as native:
                     self.assertEqual(execute_case(case, context), "native-control")
                     native.assert_called_once()
+
+    def test_arch_uses_its_native_lifecycle_and_shared_linux_smoke(self):
+        context = {"inputs": object(), "identity": SimpleNamespace(host_id="archlinux"), "state": {}, "assets": {}, "lock": {"token": "inert-control"}}
+        for operation, adapter in (("package-install", "install_arch"), ("package-cycle", "cycle_arch"), ("cli-smoke", "cli_smoke")):
+            case = SimpleNamespace(recipe={"operation": operation}, plan_sha256="1"*64, planned={"key": "frozen-key"})
+            with self.subTest(operation=operation), patch("lurker_lab.suites.operations." + adapter, return_value="native-control") as native:
+                self.assertEqual(execute_case(case, context), "native-control")
+                native.assert_called_once()
