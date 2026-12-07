@@ -34,13 +34,22 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
         if read_json(root / "claim.json") != expected:
             raise ValueError("worker launch claim differs from the existing operation")
         return observe_job(root)
+    prefixes = [str(tools_path)]
+    runtime = request.get("report_runtime")
+    if runtime is not None:
+        from lurker_lab.environment.report_runtime import inventory
+        if (runtime["python"] != request["python"]
+                or sha256_file(Path(request["python"]).resolve()) != runtime["context"]["python"]["sha256"]
+                or inventory(runtime["site"]) != runtime["files"]):
+            raise ValueError("worker report runtime differs from its setup receipt")
+        prefixes.append(runtime["site"])
     private_directory(root.parent)
     root.mkdir(mode=0o700)
     atomic_json(root / "claim.json", expected)
-    code = "import sys; sys.path.insert(0,sys.argv.pop(1)); from " + module + " import main; raise SystemExit(main())"
+    code = "import sys;sys.path[:0]=[sys.argv.pop(1) for _ in range(" + str(len(prefixes)) + ")];from " + module + " import main;raise SystemExit(main())"
     with (root / "worker.log").open("xb") as log:
         process = subprocess.Popen(
-            [request["python"], "-c", code, str(tools_path), str(request_path), str(root)],
+            [request["python"], "-I", "-B", "-c", code, *prefixes, str(request_path), str(root)],
             stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True,
         )
     atomic_json(root / "launcher.json", {"pid": process.pid, "signature": process_identity(process.pid)})

@@ -1,11 +1,15 @@
 from pathlib import Path
 import os
+import sys
+import time
+import zipfile
 from unittest.mock import patch
 import tempfile
 import unittest
 
 from lurker_lab.common.jobs import launch_job, observe_job, process_identity
 from lurker_lab.common.records import atomic_json, sha256_file
+from lurker_lab.environment.report_runtime import inventory
 
 
 class JobTests(unittest.TestCase):
@@ -47,6 +51,35 @@ class JobTests(unittest.TestCase):
             self.assertEqual(observe_job(root)["status"], "running")
             atomic_json(root / "worker.json", {"pid": os.getpid(), "signature": "old process"})
             self.assertEqual(observe_job(root)["status"], "stopped")
+
+    def test_native_worker_imports_only_the_verified_explicit_report_runtime(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            site = root / "runtime"
+            site.mkdir()
+            (site / "native_report_fixture.py").write_text("VALUE='verified private runtime'\n")
+            runtime = {"python": sys.executable, "context": {"python": {"sha256": sha256_file(Path(sys.executable).resolve())}},
+                       "site": str(site), "files": inventory(site)}
+            request, tools, job = root / "request.json", root / "tools.zip", root / "job"
+            atomic_json(request, {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime})
+            worker = "import json,pathlib,sys,native_report_fixture\ndef main():\n pathlib.Path(sys.argv[2],'terminal.json').write_text(json.dumps({'status':native_report_fixture.VALUE}))\n return 0\n"
+            with zipfile.ZipFile(tools, "w") as archive:
+                archive.writestr("lurker_lab/__init__.py", "")
+                archive.writestr("lurker_lab/suites/__init__.py", "")
+                archive.writestr("lurker_lab/suites/worker.py", worker)
+            result = launch_job(job, request, sha256_file(request), tools, sha256_file(tools), "lurker_lab.suites.worker")
+            deadline = time.monotonic() + 5
+            while result["status"] == "running" and time.monotonic() < deadline:
+                time.sleep(0.01)
+                result = observe_job(job)
+            self.assertEqual(result["status"], "terminal")
+            self.assertEqual(result["result"], {"status": "verified private runtime"})
+            (site / "native_report_fixture.py").write_text("VALUE='changed runtime'\n")
+            with patch("subprocess.Popen") as popen:
+                with self.assertRaisesRegex(ValueError, "differs from its setup"):
+                    launch_job(root / "new-job", request, sha256_file(request), tools, sha256_file(tools), "lurker_lab.suites.worker")
+                popen.assert_not_called()
+            self.assertFalse((root / "new-job").exists())
 
 
 if __name__ == "__main__":
