@@ -3,6 +3,8 @@
 import hashlib
 from importlib.resources import files
 import json
+import os
+from pathlib import Path, PurePosixPath
 import re
 
 from lurker_lab.common.inventory import HOST_IDS
@@ -23,8 +25,35 @@ def load_profile(host_id):
             or any(not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_+.:,%~-]*", value)
                    for value in pins.values())):
         raise ValueError("invalid profile package version pin")
+    tool_candidates(profile)
     profile["sha256"] = hashlib.sha256(raw).hexdigest()
     return profile
+
+
+def tool_candidates(profile):
+    options = profile.get('tool_candidates', {})
+    if not isinstance(options, dict) or not options.keys() <= profile.get('tools', {}).keys():
+        raise ValueError('invalid profile tool candidates')
+    for candidates in options.values():
+        if not isinstance(candidates, list) or not candidates:
+            raise ValueError('empty profile tool candidates')
+        if any(not isinstance(path, str) or not path.startswith('/') or '..' in PurePosixPath(path).parts
+               or not re.fullmatch(r'/[a-zA-Z0-9_+./-]+', path) for path in candidates):
+            raise ValueError('invalid profile tool candidate path')
+        if len(set(candidates)) != len(candidates):
+            raise ValueError('duplicate profile tool candidates')
+    return options
+
+
+def select_tools(profile, configured):
+    selected = dict(profile.get('tools', {}))
+    for name, candidates in tool_candidates(profile).items():
+        if name not in configured:
+            for path in candidates:
+                if Path(path).is_file() and os.access(path, os.X_OK):
+                    selected[name] = path
+                    break
+    return selected | configured
 
 
 def check_release(profile, identity):

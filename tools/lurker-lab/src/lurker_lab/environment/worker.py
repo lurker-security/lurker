@@ -17,7 +17,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .package_checkpoint import prepare as prepare_package_stage
 from .probes import capability, probe_capabilities, tool_environment
-from .profiles import check_release, load_profile
+from .profiles import check_release, load_profile, select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
 from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_kernel, linux_ufs2, netbsd_fuse, report_runtime, sdks, tool_aliases
@@ -75,6 +75,8 @@ def execute(request, job):
             'Apply the scoped Gentoo X11, Wayland, and virtual-display configuration.'))
     lockfile, changes, missing = prepare_package_stage(request, profile, identity.sudo, job, package_prepare=prepare_packages)
     changes.extend(native_configuration_changes)
+    host = replace(host, tools=select_tools(profile, request['host']['tools']) |
+                   {'python': request['python'], 'git': request['git']})
     host, sdk_changes, sdk_capabilities, toolchains = sdks.prepare(
         host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
         select_python="python" not in request["host"]["tools"])

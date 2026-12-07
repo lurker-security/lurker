@@ -41,6 +41,9 @@ Use the existing Unix, BSD and DMG builders with exact source and staging hashes
 For the Mac DMG, select `--folder-backends gocryptfs cryfs cryptomator`.
 For Linux, run the two private VeraCrypt transport components against the separate host filesystem driver.
 For DragonFly and OpenBSD, use the supported system Rust toolchain. Honor site tool paths on every target.
+After package installation, OpenBSD selects the native `eopenssl` alias or the
+available `eopenssl40` or `eopenssl35` program. An explicit site path takes priority.
+Record the selected program and matching libcrypto in the setup receipt.
 Test each optional tool's actual operation. A matching executable name or version string alone is insufficient.
 
 ## macOS filesystem prerequisites

@@ -9,6 +9,7 @@
   "bootstrap": ["git", "python%3", "curl"],
   "tool_search": ["/usr/X11R6/bin"],
   "tools": {"make": "/usr/local/bin/gmake", "openssl": "/usr/local/bin/eopenssl40"},
+  "tool_candidates": {"openssl": ["/usr/local/bin/eopenssl", "/usr/local/bin/eopenssl40", "/usr/local/bin/eopenssl35"]},
   "packages": [
     "age",
     "direnv", "bash",
