@@ -8,6 +8,7 @@ from .catalog import BITCOIN, assertion, key_for
 
 CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1tagpq1)"
 GPG_PROFILE = {'cipher': 9, 's2k_type': 3, 'hash': 10, 'count': 65011712}
+GPG_WRONG_PASSPHRASE = 'GnuPG could not decrypt the file with the supplied passphrase.'
 GPG_AES_STATUSES = {name: {'line': '[GNUPG:] DECRYPTION_INFO ' + fields} for name, fields in (
     ('mdc', '2 9 0'), ('mdc-legacy', '2 9'), ('eax', '0 9 1'), ('ocb', '0 9 2'), ('gcm', '0 9 3'),
     ('mdc-compliance', '2 9 0 0'), ('eax-compliance', '0 9 1 0'), ('ocb-compliance', '0 9 2 0'), ('gcm-compliance', '0 9 3 0'))}
@@ -88,3 +89,40 @@ def gpg_recipient_recipe(host):
             'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': host == 'macos',
                            'gpg_invocations': {'alice': 4, 'bob': 1, 'empty': 1}, 'private_diagnostics': diagnostics},
             'assertions': assertions}
+
+
+def gpg_mixed_recipe(host):
+    if host not in HOST_IDS:
+        raise ValueError('unknown native file case profile')
+    happy_only = host == 'macos'
+    assertions = [assertion(name) for name in ('installed-artifact-match', 'pinned-input-match', 'recipient-fixtures-ready',
+                  'recipient-keyrings-distinct', 'recipient-keys-private', 'keyfile-private', 'mixed-encrypt-terminal-protocol')]
+    assertions += [assertion('mixed-encrypt-exit', 0), assertion('mixed-cipher-private'), assertion('mixed-cipher-distinct'),
+                   assertion('mixed-recipient-profile')]
+    diagnostics = {}
+    for person in ('alice', 'bob'):
+        prefix = 'mixed-' + person
+        assertions += [assertion(prefix + '-decrypt-terminal-protocol'), assertion(prefix + '-decrypt-exit', 0),
+                       assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private'),
+                       assertion(prefix + '-reference-terminal-protocol'), assertion(prefix + '-reference-exit', 0),
+                       assertion(prefix + '-reference-byte-match'), assertion(prefix + '-reference-private'),
+                       assertion(prefix + '-reference-cipher-profile')]
+        diagnostics[prefix + '-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+    for name in ('shared-file', 'shared-passphrase'):
+        assertions += [assertion(name + '-decrypt-terminal-protocol'), assertion(name + '-decrypt-exit', 0),
+                       assertion(name + '-restored-byte-match'), assertion(name + '-restored-private')]
+    assertions += [assertion('shared-reference-terminal-protocol'), assertion('shared-reference-exit', 0),
+                   assertion('shared-reference-byte-match'), assertion('shared-reference-private'), assertion('shared-reference-cipher-profile')]
+    diagnostics['shared-reference'] = copy.deepcopy(GPG_AES_STATUSES)
+    if not happy_only:
+        assertions += [assertion('wrong-decrypt-terminal-protocol'), assertion('wrong-decrypt-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                       assertion('wrong-passphrase-diagnostic'), assertion('wrong-output-absent'), assertion('private-staging-absent')]
+        diagnostics['wrong-decrypt'] = {'wrong-passphrase': GPG_WRONG_PASSPHRASE}
+    assertions += [assertion(name) for name in ('gpg-invocations-confined', 'source-unchanged', 'agents-closed', 'cleanup-complete')]
+    return {'schema': 1, 'key': key_for(host, 'E05'), 'id': 'E05', 'host': host, 'suite': 'file',
+            'operation': 'gpg-mixed', 'artifact_kind': 'installed', 'timeout_seconds': 600,
+            'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
+            'phase': 'exercise', 'cleanup': 'private-files-removed',
+            'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': happy_only, 'gpg_profile': copy.deepcopy(GPG_PROFILE),
+                           'gpg_invocations': {'alice': 1, 'bob': 1, 'empty': 3 if happy_only else 4},
+                           'private_diagnostics': diagnostics}, 'assertions': assertions}

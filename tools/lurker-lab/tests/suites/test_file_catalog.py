@@ -3,11 +3,41 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
-from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe
+from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
 
 
 class FileCatalogTests(unittest.TestCase):
+    def test_mixed_gpg_requires_both_private_keyrings_and_three_shared_restorations(self):
+        for host in HOST_IDS:
+            recipe = gpg_mixed_recipe(host)
+            parts = case_key(recipe['key'])
+            self.assertEqual(parts[2], 'gnupg')
+            self.assertEqual(parts[5:9], ['file', 'login-user', 'cli', 'recipients-and-file'])
+            identifiers = [item['id'] for item in recipe['assertions']]
+            self.assertEqual(len(identifiers), len(set(identifiers)))
+            for person in ('alice', 'bob'):
+                self.assertIn('mixed-' + person + '-restored-byte-match', identifiers)
+                self.assertIn('mixed-' + person + '-reference-byte-match', identifiers)
+            self.assertIn('shared-file-restored-byte-match', identifiers)
+            self.assertIn('shared-passphrase-restored-byte-match', identifiers)
+            self.assertIn('shared-reference-byte-match', identifiers)
+            self.assertEqual(recipe['parameters']['gpg_profile'], GPG_PROFILE)
+            if host == 'macos':
+                self.assertTrue(recipe['parameters']['happy_only'])
+                self.assertEqual(parts[-1], 'happy-only')
+                self.assertNotIn('wrong-decrypt-exit', identifiers)
+                self.assertNotIn('wrong-decrypt', recipe['parameters']['private_diagnostics'])
+                self.assertEqual(recipe['parameters']['gpg_invocations']['empty'], 3)
+            else:
+                self.assertIn('private-staging-absent', identifiers)
+                self.assertEqual(recipe['parameters']['private_diagnostics']['wrong-decrypt'], {'wrong-passphrase': GPG_WRONG_PASSPHRASE})
+                self.assertEqual(recipe['parameters']['gpg_invocations']['empty'], 4)
+            for item in recipe['assertions']:
+                validate_expected(item['comparison'], item['expected'])
+        with self.assertRaisesRegex(ValueError, 'unknown native'):
+            gpg_mixed_recipe('unknown')
+
     def test_gpg_recipient_recipe_keeps_fingerprint_and_two_file_encryption_separate(self):
         for host in HOST_IDS:
             recipe = gpg_recipient_recipe(host)
