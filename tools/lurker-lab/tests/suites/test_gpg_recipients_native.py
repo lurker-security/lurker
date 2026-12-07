@@ -17,6 +17,7 @@ from lurker_lab.suites.cases import Case
 from lurker_lab.suites.catalog import assertion, key_for
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.gpg_recipients_fixture import GnuPGRecipients
+from lurker_lab.suites.gpg_recipient_metadata import recipient_profile
 from test_schema import plan
 
 
@@ -54,6 +55,10 @@ class NativeGnuPGRecipientFixtures(unittest.TestCase):
                                '--require-pqc-encryption', '--recipient-file', recipients.public['alice'],
                                '--recipient-file', recipients.public['bob'], '--output', cipher, '--encrypt', payload],
                                recipients.realms['alice'].environment)
+            profile = recipient_profile(cipher)
+            self.assertTrue(profile.get('valid') and profile.get('all_post_quantum'), profile)
+            self.assertEqual(len(profile['recipients']), 2)
+            self.assertIn(profile['encrypted_data_cipher'], (None, 9))
             for name in ('alice', 'bob'):
                 destination = recipients.root / (name + '-restored.pdf')
                 recipients.command(name + '-upstream-decrypt', [*recipients.native(name), '--pinentry-mode', 'cancel',
