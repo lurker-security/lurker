@@ -98,6 +98,19 @@ class CaseExecutionTests(unittest.TestCase):
         self.assertEqual((result["status"], result["reason"]), ("FAIL", "timeout"))
         self.assertTrue(any("retained-resources" in name for name in result["evidence"]))
 
+    def test_changed_expectation_cannot_launch_an_action_or_publish_a_pass(self):
+        case = self.case()
+        case.recipe["assertions"][0]["expected"] = 1
+        with self.assertRaisesRegex(ValueError, "frozen recipe"):
+            case.check("compile", 1)
+        marker = self.root / "must-not-exist"
+        with self.assertRaisesRegex(ValueError, "frozen recipe"):
+            case.command("compile", [sys.executable, "-c", "from pathlib import Path;Path(" + repr(str(marker)) + ").touch()"],
+                         self.root, {"HOME": str(self.root), "PATH": "/usr/bin:/bin"})
+        self.assertFalse(marker.exists())
+        with self.assertRaisesRegex(ValueError, "frozen recipe"):
+            case.finish()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,6 +28,8 @@ class Case:
         if [item["id"] for item in recipe["assertions"]] != planned["assertions"]:
             raise ValueError("native case assertions differ from the frozen plan")
         self.plan, self.planned, self.recipe, self.plan_sha256 = plan, planned, recipe, plan_sha256
+        self._planned_bytes = json_bytes(planned)
+        self._recipe_sha256 = planned["recipe_sha256"]
         result_path, work_path = Path(result_root).resolve(), Path(work_root).resolve()
         if result_path.is_relative_to(work_path) or work_path.is_relative_to(result_path):
             raise ValueError("private case work must be outside the published evidence root")
@@ -60,7 +62,12 @@ class Case:
         atomic_bytes(self.result_root / name, data)
         return name
 
+    def guard(self):
+        if json_bytes(self.planned) != self._planned_bytes or hashlib.sha256(json_bytes(self.recipe)).hexdigest() != self._recipe_sha256:
+            raise ValueError("native case changed its frozen recipe or plan binding")
+
     def check(self, identifier, observed, *, argv=None, exit_value=None, duration_ms=0, log=None, failure_reason="assertion"):
+        self.guard()
         if self.status != "PASS" or len(self.steps) >= len(self.recipe["assertions"]):
             raise ValueError("case cannot execute an additional assertion")
         assertion = self.recipe["assertions"][len(self.steps)]
@@ -82,6 +89,7 @@ class Case:
         return observed
 
     def operation(self, label, argv, cwd, environment, timeout_seconds=None):
+        self.guard()
         if self.status != "PASS" or self.retained:
             raise ValueError("case cannot execute after a terminal observation")
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
@@ -103,6 +111,7 @@ class Case:
         return result
 
     def block(self, reason, probe=None):
+        self.guard()
         choice(reason, {"setup", "device", "display", "dependency"})
         if self.status != "PASS" or self.retained:
             raise ValueError("a prerequisite cannot hide an executed failure")
@@ -114,6 +123,7 @@ class Case:
         raise CaseBlocked(reason)
 
     def finish(self):
+        self.guard()
         if self.retained:
             self.add_evidence("retained-resources", {"resources": self.retained})
         if self.status == "PASS" and self.cleanup in {"unknown", "retained"}:
