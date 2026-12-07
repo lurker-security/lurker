@@ -42,12 +42,14 @@ def utc_text(value):
     return value.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def execute(argv, cwd, environment, root, timeout_seconds, round_deadline):
+def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None):
     """Launch argv directly, with no implicit elevation or timed-out child termination."""
     sequence(argv, text)
     if not argv or not Path(argv[0]).is_absolute():
         raise ValueError("native command requires an explicitly resolved executable")
     integer(timeout_seconds, 1)
+    if control_input is not None and (type(control_input) is not bytes or len(control_input) > 2 * 1024**2):
+        raise ValueError("control input must be bounded bytes; credentials use their private terminal adapter")
     if not isinstance(environment, dict) or set(environment) - BUILD_ENVIRONMENT:
         raise ValueError("command environment contains an unapproved variable")
     for value in environment.values():
@@ -63,16 +65,18 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline):
     root.mkdir(mode=0o700)
     actual_env = environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
     intent = {"schema": 1, "argv": argv, "cwd": str(Path(cwd).resolve()), "environment": actual_env,
-              "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds}
+              "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
+              "stdin": "closed" if control_input is None else "private-control-pipe"}
     atomic_json(root / "intent.json", intent)
     beginning = time.monotonic()
     with (root / "native.log").open("xb") as output:
-        process = subprocess.Popen(argv, cwd=cwd, env=actual_env, stdin=subprocess.DEVNULL, stdout=output,
+        process = subprocess.Popen(argv, cwd=cwd, env=actual_env, stdin=subprocess.DEVNULL if control_input is None else subprocess.PIPE, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
         identity = {"pid": process.pid, "signature": process_identity(process.pid)}
         atomic_json(root / "process.json", identity)
         try:
-            exit_value = process.wait(timeout=max(0, remaining - (time.monotonic() - beginning)))
+            process.communicate(input=control_input, timeout=max(0, remaining - (time.monotonic() - beginning)))
+            exit_value = process.returncode
             status = "completed"
         except subprocess.TimeoutExpired:
             exit_value, status = None, "timeout"

@@ -56,15 +56,30 @@ class NativeCommandTests(unittest.TestCase):
                 time.sleep(0.01)
             self.assertNotIn(identity, retained_children())
 
-    def test_expired_round_and_unapproved_environment_do_not_launch(self):
+    def test_expired_round_does_not_launch(self):
         self.deadline = "2000-01-01T00:00:00Z"
         with self.assertRaisesRegex(ValueError, "deadline has passed"):
             self.run_command('print("late")')
         self.assertFalse((self.root / "command").exists())
+
+    def test_unapproved_environment_does_not_launch(self):
         self.environment["MODEL_API_KEY"] = "not-an-allowed-build-variable"
         with self.assertRaisesRegex(ValueError, "unapproved"):
             self.run_command('print("forbidden")')
         self.assertFalse((self.root / "command").exists())
+
+    def test_control_record_is_delivered_without_persisting_its_contents(self):
+        data = b"private-control-nonce-" * 10000
+        code = "import sys;data=sys.stdin.buffer.read();assert len(data)==" + str(len(data)) + ";print('control accepted')"
+        result = execute([sys.executable, "-c", code], self.root, self.environment, self.root / "control", 10,
+                         self.deadline, control_input=data)
+        self.assertEqual(result["exit"], 0)
+        self.assertEqual(Path(result["log"]).read_text(), "control accepted\n")
+        intent = read_json(self.root / "control/intent.json")
+        self.assertEqual(intent["stdin"], "private-control-pipe")
+        for path in (self.root / "control").iterdir():
+            if path.is_file():
+                self.assertNotIn(b"private-control-nonce-", path.read_bytes())
 
 
 if __name__ == "__main__":

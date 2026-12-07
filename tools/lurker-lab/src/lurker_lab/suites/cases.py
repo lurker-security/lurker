@@ -88,12 +88,12 @@ class Case:
             raise CaseFailed(identifier)
         return observed
 
-    def operation(self, label, argv, cwd, environment, timeout_seconds=None):
+    def operation(self, label, argv, cwd, environment, timeout_seconds=None, control_input=None):
         self.guard()
         if self.status != "PASS" or self.retained:
             raise ValueError("case cannot execute after a terminal observation")
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
-        result = execute(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"])
+        result = execute(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"], control_input)
         self.add_evidence(label + "-command", result)
         log = self.add_log(label, Path(result["log"]).read_bytes())
         if result["retained"]:
@@ -101,8 +101,8 @@ class Case:
             self.retained.append({"kind": "process", **result["process"], "operation": str(self.work / label)})
         return result | {"published_log": log}
 
-    def command(self, identifier, argv, cwd, environment, *, observe=None, collect=None):
-        result = self.operation(identifier, argv, cwd, environment)
+    def command(self, identifier, argv, cwd, environment, *, observe=None, collect=None, control_input=None):
+        result = self.operation(identifier, argv, cwd, environment, control_input=control_input)
         if collect is not None:
             collect(result)
         observed = observe(result) if observe is not None else result["exit"]
