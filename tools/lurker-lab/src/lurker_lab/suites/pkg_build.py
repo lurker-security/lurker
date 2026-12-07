@@ -3,6 +3,7 @@
 import hashlib
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
+from .bsd_payload import validate_bsd_files
 from .pkg_inputs import observe_inputs
 from .pkg_package import validate_files
 from .schema import digest
@@ -11,18 +12,24 @@ from .schema import digest
 def payload_expectations(staged, product, identity):
     observation = staged["observation"]
     manifest = observation["manifest"]
+    prefix = {"FreeBSD": "usr/local/", "DragonFly": "usr/local/", "NetBSD": "usr/pkg/"}.get(identity.system)
     if (observation.get("valid") is not True or observation["archive_sha256"] != staged["sha256"]
             or observation["source_commit"] != product["commit"] or manifest["source_commit"] != product["commit"]
-            or identity.system not in {"FreeBSD", "DragonFly"} or manifest["os"] != identity.system
+            or prefix is None or manifest["os"] != identity.system
             or manifest["architecture"] != identity.arch):
         raise ValueError("native PKG requires the verified stage for this product and native platform")
-    files = {"usr/local/" + name: dict(record) for name, record in manifest["files"].items()}
-    files["usr/local/share/lurker/manifest.json"] = {"sha256": digest(observation["manifest_sha256"]), "executable": False}
-    validate_files(files)
+    files = {prefix + name: dict(record) for name, record in manifest["files"].items()}
+    files[prefix + "share/lurker/manifest.json"] = {"sha256": digest(observation["manifest_sha256"]), "executable": False}
+    if identity.system == "NetBSD":
+        validate_bsd_files(files, prefix)
+    else:
+        validate_files(files)
     return files
 
 
 def build_pkg(case, inputs, identity, state):
+    if identity.system not in {"FreeBSD", "DragonFly"}:
+        raise ValueError("native PKG packaging requires FreeBSD or DragonFly")
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError("native package verifier differs from the frozen suite archive")
     staged = state["staged"]
