@@ -5,6 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.inventory import HOST_IDS
 from .age_passphrase import age_passphrase
+from .age_recipients import age_recipients
 from .deb_install import cycle_deb, install_deb
 from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
@@ -25,13 +26,14 @@ from .workspace import script_tests, workspace_check, workspace_tests
 
 
 SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}
+FILE = {"age-passphrase": age_passphrase, "age-recipients": age_recipients}
 
 
 def supported_operations(host_id):
     if host_id not in HOST_IDS:
         raise ValueError("unknown native case host")
-    result = set(SOURCE) | {"release-build"}
-    result.update({"package-install", "package-cycle", "cli-smoke", "age-passphrase"})
+    result = set(SOURCE) | set(FILE) | {"release-build"}
+    result.update({"package-install", "package-cycle", "cli-smoke"})
     return result
 
 
@@ -92,8 +94,8 @@ def execute_case(case, context):
         if identity.host_id == "openbsd":
             return openbsd_cli_smoke(case, inputs, identity, state)
         return cli_smoke(case, inputs, identity, state)
-    if operation == "age-passphrase":
+    if operation in FILE:
         expected = case.recipe["parameters"]["input"]
         fixture = Path(context["archive"]) / "fixtures" / expected["sha256"]
-        return age_passphrase(case, inputs, identity, state, fixture)
+        return FILE[operation](case, inputs, identity, state, fixture)
     raise ValueError("native case operation has no registered implementation")

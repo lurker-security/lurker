@@ -43,6 +43,8 @@ def required_tools(recipe):
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
         return {"git", "python", "cc"}
+    if operation == "age-recipients":
+        return {"python", "age", "age-keygen"}
     if operation == "release-build":
         tools = {"git", "python", "cargo", "rustc", "cc", "c++", "cmake", "make", "patch"}
         backends = recipe["parameters"]["backends"]
