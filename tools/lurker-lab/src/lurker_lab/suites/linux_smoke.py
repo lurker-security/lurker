@@ -3,26 +3,8 @@
 from pathlib import Path
 import re
 
-from .installed_files import observe_files
+from .installed import installed_candidate, private_environment
 from .linux_state import storage_state
-
-
-def installed_candidate(case, state):
-    installed = state["installed"]
-    if installed["path"] != "/usr/lib/lurker/bin/lurker":
-        raise ValueError("installed Linux CLI differs from the admitted package layout")
-    case.artifact_sha256 = installed["sha256"]
-    observation = observe_files(installed["files"])
-    case.add_evidence("installed-candidate", observation)
-    case.check("installed-artifact-match", observation["bytes_match"] and observation["admin_owned"])
-    return installed["path"]
-
-
-def private_environment(case, inputs):
-    home, temporary = case.work / "home", case.work / "tmp"
-    home.mkdir(mode=0o700)
-    temporary.mkdir(mode=0o700)
-    return inputs.environment | {"HOME": str(home), "TMPDIR": str(temporary)}
 
 
 def help_commands(content):

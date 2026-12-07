@@ -7,7 +7,7 @@ import secrets
 import stat
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
-from .linux_smoke import installed_candidate, private_environment
+from .installed import installed_candidate, private_environment
 
 
 def file_observation(path):
