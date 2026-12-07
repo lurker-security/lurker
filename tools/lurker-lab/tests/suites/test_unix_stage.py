@@ -1,0 +1,119 @@
+import hashlib
+import io
+from pathlib import Path
+import tarfile
+import tempfile
+import unittest
+
+from lurker_lab.common.records import json_bytes, sha256_file
+from lurker_lab.suites.unix_stage import MANIFEST, PRODUCTS, inspect_archive, main
+
+
+COMMIT = "a" * 40
+
+
+def payload():
+    files = {"bin/" + name: b"\x7fELF\x02\x01" + b"\0" * 12 + b"\x3e\0" + name.encode() for name in PRODUCTS}
+    files["share/lurker/licenses/LURKER-LICENSE"] = b"Fixture notice\n"
+    files["share/lurker/licenses/rust/fixture/LICENSE"] = b"Fixture dependency notice\n"
+    files["share/lurker/licenses/rust/packages.json"] = json_bytes({"source_commit": COMMIT, "products": list(PRODUCTS), "packages": [{"name": "fixture"}]})
+    rust = {"source_commit": COMMIT, "backend": "binaries",
+            "files": {name: {"sha256": hashlib.sha256(files["bin/" + name]).hexdigest()} for name in PRODUCTS},
+            "rust_notices": {"files": {name.removeprefix("share/lurker/licenses/rust/"):
+                                {"sha256": hashlib.sha256(data).hexdigest(), "executable": False}
+                                for name, data in files.items() if name.startswith("share/lurker/licenses/rust/")}}}
+    files["share/lurker/provenance/rust-binaries.json"] = json_bytes(rust)
+    manifest = {"schema": 1, "source_commit": COMMIT, "os": "Linux", "architecture": "x86_64", "selected_backends": [],
+                "desktop_runtime": {"renderer": "Slint/winit software renderer"},
+                "native_dependencies": [{"file": "bin/" + name, "bundled": True, "dependencies": []} for name in PRODUCTS],
+                "files": {name: {"sha256": hashlib.sha256(data).hexdigest(), "executable": name.startswith("bin/")} for name, data in files.items()}}
+    return files, manifest
+
+
+class UnixStageTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def archive(self, files, manifest, extra=()):
+        path = self.root / "staged.tar.gz"
+        with tarfile.open(path, "w:gz") as archive:
+            for name, data in {**files, MANIFEST: json_bytes(manifest)}.items():
+                entry = tarfile.TarInfo("lurker/" + name)
+                entry.mode = 0o755 if name.startswith("bin/") else 0o644
+                entry.size = len(data)
+                archive.addfile(entry, io.BytesIO(data))
+            for entry in extra:
+                archive.addfile(entry)
+        return path
+
+    def inspect(self, files, manifest, extra=()):
+        path = self.archive(files, manifest, extra)
+        return inspect_archive(path, sha256_file(path), COMMIT, "Linux", "x86_64")
+
+    def test_complete_payload_and_rust_provenance_are_verified(self):
+        files, manifest = payload()
+        result = self.inspect(files, manifest)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["products"], sorted(PRODUCTS))
+        self.assertEqual(result["manifest"]["files"], manifest["files"])
+
+    def test_changed_bytes_unlisted_payload_wrong_source_and_false_binary_provenance_fail(self):
+        for mutation in ("bytes", "unlisted", "source", "provenance"):
+            files, manifest = payload()
+            if mutation == "bytes":
+                files["bin/lurker"] += b"changed"
+            elif mutation == "unlisted":
+                files["unlisted"] = b"extra"
+            elif mutation == "source":
+                manifest["source_commit"] = "b" * 40
+            else:
+                name = "share/lurker/provenance/rust-binaries.json"
+                import json
+                rust = json.loads(files[name])
+                rust["files"]["lurker"]["sha256"] = "0" * 64
+                files[name] = json_bytes(rust)
+                manifest["files"][name]["sha256"] = hashlib.sha256(files[name]).hexdigest()
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                self.inspect(files, manifest)
+
+    def test_link_escape_hardlink_and_filesystem_driver_cannot_enter_application_payload(self):
+        for kind in ("escape", "hardlink", "driver"):
+            files, manifest = payload()
+            extra = []
+            if kind == "driver":
+                files["libexec/lurker/backends/lurker-fs"] = b"external filesystem"
+                manifest["files"]["libexec/lurker/backends/lurker-fs"] = {"sha256": hashlib.sha256(b"external filesystem").hexdigest(), "executable": False}
+            else:
+                entry = tarfile.TarInfo("lurker/lib/unsafe")
+                entry.type = tarfile.SYMTYPE if kind == "escape" else tarfile.LNKTYPE
+                entry.linkname = "../../../outside"
+                extra.append(entry)
+                manifest["files"]["lib/unsafe"] = {"symlink": entry.linkname}
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                self.inspect(files, manifest, extra)
+
+    def test_selected_backend_without_its_private_engine_and_missing_dependency_inventory_fail(self):
+        for mutation in ("private-engine", "native-records"):
+            files, manifest = payload()
+            if mutation == "private-engine":
+                manifest["selected_backends"] = ["veracrypt"]
+            else:
+                manifest["native_dependencies"] = [{"file": "unrelated", "bundled": True, "dependencies": []}]
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                self.inspect(files, manifest)
+
+    def test_invalid_stage_is_a_fixed_failed_observation_from_the_cli(self):
+        files, manifest = payload()
+        manifest["source_commit"] = "b" * 40
+        path = self.archive(files, manifest)
+        output = self.root / "result.json"
+        code = main(["--archive", str(path), "--sha256", sha256_file(path), "--commit", COMMIT,
+                     "--system", "Linux", "--architecture", "x86_64", "--output", str(output)])
+        self.assertEqual(code, 1)
+        self.assertIn('"valid": false', output.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

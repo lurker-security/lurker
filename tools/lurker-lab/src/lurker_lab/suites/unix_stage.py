@@ -1,0 +1,197 @@
+"""Inspect a native Unix staging archive without importing candidate code."""
+
+import hashlib
+import argparse
+from pathlib import Path, PurePosixPath
+import re
+import tarfile
+
+from lurker_lab.common.records import atomic_json, sha256_file
+from .bundles import load_json
+from .schema import digest, evidence_path, fields, sequence, text
+
+
+MANIFEST = "share/lurker/manifest.json"
+PRODUCTS = ("lurker", "lurker-helper", "lurker-desktop")
+HOST_FUSE = re.compile(r"lib(?:fuse(?:3|-t)?|osxfuse|refuse|puffs)(?:\.so(?:\.[0-9]+)*|(?:\.[0-9]+)*\.dylib|\.a)")
+
+
+def link_target(name, target):
+    if not isinstance(target, str) or not target or target.startswith("/") or "\\" in target or ":" in target or "\x00" in target:
+        raise ValueError("unsafe staged link target")
+    parts = list(PurePosixPath(name).parent.parts)
+    for part in target.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not parts:
+                raise ValueError("staged link leaves the payload root")
+            parts.pop()
+        else:
+            parts.append(part)
+    return "/".join(parts)
+
+
+def resolve_link(name, members):
+    current, seen = name, set()
+    while current not in seen:
+        seen.add(current)
+        parts = PurePosixPath(current).parts
+        for index in range(1, len(parts) + 1):
+            prefix = "/".join(parts[:index])
+            member = members.get(prefix)
+            if member is not None and member.issym():
+                target = link_target(prefix, member.linkname)
+                current = "/".join([target, *parts[index:]])
+                break
+        else:
+            if current not in members:
+                raise ValueError("staged link has no payload target")
+            return current
+    raise ValueError("staged link cycle")
+
+
+def inspect_archive(archive, expected_sha256, commit, system, architecture):
+    if sha256_file(archive) != digest(expected_sha256):
+        raise ValueError("staged archive digest differs from its build receipt")
+    digest(commit, git=True)
+    with tarfile.open(archive, "r:gz") as source:
+        members, size = {}, 0
+        for member in source:
+            parts = PurePosixPath(evidence_path(member.name)).parts
+            if parts[0] != "lurker" or len(parts) < 2:
+                raise ValueError("staged archive lacks its sole lurker payload root")
+            name = "/".join(parts[1:])
+            if name in members or not (member.isdir() or member.isfile() or member.issym()):
+                raise ValueError("duplicate or special staged archive member")
+            if member.uid != 0 or member.gid != 0 or member.mode & 0o7000:
+                raise ValueError("staged payload has unsafe ownership or special mode bits")
+            if member.isdir() and member.mode & 0o777 != 0o755:
+                raise ValueError("staged payload directory is not public mode 0755")
+            size += member.size
+            if size > 8 * 1024**3 or len(members) >= 250000:
+                raise ValueError("staged payload exceeds its size limit")
+            members[name] = member
+        for name in members:
+            if any(str(parent) in members and not members[str(parent)].isdir() for parent in PurePosixPath(name).parents):
+                raise ValueError("staged member has a nondirectory ancestor")
+        for name, member in members.items():
+            if member.issym():
+                resolve_link(name, members)
+
+        def metadata(name):
+            member = members[name]
+            if not member.isfile() or member.size > 16 * 1024**2:
+                raise ValueError("staged metadata must be a bounded regular file")
+            return load_json(source.extractfile(member).read())
+
+        manifest = metadata(MANIFEST)
+        arch = {"amd64": "x86_64", "arm64": "aarch64"}.get(architecture, architecture)
+        actual_arch = {"amd64": "x86_64", "arm64": "aarch64"}.get(manifest.get("architecture"), manifest.get("architecture"))
+        if type(manifest.get("schema")) is not int or manifest["schema"] != 1 or manifest.get("source_commit") != commit or manifest.get("os") != system or actual_arch != arch:
+            raise ValueError("staged source or native platform differs from the planned build")
+        inventory = manifest["files"]
+        if not isinstance(inventory, dict) or set(inventory) != {name for name, member in members.items() if not member.isdir() and name != MANIFEST}:
+            raise ValueError("staged manifest does not cover the complete payload")
+        for name, expected in inventory.items():
+            member = members[name]
+            if member.issym():
+                fields(expected, "symlink")
+                if expected["symlink"] != member.linkname:
+                    raise ValueError("staged link differs from its inventory")
+            else:
+                fields(expected, "sha256 executable")
+                if type(expected["executable"]) is not bool or (member.mode & 0o777) != (0o755 if expected["executable"] else 0o644):
+                    raise ValueError("staged file mode differs from its inventory")
+                actual = hashlib.file_digest(source.extractfile(member), "sha256").hexdigest()
+                if actual != digest(expected["sha256"]):
+                    raise ValueError("staged file bytes differ from their inventory")
+            if HOST_FUSE.fullmatch(PurePosixPath(name).name) or PurePosixPath(name).name in {"lurker-fs", "lklfuse"}:
+                raise ValueError("application payload bundles an external filesystem prerequisite")
+        for product in PRODUCTS:
+            name = "bin/" + product
+            member = members[name]
+            if not member.isfile() or not inventory[name]["executable"]:
+                raise ValueError("staged product is not a regular executable")
+            header = source.extractfile(member).read(20)
+            machine = int.from_bytes(header[18:20], "little" if header[5:6] == b"\x01" else "big")
+            if header[:5] != b"\x7fELF\x02" or machine != {"x86_64": 62, "aarch64": 183}.get(arch):
+                raise ValueError("staged product has the wrong native executable format")
+        required_private = []
+        selected = manifest["selected_backends"]
+        sequence(selected, text, unique=True)
+        for backend in ("gocryptfs", "cryfs"):
+            if backend in selected:
+                required_private.append("libexec/lurker/backends/" + backend)
+                metadata("share/lurker/provenance/" + backend + ".json")
+        if "cryptomator" in selected:
+            required_private.extend("libexec/lurker/backends/cryptomator/" + name for name in ("lurker-cryptomator", "runtime/bin/java"))
+            metadata("libexec/lurker/backends/cryptomator/manifest.json")
+        if "veracrypt" in selected:
+            engines = {"Linux": ("lurker-veracrypt", "lurker-veracrypt-create"), "FreeBSD": ("lurker-veracrypt-bsd",),
+                       "OpenBSD": ("lurker-veracrypt-bsd",), "DragonFly": ("lurker-tcplay",)}
+            required_private.extend("libexec/lurker/backends/" + name for name in engines[system])
+        for name in required_private:
+            if name not in members or not members[name].isfile() or inventory[name].get("executable") is not True:
+                raise ValueError("selected private engine or runtime is missing")
+        rust = metadata("share/lurker/provenance/rust-binaries.json")
+        notices = metadata("share/lurker/licenses/rust/packages.json")
+        if rust.get("source_commit") != commit or rust.get("backend") != "binaries" or notices.get("source_commit") != commit:
+            raise ValueError("staged Rust provenance differs from the source build")
+        if sorted(notices.get("products", [])) != sorted(PRODUCTS) or not notices.get("packages"):
+            raise ValueError("staged Rust notices lack the shipped products or dependencies")
+        for product in PRODUCTS:
+            if rust["files"][product]["sha256"] != inventory["bin/" + product]["sha256"]:
+                raise ValueError("staged product differs from its immediate build provenance")
+        notice_files = {name.removeprefix("share/lurker/licenses/rust/"): value for name, value in inventory.items()
+                        if name.startswith("share/lurker/licenses/rust/")}
+        if rust.get("rust_notices", {}).get("files") != notice_files:
+            raise ValueError("staged Rust license inventory differs from build provenance")
+        if not manifest.get("desktop_runtime") or not manifest.get("native_dependencies"):
+            raise ValueError("staged desktop or native dependency inventory is missing")
+        dependency_products = {item.get("file") for item in manifest["native_dependencies"] if item.get("bundled") is True}
+        if not {"bin/" + name for name in PRODUCTS}.issubset(dependency_products):
+            raise ValueError("native dependency inventory omits a shipped product")
+        library_roots = [Path(name).resolve() for name in ("/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/pkg/lib",
+                                                          "/usr/local/share/lurker-lab/netbsd-fuse")]
+        for item in manifest["native_dependencies"]:
+            fields(item, "file bundled dependencies")
+            text(item["file"])
+            if type(item["bundled"]) is not bool or not isinstance(item["dependencies"], list):
+                raise ValueError("invalid native dependency inventory")
+            for dependency in item["dependencies"]:
+                expected = digest(dependency["sha256"])
+                if dependency["bundled"] is True:
+                    name = resolve_link(evidence_path(dependency["path"]), members)
+                    actual = inventory[name].get("sha256")
+                elif dependency["bundled"] is False:
+                    path = Path(dependency["path"]).resolve(strict=True)
+                    if not any(path.is_relative_to(root) for root in library_roots) or any(
+                            item.stat().st_uid != 0 or item.stat().st_mode & 0o022 for item in [path, *path.parents]):
+                        raise ValueError("external dependency is not an administrator-controlled native library")
+                    actual = sha256_file(path)
+                else:
+                    raise ValueError("invalid native dependency ownership flag")
+                if actual != expected:
+                    raise ValueError("native dependency bytes changed after staging")
+        return {"schema": 1, "archive_sha256": expected_sha256, "source_commit": commit,
+                "manifest_sha256": hashlib.sha256(source.extractfile(members[MANIFEST]).read()).hexdigest(),
+                "products": sorted(PRODUCTS), "backends": manifest["selected_backends"], "payload_bytes": size,
+                "manifest": manifest, "valid": True}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    for name in ("archive", "sha256", "commit", "system", "architecture", "output"):
+        parser.add_argument("--" + name, required=True)
+    args = parser.parse_args(argv)
+    try:
+        result = inspect_archive(Path(args.archive), args.sha256, args.commit, args.system, args.architecture)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError) as error:
+        result = {"schema": 1, "valid": False, "error": str(error)}
+    atomic_json(Path(args.output), result)
+    return 0 if result["valid"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
