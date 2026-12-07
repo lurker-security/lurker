@@ -1,0 +1,224 @@
+"""Dispatch one durable native worker and collect fixed report inputs."""
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
+from pathlib import Path
+import shlex
+import subprocess
+import tarfile
+import time
+import uuid
+
+from lurker_lab.common.jobs import remote_job
+from lurker_lab.common.lock import HostLock
+from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
+from lurker_lab.common.source import private_directory, transfer_file
+from lurker_lab.common.ssh import SSH, inspect_hosts, ssh_options
+from lurker_lab.environment.bootstrap import resolve
+from .bundles import load_json
+from .collection import collection_lock, ingest
+from .commands import utc_now, utc_text
+from .evidence_transfer import unpack_bundle
+from .frozen import verify_archive
+from .inputs_transfer import pack_inputs
+from .planner import prepare_pilot
+from .publication import publish_snapshot
+from .schema import digest, integer, timestamp
+
+
+PACK_REMOTE = r'''
+import fcntl,hashlib,json,os,pathlib,sys,uuid
+tools,expected,root,destination,round_id,host,plan_sha,manifest_sha=sys.argv[1:]
+assert hashlib.sha256(pathlib.Path(tools).read_bytes()).hexdigest()==expected
+sys.path.insert(0,tools)
+from lurker_lab.common.records import atomic_json,read_json,sha256_file
+from lurker_lab.common.source import private_directory
+from lurker_lab.suites.evidence_transfer import pack_bundle
+path=pathlib.Path(destination);private_directory(path.parent)
+with (path.parent/'guard').open('a+b') as guard:
+ fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ record_path=path.with_suffix('.json')
+ if path.exists() and record_path.exists():
+  record=read_json(record_path)
+  assert not path.is_symlink() and path.is_file() and sha256_file(path)==record['sha256'] and path.stat().st_size==record['bytes']
+ else:
+  assert not path.exists() and not path.is_symlink(),'uncertain transfer cache requires reconciliation'
+  temporary=path.with_name('.'+path.name+'-'+uuid.uuid4().hex)
+  record=pack_bundle(root,temporary,round_id,host,plan_sha,manifest_sha)
+  with temporary.open('rb') as stream:os.fsync(stream.fileno())
+  os.rename(temporary,path);atomic_json(record_path,record)
+ assert record['manifest_sha256']==manifest_sha
+ print(json.dumps(record))
+'''
+
+
+def frozen_for_site(root, site):
+    frozen = verify_archive(root)
+    inventory = load_json(frozen["files"]["inventory.json"])
+    if inventory["site_sha256"] != site.sha256:
+        raise ValueError("site configuration differs from the frozen round")
+    return frozen
+
+
+def prepare_transfer(root):
+    root = Path(root)
+    path, record_path = root / "launch/inputs.tar.gz", root / "launch/inputs.json"
+    if record_path.exists():
+        record = read_json(record_path)
+        if sha256_file(path) != record["sha256"] or path.stat().st_size != record["bytes"]:
+            raise ValueError("frozen input transfer changed after preparation")
+        return record
+    record = pack_inputs(root, path)
+    atomic_json(record_path, record)
+    return record
+
+
+def observe_host(root, site, host, identity, *, wait):
+    root = Path(root)
+    frozen = frozen_for_site(root, site)
+    plan = frozen["plan"]
+    local = private_directory(root / "launch" / host.id)
+    envelope_path, request_path = local / "dispatch.json", local / "request.json"
+    transport = SSH(host)
+    roots = host.resolved_roots(identity.home)
+    try:
+        if envelope_path.exists():
+            envelope, request = read_json(envelope_path), read_json(request_path)
+            if request["identity"] != identity.record() or sha256_file(request_path) != envelope["request_sha256"]:
+                raise ValueError("qualification dispatch identity or request changed")
+        else:
+            handoff = load_json(frozen["files"]["setup/" + host.id + ".json"])
+            if handoff["status"] != "available" or not handoff["receipt"].get("prerequisites", {}).get("report-runtime"):
+                record = {"status": "blocked", "reason": "apply-receipt-unavailable", "lock_retained": False}
+                atomic_json(local / "state.json", record)
+                return record
+            if request_path.exists():
+                request = read_json(request_path)
+                if request["identity"] != identity.record():
+                    raise ValueError("qualification host identity changed during preparation")
+            else:
+                claim_path = local / "owner.json"
+                if claim_path.exists():
+                    claim = read_json(claim_path)
+                    if claim["identity"] != identity.record() or claim["round"] != plan["round"]:
+                        raise ValueError("qualification lock claim has a different identity")
+                    token = claim["token"]
+                else:
+                    token = uuid.uuid4().hex
+                    atomic_json(claim_path, {"schema": 1, "token": token, "round": plan["round"], "identity": identity.record()})
+                HostLock(transport, identity, token, plan["round"]).acquire()
+                transferred = prepare_transfer(root)
+                runtime = handoff["receipt"]["prerequisites"]["report-runtime"]
+                request = {"schema": 1, "round": plan["round"], "host": load_json(frozen["files"]["inventory.json"])["hosts"][host.id],
+                           "identity": identity.record(), "token": token, "plan_sha256": frozen["plan_sha256"],
+                           "archive": str(Path(roots["work_root"]) / (transferred["sha256"] + ".gz")),
+                           "archive_sha256": transferred["sha256"], "tools_path": str(Path(roots["work_root"]) / (hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest() + ".zip")),
+                           "tools_sha256": hashlib.sha256(frozen["files"]["tools.zip"]).hexdigest(),
+                           "python": runtime["python"], "report_runtime": runtime}
+                atomic_json(request_path, request)
+            bootstrap = resolve(transport)["python"]
+            if not bootstrap:
+                raise ValueError("apply setup to restore the native bootstrap interpreter")
+            for path, expected in ((root / "tools.zip", request["tools_path"]), (root / "launch/inputs.tar.gz", request["archive"])):
+                if transfer_file(transport, bootstrap, path, roots["work_root"]) != expected:
+                    raise ValueError("native input transfer has an unexpected identity")
+            remote_request = transfer_file(transport, bootstrap, request_path, roots["work_root"])
+            envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
+                        "request_sha256": sha256_file(request_path), "job_root": str(Path(roots["work_root"]) / "qualification" / plan["round"])}
+            atomic_json(envelope_path, envelope)
+        state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "observe", envelope["job_root"])
+        if state["status"] == "absent":
+            state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "launch", envelope["job_root"],
+                               envelope["remote_request"], envelope["request_sha256"], "lurker_lab.suites.worker")
+        while wait and state["status"] == "running" and utc_now() < timestamp(plan["deadline"]):
+            atomic_json(local / "state.json", state)
+            print(host.id + " qualification running", flush=True)
+            time.sleep(10)
+            state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "observe", envelope["job_root"])
+        atomic_json(local / "state.json", state)
+        return state
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
+        state = {"status": "unavailable", "reason": str(error), "lock_retained": True}
+        atomic_json(local / "state.json", state)
+        return state
+
+
+def collect_host(root, site, host, identity, state):
+    root = Path(root)
+    frozen = frozen_for_site(root, site)
+    plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
+    missing = {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
+    if state.get("status") != "terminal" or state.get("result", {}).get("status") not in {"PASS", "FAIL", "INCOMPLETE"}:
+        previous = root / "collection" / (host.id + ".json")
+        return read_json(previous) if previous.exists() else missing
+    result = state["result"]
+    if result["round"] != plan["round"] or result["host"] != host.id:
+        return {"host": host.id, "manifest_sha256": None, "transfer": "invalid", "reason": "integrity"}
+    expected_manifest = digest(result["manifest_sha256"])
+    local = root / "launch" / host.id
+    envelope, request = read_json(local / "dispatch.json"), read_json(local / "request.json")
+    roots = host.resolved_roots(identity.home)
+    remote_bundle = str(Path(roots["result_root"]) / plan["round"] / host.id / "bundle")
+    if result["bundle"] != remote_bundle:
+        return {"host": host.id, "manifest_sha256": expected_manifest, "transfer": "invalid", "reason": "integrity"}
+    remote_archive = str(Path(roots["work_root"]) / "qualification-transfers" / plan["round"] / (expected_manifest + ".tar.gz"))
+    incoming = private_directory(root / "incoming" / host.id / uuid.uuid4().hex)
+    raw = incoming / "transfer.tar.gz"
+    transport = SSH(host)
+    try:
+        metadata = transport.python(envelope["bootstrap"], PACK_REMOTE,
+            [request["tools_path"], request["tools_sha256"], remote_bundle, remote_archive, plan["round"], host.id, plan_sha, expected_manifest], timeout=3600).stdout
+        atomic_bytes(incoming / "native-transfer-response.json", metadata)
+        packed = load_json(metadata)
+        if packed["manifest_sha256"] != expected_manifest or integer(packed["bytes"], 1) > 8 * 1024**3:
+            raise ValueError("native transfer archive has an invalid identity or length")
+        with raw.open("xb") as output:
+            copied = subprocess.run([*ssh_options(), host.ssh, shlex.join(["/bin/cat", remote_archive])], stdout=output, stderr=subprocess.PIPE, timeout=3600)
+        if copied.returncode != 0 or raw.stat().st_size != packed["bytes"]:
+            raise ValueError("native bundle transfer is incomplete")
+        bundle = unpack_bundle(raw, packed["sha256"], incoming / "bundle", plan["round"], host.id, plan_sha, expected_manifest)
+        accepted = ingest(root, plan, plan_sha, host.id, bundle.root)
+        atomic_json(incoming / "transfer.json", {"schema": 1, "archive": packed, "input": accepted})
+        return accepted
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError, tarfile.TarError) as error:
+        atomic_json(incoming / "rejected.json", {"schema": 1, "reason": "integrity", "error": str(error), "manifest_sha256": expected_manifest})
+        quarantine = private_directory(root / "quarantine" / host.id) / incoming.name
+        incoming.rename(quarantine)
+        return {"host": host.id, "manifest_sha256": expected_manifest, "transfer": "invalid", "reason": "integrity"}
+
+
+def _collect_round(root, site, *, wait):
+    frozen = frozen_for_site(root, site)
+    identities, errors = inspect_hosts(site.selected())
+    inputs = {}
+
+    def one(host):
+        if host.id in errors:
+            previous = Path(root) / "collection" / (host.id + ".json")
+            return read_json(previous) if previous.exists() else {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
+        state = observe_host(root, site, host, identities[host.id], wait=wait)
+        return collect_host(root, site, host, identities[host.id], state)
+
+    with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
+        jobs = {pool.submit(one, site.hosts[name]): name for name in frozen["plan"]["hosts"]}
+        for job in as_completed(jobs):
+            host = jobs[job]
+            inputs[host] = job.result()
+            print(host + " collection " + inputs[host]["transfer"], flush=True)
+    return publish_snapshot(root, [inputs[name] for name in frozen["plan"]["hosts"]], utc_text(utc_now()))
+
+
+def collect_round(root, site, *, wait):
+    # This launch lock is separate from the short evidence publication lock.
+    # A new coordinator can continue after process exit, without resetting a file.
+    with collection_lock(Path(root) / "launch"):
+        return _collect_round(root, site, wait=wait)
+
+
+def run_pilot(site, repo, commit, host):
+    root = prepare_pilot(site, repo, commit, host)
+    prepare_transfer(root)
+    print("qualification_round=" + root.name, flush=True)
+    result = collect_round(root, site, wait=True)
+    print("qualification_report=" + str(root / "reports" / str(result["revision"]) / "index.html"), flush=True)
+    return result
