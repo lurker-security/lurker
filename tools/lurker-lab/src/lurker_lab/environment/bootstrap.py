@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.ssh import RemoteError
-from . import bootstrap_jobs, xcode_bootstrap
+from . import bootstrap_jobs, homebrew_bootstrap, xcode_bootstrap
 
 
 RESOLVE = r'''
@@ -100,13 +100,17 @@ def resolve(transport):
 
 def bootstrap(transport, identity, profile, *, root=None, token=None, journal=None):
     journal = Path(journal) if journal else None
-    xcode_changes = xcode_bootstrap.prepare(transport, identity, journal.with_name("xcode-bootstrap.json") if journal else None) \
-        if identity is not None and identity.system == "Darwin" else []
+    native_changes = []
+    if identity is not None and identity.system == "Darwin":
+        native_changes.extend(xcode_bootstrap.prepare(transport, identity, journal.with_name("xcode-bootstrap.json") if journal else None))
+        native_changes.extend(homebrew_bootstrap.prepare(
+            transport, identity, root=str(Path(root).with_name(Path(root).name + "-homebrew")) if root else None, token=token,
+            journal=journal.with_name("homebrew-bootstrap.json") if journal else None))
     record = read_json(journal) if journal and journal.exists() else None
     if record is None:
         before = resolve(transport)
         if before["python"] and before["git"]:
-            return before, xcode_changes
+            return before, native_changes
     else:
         before = record["before"]
     if not root or not token or journal is None:
@@ -125,5 +129,5 @@ def bootstrap(transport, identity, profile, *, root=None, token=None, journal=No
         raise RemoteError("bootstrap completed without a supported Python and Git")
     record.update(status="ready", after=after, job=state)
     atomic_json(journal, record)
-    return after, xcode_changes + [{"id": "bootstrap", "before": before, "after": after,
+    return after, native_changes + [{"id": "bootstrap", "before": before, "after": after,
                     "exit": state["exit"], "owner": identity.uid, "job": state}]
