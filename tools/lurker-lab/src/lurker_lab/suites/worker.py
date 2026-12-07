@@ -34,7 +34,8 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
-    return {'age-recipients': {'file.age-pq'}, 'gpg-passphrase': {'file.gnupg-passphrase'}}.get(recipe['operation'], set())
+    return {'age-recipients': {'file.age-pq'}, 'gpg-passphrase': {'file.gnupg-passphrase'},
+            'gpg-recipients': {'file.gnupg-pq'}}.get(recipe['operation'], set())
 
 
 def native_identity(host):
@@ -49,7 +50,7 @@ def required_tools(recipe):
         return {"git", "python", "cc"}
     if operation == "age-recipients":
         return {"python", "age", "age-keygen"}
-    if operation == "gpg-passphrase":
+    if operation in {"gpg-passphrase", "gpg-recipients"}:
         return {"python", "gpg"}
     if operation == "release-build":
         tools = {"git", "python", "cargo", "rustc", "cc", "c++", "cmake", "make", "patch"}
