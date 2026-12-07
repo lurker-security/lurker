@@ -7,9 +7,8 @@ import stat
 
 from lurker_lab.common.records import atomic_bytes, sha256_file
 from .age_passphrase import file_observation, terminal_check
-from .age_recipients import reference
-from .gpg_passphrase import restored_file
 from .gpg_recipient_metadata import recipient_profile
+from .gpg_recipient_restore import restore_recipient
 from .gpg_recipients_fixture import GnuPGRecipients, PRIVATE_STDOUT
 from .installed import installed_candidate
 from .private_cleanup import cleanup_private_trees
@@ -86,22 +85,7 @@ def gpg_recipients(case, inputs, identity, state, fixture):
                        and not profile.get('symmetric_keys') and len(profile.get('recipients', [])) == len(people)
                        and profile.get('encrypted_data_cipher') in (None, 9))
             for person in people:
-                prefix = run + '-' + person
-                environment = recipients.realms[person].environment
-                destination, upstream = [payload / (prefix + suffix) for suffix in ('-restored.pdf', '-reference.pdf')]
-                result = case.private_operation(prefix + '-decrypt', [binary, 'decrypt', '--type', 'gnupg',
-                                                str(cipher), str(destination)], case.work, environment, inputs)
-                terminal_check(case, prefix + '-decrypt-terminal-protocol', result)
-                case.check(prefix + '-decrypt-exit', result['exit'])
-                restored_file(case, prefix + '-restored-file', destination, expected, data,
-                              prefix + '-restored-byte-match', prefix + '-restored-private')
-                result = reference(case, inputs, environment, prefix + '-reference', [*recipients.native(person),
-                                   '--pinentry-mode', 'cancel', '--status-fd', '1', '--output', str(upstream), '--decrypt', str(cipher)])
-                terminal_check(case, prefix + '-reference-terminal-protocol', result)
-                case.check(prefix + '-reference-exit', result['exit'])
-                restored_file(case, prefix + '-reference-file', upstream, expected, data,
-                              prefix + '-reference-byte-match', prefix + '-reference-private')
-                case.check(prefix + '-reference-cipher-profile', any(value is True for value in result['diagnostics'].values()))
+                restore_recipient(case, inputs, binary, recipients, person, run + '-' + person, cipher, payload, expected, data)
         proofs = {name: realm.observation() for name, realm in recipients.realms.items()}
         case.add_evidence('gpg-invocations', proofs)
         case.check('gpg-invocations-confined', all(proof['valid'] and proof['all_confined'] and proof['all_match']
