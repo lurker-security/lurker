@@ -23,6 +23,7 @@ class GnuPGRecipientMetadataTests(unittest.TestCase):
         result = self.profile(pkesk() * 2 + packet(18, b'\x01encrypted-payload'))
         self.assertTrue(result['valid'] and result['all_post_quantum'])
         self.assertEqual(result['recipients'], [{'version': 3, 'algorithm': 8}] * 2)
+        self.assertEqual(result['symmetric_keys'], [])
         self.assertIsNone(result['encrypted_data_cipher'])
         self.assertNotIn('wrapped-key-control', str(result))
         self.assertNotIn('KeyID123', str(result))
@@ -53,3 +54,30 @@ class GnuPGRecipientMetadataTests(unittest.TestCase):
             path = Path(name) / 'output'
             os.mkfifo(path, mode=0o600)
             self.assertFalse(recipient_profile(path)['valid'])
+
+    def test_one_shared_credential_packet_can_precede_or_follow_the_pq_recipients(self):
+        body = bytes([4, 9, 3, 10]) + b'Salt1234' + bytes([255]) + b'wrapped-session-key'
+        symmetric = packet(3, body)
+        for prefix in (symmetric + pkesk() * 2, pkesk() + symmetric + pkesk(), pkesk() * 2 + symmetric):
+            result = self.profile(prefix + packet(18, b'\x01encrypted-data'))
+            self.assertTrue(result['valid'] and result['all_post_quantum'])
+            self.assertEqual(result['symmetric_keys'], [{'skesk_version': 4, 'cipher': 9, 's2k_type': 3,
+                             'hash': 10, 'count': 65011712, 'wrapped_session_key_bytes': 19}])
+            self.assertNotIn('Salt1234', str(result))
+            self.assertNotIn('wrapped-session-key', str(result))
+
+    def test_multiple_truncated_or_incompatible_symmetric_key_packets_are_refused(self):
+        symmetric = packet(3, bytes([4, 9, 3, 10]) + b'Salt1234' + bytes([255]))
+        for prefix, encrypted in ((symmetric * 2 + pkesk(), packet(18, b'\x01data')),
+                                  (pkesk() + packet(3, b'\x04\x09\x03'), packet(18, b'\x01data')),
+                                  (symmetric + pkesk(), packet(18, b'\x02\x09\x03\x00data'))):
+            self.assertFalse(self.profile(prefix + encrypted)['valid'])
+
+    def test_v5_shared_packet_is_bound_to_the_native_authenticated_data_format(self):
+        body = bytes([5, 9, 2, 3, 10]) + b'Salt1234' + bytes([255]) + bytes(15 + 48)
+        prefix = packet(3, body) + pkesk() * 2
+        result = self.profile(prefix + packet(20, bytes([1, 9, 2, 16]) + b'data'))
+        self.assertTrue(result['valid'])
+        self.assertEqual(result['symmetric_keys'][0]['skesk_aead'], 2)
+        self.assertEqual(result['symmetric_keys'][0]['wrapped_session_key_bytes'], 48)
+        self.assertFalse(self.profile(prefix + packet(18, b'\x01data'))['valid'])

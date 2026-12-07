@@ -4,6 +4,7 @@ import os
 import stat
 
 from .gpg_keyring import PQ_ALGORITHMS
+from .gpg_metadata import symmetric_key_fields
 
 
 LIMIT = 16384
@@ -40,9 +41,14 @@ def observe_recipient_prefix(stream):
             return tag, 1 << (length & 31), True
         return tag, number(4), False
     try:
-        recipients = []
+        recipients, symmetric = [], []
         while True:
             tag, length, partial = header()
+            if tag == 3:
+                if partial or symmetric:
+                    raise ValueError('ambiguous or partial symmetric key packet')
+                symmetric.append(symmetric_key_fields(read(length)))
+                continue
             if tag != 1:
                 break
             if partial or len(recipients) >= 8:
@@ -75,7 +81,9 @@ def observe_recipient_prefix(stream):
                 raise ValueError('unsupported authenticated cipher mode')
         elif (tag, version) != (18, 1):
             raise ValueError('unsupported integrity-protected data version')
-        return {'schema': 1, 'valid': True, 'recipients': recipients,
+        if any({4: (18, 1), 5: (20, 1), 6: (18, 2)}[item['skesk_version']] != (tag, version) for item in symmetric):
+            raise ValueError('incompatible symmetric key and encrypted data versions')
+        return {'schema': 1, 'valid': True, 'recipients': recipients, 'symmetric_keys': symmetric,
                 'all_post_quantum': all(item['algorithm'] in PQ_ALGORITHMS for item in recipients),
                 'encrypted_data_tag': tag, 'encrypted_data_version': version, 'encrypted_data_cipher': cipher,
                 'encrypted_data_aead': aead}
