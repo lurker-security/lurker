@@ -11,6 +11,7 @@ from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planner import prepare_pilot
+from lurker_lab.suites.macos_inputs import ASSETS as MACOS_ASSETS
 import test_workspace as fixtures
 
 
@@ -28,7 +29,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.source = self.fixture.source
-        for name in ("extras/linux/io.lurker.desktop.desktop", "extras/assets/lurker.png"):
+        for name in ("extras/linux/io.lurker.desktop.desktop", "extras/assets/lurker.png", *MACOS_ASSETS):
             path = self.source / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(("fixed native integration " + name).encode())
@@ -38,10 +39,10 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
         self.site = replace(site, output_root=self.fixture.root / "coordinator", fixture_cache=self.fixture.root / "fixture-cache")
 
-    def prepare(self, identifier="pilot-native-control"):
+    def prepare(self, identifier="pilot-native-control", host="debian"):
         with patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH")), \
              patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture")):
-            return prepare_pilot(self.site, self.source, "HEAD", "debian", version=tool_identity(), identifier=identifier)
+            return prepare_pilot(self.site, self.source, "HEAD", host, version=tool_identity(), identifier=identifier)
 
     def test_native_source_bundle_catalog_assets_and_missing_prerequisites_are_frozen_before_ssh(self):
         root = self.prepare()
@@ -64,6 +65,17 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         recipe = next(item for item in frozen["catalog"]["recipes"].values() if item["id"] == "B01")
         self.assertEqual(recipe["parameters"]["lockfile_sha256"], hashlib.sha256(original).hexdigest())
         self.assertEqual((self.source / "Cargo.lock").read_bytes(), b"local developer edit\n")
+
+    def test_mac_packaging_assets_are_frozen_from_the_product_commit_before_ssh(self):
+        operations = {"workspace-check", "workspace-tests", "script-tests", "release-build", "package-install", "package-cycle", "cli-smoke", "age-passphrase"}
+        original = sha256_file(self.source / "LICENSE")
+        (self.source / "LICENSE").write_bytes(b"uncommitted license edit")
+        with patch("lurker_lab.suites.planner.supported_operations", return_value=operations):
+            root = self.prepare(host="macos")
+        assets = read_json(root / "source-assets.json")
+        self.assertEqual(set(assets["files"]), set(MACOS_ASSETS))
+        self.assertEqual(assets["files"]["LICENSE"], original)
+        self.assertEqual((self.source / "LICENSE").read_bytes(), b"uncommitted license edit")
 
     def test_unimplemented_native_packaging_is_rejected_before_source_or_host_operations(self):
         with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must reject before source transfer")):

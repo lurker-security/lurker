@@ -18,6 +18,7 @@ from lurker_lab.environment.profiles import load_profile
 from .catalog import pilot_catalog
 from .commands import utc_now, utc_text
 from .deb_build import ASSETS
+from .macos_inputs import ASSETS as MACOS_ASSETS
 from .fixtures import pilot_fixtures
 from .frozen import freeze_archive
 from .handoff import local_handoff
@@ -48,7 +49,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         source = bundle_source(repo, revision, temporary / "source.bundle")
         lockfile = source_bytes(repo, source["commit"], "Cargo.lock")
         catalog, rows = pilot_catalog([host_id], hashlib.sha256(lockfile).hexdigest(), registered)
-        assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in ASSETS}
+        selected_assets = MACOS_ASSETS if host_id == "macos" else ASSETS
+        assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in selected_assets}
         fixtures, payloads = pilot_fixtures(site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,
                      "hosts": {name: asdict(host) for name, host in sorted(site.hosts.items())}}
