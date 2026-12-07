@@ -129,7 +129,7 @@ Check executable paths, process maps, and open descriptors before each change.
 Preserve every action intent, child identity, terminal result, and replay record.
 Restore the initial namespace absence before releasing the lock.
 
-## Gentoo preparation controls
+## Gentoo package controls
 
 Use `gentoo_build.py` to build and audit the repository bundle as the login user.
 Check both archive layers without executing the ebuild or extracting payload members.
@@ -140,9 +140,25 @@ Use `gentoo_prepare.py` to make the protected candidate reference under the acti
 Repeat the independent audit with the native OS Python.
 Publish only the verified repository controls and distfile in that reference.
 Set the repository list for each native Portage process. Preserve the host configuration and selected package lists.
+Use a private download and build directory for each transaction. Permit access through the native non-login Portage service account.
 Bind each preparation to its immutable claim. Replay its saved result only after checking the protected reference again.
 Retain ownership when a native child or preparation intent remains unresolved.
 
 Use `gentoo_database.py` to inspect registration data and its exact removal scope.
 Check the saved ebuild, phase set, dependencies, file types, and link targets before native removal.
-The installation and removal adapter remains pending. These inert controls give no product qualification credit.
+Accept absent unset metadata fields. Keep the declared IUSE empty and require selected USE flags to belong to the native effective set.
+Compare native MD5 removal metadata with installed files. Use SHA-256 to bind the complete installed payload independently.
+Record the complete protected registration, including its saved environment, before later removal can use it.
+
+Use `gentoo_install.py` for B05 and B06 through the shared Linux receipt lifecycle.
+Check each installed runtime dependency before installation. Install only the exact candidate with `--oneshot` and `--nodeps`.
+Disable binary package substitution and automatic configuration changes for this command.
+Remove only the exact registered candidate with native unmerge. Preserve the selected package lists.
+Check executable paths, process maps, and open descriptors before a change. Refuse a busy or unreadable inventory.
+Reinstall the same artifact and restore the initial namespace before releasing the machine lock.
+
+Use `gentoo_reconcile.py` only for a pending installation with a successful saved native result.
+Prove that its original administrator process and native installer are absent.
+Verify the original command, output digests, protected candidate, selected package lists, and complete installed registration.
+Record the proven completion without repeating the installer. Preserve the original observer failure and its evidence.
+Retain ownership if any required proof is missing. These inert controls give no product qualification credit.
