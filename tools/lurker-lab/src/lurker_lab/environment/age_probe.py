@@ -18,7 +18,9 @@ def hybrid_header(data):
     for line in lines[1:]:
         if line.startswith(b"--- "):
             break
-        if line.split()[:2] == [b"->", b"X25519MLKEM768"]:
+        fields = line.split()
+        # https://raw.githubusercontent.com/FiloSottile/age/v1.4.0/pq.go
+        if len(fields) == 3 and fields[:2] == [b"->", b"mlkem768x25519"]:
             return True
     return False
 
