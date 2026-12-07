@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 import shutil
+import socket
 from subprocess import CompletedProcess
 import tempfile
 from types import SimpleNamespace
@@ -8,10 +9,28 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from lurker_lab.common.records import read_json
-from lurker_lab.environment.gnupg_probe import close_agent, probe
+from lurker_lab.environment.gnupg_probe import close_agent, probe, socket_absent
 
 
 class GnuPGProbeTests(unittest.TestCase):
+    def test_long_socket_paths_do_not_hide_a_live_private_peer(self):
+        previous = os.getcwd()
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory) / ("long-" * 24)
+            parent.mkdir()
+            path = parent / "S.gpg-agent"
+            self.assertTrue(socket_absent(path))
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                os.chdir(parent)
+                try:
+                    server.bind(path.name)
+                    server.listen(1)
+                finally:
+                    os.chdir(previous)
+                self.assertFalse(socket_absent(path))
+            self.assertTrue(socket_absent(path))
+            self.assertEqual(os.getcwd(), previous)
+
     def test_completion_requires_the_original_agent_and_socket_to_be_absent(self):
         trace = MagicMock()
         trace.run.side_effect = [CompletedProcess([], 0, b"D 12345\nOK\n", b""),
@@ -20,6 +39,7 @@ class GnuPGProbeTests(unittest.TestCase):
         connection = MagicMock()
         connection.__enter__.return_value.connect.side_effect = ConnectionRefusedError
         with patch("lurker_lab.environment.gnupg_probe.process_identity", side_effect=["original", ""]), \
+             patch("os.open", side_effect=[10, 11]), patch("os.fchdir"), patch("os.close"), \
              patch("socket.socket", return_value=connection):
             self.assertTrue(close_agent("/native/gpgconf", "/private/keyring", trace))
         self.assertIn("--no-autostart", trace.run.call_args_list[0].args[1])

@@ -1,6 +1,7 @@
 """Exercise GnuPG passphrase and required-PQC modes with disposable keys."""
 
 from pathlib import Path
+import os
 import re
 import secrets
 import shutil
@@ -14,6 +15,35 @@ from lurker_lab.common.records import atomic_json
 from .age_probe import PAYLOAD
 from .probe_commands import ProbeCommands
 from .probes import capability, resolve_tool
+
+
+def socket_absent(path):
+    """Use a relative socket name so a long journal path does not hide a peer."""
+    path = Path(path)
+    previous = os.open(".", os.O_RDONLY)
+    try:
+        try:
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        try:
+            os.fchdir(directory)
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                client.settimeout(1)
+                try:
+                    client.connect(path.name)
+                except (FileNotFoundError, ConnectionRefusedError):
+                    return True
+                except OSError:
+                    return False
+            return False
+        finally:
+            os.close(directory)
+    finally:
+        os.fchdir(previous)
+        os.close(previous)
 
 
 def close_agent(gpgconf, home, trace):
@@ -31,15 +61,8 @@ def close_agent(gpgconf, home, trace):
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
         live = identity is not None and bool(identity["signature"]) and process_identity(identity["pid"]) == identity["signature"]
-        if not live:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                client.settimeout(1)
-                try:
-                    client.connect(str(path))
-                except (FileNotFoundError, ConnectionRefusedError):
-                    return True
-                except OSError:
-                    return False
+        if not live and socket_absent(path):
+            return True
         time.sleep(0.1)
     return False
 
