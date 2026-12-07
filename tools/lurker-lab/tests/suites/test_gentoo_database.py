@@ -15,6 +15,7 @@ def registration():
     records = {name: b'' for name in EMPTY_FIELDS}
     values = {'CATEGORY': 'app-crypt', 'PF': 'lurker-0.1.0', 'EAPI': '8', 'SLOT': '0', 'repository': 'lurker-local',
               'LICENSE': 'GPL-3', 'DEFINED_PHASES': 'install', 'KEYWORDS': '~amd64', 'RESTRICT': 'fetch mirror strip',
+              'USE': 'abi_x86_64 amd64 elibc_glibc kernel_linux', 'IUSE_EFFECTIVE': 'abi_x86_64 amd64 elibc_glibc kernel_linux',
               'RDEPEND': ' '.join(['>=sys-libs/glibc-2.39', *DEPENDENCIES])}
     records.update({name: (value + '\n').encode() for name, value in values.items()})
     records['lurker-0.1.0.ebuild'] = repository['repository/app-crypt/lurker/lurker-0.1.0.ebuild']
@@ -38,12 +39,28 @@ class GentooDatabaseControls(unittest.TestCase):
         self.assertEqual(actual['repository'], 'lurker-local')
         self.assertEqual(actual['contents']['usr/bin/lurker']['symlink'], '../lib/lurker/bin/lurker')
 
+    def test_unset_optional_fields_may_be_absent_but_core_identity_and_dependencies_must_exist(self):
+        records, files, directories = registration()
+        native = {name: value for name, value in records.items() if name not in EMPTY_FIELDS}
+        self.assertTrue(self.inspect(native, files, directories)['removal_scope_valid'])
+        for name in ('RDEPEND', 'EAPI', 'DEFINED_PHASES', 'CONTENTS'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.inspect({key: value for key, value in native.items() if key != name}, files, directories)
+
     def test_changed_identity_dependencies_hooks_or_saved_ebuild_are_rejected(self):
         records, files, directories = registration()
         for name, value in (('PF', b'lurker-0.2.0\n'), ('repository', b'other\n'), ('EAPI', b'9\n'),
                             ('DEFINED_PHASES', b'install postinst\n'), ('INHERITED', b'unplanned\n'),
                             ('RDEPEND', records['RDEPEND'] + b' app-crypt/unrelated\n'),
                             ('lurker-0.1.0.ebuild', records['lurker-0.1.0.ebuild'] + b'pkg_postrm() { true; }\n')):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.inspect({**records, name: value}, files, directories)
+
+    def test_undeclared_or_duplicate_use_flags_cannot_enter_the_native_implicit_set(self):
+        records, files, directories = registration()
+        for name, value in (('USE', records['USE'] + b' unplanned\n'), ('USE', b'amd64 amd64\n'),
+                            ('IUSE_EFFECTIVE', b'amd64 amd64\n'), ('IUSE', b'new-feature\n'),
+                            ('IUSE_EFFECTIVE', b'$(not-code)\n')):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.inspect({**records, name: value}, files, directories)
 

@@ -7,8 +7,8 @@ from .linux_payload import validate_files
 from .schema import evidence_path
 
 
-EMPTY_FIELDS = {'BDEPEND', 'DEPEND', 'PDEPEND', 'INHERITED', 'IUSE', 'USE'}
-IDENTITY_FIELDS = {'CATEGORY', 'PF', 'EAPI', 'SLOT', 'repository', 'LICENSE', 'DEFINED_PHASES', 'RDEPEND', 'RESTRICT', 'KEYWORDS', 'CONTENTS'}
+EMPTY_FIELDS = {'BDEPEND', 'DEPEND', 'PDEPEND', 'INHERITED', 'IUSE'}
+IDENTITY_FIELDS = {'CATEGORY', 'PF', 'EAPI', 'SLOT', 'repository', 'LICENSE', 'DEFINED_PHASES', 'RDEPEND', 'RESTRICT', 'KEYWORDS', 'CONTENTS', 'USE', 'IUSE_EFFECTIVE'}
 
 
 def contents_records(data):
@@ -57,8 +57,8 @@ def inspect_database(records, files, directories, version, commit, architecture,
     validate_files(files)
     repository, _ = repository_files(version, commit, architecture, glibc_floor)
     ebuild = 'lurker-' + version + '.ebuild'
-    required = EMPTY_FIELDS | IDENTITY_FIELDS | {ebuild}
-    if (not isinstance(records, dict) or set(records) != required
+    required = IDENTITY_FIELDS | {ebuild}
+    if (not isinstance(records, dict) or not required <= set(records) or set(records) - required - EMPTY_FIELDS
             or any(not isinstance(value, bytes) or len(value) > (32 * 1024**2 if name == 'CONTENTS' else 1024**2)
                    for name, value in records.items())):
         raise ValueError('Portage registration lacks its fixed bounded metadata projection')
@@ -66,13 +66,17 @@ def inspect_database(records, files, directories, version, commit, architecture,
     identity = {'CATEGORY': 'app-crypt', 'PF': 'lurker-' + version, 'EAPI': '8', 'SLOT': '0',
                 'repository': 'lurker-local', 'LICENSE': 'GPL-3', 'DEFINED_PHASES': 'install',
                 'KEYWORDS': '~' + {'x86_64': 'amd64', 'aarch64': 'arm64'}[architecture]}
-    if (any(metadata[name] != expected for name, expected in identity.items()) or any(metadata[name] for name in EMPTY_FIELDS)
+    if (any(metadata[name] != expected for name, expected in identity.items()) or any(metadata.get(name, '') for name in EMPTY_FIELDS)
             or records[ebuild] != repository['repository/app-crypt/lurker/' + ebuild]):
         raise ValueError('Portage installed identity, ebuild or executable phase set differs from the audited recipe')
     requirements = {'>=sys-libs/glibc-' + glibc_floor, *DEPENDENCIES}
     if (set(metadata['RDEPEND'].split()) != requirements or len(metadata['RDEPEND'].split()) != len(requirements)
             or sorted(metadata['RESTRICT'].split()) != ['fetch', 'mirror', 'strip']):
         raise ValueError('Portage installed runtime dependencies or restrictions differ from the audited recipe')
+    effective, selected = metadata['IUSE_EFFECTIVE'].split(), metadata['USE'].split()
+    if (any(re.fullmatch('[A-Za-z0-9][A-Za-z0-9_+@-]*', flag) is None for flag in effective + selected)
+            or len(effective) != len(set(effective)) or len(selected) != len(set(selected)) or not set(selected) <= set(effective)):
+        raise ValueError('Portage selected USE flags differ from its native effective implicit flag set')
     if (not isinstance(directories, list) or any(not isinstance(name, str) for name in directories)
             or directories != sorted(set(directories)) or set(directories) & set(files)):
         raise ValueError('Portage inspection requires the exact audited directory inventory')
