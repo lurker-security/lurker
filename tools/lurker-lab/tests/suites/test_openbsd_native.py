@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_native import package_command
+from lurker_lab.suites.openbsd_native import package_command, retire_directories
 
 
 class OpenbsdNativeCommandControls(unittest.TestCase):
@@ -37,3 +37,15 @@ class OpenbsdNativeCommandControls(unittest.TestCase):
                 patch.object(Path, 'stat', return_value=SimpleNamespace(st_mode=0o40755)), \
                 self.assertRaisesRegex(ValueError, 'not private'):
             package_command('a'*32, 'install', '0.1.0')
+
+    def test_registration_or_an_unbound_database_refuses_directory_retirement(self):
+        with patch('lurker_lab.suites.openbsd_native.root_path', side_effect=lambda value, *args: Path(value)), \
+                patch.object(Path, 'rmdir') as remove:
+            with self.assertRaisesRegex(ValueError, 'fixed native package database'):
+                retire_directories({}, '/tmp/unbound', lambda argv: self.fail('unexpected query'))
+            with self.assertRaisesRegex(ValueError, 'registration must be absent'):
+                retire_directories({}, '/var/db/pkg', lambda argv: {'exit': 0, 'stdout': '', 'stderr': ''})
+            with patch.object(Path, 'glob', return_value=iter([Path('/var/db/pkg/partial-lurker-0.1.0')])), \
+                    self.assertRaisesRegex(ValueError, 'registration must be absent'):
+                retire_directories({}, '/var/db/pkg', lambda argv: {'exit': 1, 'stdout': '', 'stderr': ''})
+            remove.assert_not_called()

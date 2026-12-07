@@ -3,6 +3,7 @@
 import inspect
 
 from .installed_files import observe_files
+from .bsd_directories import retire_private_directories
 from .netbsd_database import inspect_database
 from .netbsd_native import configuration_text, retire_directories
 from .netbsd_processes import active_references
@@ -170,7 +171,7 @@ def mutate_netbsd(data):
         return result
 
 
-FUNCTIONS = (observe_files, inspect_database, configuration_text, retire_directories, active_references, installed_state, mutate_netbsd)
+FUNCTIONS = (retire_private_directories, observe_files, inspect_database, configuration_text, retire_directories, active_references, installed_state, mutate_netbsd)
 ROOT_MUTATE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in FUNCTIONS) + '''
 import sys
 try:

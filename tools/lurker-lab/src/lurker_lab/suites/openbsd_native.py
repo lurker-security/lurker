@@ -5,6 +5,7 @@ import re
 import stat
 
 from .openbsd_guard import root_path
+from .bsd_directories import retire_private_directories
 
 
 def package_command(transaction, action, version):
@@ -28,3 +29,14 @@ def package_command(transaction, action, version):
     if action == 'install':
         return environment+[str(root_path('/usr/sbin/pkg_add')), '-a', '-I', '-D', 'unsigned', str(package)]
     return environment+[str(root_path('/usr/sbin/pkg_delete')), '-I', 'lurker-'+version]
+
+
+def retire_directories(directories, database, query):
+    if database != '/var/db/pkg':
+        raise ValueError('OpenBSD retirement requires the fixed native package database')
+    database = root_path(database, True)
+    registered = query(['/usr/sbin/pkg_info', '-q', '-e', 'lurker-*'])
+    if (registered != {'exit': 1, 'stdout': '', 'stderr': ''}
+            or any(database.glob('lurker-*')) or any(database.glob('partial-lurker-*'))):
+        raise ValueError('OpenBSD registration must be absent before retiring owned empty directories')
+    return retire_private_directories(directories, 'usr/local', root_path)
