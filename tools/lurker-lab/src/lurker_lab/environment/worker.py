@@ -18,7 +18,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
-from . import activation, age_probe, build_inputs, cms_probe, gnupg_probe, linux_filesystem, linux_ufs2, sdks, tool_aliases
+from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_ufs2, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -110,7 +110,7 @@ def execute(request, job):
         if name in os.environ:
             exported[name] = os.environ[name]
     prerequisites = {}
-    if identity.system == "Linux":
+    if identity.system in ("Linux", "FreeBSD"):
         observed_capabilities = {record["id"]: record for record in capabilities}
         build_source, build_source_record = None, None
         build_environment = environment | exported
@@ -119,8 +119,11 @@ def execute(request, job):
         context = {"profile_sha256": profile["sha256"], "packages": lockfile["packages"], "toolchains": toolchains,
                    "environment": {name: build_environment[name] for name in environment_names if name in build_environment},
                    "platform": {name: identity.record()[name] for name in ("system", "arch", "release", "distribution", "distribution_release")}}
-        recipes = ((linux_filesystem, {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.pkg-config", "headers.fuse3", "tool.readelf"}),
-                   (linux_ufs2, {"tool.cc", "tool.cargo", "tool.rustc", "tool.pkg-config", "headers.fuse3"}))
+        if identity.system == "Linux":
+            recipes = ((linux_filesystem, {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.pkg-config", "headers.fuse3", "tool.readelf"}),
+                       (linux_ufs2, {"tool.cc", "tool.cargo", "tool.rustc", "tool.pkg-config", "headers.fuse3"}))
+        else:
+            recipes = ((freebsd_guardian, {"tool.gcc14", "tool.python", "tool.make", "tool.pkg-config", "tool.readelf"}),)
         for module, required in recipes:
             blocked_build = sorted(name for name in required if observed_capabilities.get(name, {}).get("status") != "ready")
             if blocked_build:

@@ -91,6 +91,8 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         definitions.pop("maven")
     if profile["rust"] == "rustup":
         definitions["rustup"] = ["--version"]
+    if identity.system == "FreeBSD":
+        definitions["gcc14"] = ["--version"]
     probes = [tool_probe(name, host, environment, args) for name, args in definitions.items()]
     java_tools = ("javac", "jlink") if "cryptomator" in engines else ()
     if java_tools:
