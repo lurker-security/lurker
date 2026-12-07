@@ -33,7 +33,8 @@ class WorkerTests(unittest.TestCase):
                  patch("lurker_lab.environment.worker.prepare_packages") as packages:
                 result = execute(request, root)
                 self.assertEqual(result["status"], "blocked")
-                self.assertEqual(result["receipt"]["reason"], "insufficient scratch space")
+                capacity = next(item for item in result["receipt"]["capabilities"] if item["id"] == "host.storage-capacity")
+                self.assertEqual(capacity["status"], "blocked")
                 packages.assert_not_called()
                 lock.return_value.release.assert_called_once()
 

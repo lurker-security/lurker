@@ -4,7 +4,6 @@ from dataclasses import replace
 from datetime import datetime, timezone
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import traceback
@@ -19,6 +18,7 @@ from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
 from .receipt_changes import compare as compare_capabilities
+from .resources import measure as measure_resources
 from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_ufs2, netbsd_fuse, sdks, tool_aliases
 
 
@@ -53,11 +53,12 @@ def execute(request, job):
         private_directory(path)
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
-    capacity = {name: {"path": path, "free_bytes": shutil.disk_usage(path).free} for name, path in roots.items()}
+    capacity, resource_capabilities = measure_resources(roots, identity.system, host.build_jobs, request["reserve_bytes"])
     atomic_json(job / "capacity.json", capacity)
-    if any(record["free_bytes"] < request["reserve_bytes"] for record in capacity.values()):
+    if any(record["status"] != "ready" for record in resource_capabilities):
         receipt = {"schema": 1, "host_id": host.id, "identity": identity.record(), "status": "blocked",
-                   "reason": "insufficient scratch space", "capacity": capacity, "required_bytes": request["reserve_bytes"]}
+                   "reason": "insufficient or unverified native capacity", "capacity": capacity,
+                   "capabilities": resource_capabilities, "required_bytes": request["reserve_bytes"]}
         atomic_json(job / "receipt.json", receipt)
         lock.release()
         return {"status": "blocked", "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
@@ -99,6 +100,7 @@ def execute(request, job):
         requested = (previous.get("checkout") or {}).get("requested_commit") if previous else None
         checkout = observe_checkout(destination, requested, request["git"])
     capabilities = probe_capabilities(host, identity, profile, alias_directory)
+    capabilities.extend(resource_capabilities)
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
     exported = {"PATH": environment["PATH"]}
