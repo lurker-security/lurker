@@ -121,6 +121,7 @@ class GnuPGRecipients:
         if self.case.retained:
             for scope in self.scopes.values():
                 self.case.retained.extend(scope.retained())
+            self.case.retained.append({'kind': 'private-fixture', 'path': str(self.root), 'reason': 'ownership'})
             self.closed = {'schema': 1, 'clean': False, 'problem': 'retained-native-operation', 'path': str(self.root)}
             return self.closed
         results = {name: scope.close() for name, scope in self.scopes.items()}

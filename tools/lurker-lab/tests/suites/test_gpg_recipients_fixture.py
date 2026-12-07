@@ -93,7 +93,8 @@ class GnuPGRecipientFixtureTests(unittest.TestCase):
         self.assertFalse(self.recipients.close()['clean'])
         scope.close.assert_not_called()
         self.assertTrue(self.recipients.root.exists())
-        self.assertEqual(self.case.retained[-1]['kind'], 'gnupg-agent-scope')
+        self.assertIn('gnupg-agent-scope', {item['kind'] for item in self.case.retained})
+        self.assertEqual(self.case.retained[-1], {'kind': 'private-fixture', 'path': str(self.recipients.root), 'reason': 'ownership'})
         del self.recipients.scopes['alice']
 
     def test_changed_root_identity_is_retained_after_terminal_agent_observations(self):
