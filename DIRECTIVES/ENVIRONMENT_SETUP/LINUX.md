@@ -14,6 +14,13 @@ development interface or the Wayland client interface is available.
 | openSUSE Leap | Install rpm-build, cryptsetup, btrfsprogs, libfuse2 and FUSE3 development tools. Select the writable UFS module for the running kernel and install the corrected UFS2 driver. | Zypper identifies the correct Leap package set and both filesystem drivers are available. |
 | Gentoo | Provide Portage, the native toolchain and kernel sources/config. Enable X and Wayland for libxkbcommon. Register the local package repository and verified distfile as described in [Portage packaging](packaging/linux-native-packaging.md#gentoo-portage). | Portage accepts the package's architecture keyword and USE dependencies. The booted kernel exposes the selected UFS/device route. |
 
+For openSUSE, setup identifies the package that owns the running kernel image.
+It selects `kernel-devel` and `kernel-default-devel` from that package's version
+and source revision. It checks the native package plan before installation.
+The plan must preserve existing packages and the boot kernel. Setup freezes the
+development files and approved auxiliary packages in its operation record.
+An unavailable matching cohort remains blocked. Preserve a custom kernel.
+
 For Gentoo bootstrap, resolve the native repository path with `portageq get_repo_path / gentoo`.
 If its profiles are absent, run `emerge-webrsync` before installing the initial packages.
 Use `emerge --noreplace --usepkg --getbinpkg` for those packages. Keep native snapshot and binary-package signature verification enabled.

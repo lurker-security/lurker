@@ -115,6 +115,11 @@ def execute(request, job):
     else:
         requested = (previous.get("checkout") or {}).get("requested_commit") if previous else None
         checkout = observe_checkout(destination, requested, request["git"])
+    if host.id == 'opensuse':
+        from . import opensuse_headers
+        native_changes, settings['kernel_headers'] = opensuse_headers.prepare(
+            identity, job, lock, lock_owner, apply=request['action'] == 'apply')
+        changes.extend(native_changes)
     capabilities = probe_capabilities(host, identity, profile, alias_directory)
     capabilities.extend(native_configuration_capabilities)
     capabilities.extend(resource_capabilities)
