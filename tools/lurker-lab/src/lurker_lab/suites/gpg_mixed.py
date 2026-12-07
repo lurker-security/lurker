@@ -35,7 +35,7 @@ def gpg_mixed(case, inputs, identity, state, fixture):
     closed, cleanup = {'clean': False}, {'clean': False}
     case.cleanup = 'unknown'
     try:
-        recipients = GnuPGRecipients(case, inputs)
+        recipients = GnuPGRecipients(case, inputs, accepted_agent_exits=tuple(case.recipe['parameters']['gpg_agent_exit_codes']))
         proof = recipients.prepare()
         case.add_evidence('recipient-fixtures', proof)
         case.check('recipient-fixtures-ready', proof['root_private'] and proof['agents_live'])

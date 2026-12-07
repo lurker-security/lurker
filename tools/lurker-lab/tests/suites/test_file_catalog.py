@@ -23,6 +23,7 @@ class FileCatalogTests(unittest.TestCase):
             self.assertIn('shared-passphrase-restored-byte-match', identifiers)
             self.assertIn('shared-reference-byte-match', identifiers)
             self.assertEqual(recipe['parameters']['gpg_profile'], GPG_PROFILE)
+            self.assertEqual(recipe['parameters']['gpg_agent_exit_codes'], [0, 2])
             if host == 'macos':
                 self.assertTrue(recipe['parameters']['happy_only'])
                 self.assertEqual(parts[-1], 'happy-only')

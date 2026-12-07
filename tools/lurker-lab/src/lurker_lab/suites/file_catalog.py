@@ -124,5 +124,6 @@ def gpg_mixed_recipe(host):
             'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
             'phase': 'exercise', 'cleanup': 'private-files-removed',
             'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': happy_only, 'gpg_profile': copy.deepcopy(GPG_PROFILE),
+                           'gpg_agent_exit_codes': [0, 2],
                            'gpg_invocations': {'alice': 1, 'bob': 1, 'empty': 3 if happy_only else 4},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
