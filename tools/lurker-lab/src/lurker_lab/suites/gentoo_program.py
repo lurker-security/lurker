@@ -1,0 +1,19 @@
+"""Assemble fixed standard-library-only Gentoo inspection code."""
+
+import inspect
+
+from .gentoo_database import EMPTY_FIELDS, IDENTITY_FIELDS, contents_records, inspect_database
+from .gentoo_metadata import DEPENDENCIES, REPOSITORY, inspect_metadata, repository_files
+from .gentoo_package import DIRECTORIES, REPOSITORY_DIRECTORIES, DistfileReader, archive_inventory, inspect_gentoo, member_identity, payload_inventory
+from .linux_guard import administrator_python
+from .linux_program import BASE_SOURCE
+
+
+FUNCTIONS = (repository_files, inspect_metadata, DistfileReader, member_identity, payload_inventory, archive_inventory, inspect_gentoo,
+             contents_records, inspect_database, administrator_python)
+AUDITOR_SOURCE = BASE_SOURCE
+for name, value in (('DIRECTORIES', DIRECTORIES), ('REPOSITORY_DIRECTORIES', REPOSITORY_DIRECTORIES),
+                    ('EMPTY_FIELDS', EMPTY_FIELDS), ('IDENTITY_FIELDS', IDENTITY_FIELDS)):
+    AUDITOR_SOURCE += name + '=set(' + repr(sorted(value)) + ')\n'
+AUDITOR_SOURCE += 'DEPENDENCIES=' + repr(DEPENDENCIES) + '\nREPOSITORY=' + repr(REPOSITORY) + '\n'
+AUDITOR_SOURCE += '\n'.join(inspect.getsource(function) for function in FUNCTIONS)
