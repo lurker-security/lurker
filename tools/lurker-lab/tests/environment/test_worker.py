@@ -31,6 +31,7 @@ class WorkerTests(unittest.TestCase):
             before, after = {"bash": "1", "transitive": "1"}, {"bash": "1", "transitive": "2"}
             current = {"manager": "pacman", "packages": {"bash": "1"}, "observed_before": {"bash": "1"}, "cohort": {"accepted": after}}
             atomic_json(root / "dependency-lock.json", current)
+            Path(host.roots["result_root"]).mkdir(mode=0o700)
             atomic_json(Path(host.roots["result_root"]) / "latest-setup.json", {
                 "identity": identity.record(), "profile_sha256": request["profile_sha256"],
                 "dependency_lock": {"packages": {"bash": "1"}, "cohort": {"accepted": before}},
