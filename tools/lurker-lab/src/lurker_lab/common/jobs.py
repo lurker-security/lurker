@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from .records import atomic_bytes, atomic_json, read_json, sha256_file
+from .records import atomic_bytes, atomic_json, read_json, reject_constant, sha256_file, unique_object
 from .source import private_directory
 
 
@@ -28,7 +28,7 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
     request_bytes = Path(request_path).read_bytes()
     if hashlib.sha256(request_bytes).hexdigest() != request_digest or sha256_file(tools_path) != tools_digest:
         raise ValueError("worker input digest mismatch")
-    request = json.loads(request_bytes)
+    request = json.loads(request_bytes, object_pairs_hook=unique_object, parse_constant=reject_constant)
     expected = {"token": request["token"], "request_sha256": request_digest, "tools_sha256": tools_digest,
                 "module": module}
     if root.exists():

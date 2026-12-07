@@ -13,6 +13,17 @@ from lurker_lab.environment.report_runtime import inventory
 
 
 class JobTests(unittest.TestCase):
+    def test_ambiguous_request_is_rejected_before_a_launch_claim(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            request, tools, job = root / "request.json", root / "tools.zip", root / "job"
+            tools.write_bytes(b"fixed tools")
+            for data in (b'{"token":"first","token":"second"}', b'{"token":NaN}'):
+                request.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    launch_job(job, request, sha256_file(request), tools, sha256_file(tools), "lurker_lab.suites.worker")
+                self.assertFalse(job.exists())
+
     def test_process_identity_is_stable_when_the_callers_locale_changes(self):
         expected = process_identity(os.getpid())
         self.assertTrue(expected)
