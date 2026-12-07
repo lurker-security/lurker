@@ -5,6 +5,7 @@
   "manager": "pkg",
   "candidate_format": "pkg",
   "rust": "rustup",
+  "tools": {"make": "/usr/local/bin/gmake"},
   "bootstrap": ["git", "python315", "ca_root_nss", "curl"],
   "packages": [
     "gcc14", "coreutils", "gsed", "gnubc",
