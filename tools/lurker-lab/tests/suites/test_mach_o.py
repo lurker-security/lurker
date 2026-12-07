@@ -7,14 +7,15 @@ import unittest
 from lurker_lab.suites.mach_o import inspect_macho
 
 
-def image(code=b'fixed native executable text', cpu=0x0100000C, extra_command=b''):
-    command_bytes = 152 + len(extra_command)
-    offset = 256
+def image(code=b'fixed native executable text', cpu=0x0100000C, extra_command=b'', deployment=26 << 16):
+    build = struct.pack('<IIIIII', 0x32, 24, 1, deployment, 27 << 16, 0) if deployment is not None else b''
+    command_bytes = 152 + len(extra_command) + len(build)
+    offset = 512
     size = offset + len(code)
-    header = struct.pack('<IIIIIIII', 0xFEEDFACF, cpu, 0, 2, 1 + bool(extra_command), command_bytes, 0x200085, 0)
+    header = struct.pack('<IIIIIIII', 0xFEEDFACF, cpu, 0, 2, 1 + bool(extra_command) + bool(build), command_bytes, 0x200085, 0)
     segment = struct.pack('<II16sQQQQiiII', 0x19, 152, b'__TEXT', 0x100000000, 4096, 0, size, 7, 5, 1, 0)
-    section = struct.pack('<16s16sQQIIIIIIII', b'__text', b'__TEXT', 0x100000100, len(code), offset, 2, 0, 0, 0x80000400, 0, 0, 0)
-    return (header + segment + section + extra_command).ljust(offset, b'\0') + code
+    section = struct.pack('<16s16sQQIIIIIIII', b'__text', b'__TEXT', 0x100000000 + offset, len(code), offset, 2, 0, 0, 0x80000400, 0, 0, 0)
+    return (header + segment + section + build + extra_command).ljust(offset, b'\0') + code
 
 
 def linkage(command, name):
@@ -55,6 +56,19 @@ class NativeMachOSectionTests(unittest.TestCase):
                                               'current_version': 0x10000, 'compatibility_version': 0x10000}])
         self.assertEqual(self.inspect(image(extra_command=linkage(0x8000001C, '@loader_path')))['rpaths'], ['@loader_path'])
         self.assertEqual(self.inspect(image(extra_command=linkage(0xD, '@rpath/libprobe.dylib')))['identifier']['name'], '@rpath/libprobe.dylib')
+
+    def test_native_deployment_targets_include_legacy_headers_and_reject_other_platforms(self):
+        self.assertEqual(self.inspect(image())['deployment']['minimum'], [26, 0, 0])
+        legacy = struct.pack('<IIII', 0x24, 16, 12 << 16, 26 << 16)
+        self.assertEqual(self.inspect(image(deployment=None, extra_command=legacy))['deployment']['minimum'], [12, 0, 0])
+        with self.assertRaises(ValueError):
+            self.inspect(image(extra_command=legacy))
+        for extra in (struct.pack('<IIIIII', 0x32, 24, 2, 26 << 16, 27 << 16, 0),
+                      struct.pack('<IIIIII', 0x32, 24, 1, 26 << 16, 27 << 16, 1)):
+            with self.assertRaises(ValueError):
+                self.inspect(image(deployment=None, extra_command=extra))
+        with self.assertRaises(ValueError):
+            self.inspect(image(deployment=28 << 16))
 
     def test_linkage_names_cannot_overlap_fields_or_lack_termination(self):
         valid = linkage(0xC, '/usr/lib/libSystem.B.dylib')

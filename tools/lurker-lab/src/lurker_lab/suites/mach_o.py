@@ -58,7 +58,7 @@ def inspect_macho(path, architecture="arm64"):
             raise ValueError("native Mach-O header differs from its declared target")
         commands = read(start + 32, command_bytes)
         sections, ranges, cursor = {}, [], 0
-        libraries, rpaths, identifier = [], [], None
+        libraries, rpaths, identifier, deployment = [], [], None, None
 
         def name(value):
             text, separator, padding = value.partition(b"\0")
@@ -72,6 +72,22 @@ def inspect_macho(path, architecture="arm64"):
             command, length = struct.unpack_from("<II", commands, cursor)
             if length < 8 or length % 8 or cursor + length > len(commands):
                 raise ValueError("native Mach-O load command has an invalid size")
+            if command in {0x24, 0x32}:  # LC_VERSION_MIN_MACOSX / LC_BUILD_VERSION
+                if deployment is not None or length < (16 if command == 0x24 else 24):
+                    raise ValueError("native Mach-O deployment target is truncated or ambiguous")
+                if command == 0x24:
+                    if length != 16:
+                        raise ValueError("native Mach-O legacy deployment command has invalid bounds")
+                    minimum, sdk = struct.unpack_from("<II", commands, cursor + 8)
+                else:
+                    platform, minimum, sdk, tools = struct.unpack_from("<IIII", commands, cursor + 8)
+                    if platform != 1 or tools > 128 or length != 24 + 8 * tools:
+                        raise ValueError("native Mach-O build platform or tool table differs from macOS")
+                def version(value):
+                    return [value >> 16, (value >> 8) & 0xFF, value & 0xFF]
+                if minimum >> 16 < 10 or sdk and sdk < minimum:
+                    raise ValueError("native Mach-O deployment target is invalid or newer than its SDK")
+                deployment = {"platform": "macos", "minimum": version(minimum), "sdk": version(sdk) if sdk else None}
             if command in {0xC, 0xD, 0x80000018, 0x8000001F, 0x20, 0x80000023, 0x8000001C}:
                 minimum = 12 if command == 0x8000001C else 24
                 if length < minimum:
@@ -138,4 +154,5 @@ def inspect_macho(path, architecture="arm64"):
                 after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
             raise ValueError("native Mach-O changed during section observation")
     return {"schema": 1, "architecture": architecture, "filetype": filetype, "cpu_subtype": subtype,
-            "flags": flags, "sections": sections, "libraries": libraries, "rpaths": rpaths, "identifier": identifier}
+            "flags": flags, "sections": sections, "libraries": libraries, "rpaths": rpaths, "identifier": identifier,
+            "deployment": deployment}

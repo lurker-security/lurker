@@ -191,7 +191,7 @@ def inspect_app(root, architecture, version, expected):
             binary = native.get(name)
             if binary is None or original["mode"] != actual.get("mode"):
                 raise ValueError("app native input is missing or has changed permissions")
-            if any(binary[key] != original["native"][key] for key in ("architecture", "filetype", "cpu_subtype", "flags", "sections")):
+            if any(binary[key] != original["native"][key] for key in ("architecture", "filetype", "cpu_subtype", "flags", "sections", "deployment")):
                 raise ValueError("app executable code or data differs from its build input")
         else:
             raise ValueError("app input manifest has unknown record fields")
@@ -237,6 +237,10 @@ def inspect_app(root, architecture, version, expected):
         raise ValueError("app identity differs from the fixed distribution metadata")
     if not isinstance(info["LSMinimumSystemVersion"], str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", info["LSMinimumSystemVersion"]):
         raise ValueError("app minimum system version is invalid")
+    minimum = [int(value) for value in info["LSMinimumSystemVersion"].split(".")]
+    minimum += [0] * (3 - len(minimum))
+    if any(binary["deployment"] is None or binary["deployment"]["minimum"] > minimum for binary in native.values()):
+        raise ValueError("app minimum system version is lower than a native payload deployment target")
     if (root / "Contents/PkgInfo").read_bytes() != b"APPL????":
         raise ValueError("app package type differs from APPL")
     icon = root / "Contents/Resources/Lurker.icns"

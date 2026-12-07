@@ -101,6 +101,14 @@ class MacAppAuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.inspect()
 
+    def test_minimum_system_metadata_cannot_understate_a_compiled_deployment_target(self):
+        path = self.root / 'Contents/Info.plist'
+        info = plistlib.loads(path.read_bytes())
+        info['LSMinimumSystemVersion'] = '25.0'
+        path.write_bytes(plistlib.dumps(info))
+        with self.assertRaises(ValueError):
+            self.inspect()
+
     def test_dependencies_cannot_escape_or_use_developer_paths(self):
         name = 'Contents/Helpers/engine'
         library = 'Contents/Frameworks/libprivate.dylib'
