@@ -9,22 +9,11 @@ from lurker_lab.common.records import atomic_json
 from .native_probe import NativeProbeTimeout, native_query
 from .netbsd_guard import root_path
 from .pkg_inputs import administrator_file
+from .bsd_mounts import parse_native_mounts
 
 
 def parse_mounts(content):
-    result, targets = [], set()
-    for line in content.splitlines():
-        match = re.fullmatch(r'(\S+) on (/\S*) type ([A-Za-z0-9_.+-]+) \(([^\r\n()]*)\)', line)
-        if match is None or match[2] in targets:
-            raise ValueError('NetBSD native mount inventory has an ambiguous row or duplicate target')
-        flags = match[4].split(', ') if match[4] else []
-        if len(flags) != len(set(flags)) or any(not value or any(ord(char) < 32 for char in value) for value in flags):
-            raise ValueError('NetBSD native mount inventory has an invalid flag set')
-        targets.add(match[2])
-        result.append({'source': match[1], 'target': match[2], 'type': match[3], 'flags': sorted(flags)})
-    if not result or '/' not in targets:
-        raise ValueError('NetBSD native mount inventory omits the system root')
-    return sorted(result, key=lambda row: row['target'])
+    return parse_native_mounts(content, 'NetBSD')
 
 
 def parse_modules(content):
