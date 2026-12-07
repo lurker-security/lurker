@@ -14,11 +14,11 @@ from lurker_lab.common.records import atomic_json, sha256_file
 from .bundles import load_json
 from .schema import digest, evidence_path, fields
 from .unix_stage import resolve_link
+from .linux_payload import PUBLIC, validate_files
 
 
 DPKG_DEB = "/usr/bin/dpkg-deb"
 CONTROL_FIELDS = {"package", "version", "architecture", "section", "priority", "maintainer", "depends", "description", "installed-size"}
-PUBLIC = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png"}
 DIRECTORIES = {"usr", "usr/bin", "usr/lib", "usr/lib/lurker", "usr/share", "usr/share/applications", "usr/share/pixmaps"}
 DEPENDENCIES = {"libc6", "cryptsetup-bin", "btrfs-progs", "util-linux", "mount", "fuse3", "libfuse2t64", "libfuse3-4",
                 "libgcc-s1", "libgomp1", "libstdc++6", "fontconfig", "fonts-dejavu-core", "libx11-6", "libxcursor1",
@@ -111,31 +111,7 @@ def inspect_deb(package, expected_sha256, expected_files, version, architecture,
     info = package.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or sha256_file(package) != digest(expected_sha256):
         raise ValueError("candidate package is not a single verified regular file")
-    if not isinstance(expected_files, dict) or not expected_files:
-        raise ValueError("candidate expectation requires a nonempty file inventory")
-    for name, record in expected_files.items():
-        evidence_path(name)
-        if not isinstance(record, dict):
-            raise ValueError("candidate file expectation must be a record")
-        if set(record) == {"symlink"}:
-            if not isinstance(record["symlink"], str) or not record["symlink"] or "\x00" in record["symlink"]:
-                raise ValueError("candidate symlink expectation is invalid")
-        else:
-            fields(record, "sha256 executable")
-            digest(record["sha256"])
-            if type(record["executable"]) is not bool:
-                raise ValueError("candidate executable expectation must be a boolean")
-    if any(not (name.startswith("usr/lib/lurker/") or name in PUBLIC) for name in expected_files):
-        raise ValueError("candidate expectation includes an unrelated system path")
-    required = PUBLIC | {"usr/lib/lurker/bin/" + name for name in ("lurker", "lurker-helper", "lurker-desktop")} | {"usr/lib/lurker/share/lurker/manifest.json"}
-    if not required.issubset(expected_files):
-        raise ValueError("candidate expectation omits required product or integration files")
-    for name in ("lurker", "lurker-desktop"):
-        if expected_files["usr/bin/" + name] != {"symlink": "../lib/lurker/bin/" + name}:
-            raise ValueError("candidate public launcher expectation differs from the fixed layout")
-    for name in ("lurker", "lurker-helper", "lurker-desktop"):
-        if expected_files["usr/lib/lurker/bin/" + name].get("executable") is not True:
-            raise ValueError("candidate product expectation requires an executable regular file")
+    validate_files(expected_files)
     scratch.mkdir(mode=0o700)
     controls, contents = tar_inventory(native_tar(package, "ctrl-tarfile", scratch), control=True)
     if set(controls) != {"control"} or controls["control"].get("executable") is not False:
