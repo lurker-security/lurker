@@ -5,3 +5,18 @@ Install and approve native macFUSE for VeraCrypt and the local FUSE-T FSKit exte
 Build VeraCrypt with `python scripts/build-macos-backends.py --fuse-runtime macfuse`. Stage gocryptfs and CryFS with `scripts/build-folder-backends.py` and the private Java runtime with `scripts/build-cryptomator.py`. From the same checkout build the full artifact with `python scripts/build-macos-dmg.py --folder-backends gocryptfs cryfs cryptomator`. Use the native tools and deployment target recorded in the builder manifests.
 
 Install the app by copying it off the mounted DMG before detaching the image. Keep the CLI, desktop, helper, private executables, notices and sealed runtime together. Physical-device operations require an administrator-controlled installation. The FUSE libraries remain host dependencies. Use ad-hoc signing for development and Developer ID signing and notarization for public releases.
+
+## Private Python tools
+
+`lurker-env apply` prepares a private Python site for DMG builds.
+It installs verified `ds-store` and `mac-alias` wheels with the selected Python.
+The setup receipt records the wheel digests and the installed file digests.
+`lurker-env verify` checks these files again.
+
+The managed development activation exports this site through `PYTHONPATH`.
+The qualification worker adds the verified site only to its build subprocess.
+Installed product commands use a separate environment without this override.
+Keep this site separate from the system Python and the application payload.
+
+For manual builds, use the uv environment procedure in
+[the common prerequisites](../COMMON.md).
