@@ -77,6 +77,13 @@ print(json.dumps({'pid':os.getpid(),'changes':changes,'missing':missing}))
             with self.assertRaisesRegex(ValueError, "versions changed"):
                 observe({"manager": "dnf", "packages": {"python3": "3.15"}}, "/usr/bin/sudo")
 
+    def test_completed_openbsd_branch_is_checked_without_removing_other_native_libraries(self):
+        from lurker_lab.environment.package_checkpoint import observe
+        with patch('lurker_lab.environment.bsd_packages.query', return_value='openssl-3.5.10v0\nopenssl-4.0.3v0\n'):
+            observe({'manager': 'pkg_add', 'packages': {'openssl': '4.0.3v0'}}, '/usr/local/bin/sudo')
+            with self.assertRaises(ValueError):
+                observe({'manager': 'pkg_add', 'packages': {'openssl': '4.1.0v0'}}, '/usr/local/bin/sudo')
+
     def test_verification_and_unchanged_setup_do_not_restart(self):
         with tempfile.TemporaryDirectory() as temporary:
             restart = Mock()

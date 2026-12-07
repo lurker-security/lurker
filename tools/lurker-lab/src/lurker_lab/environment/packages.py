@@ -53,7 +53,7 @@ class PackageAdapter:
     argument: Callable
 
 
-def package_adapter(manager, sudo):
+def package_adapter(manager, sudo, versions=None):
     if manager == "apt":
         return PackageAdapter(
             manager, apt_installed, apt_candidate, apt_repository_state,
@@ -112,7 +112,7 @@ def package_adapter(manager, sudo):
             refresh = []
             install = [sudo, "-n", "/usr/sbin/pkg_add", "-I"]
         return PackageAdapter(
-            manager, lambda name: bsd_packages.installed(manager, name),
+            manager, lambda name: bsd_packages.installed(manager, name, (versions or {}).get(name)),
             lambda name: bsd_packages.candidate(manager, name, sudo),
             lambda: bsd_packages.repository_state(manager, sudo), refresh, install,
             lambda name, version: name + "-" + version,
@@ -133,10 +133,10 @@ def prepare_packages(profile, sudo, journal, *, apply):
     if profile["manager"] == "pacman":
         from .arch_packages import prepare
         return prepare(profile, sudo, journal, apply=apply)
-    adapter = package_adapter(profile["manager"], sudo)
+    pins = profile.get("package_pins", {})
+    adapter = package_adapter(profile["manager"], sudo, pins)
     journal = Path(journal)
     before = {name: adapter.installed(name) for name in profile["packages"]}
-    pins = profile.get("package_pins", {})
     missing = [name for name, version in before.items() if version is None or (name in pins and version != pins[name])]
     if missing and apply and adapter.refresh:
         update = command(adapter.refresh, timeout=600)

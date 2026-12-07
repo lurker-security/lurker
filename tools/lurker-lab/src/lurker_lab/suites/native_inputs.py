@@ -53,7 +53,7 @@ def observe_setup(handoff, host, profile, identity, roots):
     if receipt["identity"] != identity.record():
         issues.append({"id": "setup.identity", "problem": "native boot, machine, login or OS identity changed"})
     environment = dict(receipt["environment"]) | {"HOME": identity.home, "PYTHONDONTWRITEBYTECODE": "1"}
-    adapter = package_adapter(profile["manager"], identity.sudo)
+    adapter = package_adapter(profile["manager"], identity.sudo, receipt['dependency_lock']['packages'])
     packages = {}
     for name, expected in sorted(receipt["dependency_lock"]["packages"].items()):
         observed = adapter.installed(name)

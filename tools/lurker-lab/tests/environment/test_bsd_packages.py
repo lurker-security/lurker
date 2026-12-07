@@ -3,11 +3,25 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.environment.bsd_packages import candidate, one_version, repository_state
+from lurker_lab.environment.bsd_packages import candidate, installed, one_version, repository_state
 from lurker_lab.environment.packages import package_adapter
 
 
 class BSDPackageTests(unittest.TestCase):
+    def test_coinstalled_openbsd_branches_require_the_exact_frozen_version(self):
+        catalog = 'openssl-3.5.10v0\nopenssl-4.0.3v0\n'
+        with patch('lurker_lab.environment.bsd_packages.query', return_value=catalog):
+            for version in ('3.5.10v0', '4.0.3v0'):
+                self.assertEqual(installed('pkg_add', 'openssl', version), version)
+                self.assertEqual(package_adapter('pkg_add', '/usr/local/bin/sudo', {'openssl': version}).installed('openssl'), version)
+            for version in (None, '4.1.0v0'):
+                with self.subTest(version=version), self.assertRaises(ValueError):
+                    installed('pkg_add', 'openssl', version)
+            with self.assertRaises(ValueError):
+                installed('pkgin', 'openssl', '4.0.3v0')
+        with patch('lurker_lab.environment.bsd_packages.query', return_value='openssl-3.5.10v0\n'):
+            self.assertEqual(installed('pkg_add', 'openssl', '4.0.3v0'), '3.5.10v0')
+
     def test_catalog_filter_uses_exact_package_stems(self):
         text = "processing remote summary\n\nboost-headers-1.92.0  C++ headers\nboost-libs-1.92.0 C++ libs\n"
         self.assertEqual(one_version(text, "boost-headers", required=True), "1.92.0")

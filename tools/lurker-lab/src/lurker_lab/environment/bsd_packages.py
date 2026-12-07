@@ -43,9 +43,15 @@ def one_version(names, name, *, required):
     return versions.pop()
 
 
-def installed(manager, name):
+def installed(manager, name, version=None):
     argv = [NETBSD_INFO, "-e", "*"] if manager == "pkgin" else [OPENBSD_INFO, "-q"]
-    return one_version(query(argv), name, required=False)
+    names = query(argv)
+    versions = package_versions(names, name)
+    if manager == 'pkg_add' and len(versions) > 1 and version in versions:
+        # OpenBSD permits nonconflicting package branches side by side. Accept
+        # only the branch frozen by the profile or the applied dependency lock.
+        return version
+    return one_version(names, name, required=False)
 
 
 def netbsd_available(sudo):

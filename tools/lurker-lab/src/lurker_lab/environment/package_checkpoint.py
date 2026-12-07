@@ -24,7 +24,7 @@ def observe(lock, sudo):
         from .arch_packages import inventory
         if inventory() != lock["cohort"]["accepted"]:
             raise ValueError("native Arch cohort changed after the completed package transaction")
-    adapter = package_adapter(lock["manager"], sudo)
+    adapter = package_adapter(lock["manager"], sudo, lock["packages"])
     actual = {name: adapter.installed(name) for name in lock["packages"]}
     if actual != lock["packages"]:
         raise ValueError("managed package versions changed after the completed package transaction")

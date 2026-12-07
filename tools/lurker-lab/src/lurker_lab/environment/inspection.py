@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix='lurker-inspect-') as temporary:
  identity=parse_identity(host,subprocess.check_output(['/bin/sh','-c',IDENTITY_PROBE]))
  if identity.record()!=request['identity']:raise ValueError('host identity changed during inspection')
  profile=request['profile']
- adapter=package_adapter(profile['manager'],identity.sudo)
+ adapter=package_adapter(profile['manager'],identity.sudo,profile.get('package_pins',{}))
  if profile['manager']=='brew':
   from lurker_lab.environment.brew_packages import BREW,query
   rows={}
