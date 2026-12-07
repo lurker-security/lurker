@@ -78,7 +78,7 @@ def pilot_recipes(host, lockfile_sha256):
         ("B01", "build", "workspace-check", "source", 7200, [], "source", "none",
          {"workspace": WORKSPACE, "target": target, "lockfile_sha256": lockfile_sha256},
          [assertion("source-clean"), assertion("compiler-target", target), assertion("cargo-check-exit", 0),
-          assertion("workspace-members", WORKSPACE, "set"), assertion("lockfile-preserved")]),
+          assertion("compiler-artifacts-complete"), assertion("workspace-members", WORKSPACE, "set"), assertion("lockfile-preserved")]),
         ("B02", "build", "workspace-tests", "source", 7200, [], "source", "none", {},
          [assertion("source-clean"), assertion("cargo-test-exit", 0),
           assertion("test-count", {"min": 1, "max": 1000000}, "integer-range"),
