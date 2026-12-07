@@ -162,3 +162,45 @@ Prove that its original administrator process and native installer are absent.
 Verify the original command, output digests, protected candidate, selected package lists, and complete installed registration.
 Record the proven completion without repeating the installer. Preserve the original observer failure and its evidence.
 Retain ownership if any required proof is missing. These inert controls give no product qualification credit.
+
+## NetBSD package controls
+
+Use `netbsd_build.py` to build the native package from the verified staging archive.
+Use `netbsd_package.py` to inspect every archive member without extraction.
+Match the complete file set, SHA-256 digests, permissions, internal links, and native MD5 metadata.
+Check the complete compressed stream, including its end records.
+Admit only the four fixed package controls. Refuse scripts and executable packing-list directives.
+
+Use `netbsd_inputs.py` and `netbsd_context.py` to observe the native package context.
+Discover the package and reference-count databases. Check their administrator ownership.
+Bind the native package tools and external runtime files to their observed digests.
+Match every package dependency to its exact registered owner.
+Use the fixed native checksum command to read the protected OS sudo digest when the login user cannot read that file.
+
+Use `netbsd_prepare.py` to seal the candidate under the active machine lock.
+Use an administrator-controlled native Python with isolated standard-library imports.
+Check the machine identity and native boot timespec before an administrator action.
+Repeat the complete archive audit on the protected copy.
+Create a private package configuration for this transaction. Disable repository searches in that configuration.
+Preserve the global package configuration. Bind preparation and exact replay to one immutable request.
+
+Use `netbsd_install.py` for B05 and B06 through the shared package receipt lifecycle.
+Use `netbsd_mutation.py` to journal installation, inspection, removal, reinstallation, and restoration.
+Refuse a new action when its recorded stage differs from the observed installation.
+Retain the original worker, native child, and machine lock when an action is unresolved.
+Do not repeat an installer after an observation deadline.
+
+Use `netbsd_database.py` and `netbsd_state.py` to check the complete installed registration.
+Match the native removal list to the audited payload. Refuse scripts, changed controls, and dependent packages.
+Bind later removal to the original registration and private directory identities.
+Use native `pmap` device and inode values to find memory mappings.
+Use native `fstat` to find open files and working directories. NetBSD `fstat` has no `-m` option.
+Refuse removal while a candidate file or directory is in use.
+After native removal, retire only recorded empty private directories with matching inode identities.
+Restore the initial namespace before releasing the machine lock.
+
+Use `netbsd_storage.py` for the S01 storage comparison.
+Observe native mounts, disk names, modules, vnode disks, and CGD devices.
+Inspect each device node separately. Preserve nested native-child ownership after a timeout.
+Compare module configuration without live reference counters. Retain those counters in the raw journal.
+These controls do not complete the filesystem, device, desktop, or recovery qualification cases.
