@@ -18,7 +18,7 @@ from lurker_lab.common.ssh import IDENTITY_PROBE, parse_identity
 from .packages import prepare_packages
 from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
-from . import activation, build_inputs, linux_filesystem, linux_ufs2, sdks, tool_aliases
+from . import activation, age_probe, build_inputs, cms_probe, gnupg_probe, linux_filesystem, linux_ufs2, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -136,6 +136,9 @@ def execute(request, job):
             prerequisites[module.ROLE] = native_record
             changes.extend(native_changes)
             capabilities.append(native_capability)
+    capabilities.append(age_probe.probe(host, environment, job))
+    capabilities.extend(gnupg_probe.probe(host, environment, job))
+    capabilities.extend(cms_probe.probe(host, environment, job))
     destination = Path(roots["source_root"]) / "development"
     if destination.is_dir():
         activation_changes, activation_capability = activation.prepare(
