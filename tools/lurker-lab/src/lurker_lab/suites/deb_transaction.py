@@ -156,7 +156,7 @@ def mutate_transaction(data):
     require(os.geteuid() == 0, "package mutation requires the administrator")
     require(set(data) == {"schema", "action", "transaction", "lock", "files", "version", "architecture"}
             and type(data["schema"]) is int and data["schema"] == 1, "invalid package mutation request")
-    require(data["action"] in {"install", "remove", "reinstall", "restore"}, "invalid native package action")
+    require(data["action"] in {"install", "remove", "reinstall", "restore", "probe"}, "invalid native package action")
     require(isinstance(data["transaction"], str) and re.fullmatch(r"[a-f0-9]{32}", data["transaction"]), "invalid transaction identity")
     require(isinstance(data["version"], str) and re.fullmatch(r"[0-9][0-9A-Za-z.+~\-]*", data["version"]), "invalid candidate version")
     require(data["architecture"] in {"amd64", "arm64"}, "invalid DEB architecture")
@@ -213,6 +213,10 @@ def mutate_transaction(data):
         else:
             require(data["action"] == "install", "transaction has no admitted installation")
             save(identity_path, binding)
+        if data["action"] == "probe":
+            inactive()
+            return {"schema": 1, "action": "probe", "transaction": data["transaction"],
+                    "candidate_processes": [], "files": observe_files(data["files"]), "registration": query()}
         terminal = root / (data["action"] + ".result.json")
         if terminal.exists():
             return json.loads(terminal.read_bytes())
