@@ -32,16 +32,26 @@ def virsh(uri, *args):
 
 
 def cloud_transport(profile, mac, seed_input):
-    """Give Gentoo cloud images an explicit local datasource and DHCP match."""
+    """Give Gentoo cloud images a DHCP configuration matched to their MAC."""
     if profile != 'gentoo':
-        return [], []
+        return []
     if not isinstance(mac, str) or re.fullmatch(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}', mac) is None:
         raise ValueError('Gentoo cloud transport requires a canonical MAC address')
     path = Path(seed_input)/'network-config'
     network = {'version': 2, 'ethernets': {'primary': {'match': {'macaddress': mac}, 'dhcp4': True}}}
     with path.open('x') as stream:
         stream.write(json.dumps(network, sort_keys=True)+'\n')
-    return [path], ['--sysinfo', 'system.serial=ds=nocloud']
+    return [path]
+
+
+def seed_disk(profile, seed):
+    value = str(seed)
+    if any(character in value for character in ',\r\n'):
+        raise ValueError('cloud seed path cannot contain a libvirt argument separator')
+    # An empty ds=nocloud SMBIOS hint takes precedence over labeled media and
+    # supplies an empty configuration. Use the documented local disk route.
+    options = ',format=raw,bus=virtio,readonly=on' if profile == 'gentoo' else ',device=cdrom'
+    return 'path='+value+options
 
 
 def create(args):
@@ -98,7 +108,7 @@ def create(args):
         user_data["packages"] = ["sudo"]
     (seed_input / "user-data").write_text("#cloud-config\n" + json.dumps(user_data, indent=2) + "\n")
     (seed_input / "meta-data").write_text(json.dumps({"instance-id": str(identifier), "local-hostname": name}) + "\n")
-    network_files, cloud_boot = cloud_transport(args.profile, mac, seed_input)
+    network_files = cloud_transport(args.profile, mac, seed_input)
     seed = root / "seed.iso"
     command(["xorriso", "-as", "mkisofs", "-quiet", "-volid", "cidata", "-joliet", "-rock",
              "-o", str(seed), str(seed_input / "user-data"), str(seed_input / "meta-data"), *map(str, network_files)])
@@ -126,11 +136,10 @@ def create(args):
     command([
         "virt-install", "--connect", args.uri, "--name", name, "--uuid", str(identifier),
         "--memory", "4096", "--vcpus", "2", "--cpu", "host-passthrough", "--osinfo", "generic",
-        "--import", "--disk", f"path={disk},format=qcow2,bus=virtio", "--disk", f"path={seed},device=cdrom",
+        "--import", "--disk", f"path={disk},format=qcow2,bus=virtio", "--disk", seed_disk(args.profile, seed),
         "--network", f"network={args.network},model=virtio,mac={mac}",
         "--graphics", "vnc,listen=127.0.0.1", "--video", "vga",
         *boot,
-        *cloud_boot,
         "--console", "pty,target.type=serial", "--noautoconsole",
         "--metadata", "description=Lurker lab stock fixture " + str(identifier),
     ])
