@@ -50,8 +50,8 @@ class WorkspaceAdapterTests(unittest.TestCase):
         path.chmod(0o755)
         return path
 
-    def case(self, identifier, configure=None):
-        recipe = next(item for item in pilot_recipes("debian", sha256_file(self.source / "Cargo.lock")) if item["id"] == identifier)
+    def case(self, identifier, configure=None, host="debian"):
+        recipe = next(item for item in pilot_recipes(host, sha256_file(self.source / "Cargo.lock")) if item["id"] == identifier)
         if configure is not None:
             configure(recipe)
         frozen = plan()
@@ -59,7 +59,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
                       product_commit=self.product["commit"], product_tree=self.product["tree"])
         row = {name: recipe[name] for name in ("key", "id", "host", "suite", "requires")}
         row.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(), assertions=[item["id"] for item in recipe["assertions"]])
-        frozen["plan"] = [row]
+        frozen["plan"], frozen["hosts"] = [row], [host]
         return Case(frozen, row, recipe, "1" * 64, self.root / "results", self.root / "work", "2" * 64)
 
     def cargo_artifacts(self):
