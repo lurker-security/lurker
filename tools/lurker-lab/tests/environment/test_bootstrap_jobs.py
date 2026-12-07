@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 
 from lurker_lab.common.ssh import RemoteCommandError
-from lurker_lab.environment.bootstrap_jobs import observe, run
+from lurker_lab.environment.bootstrap_jobs import identity, observe, run
 
 
 class LocalShell:
@@ -20,6 +20,23 @@ class LocalShell:
 
 
 class BootstrapJobTests(unittest.TestCase):
+    def test_terminal_published_during_process_observation_wins_over_stopped(self):
+        class CompletingShell(LocalShell):
+            def shell(self, script, args):
+                script = script.replace("for name in worker launcher; do",
+                                        'printf "0\\n" > "$root/terminal"\nfor name in worker launcher; do')
+                return super().shell(script, args)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "job"
+            root.mkdir(mode=0o700)
+            (root / "claim").write_text(identity("a" * 32, "exit 0", []) + "\n")
+            (root / "worker.pid").write_text("999999999\n")
+            (root / "worker.signature").write_text("old process\n")
+            result = observe(CompletingShell(), str(root), "a" * 32, "exit 0")
+            self.assertEqual(result["status"], "terminal")
+            self.assertEqual(result["exit"], 0)
+
     def test_reconnection_observes_one_installation_with_literal_arguments(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

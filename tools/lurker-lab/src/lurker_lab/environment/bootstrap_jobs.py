@@ -43,10 +43,13 @@ test ! -L "$root" && test -d "$root"
 test -n "$(find "$root" -prune -type d -user "$(id -u)" ! -perm -0077)"
 if [ ! -f "$root/claim" ]; then printf 'status\tuncertain\n'; exit 0; fi
 test "$(cat "$root/claim")" = "$claim" || { printf 'bootstrap claim differs\n' >&2; exit 73; }
-if [ -f "$root/terminal" ]; then
-    printf 'status\tterminal\nexit\t%s\n' "$(cat "$root/terminal")"
-    exit 0
-fi
+terminal_if_present() {
+    if [ -f "$root/terminal" ]; then
+        printf 'status\tterminal\nexit\t%s\n' "$(cat "$root/terminal")"
+        exit 0
+    fi
+}
+terminal_if_present
 for name in worker launcher; do
     if [ -f "$root/$name.pid" ] && [ -s "$root/$name.signature" ]; then
         pid=$(cat "$root/$name.pid")
@@ -54,9 +57,11 @@ for name in worker launcher; do
         original=$(cat "$root/$name.signature")
         current=$(ps -p "$pid" -o lstart= 2>/dev/null || true)
         if [ "$original" = "$current" ]; then printf 'status\trunning\n'; exit 0; fi
+        terminal_if_present
         printf 'status\tstopped\n'; exit 0
     fi
 done
+terminal_if_present
 printf 'status\tuncertain\n'
 '''
 
