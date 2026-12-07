@@ -78,6 +78,7 @@ def directory(path,mode=0o755):
  if not path.exists():
   directory(path.parent)
   path.mkdir(mode=mode)
+  path.chmod(mode)
  trusted(path)
  assert path.is_dir() and not path.is_symlink()
  return path

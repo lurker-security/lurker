@@ -1,4 +1,6 @@
 import json
+import ast
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -12,6 +14,24 @@ from lurker_lab.environment.netbsd_library_transaction import BACKUPS
 
 
 class NetBSDLibraryInstallTests(unittest.TestCase):
+    def test_new_root_directories_have_explicit_modes_under_a_private_job_umask(self):
+        definition = next(node for node in ast.parse(ROOT_SCRIPT).body if isinstance(node, ast.FunctionDef) and node.name == "directory")
+        namespace = {"Path": Path, "trusted": lambda path: None}
+        exec(compile(ast.Module(body=[definition], type_ignores=[]), "native-directory-helper", "exec"), namespace)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            original = root.stat().st_mode & 0o777
+            old = os.umask(0o077)
+            try:
+                namespace["directory"](root / "public/nested")
+                namespace["directory"](root / "private", 0o700)
+            finally:
+                os.umask(old)
+            self.assertEqual((root / "public").stat().st_mode & 0o777, 0o755)
+            self.assertEqual((root / "public/nested").stat().st_mode & 0o777, 0o755)
+            self.assertEqual((root / "private").stat().st_mode & 0o777, 0o700)
+            self.assertEqual(root.stat().st_mode & 0o777, original)
+
     def test_observation_rejects_changed_or_unsafe_protected_artifacts(self):
         import hashlib
         for mutation in ("changed", "unsafe", "missing", "foreign-manifest"):
