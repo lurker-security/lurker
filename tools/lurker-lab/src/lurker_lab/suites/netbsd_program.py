@@ -11,6 +11,7 @@ from .netbsd_context import NATIVE_TOOLS, verify_context
 from .netbsd_guard import administrator_python, boot_identity, guard_owner, root_directory, root_path
 from .netbsd_metadata import PREFIX, inspect_build_info, inspect_plist, validate_dependencies
 from .netbsd_package import CONTROLS, archive_inventory, inspect_netbsd
+from .pkg_inputs import administrator_file
 from .schema import digest, evidence_path, fields, text
 from .unix_stage import link_target, resolve_link
 
@@ -18,7 +19,7 @@ from .unix_stage import link_target, resolve_link
 FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
              link_target, resolve_link, validate_bsd_files, validate_dependencies, inspect_build_info, inspect_plist,
              archive_inventory, inspect_netbsd, NativeProbeTimeout, native_query,
-             root_path, root_directory, save_record, boot_identity, guard_owner, administrator_python, verify_context)
+             root_path, root_directory, save_record, boot_identity, guard_owner, administrator_python, verify_context, administrator_file)
 AUDITOR_SOURCE = 'import hashlib,json,platform,re,stat,tarfile\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
 AUDITOR_SOURCE += 'PREFIX=' + repr(PREFIX) + '\nCONTROLS=' + repr(CONTROLS) + '\n'
 AUDITOR_SOURCE += 'NATIVE_TOOLS=' + repr(NATIVE_TOOLS) + '\n'

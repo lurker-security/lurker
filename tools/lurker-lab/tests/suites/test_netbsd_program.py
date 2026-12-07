@@ -21,6 +21,16 @@ class NetbsdFixedProgramControls(unittest.TestCase):
 
 @unittest.skipUnless(platform.system() == 'NetBSD', 'native NetBSD package and isolated OS Python are required')
 class NativeNetbsdFixedProgramControls(unittest.TestCase):
+    def test_root_owned_kmem_tools_are_valid_native_inputs_without_changing_their_permissions(self):
+        code = AUDITOR_SOURCE + '\nprint(json.dumps([administrator_file(value) for value in ("/usr/bin/pmap","/usr/bin/fstat")]))\n'
+        result = subprocess.run([administrator_python(), '-I', '-S', '-B', '-c', code], capture_output=True,
+                                env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        values = json.loads(result.stdout)
+        self.assertEqual([value[0] for value in values], ['/usr/bin/pmap', '/usr/bin/fstat'])
+        self.assertTrue(all(len(value[1]) == 64 for value in values))
+        self.assertEqual(result.stderr, b'')
+
     def test_fixed_program_inspects_native_package_without_site_packages(self):
         native = fixtures.NativeNetbsdPackageControls()
         native.setUp()
