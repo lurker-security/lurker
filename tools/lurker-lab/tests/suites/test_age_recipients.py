@@ -2,14 +2,16 @@ from dataclasses import replace
 from pathlib import Path
 import platform
 import sys
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.records import sha256_file
+from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.age_recipients import age_recipients
 from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, age_recipient_recipe
+from lurker_lab.suites.terminal import retained_guardians
 import test_workspace as fixtures
 
 
@@ -142,6 +144,34 @@ class AgeRecipientCaseTests(unittest.TestCase):
         self.assertEqual((result['status'], result['reason'], result['cleanup']), ('BLOCKED', 'setup', 'clean'))
         self.assertEqual([item['id'] for item in result['steps']], ['installed-artifact-match', 'pinned-input-match'])
         self.assertEqual([call.args[0] for call in calls], ['alice-keygen'])
+
+    def test_timed_out_fixture_retains_keys_and_original_ownership_until_natural_exit(self):
+        self.keygen.write_text(self.keygen.read_text() + '\nimport time;time.sleep(1.7)\n')
+
+        def configure(recipe):
+            recipe.clear()
+            recipe.update(age_recipient_recipe('debian'))
+            recipe['parameters']['input'] = self.expected
+            recipe['timeout_seconds'] = 1
+
+        case = self.fixture.case('E01', configure)
+        with patch('lurker_lab.suites.age_recipients.installed_candidate', side_effect=self.installed):
+            result = case.run(lambda item: age_recipients(item, self.inputs, SimpleNamespace(system=platform.system()), {}, self.payload))
+        self.assertEqual((result['status'], result['reason'], result['cleanup']), ('FAIL', 'timeout', 'unknown'))
+        self.assertEqual(result['steps'][-1]['id'], 'recipient-fixtures-ready')
+        key = case.work / 'payload/alice.identity'
+        self.assertTrue(key.is_file())
+        self.assertTrue(case.retained)
+        root = case.work / 'alice-keygen'
+        frozen = (root / 'result.json').read_bytes()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if (root / 'eventual.json').is_file() and not retained_guardians():
+                break
+            time.sleep(0.02)
+        self.assertEqual(read_json(root / 'eventual.json')['exit'], 0)
+        self.assertEqual((root / 'result.json').read_bytes(), frozen)
+        self.assertTrue(key.is_file())
 
     def test_wrong_bytes_from_only_bob_are_detected(self):
         self.binary.write_text(self.binary.read_text().replace('# WRONG_BOB', "if key.stem=='bob':data=b'wrong bytes'"))
