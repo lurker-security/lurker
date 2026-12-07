@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.suites.native_inputs import observe_setup
+from lurker_lab.environment.report_runtime import inputs as runtime_inputs
 from test_handoff import setup_receipt
 
 
@@ -29,7 +30,7 @@ class NativeSetupRecheckTests(unittest.TestCase):
 
     def inspect(self, receipt_override=None):
         atomic_json(self.root / "latest-setup.json", receipt_override or self.receipt)
-        handoff = {"schema": 1, "host": "debian", "status": "available", "receipt": self.receipt,
+        handoff = {"schema": 1, "host": self.host.id, "status": "available", "receipt": self.receipt,
                    "sha256": hashlib.sha256(json_bytes(self.receipt)).hexdigest(), "problem": None}
         adapter = SimpleNamespace(installed=lambda name: self.package_version)
         def observed(path, arguments, environment):
@@ -59,3 +60,30 @@ class NativeSetupRecheckTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertIn("package.native-tool", [row["id"] for row in result["issues"]])
         self.assertIn("sdk.python", [row["id"] for row in result["issues"]])
+
+    def macos(self):
+        self.host.id = "macos"
+        self.identity.system = "Darwin"
+        self.identity.record = lambda: {"host_id": "macos"}
+        self.receipt["host_id"] = "macos"
+        self.receipt["identity"] = self.identity.record()
+
+    def test_private_dmg_runtime_is_bound_to_the_selected_python_and_frozen_inputs(self):
+        self.macos()
+        packaging = {"site": str(self.root / "dmg-site"), "files": self.runtime["files"], "python": "/usr/bin/python",
+                     "context": {"python": {"sha256": self.tool_sha}, "inputs": runtime_inputs("macos-dmg")}}
+        self.receipt["prerequisites"]["macos-dmg-runtime"] = packaging
+        result = self.inspect()
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["build_runtimes"], {"macos-dmg": packaging})
+        packaging["context"]["python"]["sha256"] = "0" * 64
+        result = self.inspect()
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["build_runtimes"], {})
+        self.assertIn("build.macos-dmg-runtime", [row["id"] for row in result["issues"]])
+
+    def test_an_older_setup_without_dmg_dependencies_keeps_source_tools_available(self):
+        self.macos()
+        result = self.inspect()
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["build_runtimes"], {})

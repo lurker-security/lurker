@@ -116,7 +116,7 @@ def execute(request, job):
     if assets["commit"] != source["commit"]:
         raise ValueError("native integration assets differ from the selected product")
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
-               "assets": assets["files"], "archive": str(job / "inputs")}
+               "assets": assets["files"], "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     outcomes = {}
     rows = [row for row in plan["plan"] if row["host"] == host.id]
     rows.sort(key=lambda row: (PHASES[frozen["catalog"]["recipes"][row["recipe_sha256"]]["phase"]], row["key"]))

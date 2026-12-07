@@ -8,6 +8,7 @@ import stat
 from lurker_lab.common.records import json_bytes, read_json, sha256_file
 from lurker_lab.environment.packages import package_adapter
 from lurker_lab.environment.report_runtime import inventory as runtime_inventory
+from lurker_lab.environment.report_runtime import inputs as runtime_inputs
 from lurker_lab.environment.sdk_steps import observe
 from .handoff import validate_handoff
 
@@ -94,6 +95,19 @@ def observe_setup(handoff, host, profile, identity, roots):
             raise ValueError("report dependency files changed")
     except (OSError, ValueError, KeyError):
         issues.append({"id": "report.runtime", "problem": "private report dependency files are unavailable or changed"})
+    build_runtimes = {}
+    if identity.system == "Darwin":
+        packaging = receipt.get("prerequisites", {}).get("macos-dmg-runtime")
+        if packaging is not None:
+            try:
+                python = next(tool for tool in tools if tool["name"] == "python")
+                if (packaging["python"] != selected.get("python") or packaging["context"]["python"]["sha256"] != python["sha256"]
+                        or packaging["context"]["inputs"] != runtime_inputs("macos-dmg")
+                        or runtime_inventory(packaging["site"]) != packaging["files"]):
+                    raise ValueError("macOS DMG build runtime changed")
+                build_runtimes["macos-dmg"] = packaging
+            except (OSError, ValueError, KeyError, TypeError, StopIteration):
+                issues.append({"id": "build.macos-dmg-runtime", "problem": "private DMG dependency files or native Python are unavailable or changed"})
     return {"schema": 1, "ready": not issues, "issues": issues, "packages": packages,
             "tools": tools, "selected": selected, "tool_ready": ready, "environment": environment,
-            "capabilities": receipt["capabilities"], "report_runtime": runtime}
+            "capabilities": receipt["capabilities"], "report_runtime": runtime, "build_runtimes": build_runtimes}
