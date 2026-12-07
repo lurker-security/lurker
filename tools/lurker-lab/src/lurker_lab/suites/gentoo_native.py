@@ -7,6 +7,7 @@ import re
 import tarfile
 
 from lurker_lab.common.records import sha256_file
+from .gentoo_cache import check_distdir
 from .gentoo_metadata import repository_files
 from .linux_guard import administrator_python, root_path
 from .pkg_inputs import administrator_file
@@ -40,6 +41,9 @@ def portage_command(root, reference, tool, arguments):
     if reference is not None:
         reference = Path(reference)
         root_path(reference, True)
+        cache = check_distdir(root, reference)
+        environment['DISTDIR'] = str(cache/'distfiles')
+        environment['PORTAGE_TMPDIR'] = str(cache/'tmp')
         environment['PORTAGE_RO_DISTDIRS'] = str(reference/'distfiles')
         environment['ACCEPT_KEYWORDS'] = '~' + {'x86_64': 'amd64', 'aarch64': 'arm64'}[platform.machine()]
     return ['/usr/bin/env', '-i', *(name + '=' + value for name, value in sorted(environment.items())),

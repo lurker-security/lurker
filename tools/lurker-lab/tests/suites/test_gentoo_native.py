@@ -16,6 +16,7 @@ class GentooNativeCommandControls(unittest.TestCase):
         root = Path('/var/db/lurker-lab/gentoo-transactions') / ('a'*32)
         reference = Path('/usr/local/share/lurker-lab/gentoo-candidates') / ('a'*32)
         with patch('lurker_lab.suites.gentoo_native.root_path'), \
+             patch('lurker_lab.suites.gentoo_native.check_distdir', return_value=Path('/var/cache/lurker-lab/gentoo-distfiles')/('a'*32)), \
              patch('lurker_lab.suites.gentoo_native.administrator_python', return_value='/usr/bin/python3.14'), \
              patch('lurker_lab.suites.gentoo_native.platform.machine', return_value='x86_64'):
             argv = portage_command(root, reference, 'emerge', ['--ignore-default-opts', '--pretend'])
@@ -24,6 +25,8 @@ class GentooNativeCommandControls(unittest.TestCase):
         environment = dict(value.split('=', 1) for value in argv[2:position])
         self.assertFalse({'PYTHONPATH', 'PYTHONHOME', 'VIRTUAL_ENV', 'CARGO_HOME'} & set(environment))
         self.assertEqual(environment['PORTAGE_CONFIGROOT'], '/')
+        self.assertEqual(environment['DISTDIR'], '/var/cache/lurker-lab/gentoo-distfiles/' + 'a'*32 + '/distfiles')
+        self.assertEqual(environment['PORTAGE_TMPDIR'], '/var/cache/lurker-lab/gentoo-distfiles/' + 'a'*32 + '/tmp')
         self.assertIn('location = ' + str(reference/'repository'), environment['PORTAGE_REPOSITORIES'])
         self.assertEqual(argv[position:position+4], ['/usr/bin/python3.14', '-I', '-B', '/usr/lib/python-exec/python3.14/emerge'])
         self.assertEqual(argv[-2:], ['--ignore-default-opts', '--pretend'])

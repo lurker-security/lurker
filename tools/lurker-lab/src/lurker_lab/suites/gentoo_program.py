@@ -2,6 +2,7 @@
 
 import inspect
 
+from .gentoo_cache import check_distdir, create_distdir, portage_account
 from .gentoo_database import EMPTY_FIELDS, IDENTITY_FIELDS, contents_records, inspect_database
 from .gentoo_metadata import DEPENDENCIES, REPOSITORY, inspect_metadata, repository_files
 from .gentoo_native import portage_command, reference_inventory, repository_configuration, seal_repository, selected_packages
@@ -12,7 +13,7 @@ from .linux_program import BASE_SOURCE
 
 FUNCTIONS = (repository_files, inspect_metadata, DistfileReader, member_identity, payload_inventory, archive_inventory, inspect_gentoo,
              contents_records, inspect_database, administrator_python, repository_configuration, portage_command,
-             selected_packages, reference_inventory, seal_repository)
+             selected_packages, reference_inventory, seal_repository, portage_account, check_distdir, create_distdir)
 AUDITOR_SOURCE = BASE_SOURCE
 for name, value in (('DIRECTORIES', DIRECTORIES), ('REPOSITORY_DIRECTORIES', REPOSITORY_DIRECTORIES),
                     ('EMPTY_FIELDS', EMPTY_FIELDS), ('IDENTITY_FIELDS', IDENTITY_FIELDS)):

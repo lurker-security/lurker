@@ -51,6 +51,7 @@ def prepare_gentoo(data):
             if result.get('transaction') != transaction or type(result.get('ready')) is not bool:
                 raise ValueError('native Gentoo preparation has a malformed terminal result')
             if result['ready']:
+                check_distdir(root, reference)
                 if (result.get('candidate') != str(protected) or result.get('sha256') != candidate['sha256']
                         or load_json(root_path(reference/'owner.json').read_bytes()) != marker
                         or root_path(protected).stat().st_size != candidate['bytes'] or sha256_file(protected) != candidate['sha256']
@@ -106,6 +107,7 @@ def prepare_gentoo(data):
         save_record(root/'package-audit.json', inspected)
         inventory = seal_repository(reference, protected, candidate, inspected)
         save_record(root/'reference.json', inventory)
+        create_distdir(root, reference)
         guard_owner(owner)
         if (selected_packages() != selection or any(category.glob('lurker-*'))
                 or any(os.path.lexists(name) for name in ['/usr/lib/lurker', *sorted('/' + value for value in PUBLIC)])):
