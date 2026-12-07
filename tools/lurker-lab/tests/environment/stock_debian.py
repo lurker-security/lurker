@@ -1,4 +1,4 @@
-"""Create and observe a disposable Debian or FreeBSD cloud-image guest."""
+"""Create and observe a disposable Linux or FreeBSD cloud-image guest."""
 
 import argparse
 from datetime import datetime, timezone
@@ -14,6 +14,10 @@ import uuid
 import xml.etree.ElementTree as ET
 
 from lurker_lab.common.records import atomic_json, sha256_file
+
+
+LINUX_PROFILES = {"archlinux": "arch", "debian": "debian", "ubuntu": "ubuntu", "fedora": "fedora",
+                  "opensuse": "opensuse-leap", "gentoo": "gentoo"}
 
 
 def command(argv):
@@ -67,7 +71,7 @@ def create(args):
         command(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(keys / key)])
     user_data = {
         "hostname": name, "disable_root": True, "ssh_deletekeys": True, "ssh_genkeytypes": [],
-        "users": [{"name": "labqa", "uid": 1401, "groups": ["wheel" if args.profile == "freebsd" else "sudo"], "sudo": "ALL=(ALL) NOPASSWD:ALL",
+        "users": [{"name": "labqa", "uid": 1401, "groups": ["sudo" if args.profile in ("debian", "ubuntu") else "wheel"], "sudo": "ALL=(ALL) NOPASSWD:ALL",
                    "shell": "/bin/sh", "lock_passwd": True,
                    "ssh_authorized_keys": [(keys / "client.pub").read_text().strip()]}],
         "ssh_keys": {"ed25519_private": (keys / "host").read_text(),
@@ -122,6 +126,10 @@ export PATH
 printf 'system\t%s\n' "$(uname -s)"
 printf 'uid\t%s\n' "$(id -u)"
 printf 'sudo_uid\t%s\n' "$(sudo -n id -u)"
+if [ -r /etc/os-release ]; then
+    . /etc/os-release
+    printf 'distribution\t%s\n' "$ID"
+fi
 for name in git python3 uv rustup cargo go java; do
     printf '%s\t%s\n' "$name" "$(command -v "$name" || true)"
 done
@@ -145,6 +153,9 @@ def status(args):
         expected_system = "FreeBSD" if record.get("profile") == "freebsd" else "Linux"
         if values["system"] != expected_system:
             raise ValueError("stock guest OS differs from its assigned image profile")
+        profile = record.get("profile", "debian")
+        if profile in LINUX_PROFILES and values.get("distribution") != LINUX_PROFILES[profile]:
+            raise ValueError("stock guest distribution differs from its assigned image profile")
         if values["uid"] != str(record.get("login_uid", 1401)) or values["sudo_uid"] != "0":
             raise ValueError("stock guest login preconditions differ")
         if "baseline" not in record:
@@ -163,7 +174,7 @@ def main():
     provision = actions.add_parser("create")
     provision.add_argument("--root", type=Path, required=True)
     provision.add_argument("--image", type=Path, required=True)
-    provision.add_argument("--profile", choices=("debian", "freebsd"), default="debian")
+    provision.add_argument("--profile", choices=(*LINUX_PROFILES, "freebsd"), default="debian")
     provision.add_argument("--uri", default="qemu:///system")
     provision.add_argument("--network", required=True)
     provision.add_argument("--mac", required=True)

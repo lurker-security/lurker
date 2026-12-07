@@ -96,8 +96,9 @@ original evidence. Do not remove the lock by hand.
 ## Prepare disposable cloud guests
 
 The optional helper `tools/lurker-lab/tests/environment/stock_debian.py` can
-prepare a Debian or FreeBSD cloud-image guest on a libvirt coordinator.
-Use `--profile debian` or `--profile freebsd` with its `create` command.
+prepare a Linux or FreeBSD cloud-image guest on a libvirt coordinator.
+Use `--profile archlinux`, `debian`, `ubuntu`, `fedora`, `opensuse`, `gentoo`, or
+`freebsd` with its `create` command. Use the specified cloud image for that profile.
 Use a new fixture directory and an unused, reserved DHCP address and MAC.
 The helper records the image digest and creates separate client and server keys.
 It does not clone or change an existing development VM.
@@ -106,4 +107,5 @@ Run its `status` command until the guest is ready. Keep the first baseline.
 FreeBSD uses native `nuageinit` account allocation and installs sudo as a fixture
 prerequisite. The stock image can update packages and restart during its first
 boot. Wait for that work to finish before you start setup.
-The helper does not supply a clean Mac or cloud fixtures for the other OSes.
+The helper does not supply a clean Mac or cloud fixtures for NetBSD, OpenBSD,
+and DragonFly BSD.
