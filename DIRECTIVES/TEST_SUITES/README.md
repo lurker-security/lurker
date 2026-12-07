@@ -13,11 +13,11 @@ Random test credentials and native encryption randomness are permitted. Compare 
 Use [existing SSH jobs](REMOTE.md) for workspace and reviewed native recipes. The [round procedure](ROUND.md) defines the full qualification coordinator interface. Each submitted build targets all eleven hosts. A full passing qualification requires verified installed-product results for every applicable case. The two report views summarize the round and its individual assertions.
 
 The standalone `lurker-test pilot` command implements B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
-openSUSE, Gentoo, FreeBSD, DragonFly BSD, and macOS. These are development pilots. The Mac integration recipes use happy paths only.
+openSUSE, Gentoo, FreeBSD, NetBSD, DragonFly BSD, and macOS. These are development pilots. The Mac integration recipes use happy paths only.
 See [native build and installation cases](BUILD.md) for the package and lifecycle controls.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
-NetBSD and OpenBSD still require their native package lifecycle adapters before their pilots can start.
+OpenBSD still requires its native package lifecycle adapter before its pilot can start.
 Complete filesystem, device, desktop, recovery, and native platform cases remain required for an eleven-host qualification round.
 
 ## Coordinator specifications
