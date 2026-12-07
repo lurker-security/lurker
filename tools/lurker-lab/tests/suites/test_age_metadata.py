@@ -1,5 +1,6 @@
 import base64
 import io
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -83,3 +84,9 @@ class AgeMetadataTests(unittest.TestCase):
             path.symlink_to(original)
             self.assertFalse(recipient_profile(path)['valid'])
             self.assertTrue(recipient_profile(original)['valid'])
+
+    def test_nonregular_candidate_output_cannot_block_the_observer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'cipher'
+            os.mkfifo(path, mode=0o600)
+            self.assertEqual(recipient_profile(path), {'schema': 1, 'valid': False, 'problem': 'age-output-unavailable'})
