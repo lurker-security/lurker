@@ -91,6 +91,29 @@ def copy_reference(source, destination):
     Path(destination).chmod(0o755)
 
 
+def native_command(journal, label, argv, source, environment, *, capture=False):
+    """Wait for this exact child; the enclosing qualification job owns its limit."""
+    root = Path(journal) / label
+    root.mkdir(mode=0o700)
+    atomic_json(root / 'intent.json', {'schema': 1, 'argv': argv, 'cwd': str(source), 'environment': environment})
+    with (root / 'native.log').open('xb') as log:
+        child = subprocess.Popen(argv, cwd=source, env=environment, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, close_fds=True)
+        try:
+            atomic_json(root / 'process.json', {'pid': child.pid, 'signature': process_identity(child.pid)})
+        finally:
+            # Do not orphan or kill a child if recording its identity fails.
+            exit_value = child.wait()
+    output = root / 'native.log'
+    atomic_json(root / 'result.json', {'schema': 1, 'exit': exit_value, 'log_sha256': sha256_file(output), 'log_bytes': output.stat().st_size})
+    if exit_value:
+        raise subprocess.CalledProcessError(exit_value, argv)
+    if capture:
+        if output.stat().st_size > 16 * 1024**2:
+            raise ValueError('native metadata output exceeds its capture limit')
+        return output.read_bytes()
+    return None
+
+
 def build(request, journal):
     if os.geteuid() == 0 or sys.platform != 'darwin' or os.uname().machine != request['architecture']:
         raise ValueError('Mac candidate builds require the native nonroot Mac account')
@@ -106,28 +129,14 @@ def build(request, journal):
     references.mkdir(mode=0o700)
     environment = request['environment'] | {'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC', 'PYTHONDONTWRITEBYTECODE': '1'}
 
-    def run(label, argv):
-        root = journal / label
-        root.mkdir(mode=0o700)
-        atomic_json(root / 'intent.json', {'schema': 1, 'argv': argv, 'cwd': str(source), 'environment': environment})
-        with (root / 'native.log').open('xb') as log:
-            child = subprocess.Popen(argv, cwd=source, env=environment, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, close_fds=True)
-            try:
-                atomic_json(root / 'process.json', {'pid': child.pid, 'signature': process_identity(child.pid)})
-            finally:
-                # The outer qualification worker owns the deadline. Never orphan
-                # or kill a build child when recording its identity fails.
-                exit_value = child.wait()
-        atomic_json(root / 'result.json', {'schema': 1, 'exit': exit_value, 'log_sha256': sha256_file(root / 'native.log')})
-        if exit_value:
-            raise subprocess.CalledProcessError(exit_value, argv)
-        return (root / 'native.log').read_bytes()
+    def run(label, argv, *, capture=False):
+        return native_command(journal, label, argv, source, environment, capture=capture)
 
     git = request['tools']['git']
     for label, args, expected in [('commit', ['rev-parse', 'HEAD'], request['product']['commit']),
                                   ('tree', ['rev-parse', 'HEAD^{tree}'], request['product']['tree']),
                                   ('clean', ['status', '--porcelain', '--untracked-files=all'], '')]:
-        if run('source-' + label, [git, '--no-optional-locks', *args]).decode().strip() != expected:
+        if run('source-' + label, [git, '--no-optional-locks', *args], capture=True).decode().strip() != expected:
             raise ValueError('Mac source checkout differs from its selected product identity')
     commands = build_commands(request, references)
     for label, argv in commands[:-1]:

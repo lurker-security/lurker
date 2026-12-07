@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.suites.macos_inputs import ASSETS
-from lurker_lab.suites.macos_pipeline import SCRIPT, build_commands, copy_reference, main, validate_request
+from lurker_lab.suites.macos_pipeline import SCRIPT, build_commands, copy_reference, main, native_command, validate_request
 
 
 class MacPipelineControls(unittest.TestCase):
@@ -98,3 +98,17 @@ class MacPipelineControls(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertFalse(read_json(output)['built'])
         self.assertFalse(journal.exists())
+
+    def test_native_child_logs_have_terminal_identity_and_are_not_restarted(self):
+        environment = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TZ': 'UTC'}
+        command = [sys.executable, '-I', '-c', 'print("fixed native output")']
+        self.assertEqual(native_command(self.root, 'child', command, self.root, environment, capture=True), b'fixed native output\n')
+        terminal = read_json(self.root / 'child/result.json')
+        self.assertEqual(terminal['exit'], 0)
+        self.assertEqual(terminal['log_sha256'], sha256_file(self.root / 'child/native.log'))
+        self.assertGreater(read_json(self.root / 'child/process.json')['pid'], 0)
+        with self.assertRaises(FileExistsError):
+            native_command(self.root, 'child', command, self.root, environment)
+        with self.assertRaises(subprocess.CalledProcessError):
+            native_command(self.root, 'failed-child', [sys.executable, '-I', '-c', 'raise SystemExit(7)'], self.root, environment)
+        self.assertEqual(read_json(self.root / 'failed-child/result.json')['exit'], 7)
