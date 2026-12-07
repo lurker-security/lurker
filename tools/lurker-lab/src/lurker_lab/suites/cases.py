@@ -121,9 +121,13 @@ class Case:
 
     def private_operation(self, label, argv, cwd, environment, inputs, timeout_seconds=None):
         """Withhold key-file command output; use only the frozen diagnostic literals."""
+        return self.private_terminal_operation(label, argv, cwd, environment, inputs, [], [], timeout_seconds)
+
+    def private_terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None):
+        """Use the private prompt channel and withhold all native command output."""
         self.guard()
         diagnostics = self.recipe.get('parameters', {}).get('private_diagnostics', {}).get(label, {})
-        return self._terminal_operation(label, argv, cwd, environment, inputs, [], [], timeout_seconds,
+        return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds,
                                         {'withhold_output': True, 'diagnostics': diagnostics})
 
     def _terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, options):

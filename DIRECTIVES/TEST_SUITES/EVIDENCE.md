@@ -102,7 +102,9 @@ On a first unusable bundle, mark its input invalid. Never import partial files a
 Record safe argv tokens, stdout, stderr, exit status, signal, deadline and native identifiers for each executed operation.
 Replace sensitive input tokens with a fixed redaction marker before persistence. Disable terminal input echo during secret capture.
 Keep keys, test passwords, private application data and unfiltered environment dumps outside every evidence bundle.
-For commands that read private key files, withhold native output before persistence.
+For commands that read private key files or receive private terminal credentials,
+withhold native output before persistence. A declared terminal prompt can use the
+private control pipe while output is withheld. Keep the echo and prompt checks.
 Record only predefined diagnostic matches as Boolean observations. Keep the exit,
 deadline and process ownership records. After an observation timeout, retain the
 original process and terminal if they are live. Do not retry or terminate them.

@@ -92,9 +92,29 @@ os.write(1,value+b'\\nlate-observation\\n')
                 self.execute('raise SystemExit(0)', diagnostics=diagnostics)
             self.assertFalse(self.root.exists())
 
-    def test_file_mode_cannot_supply_or_capture_terminal_credentials(self):
-        with self.assertRaisesRegex(ValueError, 'cannot supply terminal credentials'):
+    def test_withheld_terminal_still_rejects_mismatched_private_prompt_inputs(self):
+        with self.assertRaisesRegex(ValueError, 'for each declared prompt'):
             execute_terminal([sys.executable, '-c', 'raise SystemExit(0)'], self.base, {}, self.root, 1,
-                             utc_text(utc_now()+timedelta(seconds=5)), prompts=['Passphrase: '], credentials=[b'opaque-secret-value'],
+                             utc_text(utc_now()+timedelta(seconds=5)), prompts=['Passphrase: '], credentials=[],
                              python=sys.executable, tools_archive=self.archive, tools_sha256=self.packaged['sha256'], withhold_output=True)
         self.assertFalse(self.root.exists())
+
+    def test_prompted_secret_and_its_hex_encoding_never_enter_persisted_output(self):
+        secret = b'Native-prompt-private-control-3417289'
+        code = """import os,termios
+tty=open('/dev/tty','r+b',buffering=0)
+flags=termios.tcgetattr(tty);flags[3]&=~(termios.ECHO|termios.ECHONL)
+termios.tcsetattr(tty,termios.TCSANOW,flags)
+tty.write(b'Passphrase: ');value=tty.readline().strip();tty.write(b'\\n')
+os.write(1,value.hex().encode()+b'\\nfixed completion diagnostic\\n')
+"""
+        result = execute_terminal([sys.executable, '-c', code], self.base, {'HOME': str(self.base), 'PATH': '/usr/bin:/bin'},
+            self.root, 5, utc_text(utc_now()+timedelta(seconds=10)), prompts=['Passphrase: '], credentials=[secret],
+            python=sys.executable, tools_archive=self.archive, tools_sha256=self.packaged['sha256'], withhold_output=True,
+            diagnostics={'complete': 'fixed completion diagnostic'})
+        self.assertEqual((result['status'], result['exit'], result['prompts'], result['diagnostics']), ('completed', 0, 1, {'complete': True}))
+        self.assertEqual(Path(result['log']).read_bytes(), WITHHELD_LOG)
+        for path in self.root.rglob('*'):
+            if path.is_file():
+                self.assertNotIn(secret, path.read_bytes())
+                self.assertNotIn(secret.hex().encode(), path.read_bytes())

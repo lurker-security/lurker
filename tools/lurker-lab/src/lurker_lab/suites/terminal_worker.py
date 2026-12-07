@@ -61,8 +61,6 @@ def serve(root, credentials):
     if intent.get('output_policy') not in (None, 'withhold'):
         raise ValueError('unknown native terminal output policy')
     options = output_options(intent.get('output_policy') == 'withhold', intent.get('diagnostics'))
-    if options and (intent['prompts'] or credentials):
-        raise ValueError('private-file commands cannot supply terminal credentials')
     guardian = {"pid": os.getpid(), "signature": process_identity(os.getpid())}
     atomic_json(root / "guardian.json", guardian)
     started, beginning = utc_now(), time.monotonic()
@@ -222,7 +220,7 @@ def main():
         raise ValueError("private terminal control exceeds its size limit")
     values = load_json(packet)
     private_files = read_json(root / 'intent.json').get('output_policy') == 'withhold'
-    if (not isinstance(values, list) or not (len(values) == 0 if private_files else 1 <= len(values) <= 8)
+    if (not isinstance(values, list) or not (0 <= len(values) <= 8 if private_files else 1 <= len(values) <= 8)
             or any(not isinstance(value, str) or not 16 <= len(value) <= 256 or not value.isascii()
                    or any(ord(char) < 32 or ord(char) > 126 for char in value) for value in values)):
         raise ValueError("invalid private terminal credentials")

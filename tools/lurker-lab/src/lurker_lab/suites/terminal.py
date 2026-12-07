@@ -35,8 +35,6 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     if not argv or not Path(argv[0]).is_absolute() or not Path(python).is_absolute():
         raise ValueError("terminal commands require resolved absolute executables")
     empty_private = withhold_output and credentials == [] and prompts == []
-    if withhold_output and not empty_private:
-        raise ValueError('private-file commands cannot supply terminal credentials')
     if (not isinstance(credentials, list) or not (empty_private or 1 <= len(credentials) == len(prompts) <= 8)
             or any(type(secret) is not bytes or not 16 <= len(secret) <= 256
                    or any(char < 32 or char > 126 for char in secret) for secret in credentials)):
