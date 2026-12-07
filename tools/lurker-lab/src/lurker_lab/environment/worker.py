@@ -123,6 +123,13 @@ def execute(request, job):
     changes.extend(report_changes)
     capabilities.append(report_capability)
     prerequisites = {"report-runtime": reporting}
+    if identity.system == "Darwin":
+        packaging, packaging_changes, packaging_capability = report_runtime.prepare(
+            host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
+            packages_sha256=report_runtime.package_fingerprint(lockfile), kind="macos-dmg")
+        prerequisites["macos-dmg-runtime"] = packaging
+        changes.extend(packaging_changes)
+        capabilities.append(packaging_capability)
     if identity.system in ("Linux", "FreeBSD", "NetBSD"):
         observed_capabilities = {record["id"]: record for record in capabilities}
         build_source, build_source_record = None, None
@@ -161,8 +168,11 @@ def execute(request, job):
     capabilities.extend(cms_probe.probe(host, environment, job))
     destination = Path(roots["source_root"]) / "development"
     if destination.is_dir():
+        development_environment = dict(exported)
+        if identity.system == "Darwin" and packaging and packaging_capability["status"] == "ready":
+            development_environment["PYTHONPATH"] = packaging["site"]
         activation_changes, activation_capability = activation.prepare(
-            destination, exported, roots["cache_root"], job, apply=request["action"] == "apply")
+            destination, development_environment, roots["cache_root"], job, apply=request["action"] == "apply")
         changes.extend(activation_changes)
         capabilities.append(activation_capability)
     else:
