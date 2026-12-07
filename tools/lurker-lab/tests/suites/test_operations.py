@@ -10,6 +10,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(len(supported_operations("debian")), 8)
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
+        self.assertEqual(supported_operations("dragonflybsd"), supported_operations("debian"))
         self.assertNotIn("package-install", supported_operations("netbsd"))
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"), supported_operations("debian"))
@@ -51,3 +52,11 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 if operation == "package-install":
                     self.assertEqual(native.call_args.args[-1], context["lock"])
                     self.assertRegex(native.call_args.args[-2], r"^[a-f0-9]{32}$")
+
+    def test_dragonfly_reuses_native_pkg_and_selects_its_own_storage_observer(self):
+        context = {"inputs": object(), "identity": SimpleNamespace(host_id="dragonflybsd"), "state": {}, "lock": {"token": "private control"}}
+        for operation, adapter in (("package-install", "install_pkg"), ("package-cycle", "cycle_pkg"), ("cli-smoke", "dragonfly_cli_smoke")):
+            case = SimpleNamespace(recipe={"operation": operation}, plan_sha256="1" * 64, planned={"key": "frozen-key"})
+            with patch("lurker_lab.suites.operations." + adapter, return_value="native-control-result") as native:
+                self.assertEqual(execute_case(case, context), "native-control-result")
+                native.assert_called_once()
