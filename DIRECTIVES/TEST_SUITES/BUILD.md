@@ -99,3 +99,14 @@ Bind each process observation to its native start identity. Refuse an unreadable
 Use normal process close. Do not terminate an active process to make a package removal pass.
 Run installed cases only after B05 records the verified administrator-owned payload.
 Inert package controls give no product or backend qualification credit.
+
+Use `rpm_install.py` for RPM installation and the B06 lifecycle.
+Install only the protected local candidate after its administrator audit.
+Use the signature exception on that command only. Keep native digest checks and the independent SHA-256 checks.
+Do not change the host signature policy. Suppress package scripts and triggers for this controlled transaction.
+Before removal, match the installed RPM header and complete payload to the admitted candidate.
+An existing package with the same name and different files cannot satisfy this check.
+Record the action request, native child, result, and lifecycle stage before the next action.
+Replay a completed attempt from its saved result. Retain ownership of an unresolved attempt.
+After removal, reinstall the same artifact and verify its bytes and administrator ownership.
+Restore the initial namespace absence before the worker releases the machine lock.
