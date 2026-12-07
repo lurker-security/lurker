@@ -27,7 +27,13 @@ Linux)
     if [ -d /run/systemd/system ] && [ -x /usr/bin/systemctl ]; then exit 0; fi
     test -x /sbin/shutdown
     ;;
-FreeBSD|NetBSD|OpenBSD|DragonFly) test -x /sbin/shutdown;;
+OpenBSD)
+    # Stock OpenBSD restricts shutdown execution to root and group _shutdown.
+    # The assigned reboot runs as root; do not grant the SSH user that group.
+    test -f /sbin/shutdown
+    "$3" -n /bin/sh -c 'test -x /sbin/shutdown'
+    ;;
+FreeBSD|NetBSD|DragonFly) test -x /sbin/shutdown;;
 *) exit 64;;
 esac
 '''
@@ -106,7 +112,7 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
         before = Identity(**manifest["before"])
     else:
         check_release(load_profile(host.id), identity)
-        transport.shell(PREFLIGHT, [identity.system, expected_release])
+        transport.shell(PREFLIGHT, [identity.system, expected_release, identity.sudo])
         native_probe = capture(transport, host, identity)
         operation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
         directory = site.output_root / "reboot" / operation

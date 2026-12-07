@@ -48,6 +48,20 @@ class GuestRebootTests(unittest.TestCase):
                 self.assertEqual(again["status"], "ready")
                 self.assertEqual(launch.call_count, 1)
 
+    def test_reboot_preflight_receives_the_verified_native_sudo_path(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            site, host, before = self.fixture(temporary)
+            transport, lock = Mock(), Mock()
+            lock.inspect.return_value = {'operation': 'foreign'}
+            with patch('lurker_lab.environment.guest_reboot.SSH', return_value=transport), \
+                    patch('lurker_lab.environment.guest_reboot.capture', return_value='native-fixture'), \
+                    patch('lurker_lab.environment.guest_reboot.HostLock', return_value=lock), \
+                    patch('lurker_lab.environment.guest_reboot.tools_identity', return_value={'commit': 'a'*40}):
+                result = run(site, host, before, expected_release='7.3.7')
+                self.assertEqual(result['status'], 'blocked')
+                transport.shell.assert_called_once_with(PREFLIGHT, [before.system, '7.3.7', before.sudo])
+                lock.acquire.assert_not_called()
+
     def test_unexpected_kernel_keeps_the_lock_and_resume_does_not_reboot_again(self):
         with tempfile.TemporaryDirectory() as temporary:
             site, host, before = self.fixture(temporary)
