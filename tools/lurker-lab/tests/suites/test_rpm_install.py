@@ -13,6 +13,8 @@ import test_workspace as fixtures
 
 
 class RpmLifecycleProtocolControls(unittest.TestCase):
+    installer, cycler = staticmethod(install_rpm), staticmethod(cycle_rpm)
+    builder_name = 'build_rpm'
     def setUp(self):
         self.fixture = fixtures.WorkspaceAdapterTests()
         self.fixture.setUp()
@@ -33,7 +35,7 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
         case.artifact_sha256 = self.sha
         case.check('native-package-valid', True)
         candidate = {'path': self.fixture.root/'inert.rpm', 'sha256': self.sha, 'bytes': 8, 'files': {}, 'version': '0.1.0',
-                     'architecture': 'x86_64', 'distribution': 'fedora', 'glibc_floor': '2.39'}
+                     'architecture': 'x86_64', 'distribution': self.identity.distribution, 'glibc_floor': '2.39'}
         state['candidate'] = candidate
         return candidate
 
@@ -44,10 +46,12 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
         code, data = 0, b''
         if label == 'initial-package-query':
             code = 0 if self.existing else 1
-            data = b'lurker\t0.1.0\t1\tx86_64\n' if self.existing else b'package lurker is not installed\n'
+            data = (b'lurker 0.1.0-1\n' if self.existing else b"error: package 'lurker' was not found\n") if self.identity.host_id == 'archlinux' else (b'lurker\t0.1.0\t1\tx86_64\n' if self.existing else b'package lurker is not installed\n')
         elif control_input is not None:
             request = json.loads(control_input)
             if request['action'] == 'prepare':
+                self.assertEqual(request['candidate']['distribution'], self.identity.distribution)
+                self.assertEqual(request['candidate']['source_commit'], self.fixture.product['commit'])
                 value = {'schema': 1, 'ready': True, 'transaction': self.transaction}
                 if self.prepare_timeout:
                     code, value = 124, {'schema': 1, 'timed_out': True, 'retained': {'pid': 42, 'signature': 'inert UTC start', 'signature_tz': 'UTC'}}
@@ -65,19 +69,21 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
             data = json_bytes(value)
         else:
             self.assertEqual(label, 'initial-package-audit')
+            if self.identity.host_id == 'archlinux':
+                data = b'No database errors have been found!\n'
         path = case.work/(label + '-protocol.json')
         path.write_bytes(data)
         return {'exit': code, 'status': 'completed', 'argv': argv, 'duration_ms': 1, 'log': str(path),
                 'published_log': case.add_log(label, data), 'retained': False}
 
     def run_case(self, identifier):
-        case = self.fixture.case(identifier, host='fedora')
+        case = self.fixture.case(identifier, host=self.identity.host_id)
         original = case._operation
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
-             patch('lurker_lab.suites.rpm_install.administrator_python', return_value='/usr/bin/python3.15'), \
-             patch('lurker_lab.suites.rpm_install.build_rpm', side_effect=self.builder):
-            value = case.run(lambda current: install_rpm(current, self.inputs, self.identity, self.state, {}, self.transaction, {'token': 'inert-control'})
-                             if identifier == 'B05' else cycle_rpm(current, self.inputs, self.identity, self.state))
+             patch('lurker_lab.suites.linux_install.administrator_python', return_value='/usr/bin/python3.15'), \
+             patch('lurker_lab.suites.linux_install.' + self.builder_name, side_effect=self.builder):
+            value = case.run(lambda current: self.installer(current, self.inputs, self.identity, self.state, {}, self.transaction, {'token': 'inert-control'})
+                             if identifier == 'B05' else self.cycler(current, self.inputs, self.identity, self.state))
         return case, value
 
     def test_successful_install_and_cycle_bind_the_same_candidate_and_restore_initial_absence(self):
@@ -132,3 +138,10 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
         self.assertEqual(result['cleanup'], 'clean')
         self.assertTrue(self.state['package_transaction']['restored'])
         self.assertNotIn('package-reinstall', self.calls)
+
+    def test_changed_transaction_format_is_rejected_before_any_privileged_action(self):
+        self.assertEqual(self.run_case('B05')[1]['status'], 'PASS')
+        self.state['package_transaction']['kind'] = 'rpm' if self.identity.host_id == 'archlinux' else 'arch'
+        with self.assertRaisesRegex(ValueError, 'admitted host format'):
+            self.run_case('B06')
+        self.assertNotIn('package-probe', self.calls)
