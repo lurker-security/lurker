@@ -23,12 +23,34 @@ import jinja2,markupsafe
 assert all(pathlib.Path(module.__file__).resolve().is_relative_to(site.resolve()) for module in (jinja2,markupsafe))
 print(json.dumps({name:metadata.version(name) for name in ('Jinja2','MarkupSafe','setuptools')},sort_keys=True))
 '''
+DMG_PROBE = '''import importlib.metadata as metadata,json,pathlib,sys,tempfile
+site=pathlib.Path(sys.argv[1]);sys.path.insert(0,str(site))
+import ds_store,mac_alias
+assert all(pathlib.Path(module.__file__).resolve().is_relative_to(site.resolve()) for module in (ds_store,mac_alias))
+with tempfile.TemporaryDirectory(prefix='lurker-dmg-runtime-') as temporary:
+ root=pathlib.Path(temporary);payload=root/'probe.txt';payload.write_bytes(b'private DMG runtime probe')
+ # Alias serialization belongs to the packager's HFS+ image. APFS file IDs
+ # can exceed the 32-bit CNID fields in the legacy HFS alias format.
+ assert isinstance(mac_alias.Alias.for_file(str(payload)),mac_alias.Alias)
+ with ds_store.DSStore.open(str(root/'.DS_Store'),'w+') as store:store['.']['vstl']=('type',b'icnv')
+ with ds_store.DSStore.open(str(root/'.DS_Store'),'r') as store:assert len(list(store))==1
+print(json.dumps({name:metadata.version(name) for name in ('ds-store','mac-alias','setuptools')},sort_keys=True))
+'''
+RUNTIMES = {
+    "report": {"role": "report-runtime", "capability": "report.runtime", "prefix": "report", "probe": PROBE,
+               "filename": "report_inputs.json", "packages": ("Jinja2", "MarkupSafe")},
+    "macos-dmg": {"role": "macos-dmg-runtime", "capability": "build.macos-dmg-runtime", "prefix": "macos-dmg", "probe": DMG_PROBE,
+                  "filename": "macos_dmg_inputs.json", "packages": ("ds-store", "mac-alias")},
+}
 
 
-def inputs():
-    value = json.loads(files("lurker_lab.environment").joinpath("report_inputs.json").read_bytes())
-    if value.get("schema") != 1 or set(value.get("packages", {})) != {"pip", "setuptools", "Jinja2", "MarkupSafe"}:
-        raise ValueError("invalid report dependency lock")
+def inputs(kind="report"):
+    if kind not in RUNTIMES:
+        raise ValueError("unknown private Python runtime")
+    specification = RUNTIMES[kind]
+    value = json.loads(files("lurker_lab.environment").joinpath(specification["filename"]).read_bytes())
+    if value.get("schema") != 1 or set(value.get("packages", {})) != {"pip", "setuptools", *specification["packages"]}:
+        raise ValueError("invalid private Python dependency lock")
     return value
 
 
@@ -79,36 +101,39 @@ def native_step(label, argv, environment, journal):
         raise RuntimeError("native report runtime operation failed; inspect its fixed operation log")
 
 
-def probe(python, site, environment):
-    result = subprocess.run([python, "-I", "-B", "-c", PROBE, str(site)], env=environment, capture_output=True, text=True, timeout=30)
+def probe(python, site, environment, kind="report"):
+    result = subprocess.run([python, "-I", "-B", "-c", RUNTIMES[kind]["probe"], str(site)], env=environment, capture_output=True, text=True, timeout=30)
     if result.returncode != 0:
         raise ValueError("private report runtime failed its native import probe")
     return json.loads(result.stdout)
 
 
-def prepare(host, identity, profile, cache, journal, *, apply, packages_sha256):
+def prepare(host, identity, profile, cache, journal, *, apply, packages_sha256, kind="report"):
+    if kind not in RUNTIMES or kind == "macos-dmg" and identity.system != "Darwin":
+        raise ValueError("private Python runtime does not match this native host")
+    specification = RUNTIMES[kind]
     environment = {name: value for name, value in tool_environment(host, profile).items()
                    if name in {"HOME", "PATH", "TMPDIR", "CC", "CXX", "CFLAGS", "CPPFLAGS", "LDFLAGS", "LIBRARY_PATH", "CPATH"}}
     environment.update(PYTHONDONTWRITEBYTECODE="1", LC_ALL="C", LANG="C", TZ="UTC")
     python = host.tools.get("python")
     python_record = observe(python, ["--version"], environment)
     if python_record.get("exit") != 0:
-        return None, [], capability("report.runtime", {"ready": True}, {"ready": False}, False, "Restore the selected Python interpreter.")
-    source = inputs()
+        return None, [], capability(specification["capability"], {"ready": True}, {"ready": False}, False, "Restore the selected Python interpreter.")
+    source = inputs(kind)
     context = {"python": python_record, "profile_sha256": profile["sha256"], "packages_sha256": packages_sha256, "inputs": source}
     key = hashlib.sha256(json_bytes(context)).hexdigest()
-    parent = Path(cache) / "report-runtime"
+    parent = Path(cache) / specification["role"]
     destination, changes = parent / key, []
     site = destination / "site-packages"
     installation = destination / "installation.json"
-    expected_versions = {name: source["packages"][name]["version"] for name in ("Jinja2", "MarkupSafe", "setuptools")}
+    expected_versions = {name: source["packages"][name]["version"] for name in (*specification["packages"], "setuptools")}
     if installation.exists():
         private_directory(destination)
         record = read_json(installation)
-        if record.get("context") != context or record.get("files") != inventory(site) or record.get("versions") != probe(python, site, environment):
+        if record.get("context") != context or record.get("files") != inventory(site) or record.get("versions") != probe(python, site, environment, kind):
             raise ValueError("private report runtime differs from its installation receipt")
     elif not apply:
-        return None, [], capability("report.runtime", expected_versions, {"ready": False}, False, "Apply setup to install the private report runtime.")
+        return None, [], capability(specification["capability"], expected_versions, {"ready": False}, False, "Apply setup to install the private Python runtime.")
     else:
         if destination.exists() or destination.is_symlink():
             raise ValueError("incomplete report runtime requires reconciliation; no reset or second installer is permitted")
@@ -129,14 +154,14 @@ def prepare(host, identity, profile, cache, journal, *, apply, packages_sha256):
         bootstrap = "import sys;sys.path[:0]=[sys.argv.pop(1),sys.argv.pop(1)];from pip._internal.cli.main import main;raise SystemExit(main())"
         command = [python, "-I", "-B", "-c", bootstrap, str(paths["pip"]), str(site), "--isolated", "install", "--no-index", "--no-deps",
                    "--no-build-isolation", "--no-compile", "--no-cache-dir", "--disable-pip-version-check", "--target", str(site)]
-        native_step("report-build-tools", [*command, str(paths["setuptools"])], environment, journal)
-        native_step("report-packages", [*command, str(paths["Jinja2"]), str(paths["MarkupSafe"])], environment, journal)
-        versions = probe(python, site, environment)
+        native_step(specification["prefix"] + "-build-tools", [*command, str(paths["setuptools"])], environment, journal)
+        native_step(specification["prefix"] + "-packages", [*command, *(str(paths[name]) for name in specification["packages"])], environment, journal)
+        versions = probe(python, site, environment, kind)
         if versions != expected_versions:
             raise ValueError("native report runtime versions differ from their fixed inputs")
         record = {"schema": 1, "context": context, "python": python, "site": str(site), "versions": versions, "files": inventory(site)}
         atomic_json(installation, record)
-        changes.append({"id": "report-runtime", "owner": identity.uid, "status": "ready", "path": str(site),
+        changes.append({"id": specification["role"], "owner": identity.uid, "status": "ready", "path": str(site),
                         "inputs_sha256": hashlib.sha256(json_bytes(source)).hexdigest(), "observed": versions})
     ready = record["versions"] == expected_versions
-    return record, changes, capability("report.runtime", expected_versions, record["versions"], ready, "Restore the private report runtime inputs.")
+    return record, changes, capability(specification["capability"], expected_versions, record["versions"], ready, "Restore the private Python runtime inputs.")
