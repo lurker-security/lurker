@@ -1,0 +1,30 @@
+"""Assemble a fixed, standard-library-only native administrator verifier."""
+
+import inspect
+from pathlib import Path
+
+from lurker_lab.common.records import reject_constant, sha256_file, unique_object
+from .bundles import load_json
+from .pkg_inputs import administrator_file
+from .pkg_package import CONTROL, MANIFEST_FIELDS, PREFIX, PRODUCTS, inspect_pkg, native_checksums, validate_dependencies, validate_files
+from .schema import digest, evidence_path, fields, text
+from .unix_stage import link_target, resolve_link
+
+
+FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
+             link_target, resolve_link, native_checksums, validate_files, validate_dependencies, inspect_pkg)
+AUDITOR_SOURCE = "import hashlib,io,json,re,stat,tarfile\nfrom pathlib import Path,PurePosixPath\n"
+AUDITOR_SOURCE += "\n".join(name + "=" + ("set(" + repr(sorted(value)) + ")" if isinstance(value, set) else repr(value)) for name, value in (
+    ("PREFIX", PREFIX), ("PRODUCTS", PRODUCTS), ("CONTROL", CONTROL), ("MANIFEST_FIELDS", MANIFEST_FIELDS))) + "\n"
+AUDITOR_SOURCE += "\n".join(inspect.getsource(function) for function in FUNCTIONS)
+
+
+def administrator_python():
+    for name in ("python3.15", "python3.14", "python3.13", "python3.12", "python3.11", "python3"):
+        path = Path("/usr/local/bin") / name
+        if path.exists():
+            resolved, _ = administrator_file(path)
+            if not resolved.startswith("/usr/local/bin/"):
+                raise ValueError("native administrator Python resolves outside its OS package prefix")
+            return resolved
+    raise ValueError("native administrator Python is unavailable; apply the BSD setup profile")
