@@ -3,13 +3,14 @@ from pathlib import Path
 import unittest
 
 from lurker_lab.suites.arch_prepare import ROOT_PREPARE
+from lurker_lab.suites.arch_mutation import ROOT_MUTATE
 from lurker_lab.suites.arch_program import AUDITOR_SOURCE
 import test_arch_metadata as fixtures
 
 
 class FixedArchProgramControls(unittest.TestCase):
     def test_standalone_root_program_has_only_standard_library_imports(self):
-        tree = ast.parse(ROOT_PREPARE, feature_version=(3, 11))
+        tree = ast.parse(ROOT_PREPARE + '\n' + ROOT_MUTATE, feature_version=(3, 11))
         modules = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -20,6 +21,7 @@ class FixedArchProgramControls(unittest.TestCase):
         self.assertLessEqual(modules, {'datetime', 'fcntl', 'gzip', 'hashlib', 'io', 'json', 'os', 'pathlib', 'platform', 'pwd', 're',
                                        'shutil', 'stat', 'subprocess', 'sys', 'tarfile', 'tempfile', 'time'})
         self.assertNotIn('import lurker_lab', ROOT_PREPARE)
+        self.assertNotIn('import lurker_lab', ROOT_MUTATE)
 
     def test_embedded_metadata_checks_and_private_configuration_have_fixed_bindings(self):
         namespace = {}
