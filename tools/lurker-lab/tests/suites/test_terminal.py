@@ -83,6 +83,12 @@ pathlib.Path(sys.argv[1]).write_text('input' if select.select([tty],[],[],0)[0] 
         self.finish_retained(result)
         self.assert_private()
 
+    def test_finished_authentication_error_is_distinct_from_an_elevation_prompt(self):
+        code = HIDDEN + "tty.write(b'Passphrase: ');value=tty.readline();tty.write(b'\\nDecrypting age file: native authentication failed\\n');raise SystemExit(7)\n"
+        result = self.execute(code)
+        self.assertEqual((result["status"], result["exit"], result["protocol_valid"], result["retained"]), ("completed", 7, True, False))
+        self.assert_private()
+
     def test_exposed_credential_is_rejected_and_redacted_before_any_file_is_written(self):
         code = HIDDEN + """tty.write(b'Passphrase: ');value=tty.readline().strip()
 tty.write(b'\\n'+value[:10]);time.sleep(0.02);tty.write(value[10:]+b'\\n');time.sleep(0.3)

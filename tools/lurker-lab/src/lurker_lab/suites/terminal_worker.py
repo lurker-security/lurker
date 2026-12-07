@@ -18,7 +18,7 @@ from .schema import timestamp
 
 
 MAX_TRANSCRIPT = 1024**2
-AUTHORIZATION = re.compile(rb"(?:\[sudo\]|\bsudo\b|\bdoas\b|polkit|authentication|authorization|password for\b)", re.I)
+AUTHORIZATION = re.compile(rb"(?:\[sudo\]|\bsudo\b|\bdoas\b|polkit|(?:authentication|authorization)[^\r\n]{0,128}[:?][ \t]*$|password for\b)", re.I)
 CREDENTIAL = re.compile(rb"(?:passphrase|password)[^\r\n]{0,128}:[ \t]*$", re.I)
 OSC = re.compile(rb"\x1b\].*?(?:\x07|\x1b\\)", re.S)
 CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
