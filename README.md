@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="extras/assets/lurker.png" alt="Lurker" width="220">
-</p>
+![Project banner](./assets/banner.png)
 
 # Lurker — Encryption made easy.
 
