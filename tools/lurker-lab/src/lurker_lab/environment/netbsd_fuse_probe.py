@@ -33,11 +33,18 @@ def mapped_symbol(output, address, expected):
             if "x" not in fields[1] or not fields[5].startswith("/"):
                 raise ValueError("NetBSD access symbol does not map to an executable native file")
             path = Path(fields[5])
-            if path.resolve(strict=True) != expected.resolve(strict=True) or not fields[4].isdigit():
+            expected = expected.resolve(strict=True)
+            if not re.fullmatch(r"[0-9a-fA-F]+:[0-9a-fA-F]+", fields[3]) or not fields[4].isdigit():
+                raise ValueError("NetBSD mapped library has incomplete file identity")
+            info = expected.stat()
+            device = tuple(int(value, 16) for value in fields[3].split(":"))
+            if device != (os.major(info.st_dev), os.minor(info.st_dev)) or info.st_ino != int(fields[4]):
+                raise ValueError("NetBSD mapped library device or inode differs from its current file")
+            if path.exists() and path.resolve(strict=True) != expected:
                 raise ValueError("NetBSD access symbol maps to a different native library")
-            if path.stat().st_ino != int(fields[4]):
-                raise ValueError("NetBSD mapped library inode differs from its current file")
-            matches.append(path.resolve())
+            # Native kinfo_vmentry paths can be truncated. Device and inode
+            # identify the actual mapped file independently of its display path.
+            matches.append(expected)
     if len(matches) != 1:
         raise ValueError("NetBSD access symbol has no unique native executable mapping")
     return matches[0]
@@ -67,7 +74,7 @@ def native(directory="/usr/lib", *, administrator=True):
     for name, (function, observed) in functions.items():
         path = mapped_symbol(output, ctypes.cast(function, ctypes.c_void_p).value, Path(directory) / name)
         result[name] = {"symbol": LIBRARIES[name][0], "version": observed, "path": str(path),
-                        "sha256": sha256_file(path)}
+                        "sha256": sha256_file(path), "device": path.stat().st_dev, "inode": path.stat().st_ino}
     return result
 
 
