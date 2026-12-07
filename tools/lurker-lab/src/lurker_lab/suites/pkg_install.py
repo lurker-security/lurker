@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes
 from .cases import CaseFailed
-from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package
+from .package_lifecycle import check_command, cycle_package, decode_operation, restore_package, retain_uncertain
 from .pkg_build import build_pkg
 from .pkg_mutation import ROOT_MUTATE
 from .pkg_program import administrator_python
@@ -29,15 +29,6 @@ def initial_installation(case, inputs):
         case.block("setup", {"capability": "initial-installation-restore", "observed": observed,
                              "required": "absent candidate paths or a verified export of the initial installation"})
     case.check("initial-installation-restorable", True)
-
-
-def retain_uncertain(case, observation, transaction, action, *, valid):
-    if observation.get("timed_out") is True and isinstance(observation.get("retained"), dict):
-        case.retained.append({"kind": "process", **observation["retained"], "reason": "timeout"})
-    elif observation.get("uncertain") is True or not valid:
-        case.retained.append({"kind": "native-package-state", "transaction": transaction, "action": action, "reason": "protocol"})
-    if case.retained:
-        case.cleanup = "unknown"
 
 
 def native_action(case, inputs, identity, state, action, *, cleanup=False):

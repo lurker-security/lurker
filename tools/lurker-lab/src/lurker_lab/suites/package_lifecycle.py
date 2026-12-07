@@ -24,6 +24,15 @@ def check_command(case, identifier, result, code):
                log=result["published_log"], failure_reason="timeout" if result["status"] == "timeout" else "assertion")
 
 
+def retain_uncertain(case, observation, transaction, action, *, valid):
+    if observation.get("timed_out") is True and isinstance(observation.get("retained"), dict):
+        case.retained.append({"kind": "process", **observation["retained"], "reason": "timeout"})
+    elif observation.get("uncertain") is True or not valid:
+        case.retained.append({"kind": "native-package-state", "transaction": transaction, "action": action, "reason": "protocol"})
+    if case.retained:
+        case.cleanup = "unknown"
+
+
 def restore_package(case, inputs, identity, state, native_action):
     if state["package_transaction"]["restored"]:
         return True
