@@ -12,7 +12,7 @@ from .schema import digest
 def payload_expectations(staged, product, identity):
     observation = staged["observation"]
     manifest = observation["manifest"]
-    prefix = {"FreeBSD": "usr/local/", "DragonFly": "usr/local/", "NetBSD": "usr/pkg/"}.get(identity.system)
+    prefix = {"FreeBSD": "usr/local/", "DragonFly": "usr/local/", "NetBSD": "usr/pkg/", "OpenBSD": "usr/local/"}.get(identity.system)
     if (observation.get("valid") is not True or observation["archive_sha256"] != staged["sha256"]
             or observation["source_commit"] != product["commit"] or manifest["source_commit"] != product["commit"]
             or prefix is None or manifest["os"] != identity.system
@@ -20,7 +20,7 @@ def payload_expectations(staged, product, identity):
         raise ValueError("native PKG requires the verified stage for this product and native platform")
     files = {prefix + name: dict(record) for name, record in manifest["files"].items()}
     files[prefix + "share/lurker/manifest.json"] = {"sha256": digest(observation["manifest_sha256"]), "executable": False}
-    if identity.system == "NetBSD":
+    if identity.system in {"NetBSD", "OpenBSD"}:
         validate_bsd_files(files, prefix)
     else:
         validate_files(files)
