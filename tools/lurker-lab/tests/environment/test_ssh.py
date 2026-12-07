@@ -76,5 +76,24 @@ class SSHTests(unittest.TestCase):
         self.assertEqual(set(errors), set(identities))
         self.assertIn("duplicate native machine identity", errors["debian"])
 
+    def test_duplicate_machine_blocks_both_aliases_even_when_one_profile_is_wrong(self):
+        for change in (b"ID\tdebian", b"arch\tx86_64"):
+            with self.subTest(change=change):
+                class FakeSSH:
+                    def __init__(self, host):
+                        self.host = host
+
+                    def shell(self, script):
+                        raw = probe("debian")
+                        if self.host.id == "ubuntu" and change.startswith(b"arch"):
+                            raw = probe("ubuntu").replace(change, b"arch\tarm64")
+                        return subprocess.CompletedProcess([], 0, raw, b"")
+
+                identities, errors = inspect_hosts(SITE.selected("debian") + SITE.selected("ubuntu"), FakeSSH)
+                self.assertEqual(set(identities), {"debian"})
+                self.assertEqual(set(errors), {"debian", "ubuntu"})
+                self.assertTrue(all("duplicate native machine identity" in reason for reason in errors.values()))
+                self.assertIn("unexpected native OS", errors["ubuntu"])
+
 if __name__ == "__main__":
     unittest.main()

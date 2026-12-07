@@ -133,13 +133,18 @@ class Identity:
         return asdict(self)
 
 
-def parse_identity(host: Host, output: bytes) -> Identity:
+def probe_fields(host: Host, output: bytes):
     values = {}
     for line in output.decode("utf-8").splitlines():
         key, separator, value = line.partition("\t")
         if not separator or key in values:
             raise ValueError(f"{host.id}: malformed native identity")
         values[key] = value
+    return values
+
+
+def parse_identity(host: Host, output: bytes) -> Identity:
+    values = probe_fields(host, output)
     required = {"system", "arch", "release", "uid", "home", "machine", "boot", "sudo", "sudo_uid"}
     if not required <= values.keys() or any(not values[key] for key in required):
         raise ValueError(f"{host.id}: incomplete native identity")
@@ -167,16 +172,20 @@ def inspect_hosts(hosts, transport_factory=SSH):
     """Probe the complete selection before returning any host eligible for changes."""
     identities = {}
     errors = {}
+    machines = {}
     for host in hosts:
         try:
-            identities[host.id] = identify(transport_factory(host))
+            raw = transport_factory(host).shell(IDENTITY_PROBE).stdout
+            values = probe_fields(host, raw)
+            machine = values.get("machine")
+            if machine and machine not in ("native:", "machine-id:", "ssh-key:"):
+                machines.setdefault(hashlib.sha256(machine.encode()).hexdigest(), []).append(host.id)
+            identities[host.id] = parse_identity(host, raw)
         except (RemoteError, ValueError) as error:
             errors[host.id] = str(error)
-    machines = {}
-    for host_id, identity in identities.items():
-        machines.setdefault(identity.machine, []).append(host_id)
     for aliases in machines.values():
         if len(aliases) > 1:
             for host_id in aliases:
-                errors[host_id] = "duplicate native machine identity: " + ", ".join(aliases)
+                duplicate = "duplicate native machine identity: " + ", ".join(aliases)
+                errors[host_id] = errors[host_id] + "; " + duplicate if host_id in errors else duplicate
     return identities, errors
