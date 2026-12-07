@@ -8,6 +8,7 @@ from .age_passphrase import age_passphrase
 from .deb_install import cycle_deb, install_deb
 from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from .linux_smoke import cli_smoke
+from .macos_release import build_macos
 from .pkg_install import cycle_pkg, install_pkg
 from .release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
@@ -19,9 +20,7 @@ SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests
 def supported_operations(host_id):
     if host_id not in HOST_IDS:
         raise ValueError("unknown native case host")
-    result = set(SOURCE)
-    if host_id != "macos":
-        result.add("release-build")
+    result = set(SOURCE) | {"release-build"}
     if host_id in {"debian", "ubuntu", "freebsd"}:
         result.update({"package-install", "package-cycle", "cli-smoke", "age-passphrase"})
     return result
@@ -35,6 +34,9 @@ def execute_case(case, context):
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
     if operation == "release-build":
+        if identity.host_id == "macos":
+            return build_macos(case, inputs, identity, Path(context["roots"]["cache_root"]) / "product-builds", state,
+                               context["assets"], context["build_runtimes"])
         return build_unix(case, inputs, identity, Path(context["roots"]["cache_root"]) / "product-builds", state)
     if operation == "package-install":
         transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]

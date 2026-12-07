@@ -11,16 +11,27 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
         self.assertNotIn("package-install", supported_operations("netbsd"))
-        self.assertNotIn("release-build", supported_operations("macos"))
+        self.assertIn("release-build", supported_operations("macos"))
+        self.assertNotIn("package-install", supported_operations("macos"))
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
     def test_unsupported_native_action_is_rejected_before_calling_a_builder(self):
-        case = SimpleNamespace(recipe={"operation": "release-build"})
+        case = SimpleNamespace(recipe={"operation": "package-install"})
         context = {"inputs": None, "identity": SimpleNamespace(host_id="macos"), "state": {}}
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
+
+    def test_mac_release_uses_its_native_distribution_auditor_and_verified_sdk(self):
+        case = SimpleNamespace(recipe={"operation": "release-build"})
+        context = {"inputs": object(), "identity": SimpleNamespace(host_id="macos"), "state": {},
+                   "roots": {"cache_root": "/private/lab/cache"}, "assets": {"LICENSE": "frozen source"},
+                   "build_runtimes": {"macos-dmg": {"site": "/private/lab/verified-sdk"}}}
+        with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must use the native Mac adapter")), \
+             patch("lurker_lab.suites.operations.build_macos", return_value="native-mac-control") as native:
+            self.assertEqual(execute_case(case, context), "native-mac-control")
+            self.assertEqual(native.call_args.args[-2:], (context["assets"], context["build_runtimes"]))
 
     def test_bsd_package_and_smoke_steps_dispatch_the_native_adapter(self):
         context = {"inputs": object(), "identity": SimpleNamespace(host_id="freebsd"), "state": {}, "lock": {"token": "private control"}}
