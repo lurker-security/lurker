@@ -56,6 +56,9 @@ It does not perform the complete functional setup verification.
 `apply` installs prerequisites and creates an editable development clone.
 It preserves an existing developer revision and local changes.
 `verify` checks the current environment. It does not install missing prerequisites.
+After package changes, the worker saves the completed transaction and starts
+again in the selected Python interpreter. It checks the saved package versions
+before it continues. It preserves the original changes and does not repeat installation.
 
 The command prints `setup_operation=OPERATION_ID` before dispatch.
 Keep this ID. The coordinator saves the manifest, transferred inputs, receipts,
