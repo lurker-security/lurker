@@ -53,8 +53,8 @@ def terminal_check(case, identifier, result):
 
 
 def age_passphrase(case, inputs, identity, state, fixture):
-    if identity.system != "Linux":
-        raise ValueError("this age adapter requires the admitted Linux installation inventory")
+    if identity.system not in {"Linux", "FreeBSD", "DragonFly", "NetBSD", "OpenBSD"}:
+        raise ValueError("this age adapter requires an admitted Unix package installation")
     binary = installed_candidate(case, state)
     expected = case.recipe["parameters"]["input"]
     fixture = Path(fixture)

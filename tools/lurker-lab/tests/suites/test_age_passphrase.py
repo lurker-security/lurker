@@ -1,5 +1,6 @@
 from dataclasses import replace
 from pathlib import Path
+import platform
 import sys
 from types import SimpleNamespace
 import unittest
@@ -63,7 +64,7 @@ class NativeAgeCaseTests(unittest.TestCase):
         case = self.fixture.case("E01", configure)
         with patch("lurker_lab.suites.age_passphrase.installed_candidate", side_effect=self.installed), \
              patch("lurker_lab.suites.age_passphrase.secrets.token_urlsafe", side_effect=[RIGHT, WRONG]):
-            result = case.run(lambda item: age_passphrase(item, self.inputs, SimpleNamespace(system="Linux"), {}, self.payload))
+            result = case.run(lambda item: age_passphrase(item, self.inputs, SimpleNamespace(system=platform.system()), {}, self.payload))
         for root in (case.work, case.result_root):
             for path in root.rglob("*"):
                 if path.is_file():
