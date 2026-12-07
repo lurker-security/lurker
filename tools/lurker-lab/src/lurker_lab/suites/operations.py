@@ -6,7 +6,9 @@ from pathlib import Path
 from lurker_lab.common.inventory import HOST_IDS
 from .age_passphrase import age_passphrase
 from .deb_install import cycle_deb, install_deb
+from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from .linux_smoke import cli_smoke
+from .pkg_install import cycle_pkg, install_pkg
 from .release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
 
@@ -20,7 +22,7 @@ def supported_operations(host_id):
     result = set(SOURCE)
     if host_id != "macos":
         result.add("release-build")
-    if host_id in {"debian", "ubuntu"}:
+    if host_id in {"debian", "ubuntu", "freebsd"}:
         result.update({"package-install", "package-cycle", "cli-smoke", "age-passphrase"})
     return result
 
@@ -36,10 +38,16 @@ def execute_case(case, context):
         return build_unix(case, inputs, identity, Path(context["roots"]["cache_root"]) / "product-builds", state)
     if operation == "package-install":
         transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
+        if identity.host_id == "freebsd":
+            return install_pkg(case, inputs, identity, state, transaction, context["lock"])
         return install_deb(case, inputs, identity, state, context["assets"], transaction, context["lock"])
     if operation == "package-cycle":
+        if identity.host_id == "freebsd":
+            return cycle_pkg(case, inputs, identity, state)
         return cycle_deb(case, inputs, identity, state)
     if operation == "cli-smoke":
+        if identity.host_id == "freebsd":
+            return freebsd_cli_smoke(case, inputs, identity, state)
         return cli_smoke(case, inputs, identity, state)
     if operation == "age-passphrase":
         expected = case.recipe["parameters"]["input"]

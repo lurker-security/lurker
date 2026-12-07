@@ -9,7 +9,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         self.assertEqual(len(supported_operations("debian")), 8)
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
-        self.assertNotIn("package-install", supported_operations("freebsd"))
+        self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
+        self.assertNotIn("package-install", supported_operations("netbsd"))
         self.assertNotIn("release-build", supported_operations("macos"))
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
@@ -20,3 +21,11 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
+
+    def test_bsd_package_and_smoke_steps_dispatch_the_native_adapter(self):
+        context = {"inputs": object(), "identity": SimpleNamespace(host_id="freebsd"), "state": {}, "lock": {"token": "private control"}}
+        for operation, adapter in (("package-install", "install_pkg"), ("package-cycle", "cycle_pkg"), ("cli-smoke", "freebsd_cli_smoke")):
+            case = SimpleNamespace(recipe={"operation": operation}, plan_sha256="1" * 64, planned={"key": "frozen-key"})
+            with patch("lurker_lab.suites.operations." + adapter, return_value="native-control-result") as native:
+                self.assertEqual(execute_case(case, context), "native-control-result")
+                native.assert_called_once()
