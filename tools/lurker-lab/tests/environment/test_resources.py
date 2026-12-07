@@ -36,6 +36,16 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(capabilities[1]["status"], "blocked")
         self.assertFalse(capabilities[1]["observed"]["installation"]["reserve_available"])
 
+    def test_small_probe_temporary_volume_does_not_need_the_build_volume_reserve(self):
+        def observed(path):
+            return {"path": path, "free_bytes": 128 * 1024**2 if path == "/tmp" else 10 * 1024**3}
+        with patch("lurker_lab.environment.resources.processor_memory", return_value={"available_cpus": 2, "physical_memory_bytes": 4096}), \
+             patch("lurker_lab.environment.resources.volume", side_effect=observed):
+            _, capabilities = measure({"work_root": "/work"}, "Linux", 2, 2 * 1024**3)
+        self.assertEqual(capabilities[1]["status"], "ready")
+        self.assertEqual(capabilities[1]["expected"]["minimum_free_bytes"]["temporary"], 64 * 1024**2)
+        self.assertEqual(capabilities[1]["expected"]["minimum_free_bytes"]["work_root"], 2 * 1024**3)
+
     def test_measure_missing_destination_at_its_existing_parent_without_creating_it(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

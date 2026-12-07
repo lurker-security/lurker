@@ -61,6 +61,8 @@ def measure(roots, system, build_jobs, reserve_bytes):
     paths = roots | {"installation": "/usr/local", "installation_records": "/var/db", "temporary": "/tmp"}
     if system == "Darwin":
         paths |= {"application": "/Applications", "native_tools": "/opt/homebrew"}
+    required = {name: min(reserve_bytes, 64 * 1024**2) if name in ("temporary", "installation_records") else reserve_bytes
+                for name in paths}
     capacity = {}
     for name, path in paths.items():
         try:
@@ -72,10 +74,10 @@ def measure(roots, system, build_jobs, reserve_bytes):
     ready = (type(cpus) is int and cpus > 0 and type(memory) is int and memory > 0 and build_jobs <= cpus)
     processors = capability("host.build-capacity", {"positive_native_counters": True, "requested_jobs": build_jobs},
                             processor, ready, "Restore native capacity observation or lower build_jobs to the available CPU count.")
-    volumes = capability("host.storage-capacity", {"minimum_free_bytes_per_filesystem": reserve_bytes},
+    volumes = capability("host.storage-capacity", {"minimum_free_bytes": required},
                          {name: {"path": item["path"], "measured": "free_bytes" in item,
-                                 "reserve_available": item.get("free_bytes", -1) >= reserve_bytes}
+                                 "reserve_available": item.get("free_bytes", -1) >= required[name]}
                           for name, item in capacity.items()},
-                         all(item.get("free_bytes", -1) >= reserve_bytes for item in capacity.values()),
+                         all(item.get("free_bytes", -1) >= required[name] for name, item in capacity.items()),
                          "Provide the required free space on each workspace, temporary, and installation filesystem.")
     return {"processor": processor, "build_jobs": build_jobs, "volumes": capacity}, [processors, volumes]
