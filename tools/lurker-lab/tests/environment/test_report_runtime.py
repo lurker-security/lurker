@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.environment.report_runtime import inputs, inventory
+from lurker_lab.environment.report_runtime import inputs, inventory, package_fingerprint
 
 
 class PrivateReportRuntimeTests(unittest.TestCase):
@@ -27,3 +27,10 @@ class PrivateReportRuntimeTests(unittest.TestCase):
             (root / "alias.py").symlink_to("module.py")
             with self.assertRaisesRegex(ValueError, "link"):
                 inventory(root)
+
+    def test_installation_context_ignores_observation_history_but_binds_native_versions(self):
+        first = {"manager": "pacman", "packages": {"gcc": "1"}, "observed_before": {"gcc": None}, "cohort": {"accepted": {"libc": "1"}}}
+        repeat = first | {"observed_before": {"gcc": "1"}, "repository": {"observation": "changed metadata"}}
+        self.assertEqual(package_fingerprint(first), package_fingerprint(repeat))
+        changed = repeat | {"cohort": {"accepted": {"libc": "2"}}}
+        self.assertNotEqual(package_fingerprint(first), package_fingerprint(changed))

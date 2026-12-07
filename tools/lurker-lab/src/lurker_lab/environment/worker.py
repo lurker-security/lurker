@@ -20,7 +20,7 @@ from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
-from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_kernel, linux_ufs2, netbsd_fuse, sdks, tool_aliases
+from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_kernel, linux_ufs2, netbsd_fuse, report_runtime, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -117,7 +117,12 @@ def execute(request, job):
     for name in ("CARGO_HOME", "RUSTUP_HOME", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR"):
         if name in os.environ:
             exported[name] = os.environ[name]
-    prerequisites = {}
+    reporting, report_changes, report_capability = report_runtime.prepare(
+        host, identity, profile, roots["cache_root"], job, apply=request["action"] == "apply",
+        packages_sha256=report_runtime.package_fingerprint(lockfile))
+    changes.extend(report_changes)
+    capabilities.append(report_capability)
+    prerequisites = {"report-runtime": reporting}
     if identity.system in ("Linux", "FreeBSD", "NetBSD"):
         observed_capabilities = {record["id"]: record for record in capabilities}
         build_source, build_source_record = None, None

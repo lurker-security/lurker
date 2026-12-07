@@ -32,6 +32,13 @@ def inputs():
     return value
 
 
+def package_fingerprint(lock):
+    selected = {"manager": lock.get("manager"), "packages": lock["packages"]}
+    if "cohort" in lock:
+        selected["native_cohort"] = lock["cohort"]["accepted"]
+    return hashlib.sha256(json_bytes(selected)).hexdigest()
+
+
 def inventory(site):
     if Path(site).is_symlink() or not Path(site).is_dir():
         raise ValueError("private report runtime must be a real directory")
@@ -79,7 +86,7 @@ def probe(python, site, environment):
     return json.loads(result.stdout)
 
 
-def prepare(host, identity, profile, cache, journal, *, apply, dependency_lock_sha256):
+def prepare(host, identity, profile, cache, journal, *, apply, packages_sha256):
     environment = {name: value for name, value in tool_environment(host, profile).items()
                    if name in {"HOME", "PATH", "TMPDIR", "CC", "CXX", "CFLAGS", "CPPFLAGS", "LDFLAGS", "LIBRARY_PATH", "CPATH"}}
     environment.update(PYTHONDONTWRITEBYTECODE="1", LC_ALL="C", LANG="C", TZ="UTC")
@@ -88,7 +95,7 @@ def prepare(host, identity, profile, cache, journal, *, apply, dependency_lock_s
     if python_record.get("exit") != 0:
         return None, [], capability("report.runtime", {"ready": True}, {"ready": False}, False, "Restore the selected Python interpreter.")
     source = inputs()
-    context = {"python": python_record, "profile_sha256": profile["sha256"], "dependency_lock_sha256": dependency_lock_sha256, "inputs": source}
+    context = {"python": python_record, "profile_sha256": profile["sha256"], "packages_sha256": packages_sha256, "inputs": source}
     key = hashlib.sha256(json_bytes(context)).hexdigest()
     parent = Path(cache) / "report-runtime"
     destination, changes = parent / key, []

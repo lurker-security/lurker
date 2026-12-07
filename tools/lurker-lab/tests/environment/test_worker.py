@@ -39,6 +39,7 @@ class WorkerTests(unittest.TestCase):
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
                  patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
+                 patch("lurker_lab.environment.worker.report_runtime.prepare", return_value=(None, [], {"id": "report.runtime", "status": "ready"})), \
                  patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
                  patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
@@ -74,6 +75,7 @@ class WorkerTests(unittest.TestCase):
             with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
                  patch("lurker_lab.environment.worker.HostLock"), \
                  patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
+                 patch("lurker_lab.environment.worker.report_runtime.prepare", return_value=(None, [], {"id": "report.runtime", "status": "ready"})), \
                  patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
                  patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
                  patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
