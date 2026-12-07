@@ -3,6 +3,7 @@
 import inspect
 
 from .netbsd_program import AUDITOR_SOURCE
+from .netbsd_native import configuration_text
 
 
 def namespace_state(database, query):
@@ -65,6 +66,8 @@ def prepare_netbsd(data):
                         or root_path(protected, single=True).stat().st_size != candidate['bytes']
                         or sha256_file(protected) != candidate['sha256']):
                     raise ValueError('protected NetBSD candidate bytes or owner changed')
+                if root_path(root/'pkg_install.conf', single=True).read_text() != configuration_text(candidate['native']):
+                    raise ValueError('NetBSD transaction package configuration changed')
             guard_owner(owner)
             return result
         intent = root/'prepare.intent.json'
@@ -90,6 +93,11 @@ def prepare_netbsd(data):
                       'reason': 'initial installation or conflicting paths require a verified export and restoration data'}
             save_record(terminal, result)
             return result
+        with (root/'pkg_install.conf').open('x') as output:
+            output.write(configuration_text(candidate['native']))
+            output.flush()
+            os.fsync(output.fileno())
+        (root/'pkg_install.conf').chmod(0o600)
         root_directory(reference.parent, 0o755)
         reference.mkdir(mode=0o700)
         with os.fdopen(os.open(candidate['package'], os.O_RDONLY | os.O_NOFOLLOW), 'rb') as incoming:
@@ -125,7 +133,7 @@ def prepare_netbsd(data):
         return result
 
 
-ROOT_PREPARE = AUDITOR_SOURCE + '\n' + inspect.getsource(namespace_state) + '\n' + inspect.getsource(prepare_netbsd) + '''
+ROOT_PREPARE = AUDITOR_SOURCE + '\n' + inspect.getsource(configuration_text) + '\n' + inspect.getsource(namespace_state) + '\n' + inspect.getsource(prepare_netbsd) + '''
 import sys
 try:
  raw=sys.stdin.buffer.read(16*1024**2+1)
