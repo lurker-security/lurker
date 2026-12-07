@@ -131,8 +131,10 @@ class NativeWorkerControlTests(unittest.TestCase):
 
 class NativeToolScopeTests(unittest.TestCase):
     def test_cpp_only_release_does_not_depend_on_go_or_java(self):
-        recipe = {"operation": "release-build", "parameters": {"backends": ["cgd", "cryfs"]}}
+        recipe = {"host": "netbsd", "operation": "release-build", "parameters": {"backends": ["cgd", "cryfs"]}}
         self.assertNotIn("go", required_tools(recipe))
         self.assertNotIn("java", required_tools(recipe))
         recipe["parameters"]["backends"] = ["gocryptfs", "cryptomator"]
         self.assertTrue({"go", "java", "maven"}.issubset(required_tools(recipe)))
+        recipe["host"] = "macos"
+        self.assertTrue({"uv", "pkg-config"}.issubset(required_tools(recipe)))

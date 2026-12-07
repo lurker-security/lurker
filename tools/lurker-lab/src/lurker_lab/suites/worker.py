@@ -50,6 +50,8 @@ def required_tools(recipe):
             tools.add("go")
         if "cryptomator" in backends:
             tools.update({"java", "maven"})
+        if recipe["host"] == "macos":
+            tools.update({"uv", "pkg-config"})
         return tools
     return {"python"}
 
