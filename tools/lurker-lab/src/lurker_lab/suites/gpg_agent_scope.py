@@ -31,6 +31,9 @@ def serve(root, expected_digest):
     if hashlib.sha256(raw).hexdigest() != expected_digest:
         raise ValueError('agent scope intent changed before native startup')
     intent = read_json(root / 'intent.json')
+    accepted = intent['accepted_agent_exits']
+    if accepted not in ([0], [0, 2]) or any(type(value) is not int for value in accepted):
+        raise ValueError('agent exit policy differs from an admitted native profile')
     namespace = intent['namespace']
     def stage(name):
         atomic_json(root / 'startup-stage.json', {'schema': 1, 'stage': name})
@@ -108,7 +111,9 @@ def serve(root, expected_digest):
                 observe_child()
                 if status is None:
                     time.sleep(0.05)
-            clean = acknowledged and status == 0 and sockets_absent(namespace)
+            # agent_exit(0) returns 2 after earlier logged request errors.
+            # Only a policy frozen before launch can admit that native status.
+            clean = acknowledged and status in accepted and sockets_absent(namespace)
             result = ready | {'clean': clean, 'acknowledged': acknowledged, 'agent_exit': status,
                               'problem': problem if problem else None if clean else 'agent-close-incomplete'}
             atomic_json(root / 'close.result.json', result)

@@ -51,14 +51,15 @@ class GnuPGAgentScopeTests(unittest.TestCase):
         packaged = package_tools(archive)
         self.inputs = SimpleNamespace(tools={'python': sys.executable}, tools_archive=archive, tools_sha256=packaged['sha256'])
 
-    def start(self, name, *, require_ready=True):
+    def start(self, name, *, require_ready=True, accepted_agent_exits=(0,)):
         root = self.root / name
         root.mkdir(mode=0o700)
         home = root / 'keyring'
         home.mkdir(mode=0o700)
         namespace = admit_socket(home, home / 'S.gpg-agent')
         scope = GnuPGAgentScope(root / 'scope', self.inputs, self.agent, namespace,
-            {'HOME': str(root), 'PATH': '/usr/bin:/bin'}, round_deadline=utc_text(utc_now()+timedelta(seconds=60)), close_seconds=1)
+            {'HOME': str(root), 'PATH': '/usr/bin:/bin'}, round_deadline=utc_text(utc_now()+timedelta(seconds=60)), close_seconds=1,
+            accepted_agent_exits=accepted_agent_exits)
         self.scopes.append(scope)
         stage = read_json(scope.root / 'startup-stage.json') if (scope.root / 'startup-stage.json').exists() else None
         if require_ready:
@@ -137,3 +138,26 @@ class GnuPGAgentScopeTests(unittest.TestCase):
         self.assertNotIn(b'KILLAGENT', (self.root / 'alice/commands').read_bytes())
         scope.process.wait(timeout=6)
         self.assertEqual(read_json(scope.root / 'unresolved-child-exit.json')['exit'], 0)
+
+    def test_native_error_history_exit_requires_a_policy_frozen_before_launch(self):
+        self.agent.write_text(self.agent.read_text().replace('os._exit(0)', 'os._exit(2)'))
+        strict = self.start('strict')
+        result = strict.close()
+        self.assertFalse(result['clean'])
+        self.assertEqual(result['agent_exit'], 2)
+        self.assertTrue(result['acknowledged'])
+        self.assertEqual(strict.process.wait(timeout=3), 1)
+        admitted = self.start('admitted', accepted_agent_exits=(0, 2))
+        self.assertEqual(admitted.intent['accepted_agent_exits'], [0, 2])
+        result = admitted.close()
+        self.assertTrue(result['clean'])
+        self.assertEqual(result['agent_exit'], 2)
+        self.assertEqual(admitted.process.returncode, 0)
+
+    def test_an_exit_outside_the_frozen_native_policy_never_proves_clean_shutdown(self):
+        self.agent.write_text(self.agent.read_text().replace('os._exit(0)', 'os._exit(3)'))
+        scope = self.start('outside-policy', accepted_agent_exits=(0, 2))
+        result = scope.close()
+        self.assertFalse(result['clean'])
+        self.assertEqual(result['agent_exit'], 3)
+        self.assertEqual(scope.process.wait(timeout=3), 1)

@@ -18,10 +18,13 @@ _scopes = {}
 
 
 class GnuPGAgentScope:
-    def __init__(self, root, inputs, agent, namespace, environment, *, round_deadline, startup_seconds=10, close_seconds=10):
+    def __init__(self, root, inputs, agent, namespace, environment, *, round_deadline, startup_seconds=10, close_seconds=10,
+                 accepted_agent_exits=(0,)):
         if os.geteuid() == 0 or set(environment) - BUILD_ENVIRONMENT or not verify_directories(namespace):
             raise ValueError('native agent scope requires private login-user inputs')
         if (not Path(agent).is_absolute() or not 1 <= startup_seconds <= 30 or not 1 <= close_seconds <= 30
+                or type(accepted_agent_exits) is not tuple or accepted_agent_exits not in ((0,), (0, 2))
+                or any(type(value) is not int for value in accepted_agent_exits)
                 or sha256_file(inputs.tools_archive) != inputs.tools_sha256):
             raise ValueError('native agent scope inputs differ from their frozen tools')
         started = utc_now()
@@ -32,6 +35,7 @@ class GnuPGAgentScope:
         self.root.mkdir(mode=0o700)
         self.intent = {'schema': 1, 'namespace': namespace, 'agent_path': str(agent), 'agent_sha256': sha256_file(agent),
                        'tools_sha256': inputs.tools_sha256, 'startup_seconds': startup_seconds, 'close_seconds': close_seconds,
+                       'accepted_agent_exits': list(accepted_agent_exits),
                        'started': utc_text(started), 'startup_deadline': utc_text(startup_deadline)}
         self.digest = hashlib.sha256(json_bytes(self.intent)).hexdigest()
         atomic_json(self.root / 'intent.json', self.intent)
@@ -91,7 +95,8 @@ class GnuPGAgentScope:
             except subprocess.TimeoutExpired:
                 exit_value = None
             if (exit_value != 0 or result.get('intent_sha256') != self.digest or result.get('agent') != self.ready['agent']
-                    or result.get('acknowledged') is not True or result.get('agent_exit') != 0
+                    or result.get('acknowledged') is not True or type(result.get('agent_exit')) is not int
+                    or result['agent_exit'] not in self.intent['accepted_agent_exits']
                     or result.get('socket') != self.ready['socket'] or result.get('supervisor') != self.supervisor):
                 return {'clean': False, 'problem': 'agent-close-terminal-identity-unresolved', 'scope': str(self.root)}
             _scopes.pop(self.process.pid, None)
