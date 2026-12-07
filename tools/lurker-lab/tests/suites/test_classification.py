@@ -1,0 +1,130 @@
+import copy
+from pathlib import Path
+import tempfile
+import unittest
+
+from lurker_lab.common.records import atomic_json
+from lurker_lab.suites.bundles import publish_manifest
+from lurker_lab.suites.classification import (case_path, classify_host, counts,
+                                              unavailable, verdict)
+from test_receipts import observations
+from test_schema import key
+
+
+class ClassificationTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.plan, self.row, self.assertions, self.value = observations()
+        self.recipes = {self.row["recipe_sha256"]: {"assertions": self.assertions, "artifact_kind": "none"}}
+        self.host = {"schema": 1, "round": self.plan["round"], "host": "debian", "plan_sha256": "1" * 64,
+                     "os": "Linux", "release": "13.8", "arch": "x86_64", "kernel": "6.12",
+                     "boot_ids": ["boot-id"], "login_uid": 1300, "started": self.plan["created"],
+                     "ended": self.plan["created"], "profile_sha256": "2" * 64, "setup_sha256": "3" * 64,
+                     "product_commit": self.plan["product_commit"], "suite_commit": self.plan["suite_commit"],
+                     "tools": [], "packages": [], "cleanup": "clean", "retained": []}
+        atomic_json(self.root / "host.json", self.host)
+        (self.root / "logs").mkdir()
+        (self.root / "logs/compile.txt").write_text("fixed native log")
+
+    def collect(self):
+        bundle = publish_manifest(self.root, self.plan["round"], "debian", "1" * 64)
+        return classify_host(self.plan, "1" * 64, "debian", bundle, self.recipes, self.plan["deadline"])
+
+    def write(self, value=None):
+        value = value or self.value
+        atomic_json(self.root / case_path(value["key"]), value)
+
+    def test_status_counts_and_failure_priority(self):
+        self.write()
+        result = self.collect()
+        self.assertEqual(verdict(result.cases), "PASS")
+        self.assertEqual(counts(result.cases), {"planned": 1, "PASS": 1, "FAIL": 0, "BLOCKED": 0, "MISSING": 0, "INVALID": 0})
+        self.value.update(status="FAIL", reason="assertion")
+        self.value["steps"][0].update(observed={"exit": 1}, status="FAIL", exit=1)
+        self.write()
+        result = self.collect()
+        missing = unavailable(self.plan, "debian").cases
+        self.assertEqual(verdict(result.cases + missing), "FAIL")
+        self.assertEqual(result.cases[0].public()["first_step"], "compile")
+        self.assertEqual(verdict(missing), "INCOMPLETE")
+        self.assertEqual(verdict(()), "INCOMPLETE")
+
+    def test_missing_receipt_and_unknown_host_cleanup(self):
+        self.assertEqual(self.collect().cases[0].reason, "no-receipt")
+        self.write()
+        self.host.update(cleanup="unknown")
+        atomic_json(self.root / "host.json", self.host)
+        result = self.collect()
+        self.assertEqual(verdict(result.cases, unresolved=result.inventory["cleanup"] == "unknown"), "INCOMPLETE")
+
+    def test_receipt_error_is_local_but_unplanned_case_invalidates_host(self):
+        second = copy.deepcopy(self.row)
+        second.update(key=key("B02"), id="B02")
+        self.plan["plan"].append(second)
+        self.write()
+        atomic_json(self.root / case_path(second["key"]), {"schema": 1})
+        result = self.collect()
+        self.assertEqual([case.status for case in result.cases], ["PASS", "INVALID"])
+        atomic_json(self.root / case_path(key("B03")), {"key": key("B03")})
+        result = self.collect()
+        self.assertEqual([case.status for case in result.cases], ["INVALID", "INVALID"])
+
+    def test_claimed_unplanned_key_and_changed_host_identity(self):
+        self.write()
+        wrong = dict(self.value, key=key("B02"))
+        atomic_json(self.root / case_path(self.value["key"]), wrong)
+        self.assertEqual(self.collect().cases[0].status, "INVALID")
+        self.write()
+        self.host["suite_commit"] = "0" * 40
+        atomic_json(self.root / "host.json", self.host)
+        self.assertEqual(self.collect().cases[0].status, "INVALID")
+
+    def test_wrong_artifact_and_absent_log_are_invalid(self):
+        self.recipes[self.row["recipe_sha256"]]["artifact_kind"] = "installed"
+        self.value["artifact_sha256"] = "4" * 64
+        self.write()
+        self.assertEqual(self.collect().cases[0].status, "INVALID")
+        self.host["packages"] = [{"name": "/usr/bin/lurker", "kind": "installed", "sha256": "4" * 64, "bytes": 123}]
+        atomic_json(self.root / "host.json", self.host)
+        self.assertEqual(self.collect().cases[0].status, "PASS")
+        self.value["steps"][0]["log"] = "logs/absent.txt"
+        self.write()
+        self.assertEqual(self.collect().cases[0].status, "INVALID")
+
+    def test_dependency_claim_is_verified_from_classified_results(self):
+        second = copy.deepcopy(self.row)
+        second.update(key=key("B02"), id="B02", requires=[self.row["key"]])
+        self.plan["plan"].append(second)
+        blocked = dict(self.value, key=second["key"], status="BLOCKED", reason="dependency", steps=[], started=None)
+        self.write(blocked)
+        self.assertEqual([case.status for case in self.collect().cases], ["MISSING", "BLOCKED"])
+        self.write()
+        self.assertEqual([case.status for case in self.collect().cases], ["PASS", "INVALID"])
+        executed = dict(self.value, key=second["key"])
+        self.write(executed)
+        self.assertEqual([case.status for case in self.collect().cases], ["PASS", "PASS"])
+        (self.root / case_path(self.row["key"])).unlink()
+        self.assertEqual([case.status for case in self.collect().cases], ["MISSING", "INVALID"])
+
+    def test_cleanup_and_late_evidence_do_not_become_a_pass(self):
+        self.value["cleanup"] = "retained"
+        self.write()
+        result = self.collect()
+        self.assertEqual((result.cases[0].status, result.cases[0].reason), ("FAIL", "cleanup"))
+        self.value.update(cleanup="clean", ended="2026-12-15T00:00:00Z")
+        self.write()
+        self.assertEqual(self.collect().cases[0].status, "MISSING")
+
+    def test_dependency_validation_uses_final_predecessor_status(self):
+        middle = dict(self.row, key=key("B03"), id="B03", requires=[self.row["key"]])
+        blocked = dict(self.row, key=key("B02"), id="B02", requires=[middle["key"]])
+        self.plan["plan"].extend([blocked, middle])
+        self.write(dict(self.value, key=middle["key"]))
+        self.write(dict(self.value, key=blocked["key"], status="BLOCKED", reason="dependency", steps=[], started=None))
+        self.assertEqual([case.status for case in self.collect().cases], ["MISSING", "BLOCKED", "INVALID"])
+
+
+if __name__ == "__main__":
+    unittest.main()
