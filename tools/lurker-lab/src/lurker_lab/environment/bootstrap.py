@@ -74,7 +74,17 @@ pacman)
     ;;
 dnf) "$sudo" -n /usr/bin/dnf install -y "$@";;
 zypper) "$sudo" -n /usr/bin/zypper --non-interactive install --no-recommends "$@";;
-emerge) "$sudo" -n /usr/bin/emerge --noreplace --usepkg "$@";;
+emerge)
+    repository=$(/usr/bin/portageq get_repo_path / gentoo)
+    case "$repository" in
+        /*) ;;
+        *) printf 'The native Gentoo repository path is unavailable\n' >&2; exit 69;;
+    esac
+    if [ ! -d "$repository/profiles" ]; then
+        "$sudo" -n /usr/bin/emerge-webrsync
+    fi
+    "$sudo" -n /usr/bin/emerge --noreplace --usepkg --getbinpkg "$@"
+    ;;
 pkg)
     if [ ! -x /usr/local/sbin/pkg ]; then
         if [ ! -x /usr/sbin/pkg ]; then

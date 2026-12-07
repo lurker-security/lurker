@@ -11,4 +11,9 @@ Install the [common build tools](COMMON.md) on each x86_64 host. Prepare both a 
 | openSUSE Leap | Install rpm-build, cryptsetup, btrfsprogs, libfuse2 and FUSE3 development tools. Select the writable UFS module for the running kernel and install the corrected UFS2 driver. | Zypper identifies the correct Leap package set and both filesystem drivers are available. |
 | Gentoo | Provide Portage, the native toolchain and kernel sources/config. Enable X and Wayland for libxkbcommon. Register the local package repository and verified distfile as described in [Portage packaging](packaging/linux-native-packaging.md#gentoo-portage). | Portage accepts the package's architecture keyword and USE dependencies. The booted kernel exposes the selected UFS/device route. |
 
+For Gentoo bootstrap, resolve the native repository path with `portageq get_repo_path / gentoo`.
+If its profiles are absent, run `emerge-webrsync` before installing the initial packages.
+Use `emerge --noreplace --usepkg --getbinpkg` for those packages. Keep native snapshot and binary-package signature verification enabled.
+Preserve the original bootstrap job and lock after an unresolved or failed action.
+
 Use `uname -r` and the module's vermagic to match each kernel cohort. Check FUSE device access as the login user. Install [the external userspace filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) and [the UFS2 driver](native/linux-ufs2/README.md) when their cases are selected. Stage encryption engines privately. Supply filesystem formatters/drivers on the host, including compatible HAMMER2 and OpenZFS modules where required. The native package builder defines the target's complete runtime dependency list in `scripts/build-linux-package.py`.

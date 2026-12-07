@@ -13,6 +13,33 @@ from lurker_lab.environment.bootstrap import INSTALL, bootstrap, resolve
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_stock_gentoo_fetches_its_missing_repository_once_before_initial_packages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)/'native tools'
+            root.mkdir()
+            repository, commands = root/'repository', root/'commands'
+            portageq, sync, emerge, sudo = (root/name for name in ('portageq', 'sync', 'emerge', 'sudo'))
+            portageq.write_text('#!/bin/sh\nprintf "%s\\n" '+shlex.quote(str(repository))+'\n')
+            sync.write_text('#!/bin/sh\nset -eu\nprintf "sync\\n" >> '+shlex.quote(str(commands))+
+                            '\nmkdir -p '+shlex.quote(str(repository/'profiles'))+'\n')
+            emerge.write_text('#!/bin/sh\nset -eu\ntest -d '+shlex.quote(str(repository/'profiles'))+
+                              '\nprintf "%s\\n" "$*" >> '+shlex.quote(str(commands))+'\n')
+            sudo.write_text('#!/bin/sh\ntest "$1" = -n || exit 1\nshift\nexec "$@"\n')
+            for path in (portageq, sync, emerge, sudo):
+                path.chmod(0o755)
+            script = INSTALL.replace('/usr/bin/portageq', shlex.quote(str(portageq))).replace('/usr/bin/emerge-webrsync', shlex.quote(str(sync))).replace('/usr/bin/emerge', shlex.quote(str(emerge)))
+            for _ in range(2):
+                subprocess.run(['/bin/sh', '-c', script, 'gentoo-bootstrap-control', str(sudo), 'emerge', 'dev-vcs/git'],
+                               capture_output=True, check=True)
+            self.assertEqual(commands.read_text().splitlines(), ['sync', '--noreplace --usepkg --getbinpkg dev-vcs/git',
+                                                                '--noreplace --usepkg --getbinpkg dev-vcs/git'])
+            script = script.replace(shlex.quote(str(sync)), '/bin/false')
+            (repository/'profiles').rmdir()
+            result = subprocess.run(['/bin/sh', '-c', script, 'gentoo-bootstrap-control', str(sudo), 'emerge', 'dev-vcs/git'],
+                                    capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(len(commands.read_text().splitlines()), 3)
+
     def test_native_arch_initial_install_freezes_and_applies_a_complete_upgrade(self):
         from lurker_lab.environment.pacman_cohort import bootstrap_log
         with tempfile.TemporaryDirectory() as temporary:
