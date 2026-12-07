@@ -2,6 +2,8 @@
 
 import inspect
 
+from .installed_files import observe_files
+
 
 def prepare_transaction(data):
     # This function runs under the OS Python with -I -S; it imports no candidate code.
@@ -133,3 +135,140 @@ def prepare_transaction(data):
 
 
 ROOT_PREPARE = "import json,sys\n" + inspect.getsource(prepare_transaction) + "\nprint(json.dumps(prepare_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n"
+
+
+def mutate_transaction(data):
+    import fcntl
+    import hashlib
+    import json
+    import os
+    from pathlib import Path
+    import re
+    import stat
+    import subprocess
+    import tarfile
+    import tempfile
+
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+
+    require(os.geteuid() == 0, "package mutation requires the administrator")
+    require(set(data) == {"schema", "action", "transaction", "lock", "files", "version", "architecture"}
+            and type(data["schema"]) is int and data["schema"] == 1, "invalid package mutation request")
+    require(data["action"] in {"install", "remove", "reinstall", "restore"}, "invalid native package action")
+    require(isinstance(data["transaction"], str) and re.fullmatch(r"[a-f0-9]{32}", data["transaction"]), "invalid transaction identity")
+    require(isinstance(data["version"], str) and re.fullmatch(r"[0-9][0-9A-Za-z.+~\-]*", data["version"]), "invalid candidate version")
+    require(data["architecture"] in {"amd64", "arm64"}, "invalid DEB architecture")
+    root = Path("/var/db/lurker-lab/package-transactions") / data["transaction"]
+    for item in [root / "claim.json", root, *root.parents]:
+        info = item.lstat()
+        require(info.st_uid == 0 and not info.st_mode & 0o022 and not stat.S_ISLNK(info.st_mode), "unsafe transaction journal")
+    claim = json.loads((root / "claim.json").read_bytes())
+    require(claim["lock"] == data["lock"], "package mutation has a different machine lock")
+    prepared = prepare_transaction(claim)
+    require(prepared["ready"] is True, "initial installation is not restorable")
+    candidate = Path(prepared["candidate"])
+
+    def save(path, value):
+        with tempfile.NamedTemporaryFile(dir=root, delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write((json.dumps(value, sort_keys=True) + "\n").encode())
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.chmod(0o600)
+        os.replace(temporary, path)
+        descriptor = os.open(root, os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
+    def query():
+        result = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Abbrev}\t${Version}\t${Architecture}\n", "lurker"],
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, env=environment, timeout=30)
+        return {"exit": result.returncode, "stdout": result.stdout, "stderr": result.stderr}
+
+    def inactive():
+        active, observed = [], 0
+        for entry in Path("/proc").glob("[0-9]*/exe"):
+            try:
+                executable = str(entry.readlink()).removesuffix(" (deleted)")
+                maps = (entry.parent / "maps").read_text()
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+            observed += 1
+            if executable.startswith("/usr/lib/lurker/") or Path(executable).name in {"lurker", "lurker-helper", "lurker-desktop"} or "/usr/lib/lurker/" in maps:
+                active.append(int(entry.parent.name))
+        require(observed > 0 and not active, "candidate processes or mappings remain active: " + str(active))
+
+    environment = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC", "DEBIAN_FRONTEND": "noninteractive"}
+    with (root / "guard").open("a+b") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(json.loads(Path("/var/db/lurker-lab/active/owner.json").read_bytes()) == data["lock"], "machine lock changed")
+        binding = {name: data[name] for name in ("schema", "transaction", "lock", "files", "version", "architecture")}
+        identity_path = root / "candidate.json"
+        if identity_path.exists():
+            require(json.loads(identity_path.read_bytes()) == binding, "candidate installation identity changed")
+        else:
+            require(data["action"] == "install", "transaction has no admitted installation")
+            save(identity_path, binding)
+        terminal = root / (data["action"] + ".result.json")
+        if terminal.exists():
+            return json.loads(terminal.read_bytes())
+        intent = root / (data["action"] + ".intent.json")
+        require(not intent.exists(), "native package action has uncertain ownership; reconcile its original process")
+        prerequisites = {"install": None, "remove": "install", "reinstall": "remove", "restore": None}
+        previous = prerequisites[data["action"]]
+        if previous:
+            previous_path = root / (previous + ".result.json")
+            require(previous_path.exists() and json.loads(previous_path.read_bytes())["exit"] == 0, "native package action is out of order")
+        require(not (root / "restore.result.json").exists(), "transaction already restored its initial state")
+        with candidate.open("rb") as stream:
+            require(hashlib.file_digest(stream, "sha256").hexdigest() == prepared["sha256"], "protected package bytes changed")
+        inactive()
+        observed = observe_files(data["files"])
+        before = query()
+        absent = before["exit"] == 1 and not before["stdout"]
+        if data["action"] in {"install", "reinstall"}:
+            require(absent and len(observed["missing"]) == observed["expected_files"] and not os.path.lexists("/usr/lib/lurker"), "candidate installation conflicts with existing files")
+            # No candidate maintainer script can execute at administrator privilege.
+            control_tar = root / (data["action"] + ".control.tar")
+            with control_tar.open("xb") as output:
+                subprocess.run(["/usr/bin/dpkg-deb", "--ctrl-tarfile", str(candidate)], stdin=subprocess.DEVNULL,
+                               stdout=output, stderr=subprocess.PIPE, env=environment, check=True, timeout=30)
+            require(control_tar.stat().st_size <= 2 * 1024**2, "candidate controls exceed their bound")
+            with tarfile.open(control_tar, "r:") as archive:
+                members = [item for item in archive if item.name not in {".", "./"}]
+                require(len(members) == 1 and members[0].name in {"control", "./control"} and members[0].isfile(), "candidate has executable or unexpected package controls")
+            metadata = subprocess.run(["/usr/bin/dpkg-deb", "-f", str(candidate), "Package", "Version", "Architecture"],
+                                      stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True, env=environment, timeout=30)
+            expected = "Package: lurker\nVersion: " + data["version"] + "\nArchitecture: " + data["architecture"] + "\n"
+            require(metadata.stdout == expected, "protected package identity differs from the admitted candidate")
+            argv = ["/usr/bin/dpkg", "--install", str(candidate)]
+        else:
+            require(absent or (before["exit"] == 0 and before["stdout"].endswith("\t" + data["version"] + "\t" + data["architecture"] + "\n")), "registered package is not this candidate")
+            require(not observed["changed"] and not observed["unexpected"], "candidate files changed before removal")
+            argv = ["/usr/bin/dpkg", "--purge" if data["action"] == "restore" else "--remove", "lurker"]
+        save(intent, {"schema": 1, "action": data["action"], "argv": argv, "before": before, "worker_pid": os.getpid()})
+        # The caller applies the deadline. A timed-out caller retains this process;
+        # neither this process nor its native installer is killed or relaunched.
+        with (root / (data["action"] + ".native.log")).open("xb") as output:
+            process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                       env=environment, close_fds=True)
+            signature = subprocess.run(["/usr/bin/ps", "-p", str(process.pid), "-o", "lstart="],
+                                       capture_output=True, text=True, env=environment, timeout=30).stdout.strip()
+            save(root / (data["action"] + ".process.json"), {"pid": process.pid, "signature": signature})
+            code = process.wait()
+        after = query()
+        files = observe_files(data["files"])
+        restored = after["exit"] == 1 and not after["stdout"] and len(files["missing"]) == files["expected_files"] and not os.path.lexists("/usr/lib/lurker")
+        result = {"schema": 1, "action": data["action"], "transaction": data["transaction"], "exit": code,
+                  "before": before, "after": after, "files": files, "initial_restored": restored,
+                  "native_log": (root / (data["action"] + ".native.log")).read_bytes()[:65536].decode("utf-8", errors="replace")}
+        save(terminal, result)
+        return result
+
+
+ROOT_MUTATE = ("import json,sys\n" + inspect.getsource(observe_files) + "\n" + inspect.getsource(prepare_transaction)
+               + "\n" + inspect.getsource(mutate_transaction) + "\nprint(json.dumps(mutate_transaction(json.loads(sys.stdin.buffer.read(2*1024**2)))))\n")
