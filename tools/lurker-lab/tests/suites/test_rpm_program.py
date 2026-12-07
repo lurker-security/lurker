@@ -2,13 +2,14 @@ import ast
 import unittest
 
 from lurker_lab.suites.rpm_prepare import ROOT_PREPARE
+from lurker_lab.suites.rpm_mutation import ROOT_MUTATE
 from lurker_lab.suites.rpm_program import AUDITOR_SOURCE
 import test_rpm_headers as fixtures
 
 
 class FixedRpmProgramControls(unittest.TestCase):
     def test_root_program_imports_only_the_standard_library_without_product_or_sdk_imports(self):
-        tree = ast.parse(ROOT_PREPARE)
+        tree = ast.parse(ROOT_PREPARE + '\n' + ROOT_MUTATE)
         modules = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -19,7 +20,9 @@ class FixedRpmProgramControls(unittest.TestCase):
         self.assertLessEqual(modules, {'datetime', 'fcntl', 'hashlib', 'json', 'os', 'pathlib', 'platform', 'pwd', 're',
                                        'shutil', 'stat', 'subprocess', 'sys', 'tarfile', 'tempfile', 'time'})
         ast.parse(ROOT_PREPARE, feature_version=(3, 11))
+        ast.parse(ROOT_MUTATE, feature_version=(3, 11))
         self.assertNotIn('import lurker_lab', ROOT_PREPARE)
+        self.assertNotIn('import lurker_lab', ROOT_MUTATE)
 
     def test_embedded_header_verifier_retains_its_frozen_constants_and_required_functions(self):
         namespace = {}
