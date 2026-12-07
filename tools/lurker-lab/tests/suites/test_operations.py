@@ -15,7 +15,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
         self.assertEqual(supported_operations("archlinux"), supported_operations("debian"))
         self.assertEqual(supported_operations("gentoo"), supported_operations("debian"))
-        self.assertNotIn("package-install", supported_operations("netbsd"))
+        self.assertEqual(supported_operations("netbsd"), supported_operations("debian"))
+        self.assertNotIn("package-install", supported_operations("openbsd"))
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"), supported_operations("debian"))
         with self.assertRaisesRegex(ValueError, "unknown native"):
@@ -23,7 +24,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_unsupported_native_action_is_rejected_before_calling_a_builder(self):
         case = SimpleNamespace(recipe={"operation": "package-install"})
-        context = {"inputs": None, "identity": SimpleNamespace(host_id="netbsd"), "state": {}}
+        context = {"inputs": None, "identity": SimpleNamespace(host_id="openbsd"), "state": {}}
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
@@ -64,6 +65,17 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             with patch("lurker_lab.suites.operations." + adapter, return_value="native-control-result") as native:
                 self.assertEqual(execute_case(case, context), "native-control-result")
                 native.assert_called_once()
+
+    def test_netbsd_selects_its_pkgsrc_lifecycle_and_native_storage_observer(self):
+        context = {"inputs": object(), "identity": SimpleNamespace(host_id="netbsd"), "state": {}, "lock": {"token": "inert-control"}}
+        for operation, adapter in (("package-install", "install_netbsd"), ("package-cycle", "cycle_netbsd"), ("cli-smoke", "netbsd_cli_smoke")):
+            case = SimpleNamespace(recipe={"operation": operation}, plan_sha256="1"*64, planned={"key": "frozen-key"})
+            with patch("lurker_lab.suites.operations."+adapter, return_value="native-control") as native:
+                self.assertEqual(execute_case(case, context), "native-control")
+                native.assert_called_once()
+                if operation == "package-install":
+                    self.assertEqual(native.call_args.args[-1], context["lock"])
+                    self.assertRegex(native.call_args.args[-2], r"^[a-f0-9]{32}$")
 
     def test_rpm_hosts_use_native_rpm_lifecycle_and_shared_linux_smoke(self):
         for host in ("fedora", "opensuse"):
