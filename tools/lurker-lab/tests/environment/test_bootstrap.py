@@ -13,6 +13,30 @@ from lurker_lab.environment.bootstrap import INSTALL, bootstrap, resolve
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_native_arch_initial_install_freezes_and_applies_a_complete_upgrade(self):
+        from lurker_lab.environment.pacman_cohort import bootstrap_log
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "native tools"
+            root.mkdir()
+            pacman, sudo, commands, refreshed, installed = (root / name for name in ("pacman", "sudo", "commands", "refreshed", "installed"))
+            pacman.write_text("#!/bin/sh\nset -eu\nprintf '%s\\n' \"$*\" >> " + shlex.quote(str(commands)) + "\n"
+                + "case \"$1\" in\n-Q) printf 'bash 5.3-1\\n'; if test -f " + shlex.quote(str(installed))
+                + "; then printf 'python 3.15-1\\ngit 2.56-2\\nperl 5.44-1\\n'; else printf 'python 3.14-1\\n'; fi;;\n"
+                + "-Sy) touch " + shlex.quote(str(refreshed)) + ";;\n"
+                + "-Sup) test -f " + shlex.quote(str(refreshed)) + "; printf 'python 3.15-1\\ngit 2.56-2\\nperl 5.44-1\\n';;\n"
+                + "-Su) test -f " + shlex.quote(str(refreshed)) + "; touch " + shlex.quote(str(installed)) + ";;\n*) exit 64;;\nesac\n")
+            sudo.write_text('#!/bin/sh\ntest "$1" = -n || exit 1\nshift\nexec "$@"\n')
+            for path in (pacman, sudo):
+                path.chmod(0o755)
+            script = INSTALL.replace("/usr/bin/pacman", shlex.quote(str(pacman)))
+            result = subprocess.run(["/bin/sh", "-c", script, "native-arch-fixture", str(sudo), "pacman", "git", "python"],
+                                    capture_output=True, check=True)
+            cohort = bootstrap_log(result.stdout)
+            self.assertEqual(cohort["before"], {"bash": "5.3-1", "python": "3.14-1"})
+            self.assertEqual(cohort["accepted"], {"bash": "5.3-1", "python": "3.15-1", "git": "2.56-2", "perl": "5.44-1"})
+            self.assertEqual(commands.read_text().splitlines(), ["-Q", "-Sy --noconfirm",
+                "-Sup --needed --noconfirm --print-format %n %v git python", "-Su --needed --noconfirm git python", "-Q"])
+
     def test_native_pkg_is_bootstrapped_once_before_installing_initial_tools(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "native tools"

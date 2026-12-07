@@ -59,7 +59,19 @@ apt)
     "$sudo" -n /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get update
     "$sudo" -n /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends "$@"
     ;;
-pacman) "$sudo" -n /usr/bin/pacman -S --needed --noconfirm "$@";;
+pacman)
+    printf 'LURKER_LAB_PACMAN_BEFORE\n'
+    /usr/bin/pacman -Q
+    printf 'LURKER_LAB_PACMAN_END_BEFORE\n'
+    "$sudo" -n /usr/bin/pacman -Sy --noconfirm
+    printf 'LURKER_LAB_PACMAN_PLAN\n'
+    /usr/bin/pacman -Sup --needed --noconfirm --print-format '%n %v' "$@"
+    printf 'LURKER_LAB_PACMAN_END_PLAN\n'
+    "$sudo" -n /usr/bin/pacman -Su --needed --noconfirm "$@"
+    printf 'LURKER_LAB_PACMAN_AFTER\n'
+    /usr/bin/pacman -Q
+    printf 'LURKER_LAB_PACMAN_END_AFTER\n'
+    ;;
 dnf) "$sudo" -n /usr/bin/dnf install -y "$@";;
 zypper) "$sudo" -n /usr/bin/zypper --non-interactive install --no-recommends "$@";;
 emerge) "$sudo" -n /usr/bin/emerge --noreplace --usepkg "$@";;
@@ -136,7 +148,11 @@ def bootstrap(transport, identity, profile, *, root=None, token=None, journal=No
     after = resolve(transport)
     if not after["python"] or not after["git"]:
         raise RemoteError("bootstrap completed without a supported Python and Git")
+    if profile["manager"] == "pacman":
+        from .pacman_cohort import bootstrap_log
+        record["cohort"] = bootstrap_log(transport.run(["/bin/cat", str(Path(root) / "worker.log")]).stdout)
     record.update(status="ready", after=after, job=state)
     atomic_json(journal, record)
     return after, native_changes + [{"id": "bootstrap", "before": before, "after": after,
-                    "exit": state["exit"], "owner": identity.uid, "job": state}]
+                    "exit": state["exit"], "owner": identity.uid, "job": state,
+                    **({"cohort": record["cohort"]} if "cohort" in record else {})}]
