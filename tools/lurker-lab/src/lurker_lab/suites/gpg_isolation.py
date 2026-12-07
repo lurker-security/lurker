@@ -5,6 +5,7 @@ from pathlib import Path
 import stat
 
 from lurker_lab.common.records import atomic_bytes, read_json, sha256_file
+from .schema import slug
 
 
 WRAPPER = r'''import hashlib,json,os,pathlib,stat,sys,tempfile
@@ -31,10 +32,11 @@ os.execv(tool,[tool,'--no-autostart','--homedir',default_home,*arguments])
 
 
 class GnuPGIsolation:
-    def __init__(self, case, inputs, environment):
+    def __init__(self, case, inputs, environment, *, label='gpg'):
         self.gpg = inputs.tools['gpg']
         self.sha256 = sha256_file(self.gpg)
-        self.events, self.bin = case.work / 'gpg-invocations', case.work / 'gpg-tools'
+        label = slug(label)
+        self.events, self.bin = case.work / (label + '-invocations'), case.work / (label + '-tools')
         self.events.mkdir(mode=0o700)
         self.bin.mkdir(mode=0o700)
         self.home = Path(environment['HOME']) / 'keyring'

@@ -63,3 +63,16 @@ class GnuPGIsolationTests(unittest.TestCase):
     def test_nonregular_invocation_file_cannot_block_the_observer(self):
         os.mkfifo(self.isolation.events / 'fixture', mode=0o600)
         self.assertFalse(self.isolation.observation()['valid'])
+
+    def test_two_explicit_realms_have_separate_keyrings_wrappers_and_invocation_proofs(self):
+        home = Path(self.isolation.environment['HOME']) / 'alice'
+        home.mkdir(mode=0o700)
+        second = GnuPGIsolation(self.case, self.inputs, self.isolation.environment | {'HOME': str(home)}, label='alice')
+        self.assertNotEqual(second.home, self.isolation.home)
+        self.assertNotEqual(second.bin, self.isolation.bin)
+        gpg = shutil.which('gpg', path=second.environment['PATH'])
+        result = self.case.private_operation('alice-probe', [gpg], self.case.work, second.environment, self.inputs)
+        self.assertEqual(result['exit'], 0)
+        self.assertTrue(second.observation()['all_confined'])
+        self.assertEqual(second.observation()['invocations'], 1)
+        self.assertEqual(self.isolation.observation()['invocations'], 0)
