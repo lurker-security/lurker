@@ -12,6 +12,10 @@ class FileCatalogTests(unittest.TestCase):
         for host in HOST_IDS:
             recipe = gpg_recipient_recipe(host)
             case_key(recipe['key'])
+            parts = recipe['key'].split('/')
+            self.assertEqual(parts[2], 'gnupg')
+            self.assertEqual(parts[5:9], ['file', 'login-user', 'cli', 'recipients'])
+            self.assertEqual(parts[-1], 'happy-only' if host == 'macos' else 'default')
             identifiers = [item['id'] for item in recipe['assertions']]
             self.assertEqual(len(identifiers), len(set(identifiers)))
             for run, people in (('fingerprint', ('alice',)), ('public-files', ('alice', 'bob'))):
