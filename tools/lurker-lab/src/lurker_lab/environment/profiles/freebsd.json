@@ -7,6 +7,7 @@
   "rust": "rustup",
   "bootstrap": ["git", "python315", "ca_root_nss", "curl"],
   "packages": [
+    "gcc14", "coreutils", "gsed", "gnubc",
     "age",
     "direnv", "bash",
     "git", "python315", "uv", "rustup-init", "gmake", "pkgconf", "cmake-core", "ninja",
