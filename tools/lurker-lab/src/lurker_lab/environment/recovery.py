@@ -19,7 +19,7 @@ PACKAGE_PROCESSES = {
 }
 
 
-def observe_recovery(root, request_sha256, token):
+def observe_recovery(root, request_sha256, token, *, reconcile_resources=False):
     root = private_directory(root)
     claim = read_json(root / "claim.json")
     if claim["module"] != "lurker_lab.environment.worker" or claim["request_sha256"] != request_sha256 or claim["token"] != token:
@@ -40,12 +40,17 @@ def observe_recovery(root, request_sha256, token):
             workers.append(identity["pid"])
     if not workers:
         return {"eligible": False, "reason": "setup has no recorded worker identity"}
+    gnupg_proof = None
     crypto_path = root / "gnupg-probe.json"
     if crypto_path.exists():
         crypto = read_json(crypto_path)
         if crypto.get("observed", {}).get("retained_keyring") and not crypto["observed"].get("cleanup"):
-            return {"eligible": False, "reason": "retained GnuPG probe resources require verified reconciliation",
-                    "resources": crypto.get("agent")}
+            if reconcile_resources:
+                from .gnupg_recovery import reconcile
+                gnupg_proof = reconcile(root)
+            if not gnupg_proof or gnupg_proof["status"] != "ready":
+                return {"eligible": False, "reason": "retained GnuPG probe resources require verified reconciliation",
+                        "resources": gnupg_proof or crypto.get("agent")}
     observed = subprocess.run(["ps", "-ax", "-o", "pid=", "-o", "pgid=", "-o", "state=", "-o", "comm="],
                               capture_output=True, text=True, timeout=30, check=True)
     active = []
@@ -57,7 +62,7 @@ def observe_recovery(root, request_sha256, token):
         name = Path(command).name
         if not state.startswith("Z") and (int(group) in workers or name in PACKAGE_PROCESSES):
             active.append({"pid": int(pid), "group": int(group), "command": name})
-    return {"eligible": not active, "active": active,
+    return {"eligible": not active, "active": active, "gnupg": gnupg_proof,
             "reason": "native setup processes remain live" if active else "terminal setup has no live package or build processes"}
 
 
@@ -67,7 +72,7 @@ tools=pathlib.Path(sys.argv[1])
 if hashlib.sha256(tools.read_bytes()).hexdigest()!=sys.argv[2]: raise ValueError('tool digest mismatch')
 sys.path.insert(0,str(tools))
 from lurker_lab.environment.recovery import observe_recovery
-print(json.dumps(observe_recovery(sys.argv[3],sys.argv[4],sys.argv[5])))
+print(json.dumps(observe_recovery(sys.argv[3],sys.argv[4],sys.argv[5],reconcile_resources=True)))
 '''
 
 
