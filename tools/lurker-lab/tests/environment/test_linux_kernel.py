@@ -1,0 +1,62 @@
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.environment.linux_kernel import matching_release, module
+
+
+class LinuxKernelTests(unittest.TestCase):
+    def test_vermagic_requires_the_complete_running_release(self):
+        self.assertTrue(matching_release("6.12.118-cloud SMP modversions", "6.12.118-cloud"))
+        self.assertFalse(matching_release("6.12.118-cloud-old SMP", "6.12.118-cloud"))
+        self.assertFalse(matching_release("", "6.12.118-cloud"))
+
+    def test_missing_or_unqueryable_native_module_is_blocked(self):
+        record = module("hammer2", "6.12.118-cloud", None)
+        self.assertEqual(record["status"], "blocked")
+        with patch("lurker_lab.environment.linux_kernel.trusted_path"), \
+             patch("lurker_lab.environment.linux_kernel.subprocess.run", side_effect=subprocess.CalledProcessError(1, ['modinfo'])):
+            self.assertEqual(module("hammer2", "6.12.118-cloud", "/sbin/modinfo")["status"], "blocked")
+        with self.assertRaisesRegex(ValueError, "unrecognized"):
+            module("arbitrary-module", "6.12.118-cloud", None)
+
+    def test_matching_vermagic_cannot_admit_a_module_outside_its_native_cohort(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            outside = Path(temporary) / "ufs.ko"
+            outside.write_bytes(b"foreign module")
+            values = {"filename": str(outside), "vermagic": "6.12.118-cloud SMP", "srcversion": ""}
+            def query(argv, **kwargs):
+                return subprocess.CompletedProcess(argv, 0, values[argv[-2]] + "\n", "")
+            original = Path.resolve
+            def resolve(path, **kwargs):
+                if str(path) == "/lib/modules/6.12.118-cloud":
+                    return Path("/verified-cohort")
+                return original(path, **kwargs)
+            with patch("lurker_lab.environment.linux_kernel.trusted_path"), \
+                 patch("lurker_lab.environment.linux_kernel.subprocess.run", side_effect=query), \
+                 patch.object(Path, "resolve", resolve):
+                record = module("ufs", "6.12.118-cloud", "/sbin/modinfo")
+            self.assertEqual(record["status"], "blocked")
+            self.assertEqual(record["observed"]["vermagic"], "6.12.118-cloud SMP")
+
+    def test_builtin_identity_requires_the_selected_cohort_inventory(self):
+        for name, entries, expected in (("fuse", "kernel/fs/fuse/fuse.ko\n", "ready"),
+                                        ("dm_crypt", "kernel/drivers/md/dm-crypt.ko\n", "ready"),
+                                        ("ufs", "kernel/fs/fuse/fuse.ko\n", "blocked")):
+            with self.subTest(name=name):
+                def query(argv, **kwargs):
+                    value = "(builtin)" if argv[-2] == "filename" else ""
+                    return subprocess.CompletedProcess(argv, 0, value, "")
+                with patch("lurker_lab.environment.linux_kernel.trusted_path"), \
+                     patch("lurker_lab.environment.linux_kernel.subprocess.run", side_effect=query), \
+                     patch.object(Path, "read_text", return_value=entries), \
+                     patch.object(Path, "exists", return_value=False), \
+                     patch("lurker_lab.environment.linux_kernel.sha256_file", return_value="a" * 64):
+                    record = module(name, "6.12.118-cloud", "/sbin/modinfo")
+                self.assertEqual(record["status"], expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

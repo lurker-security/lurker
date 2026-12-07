@@ -19,7 +19,7 @@ from .probes import capability, probe_capabilities, tool_environment
 from .profiles import check_release, load_profile
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
-from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_ufs2, netbsd_fuse, sdks, tool_aliases
+from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_kernel, linux_ufs2, netbsd_fuse, sdks, tool_aliases
 
 
 class LocalTransport:
@@ -101,6 +101,7 @@ def execute(request, job):
         checkout = observe_checkout(destination, requested, request["git"])
     capabilities = probe_capabilities(host, identity, profile, alias_directory)
     capabilities.extend(resource_capabilities)
+    capabilities.extend(linux_kernel.probe(identity, job))
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
     exported = {"PATH": environment["PATH"]}
