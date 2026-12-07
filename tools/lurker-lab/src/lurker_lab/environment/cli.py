@@ -183,12 +183,14 @@ class UsageParser(argparse.ArgumentParser):
 def main(argv=None):
     parser = UsageParser(prog="lurker-env")
     commands = parser.add_subparsers(dest="action", required=True)
-    for name in ("inspect", "apply", "verify", "recover"):
+    for name in ("inspect", "apply", "verify", "recover", "reboot"):
         command = commands.add_parser(name)
         command.add_argument("--config", type=Path, required=True)
-        command.add_argument("--host", required=name == "recover")
-        if name in ("apply", "verify"):
+        command.add_argument("--host", required=name in ("recover", "reboot"))
+        if name in ("apply", "verify", "reboot"):
             command.add_argument("--resume")
+        if name == "reboot":
+            command.add_argument("--expected-release")
         if name == "recover":
             command.add_argument("--operation", required=True)
         if name == "apply":
@@ -198,8 +200,20 @@ def main(argv=None):
     try:
         site = load_site(args.config)
         selected = site.selected(args.host)
+        if args.action == "reboot":
+            from .guest_reboot import validate_target
+            validate_target(selected[0], args.expected_release, args.resume)
         ssh_options()
         identities, errors = inspect_hosts(site.selected())
+        if args.action == "reboot":
+            host = selected[0]
+            if host.id in errors:
+                print(json.dumps({"status": "blocked", "reason": errors[host.id]}), flush=True)
+                return 2
+            from .guest_reboot import run as reboot
+            record = reboot(site, host, identities[host.id], expected_release=args.expected_release, resume=args.resume)
+            print(json.dumps(record, indent=2), flush=True)
+            return 0 if record["status"] == "ready" else (1 if record["status"] == "failed" else 2)
         if args.action == "recover":
             if not args.operation or not all(character.isalnum() or character == "-" for character in args.operation):
                 raise ValueError("invalid setup operation ID")

@@ -96,6 +96,24 @@ resources before it releases the lock. Recovery can inspect a failed initial
 installer when remote Git and Python are absent. Keep an uncertain lock and its
 original evidence. Do not remove the lock by hand.
 
+## Start an assigned guest on its installed kernel
+
+Set `reboot_guest = true` only for a disposable guest in the private inventory.
+Supply the exact expected kernel release. The command requires a separate host
+selection and keeps the machine lock across the restart.
+
+```sh
+lurker-env reboot --config /absolute/private/site.toml --host archlinux --expected-release 7.3.7-arch1-1
+lurker-env reboot --config /absolute/private/site.toml --host archlinux --resume OPERATION_ID
+```
+
+The coordinator records `reboot_operation=OPERATION_ID`. It verifies the machine,
+login account, new boot identity, and expected kernel before it releases the lock.
+Use the same inventory to resume observation. A saved claim prevents a second
+reboot request. An unexpected kernel or uncertain owner retains the lock.
+Run `apply` again after the verified reboot to record the new kernel cohort.
+The tool refuses a reboot on macOS.
+
 ## Prepare disposable cloud guests
 
 The optional helper `tools/lurker-lab/tests/environment/stock_debian.py` can
