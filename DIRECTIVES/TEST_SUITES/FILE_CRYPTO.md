@@ -145,4 +145,47 @@ The native lifecycle references are:
 - https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/common/homedir.c
 - https://man.dragonflybsd.org/?command=wait&section=2
 
+## E04 implementation and tool controls
+
+`file_catalog.py` defines E04. `gpg_recipients.py` executes it against the admitted installed CLI.
+Require `file.gnupg-pq` for this case. Its absence must not block E01 or E03.
+The development pilot keeps its eight cases. The full qualification catalog remains incomplete.
+
+Use `gpg_recipients_fixture.py` to prepare two separate private keyrings and their owned agents.
+Generate each key with the selected native GnuPG `pqc` profile. Export only the public keys.
+Check the primary fingerprints and PQ encryption subkeys with the bounded public colon-record observer.
+Accept the native LibrePGP Kyber identifier and the documented ML-KEM composite identifiers.
+Check private key file permissions. Keep an empty third keyring for public-file encryption.
+Use a short private fixture root to meet the native BSD socket path limit.
+Bind that root to the case with its original device, inode, UID, and mode.
+
+Run `keys --type gnupg` in Alice's keyring. Require her complete primary fingerprint in a bounded private output file.
+Encrypt the pinned input with that fingerprint. Restore through the installed CLI and selected native GnuPG.
+Encrypt again with both exported public files from the empty keyring.
+Restore that output separately through Alice's and Bob's keyrings with both programs.
+Compare all six restored files byte for byte. Check private permissions and unchanged input and ciphertext digests.
+
+Observe the recipient packet prefix independently. Require one PQ recipient in the first output and two in the second.
+Require integrity-protected encrypted data. Check AES-256 in each independent native decryption status.
+When the encrypted data header exposes the cipher, check that field separately.
+Header observations alone do not prove authentication. The independent restorations supply that evidence.
+Require four product GnuPG invocations in Alice's realm, one in Bob's, and one in the empty realm.
+Check confinement, the selected executable digest, and disabled autostart for all six invocations.
+
+Close the two owned agents before removing the private keyrings. Preserve the short root and case work if ownership is unresolved.
+Publish predefined observations and withheld-output records. Do not publish private keys or raw native command output.
+Use the same successful operations under the Mac happy-only policy.
+
+`test_gpg_recipients.py` uses inert CLI and GnuPG fixtures to check failure classification and cleanup.
+`test_gpg_recipients_native.py` uses real native PQ cryptography and an inert CLI boundary.
+It also requires independent restoration with both keys and refusal from the empty keyring.
+These controls do not supply an installed-product receipt or native Mac acceptance.
+
+The native public-key and packet references are:
+
+- https://www.gnupg.org/documentation/manuals/gnupg/OpenPGP-Key-Management.html
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/doc/DETAILS
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/common/openpgpdefs.h
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/g10/build-packet.c
+
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
