@@ -29,6 +29,10 @@ def validate_handoff(value, host_id, profile_sha256):
         raise ValueError("setup handoff uses a different host profile")
     if digest(receipt["dependency_lock_sha256"]) != hashlib.sha256(json_bytes(receipt["dependency_lock"])).hexdigest():
         raise ValueError("setup dependency lock changed before qualification")
+    packages = receipt["dependency_lock"].get("packages")
+    if (not isinstance(packages, dict) or any(not isinstance(name, str) or not name or
+            (version is not None and (not isinstance(version, str) or not version)) for name, version in packages.items())):
+        raise ValueError("setup dependency lock lacks its native package version map")
     if receipt.get("status") not in {"ready", "blocked"} or not isinstance(receipt.get("capabilities"), list):
         raise ValueError("setup handoff lacks measured capabilities")
     capabilities = receipt["capabilities"]
