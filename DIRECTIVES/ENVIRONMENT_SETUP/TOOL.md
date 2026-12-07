@@ -102,6 +102,8 @@ Use `--profile archlinux`, `debian`, `ubuntu`, `fedora`, `opensuse`, `gentoo`, o
 Use a new fixture directory and an unused, reserved DHCP address and MAC.
 The helper records the image digest and creates separate client and server keys.
 It does not clone or change an existing development VM.
+The Gentoo profile selects UEFI. Use `--boot-firmware bios` or
+`--boot-firmware uefi` if another image requires a different setting.
 
 Run its `status` command until the guest is ready. Keep the first baseline.
 FreeBSD uses native `nuageinit` account allocation and installs sudo as a fixture

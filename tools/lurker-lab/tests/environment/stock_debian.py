@@ -53,6 +53,7 @@ def create(args):
             raise ValueError("fixture MAC already belongs to a domain")
     identifier = uuid.uuid4()
     name = "lurker-lab-stock-" + args.profile + "-" + identifier.hex[:8]
+    firmware = args.boot_firmware or ("uefi" if args.profile == "gentoo" else "bios")
     root.mkdir(parents=True, mode=0o755, exist_ok=False)
     group = grp.getgrnam(args.group).gr_gid
     keys = root / "keys"
@@ -63,6 +64,7 @@ def create(args):
         "schema": 1, "kind": args.profile + "-cloud-stock", "profile": args.profile, "uri": args.uri, "uuid": str(identifier),
         "name": name, "mac": mac, "address": address, "network": args.network, "phase": "preparing",
         "login_uid": 1001 if args.profile == "freebsd" else 1401,
+        "firmware": firmware,
         "created": datetime.now(timezone.utc).isoformat(), "fixture_script_sha256": sha256_file(__file__),
         "image": {"path": str(image), "sha256": sha256_file(image), "bytes": image.stat().st_size},
     }
@@ -105,12 +107,15 @@ def create(args):
     )
     record.update(ssh=name, ssh_config=str(config), disks=[str(disk), str(seed)], phase="launching")
     atomic_json(root / "fixture.json", record)
+    boot = ["--boot", "uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no,"
+            "firmware.feature1.name=enrolled-keys,firmware.feature1.enabled=no"] if firmware == "uefi" else []
     command([
         "virt-install", "--connect", args.uri, "--name", name, "--uuid", str(identifier),
         "--memory", "4096", "--vcpus", "2", "--cpu", "host-passthrough", "--osinfo", "generic",
         "--import", "--disk", f"path={disk},format=qcow2,bus=virtio", "--disk", f"path={seed},device=cdrom",
         "--network", f"network={args.network},model=virtio,mac={mac}",
         "--graphics", "vnc,listen=127.0.0.1", "--video", "vga",
+        *boot,
         "--console", "pty,target.type=serial", "--noautoconsole",
         "--metadata", "description=Lurker lab stock fixture " + str(identifier),
     ])
@@ -175,6 +180,7 @@ def main():
     provision.add_argument("--root", type=Path, required=True)
     provision.add_argument("--image", type=Path, required=True)
     provision.add_argument("--profile", choices=(*LINUX_PROFILES, "freebsd"), default="debian")
+    provision.add_argument("--boot-firmware", choices=("bios", "uefi"))
     provision.add_argument("--uri", default="qemu:///system")
     provision.add_argument("--network", required=True)
     provision.add_argument("--mac", required=True)
