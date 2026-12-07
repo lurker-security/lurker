@@ -30,11 +30,13 @@ def key_for(host, identifier):
     values.update(privilege="login-user", variant="default")
     if identifier in {"B05", "B06"}:
         values["privilege"] = "mixed"
-    if identifier in {"S01", "E01"}:
+    if identifier in {"S01", "E01", "E02"}:
         values["frontend"] = "cli"
     if identifier == "E01":
         values.update(backend="age", source="file", credential="passphrase")
-    if host == "macos" and identifier in {"S01", "E01"}:
+    if identifier == "E02":
+        values.update(backend="age", source="file", credential="recipients")
+    if host == "macos" and identifier in {"S01", "E01", "E02"}:
         values["variant"] = "happy-only"
     return "/".join([host, identifier, *(values[name] for name in DIMENSIONS)])
 

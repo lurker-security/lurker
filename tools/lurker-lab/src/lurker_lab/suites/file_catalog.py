@@ -1,0 +1,35 @@
+"""File qualification recipes. These do not enlarge the fixed development pilot."""
+
+import copy
+
+from lurker_lab.common.inventory import HOST_IDS
+from .catalog import BITCOIN, assertion, key_for
+
+
+CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1tagpq1)"
+
+
+def age_recipient_recipe(host):
+    if host not in HOST_IDS:
+        raise ValueError("unknown native file case profile")
+    happy_only = host == "macos"
+    assertions = [assertion("installed-artifact-match"), assertion("pinned-input-match"),
+                  assertion("recipient-fixtures-ready"), assertion("identities-private"), assertion("recipients-distinct"),
+                  assertion("encrypt-terminal-protocol"), assertion("encrypt-exit", 0), assertion("cipher-private"),
+                  assertion("ciphertext-nonempty-and-distinct"), assertion("hybrid-recipient-profile")]
+    for name in ("alice", "bob"):
+        assertions += [assertion(name + "-decrypt-terminal-protocol"), assertion(name + "-decrypt-exit", 0),
+                       assertion(name + "-restored-byte-match"), assertion(name + "-restored-private"),
+                       assertion(name + "-reference-terminal-protocol"), assertion(name + "-reference-exit", 0),
+                       assertion(name + "-reference-byte-match"), assertion(name + "-reference-private")]
+    parameters = {"input": copy.deepcopy(BITCOIN), "happy_only": happy_only, "private_diagnostics": {}}
+    if not happy_only:
+        parameters["private_diagnostics"] = {"classical-encrypt": {"pq-required": CLASSICAL_DIAGNOSTIC}}
+        assertions += [assertion("classical-fixture-ready"), assertion("classical-encrypt-terminal-protocol"),
+                       assertion("classical-encrypt-exit", {"min": 1, "max": 255}, "integer-range"),
+                       assertion("classical-diagnostic"), assertion("classical-output-absent"), assertion("private-staging-absent")]
+    assertions += [assertion("source-unchanged"), assertion("cleanup-complete")]
+    return {"schema": 1, "key": key_for(host, "E02"), "id": "E02", "host": host, "suite": "file",
+            "operation": "age-recipients", "artifact_kind": "installed", "timeout_seconds": 600,
+            "requires": [key_for(host, "B05")], "fixture": "bitcoin-pdf", "privilege": "login-user",
+            "phase": "exercise", "cleanup": "private-files-removed", "parameters": parameters, "assertions": assertions}
