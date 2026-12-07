@@ -51,12 +51,16 @@ def verify_output(output, identity, inputs):
     return manifest
 
 
+def recipe_inputs(source, context):
+    context = context | {"sdk_headers": {name: sha256_file(name) for name in HEADERS},
+                         "approved_source": REVISION, "approved_patch": PATCH_SHA256}
+    return fingerprint(source, RECIPES, context)
+
+
 def build(host, identity, roots, source, source_record, context, environment, lock, journal):
     if identity.system != "NetBSD":
         raise ValueError("the native FUSE library recipe requires NetBSD")
-    context = context | {"sdk_headers": {name: sha256_file(name) for name in HEADERS},
-                         "approved_source": REVISION, "approved_patch": PATCH_SHA256}
-    key, inputs = fingerprint(source, RECIPES, context)
+    key, inputs = recipe_inputs(source, context)
     directory = private_directory(Path(roots["cache_root"]) / "prerequisites" / ROLE / key)
     selected = directory / "selected-output.json"
     if selected.exists():
