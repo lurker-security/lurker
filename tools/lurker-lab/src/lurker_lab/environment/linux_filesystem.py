@@ -72,6 +72,8 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             proof = {name: value for name, value in read_json(state).items() if name in proof}
         command("verify-linux-filesystem-output", [python, str(builder), "--verify-output", str(output)],
                 environment, journal, source={"fingerprint": key})
+        if marker(str(output / "lurker-fs"), environment) != {"exit": 0, "marker": "lurker-userspace-5"}:
+            raise ValueError("private filesystem output differs from the required protocol before administrator installation")
         input_file = output / "lab-inputs.json"
         if input_file.exists():
             if read_json(input_file)["fingerprint"] != key:
