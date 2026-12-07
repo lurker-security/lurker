@@ -74,6 +74,11 @@ class JobTests(unittest.TestCase):
                 result = observe_job(job)
             self.assertEqual(result["status"], "terminal")
             self.assertEqual(result["result"], {"status": "verified private runtime"})
+            self.assertEqual((job / "request.json").read_bytes(), request.read_bytes())
+            self.assertEqual(sha256_file(job / "request.json"), sha256_file(request))
+            atomic_json(request, {"token": "b" * 32})
+            self.assertNotEqual((job / "request.json").read_bytes(), request.read_bytes())
+            atomic_json(request, {"token": "a" * 32, "python": sys.executable, "report_runtime": runtime})
             (site / "native_report_fixture.py").write_text("VALUE='changed runtime'\n")
             with patch("subprocess.Popen") as popen:
                 with self.assertRaisesRegex(ValueError, "differs from its setup"):

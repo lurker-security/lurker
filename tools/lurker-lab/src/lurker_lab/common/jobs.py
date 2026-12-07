@@ -1,11 +1,12 @@
 """Launch one detached native worker and observe it after SSH interruptions."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
 
-from .records import atomic_json, read_json, sha256_file
+from .records import atomic_bytes, atomic_json, read_json, sha256_file
 from .source import private_directory
 
 
@@ -24,9 +25,10 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
     root = Path(root)
     if module not in ("lurker_lab.environment.worker", "lurker_lab.suites.worker"):
         raise ValueError("unknown native worker module")
-    if sha256_file(request_path) != request_digest or sha256_file(tools_path) != tools_digest:
+    request_bytes = Path(request_path).read_bytes()
+    if hashlib.sha256(request_bytes).hexdigest() != request_digest or sha256_file(tools_path) != tools_digest:
         raise ValueError("worker input digest mismatch")
-    request = read_json(request_path)
+    request = json.loads(request_bytes)
     expected = {"token": request["token"], "request_sha256": request_digest, "tools_sha256": tools_digest,
                 "module": module}
     if root.exists():
@@ -46,10 +48,12 @@ def launch_job(root, request_path, request_digest, tools_path, tools_digest, mod
     private_directory(root.parent)
     root.mkdir(mode=0o700)
     atomic_json(root / "claim.json", expected)
+    saved_request = root / "request.json"
+    atomic_bytes(saved_request, request_bytes)
     code = "import sys;sys.path[:0]=[sys.argv.pop(1) for _ in range(" + str(len(prefixes)) + ")];from " + module + " import main;raise SystemExit(main())"
     with (root / "worker.log").open("xb") as log:
         process = subprocess.Popen(
-            [request["python"], "-I", "-B", "-c", code, *prefixes, str(request_path), str(root)],
+            [request["python"], "-I", "-B", "-c", code, *prefixes, str(saved_request), str(root)],
             stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True,
         )
     atomic_json(root / "launcher.json", {"pid": process.pid, "signature": process_identity(process.pid)})
