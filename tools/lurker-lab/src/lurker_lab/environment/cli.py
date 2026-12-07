@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import sys
 import subprocess
+import tempfile
 import time
 import uuid
 
@@ -20,6 +21,7 @@ from lurker_lab.common.source import bundle_source, package_tools, transfer_file
 from lurker_lab.common.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from .bootstrap import bootstrap, resolve
+from .inspection import packages as inspect_packages
 from .profiles import check_release, load_profile
 
 
@@ -28,6 +30,11 @@ def operation_id():
 
 
 def inspect(site, selected, identities, errors):
+    version = tools_identity()
+    with tempfile.TemporaryDirectory(prefix="lurker-lab-inspect-") as temporary:
+        path = Path(temporary) / "tools.zip"
+        package_tools(path, version)
+        archive = path.read_bytes()
     records = {}
     for host in selected:
         if host.id in errors:
@@ -38,13 +45,16 @@ def inspect(site, selected, identities, errors):
             check_release(profile, identities[host.id])
             tools = resolve(SSH(host))
             missing = [name for name in ("python", "git") if not tools[name]]
-            records[host.id] = {"status": "ready" if not missing else "blocked", "identity": identities[host.id].record(),
+            packages = inspect_packages(SSH(host), tools["python"], host, identities[host.id], profile, archive) if tools["python"] else None
+            pending = missing or (packages and packages["proposed"])
+            records[host.id] = {"status": "blocked" if pending else "ready", "identity": identities[host.id].record(),
                                 "profile_sha256": profile["sha256"], "bootstrap": tools,
                                 "proposed_bootstrap": profile["bootstrap"] if missing else [],
-                                "dependency_packages": profile["packages"]}
+                                "dependency_packages": profile["packages"], "native_packages": packages}
         except (OSError, ValueError, RuntimeError) as error:
             records[host.id] = {"status": "blocked", "reason": str(error)}
-    print(json.dumps({"schema": 1, "command": "inspect", "hosts": records}, indent=2), flush=True)
+    print(json.dumps({"schema": 1, "command": "inspect", "tools_commit": version["commit"],
+                      "tools_sha256": hashlib.sha256(archive).hexdigest(), "hosts": records}, indent=2), flush=True)
     return 2 if any(record["status"] != "ready" for record in records.values()) else 0
 
 
