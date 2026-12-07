@@ -4,13 +4,21 @@ A qualification round builds one committed revision on eleven SSH hosts.
 Each host builds its own native package and tests the installed product.
 The coordinator collects verified host results and publishes one HTML report with summary and detail views.
 
-This directory specifies the future test runner. The case definitions, expected results and report rules are fixed.
+This directory specifies the full test runner. The case definitions, expected results and report rules are fixed.
 The runner uses no LLM or AI agent for setup, execution, analysis or reporting.
 Random test credentials and native encryption randomness are permitted. Compare operations, identities and restored bytes.
 
 ## Using the specifications
 
 Use [existing SSH jobs](REMOTE.md) for workspace and reviewed native recipes. The [round procedure](ROUND.md) defines the full qualification coordinator interface. Each submitted build targets all eleven hosts. A full passing qualification requires verified installed-product results for every applicable case. The two report views summarize the round and its individual assertions.
+
+The standalone `lurker-test pilot` command implements B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
+openSUSE, FreeBSD, DragonFly BSD, and macOS. These are development pilots. The Mac integration recipes use happy paths only.
+See [native build and installation cases](BUILD.md) for the package and lifecycle controls.
+
+The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
+Gentoo, NetBSD, and OpenBSD still require their native package lifecycle adapters before their pilots can start.
+Complete filesystem, device, desktop, recovery, and native platform cases remain required for an eleven-host qualification round.
 
 ## Coordinator specifications
 
