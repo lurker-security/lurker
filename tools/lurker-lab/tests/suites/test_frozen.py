@@ -10,12 +10,11 @@ from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from test_schema import plan
 
 
-def frozen_inputs():
+def frozen_inputs(template=b"canonical template"):
     value = plan()
     recipe = {"assertions": [{"id": "compile", "comparison": "exact", "expected": 0}], "artifact_kind": "none"}
     recipe_sha = hashlib.sha256(json_bytes(recipe)).hexdigest()
     value["plan"][0]["recipe_sha256"] = recipe_sha
-    template = b"canonical template"
     tools = {"schema": 1, "commit": value["suite_commit"], "tree": "f" * 40,
              "files": {"_assets/report.html.j2": hashlib.sha256(template).hexdigest()}}
     buffer = io.BytesIO()

@@ -1,0 +1,109 @@
+"""Publish numbered immutable reports and replay them without SSH or a model."""
+
+import os
+from pathlib import Path
+import re
+import shutil
+import tempfile
+
+from lurker_lab.common.records import atomic_bytes, json_bytes
+from lurker_lab.common.source import private_directory
+from .bundles import load_json, regular_bytes, tree_files, verify_bundle
+from .classification import classify_host, unavailable
+from .collection import collection_lock
+from .frozen import verify_archive
+from .rendering import render_views
+from .report_data import report_data
+from .schema import integer
+from .snapshots import snapshot_record
+
+
+def evidence_for(root, frozen, snapshot):
+    plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
+    snapshot_record(snapshot, plan, plan_sha)
+    evidence, bundles = [], {}
+    for item in snapshot["inputs"]:
+        host = item["host"]
+        if item["transfer"] == "verified":
+            bundle = verify_bundle(Path(root) / "hosts" / host / item["manifest_sha256"],
+                                   plan["round"], host, plan_sha, item["manifest_sha256"])
+            bundles[host] = bundle
+            evidence.append(classify_host(plan, plan_sha, host, bundle, frozen["catalog"]["recipes"], snapshot["cutoff"]))
+        else:
+            evidence.append(unavailable(plan, host, invalid=item["transfer"] == "invalid"))
+    return evidence, bundles
+
+
+def snapshot_files(root, frozen, snapshot):
+    root = Path(root)
+    evidence, bundles = evidence_for(root, frozen, snapshot)
+    destination = root / "reports" / str(snapshot["revision"])
+    contents = {"snapshot.json": json_bytes(snapshot)}
+    results = {}
+    for scope in ["round", *frozen["plan"]["hosts"]]:
+        prefix = "" if scope == "round" else "hosts/" + scope + "/"
+        result, context = report_data(frozen["plan"], frozen["plan_sha256"], snapshot, evidence, bundles,
+                                      frozen["presentation"], destination / prefix, root, scope)
+        results[scope] = result
+        contents[prefix + "results.json"] = json_bytes(result)
+        for name, data in render_views(frozen["files"]["report.html.j2"], context).items():
+            contents[prefix + name] = data
+    return contents, results
+
+
+def revisions(root):
+    reports = Path(root) / "reports"
+    if not reports.exists():
+        return []
+    return sorted(int(path.name) for path in reports.iterdir() if re.fullmatch(r"[1-9][0-9]*", path.name))
+
+
+def publish_snapshot(root, inputs, cutoff):
+    root = Path(root)
+    with collection_lock(root):
+        frozen = verify_archive(root)
+        existing = revisions(root)
+        revision = existing[-1] + 1 if existing else 1
+        snapshot = {"schema": 1, "round": frozen["plan"]["round"], "revision": revision,
+                    "plan_sha256": frozen["plan_sha256"], "cutoff": cutoff, "inputs": inputs}
+        contents, results = snapshot_files(root, frozen, snapshot)
+        parent = private_directory(root / "reports")
+        destination = parent / str(revision)
+        temporary = Path(tempfile.mkdtemp(prefix=".publish-", dir=parent))
+        try:
+            for name, data in contents.items():
+                atomic_bytes(temporary / name, data)
+            os.rename(temporary, destination)
+            descriptor = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+        finally:
+            if temporary.exists():
+                shutil.rmtree(temporary)
+        return results["round"]
+
+
+def replay_snapshot(root, revision=None, scope="round"):
+    root = Path(root)
+    frozen = verify_archive(root)
+    if revision is None:
+        existing = revisions(root)
+        if not existing:
+            raise ValueError("round has no published snapshot")
+        revision = existing[-1]
+    integer(revision, 1)
+    directory = root / "reports" / str(revision)
+    snapshot = load_json(regular_bytes(directory, "snapshot.json"))
+    if snapshot["revision"] != revision:
+        raise ValueError("report directory differs from its snapshot revision")
+    contents, results = snapshot_files(root, frozen, snapshot)
+    if tree_files(directory) != sorted(contents):
+        raise ValueError("published report directory differs from its snapshot outputs")
+    for name, expected in contents.items():
+        if regular_bytes(directory, name) != expected:
+            raise ValueError("offline replay differs from a published report: " + name)
+    if scope not in results:
+        raise ValueError("unknown report scope")
+    return results[scope]
