@@ -67,5 +67,41 @@ The independent format references are:
 - https://raw.githubusercontent.com/FiloSottile/age/v1.4.0/internal/format/format.go
 - https://raw.githubusercontent.com/FiloSottile/age/v1.4.0/pq.go
 
+## E03 implementation and tool controls
+
+`file_catalog.py` defines the E03 recipe. `gpg_passphrase.py` executes it against the admitted installed CLI.
+The full qualification catalog must select this recipe. The development pilot keeps its eight cases.
+
+Encrypt the pinned input once with an entered passphrase. Use a different passphrase for the keyfile run.
+Put that credential on the first line of the keyfile. Add a different second line and trailing NUL data.
+Restore the first output through the CLI and native GnuPG. Restore the second output through both programs with the first-line credential.
+Restore the second output again through the CLI with the keyfile. Compare all five restored files byte for byte.
+Check private permissions and unchanged source digests. Keep every command output withheld.
+
+Observe the OpenPGP packet prefix independently. Require AES-256, iterated and salted SHA-512 S2K, and a count of 65011712.
+Check the payload cipher separately for version 2 encrypted data packets.
+Require a complete native GnuPG decryption status line that confirms AES-256.
+Accept the documented legacy status form and the later zero compliance field. Reject embedded status text and duplicate complete lines.
+The packet observer does not authenticate ciphertext. Successful independent decryption and byte comparison supply that evidence.
+
+Use a fresh private home and temporary directory. Put a case-owned GnuPG wrapper first on `PATH`.
+The wrapper invokes the selected native executable with `--no-autostart` and checks its digest.
+Require five product invocations with confined homes. Do not start or stop an operator agent.
+E04 and E05 require separate recipient and agent fixtures.
+Before cleanup, inspect all private trees for sockets. Preserve the trees and host ownership if a process, socket or directory identity remains unresolved.
+Use the same happy operations on the physical Mac. Do not change its global configuration.
+
+For native tool controls, set `LURKER_LAB_GPG_TOOLS` to an absolute JSON file path.
+Supply one `gpg` field with the resolved executable path from the selected setup receipt.
+Run `test_gpg_no_agent_native.py` to check operation without autostart.
+Run `test_gpg_passphrase_native.py` to check E03 with real native cryptography and an inert CLI fixture.
+These optional controls skip without an assigned tool. They do not qualify an installed Lurker artifact or provide native Mac acceptance when run on a VM.
+
+The independent format and status references are:
+
+- https://www.rfc-editor.org/rfc/rfc9580.html
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/doc/DETAILS
+- https://www.gnupg.org/documentation/manuals/gnupg/GPG-Configuration-Options.html
+
 
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
