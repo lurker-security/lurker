@@ -88,6 +88,10 @@ def execute(request, job):
         from . import netbsd
         native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
+    if host.id == "openbsd":
+        from . import openbsd
+        native_changes, settings = openbsd.prepare(identity, job, apply=request["action"] == "apply", owner=lock_owner)
+        changes.extend(native_changes)
     destination = Path(roots["source_root"]) / "development"
     checkout = None
     if request["action"] == "apply":
@@ -192,6 +196,10 @@ def execute(request, job):
     if host.id == "netbsd":
         capabilities.append(capability("setting.netbsd.puffs", netbsd.EXPECTED, settings,
                                        settings == netbsd.EXPECTED, "Apply the native NetBSD puffs setup settings."))
+    if host.id == "openbsd":
+        capabilities.append(capability("setting.openbsd.memory-maps", {"allowkmem": "1", "at_boot": "1"}, settings,
+                                       settings["allowkmem"] == "1" and settings["at_boot"] == "1",
+                                       "Apply the native map inspection setting, reboot the assigned VM, then verify setup."))
     if request["action"] == "verify":
         matching = previous is not None and previous["identity"] == identity.record() and previous["profile_sha256"] == profile["sha256"]
         capabilities.append(capability("receipt.identity", {"matching": True}, {"matching": matching}, matching,
