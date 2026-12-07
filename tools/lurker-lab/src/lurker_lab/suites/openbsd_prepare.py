@@ -42,7 +42,7 @@ def prepare_openbsd(data):
     guard_owner(owner)
     root = root_directory('/var/db/lurker-lab/openbsd-transactions/'+transaction)
     reference = Path('/usr/local/share/lurker-lab/openbsd-candidates')/transaction
-    protected = reference/'candidate.tgz'
+    protected = reference/('lurker-'+candidate['version']+'.tgz')
     marker = {'transaction': transaction, 'sha256': candidate['sha256'], 'source_commit': candidate['source_commit']}
     descriptor = os.open(root/'guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(descriptor, 'a+b') as guard:
@@ -62,7 +62,7 @@ def prepare_openbsd(data):
             if result['ready']:
                 root_path(reference, True)
                 if (result.get('candidate') != str(protected) or result.get('sha256') != candidate['sha256']
-                        or set(os.listdir(reference)) != {'candidate.tgz', 'owner.json'}
+                        or set(os.listdir(reference)) != {protected.name, 'owner.json'}
                         or load_json(root_path(reference/'owner.json', single=True).read_bytes()) != marker
                         or root_path(protected, single=True).stat().st_size != candidate['bytes'] or sha256_file(protected) != candidate['sha256']
                         or stat.S_IMODE(root_path(root/'tmp', True).stat().st_mode) != 0o700):
