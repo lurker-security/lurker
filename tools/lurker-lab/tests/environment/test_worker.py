@@ -12,16 +12,43 @@ from lurker_lab.environment.worker import execute
 
 
 class WorkerTests(unittest.TestCase):
-    def inputs(self, root):
-        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+    def inputs(self, root, host_id="debian"):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts[host_id]
         host = replace(host, roots={name: str(root / name) for name in host.roots})
-        identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", 1001,
+        identity = Identity(host_id, "Linux", "x86_64", "6.12", "arch" if host_id == "archlinux" else "debian",
+                            "" if host_id == "archlinux" else "13", 1001,
                             "/home/tester", "machine-1", "boot-1", "/usr/bin/sudo")
         request = {"host": asdict(host), "identity": identity.record(), "token": "a" * 32, "operation": "setup-test",
-                   "profile_sha256": load_profile("debian")["sha256"], "reserve_bytes": 1, "action": "verify",
+                   "profile_sha256": load_profile(host_id)["sha256"], "reserve_bytes": 1, "action": "verify",
                    "tools_commit": "b" * 40, "tools_sha256": "c" * 64, "inventory_sha256": "d" * 64,
                    "bootstrap_changes": [], "python": "/usr/bin/python3", "git": "/usr/bin/git"}
         return host, identity, request
+
+    def test_arch_verify_detects_a_changed_transitive_package_with_unchanged_managed_versions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host, identity, request = self.inputs(root, "archlinux")
+            before, after = {"bash": "1", "transitive": "1"}, {"bash": "1", "transitive": "2"}
+            current = {"manager": "pacman", "packages": {"bash": "1"}, "observed_before": {"bash": "1"}, "cohort": {"accepted": after}}
+            atomic_json(root / "dependency-lock.json", current)
+            atomic_json(Path(host.roots["result_root"]) / "latest-setup.json", {
+                "identity": identity.record(), "profile_sha256": request["profile_sha256"],
+                "dependency_lock": {"packages": {"bash": "1"}, "cohort": {"accepted": before}},
+                "toolchains": {}, "capabilities": []})
+            with patch("lurker_lab.environment.worker.parse_identity", return_value=identity), \
+                 patch("lurker_lab.environment.worker.HostLock"), \
+                 patch("lurker_lab.environment.worker.sdks.prepare", return_value=(host, [], [], {})), \
+                 patch("lurker_lab.environment.worker.age_probe.probe", return_value={"id": "file.age-pq", "status": "ready"}), \
+                 patch("lurker_lab.environment.worker.gnupg_probe.probe", return_value=[]), \
+                 patch("lurker_lab.environment.worker.cms_probe.probe", return_value=[]), \
+                 patch("lurker_lab.environment.worker.prepare_packages", return_value=(current, [], [])), \
+                 patch("lurker_lab.environment.worker.linux_kernel.probe", return_value=[]), \
+                 patch("lurker_lab.environment.worker.probe_capabilities", return_value=[]):
+                result = execute(request, root)
+            records = {item["id"]: item for item in result["receipt"]["capabilities"]}
+            self.assertEqual(records["packages.lock"]["status"], "ready")
+            self.assertEqual(records["packages.native-cohort"]["status"], "blocked")
+            self.assertEqual(records["packages.native-cohort"]["observed"], after)
 
     def test_small_scratch_blocks_before_package_changes(self):
         with tempfile.TemporaryDirectory() as directory:

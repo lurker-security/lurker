@@ -126,6 +126,8 @@ def execute(request, job):
         context = {"profile_sha256": profile["sha256"], "packages": lockfile["packages"], "toolchains": toolchains,
                    "environment": {name: build_environment[name] for name in environment_names if name in build_environment},
                    "platform": {name: identity.record()[name] for name in ("system", "arch", "release", "distribution", "distribution_release")}}
+        if "cohort" in lockfile:
+            context["native_cohort"] = lockfile["cohort"]["accepted"]
         if identity.system == "Linux":
             recipes = ((linux_filesystem, {"tool.cc", "tool.c++", "tool.python", "tool.make", "tool.pkg-config", "headers.fuse3", "tool.readelf"}),
                        (linux_ufs2, {"tool.cc", "tool.cargo", "tool.rustc", "tool.pkg-config", "headers.fuse3"}))
@@ -182,6 +184,12 @@ def execute(request, job):
             observed = lockfile.get("observed_before", lockfile["packages"])
             capabilities.append(capability("packages.lock", expected, observed, expected == observed,
                                            "Reconcile changed native packages and apply setup again."))
+            if lockfile.get("manager") == "pacman":
+                expected_cohort = previous["dependency_lock"].get("cohort", {}).get("accepted")
+                observed_cohort = lockfile["cohort"]["accepted"]
+                capabilities.append(capability("packages.native-cohort", expected_cohort, observed_cohort,
+                                               expected_cohort is not None and expected_cohort == observed_cohort,
+                                               "Apply setup to accept the current complete native Arch package cohort."))
             expected_tools = previous.get("toolchains")
             capabilities.append(capability("toolchains.lock", expected_tools, toolchains,
                                            expected_tools == toolchains,
