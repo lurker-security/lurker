@@ -29,3 +29,14 @@ Record the display protocol, input sequence, binary hashes, helper response and 
 
 
 For changes to the published encryption table, inspect the rendered GitHub README at its supported width. Verify all OS headers fit on one line and the merged softraid label occupies the two intended lines.
+
+## DragonFly CLI inventory
+
+Use the native DragonFly storage observer for S01.
+Record the mount table, kernel disk list, loaded kernel modules, each vnode lease, and device mapper availability.
+Query every existing `vnN` device separately. Do not use a bulk vnode listing as proof of complete coverage.
+Use `dmsetup ls` for names and device numbers. Never read a mapper table that can contain encryption keys.
+Treat an absent mapper as observed only when its control node and driver are absent and the native query gives the exact missing-control result.
+A loaded driver without an observable control node blocks the initial inventory check.
+Compare the two complete inventories around the help and unknown-subcommand commands.
+An absent mapper in this smoke check gives no encryption or filesystem capability credit.
