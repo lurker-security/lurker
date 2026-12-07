@@ -1,6 +1,7 @@
 """Detached terminal guardian. Keep a timed-out child's controlling TTY open."""
 
 import errno
+import copy
 import os
 from pathlib import Path
 import pty
@@ -37,10 +38,12 @@ def output_options(withhold_output, diagnostics):
         raise ValueError('private diagnostic declarations exceed their input bound')
     for name, literal in diagnostics.items():
         slug(name)
+        if isinstance(literal, dict) and set(literal) == {'line'}:
+            literal = literal['line']
         if (not isinstance(literal, str) or not 1 <= len(literal) <= 256
                 or any(ord(character) < 32 or ord(character) > 126 for character in literal)):
             raise ValueError('private diagnostic patterns must be bounded printable ASCII literals')
-    return {'output_policy': 'withhold', 'diagnostics': dict(diagnostics)}
+    return {'output_policy': 'withhold', 'diagnostics': copy.deepcopy(diagnostics)}
 
 
 def redact(transcript, credentials):
@@ -176,7 +179,9 @@ def serve(root, credentials):
                   "process": child_identity, "retained": retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
         if options:
             result.update(output_policy='withhold', diagnostics={
-                name: literal.encode('ascii') in transcript for name, literal in options['diagnostics'].items()})
+                name: literal.encode('ascii') in transcript if isinstance(literal, str)
+                else bytes(transcript).splitlines().count(literal['line'].encode('ascii')) == 1
+                for name, literal in options['diagnostics'].items()})
         atomic_json(root / "result.json", result)
         # A closed observation is immutable. Keep draining without persisting late
         # bytes so the retained child can finish without a HUP or a full PTY buffer.

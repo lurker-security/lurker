@@ -105,7 +105,9 @@ Keep keys, test passwords, private application data and unfiltered environment d
 For commands that read private key files or receive private terminal credentials,
 withhold native output before persistence. A declared terminal prompt can use the
 private control pipe while output is withheld. Keep the echo and prompt checks.
-Record only predefined diagnostic matches as Boolean observations. Keep the exit,
-deadline and process ownership records. After an observation timeout, retain the
+Record only predefined diagnostic matches as Boolean observations.
+Use a string for a literal substring match. Use `{"line": "literal"}` for exactly
+one complete status line. Embedded or duplicate status text cannot satisfy that match.
+Keep the exit, deadline and process ownership records. After an observation timeout, retain the
 original process and terminal if they are live. Do not retry or terminate them.
 An oversized log stays in a verified local file. Put its byte count and digest in the manifest.

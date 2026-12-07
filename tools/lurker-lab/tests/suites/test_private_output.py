@@ -65,6 +65,13 @@ raise SystemExit(7)
         self.assertEqual(result['diagnostics'], {})
         self.assert_private()
 
+    def test_exact_status_lines_cannot_match_embedded_or_duplicate_status_text(self):
+        result = self.execute("print('prefix DECRYPTION_INFO 2 9 0 suffix');print('unique-status');print('duplicate-status');print('duplicate-status')",
+                              diagnostics={'embedded': {'line': 'DECRYPTION_INFO 2 9 0'}, 'unique': {'line': 'unique-status'},
+                                           'duplicate': {'line': 'duplicate-status'}, 'substring': 'DECRYPTION_INFO 2 9 0'})
+        self.assertEqual(result['diagnostics'], {'embedded': False, 'unique': True, 'duplicate': False, 'substring': True})
+        self.assert_private()
+
     def test_timeout_keeps_original_terminal_and_freezes_diagnostic_matches(self):
         code = """import os,pathlib,signal,sys,time
 value=pathlib.Path(sys.argv[1]).read_bytes()
