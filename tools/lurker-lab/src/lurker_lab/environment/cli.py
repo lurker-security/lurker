@@ -17,7 +17,7 @@ from lurker_lab.common.inventory import load_site
 from lurker_lab.common.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_lab.common.source import bundle_source, package_tools, transfer_file
+from lurker_lab.common.source import bundle_source, package_tools, private_directory, transfer_file
 from lurker_lab.common.ssh import RemoteCommandError, SSH, inspect_hosts, ssh_options
 from lurker_lab.common.version import tools_identity
 from .bootstrap import bootstrap, resolve
@@ -135,6 +135,7 @@ def run_host(site, host, identity, profile, directory, manifest):
 
 
 def run(args, site, selected, identities, errors):
+    private_directory(site.output_root)
     profiles = {}
     for host in selected:
         if host.id in errors:
@@ -152,7 +153,8 @@ def run(args, site, selected, identities, errors):
         version = tools_identity()
         identifier = operation_id()
         directory = site.output_root / "setup" / identifier
-        directory.mkdir(parents=True)
+        private_directory(directory.parent)
+        directory.mkdir(mode=0o700)
         manifest = {"schema": 1, "operation": identifier, "action": args.action, "inventory_sha256": site.sha256,
                     "hosts": [host.id for host in selected], "tokens": {host.id: uuid.uuid4().hex for host in selected},
                     "tools_commit": version["commit"], "tools_identity": version}

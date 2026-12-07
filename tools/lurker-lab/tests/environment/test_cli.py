@@ -1,11 +1,14 @@
 import contextlib
+from dataclasses import replace
 import io
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.environment.cli import main
+from lurker_lab.common.inventory import load_site
+from lurker_lab.environment.cli import main, run
 
 
 class CLITests(unittest.TestCase):
@@ -30,6 +33,19 @@ class CLITests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
             main(["recover", "--config", "/tmp/site.toml", "--operation", "setup-id"])
         self.assertEqual(error.exception.code, 64)
+
+    def test_new_setup_outputs_are_private_before_qualification_uses_them(self):
+        example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+        with tempfile.TemporaryDirectory() as temporary:
+            site = replace(load_site(example), output_root=Path(temporary) / "new-private-output")
+            args = SimpleNamespace(resume=None, action="verify")
+            with patch("lurker_lab.environment.cli.tools_identity", return_value={"commit": "a" * 40}), \
+                 patch("lurker_lab.environment.cli.package_tools", return_value={"sha256": "b" * 64, "bytes": 1}), \
+                 patch("lurker_lab.environment.cli.operation_id", return_value="private-output-control"), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run(args, site, [site.hosts["debian"]], {}, {"debian": "offline control"}), 2)
+            for path in (site.output_root, site.output_root / "setup", site.output_root / "setup/private-output-control"):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o700)
 
 
 if __name__ == "__main__":
