@@ -1,0 +1,64 @@
+from dataclasses import replace
+from pathlib import Path
+import os
+import shutil
+import sys
+import unittest
+
+from lurker_lab.common.source import package_tools
+from lurker_lab.suites.gpg_isolation import GnuPGIsolation
+from lurker_lab.suites.installed import private_environment
+import test_workspace as fixtures
+
+
+class GnuPGIsolationTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.WorkspaceAdapterTests()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.gpg = self.fixture.executable('native-gpg-fixture', 'import sys\nassert sys.argv[1]=="--no-autostart"\n')
+        archive = self.fixture.root / 'tools.zip'
+        packaged = package_tools(archive)
+        self.inputs = replace(self.fixture.inputs, tools={'python': sys.executable, 'gpg': str(self.gpg)},
+                              tools_archive=archive, tools_sha256=packaged['sha256'])
+        self.case = self.fixture.case('E01')
+        environment = private_environment(self.case, self.inputs)
+        self.isolation = GnuPGIsolation(self.case, self.inputs, environment)
+
+    def invoke(self, arguments=()):
+        gpg = shutil.which('gpg', path=self.isolation.environment['PATH'])
+        return self.case.private_operation('probe', [gpg, *arguments], self.case.work, self.isolation.environment, self.inputs)
+
+    def test_selected_native_tool_receives_no_autostart_and_proves_its_private_home(self):
+        result = self.invoke()
+        self.assertEqual(result['exit'], 0)
+        observed = self.isolation.observation()
+        self.assertTrue(observed['valid'] and observed['all_confined'] and observed['all_match'] and observed['autostart_disabled'])
+        self.assertEqual(observed['invocations'], 1)
+        self.assertNotEqual(self.isolation.environment['HOME'], str(Path.home()))
+
+    def test_product_temporary_homedir_is_allowed_only_inside_the_owned_fixture(self):
+        home = Path(self.isolation.environment['TMPDIR']) / 'product-gpg'
+        home.mkdir(mode=0o700)
+        self.assertEqual(self.invoke(['--homedir', str(home)])['exit'], 0)
+        self.assertTrue(self.isolation.observation()['all_confined'])
+
+    def test_operator_home_is_refused_before_the_native_gpg_executes(self):
+        self.assertEqual(self.invoke(['--homedir', str(self.fixture.root)])['exit'], 126)
+        self.assertFalse(self.isolation.observation()['all_confined'])
+
+    def test_changed_native_executable_cannot_keep_the_original_tool_proof(self):
+        self.gpg.write_text(self.gpg.read_text() + '\nraise SystemExit(9)\n')
+        self.assertEqual(self.invoke()['exit'], 126)
+        self.assertFalse(self.isolation.observation()['all_match'])
+
+    def test_malformed_or_unexecuted_invocations_supply_no_confinement_proof(self):
+        self.assertFalse(self.isolation.observation()['all_confined'])
+        (self.isolation.events / 'fixture').write_text('{"private-input":"do-not-publish-fixture"}')
+        result = self.isolation.observation()
+        self.assertFalse(result['valid'])
+        self.assertNotIn('do-not-publish-fixture', str(result))
+
+    def test_nonregular_invocation_file_cannot_block_the_observer(self):
+        os.mkfifo(self.isolation.events / 'fixture', mode=0o600)
+        self.assertFalse(self.isolation.observation()['valid'])
