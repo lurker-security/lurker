@@ -24,7 +24,7 @@ def frozen_inputs(template=b"canonical template"):
     source = {"commit": value["product_commit"], "tree": value["product_tree"], "ref": "refs/heads/lurker-source",
               "sha256": hashlib.sha256(b"source").hexdigest(), "bytes": 6}
     inputs = {"catalog.json": json_bytes({"schema": 1, "kind": "pilot", "recipes": {recipe_sha: recipe}}),
-              "fixtures.json": json_bytes({"schema": 1}), "inventory.json": json_bytes({"schema": 1}),
+              "fixtures.json": json_bytes({"schema": 1, "kind": "pilot", "payloads": {}}), "inventory.json": json_bytes({"schema": 1}),
               "profiles.json": json_bytes({"schema": 1}), "presentation.json": json_bytes({"schema": 1}),
               "report.html.j2": template, "source.bundle": b"source", "source.json": json_bytes(source),
               "tools.zip": buffer.getvalue(), "tools.json": json_bytes(tools)}
