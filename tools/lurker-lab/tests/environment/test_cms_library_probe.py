@@ -34,6 +34,8 @@ class CMSLibraryTests(unittest.TestCase):
                 observed = json.loads(result.stdout)
                 self.assertTrue(observed["round_trip"])
                 self.assertTrue(observed["aes_256_gcm"])
+                self.assertTrue(observed["key_round_trip"])
+                self.assertTrue(observed["passphrase_round_trip"])
                 self.assertEqual(observed["version"], version)
                 self.assertEqual(len(observed["sha256"]), 64)
                 mismatch = subprocess.run(argv[:-1] + ["0.0.0"], capture_output=True, text=True, timeout=30)

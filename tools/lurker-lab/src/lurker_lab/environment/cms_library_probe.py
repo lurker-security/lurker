@@ -30,12 +30,15 @@ def exercise(path, expected_version):
     bio_free = bind("BIO_free_all", None, pointer)
     cms_new = bind("CMS_encrypt", pointer, pointer, pointer, pointer, c.c_uint)
     cms_add_key = bind("CMS_add0_recipient_key", pointer, pointer, integer, pointer, size, pointer, size, pointer, pointer, pointer)
+    cms_add_password = bind("CMS_add0_recipient_password", pointer, pointer, integer, integer, integer, pointer, c.c_ssize_t, pointer)
     cms_write = bind("i2d_CMS_bio_stream", integer, pointer, pointer, pointer, integer)
     cms_read = bind("d2i_CMS_bio", pointer, pointer, pointer)
     cms_key = bind("CMS_decrypt_set1_key", integer, pointer, pointer, size, pointer, size)
+    cms_password = bind("CMS_decrypt_set1_password", integer, pointer, pointer, c.c_ssize_t)
     cms_decrypt = bind("CMS_decrypt", integer, pointer, pointer, pointer, pointer, pointer, c.c_uint)
     cms_free = bind("CMS_ContentInfo_free", None, pointer)
     cipher = bind("EVP_aes_256_gcm", pointer)()
+    wrap_cipher = bind("EVP_aes_256_cbc", pointer)()
     allocate = bind("CRYPTO_malloc", pointer, size, c.c_char_p, integer)
     bios, envelopes, buffers = [], [], []
 
@@ -65,15 +68,19 @@ def exercise(path, expected_version):
             raise ValueError("native CMS probe output was truncated")
         return buffer.raw
 
-    try:
-        key = secrets.token_bytes(32)
+    def round_trip(mode):
+        secret = secrets.token_bytes(32) if mode == "key" else secrets.token_urlsafe(32).encode()
         flags = 0x80 | 0x1000
         envelope = required(cms_new(None, None, cipher, flags | 0x4000))
         envelopes.append(envelope)
-        allocated_key, identifier = required(allocate(32, None, 0)), required(allocate(1, None, 0))
-        c.memmove(allocated_key, key, 32)
-        c.memmove(identifier, b"\x01", 1)
-        required(cms_add_key(envelope, 0, allocated_key, 32, identifier, 1, None, None, None))
+        allocated_secret = required(allocate(len(secret), None, 0))
+        c.memmove(allocated_secret, secret, len(secret))
+        if mode == "key":
+            identifier = required(allocate(1, None, 0))
+            c.memmove(identifier, b"\x01", 1)
+            required(cms_add_key(envelope, 0, allocated_secret, len(secret), identifier, 1, None, None, None))
+        else:
+            required(cms_add_password(envelope, 1400000, 0, 0, allocated_secret, len(secret), wrap_cipher))
         encrypted = output_bio()
         required(cms_write(encrypted, envelope, input_bio(PAYLOAD), flags))
         encoded = read_bio(encrypted)
@@ -81,14 +88,21 @@ def exercise(path, expected_version):
             raise ValueError("CMS probe envelope did not select AES-256-GCM")
         parsed = required(cms_read(input_bio(encoded), None))
         envelopes.append(parsed)
-        key_buffer = c.create_string_buffer(key)
-        required(cms_key(parsed, key_buffer, len(key), None, 0))
+        secret_buffer = c.create_string_buffer(secret)
+        if mode == "key":
+            required(cms_key(parsed, secret_buffer, len(secret), None, 0))
+        else:
+            required(cms_password(parsed, secret_buffer, len(secret)))
         restored = output_bio()
         required(cms_decrypt(parsed, None, None, None, restored, 0x80))
         if read_bio(restored) != PAYLOAD:
             raise ValueError("CMS probe restored different bytes")
+
+    try:
+        round_trip("key")
+        round_trip("passphrase")
         return {"path": str(Path(path).resolve()), "sha256": sha256_file(path), "version": version.split()[1],
-                "round_trip": True, "aes_256_gcm": True}
+                "round_trip": True, "aes_256_gcm": True, "key_round_trip": True, "passphrase_round_trip": True}
     finally:
         for value in reversed(envelopes):
             cms_free(value)
