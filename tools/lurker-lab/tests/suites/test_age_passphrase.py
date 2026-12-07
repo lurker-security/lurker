@@ -58,13 +58,18 @@ class NativeAgeCaseTests(unittest.TestCase):
         case.check("installed-artifact-match", True)
         return str(self.binary)
 
-    def execute(self):
+    def execute(self, host="debian"):
         def configure(recipe):
             recipe["parameters"]["input"] = self.expected
-        case = self.fixture.case("E01", configure)
+        case = self.fixture.case("E01", configure, host=host)
         with patch("lurker_lab.suites.age_passphrase.installed_candidate", side_effect=self.installed), \
-             patch("lurker_lab.suites.age_passphrase.secrets.token_urlsafe", side_effect=[RIGHT, WRONG]):
-            result = case.run(lambda item: age_passphrase(item, self.inputs, SimpleNamespace(system=platform.system()), {}, self.payload))
+             patch("lurker_lab.suites.age_passphrase.secrets.token_urlsafe", side_effect=[RIGHT, WRONG]) as credentials, \
+             patch.object(case, "terminal_operation", wraps=case.terminal_operation) as terminal:
+            system = "Darwin" if host == "macos" else platform.system()
+            result = case.run(lambda item: age_passphrase(item, self.inputs, SimpleNamespace(system=system), {}, self.payload))
+            if host == "macos":
+                self.assertEqual(credentials.call_count, 1)
+                self.assertEqual([call.args[0] for call in terminal.call_args_list], ["age-encrypt", "age-decrypt"])
         for root in (case.work, case.result_root):
             for path in root.rglob("*"):
                 if path.is_file():
@@ -79,6 +84,11 @@ class NativeAgeCaseTests(unittest.TestCase):
         self.assertEqual((result["status"], result["cleanup"]), ("PASS", "clean"))
         self.assertEqual(result["steps"][-1]["id"], "cleanup-complete")
         self.assertEqual(self.payload.read_bytes(), b"Public protocol fixture bytes.\n" * 20)
+
+    def test_mac_policy_runs_only_the_successful_round_trip_and_owned_file_cleanup(self):
+        result = self.execute(host="macos")
+        self.assertEqual((result["status"], result["cleanup"]), ("PASS", "clean"))
+        self.assertFalse(any(step["id"].startswith("wrong-") for step in result["steps"]))
 
     def test_wrong_credential_cannot_leave_partial_plaintext_and_still_pass(self):
         self.binary.write_text(self.binary.read_text().replace("# WRONG_OUTPUT", "destination.write_bytes(b'partial plaintext')"))

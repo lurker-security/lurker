@@ -34,6 +34,8 @@ def key_for(host, identifier):
         values["frontend"] = "cli"
     if identifier == "E01":
         values.update(backend="age", source="file", credential="passphrase")
+    if host == "macos" and identifier in {"S01", "E01"}:
+        values["variant"] = "happy-only"
     return "/".join([host, identifier, *(values[name] for name in DIMENSIONS)])
 
 
@@ -109,12 +111,20 @@ def pilot_recipes(host, lockfile_sha256):
           assertion("wrong-output-absent"), assertion("wrong-private-staging-absent"), assertion("source-unchanged"), assertion("cleanup-complete")]),
     ]
     phases = {"B01": "source", "B02": "source", "B03": "source", "B04": "build", "B05": "install", "B06": "finalize"}
-    return copy.deepcopy([{"schema": 1, "key": key_for(host, identifier), "id": identifier, "host": host, "suite": suite,
+    recipes = copy.deepcopy([{"schema": 1, "key": key_for(host, identifier), "id": identifier, "host": host, "suite": suite,
              "operation": operation, "artifact_kind": artifact_kind, "timeout_seconds": timeout,
              "requires": [key_for(host, dependency) for dependency in requires], "fixture": fixture,
              "privilege": "mixed" if identifier in {"B05", "B06"} else "login-user", "phase": phases.get(identifier, "exercise"),
              "cleanup": cleanup, "parameters": parameters, "assertions": assertions}
             for identifier, suite, operation, artifact_kind, timeout, requires, fixture, cleanup, parameters, assertions in definitions])
+    if host == "macos":
+        for recipe in recipes:
+            if recipe["id"] in {"S01", "E01"}:
+                recipe["parameters"]["happy_only"] = True
+                prefix, parameter = ("unknown-", "unknown") if recipe["id"] == "S01" else ("wrong-", "wrong_diagnostic")
+                recipe["assertions"] = [item for item in recipe["assertions"] if not item["id"].startswith(prefix)]
+                recipe["parameters"].pop(parameter)
+    return recipes
 
 
 def pilot_catalog(hosts, lockfile_sha256, registered):

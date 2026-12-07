@@ -14,6 +14,16 @@ OPERATIONS = {"workspace-check", "workspace-tests", "script-tests", "release-bui
 
 
 class PilotCatalogTests(unittest.TestCase):
+    def test_physical_mac_integration_recipes_explicitly_exclude_rejection_routes(self):
+        recipes = {item["id"]: item for item in pilot_recipes("macos", "1" * 64)}
+        for identifier, excluded in (("S01", "unknown-"), ("E01", "wrong-")):
+            recipe = recipes[identifier]
+            self.assertTrue(recipe["parameters"]["happy_only"])
+            self.assertTrue(recipe["key"].endswith("/happy-only"))
+            self.assertFalse(any(item["id"].startswith(excluded) for item in recipe["assertions"]))
+        self.assertNotIn("unknown", recipes["S01"]["parameters"])
+        self.assertNotIn("wrong_diagnostic", recipes["E01"]["parameters"])
+
     def test_all_eleven_native_profiles_expand_the_same_fixed_pilot_ids(self):
         catalog, rows = pilot_catalog(reversed(HOST_IDS), "1" * 64, OPERATIONS)
         value = plan()
