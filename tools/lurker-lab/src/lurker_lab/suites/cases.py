@@ -1,0 +1,141 @@
+"""One native case owns its work, ordered observations and terminal receipt."""
+
+import hashlib
+from pathlib import Path
+import time
+
+from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
+from lurker_lab.common.source import private_directory
+from .assertions import compare
+from .classification import case_path
+from .commands import execute, utc_now, utc_text
+from .receipts import choice, receipt, step
+from .schema import digest, slug
+
+
+class CaseFailed(Exception):
+    """Stop the current case at its first failed comparison."""
+
+
+class CaseBlocked(Exception):
+    """A measured prerequisite prevented execution."""
+
+
+class Case:
+    def __init__(self, plan, planned, recipe, plan_sha256, result_root, work_root, artifact_sha256=None):
+        if hashlib.sha256(json_bytes(recipe)).hexdigest() != planned["recipe_sha256"]:
+            raise ValueError("native case recipe differs from its planned digest")
+        if [item["id"] for item in recipe["assertions"]] != planned["assertions"]:
+            raise ValueError("native case assertions differ from the frozen plan")
+        self.plan, self.planned, self.recipe, self.plan_sha256 = plan, planned, recipe, plan_sha256
+        result_path, work_path = Path(result_root).resolve(), Path(work_root).resolve()
+        if result_path.is_relative_to(work_path) or work_path.is_relative_to(result_path):
+            raise ValueError("private case work must be outside the published evidence root")
+        self.result_root = private_directory(result_root)
+        if (self.result_root / case_path(planned["key"])).exists():
+            raise ValueError("case already has a terminal receipt; no replacement is permitted")
+        self.prefix = hashlib.sha256(planned["key"].encode()).hexdigest()
+        self.work = private_directory(work_root) / self.prefix
+        self.work.mkdir(mode=0o700)
+        self.started, self.beginning = utc_text(utc_now()), time.monotonic()
+        self.steps, self.evidence, self.retained = [], [], []
+        self.status, self.reason, self.cleanup = "PASS", "ok", "not-needed"
+        self.artifact_sha256 = digest(artifact_sha256) if artifact_sha256 is not None else None
+        atomic_json(self.work / "claim.json", {"key": planned["key"], "plan_sha256": plan_sha256,
+                    "recipe_sha256": planned["recipe_sha256"], "started": self.started})
+
+    def add_evidence(self, label, value):
+        name = "evidence/" + self.prefix + "-" + slug(label) + ".json"
+        if (self.result_root / name).exists():
+            raise ValueError("case evidence label is already published")
+        atomic_json(self.result_root / name, value)
+        self.evidence.append(name)
+        return name
+
+    def add_log(self, label, data):
+        data.decode("utf-8", errors="strict")
+        name = "logs/" + self.prefix + "-" + slug(label) + ".txt"
+        if (self.result_root / name).exists():
+            raise ValueError("case log label is already published")
+        atomic_bytes(self.result_root / name, data)
+        return name
+
+    def check(self, identifier, observed, *, argv=None, exit_value=None, duration_ms=0, log=None, failure_reason="assertion"):
+        if self.status != "PASS" or len(self.steps) >= len(self.recipe["assertions"]):
+            raise ValueError("case cannot execute an additional assertion")
+        assertion = self.recipe["assertions"][len(self.steps)]
+        if identifier != assertion["id"]:
+            raise ValueError("native case attempted an assertion out of order")
+        choice(failure_reason, {"assertion", "timeout"})
+        status = "PASS" if compare(assertion["comparison"], assertion["expected"], observed) else "FAIL"
+        if self.retained:
+            if status == "PASS":
+                raise ValueError("a timed-out native operation cannot produce a passing assertion")
+            failure_reason = "timeout"
+        observation = {"id": identifier, "argv": argv or [], "exit": exit_value, "duration_ms": duration_ms,
+                       "expected": assertion["expected"], "observed": observed, "status": status, "log": log}
+        step(observation)
+        self.steps.append(observation)
+        if status == "FAIL":
+            self.status, self.reason = "FAIL", failure_reason
+            raise CaseFailed(identifier)
+        return observed
+
+    def operation(self, label, argv, cwd, environment, timeout_seconds=None):
+        if self.status != "PASS" or self.retained:
+            raise ValueError("case cannot execute after a terminal observation")
+        limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
+        result = execute(argv, cwd, environment, self.work / slug(label), limit, self.plan["deadline"])
+        self.add_evidence(label + "-command", result)
+        log = self.add_log(label, Path(result["log"]).read_bytes())
+        if result["retained"]:
+            self.cleanup = "unknown"
+            self.retained.append({"kind": "process", **result["process"], "operation": str(self.work / label)})
+        return result | {"published_log": log}
+
+    def command(self, identifier, argv, cwd, environment, *, observe=None, collect=None):
+        result = self.operation(identifier, argv, cwd, environment)
+        if collect is not None:
+            collect(result)
+        observed = observe(result) if observe is not None else result["exit"]
+        self.check(identifier, observed, argv=argv, exit_value=result["exit"], duration_ms=result["duration_ms"],
+                   log=result["published_log"], failure_reason="timeout" if result["status"] == "timeout" else "assertion")
+        return result
+
+    def block(self, reason, probe=None):
+        choice(reason, {"setup", "device", "display", "dependency"})
+        if self.status != "PASS" or self.retained:
+            raise ValueError("a prerequisite cannot hide an executed failure")
+        if probe is not None:
+            self.add_evidence("blocked-probe", probe)
+        if not self.evidence and not (reason == "dependency" and self.planned["requires"]):
+            raise ValueError("blocked case lacks a measured probe or planned dependency")
+        self.status, self.reason = "BLOCKED", reason
+        raise CaseBlocked(reason)
+
+    def finish(self):
+        if self.retained:
+            self.add_evidence("retained-resources", {"resources": self.retained})
+        if self.status == "PASS" and self.cleanup in {"unknown", "retained"}:
+            self.status, self.reason = "FAIL", "cleanup"
+        value = {"schema": 1, "round": self.plan["round"], "host": self.planned["host"], "key": self.planned["key"],
+                 "plan_sha256": self.plan_sha256, "recipe_sha256": self.planned["recipe_sha256"],
+                 "artifact_sha256": self.artifact_sha256, "status": self.status, "reason": self.reason,
+                 "started": None if self.status == "BLOCKED" and not self.steps else self.started,
+                 "ended": utc_text(utc_now()), "duration_ms": max(0, int((time.monotonic() - self.beginning) * 1000)),
+                 "steps": self.steps, "cleanup": self.cleanup, "evidence": self.evidence}
+        receipt(value, self.planned, self.plan, self.plan_sha256, self.recipe["assertions"])
+        if value["status"] == "PASS" and self.recipe["artifact_kind"] != "none" and self.artifact_sha256 is None:
+            raise ValueError("passing native case lacks its required artifact identity")
+        destination = self.result_root / case_path(self.planned["key"])
+        if destination.exists():
+            raise ValueError("terminal receipt already exists")
+        atomic_json(destination, value)
+        return value
+
+    def run(self, operation):
+        try:
+            operation(self)
+        except (CaseFailed, CaseBlocked):
+            pass
+        return self.finish()

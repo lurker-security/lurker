@@ -1,0 +1,103 @@
+from datetime import timedelta
+import hashlib
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+from lurker_lab.common.records import json_bytes, read_json
+from lurker_lab.suites.cases import Case, CaseFailed
+from lurker_lab.suites.classification import case_path
+from lurker_lab.suites.commands import utc_now, utc_text
+from test_schema import plan
+
+
+class CaseExecutionTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.plan = plan()
+        self.plan["created"] = utc_text(utc_now())
+        self.plan["deadline"] = utc_text(utc_now() + timedelta(minutes=1))
+        self.row = self.plan["plan"][0]
+        self.recipe = {"assertions": [{"id": "compile", "comparison": "exact", "expected": 0}],
+                       "artifact_kind": "none", "timeout_seconds": 10}
+        self.row["recipe_sha256"] = hashlib.sha256(json_bytes(self.recipe)).hexdigest()
+
+    def case(self):
+        return Case(self.plan, self.row, self.recipe, "1" * 64, self.root / "results", self.root / "work")
+
+    def test_native_command_writes_one_receipt_with_ordered_observations(self):
+        case = self.case()
+        result = case.run(lambda item: item.command("compile", [sys.executable, "-c", 'print("native command")'],
+                                 self.root, {"HOME": str(self.root), "PATH": "/usr/bin:/bin"}))
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["steps"][0]["exit"], 0)
+        self.assertEqual(read_json(self.root / "results" / case_path(self.row["key"])), result)
+        self.assertTrue(result["evidence"])
+        self.assertTrue((self.root / "results" / result["steps"][0]["log"]).is_file())
+        with self.assertRaisesRegex(ValueError, "terminal receipt"):
+            self.case()
+        with self.assertRaisesRegex(ValueError, "terminal receipt"):
+            case.finish()
+
+    def test_first_failure_is_preserved_and_cannot_be_hidden_by_a_block(self):
+        case = self.case()
+        with self.assertRaises(CaseFailed):
+            case.check("compile", 1)
+        with self.assertRaisesRegex(ValueError, "cannot hide"):
+            case.block("setup", {"probe": "irrelevant"})
+        result = case.finish()
+        self.assertEqual((result["status"], result["reason"]), ("FAIL", "assertion"))
+        self.assertEqual(result["steps"][0]["observed"], 1)
+
+    def test_blocked_probe_is_measured_and_empty_pass_is_rejected(self):
+        case = self.case()
+        result = case.run(lambda item: item.block("setup", {"capability": "native-tool", "available": False}))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIsNone(result["started"])
+        self.assertEqual(result["steps"], [])
+        self.assertIn("blocked-probe", result["evidence"][0])
+
+    def test_wrong_order_or_empty_pass_never_publishes_a_receipt(self):
+        case = self.case()
+        with self.assertRaisesRegex(ValueError, "out of order"):
+            case.check("other", 0)
+        with self.assertRaises(ValueError):
+            case.finish()
+        self.assertFalse((self.root / "results" / case_path(self.row["key"])).exists())
+
+    def test_passing_case_requires_artifact_and_resolved_cleanup(self):
+        self.recipe["artifact_kind"] = "source"
+        self.row["recipe_sha256"] = hashlib.sha256(json_bytes(self.recipe)).hexdigest()
+        case = self.case()
+        case.check("compile", 0)
+        with self.assertRaisesRegex(ValueError, "artifact identity"):
+            case.finish()
+        case.artifact_sha256 = "2" * 64
+        case.cleanup = "retained"
+        result = case.finish()
+        self.assertEqual((result["status"], result["reason"]), ("FAIL", "cleanup"))
+
+    def test_private_work_cannot_be_published_in_the_evidence_root(self):
+        with self.assertRaisesRegex(ValueError, "outside the published"):
+            Case(self.plan, self.row, self.recipe, "1" * 64, self.root / "results", self.root / "results/work")
+
+    def test_retained_timeout_cannot_be_changed_to_pass_or_blocked(self):
+        case = self.case()
+        case.retained = [{"kind": "synthetic-timeout", "id": "fixture"}]
+        case.cleanup = "unknown"
+        with self.assertRaisesRegex(ValueError, "cannot produce a passing"):
+            case.check("compile", 0)
+        with self.assertRaisesRegex(ValueError, "cannot hide"):
+            case.block("setup", {"probe": "unrelated"})
+        with self.assertRaises(CaseFailed):
+            case.check("compile", None)
+        result = case.finish()
+        self.assertEqual((result["status"], result["reason"]), ("FAIL", "timeout"))
+        self.assertTrue(any("retained-resources" in name for name in result["evidence"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
