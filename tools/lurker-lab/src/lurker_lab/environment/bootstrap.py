@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.ssh import RemoteError
-from . import bootstrap_jobs
+from . import bootstrap_jobs, xcode_bootstrap
 
 
 RESOLVE = r'''
@@ -100,11 +100,13 @@ def resolve(transport):
 
 def bootstrap(transport, identity, profile, *, root=None, token=None, journal=None):
     journal = Path(journal) if journal else None
+    xcode_changes = xcode_bootstrap.prepare(transport, identity, journal.with_name("xcode-bootstrap.json") if journal else None) \
+        if identity is not None and identity.system == "Darwin" else []
     record = read_json(journal) if journal and journal.exists() else None
     if record is None:
         before = resolve(transport)
         if before["python"] and before["git"]:
-            return before, []
+            return before, xcode_changes
     else:
         before = record["before"]
     if not root or not token or journal is None:
@@ -123,5 +125,5 @@ def bootstrap(transport, identity, profile, *, root=None, token=None, journal=No
         raise RemoteError("bootstrap completed without a supported Python and Git")
     record.update(status="ready", after=after, job=state)
     atomic_json(journal, record)
-    return after, [{"id": "bootstrap", "before": before, "after": after,
+    return after, xcode_changes + [{"id": "bootstrap", "before": before, "after": after,
                     "exit": state["exit"], "owner": identity.uid, "job": state}]

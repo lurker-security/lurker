@@ -15,7 +15,7 @@ class BootstrapTests(unittest.TestCase):
     def test_resume_collects_the_original_install_before_resolving_new_tools(self):
         with tempfile.TemporaryDirectory() as temporary:
             journal = Path(temporary) / "bootstrap.json"
-            identity = SimpleNamespace(uid=1401, machine="machine", boot="boot", sudo="/usr/bin/sudo")
+            identity = SimpleNamespace(system="Linux", uid=1401, machine="machine", boot="boot", sudo="/usr/bin/sudo")
             profile = {"manager": "apt", "bootstrap": ["git", "python3"]}
             absent = {"python": "", "git": ""}
             present = {"python": "/usr/bin/python3", "git": "/usr/bin/git"}
