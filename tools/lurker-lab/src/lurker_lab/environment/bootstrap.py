@@ -95,7 +95,13 @@ pkg)
     fi
     "$sudo" -n /usr/local/sbin/pkg install -y "$@"
     ;;
-pkgin) "$sudo" -n /usr/pkg/bin/pkgin -y install "$@";;
+pkgin)
+    if [ ! -x /usr/pkg/bin/pkgin ]; then
+        "$sudo" -n /usr/bin/env PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.0/All /usr/sbin/pkg_add pkgin
+    fi
+    "$sudo" -n /usr/pkg/bin/pkgin -y update
+    "$sudo" -n /usr/pkg/bin/pkgin -y install "$@"
+    ;;
 pkg_add) "$sudo" -n /usr/sbin/pkg_add "$@";;
 brew)
     if [ ! -x /opt/homebrew/bin/brew ]; then

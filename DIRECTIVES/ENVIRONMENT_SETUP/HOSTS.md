@@ -25,6 +25,13 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
 - **DragonFly BSD.** Install repository Rust, Python, cryptsetup, dmsetup, HAMMER2 tools and stock libfuse2. Build the private tcplay wrapper, patched gocryptfs/Go-FUSE, CryFS and private Cryptomator runtime with the project builders. Keep normal kernel storage settings.
 - **macOS.** Install the Xcode CLI tools, arm64 Homebrew build dependencies, rustup and uv. Set up macFUSE and local FUSE-T according to the [DMG guide](packaging/macos-backends.md). Provide a graphical login for desktop controls. Never reboot or shut down the shared Mac. Assign scratch images and only explicitly identified USB resources.
 
+On stock NetBSD 11.1 amd64, setup uses the base `/usr/sbin/pkg_add` if pkgin is absent.
+It selects this repository for the initial pkgin installation:
+https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.0/All
+The native package supplies its repository configuration.
+Setup then runs `pkgin -y update` before installing Git, Python, and the other initial tools.
+Keep the native HTTPS and package verification policy. Preserve an unresolved bootstrap and its lock.
+
 Use the existing Unix, BSD and DMG builders with exact source and staging hashes.
 For the Mac DMG, select `--folder-backends gocryptfs cryfs cryptomator`.
 For Linux, run the two private VeraCrypt transport components against the separate host filesystem driver.

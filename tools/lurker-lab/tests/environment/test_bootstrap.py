@@ -13,6 +13,33 @@ from lurker_lab.environment.bootstrap import INSTALL, bootstrap, resolve
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_stock_netbsd_bootstraps_pkgin_and_refreshes_before_initial_packages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)/'native tools'
+            root.mkdir()
+            pkgin, pkg_add, template, sudo, commands, updated = (root/name for name in
+                ('pkgin', 'pkg_add', 'pkgin-template', 'sudo', 'commands', 'updated'))
+            template.write_text('#!/bin/sh\nset -eu\nprintf "%s\\n" "$*" >> '+shlex.quote(str(commands))+'\n'
+                'if test "$2" = update; then touch '+shlex.quote(str(updated))+'; else test -f '+shlex.quote(str(updated))+'; fi\n')
+            pkg_add.write_text('#!/bin/sh\nset -eu\ntest "$1" = pkgin\n'
+                'test "$PKG_PATH" = https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.0/All\n'
+                'printf "bootstrap-pkgin\\n" >> '+shlex.quote(str(commands))+'\n'
+                'cp '+shlex.quote(str(template))+' '+shlex.quote(str(pkgin))+'\nchmod 755 '+shlex.quote(str(pkgin))+'\n')
+            sudo.write_text('#!/bin/sh\ntest "$1" = -n || exit 1\nshift\nexec "$@"\n')
+            for path in (pkg_add, sudo):
+                path.chmod(0o755)
+            script = INSTALL.replace('/usr/pkg/bin/pkgin', shlex.quote(str(pkgin))).replace('/usr/sbin/pkg_add', shlex.quote(str(pkg_add)))
+            for _ in range(2):
+                subprocess.run(['/bin/sh', '-c', script, 'native-netbsd-bootstrap', str(sudo), 'pkgin', 'git-base', 'python314'],
+                               capture_output=True, check=True)
+            self.assertEqual(commands.read_text().splitlines(), ['bootstrap-pkgin', '-y update', '-y install git-base python314',
+                                                                '-y update', '-y install git-base python314'])
+            pkgin.unlink()
+            failed = script.replace(shlex.quote(str(pkg_add)), '/bin/false')
+            result = subprocess.run(['/bin/sh', '-c', failed, 'native-netbsd-bootstrap', str(sudo), 'pkgin', 'git-base'], capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(len(commands.read_text().splitlines()), 5)
+
     def test_stock_gentoo_fetches_its_missing_repository_once_before_initial_packages(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)/'native tools'
