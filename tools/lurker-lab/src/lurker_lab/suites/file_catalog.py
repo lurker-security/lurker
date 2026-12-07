@@ -7,6 +7,9 @@ from .catalog import BITCOIN, assertion, key_for
 
 
 CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1tagpq1)"
+GPG_PROFILE = {'cipher': 9, 's2k_type': 3, 'hash': 10, 'count': 65011712}
+GPG_AES_STATUSES = {name: {'line': '[GNUPG:] DECRYPTION_INFO ' + fields} for name, fields in (
+    ('mdc', '2 9 0'), ('mdc-legacy', '2 9'), ('eax', '0 9 1'), ('ocb', '0 9 2'), ('gcm', '0 9 3'))}
 
 
 def age_recipient_recipe(host):
@@ -33,3 +36,26 @@ def age_recipient_recipe(host):
             "operation": "age-recipients", "artifact_kind": "installed", "timeout_seconds": 600,
             "requires": [key_for(host, "B05")], "fixture": "bitcoin-pdf", "privilege": "login-user",
             "phase": "exercise", "cleanup": "private-files-removed", "parameters": parameters, "assertions": assertions}
+
+
+def gpg_passphrase_recipe(host):
+    if host not in HOST_IDS:
+        raise ValueError('unknown native file case profile')
+    assertions = [assertion('installed-artifact-match'), assertion('pinned-input-match')]
+    for name in ('passphrase', 'keyfile'):
+        assertions += [assertion(name + '-encrypt-terminal-protocol'), assertion(name + '-encrypt-exit', 0),
+                       assertion(name + '-cipher-private'), assertion(name + '-cipher-distinct'), assertion(name + '-packet-profile'),
+                       assertion(name + '-decrypt-terminal-protocol'), assertion(name + '-decrypt-exit', 0),
+                       assertion(name + '-restored-byte-match'), assertion(name + '-restored-private'),
+                       assertion(name + '-reference-terminal-protocol'), assertion(name + '-reference-exit', 0),
+                       assertion(name + '-reference-byte-match'), assertion(name + '-reference-private'), assertion(name + '-reference-cipher-profile')]
+    assertions += [assertion('keyfile-decrypt-file-terminal-protocol'), assertion('keyfile-decrypt-file-exit', 0),
+                   assertion('keyfile-decrypt-file-byte-match'), assertion('keyfile-decrypt-file-private'),
+                   assertion('gpg-invocations-confined'), assertion('source-unchanged'), assertion('private-services-absent'), assertion('cleanup-complete')]
+    parameters = {'input': copy.deepcopy(BITCOIN), 'happy_only': host == 'macos', 'gpg_profile': copy.deepcopy(GPG_PROFILE),
+                  'gpg_invocations': 5, 'private_diagnostics': {
+                      name + '-reference': copy.deepcopy(GPG_AES_STATUSES) for name in ('passphrase', 'keyfile')}}
+    return {'schema': 1, 'key': key_for(host, 'E03'), 'id': 'E03', 'host': host, 'suite': 'file',
+            'operation': 'gpg-passphrase', 'artifact_kind': 'installed', 'timeout_seconds': 600,
+            'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
+            'phase': 'exercise', 'cleanup': 'private-files-removed', 'parameters': parameters, 'assertions': assertions}

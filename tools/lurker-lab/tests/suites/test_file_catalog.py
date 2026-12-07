@@ -3,11 +3,37 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
-from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, age_recipient_recipe
+from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, age_recipient_recipe, gpg_passphrase_recipe
 from lurker_lab.suites.schema import case_key
 
 
 class FileCatalogTests(unittest.TestCase):
+    def test_gpg_shared_credentials_have_separate_runs_and_first_line_keyfile_decryption(self):
+        for host in HOST_IDS:
+            recipe = gpg_passphrase_recipe(host)
+            case_key(recipe['key'])
+            identifiers = [item['id'] for item in recipe['assertions']]
+            self.assertEqual(len(identifiers), len(set(identifiers)))
+            self.assertEqual(recipe['parameters']['gpg_profile'], GPG_PROFILE)
+            self.assertEqual(recipe['parameters']['gpg_invocations'], 5)
+            for name in ('passphrase', 'keyfile'):
+                for suffix in ('encrypt-exit', 'restored-byte-match', 'reference-byte-match', 'reference-cipher-profile'):
+                    self.assertIn(name + '-' + suffix, identifiers)
+            self.assertIn('keyfile-decrypt-file-byte-match', identifiers)
+            self.assertEqual(identifiers[-4:], ['gpg-invocations-confined', 'source-unchanged', 'private-services-absent', 'cleanup-complete'])
+            self.assertEqual(recipe['parameters']['happy_only'], host == 'macos')
+            for item in recipe['assertions']:
+                validate_expected(item['comparison'], item['expected'])
+
+    def test_gpg_status_patterns_and_packet_profile_cannot_mutate_a_later_recipe(self):
+        first = gpg_passphrase_recipe('debian')
+        first['parameters']['gpg_profile']['cipher'] = 7
+        first['parameters']['private_diagnostics']['passphrase-reference']['mdc']['line'] = 'changed'
+        self.assertEqual(gpg_passphrase_recipe('debian')['parameters']['gpg_profile']['cipher'], 9)
+        self.assertIn('2 9 0', gpg_passphrase_recipe('debian')['parameters']['private_diagnostics']['passphrase-reference']['mdc']['line'])
+        with self.assertRaisesRegex(ValueError, 'unknown native'):
+            gpg_passphrase_recipe('unknown')
+
     def test_two_recipient_recipe_requires_installed_artifact_and_both_independent_restorations(self):
         for host in HOST_IDS:
             recipe = age_recipient_recipe(host)
