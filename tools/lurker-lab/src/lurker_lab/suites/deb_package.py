@@ -1,0 +1,140 @@
+"""Read a DEB through native dpkg-deb before any package installation."""
+
+from email.parser import Parser
+import hashlib
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import subprocess
+import tarfile
+
+from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.records import atomic_json, sha256_file
+from .schema import digest, evidence_path
+from .unix_stage import resolve_link
+
+
+DPKG_DEB = "/usr/bin/dpkg-deb"
+CONTROL_FIELDS = {"package", "version", "architecture", "section", "priority", "maintainer", "depends", "description", "installed-size"}
+PUBLIC = {"usr/bin/lurker", "usr/bin/lurker-desktop", "usr/share/applications/io.lurker.desktop.desktop", "usr/share/pixmaps/lurker.png"}
+DIRECTORIES = {"usr", "usr/bin", "usr/lib", "usr/lib/lurker", "usr/share", "usr/share/applications", "usr/share/pixmaps"}
+DEPENDENCIES = {"libc6", "cryptsetup-bin", "btrfs-progs", "util-linux", "mount", "fuse3", "libfuse2t64", "libfuse3-4",
+                "libgcc-s1", "libgomp1", "libstdc++6", "fontconfig", "fonts-dejavu-core", "libx11-6", "libxcursor1",
+                "libx11-xcb1", "libxi6", "libxcb1", "libxkbcommon0", "libxkbcommon-x11-0", "libwayland-client0"}
+_retained = []
+
+
+class PackageProbeTimeout(RuntimeError):
+    def __init__(self, activity):
+        super().__init__("native package inspection exceeded its deadline")
+        self.activity = activity
+
+
+def archive_name(value):
+    if value in (".", "./"):
+        return ""
+    return evidence_path(value[2:] if value.startswith("./") else value)
+
+
+def native_tar(package, option, scratch):
+    output, errors = scratch / (option + ".tar"), scratch / (option + ".stderr")
+    argv = [DPKG_DEB, "--" + option, str(package)]
+    environment = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC"}
+    with output.open("xb") as stdout, errors.open("xb") as stderr:
+        process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
+                                   env=environment, start_new_session=True, close_fds=True)
+        activity = {"pid": process.pid, "signature": process_identity(process.pid), "argv": argv, "retained": False}
+        atomic_json(scratch / (option + ".process.json"), activity)
+        try:
+            code = process.wait(timeout=600)
+        except subprocess.TimeoutExpired:
+            activity["retained"] = True
+            atomic_json(scratch / (option + ".process.json"), activity)
+            _retained.append(process)
+            raise PackageProbeTimeout(activity)
+    if code != 0:
+        raise ValueError("native package inspection failed: " + errors.read_bytes()[:16384].decode("utf-8", errors="replace"))
+    if output.stat().st_size > 8 * 1024**3:
+        raise ValueError("native package payload exceeds the size limit")
+    return output
+
+
+def tar_inventory(path, control=False):
+    members, inventory, contents, total = {}, {}, {}, 0
+    with tarfile.open(path, "r:") as archive:
+        for member in archive:
+            name = archive_name(member.name)
+            if member.uid != 0 or member.gid != 0 or member.mode & 0o7000 or any("xattr" in key or "sparse" in key for key in member.pax_headers):
+                raise ValueError("package member has unsafe ownership, mode or extended attributes")
+            if not name:
+                if not member.isdir() or member.mode & 0o777 != 0o755:
+                    raise ValueError("package root is not a directory")
+                continue
+            if name in members or not (member.isdir() or member.isfile() or member.issym()):
+                raise ValueError("duplicate or special package member")
+            total += member.size
+            if total > 8 * 1024**3 or len(members) >= 250000:
+                raise ValueError("package member inventory exceeds its size limit")
+            members[name] = member
+            if member.isdir():
+                if not control and name not in DIRECTORIES and not name.startswith("usr/lib/lurker/"):
+                    raise ValueError("package contains an unrelated system directory")
+                if member.mode & 0o777 != 0o755:
+                    raise ValueError("package directory is not mode 0755")
+            elif member.issym():
+                inventory[name] = {"symlink": member.linkname}
+            else:
+                executable = bool(member.mode & 0o111)
+                if member.mode & 0o777 != (0o755 if executable else 0o644):
+                    raise ValueError("package file has a nonstandard payload mode")
+                with archive.extractfile(member) as stream:
+                    if control:
+                        if member.size > 1024**2:
+                            raise ValueError("package control member exceeds its size limit")
+                        contents[name] = stream.read()
+                        actual = hashlib.sha256(contents[name]).hexdigest()
+                    else:
+                        actual = hashlib.file_digest(stream, "sha256").hexdigest()
+                inventory[name] = {"sha256": actual, "executable": executable}
+    for name in members:
+        if any(str(parent) in members and not members[str(parent)].isdir() for parent in PurePosixPath(name).parents):
+            raise ValueError("package member has a nondirectory ancestor")
+        if members[name].issym():
+            resolve_link(name, members)
+    return inventory, contents
+
+
+def inspect_deb(package, expected_sha256, expected_files, version, architecture, scratch, glibc_floor=None):
+    package, scratch = Path(package), Path(scratch)
+    info = package.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or sha256_file(package) != digest(expected_sha256):
+        raise ValueError("candidate package is not a single verified regular file")
+    if any(not (name.startswith("usr/lib/lurker/") or name in PUBLIC) for name in expected_files):
+        raise ValueError("candidate expectation includes an unrelated system path")
+    required = PUBLIC | {"usr/lib/lurker/bin/" + name for name in ("lurker", "lurker-helper", "lurker-desktop")} | {"usr/lib/lurker/share/lurker/manifest.json"}
+    if not required.issubset(expected_files):
+        raise ValueError("candidate expectation omits required product or integration files")
+    scratch.mkdir(mode=0o700)
+    controls, contents = tar_inventory(native_tar(package, "ctrl-tarfile", scratch), control=True)
+    if set(controls) != {"control"} or controls["control"].get("executable") is not False:
+        raise ValueError("candidate package contains maintainer scripts or other executable control inputs")
+    header = Parser().parsestr(contents["control"].decode("utf-8", errors="strict"))
+    if header.defects or header.get_payload().strip():
+        raise ValueError("native package control is not one valid control paragraph")
+    names = [name.lower() for name in header.keys()]
+    if len(names) != len(set(names)) or set(names) - CONTROL_FIELDS:
+        raise ValueError("duplicate or unapproved native package control field")
+    fields = {name.lower(): value for name, value in header.items()}
+    if fields.get("package") != "lurker" or fields.get("version") != version or fields.get("architecture") != architecture:
+        raise ValueError("native package identity differs from the planned candidate")
+    clauses = [set(re.findall(r"(?:^|\|)\s*([a-z0-9][a-z0-9+.-]*)", value)) for value in fields.get("depends", "").split(",")]
+    if any({name} not in clauses for name in DEPENDENCIES) or not any(clause and clause.issubset({"sudo", "pkexec"}) for clause in clauses):
+        raise ValueError("native package omits a required runtime dependency")
+    if glibc_floor is not None and not re.search(r"(?:^|,)\s*libc6\s*\(>=\s*" + re.escape(glibc_floor) + r"\)", fields["depends"]):
+        raise ValueError("native package libc floor differs from the compiled dependency requirements")
+    files, _ = tar_inventory(native_tar(package, "fsys-tarfile", scratch))
+    if files != expected_files:
+        raise ValueError("native package payload differs from the verified staged files and integration assets")
+    return {"schema": 1, "valid": True, "package": "lurker", "version": version, "architecture": architecture,
+            "sha256": expected_sha256, "bytes": info.st_size, "control_sha256": controls["control"]["sha256"],
+            "dependencies": fields.get("depends", ""), "files": files}
