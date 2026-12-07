@@ -12,13 +12,13 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
         self.assertNotIn("package-install", supported_operations("netbsd"))
         self.assertIn("release-build", supported_operations("macos"))
-        self.assertNotIn("package-install", supported_operations("macos"))
+        self.assertEqual(supported_operations("macos"), supported_operations("debian"))
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
     def test_unsupported_native_action_is_rejected_before_calling_a_builder(self):
         case = SimpleNamespace(recipe={"operation": "package-install"})
-        context = {"inputs": None, "identity": SimpleNamespace(host_id="macos"), "state": {}}
+        context = {"inputs": None, "identity": SimpleNamespace(host_id="netbsd"), "state": {}}
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
@@ -40,3 +40,14 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             with patch("lurker_lab.suites.operations." + adapter, return_value="native-control-result") as native:
                 self.assertEqual(execute_case(case, context), "native-control-result")
                 native.assert_called_once()
+
+    def test_mac_package_and_smoke_steps_dispatch_only_the_protected_native_adapter(self):
+        context = {"inputs": object(), "identity": SimpleNamespace(host_id="macos"), "state": {}, "lock": {"token": "private control"}}
+        for operation, adapter in (("package-install", "install_macos"), ("package-cycle", "cycle_macos"), ("cli-smoke", "macos_cli_smoke")):
+            case = SimpleNamespace(recipe={"operation": operation}, plan_sha256="1" * 64, planned={"key": "frozen-key"})
+            with patch("lurker_lab.suites.operations." + adapter, return_value="native-control-result") as native:
+                self.assertEqual(execute_case(case, context), "native-control-result")
+                native.assert_called_once()
+                if operation == "package-install":
+                    self.assertEqual(native.call_args.args[-1], context["lock"])
+                    self.assertRegex(native.call_args.args[-2], r"^[a-f0-9]{32}$")

@@ -80,7 +80,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_unimplemented_native_packaging_is_rejected_before_source_or_host_operations(self):
         with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must reject before source transfer")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
-                prepare_pilot(self.site, self.source, "HEAD", "macos", version=tool_identity())
+                prepare_pilot(self.site, self.source, "HEAD", "netbsd", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())
 
     def test_a_prepared_round_cannot_be_replaced_by_a_second_plan(self):
