@@ -79,7 +79,8 @@ Restore the second output again through the CLI with the keyfile. Compare all fi
 Check private permissions and unchanged source digests. Keep every command output withheld.
 
 Observe the OpenPGP packet prefix independently. Require AES-256, iterated and salted SHA-512 S2K, and a count of 65011712.
-Check the payload cipher separately for version 2 encrypted data packets.
+Support the documented version 4 and version 6 session-key packets and native GnuPG's version 5 authenticated form.
+Check the payload cipher separately when its authenticated data header exposes that field.
 Require a complete native GnuPG decryption status line that confirms AES-256.
 Accept the documented legacy status form and the later zero compliance field. Reject embedded status text and duplicate complete lines.
 The packet observer does not authenticate ciphertext. Successful independent decryption and byte comparison supply that evidence.
@@ -123,7 +124,13 @@ Use the native BSD peer-credential interface on BSD systems.
 
 To close an agent, query `GETINFO pid` and send `KILLAGENT` on the same held connection.
 First recheck the original child birth time, parent ownership, and directory identities.
-Require the acknowledgement, a reaped child with exit 0, the parent exit, and absent private sockets.
+Require the acknowledgement, a reaped child, the parent exit, and absent private sockets.
+The default agent exit policy requires exit 0.
+E05 freezes an additional exit 2 before agent launch. Native GnuPG returns this status after earlier logged request errors.
+Its successful recipient path can cancel the symmetric-credential request before using a private key.
+Keep the actual status in the close record. Never infer clean resource removal from exit 2 alone.
+Require all process, acknowledgement, socket, and directory proofs under either policy.
+An absent acknowledgement, an early exit, a signal, or any other exit retains the fixture.
 Remove only the empty socket directory for that exact home. Never remove its runtime parent.
 Do not use `killall`, `gpgconf --kill all`, or an operator agent.
 
@@ -187,5 +194,49 @@ The native public-key and packet references are:
 - https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/doc/DETAILS
 - https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/common/openpgpdefs.h
 - https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/g10/build-packet.c
+
+## E05 implementation and tool controls
+
+`file_catalog.py` defines E05. `gpg_mixed.py` executes it against the admitted installed CLI.
+Require both `file.gnupg-pq` and `file.gnupg-passphrase`. Their absence blocks only cases that need them.
+Use the separate Alice, Bob, and empty keyrings from E04. Freeze the E05 agent exit policy before launch.
+
+Generate a private first-line credential and a different ignored second line.
+Put both lines and trailing NUL data in a private keyfile. Do not put credentials in arguments or environment variables.
+Encrypt the pinned input once with both public files and the keyfile from the empty keyring.
+Observe exactly two PQ recipient packets and one symmetric session-key packet.
+Require AES-256, iterated and salted SHA-512 S2K, and a count of 65011712 in that packet.
+Require wrapped session-key bytes and an integrity-protected payload.
+Check AES-256 separately when the authenticated payload header exposes the cipher.
+
+Restore separately with Alice's and Bob's private keyrings through the installed CLI and native GnuPG.
+From the empty keyring, restore through the CLI with the keyfile, then with the entered first-line credential.
+Restore once more through native GnuPG with the keyfile's first line.
+Compare all seven restored files byte for byte. Check private output permissions.
+Require the complete AES-256 decryption status in all three native reference operations.
+
+On a VM, enter a different credential from the empty keyring.
+Require a nonzero exit and the frozen supplied-passphrase diagnostic.
+Require an absent destination and no private staging files. Keep raw terminal output withheld.
+On the physical Mac, omit that operation and its wrong-credential fixture.
+
+Require one product GnuPG invocation in Alice's realm and one in Bob's.
+Require four in the empty realm on a VM, or three under the Mac happy-only policy.
+Check selected executable digests, private homes, disabled autostart, and unchanged source digests.
+Close the two owned agents and remove the private credentials only after verified terminal resource state.
+Retain the fixture and owning records after any unresolved command, process, socket, or directory identity.
+
+`test_gpg_mixed.py` checks the predefined failure assertions with inert CLI and crypto fixtures.
+It includes wrong first-line handling, wrong S2K fields, wrong-credential acceptance, a missing diagnostic,
+partial plaintext, leftover staging files, a damaged Bob restoration, and unsafe output permissions.
+`test_gpg_mixed_native.py` runs the adapter with native PQ cryptography and an inert CLI boundary.
+Assign its native tool with `LURKER_LAB_GPG_TOOLS` as specified above.
+These controls do not qualify an installed Lurker artifact. A VM policy control does not supply native Mac acceptance.
+
+The native mixed-envelope references are:
+
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/g10/build-packet.c
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/g10/encrypt.c
+- https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/agent/gpg-agent.c
 
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
