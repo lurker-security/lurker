@@ -20,6 +20,17 @@ class RecoveryTests(unittest.TestCase):
             self.fixture(root, "lurker_lab.suites.worker")
             self.assertFalse(observe_recovery(root, "digest", "token")["eligible"])
 
+    def test_unknown_gnupg_cleanup_cannot_release_the_machine_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            atomic_json(root / "gnupg-probe.json", {"observed": {"retained_keyring": str(root / "private/keyring"), "cleanup": False},
+                                                  "agent": {"process": {"pid": 12346, "signature": "agent"}}})
+            with patch("lurker_lab.environment.recovery.live_identity", return_value=False):
+                record = observe_recovery(root, "digest", "token")
+            self.assertFalse(record["eligible"])
+            self.assertIn("reconciliation", record["reason"])
+
     def test_live_and_child_processes_retain_the_lock(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

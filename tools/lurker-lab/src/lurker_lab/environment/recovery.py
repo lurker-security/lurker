@@ -40,6 +40,12 @@ def observe_recovery(root, request_sha256, token):
             workers.append(identity["pid"])
     if not workers:
         return {"eligible": False, "reason": "setup has no recorded worker identity"}
+    crypto_path = root / "gnupg-probe.json"
+    if crypto_path.exists():
+        crypto = read_json(crypto_path)
+        if crypto.get("observed", {}).get("retained_keyring") and not crypto["observed"].get("cleanup"):
+            return {"eligible": False, "reason": "retained GnuPG probe resources require verified reconciliation",
+                    "resources": crypto.get("agent")}
     observed = subprocess.run(["ps", "-ax", "-o", "pid=", "-o", "pgid=", "-o", "state=", "-o", "comm="],
                               capture_output=True, text=True, timeout=30, check=True)
     active = []

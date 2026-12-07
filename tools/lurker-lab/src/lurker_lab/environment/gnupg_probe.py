@@ -1,13 +1,47 @@
 """Exercise GnuPG passphrase and required-PQC modes with disposable keys."""
 
 from pathlib import Path
+import re
 import secrets
+import shutil
+import socket
 import tempfile
+import time
+from urllib.parse import unquote
 
+from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json
 from .age_probe import PAYLOAD
 from .probe_commands import ProbeCommands
 from .probes import capability, resolve_tool
+
+
+def close_agent(gpgconf, home, trace):
+    helper = Path(gpgconf).with_name("gpg-connect-agent")
+    agent = trace.run("agent-pid", [helper, "--homedir", home, "--no-autostart", "GETINFO pid", "/bye"])
+    pids = [int(match[1]) for line in agent.stdout.splitlines() if (match := re.fullmatch(rb"D ([1-9][0-9]*)", line))] if agent and agent.returncode == 0 else []
+    identity = {"pid": pids[0], "signature": process_identity(pids[0])} if len(pids) == 1 else None
+    location = trace.run("agent-socket", [gpgconf, "--homedir", home, "--list-dirs", "agent-socket"])
+    path = Path(unquote(location.stdout.decode().strip())) if location and location.returncode == 0 else None
+    trace.agent_identity = {"process": identity, "socket": str(path) if path else None, "home": str(home)}
+    if not trace.succeeds("keyring-close", [gpgconf, "--homedir", home, "--kill", "all"]):
+        return False
+    if path is None or not path.is_absolute():
+        return False
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        live = identity is not None and bool(identity["signature"]) and process_identity(identity["pid"]) == identity["signature"]
+        if not live:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                client.settimeout(1)
+                try:
+                    client.connect(str(path))
+                except (FileNotFoundError, ConnectionRefusedError):
+                    return True
+                except OSError:
+                    return False
+        time.sleep(0.1)
+    return False
 
 
 def probe(host, environment, journal):
@@ -16,8 +50,9 @@ def probe(host, environment, journal):
     observed = {"path": gpg, "passphrase": False, "pq_recipient": False, "pqc_option": False, "cleanup": False}
     records = []
     if gpg and gpgconf.is_file():
-        with tempfile.TemporaryDirectory(prefix="gnupg-probe-", dir=journal) as directory:
-            root = Path(directory)
+        root = Path(tempfile.mkdtemp(prefix="gnupg-probe-", dir=journal))
+        trace = None
+        try:
             home = root / "keyring"
             home.mkdir(mode=0o700)
             env = environment | {"GNUPGHOME": str(home)}
@@ -49,8 +84,16 @@ def probe(host, environment, journal):
                                                             "--decrypt", ciphertext], private_input=password):
                                 observed["pq_recipient"] = restored.read_bytes() == PAYLOAD
             finally:
-                observed["cleanup"] = trace.succeeds("keyring-close", [gpgconf, "--homedir", home, "--kill", "all"])
+                observed["cleanup"] = close_agent(gpgconf, home, trace)
                 records = trace.records
+        finally:
+            if observed["cleanup"]:
+                shutil.rmtree(root)
+            else:
+                observed["retained_keyring"] = str(root / "keyring")
+                atomic_json(Path(journal) / "gnupg-probe.json", {"schema": 1, "observed": observed, "commands": records,
+                                                               "agent": getattr(trace, "agent_identity", None)})
+                raise RuntimeError("GnuPG probe cleanup is uncertain, retain the private keyring and machine lock")
     atomic_json(Path(journal) / "gnupg-probe.json", {"schema": 1, "observed": observed, "commands": records})
     return [
         capability("file.gnupg-passphrase", {"round_trip": True, "cleanup": True}, observed,
