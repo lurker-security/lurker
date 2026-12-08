@@ -180,6 +180,20 @@ Save the original guardian and child PID, UTC native birth, and execution intent
 Keep stdout and stderr in bounded memory buffers. Never create a raw input, stdout, stderr, or transcript file.
 The public log contains only the fixed withholding notice.
 
+For Linux S04, pass `helper_admission` to both normal requests and ordinary cleanup closes.
+Bind that context to the original machine lock and installed helper digest.
+Require the fixed `/usr/lib/lurker/bin/lurker-helper run` command and the assigned login user.
+Save the guardian and child kernel births before opening the execution gate.
+Use `LinuxHelperInputAuthority` and `observe_helper_launch()` before writing any JSON input.
+Require the original direct child, boot, namespaces, installed inode, package digest, and exact helper run role.
+Allow a bounded wait for the original child to finish exec. That wait does not authorize input.
+
+On admission refusal, close the original stdin pipe without writing the request.
+Do not complete that denied input during final draining or exception handling.
+Retain any original native inspector until natural completion. Preserve the first failed observation.
+Require the fixed helper input proof to match the saved native births before accepting a successful private result.
+This gate admits the original input recipient. It does not prove the later root workflow or source lease.
+
 Decode one bounded `OperationResponse`. Reject duplicate keys, unknown fields, invalid types, and unknown log levels.
 Publish only response validity, `ok`, error absence, log entry count, empty-stderr status, and credential exposure status.
 Do not publish log messages or error text. Detect credentials in raw bytes and decoded JSON text.
@@ -225,7 +239,8 @@ Check both original births independently with the existing root-only absence obs
 An exited lease child can remain present while its parent is alive. An absent lease child does not prove workflow retirement.
 Require separate source and native-resource release before fixture deletion or lock release.
 
-These observers are not yet connected to the private JSON guardian.
+The source-lease and two-root-process retirement observers are not yet connected to the private JSON guardian.
+The original caller's installed input admission is connected through `helper_admission`.
 Complete live observation, original handle retention, and retirement before S04 registration.
 Do not infer a lease from expected KDF duration or infer process absence from a missed observation.
 This open observer does not establish helper-create invocation policy or staged-file ownership.
@@ -404,9 +419,27 @@ Complete the workflow normally. Then require both original births to be absent.
 Keep protected intent and completion records. Verify lock release after original process retirement.
 These controls use OS Python. They do not execute installed Lurker or prove a live product source lease.
 
+Run `test_linux_root_lease_native.py` on each assigned Linux VM.
+Create one new caller-owned 512 MiB source. Use a distinct root workflow and root lease child.
+Transfer the original readable source descriptor through their private root-owned socket.
+Require the real writable autoclear loop, source descriptors, bidirectional peer, original ancestry, and two witnessed process handles.
+Refuse changed births, a foreign source inode, and a duplicate handle selector.
+Close the original control connection normally. Require both original processes and all source references to be absent.
+Remove only the owned source and socket after verified release. Keep the protected root completion records.
+Run the existing caller-client lease controls separately. Do not widen their caller UID rule.
+These controls do not format storage or execute installed Lurker. They do not prove installed helper role admission.
+
+Run `test_linux_helper_launch.py` and `test_storage_helper_input.py` for the original installed input recipient and fixed proof schema.
+Run `test_private_json_admission.py` for actual private pipes with synthetic installed admission.
+Require admission before every request byte. Refusal and an unexpected exception must withhold input through final draining.
+Retain a live original inspector and keep its first failed result unchanged after natural completion.
+Run the real Linux process-metadata controls only on Linux. Keep synthetic proof checks available on BSD.
+These component controls do not qualify an installed helper.
+
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, mounted worker bridge, and unregistered Linux orchestration are implemented.
 The independent native Linux encrypted fixture controller is also implemented.
-Connect private-helper lease admission and retirement to private JSON. Complete helper-create policy, other OS source chains, orchestration, and installed-product execution.
+Connect private-helper live source-lease admission and root retirement to private JSON.
+Complete helper-create policy, other OS source chains, orchestration, and installed-product execution.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
