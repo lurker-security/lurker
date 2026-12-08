@@ -13,7 +13,7 @@ def default_storage_profile(host):
     system=helper_system(host)
     backend,filesystem,native=(('luks','btrfs','btrfs') if host in LINUX else {
         'freebsd':('geli','ufs2','ufs'),'netbsd':('cgd','ufs2','ffs'),
-        'openbsd':('softraid','ufs1','ffs'),'dragonflybsd':('luks1','ufs1','ufs'),
+        'openbsd':('softraid','ufs2','ffs'),'dragonflybsd':('luks1','ufs1','ufs'),
         'macos':('apple','apfs','apfs')}[host])
     return {'system':system,'backend':backend,'filesystem':filesystem,'native_filesystem':native,
             'size_gb':'0.5','size_mib':512,'logical_image_bytes':536870912,

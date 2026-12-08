@@ -9,7 +9,7 @@ class StorageCommandControls(unittest.TestCase):
     def test_all_native_defaults_and_filesystems_are_frozen(self):
         expected={'archlinux':('luks','btrfs'),'debian':('luks','btrfs'),'ubuntu':('luks','btrfs'),
                   'fedora':('luks','btrfs'),'opensuse':('luks','btrfs'),'gentoo':('luks','btrfs'),
-                  'freebsd':('geli','ufs2'),'netbsd':('cgd','ufs2'),'openbsd':('softraid','ufs1'),
+                  'freebsd':('geli','ufs2'),'netbsd':('cgd','ufs2'),'openbsd':('softraid','ufs2'),
                   'dragonflybsd':('luks1','ufs1'),'macos':('apple','apfs')}
         for host in HOST_IDS:
             profile=default_storage_profile(host)
