@@ -5,7 +5,6 @@ import copy
 import os
 from pathlib import Path
 import pty
-import re
 import select
 import sys
 import termios
@@ -16,13 +15,10 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from .bundles import load_json
 from .commands import utc_now, utc_text
 from .schema import slug, timestamp
+from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
 
 
 MAX_TRANSCRIPT = 1024**2
-AUTHORIZATION = re.compile(rb"(?:\[sudo\]|\bsudo\b|\bdoas\b|polkit|(?:authentication|authorization)[^\r\n]{0,128}[:?][ \t]*$|password for\b)", re.I)
-CREDENTIAL = re.compile(rb"(?:passphrase|password)[^\r\n]{0,128}:[ \t]*$", re.I)
-OSC = re.compile(rb"\x1b\].*?(?:\x07|\x1b\\)", re.S)
-CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
 WITHHELD_LOG = b'Native command output is withheld for this private-file case.\n'
 
 
@@ -118,18 +114,12 @@ def serve(root, credentials):
                 if any(secret in transcript for secret in credentials):
                     failure = "credential-exposed"
                     break
-                visible = CSI.sub(b"", OSC.sub(b"", bytes(transcript)))
-                tail = visible[consumed:]
-                if AUTHORIZATION.search(tail):
-                    failure = "authorization-prompt"
+                event, consumed = terminal_prompt(transcript, consumed, prompts, supplied, pending)
+                if event in {'authorization-prompt', 'unexpected-credential-prompt'}:
+                    failure = event
                     break
-                if pending is None:
-                    if supplied < len(prompts) and tail.rstrip(b" \t").endswith(prompts[supplied].rstrip(b" \t")):
-                        pending, hidden_since = time.monotonic(), None
-                        consumed = len(visible)
-                    elif CREDENTIAL.search(tail):
-                        failure = "unexpected-credential-prompt"
-                        break
+                if event == 'prompt':
+                    pending, hidden_since = time.monotonic(), None
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
                 child_status = status
@@ -137,16 +127,13 @@ def serve(root, credentials):
             if pending is not None:
                 now = time.monotonic()
                 flags = termios.tcgetattr(master)[3]
-                if not flags & (termios.ECHO | termios.ECHONL):
-                    hidden_since = now if hidden_since is None else hidden_since
-                    if now - hidden_since >= 0.1:
-                        os.write(master, credentials[supplied] + b"\n")
-                        supplied += 1
-                        pending, hidden_since = None, None
-                else:
-                    hidden_since = None
-                if pending is not None and now - pending >= 1.0:
-                    failure = "terminal-echo-enabled"
+                event, hidden_since = terminal_echo(pending, hidden_since, now, flags)
+                if event == 'ready':
+                    os.write(master, credentials[supplied] + b"\n")
+                    supplied += 1
+                    pending, hidden_since = None, None
+                elif event == 'terminal-echo-enabled':
+                    failure = event
                     break
         # Drain only immediately available bytes before freezing the observation.
         while child_status is not None and not eof:
@@ -178,10 +165,7 @@ def serve(root, credentials):
                   "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)), "guardian": guardian,
                   "process": child_identity, "retained": retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
         if options:
-            result.update(output_policy='withhold', diagnostics={
-                name: literal.encode('ascii') in transcript if isinstance(literal, str)
-                else bytes(transcript).splitlines().count(literal['line'].encode('ascii')) == 1
-                for name, literal in options['diagnostics'].items()})
+            result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
         atomic_json(root / "result.json", result)
         # A closed observation is immutable. Keep draining without persisting late
         # bytes so the retained child can finish without a HUP or a full PTY buffer.
