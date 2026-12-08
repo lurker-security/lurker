@@ -29,9 +29,10 @@ Its native Mac adapter remains required. See [the desktop window contract](DESKT
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
 
-Select `lurker-test pilot --suite storage` on a Linux host for the original eight cases plus S03.
+Select `lurker-test pilot --suite storage` on a Linux host for the original eight cases plus S03 and S04.
 S03 runs the installed CLI through create, three opens, mounted payload checks, and ordinary closes.
-It verifies the native source chain and final release. S04 and non-Linux S03 remain unavailable.
+S04 runs the same lifecycle through private installed-helper JSON requests.
+Both cases verify the native source chain and final release. Non-Linux S03/S04 remain unavailable.
 See [the installed storage contract](STORAGE_FRONTENDS.md). Native acceptance requires an installed-product receipt.
 
 Select `lurker-test pilot --suite policy` on a Linux host for the original eight cases plus five L08 refusals.
@@ -39,8 +40,8 @@ Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced lo
 This selection gives no physical-device qualification credit.
 
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 32 cases per Linux host, 26 per BSD host, and 25 on the Mac.
-The coordinator writes one development round report and eleven host reports for the 321 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 33 cases per Linux host, 26 per BSD host, and 25 on the Mac.
+The coordinator writes one development round report and eleven host reports for the 327 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
