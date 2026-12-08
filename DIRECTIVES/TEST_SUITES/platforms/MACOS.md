@@ -4,6 +4,13 @@ Use the installed arm64 app, CLI and helper from the same DMG.
 Use macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines. Verify the gocryptfs helper version 1.2.9.
 Record the backing driver and the plaintext mount driver independently.
 
+The current build host is a physical Mac with a happy-case-only restriction.
+Do not execute intentional failure, missing-dependency, or destructive recovery cases there.
+Keep their required case keys visible and record the policy block before native execution.
+E10 uses the explicit `negative-policy-blocked` variant and the `physical-mac-happy-only` setup block.
+A positive-only result cannot complete a case that also requires negative steps.
+Do not report blocked coverage as a pass. Keep the full qualification scope visible.
+
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
 | V01 | Apple encrypted image file | apfs, exfat, ext4, ntfs, zfs, fat32 |
