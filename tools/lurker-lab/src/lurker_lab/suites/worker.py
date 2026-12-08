@@ -34,6 +34,9 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
+    if recipe['operation'] == 'file-output':
+        return {'age': set(), 'gnupg': {'file.gnupg-passphrase'},
+                'openssl': {'file.cms-shared'}}[recipe['parameters']['backend']]
     return {'age-recipients': {'file.age-pq'}, 'gpg-passphrase': {'file.gnupg-passphrase'},
             'gpg-recipients': {'file.gnupg-pq'}, 'gpg-mixed': {'file.gnupg-pq', 'file.gnupg-passphrase'},
             'cms-shared': {'file.cms-shared'},
@@ -51,6 +54,9 @@ def required_tools(recipe):
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
         return {"git", "python", "cc"}
+    if operation == 'file-output':
+        return {'age': {'python'}, 'gnupg': {'python', 'gpg'},
+                'openssl': {'python', 'openssl'}}[recipe['parameters']['backend']]
     if operation == "age-recipients":
         return {"python", "age", "age-keygen"}
     if operation in {"gpg-passphrase", "gpg-recipients", "gpg-mixed"}:

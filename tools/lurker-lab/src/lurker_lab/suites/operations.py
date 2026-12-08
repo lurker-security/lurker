@@ -12,6 +12,7 @@ from .gpg_mixed import gpg_mixed
 from .cms_shared import cms_shared
 from .cms_recipients import cms_recipients
 from .cms_mixed import cms_mixed
+from .file_output import file_output
 from .deb_install import cycle_deb, install_deb
 from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
@@ -34,7 +35,7 @@ from .workspace import script_tests, workspace_check, workspace_tests
 SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}
 FILE = {"age-passphrase": age_passphrase, "age-recipients": age_recipients, "gpg-passphrase": gpg_passphrase,
         "gpg-recipients": gpg_recipients, "gpg-mixed": gpg_mixed, "cms-shared": cms_shared, "cms-recipients": cms_recipients,
-        "cms-mixed": cms_mixed}
+        "cms-mixed": cms_mixed, "file-output": file_output}
 
 
 def supported_operations(host_id):
