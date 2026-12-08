@@ -223,7 +223,7 @@ Validate the prompt count, private ASCII input, diagnostic literals, and observa
 The caller must retain the original child PID and native birth, supervisor, root, and terminal ownership.
 The helper cannot admit execution, select a command, change identity, or remove a root.
 Its standard-library implementation is included in the fixed administrator source.
-It has no public administrator action. The E11 command supervisor remains incomplete.
+Use it through the typed file-case supervisor below.
 
 Keep terminal output in memory with a 1 MiB bound. Complete short credential writes.
 Emit only the predefined observation metadata and diagnostic Booleans.
@@ -232,7 +232,78 @@ Freeze the observation on completion, protocol error, output limit, or deadline.
 When the child remains live, keep the same terminal open and drain output until that child terminates.
 Discard late bytes. Emit a separate terminal receipt without changing the frozen observation.
 An internal observer error must also drain and reap that same child before returning control.
+Publish its terminal receipt even when the observation fails internally.
 Never signal or restart the child. The caller can close the terminal only after the observer ends.
+
+## Fixed file-case supervisor
+
+`isolation_program.py` has two fixed source profiles: `lifecycle` and `file-case`.
+The lifecycle profile prepares roots and supplies the existing startup operations.
+The file-case profile operates only on an existing schema-3 preparation.
+Keep each program below 128 KiB. Run both with the protected native Python and `-I -S -B`.
+Embed only the functions needed by that profile. Do not import a mutable tool package as root.
+
+`isolation_case_operation.py` accepts these operations:
+
+| Operation | Required result |
+| --- | --- |
+| `file-case` | Run the fixed four-command sequence under one original supervisor. Return its predefined metadata and facts. |
+| `inspect-file-case` | Read atomic metadata without acquiring the live supervisor's exclusive lock. Do not inspect private bytes or infer process termination. |
+| `retire-file-case` | Require the original stopped supervisor, original child termination proofs, no native users, and the verified private tree. Remove only its runtime root. |
+
+Require schema 1, action, transaction, and the original machine lock in each request.
+Reject extra fields. No request can supply an executable, argument list, environment value, or credential.
+Bind each operation to the protected preparation claim and its digest.
+Use the original root journal lock for execution and retirement.
+An uncertain operation must remain available for observation. Never repeat its commands.
+
+`isolation_case.py` records the supervisor PID and native birth before generating a credential.
+Generate 32 random bytes inside that supervisor. Encode them as a private ASCII credential.
+Keep that credential in memory. Reuse it for the fixed commands. Never save or return it.
+Use this command order:
+
+1. Start the retained GnuPG or OpenSSL executable with its version command.
+2. Run the installed CLI's encryption command for the missing backend. Supply its two private prompts.
+3. Run embedded age encryption of the pinned PDF. Supply the same two private prompts.
+4. Run embedded age decryption. Supply the same credential through its private prompt.
+
+`isolation_commands.py` supplies the exact commands, prompts, deadlines, and diagnostic literals.
+Use only the declared input and output paths below `/work/payload`.
+Derive `LD_LIBRARY_PATH` only from copied ELF library directories in the frozen inventory.
+Use an explicit environment. Do not inherit host loader settings.
+The retained backend needs a successful startup and the declared version diagnostic.
+Its loader manifest alone is insufficient.
+
+`isolation_execution.py` runs each command after permanent privilege removal.
+Use `admit_confined_child` from `isolation_startup.py` for every command.
+Require the same ordered transition, native process birth, process root, UID, groups, terminal, and descriptor proofs.
+Open the execution gate only after these checks and a new machine-owner check.
+Refuse the next command when a previous process still uses the root or its files.
+Publish only withheld-output observations and original child metadata.
+Give an internal observer error a child-terminal receipt without publishing a success result.
+
+`isolation_execution_root.py` checks the changed runtime before use and retirement.
+Require every entry outside `/work` to match the sealed preparation.
+Require the original work directory inodes, owners, groups, and modes. Permit their directory link counts to change.
+Require the fixed public input to match its complete sealed record.
+Permit only the fixed encrypted, restored, and missing-backend output names in the payload directory.
+Also permit bounded regular staging files with the `.lurker-file-` prefix.
+Permit private login-owned work below home and tmp. Require mode 0700 for directories and 0600 for regular files.
+Require one link for regular files. Reject links, sockets, other special files, and unexpected filesystems.
+Limit extra private work to 128 entries and 8 MiB. Limit private paths to ten components.
+Keep the private tree and its content digests in memory. Do not publish them.
+
+Freeze the predefined facts only after no native users remain and a repeated tree observation agrees.
+Compare the restored PDF directly with the pinned bytes, as well as checking its identity.
+A claimed plaintext digest cannot replace this byte comparison.
+Record dependency-output absence, ciphertext privacy and distinction, restored privacy, and staging absence separately.
+
+`isolation_retirement.py` requires an absent or replaced original supervisor before removal.
+Match each recorded execution to its original child, root, and reaped terminal receipt.
+Require no native process, map, or file users. Repeat the complete private-tree observation.
+Normally unmount the original private device filesystem. Verify the ordinary tree again after unmount.
+Use descriptor-based removal. Keep the protected claim, native probes, observations, and retirement receipts.
+Never use unstarted or startup retirement to remove this changed tree.
 
 ## Implementation boundary and required completion
 
@@ -240,13 +311,12 @@ Discovery observation, runtime inputs, bounded copies, and protected unstarted-r
 The fixed credential-free startup runner and unchanged-tree startup retirement are also implemented.
 The native file I/O profile and guarded incomplete-preparation retirement are implemented.
 Fixed public PDF input seeding and its unchanged-tree retirement are implemented.
-The shared private terminal observer is implemented. Its E11 supervisor integration remains incomplete.
-These functions do not yet supply an executable E11 case.
-A runtime manifest alone does not prove that a program starts in a new root.
-
-Complete the typed E11 supervisor, private credential input, and the lifecycle of changed execution roots.
-Generate the case credential inside that supervisor. Keep it in memory and reuse it for the fixed case commands.
-Verify the copied optional backends, required loader configuration, and cleanup on each VM.
+The shared private observer, typed supervisor, fixed command sequence, and changed-root retirement are implemented.
+`file_dependencies_recipe.py` defines two independent E11 variants with 27 ordered assertions each.
+Both variants require B05 and the pinned PDF. The fixed eight-case development pilot remains unchanged.
+The recipes specify the physical Mac negative-policy block.
+Complete the worker adapter, installed-source binding, independent prerequisites, and operation registration.
+Then obtain installed-product receipts. Native inert controls do not qualify the product.
 Never execute a product or a copied backend as root.
 Keep credentials out of arguments, environment values, configuration records, and public logs.
 Retain the original process and root when a timeout leaves ownership uncertain.
@@ -292,6 +362,18 @@ Run `test_isolation_terminal.py` on native VMs for real private-terminal control
 Check hidden input, credential exposure, authorization refusal, output overflow, deadline retention, and observer errors.
 Require natural child termination and reaping, unchanged frozen matches, and no credential in emitted receipts.
 These terminal controls run as the login user. They do not prove private input inside a changed execution root.
+Run `test_isolation_admission.py` for forged identity, missing native root proof, changed owner, and closed-gate checks.
+Run `test_isolation_commands.py`, `test_isolation_execution.py`, and `test_isolation_execution_root.py` for fixed commands and private-work bounds.
+Run `test_isolation_case.py` and `test_isolation_case_facts.py` for credential reuse, repeat refusal, and predefined facts.
+Run `test_isolation_retirement.py` and `test_isolation_case_operation.py` for process ownership, cleanup, metadata observation, and both source profiles.
+Run `test_file_dependencies_recipe.py` for both variants, B05 admission, ordered assertions, and Mac policy.
+Run `test_isolation_case_native.py` with both native manifests and `LURKER_LAB_PUBLIC_INPUT` on an assigned VM.
+It compiles `tests/fixtures/isolation-case.c` as an inert CLI at the installed entry boundary.
+The fixture exercises private prompts and file lifecycle. It does not implement encryption.
+The control starts the copied real retained backend as the login user.
+It checks both dependency configurations, the four-command sequence, direct public-byte restoration, repeat behavior, and owned cleanup.
+Require unchanged host devices and release the machine lock only after both private roots retire.
+This supplies harness and native loader evidence. It does not supply installed Lurker or cryptographic qualification evidence.
 A missing manifest gives an explicit skip. A skip supplies no native evidence.
 
 The native interface references are:
