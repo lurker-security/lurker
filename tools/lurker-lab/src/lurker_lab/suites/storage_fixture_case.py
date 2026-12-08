@@ -1,0 +1,92 @@
+"""Case-owned Linux fixture authority; administrator execution uses frozen stdlib only."""
+
+import hashlib
+import os
+from pathlib import Path
+import platform
+
+from lurker_lab.common.records import json_bytes
+from .bundles import load_json
+from .linux_guard import administrator_python
+from .linux_storage_fixture import STORAGE_FIXTURE_BASE,administrator_storage_fixture_source
+from .mounted_identity import MountGuard
+from .storage_recipe import storage_smoke_recipe
+
+
+class StorageFixtureFailure(ValueError):
+    def __init__(self,result):
+        super().__init__('installed storage fixture authority did not complete its fixed observation')
+        self.result=result
+
+
+class LinuxStorageFixture:
+    def __init__(self,case,inputs,identity,environment,owner):
+        identifier=case.recipe.get('id');expected=storage_smoke_recipe(identity.host_id,identifier)
+        if (platform.system()!='Linux' or identity.system!='Linux' or os.geteuid()==0
+                or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
+                or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)
+                or case.planned['key']!=expected['key'] or not isinstance(owner,dict)
+                or owner.get('uid')!=identity.uid or owner.get('host_id')!=identity.host_id
+                or owner.get('machine')!=identity.machine or owner.get('boot')!=identity.boot):
+            raise ValueError('installed storage fixture requires its original assigned Linux S03/S04 case')
+        case.guard()
+        self.case,self.inputs,self.identity=case,inputs,identity
+        self.environment=dict(environment);self.owner=load_json(json_bytes(owner))
+        self.transaction=hashlib.sha256((case.plan_sha256+'/'+case.planned['key']).encode()).hexdigest()[:32]
+        self.python=administrator_python();self.sequence=0;self.claim=None;self.state=None;self.uncertain=False
+
+    def call(self,action,*,cleanup=False):
+        self.case.guard()
+        actions={'prepare','inspect','bind-source','observe-open-write','observe-close-write','observe-open-append',
+                 'observe-close-append','observe-open-verify','observe-close-verify','retire'}
+        if (action not in actions or (self.uncertain and action!='inspect') or self.case.retained
+                or self.case.status not in ({'PASS','FAIL'} if cleanup else {'PASS'})
+                or (cleanup and action not in {'inspect','observe-close-write','observe-close-append','observe-close-verify','retire'})):
+            raise ValueError('installed storage fixture cannot change or replay an uncertain operation')
+        if self.state is None and action!='prepare' and not (action=='inspect' and self.sequence>0):
+            raise ValueError('installed storage fixture has not been prepared')
+        if self.state is not None and action=='prepare':raise ValueError('installed storage fixture preparation cannot repeat')
+        self.sequence+=1;label='storage-fixture-'+str(self.sequence)+'-'+action
+        request={'schema':1,'lock':self.owner,'transaction':self.transaction,'action':action}
+        argv=[self.identity.sudo,'-n',self.python,'-I','-S','-B','-c',administrator_storage_fixture_source()]
+        operation=self.case.cleanup_operation if cleanup else self.case.operation
+        was_uncertain=self.uncertain;self.uncertain=True;self.case.cleanup='unknown'
+        result=operation(label,argv,self.case.work,self.environment,timeout_seconds=120,control_input=json_bytes(request))
+        if result['status']!='completed' or result['exit']!=0 or self.case.retained:
+            raise StorageFixtureFailure(result)
+        try:
+            with Path(result['log']).open('rb') as stream:packet=stream.read(65537)
+            if len(packet)>65536:raise ValueError('fixture observation exceeds its bound')
+            value=load_json(packet)
+            if (not isinstance(value,dict) or set(value)!={'schema','claim','state'}
+                    or type(value['schema']) is not int or value['schema']!=1):
+                raise ValueError('fixture observation has unknown fields')
+            claim,state=value['claim'],value['state'];root=STORAGE_FIXTURE_BASE+'/'+self.transaction
+            if (not isinstance(claim,dict) or claim.get('scope')!='installed-storage-fixture' or claim.get('lock')!=self.owner
+                    or claim.get('transaction')!=self.transaction or claim.get('image')!=root+'/source/image'
+                    or claim.get('source_parent')!=root+'/source' or claim.get('mountpoint')!=root+'/mnt'
+                    or not isinstance(state,dict) or state.get('status') not in {'prepared','closed','open','retired'}
+                    or type(state.get('next_phase')) is not int or not 0<=state['next_phase']<=3):
+                raise ValueError('fixture observation changed its original ownership or paths')
+            expected_status=('prepared' if action=='prepare' else 'closed' if action=='bind-source' or action.startswith('observe-close-')
+                             else 'open' if action.startswith('observe-open-') else 'retired' if action=='retire' else state['status'])
+            if state['status']!=expected_status:raise ValueError('fixture observation differs from its requested transition')
+            if self.claim is not None:
+                immutable={key:item for key,item in self.claim.items() if key not in {'source','profile'}}
+                if any(claim.get(key)!=item for key,item in immutable.items()):raise ValueError('original fixture claim changed')
+                if self.claim['source'] is not None and any(claim.get(key)!=self.claim[key] for key in ('source','profile')):
+                    raise ValueError('original fixture source binding changed')
+        except (OSError,ValueError,TypeError,KeyError,RecursionError):
+            raise StorageFixtureFailure(result) from None
+        self.claim,self.state=load_json(json_bytes(claim)),load_json(json_bytes(state))
+        self.uncertain=was_uncertain if action=='inspect' else False
+        self.case.add_evidence(label+'-observation',value)
+        return value
+
+    def mount_guard(self):
+        if self.uncertain or self.case.retained or self.state is None or self.state['status']!='open':
+            raise ValueError('mounted product payload requires its admitted original open fixture')
+        chain=self.state['current_chain']
+        if chain['source']!=self.claim['source'] or chain['profile']!=self.claim['profile']:
+            raise ValueError('mounted product payload source binding changed')
+        return MountGuard(self.claim['mountpoint'],chain['mount'],self.identity.uid)
