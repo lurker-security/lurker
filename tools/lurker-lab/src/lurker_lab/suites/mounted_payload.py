@@ -122,7 +122,9 @@ def run_payload_phase(guard, inputs, phase, journal):
                 if len(data)<=1024*1024 and data.startswith(b'\x00\x05\x16\x07'):
                     allowed[name]=record
         if names-set(allowed) != set(expected):
-            raise PayloadMismatch({'inventory_match':False})
+            raise PayloadMismatch({'inventory_match':False,'observed_entries':len(names),
+                                   'expected_entries':len(expected),'missing_expected':sorted(set(expected)-names),
+                                   'unexpected_entries':len(names-set(expected)-set(allowed))})
         return {'inventory_match':True,'payload_entries':len(expected),'appledouble':allowed}
 
     def verify(name, expected):

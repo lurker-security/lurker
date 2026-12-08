@@ -81,6 +81,10 @@ class MountedPayloadControls(unittest.TestCase):
         extra=self.mount/PAYLOAD_DIRECTORY/'unexpected';extra.write_bytes(b'owned sentinel')
         with self.assertRaises(PayloadFailure) as caught:self.run_phase('append')
         self.assertEqual(caught.exception.receipt['first_failure'],'initial-inventory')
+        observation=caught.exception.receipt['actions'][-1]['observation']
+        self.assertEqual(observation,{'inventory_match':False,'observed_entries':5,'expected_entries':4,
+                                     'missing_expected':[],'unexpected_entries':1})
+        self.assertNotIn('"unexpected"',json.dumps(caught.exception.receipt))
         self.assertEqual(extra.read_bytes(),b'owned sentinel')
 
     def test_sync_failure_preserves_completed_writes_and_durable_failed_prefix(self):
