@@ -13,6 +13,7 @@ from .mount_paths import open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard, mounted_identity
 from .mounted_payload import PayloadFailure, run_payload_phase
+from .mounted_namespace import NamespaceFailure, run_namespace_phase
 from . import native_probe
 from .openbsd_mount import administrator_mount_source
 from .payload_inputs import load_payload_inputs
@@ -25,7 +26,7 @@ def control_manifest(path):
     if not path.is_absolute() or path!=path.resolve(strict=True) or path.stat().st_size>16384:
         raise ValueError('payload control manifest is not its bounded canonical file')
     value=load_json(path.read_bytes())
-    if (not isinstance(value,dict) or set(value)!={'schema','uid','system','inputs','journal','compiler','sudo'}
+    if (not isinstance(value,dict) or set(value)-{'profile'}!={'schema','uid','system','inputs','journal','compiler','sudo'}
             or type(value['schema']) is not int or value['schema']!=1
             or type(value['uid']) is not int or value['uid']!=os.getuid()
             or value['system']!=platform.system() or value['system'] not in {'Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'}
@@ -34,6 +35,9 @@ def control_manifest(path):
         raise ValueError('payload control manifest differs from its assigned native VM')
     if value['sudo'] not in {'/usr/bin/sudo','/usr/local/bin/sudo','/usr/pkg/bin/sudo'}:
         raise ValueError('payload control observer requires the assigned native sudo')
+    value.setdefault('profile','payload-v1')
+    if not isinstance(value['profile'],str) or value['profile'] not in {'payload-v1','namespace-v1'}:
+        raise ValueError('payload control profile is not implemented')
     journal=Path(value['journal'])
     if not journal.is_absolute() or str(journal)!=value['journal'] or journal.parent!=journal.parent.resolve(strict=True):
         raise ValueError('payload control journal must be canonical and exclusive')
@@ -82,6 +86,8 @@ def run_control(manifest, mountpoint, owner, result):
     with MountGuard(mountpoint,expected,os.getuid(),probe) as guard:
         for phase in ('write','append','verify'):
             result['phases'].append(run_payload_phase(guard,inputs,phase,journal/phase))
+            if phase=='write' and manifest['profile']=='namespace-v1':
+                result['namespace']=run_namespace_phase(guard,inputs,'write',journal/'namespace')
     result['status']='PASS'
 
 
@@ -93,11 +99,13 @@ def main(argv=None):
     try:
         if len(args)!=3:raise ValueError('payload control requires its fixed manifest, mount and owner')
         manifest=control_manifest(args[0])
+        result['profile']=manifest['profile']
         owner=load_json(args[2].encode('utf-8'))
         run_control(manifest,args[1],owner,result)
     except BaseException as error:
         result['error_type']=type(error).__name__
-        if isinstance(error,PayloadFailure):result['phases'].append(error.receipt)
+        if isinstance(error,NamespaceFailure):result['namespace']=error.receipt
+        elif isinstance(error,PayloadFailure):result['phases'].append(error.receipt)
     finally:
         # Observation deadlines never authorize a restart, signal or unmount.
         # Wait for each original inspection child before publishing terminality.

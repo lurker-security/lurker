@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.suites.payload_control_worker import control_manifest, main
+from lurker_lab.suites.mounted_namespace import NamespaceFailure
 
 
 class PayloadControlWorkerControls(unittest.TestCase):
@@ -30,6 +31,13 @@ class PayloadControlWorkerControls(unittest.TestCase):
     def test_administrator_worker_is_refused_before_reading_manifest(self):
         with patch('os.geteuid',return_value=0),self.assertRaises(ValueError):control_manifest(str(self.root/'missing'))
 
+    def test_namespace_profile_is_explicit_and_unknown_profiles_are_refused(self):
+        self.assertEqual(control_manifest(str(self.path))['profile'],'payload-v1')
+        self.path.write_text(json.dumps(self.manifest|{'profile':'namespace-v1'}))
+        self.assertEqual(control_manifest(str(self.path))['profile'],'namespace-v1')
+        self.path.write_text(json.dumps(self.manifest|{'profile':'all-unimplemented'}))
+        with self.assertRaises(ValueError):control_manifest(str(self.path))
+
     def test_failure_emits_predefined_report_without_exception_text(self):
         stream=io.StringIO();action=Mock(side_effect=ValueError('unpublished diagnostic'))
         with patch('lurker_lab.suites.payload_control_worker.run_control',action),contextlib.redirect_stdout(stream):
@@ -47,3 +55,12 @@ class PayloadControlWorkerControls(unittest.TestCase):
         self.assertEqual(code,1)
         child.wait.assert_called_once_with();child.kill.assert_not_called();child.terminate.assert_not_called()
         self.assertTrue(json.loads(stream.getvalue())['native_children_terminal'])
+
+    def test_failed_namespace_receipt_is_published_separately_from_data_phases(self):
+        receipt={'schema':1,'phase':'namespace','status':'FAIL','first_failure':'rename-file','actions':[]}
+        stream=io.StringIO()
+        with patch('lurker_lab.suites.payload_control_worker.run_control',side_effect=NamespaceFailure(receipt)),contextlib.redirect_stdout(stream):
+            code=main([str(self.path),'/not-accessed',json.dumps({'uid':os.getuid()})])
+        value=json.loads(stream.getvalue())
+        self.assertEqual((code,value['status'],value['namespace']),(1,'FAIL',receipt))
+        self.assertEqual(value['phases'],[])
