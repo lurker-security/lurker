@@ -4,6 +4,7 @@ import copy
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 from types import SimpleNamespace
 import unittest
@@ -23,7 +24,7 @@ from lurker_lab.suites.native_probe import native_query
 class NativeIsolationRootControls(unittest.TestCase):
     exercise_startup = False
 
-    def test_both_protected_dependency_roots_are_repeatable_inspected_and_retired_without_execution(self):
+    def test_both_protected_dependency_roots_follow_the_declared_lifecycle(self):
         identity = Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_text()))
         self.assertNotEqual(identity.system, 'Darwin')
         selected = json.loads(Path(os.environ['LURKER_LAB_FILE_TOOLS']).read_text())
@@ -66,10 +67,19 @@ class NativeIsolationRootControls(unittest.TestCase):
             return {'exit': result.returncode, 'stdout': result.stdout.decode(), 'stderr': result.stderr.decode()}
         try:
             self.assertEqual(lock.inspect(), owner)
+            boundary = '/bin/echo'
+            if self.exercise_startup:
+                compiler = shutil.which('cc')
+                self.assertIsNotNone(compiler, 'native startup control requires the setup C compiler')
+                boundary = str(journal / 'inert-startup')
+                source = Path(__file__).resolve().parents[1] / 'fixtures/isolation-startup.c'
+                compiled = command([str(Path(compiler).resolve(strict=True)), str(source), '-o', boundary])
+                self.assertEqual(compiled.returncode, 0, 'native inert startup boundary did not compile')
+                Path(boundary).chmod(0o755)
             for missing, retained in (('gnupg', 'openssl'), ('openssl', 'gpg')):
                 entry = {'Linux': '/usr/lib/lurker/bin/lurker', 'NetBSD': '/usr/pkg/bin/lurker'}.get(identity.system, '/usr/local/bin/lurker')
                 records = {}
-                for executable, target in (('/bin/echo', entry), (selected[retained], None)):
+                for executable, target in ((boundary, entry), (selected[retained], None)):
                     manifest = runtime_manifest(executable, identity.system, loader)
                     for record in manifest['files']:
                         path = record['path']
