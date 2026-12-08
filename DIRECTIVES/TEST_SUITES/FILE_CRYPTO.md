@@ -242,7 +242,7 @@ The native mixed-envelope references are:
 ## CMS reference infrastructure
 
 `cms_ber.py`, `cms_metadata.py`, and `cms_reference.py` supply the shared reference operations for the CMS cases.
-E06 uses these reference operations. E07 and E08 still require recipient decoders and installed-product adapters.
+E06 uses these reference operations. E07 and E08 still require installed-product adapters and recipient reference operations.
 Qualification selection and installed-product evidence remain required for all three cases.
 
 Read the CMS structure with a bounded BER observer. Permit definite lengths and native streamed constructed values.
@@ -256,7 +256,8 @@ For shared recipients, observe the KEK and password recipient types separately.
 Record the key-wrap algorithm, wrapped-key length, key-identifier length, and password-derivation fields.
 Decode the PBKDF2 iteration count and explicit or default PRF.
 Keep salts, nonces, IV values, key identifiers, wrapped keys, and encrypted content out of the observations.
-The observer accepts only the implemented shared-recipient envelope shape. Other recipient or attribute forms need an explicit decoder before qualification.
+The observer accepts the implemented shared and KEM recipient types in the four-field envelope shape.
+Other recipient or attribute forms need an explicit decoder before qualification.
 Its `valid` field describes that shape. Each case must still compare the observed algorithms and counts with its frozen profile.
 
 Use the selected setup receipt to identify the native OpenSSL executable and matching libcrypto.
@@ -336,5 +337,36 @@ partial output, leftover staging files, reference proof binding, independent pla
 Assign its native tools with `LURKER_LAB_CMS_TOOLS` as specified above.
 These controls keep an inert installed-CLI boundary. They do not qualify an installed Lurker artifact.
 A Mac policy control on a VM supplies no native Mac acceptance evidence.
+
+## KEM recipient metadata controls
+
+The CMS observer decodes RFC 9629 `KEMRecipientInfo` at its defined field positions.
+Require the KEM other-recipient identifier and version 0. Decode eight required fields and the optional explicit UKM field.
+Permit an issuer and positive serial number, or a bounded subject key identifier.
+Observe algorithm identifiers, parameter forms, encapsulation length, KEK length, wrapped-key length, and UKM length.
+Keep identifier values, issuer names, encapsulations, wrapped keys, and UKM bytes out of the observation.
+An object identifier inside encapsulation data cannot replace the actual algorithm field.
+
+`test_cms_kem_metadata.py` checks both identifier choices and mixed shared and KEM recipients.
+It rejects unknown other-recipient types, unsupported versions, invalid lengths, and extra fields.
+The observer does not select the case profile or prove decryption.
+
+`test_cms_kem_native.py` checks real native envelopes with one ML-KEM-768 and one ML-KEM-1024 certificate.
+Its controls require AES-256-GCM, 1088-byte and 1568-byte encapsulations, HKDF-SHA256, a 32-byte KEK,
+and AES-256 key wrap. Restore independently with each private key and certificate.
+Repeat with native subject key identifiers. Generate all keys in a private temporary directory.
+Keep native output withheld. Do not change host or operator configuration.
+
+Set `LURKER_LAB_CMS_KEM_TOOLS` to an absolute manifest path with the same fields as `LURKER_LAB_CMS_TOOLS`.
+Assign it only after both `file.cms-mlkem-768` and `file.cms-mlkem-1024` are ready.
+An absent assignment gives an explicit skip. These controls do not execute or qualify Lurker.
+E07 and E08 still require their installed CLI, independent reference, and qualification evidence.
+
+The KEM structure and native default references are:
+
+- https://www.rfc-editor.org/rfc/rfc9629.txt
+- https://raw.githubusercontent.com/openssl/openssl/openssl-3.6.0/crypto/cms/cms_asn1.c
+- https://raw.githubusercontent.com/openssl/openssl/openssl-3.6.0/crypto/objects/objects.txt
+- https://docs.openssl.org/3.6/man3/CMS_get0_RecipientInfos/
 
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
