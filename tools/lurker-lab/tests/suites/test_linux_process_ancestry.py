@@ -56,3 +56,8 @@ class OriginalAncestryControls(unittest.TestCase):
                 with self.assertRaises(ValueError):linux_original_ancestry(child,self.parent,1000)
             self.processes[74]=child|{'uids':[1000,0,0,0]}
             with self.assertRaises(ValueError):linux_original_ancestry(self.processes[74],self.parent,1000)
+        self.processes[74]=child
+        with patch('lurker_lab.suites.linux_process_ancestry.root_path',side_effect=lambda path:Path(path)), \
+             patch('pathlib.Path.resolve',return_value=Path('/usr/lib/cargo/bin/sudo')), \
+             patch('os.readlink',return_value='/usr/lib/cargo/bin/sudo'),patch('os.stat',return_value=info):
+            self.assertEqual(linux_original_ancestry(child,self.parent,1000),[child,middle,self.parent])
