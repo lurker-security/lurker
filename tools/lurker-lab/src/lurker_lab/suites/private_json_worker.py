@@ -17,6 +17,7 @@ from .schema import timestamp
 from .linux_process_identity import linux_process_identity
 from .storage_helper_input import LinuxHelperInputAuthority
 from .helper_create_client import HelperCreateObserverClient,validate_helper_create_request
+from .helper_open_client import HelperOpenObserverClient,validate_helper_open_request
 
 
 PRIVATE_JSON_LOG=b'Native helper request and output are withheld.\n'
@@ -58,10 +59,13 @@ def serve(root, data, credentials):
     deadline=beginning+remaining
     authority=(LinuxHelperInputAuthority(intent['helper_admission'],root,intent['deadline'])
                if 'helper_admission' in intent else None)
-    create_context=None;create_observer=None
-    if 'helper_create' in intent:
-        if authority is None:raise ValueError('helper create observer requires installed helper input admission')
-        create_context=validate_helper_create_request(load_json(data),intent['helper_create'],intent['helper_admission'])
+    observer_context=None;lifetime_observer=None;observer_kind=None
+    for kind,validator in (('create',validate_helper_create_request),('open',validate_helper_open_request)):
+        if 'helper_'+kind in intent:
+            if authority is None or observer_kind is not None:
+                raise ValueError('one helper lifetime observer requires installed helper input admission')
+            observer_kind=kind
+            observer_context=validator(load_json(data),intent['helper_'+kind],intent['helper_admission'])
     if authority is not None and intent['argv']!=['/usr/lib/lurker/bin/lurker-helper','run']:
         raise ValueError('private JSON guardian changed its installed helper run command')
     gate_in,gate_out=os.pipe()
@@ -83,9 +87,9 @@ def serve(root, data, credentials):
 
     def pump(wait, capture):
         nonlocal pending,input_complete,failure,captured
-        if create_observer is not None:
-            create_observer.poll()
-            if create_observer.failure is not None:failure=failure or 'helper-create-unproven'
+        if lifetime_observer is not None:
+            lifetime_observer.poll()
+            if lifetime_observer.failure is not None:failure=failure or 'helper-'+observer_kind+'-unproven'
         writing=[process.stdin] if input_authorized and not process.stdin.closed else []
         if not readers and not writing:
             time.sleep(wait);return
@@ -124,15 +128,16 @@ def serve(root, data, credentials):
         if authority is not None:
             try:
                 authority.admit(native_guardian,native_child)
-                if create_context is not None:
-                    create_observer=HelperCreateObserverClient(intent['helper_admission'],create_context,root,intent['deadline'],
+                if observer_context is not None:
+                    observer_type=HelperCreateObserverClient if observer_kind=='create' else HelperOpenObserverClient
+                    lifetime_observer=observer_type(intent['helper_admission'],observer_context,root,intent['deadline'],
                                                                native_guardian,native_child)
-                    create_observer.start()
+                    lifetime_observer.start()
                 input_authorized=True
             except (OSError,ValueError,RuntimeError,TypeError):
                 # This request has never been authorized. In particular, the
                 # final original-pipe drain must not complete its pending input.
-                failure='helper-create-input-refused' if authority.proof is not None and create_context is not None else 'helper-input-refused'
+                failure='helper-'+observer_kind+'-input-refused' if authority.proof is not None and observer_context is not None else 'helper-input-refused'
                 pending=memoryview(b'');process.stdin.close()
         while True:
             if time.monotonic()>=deadline:
@@ -146,14 +151,14 @@ def serve(root, data, credentials):
         if facts['credential_exposed']:failure='credential-exposed'
         if not failure and not input_complete:failure='input-incomplete'
         if not failure and not facts['response_valid']:failure='helper-response-invalid'
-        if create_observer is not None and not failure:
-            if not create_observer.finish(caller_reaped=code is not None,output_eof=not readers):
-                failure='helper-create-unproven'
+        if lifetime_observer is not None and not failure:
+            if not lifetime_observer.finish(caller_reaped=code is not None,output_eof=not readers):
+                failure='helper-'+observer_kind+'-unproven'
         input_processes=authority.active() if authority is not None else []
-        create_processes=create_observer.active() if create_observer is not None else []
-        create_proof=create_observer.observation() if create_observer is not None else None
-        retained=(code is None or bool(readers) or not process.stdin.closed or bool(input_processes) or bool(create_processes)
-                  or create_context is not None and (create_proof is None or not create_proof['valid']))
+        observer_processes=lifetime_observer.active() if lifetime_observer is not None else []
+        observer_proof=lifetime_observer.observation() if lifetime_observer is not None else None
+        retained=(code is None or bool(readers) or not process.stdin.closed or bool(input_processes) or bool(observer_processes)
+                  or observer_context is not None and (observer_proof is None or not observer_proof['valid']))
         atomic_bytes(root/'private-json.log',PRIVATE_JSON_LOG)
         result={'schema':1,'status':'timeout' if failure=='deadline' else 'protocol-error' if failure else 'completed',
                 'exit':code,'protocol_valid':failure is None,'protocol_error':failure,'response':facts,
@@ -162,14 +167,15 @@ def serve(root, data, credentials):
                 'deadline':intent['deadline'],'duration_ms':max(0,int((time.monotonic()-beginning)*1000)),
                 'captured_native_bytes':captured,'log':str(root/'private-json.log'),'output_policy':'withhold'}
         if authority is not None:result.update(helper_input=authority.proof,helper_input_processes=input_processes)
-        if create_context is not None:result.update(helper_create_lifetime=create_proof,helper_create_processes=create_processes)
+        if observer_context is not None:
+            result.update({'helper_'+observer_kind+'_lifetime':observer_proof,'helper_'+observer_kind+'_processes':observer_processes})
         atomic_json(root/'result.json',result)
         # A closed observation is immutable. Continue only the original input
         # and drain late output in memory until every original pipe is closed.
         while process.poll() is None or readers or not process.stdin.closed:pump(0.05,False)
         process.wait()
         if authority is not None:authority.wait()
-        if create_observer is not None:create_observer.wait()
+        if lifetime_observer is not None:lifetime_observer.wait()
         if retained:
             atomic_json(root/'eventual.json',{'schema':1,'exit':process.returncode,'process':identity,
                                              'output_eof':True,'ended':utc_text(utc_now())})
@@ -183,7 +189,7 @@ def serve(root, data, credentials):
             except OSError:time.sleep(0.05)
         process.wait()
         if authority is not None:authority.wait()
-        if create_observer is not None:create_observer.wait()
+        if lifetime_observer is not None:lifetime_observer.wait()
         atomic_json(root/'child-terminal.json',{'schema':1,'process':identity,'exit':process.returncode,'output_eof':True})
 
 
