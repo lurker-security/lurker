@@ -224,3 +224,69 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
         result,authority,_=self.serve_installed_lease_control('early-failure')
         self.assertEqual((result['protocol_error'],result['retained'],result['prompts'],authority.calls),('authorization-prompt',True,0,0))
         self.assertFalse(result['lease_retirement']['complete'])
+
+    def serve_installed_create_control(self,outcome):
+        """Actual private PTY and stage checks; installed/native authorities are synthetic."""
+        self.root.mkdir(mode=0o700)
+        context=self.context|{'lease_tools':{'cli_sha256':'a'*64,'helper_sha256':'b'*64}}
+        code=(HIDDEN+'''values=[]
+for prompt in (b'Enter passphrase for '+os.fsencode(stage)+b': ',b'Verify passphrase: ',b'Enter passphrase for '+os.fsencode(stage)+b': '):
+ tty.write(prompt);values.append(tty.readline())
+tty.write(b'\\n')
+if not (len(values[0])>16 and values[0]==values[1]==values[2]):raise SystemExit(9)
+stage.rename(image)
+''' if outcome!='unavailable' else HIDDEN+'''tty.write(b'Enter passphrase for '+os.fsencode(stage)+b': ')
+time.sleep(0.6);marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
+''')
+        self.binary.write_text('#!'+sys.executable+'\n'+code);self.binary.chmod(0o700)
+        intent={'argv':['/usr/lib/lurker/bin/lurker','create',str(self.image),'0.5'],'cwd':str(self.directory),
+                'environment':{'HOME':str(self.directory),'PATH':'/usr/bin:/bin'},
+                'prompts':['linux-format','linux-verify','linux-initialize'],
+                'deadline':utc_text(utc_now()+timedelta(seconds=5)),'output_policy':'withhold','storage_context':context}
+        atomic_json(self.root/'intent.json',intent);instances=[];test=self
+        class Authority:
+            def __init__(self,*args):self.retirement=None;self.calls=[];self.submissions=[];self.finishes=0;instances.append(self)
+            def prove_stage(self,stage,source,pid,index):
+                self.calls.append((stage,source,pid,index))
+                test.assertIn('.image.lurker-tmp-'+str(pid)+'-',stage)
+                test.assertEqual((source['mode'],source['bytes']),(0o100600,536870912))
+                if outcome=='unavailable' and len(self.calls)==2:raise NativeProbeTimeout({'pid':5001})
+            def stage_submitted(self,index):self.submissions.append(index)
+            def finish(self):
+                self.finishes+=1
+                with test.assertRaises(ChildProcessError):os.waitpid(self.calls[0][2],os.WNOHANG)
+                self.retirement={'schema':1,'system':'Linux','boot':'original-boot',
+                                 'processes':{role:{'pid':7001+index,'original_absent':outcome!='present'}
+                                              for index,role in enumerate(('format','initialize'))}}
+                if outcome=='present':raise ValueError('original crypto process remains present')
+                return self.retirement
+            def retirement_complete(self):return self.retirement is not None and all(v['original_absent'] for v in self.retirement['processes'].values())
+            def retirement_pending(self):return [] if self.retirement_complete() else [{'pid':7001,'authority':'proc-start-ticks','original_absence':'unconfirmed'}]
+            def active(self):return []
+            def wait(self):pass
+        original_exec=os.execve
+        def inert_exec(path,argv,environment):
+            if path!='/usr/lib/lurker/bin/lurker':os._exit(102)
+            original_exec(str(self.binary),[str(self.binary),*argv[1:]],environment)
+        with patch('lurker_lab.suites.terminal_worker.LinuxCreatePromptAuthority',Authority),patch('os.execve',new=inert_exec):
+            terminal_worker.serve(self.root,[SECRET]*3)
+        self.assert_private();return read_json(self.root/'result.json'),instances[0]
+
+    def test_installed_create_control_checks_six_policy_observations_before_three_private_inputs(self):
+        result,authority=self.serve_installed_create_control('absent')
+        self.assertEqual((result['status'],result['exit'],result['retained']),('completed',0,False))
+        self.assertEqual([call[3] for call in authority.calls],[0,0,1,1,2,2])
+        self.assertEqual(authority.submissions,[0,1,2]);self.assertEqual(authority.finishes,1)
+        self.assertTrue(result['lease_retirement']['complete'])
+
+    def test_installed_create_unavailable_recheck_withholds_secret_and_preserves_first_result(self):
+        result,authority=self.serve_installed_create_control('unavailable')
+        self.assertEqual((result['protocol_error'],result['prompts'],result['retained']),('storage-prompt-proof-unavailable',0,True))
+        self.assertEqual((authority.submissions,authority.finishes),([],0))
+        self.assertEqual((self.directory/'marker.txt').read_text(),'no-input')
+        self.assertEqual(read_json(self.root/'result.json'),result);self.assertEqual(read_json(self.root/'eventual.json')['exit'],0)
+
+    def test_installed_create_present_crypto_keeps_resource_uncertainty_after_cli_reaping(self):
+        result,authority=self.serve_installed_create_control('present')
+        self.assertEqual((result['protocol_error'],result['retained'],authority.finishes),('storage-lease-release-unconfirmed',True,1))
+        self.assertFalse(result['lease_retirement']['complete'])

@@ -131,3 +131,14 @@ class StoragePromptControls(unittest.TestCase):
         with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid,lambda _:self.observe('/dev/loop8'))
         for tools in (None,{}, {'cli_sha256':'a'*64,'helper_sha256':'bad'},{'cli_sha256':'a'*64,'helper_sha256':'b'*64,'path':'/untrusted'}):
             with self.assertRaises(ValueError):validate_linux_prompt_context(context|{'lease_tools':tools})
+
+    def test_installed_create_rechecks_native_policy_for_each_input_and_preserves_submission_order(self):
+        context=self.context()|{'lease_tools':{'cli_sha256':'a'*64,'helper_sha256':'b'*64}}
+        authority=Mock();matcher=LinuxStoragePrompts(context,self.pid,authority)
+        for supplied,prompt in enumerate((self.prompt(self.stage),b'Verify passphrase: ',self.prompt(self.stage))):
+            self.assertEqual(matcher.match(prompt,supplied),'prompt');matcher.before_submit(supplied);matcher.submitted()
+        self.assertEqual(authority.prove_stage.call_count,6)
+        self.assertEqual([call.args[-1] for call in authority.prove_stage.call_args_list],[0,0,1,1,2,2])
+        self.assertTrue(all(call.args[:3]==(str(self.stage),matcher.bound,self.pid) for call in authority.prove_stage.call_args_list))
+        self.assertEqual(authority.stage_submitted.call_args_list,[unittest.mock.call(index) for index in range(3)])
+        with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid)

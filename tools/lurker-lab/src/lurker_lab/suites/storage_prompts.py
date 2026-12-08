@@ -52,6 +52,7 @@ class LinuxStoragePrompts:
         if (platform.system()!='Linux' or os.geteuid()==0 or os.getuid()!=os.geteuid()
                 or os.getuid()!=self.context['lock']['uid'] or type(pid) is not int or pid<=0
                 or (self.context['action']!='create' and not callable(observe_loop))
+                or (self.context['action']=='create' and 'lease_tools' in self.context and not callable(getattr(observe_loop,'prove_stage',None)))
                 or (self.context['action']!='create' and 'lease_tools' in self.context and not callable(getattr(observe_loop,'prove',None)))):
             raise ValueError('Linux storage prompts require their original native login-user command')
         self.pid,self.observe_loop=pid,observe_loop
@@ -107,12 +108,16 @@ class LinuxStoragePrompts:
             raise ValueError('cryptsetup loop has no exact writable original kernel backing proof')
         self.loop=path
 
+    def _create_proof(self,supplied):
+        if 'lease_tools' in self.context:self.observe_loop.prove_stage(self.staged,self.bound,self.pid,supplied)
+
     def match(self, tail, supplied):
         if supplied!=self.next_prompt:return 'unexpected-credential-prompt'
         line=tail.split(b'\n')[-1].lstrip(b'\r').rstrip(b' \t')
         if line==b'Verify passphrase:':
             if self.context['action']!='create' or supplied!=1:return 'unexpected-credential-prompt'
-            try:self._stage(self.staged)
+            try:self._stage(self.staged);self._create_proof(supplied)
+            except NativeProbeTimeout:return 'storage-prompt-proof-unavailable'
             except (OSError,ValueError,TypeError):return 'storage-prompt-source-mismatch'
             return 'prompt'
         prefix=b'Enter passphrase for '
@@ -123,6 +128,7 @@ class LinuxStoragePrompts:
                 if self.context['action']=='create':
                     if supplied not in {0,2}:return 'unexpected-credential-prompt'
                     self._stage(path)
+                    self._create_proof(supplied)
                 else:
                     if supplied!=0:return 'unexpected-credential-prompt'
                     self._loop(path)
@@ -135,8 +141,9 @@ class LinuxStoragePrompts:
 
     def before_submit(self, supplied):
         if supplied!=self.next_prompt:raise ValueError('cryptsetup prompt submission order changed')
-        if self.context['action']=='create':self._stage(self.staged)
+        if self.context['action']=='create':self._stage(self.staged);self._create_proof(supplied)
         else:self._loop(self.loop)
 
     def submitted(self):
+        if self.context['action']=='create' and 'lease_tools' in self.context:self.observe_loop.stage_submitted(self.next_prompt)
         self.next_prompt+=1

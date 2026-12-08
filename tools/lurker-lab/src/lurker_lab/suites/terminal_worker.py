@@ -17,6 +17,7 @@ from .commands import utc_now, utc_text
 from .schema import slug, timestamp
 from .native_probe import NativeProbeTimeout
 from .storage_prompt_authority import LinuxPromptAuthority
+from .storage_create_authority import LinuxCreatePromptAuthority
 from .storage_prompts import LinuxStoragePrompts
 from .storage_commands import storage_cli_command
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
@@ -79,7 +80,8 @@ def serve(root, credentials):
         if not options:raise ValueError('native storage prompts require withheld output')
         context=intent['storage_context']
         if context.get('action')!='create':authority=LinuxPromptAuthority(context,root,intent['deadline'])
-        lease_required=context.get('action')!='create' and 'lease_tools' in context
+        elif 'lease_tools' in context:authority=LinuxCreatePromptAuthority(context,root,intent['deadline'])
+        lease_required='lease_tools' in context
         matcher=LinuxStoragePrompts(context,1,authority)
         if (intent['prompts']!=matcher.prompts or len(set(credentials))!=1 or len(credentials[0])>64
                 or ('lease_tools' in context and intent['argv'][0]!='/usr/lib/lurker/bin/lurker')
