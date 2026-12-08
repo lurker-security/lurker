@@ -240,17 +240,20 @@ Read bounded role arguments only after installed executable admission.
 Require one exact source descriptor, writable autoclear loop, and connected control peer through the native lease join.
 Reject ambiguous matches. Repeat the executable, ancestry, endpoint, source, and peer observations.
 After discovery, bind repeated requests to the same original root workflow.
-Require the original JSON guardian to hold two distinct kernel process handles for the workflow and lease process.
-Repeat live admission with both handle witnesses. A discovered process alone is insufficient.
+Require the fixed root observer to hold two distinct kernel process handles for the workflow and lease process.
+The original JSON guardian must retain that observer's original process and metadata pipes.
+Repeat live admission with both root handle witnesses. A discovered process alone is insufficient.
+Keep the existing login-guardian witness interface for its separate callers.
 
 Use `observe_helper_process_absence()` only for the already-admitted original workflow and its lease child.
 Check both original births independently with the existing root-only absence observer.
 An exited lease child can remain present while its parent is alive. An absent lease child does not prove workflow retirement.
 Require separate source and native-resource release before fixture deletion or lock release.
 
-The source-lease and two-root-process retirement observers are not yet connected to the private JSON guardian.
+The persistent source-lease observer is connected to the private JSON guardian through `helper_open`.
 The original caller's installed input admission is connected through `helper_admission`.
-Complete live observation, original handle retention, and retirement before S04 registration.
+Require live observation, original handle retention, and retirement for every open.
+Verify installed S04 execution before registration.
 Do not infer a lease from expected KDF duration or infer process absence from a missed observation.
 This open observer does not establish helper-create invocation policy or staged-file ownership.
 
@@ -282,7 +285,7 @@ An empty scan returns pending. It does not prove absence or completed create.
 Reject ambiguous stages, workflows, and crypto processes. Do not hide a failed
 native policy proof as pending. Run `test_linux_helper_create_discovery.py` for
 these component controls. The persistent observer and private JSON connection
-are still required before S04 can run.
+are implemented. Installed S04 execution remains unverified.
 
 Use `HelperCreateLifetime` for the persistent root observer's create sequence.
 Keep separate witnessed process handles for the original root workflow,
@@ -297,7 +300,7 @@ This component proves invocation and process retirement only. Keep create
 success unproven until the helper response, source publication, native format,
 and complete case assertions pass. Run `test_linux_helper_create_lifetime.py`
 for sequence controls. The create observer client is connected to private JSON.
-Open-lease integration and installed S04 execution remain incomplete.
+The persistent open-lease connection is implemented. Installed S04 execution remains unverified.
 
 Use `administrator_helper_create_observer_source()` for the fixed observer server.
 Send only bounded original metadata and an absolute deadline through its pipe.
@@ -331,6 +334,36 @@ Run `test_helper_create_facts.py`, `test_helper_create_client.py`, and
 `test_private_json_create.py` for metadata and real-pipe controls. These controls
 do not execute installed Lurker and give no S04 product acceptance credit.
 
+Use `HelperOpenLifetime` for each Linux S04 open. Bind its request to the
+protected fixture journal, original caller-owned image, and next closed phase.
+Use `find_helper_source_lease()` while discovery is pending. An empty scan
+proves neither completion nor absence. Capture the original root workflow and
+lease child handles. Repeat the complete source, loop, installed executable,
+ancestry, endpoint, and connected-peer checks after capture. A failed repeated
+observation is a refusal. Do not return it to the pending state.
+
+Use `administrator_helper_open_observer_source()` and `HelperOpenObserverClient`
+for the fixed metadata pipe. The guardian must admit input delivery and original
+observer readiness before sending the private mount request. Send finish only
+after the original caller is reaped and both output pipes reach EOF. Require
+both original root handles to be terminal and both original births to be absent.
+A zombie remains present. Preserve the first refusal and retain original
+processes until their natural completion. Do not signal those processes.
+
+Keep credentials outside this observer channel. Bind `helper_open` to the exact
+source, mountpoint, and write, append, or verify phase. Reject unknown evidence
+fields before publication. Require distinct original handle witnesses and a
+valid observer exit with pipe EOF. Keep `mounted_source_proven` false in the
+observer record. Match its observed loop to the independently inspected mounted
+source chain before payload access. Native payload, close, reopen, final release,
+and inventory assertions remain required.
+
+Run `test_linux_helper_open_lifetime.py`, `test_linux_helper_open_observer.py`,
+`test_helper_open_facts.py`, `test_helper_open_client.py`, and
+`test_private_json_open.py` for component and pipe controls. These controls do
+not execute installed Lurker. They give no S04 product acceptance credit.
+Keep S04 unregistered until installed execution is verified.
+
 Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
 Supply the original caller, image identity, package digest, and optional already-selected root workflow.
 Do not supply a loop pathname to that discovery interface.
@@ -347,7 +380,8 @@ Read only the observer's own pidfd metadata. Reject foreign targets, terminal ha
 The existing login-guardian witness interfaces retain their own admission rules.
 The short native control closes its root observer handles after live admission.
 Its original login guardian retains separate handles through ordinary release.
-Implement a persistent observer and its first-result rules before using this path for noninteractive S04 qualification.
+Use the persistent open observer and its first-result rules for this noninteractive path.
+Verify installed S04 execution before registration.
 
 ## Installed Linux fixture authority
 
