@@ -51,6 +51,9 @@ The coordinator observes all host identities before dispatch. It uses `parallel_
 Each worker executes only its host's 25 keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
 An unavailable host remains in the report. An unrelated host failure does not cancel the other hosts.
+Do not dispatch a host with an unavailable or invalid setup apply receipt.
+Record its setup problem in the frozen report limits. Keep its planned keys visible and continue the other hosts.
+Never substitute an older apply receipt for an invalid newer one.
 The report remains a development report. The complete qualification catalog is still required for `run`.
 
 Read `qualification_round` and `qualification_report` from the console output.
