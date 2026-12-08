@@ -14,11 +14,12 @@ import uuid
 
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.lock import HostLock
-from lurker_lab.common.records import atomic_json,json_bytes
+from lurker_lab.common.records import atomic_json,json_bytes,sha256_file
 from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux_lease_identity import lease_primitives_source
+from lurker_lab.suites.linux_lease_admission import trusted_process_executable
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_identity import linux_process_identity
 from lurker_lab.suites.native_probe import native_query
@@ -97,15 +98,17 @@ raise SystemExit(0 if result['state']=='released' else 1)
 
 
 def native_lease_observer_source():
-    return lease_primitives_source()+r'''
+    return lease_primitives_source()+'\n'+inspect.getsource(trusted_process_executable)+r'''
 try:
  raw=sys.stdin.buffer.read(32769);request=load_json(raw)
- if len(raw)>32768 or set(request)!={'schema','lock','image','expected_image','loop','client','helper'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native lease join request')
+ if len(raw)>32768 or set(request)!={'schema','lock','image','expected_image','loop','client','helper','helper_executable'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native lease join request')
  owner=guard_owner(request['lock'])
  if request['client']['uids']!=[owner['uid']]*4:raise ValueError('native lease control has a foreign caller')
  observation={name:request[name] for name in ('schema','lock','image','expected_image','loop')}
  loop=observe_linux_loop(observation)
+ executable=trusted_process_executable(request['helper']['pid'],request['helper_executable']['path'],request['helper_executable']['sha256'])
  result=linux_lease_source_peer(request['client'],request['helper'],request['expected_image'],loop)
+ result['helper_executable']=executable
  if observe_linux_loop(observation)!=loop:raise ValueError('native loop changed after lease join')
  guard_owner(owner)
  print(json.dumps({'schema':1,'scope':'native-lease-join-control','product_qualification':False,'proof':result},sort_keys=True))
@@ -189,7 +192,8 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
                 return bytes(data)
             length=struct.unpack('>I',receive(4))[0];self.assertLessEqual(length,16384);claim=json.loads(receive(length))
             self.assertEqual((claim['process']['pid'],claim['process']['uids']),(peer[0],[0]*4));atomic_json(journal/'claim.json',claim)
-            request=claim['observation']|{'client':linux_process_identity(os.getpid()),'helper':claim['process']}
+            request=claim['observation']|{'client':linux_process_identity(os.getpid()),'helper':claim['process'],
+                        'helper_executable':{'path':administrator_python(),'sha256':sha256_file(administrator_python())}}
             code,value=query(native_lease_observer_source(),request);self.assertEqual(code,0,value)
             self.assertFalse(value['product_qualification']);self.assertEqual(value['proof']['source'],source)
             self.assertEqual(value['proof']['control']['helper']['peer_inode'],value['proof']['control']['client']['socket_inode'])
