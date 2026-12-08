@@ -35,6 +35,7 @@ class NativeCMS:
         self.bio_read = bind('BIO_read', integer, pointer, pointer, integer)
         self.bio_free = bind('BIO_free_all', None, pointer)
         self.cms_new = bind('CMS_encrypt', pointer, pointer, pointer, pointer, unsigned)
+        self.add_certificate = bind('CMS_add1_recipient_cert', pointer, pointer, pointer, unsigned)
         self.add_key = bind('CMS_add0_recipient_key', pointer, pointer, integer, pointer, size, pointer, size, pointer, pointer, pointer)
         self.add_password = bind('CMS_add0_recipient_password', pointer, pointer, integer, integer, integer, pointer, c.c_ssize_t, pointer)
         self.cms_write = bind('i2d_CMS_bio_stream', integer, pointer, pointer, pointer, integer)
@@ -118,10 +119,42 @@ class NativeCMS:
 
     def encrypt(self, data, mode, secret):
         self.validate(data, mode, secret)
+        return self.encrypt_envelope(data, **{mode: secret})
+
+    @staticmethod
+    def validate_envelope(data, certificates, key, passphrase):
+        if (type(data) is not bytes or not 0 < len(data) <= MAX_BYTES - 65536
+                or type(certificates) not in {tuple, list}
+                or not 1 <= len(certificates) + (key is not None) + (passphrase is not None) <= 8
+                or any(type(value) is not bytes or not 0 < len(value) <= 65536 for value in certificates)):
+            raise ValueError('native CMS envelope requires bounded recipient inputs')
+        for mode, secret in (('key', key), ('passphrase', passphrase)):
+            if secret is not None:
+                NativeCMS.validate(data, mode, secret)
+
+    def read_pem(self, reader, data, owned):
+        password_callback = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_int, c.c_int, c.c_void_p)(lambda *_: -1)
+        value = self.required(reader(self.input(data), None, c.cast(password_callback, c.c_void_p), None))
+        owned.append(value)
+        return value
+
+    def encrypt_envelope(self, data, *, certificates=(), key=None, passphrase=None):
+        self.validate_envelope(data, certificates, key, passphrase)
         self.clear_errors()
         flags = 0x80 | 0x1000
         envelope = self.required(self.cms_new(None, None, self.aes_gcm(), flags | 0x4000))
         self.envelopes.append(envelope)
+        for encoded in certificates:
+            certificate = self.read_pem(self.read_certificate, encoded, self.certificates)
+            self.required(self.add_certificate(envelope, certificate, 0))
+        for mode, secret in (('key', key), ('passphrase', passphrase)):
+            if secret is not None:
+                self.add_shared(envelope, mode, secret)
+        output = self.output()
+        self.required(self.cms_write(output, envelope, self.input(data), flags))
+        return self.result(output)
+
+    def add_shared(self, envelope, mode, secret):
         credential = self.owned_bytes(secret)
         if mode == 'key':
             identifier = self.owned_bytes(b'\x01')
@@ -130,9 +163,6 @@ class NativeCMS:
         else:
             self.required(self.add_password(envelope, 1400000, 0, 0, credential, len(secret), self.aes_cbc()))
         self.allocations.remove((credential, len(secret)))
-        output = self.output()
-        self.required(self.cms_write(output, envelope, self.input(data), flags))
-        return self.result(output)
 
     def decrypt(self, encoded, mode, secret):
         self.validate(encoded, mode, secret)
@@ -154,13 +184,8 @@ class NativeCMS:
                 or any(type(value) is not bytes or not 0 < len(value) <= 65536 for value in (private_key, certificate))):
             raise ValueError('native CMS recipient reference requires bounded private inputs')
         self.clear_errors()
-        # An encrypted or invalid key must fail without consulting a terminal.
-        password_callback = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_int, c.c_int, c.c_void_p)(lambda *_: -1)
-        callback = c.cast(password_callback, c.c_void_p)
-        key = self.required(self.read_private_key(self.input(private_key), None, callback, None))
-        self.keys.append(key)
-        cert = self.required(self.read_certificate(self.input(certificate), None, callback, None))
-        self.certificates.append(cert)
+        key = self.read_pem(self.read_private_key, private_key, self.keys)
+        cert = self.read_pem(self.read_certificate, certificate, self.certificates)
         envelope = self.required(self.cms_read(self.input(encoded), None))
         self.envelopes.append(envelope)
         output = self.output()

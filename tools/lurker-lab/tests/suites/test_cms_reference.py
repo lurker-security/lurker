@@ -75,6 +75,15 @@ class CMSReferenceInputTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 NativeCMS.validate(data, mode, secret)
 
+    def test_envelope_inputs_require_bounded_payloads_and_one_to_eight_valid_credentials(self):
+        for data, certificates, key, password in ((b'input', (), None, None), (b'', (), bytes(32), None),
+                (b'input', b'not-a-certificate-list', bytes(32), None), (b'input', [b''], None, None),
+                (b'input', [b'certificate'] * 8, bytes(32), None), (b'input', (), bytes(31), None),
+                (b'input', (), None, b'short')):
+            with self.assertRaises(ValueError):
+                NativeCMS.validate_envelope(data, certificates, key, password)
+        NativeCMS.validate_envelope(b'input', [b'certificate-a', b'certificate-b'], bytes(32), b'private-valid-control-password')
+
     def test_recipient_request_keeps_key_and_certificate_private_and_uses_the_exact_reference_method(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
