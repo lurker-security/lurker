@@ -39,10 +39,25 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         site = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
         self.site = replace(site, output_root=self.fixture.root / "coordinator", fixture_cache=self.fixture.root / "fixture-cache")
 
-    def prepare(self, identifier="pilot-native-control", host="debian"):
+    def prepare(self, identifier="pilot-native-control", host="debian", suite="smoke"):
         with patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH")), \
              patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture")):
-            return prepare_pilot(self.site, self.source, "HEAD", host, version=tool_identity(), identifier=identifier)
+            return prepare_pilot(self.site, self.source, "HEAD", host, version=tool_identity(), identifier=identifier, suite=suite)
+
+    def test_file_suite_freezes_all_file_variants_and_its_scope_before_ssh(self):
+        root = self.prepare(suite="file")
+        frozen = verify_archive(root)
+        self.assertEqual(frozen["catalog"]["kind"], "file-pilot")
+        self.assertEqual(len(frozen["plan"]["plan"]), 23)
+        self.assertIn("E01 through E11", frozen["presentation"]["limits"][0])
+        self.assertEqual(frozen["presentation"]["kind"], "pilot")
+        self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
+
+    def test_unknown_suite_is_rejected_before_source_or_host_operations(self):
+        with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("invalid selection must not read source")):
+            with self.assertRaisesRegex(ValueError, "unknown development suite"):
+                self.prepare(suite="unknown")
+        self.assertFalse(self.site.output_root.exists())
 
     def test_native_source_bundle_catalog_assets_and_missing_prerequisites_are_frozen_before_ssh(self):
         root = self.prepare()

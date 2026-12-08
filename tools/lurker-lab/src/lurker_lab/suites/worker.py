@@ -18,7 +18,7 @@ from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
 from .cases import Case
-from .catalog import pilot_catalog
+from .development_catalog import CATALOG_SUITES, development_catalog
 from .commands import utc_now, utc_text
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
@@ -116,10 +116,12 @@ def execute(request, job):
     if (handoff["status"] != "available" or handoff["receipt"].get("prerequisites", {}).get("report-runtime") != request["report_runtime"]
             or request["report_runtime"]["python"] != request["python"]):
         raise ValueError("native launch runtime differs from the frozen setup handoff")
-    if frozen["catalog"]["kind"] != "pilot":
+    if frozen["catalog"]["kind"] not in CATALOG_SUITES:
         raise ValueError("this worker requires an implemented qualification catalog before a full round")
     first = next(recipe for recipe in frozen["catalog"]["recipes"].values() if recipe["id"] == "B01")
-    expected_catalog, expected_rows = pilot_catalog(plan["hosts"], first["parameters"]["lockfile_sha256"], supported_operations(host.id))
+    expected_catalog, expected_rows = development_catalog(
+        plan["hosts"], first["parameters"]["lockfile_sha256"], supported_operations(host.id),
+        suite=CATALOG_SUITES[frozen["catalog"]["kind"]])
     if expected_catalog != frozen["catalog"] or expected_rows != plan["plan"]:
         raise ValueError("native executable recipes differ from the suite's predefined catalog")
     roots = host.resolved_roots(identity.home)

@@ -15,7 +15,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
-from .catalog import pilot_catalog
+from .development_catalog import development_catalog
 from .commands import utc_now, utc_text
 from .deb_build import ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
@@ -34,12 +34,12 @@ def source_bytes(repo, commit, name):
     return subprocess.check_output(["git", "--no-optional-locks", "-C", str(repo), "show", commit + ":" + name])
 
 
-def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=None):
+def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=None, suite="smoke"):
     if host_id not in site.hosts:
         raise ValueError("pilot requires one configured host ID")
     registered = supported_operations(host_id)
     # Adapter coverage is checked before source transfers, downloads or SSH.
-    pilot_catalog([host_id], "0" * 64, registered)
+    development_catalog([host_id], "0" * 64, registered, suite=suite)
     version = version or tools_identity()
     profile = load_profile(host_id)
     handoff = local_handoff(site.output_root, host_id, profile["sha256"])
@@ -48,7 +48,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         temporary = Path(temporary)
         source = bundle_source(repo, revision, temporary / "source.bundle")
         lockfile = source_bytes(repo, source["commit"], "Cargo.lock")
-        catalog, rows = pilot_catalog([host_id], hashlib.sha256(lockfile).hexdigest(), registered)
+        catalog, rows = development_catalog([host_id], hashlib.sha256(lockfile).hexdigest(), registered, suite=suite)
         selected_assets = MACOS_ASSETS if host_id == "macos" else ASSETS
         assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in selected_assets}
         fixtures, payloads = pilot_fixtures(site.fixture_cache)
@@ -64,9 +64,11 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                 "product_commit": source["commit"], "product_tree": source["tree"], "suite_commit": version["commit"],
                 "inventory_sha256": hashlib.sha256(inventory_data).hexdigest(), "fixtures_sha256": hashlib.sha256(fixture_data).hexdigest(),
                 "hosts": [host_id], "plan": rows}
+        selection = ("build, installed CLI and age passphrase cases" if suite == "smoke" else
+                     "build, installed CLI and E01 through E11 file cases")
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host_id: PLATFORMS[host_id]},
                         "matrix": {host_id: ["not selected"] * 10},
-                        "limits": ["Development pilot: build, installed CLI and age passphrase cases only.",
+                        "limits": ["Development pilot: " + selection + " only.",
                                    "Filesystem, device, desktop and recovery qualification remains outside this pilot scope."]}
         inputs = {"catalog.json": json_bytes(catalog), "fixtures.json": fixture_data, "inventory.json": inventory_data,
                   "profiles.json": json_bytes({"schema": 1, "hosts": {host_id: profile}}),

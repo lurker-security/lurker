@@ -48,6 +48,13 @@ class NativeWorkerControlTests(unittest.TestCase):
                 "tools_sha256": sha256_file(archive / "tools.zip"), "python": sys.executable, "report_runtime": self.runtime}
 
     def test_stale_setup_produces_all_predefined_receipts_and_an_offline_incomplete_report(self):
+        self.check_stale_setup(self.request, 8)
+
+    def test_file_selection_produces_every_receipt_and_both_reports_without_a_model(self):
+        archive = self.fixture.prepare(identifier="pilot-file-control", suite="file")
+        self.check_stale_setup(self.packet(archive), 23)
+
+    def check_stale_setup(self, request, planned):
         observed = {"ready": False, "issues": [{"id": "setup.receipt", "problem": "controlled stale setup"}],
                     "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
@@ -61,12 +68,12 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.checkout_source", side_effect=AssertionError("stale setup must not clone")), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=AssertionError("stale setup must not execute")):
             lock.return_value.acquire.return_value = {"token": "1" * 32}
-            result = execute(self.request, self.job)
+            result = execute(request, self.job)
             lock.return_value.release.assert_called_once()
         self.assertEqual((result["status"], result["lock_retained"]), ("INCOMPLETE", False))
         bundle = Path(result["bundle"])
         results = read_json(bundle / "native" / result["round"] / "reports/1/hosts/debian/results.json")
-        self.assertEqual(results["counts"], {"planned": 8, "PASS": 0, "FAIL": 0, "BLOCKED": 8, "MISSING": 0, "INVALID": 0})
+        self.assertEqual(results["counts"], {"planned": planned, "PASS": 0, "FAIL": 0, "BLOCKED": planned, "MISSING": 0, "INVALID": 0})
         self.assertTrue(Path(result["report"]).is_file())
         self.assertEqual(read_json(bundle / "host.json")["cleanup"], "clean")
 
