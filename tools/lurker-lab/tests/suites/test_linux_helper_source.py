@@ -8,13 +8,15 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_helper_source import administrator_helper_source_lease_source,observe_helper_source_lease
+from lurker_lab.suites.linux_helper_source import (administrator_helper_source_lease_source,linux_source_loop_candidates,
+                                                 observe_helper_source_lease)
 
 
 class HelperSourceDiscoveryControls(unittest.TestCase):
     def setUp(self):
         self.module='lurker_lab.suites.linux_helper_source.';self.owner={'uid':1000,'boot':'original'}
-        self.launcher={'pid':100001,'ppid':100000,'uids':[1000]*4,'boot':'original','start_ticks':700,'state':'S','namespaces':{}}
+        self.launcher={'schema':1,'system':'Linux','birth_authority':'proc-start-ticks','pid':100001,'ppid':100000,
+                       'uids':[1000]*4,'boot':'original','start_ticks':700,'state':'S','namespaces':{}}
         self.client=self.launcher|{'pid':100002,'ppid':100001,'uids':[0]*4,'start_ticks':701}
         self.helper=self.client|{'pid':100003,'ppid':100002,'start_ticks':702}
         self.processes={item['pid']:item for item in (self.launcher,self.client,self.helper)}
@@ -27,6 +29,7 @@ class HelperSourceDiscoveryControls(unittest.TestCase):
         self.block={'kind':'block','fd':8,'flags':os.O_RDWR,'rdevice':os.makedev(7,73)}
         self.descriptors=[self.regular,self.block]
         self.enterContext(patch(self.module+'guard_owner',return_value=self.owner))
+        self.enterContext(patch('os.geteuid',return_value=0))
         self.identity=self.enterContext(patch(self.module+'linux_process_identity',side_effect=lambda pid:self.processes[pid]))
         self.installed=self.enterContext(patch(self.module+'trusted_process_executable',return_value=self.executable))
         self.enterContext(patch(self.module+'linux_helper_run_role',return_value=True))
@@ -99,6 +102,22 @@ class HelperSourceDiscoveryControls(unittest.TestCase):
         self.fds.side_effect=PermissionError('metadata unavailable')
         with self.assertRaises(PermissionError):observe_helper_source_lease(self.request)
         self.full.assert_not_called()
+
+    def test_candidate_reader_rechecks_the_original_root_birth_after_descriptor_observation(self):
+        original=self.identity.side_effect;count=0
+        def identity(pid):
+            nonlocal count
+            if pid==self.helper['pid']:count+=1
+            value=original(pid)
+            return value|{'start_ticks':999} if pid==self.helper['pid'] and count>1 else value
+        self.identity.side_effect=identity
+        with self.assertRaises(ValueError):linux_source_loop_candidates(self.helper,self.source)
+
+    def test_candidate_reader_cannot_accept_a_caller_role_or_unbounded_loop_inventory(self):
+        with self.assertRaises(ValueError):linux_source_loop_candidates(self.launcher,self.source)
+        self.fds.assert_not_called()
+        self.descriptors=[self.regular]+[self.block|{'fd':unit+8,'rdevice':os.makedev(7,unit)} for unit in range(129)]
+        with self.assertRaises(ValueError):linux_source_loop_candidates(self.helper,self.source)
 
 
 class FrozenHelperSourceDiscoveryControls(unittest.TestCase):

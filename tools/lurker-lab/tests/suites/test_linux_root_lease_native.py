@@ -18,6 +18,7 @@ from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux_helper_retirement import administrator_helper_absence_source
+from lurker_lab.suites.linux_helper_source import linux_source_loop_candidates
 from lurker_lab.suites.linux_lease_admission import trusted_process_executable
 from lurker_lab.suites.linux_lease_identity import lease_primitives_source
 from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witness
@@ -105,20 +106,22 @@ raise SystemExit(0 if retired else 1)
 
 def native_root_lease_observer_source():
     return lease_primitives_source()+'\n'+'\n'.join(inspect.getsource(function) for function in
-                (trusted_process_executable,linux_pidfd_witness,linux_original_ancestry))+r'''
+                (trusted_process_executable,linux_pidfd_witness,linux_original_ancestry,linux_source_loop_candidates))+r'''
 try:
  raw=sys.stdin.buffer.read(32769);request=load_json(raw)
- if len(raw)>32768 or set(request)!={'schema','lock','image','expected_image','loop','client','helper','executable','guardian','watcher'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native root lease observation')
+ if len(raw)>32768 or set(request)!={'schema','lock','image','expected_image','client','helper','executable','guardian','watcher'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native root lease observation')
  owner=guard_owner(request['lock']);client=request['client'];helper=request['helper'];guardian=request['guardian'];watcher=request['watcher']
  if client['uids']!=[0]*4 or helper['uids']!=[0]*4 or guardian['uids']!=[owner['uid']]*4 or helper['ppid']!=client['pid'] or watcher['process']!=guardian or watcher['client_fd']==watcher['helper_fd']:raise ValueError('native root lease has a different process role')
  ancestry=linux_original_ancestry(client,guardian,owner['uid'])
  admitted={role:trusted_process_executable(original['pid'],request['executable']['path'],request['executable']['sha256']) for role,original in (('client',client),('helper',helper))}
  if admitted['client']!=admitted['helper']:raise ValueError('native root control executes different system interpreter inodes')
- observation={name:request[name] for name in ('schema','lock','image','expected_image','loop')};loop=observe_linux_loop(observation)
+ candidates=linux_source_loop_candidates(helper,request['expected_image'])
+ if len(candidates)!=1:raise ValueError('native root lease has no unique original source descriptor loop candidate')
+ observation={name:request[name] for name in ('schema','lock','image','expected_image')};observation['loop']=candidates[0];loop=observe_linux_loop(observation)
  proof=linux_lease_source_peer(client,helper,request['expected_image'],loop)
  witnesses={role:linux_pidfd_witness(guardian,watcher[role+'_fd'],original) for role,original in (('client',client),('helper',helper))}
  if observe_linux_loop(observation)!=loop:raise ValueError('native root loop changed during admission')
- guard_owner(owner);print(json.dumps({'schema':1,'scope':'native-root-source-lease-control','product_qualification':False,'proof':proof,'ancestry':ancestry,'executable':admitted,'watcher':witnesses},sort_keys=True))
+ guard_owner(owner);print(json.dumps({'schema':1,'scope':'native-root-source-lease-control','product_qualification':False,'proof':proof,'loop_candidates':candidates,'ancestry':ancestry,'executable':admitted,'watcher':witnesses},sort_keys=True))
 except BaseException as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__},sort_keys=True));raise SystemExit(1)
 '''
@@ -180,18 +183,20 @@ class NativeRootSourceLeaseControl(unittest.TestCase):
             claim=receive();self.assertEqual(claim['scope'],'native-loop-lease-control');self.assertFalse(claim['product_qualification']);atomic_json(journal/'claim.json',claim)
             for role,original in (('client',claim['client']),('helper',claim['process'])):watches[role]=LinuxLeaseWatch(original)
             guardian=linux_process_identity(os.getpid())
-            request=claim['observation']|{'client':claim['client'],'helper':claim['process'],'guardian':guardian,
+            request={name:value for name,value in claim['observation'].items() if name!='loop'}|{'client':claim['client'],'helper':claim['process'],'guardian':guardian,
                     'executable':{'path':administrator_python(),'sha256':sha256_file(administrator_python())},
                     'watcher':{'process':guardian,'client_fd':watches['client'].fd,'helper_fd':watches['helper'].fd}}
             code,proof=query(native_root_lease_observer_source(),request);self.assertEqual(code,0,proof)
             for role,watch in watches.items():watch.bind(proof['watcher'][role]);self.assertTrue(watch.active()[0]['witness_bound'])
             self.assertEqual((proof['proof']['client']['uids'],proof['proof']['helper']['uids']),([0]*4,[0]*4))
+            self.assertEqual(proof['loop_candidates'],[claim['observation']['loop']])
             self.assertEqual(proof['proof']['control']['client']['uid'],0);self.assertEqual(proof['proof']['source'],source)
             self.assertFalse(proof['product_qualification']);atomic_json(journal/'proof.json',proof)
             for changed in ({'client':request['client']|{'start_ticks':request['client']['start_ticks']+1}},
                             {'helper':request['helper']|{'start_ticks':request['helper']['start_ticks']+1}},
                             {'expected_image':source|{'inode':source['inode']+1}},
-                            {'watcher':request['watcher']|{'helper_fd':watches['client'].fd}}):
+                            {'watcher':request['watcher']|{'helper_fd':watches['client'].fd}},
+                            {'loop':claim['observation']['loop']}):
                 code,value=query(native_root_lease_observer_source(),request|changed);self.assertEqual((code,value['state']),(1,'refused'))
             process.stdin.write(b'release\n');process.stdin.close();completion=receive();self.assertEqual(completion['state'],'released')
             atomic_json(journal/'supervisor-completion.json',completion);self.assertEqual(process.wait(timeout=30),0);self.assertEqual(process.stderr.read(4097),b'')

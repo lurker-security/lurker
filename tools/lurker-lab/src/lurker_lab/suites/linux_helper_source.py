@@ -10,6 +10,36 @@ from .linux_process_fds import linux_process_descriptors
 from .linux_process_identity import linux_process_identity
 
 
+def linux_source_loop_candidates(helper,source):
+    """Return supporting descriptor candidates, never lease ownership or absence."""
+    import os
+    if (os.geteuid()!=0 or not isinstance(helper,dict) or helper.get('system')!='Linux'
+            or helper.get('birth_authority')!='proc-start-ticks' or helper.get('uids')!=[0]*4
+            or type(helper.get('pid')) is not int or helper['pid']<=0
+            or type(helper.get('start_ticks')) is not int or helper['start_ticks']<=0
+            or not isinstance(source,dict) or set(source)!={'device','inode','mode','uid','gid','links','bytes'}
+            or any(type(value) is not int or value<0 for value in source.values())
+            or not source['device'] or not source['inode'] or source['uid']<=0 or source['mode']!=0o100600
+            or source['links']!=1 or source['bytes']!=536870912):
+        raise ValueError('source-loop candidates require an original root helper and private smoke source')
+    stable=lambda value:{key:item for key,item in value.items() if key!='state'}
+    def original():
+        current=linux_process_identity(helper['pid'])
+        if stable(current)!=stable(helper) or current['state'] in {'Z','X','x'} or helper['state'] in {'Z','X','x'}:
+            raise ValueError('source-loop candidate owner changed its original live root birth')
+    original();descriptors=linux_process_descriptors(helper['pid'])
+    readable=any(entry['kind']=='regular' and {key:entry[key] for key in source}==source
+                 and not entry['flags']&0x200000 and entry['flags']&os.O_ACCMODE in {os.O_RDONLY,os.O_RDWR}
+                 for entry in descriptors)
+    units={os.minor(entry['rdevice']) for entry in descriptors if readable and entry['kind']=='block'
+           and type(entry['rdevice']) is int and entry['rdevice']>0 and os.major(entry['rdevice'])==7
+           and not entry['flags']&0x200000 and entry['flags']&os.O_ACCMODE==os.O_RDWR}
+    if len(units)>128 or any(not 0<=unit<=9999999 for unit in units):
+        raise ValueError('source-loop candidate count or unit exceeds its native bound')
+    original()
+    return ['/dev/loop'+str(unit) for unit in sorted(units)]
+
+
 def observe_helper_source_lease(request):
     import os
     from pathlib import Path
@@ -59,24 +89,16 @@ def observe_helper_source_lease(request):
             if not linux_helper_run_role(client['pid'],True):continue
             try:linux_original_ancestry(client,launcher,owner['uid'])
             except ValueError:continue  # Unrelated installed workflows supply no authority over this image.
-            descriptors=linux_process_descriptors(pid)
-            if not any(entry['kind']=='regular' and {key:entry[key] for key in source}==source
-                       and not entry['flags']&0x200000 and entry['flags']&os.O_ACCMODE in {os.O_RDONLY,os.O_RDWR}
-                       for entry in descriptors):continue
-            loops={os.minor(entry['rdevice']) for entry in descriptors if entry['kind']=='block'
-                   and type(entry['rdevice']) is int and entry['rdevice']>0 and os.major(entry['rdevice'])==7
-                   and not entry['flags']&0x200000 and entry['flags']&os.O_ACCMODE==os.O_RDWR}
-            for unit in sorted(loops):
-                if not 0<=unit<=9999999:raise ValueError('native helper loop number exceeds its device bound')
-                units.add(unit)
+            for loop in linux_source_loop_candidates(helper,source):
+                units.add(loop)
                 if len(units)>128:raise ValueError('native helper source discovery exceeds its loop bound')
-                try:value=observe_helper_loop_lease(request|{'loop':'/dev/loop'+str(unit),'client':client})
+                try:value=observe_helper_loop_lease(request|{'loop':loop,'client':client})
                 except ValueError:continue  # A block descriptor alone proves neither backing source nor connected peer.
                 proof=value['lease']
                 if (stable(proof['client'])!=stable(client) or stable(proof['helper'])!=stable(helper)
                         or proof['endpoint']!=endpoint):
                     raise ValueError('source discovery changed its original workflow or lease child')
-                matches[(client['pid'],helper['pid'],unit)]=value
+                matches[(client['pid'],helper['pid'],loop)]=value
         except (FileNotFoundError,ProcessLookupError):continue
     if len(matches)!=1:raise ValueError('native helper source has no unique live installed source/loop/peer proof')
     guard_owner(owner)
@@ -84,7 +106,8 @@ def observe_helper_source_lease(request):
 
 
 def administrator_helper_source_lease_source():
-    source=administrator_helper_lease_source().rsplit('\ntry:\n raw=',1)[0]+'\n'+inspect.getsource(observe_helper_source_lease)
+    source=administrator_helper_lease_source().rsplit('\ntry:\n raw=',1)[0]+'\n'+'\n'.join(inspect.getsource(function) for function in
+                                                                              (linux_source_loop_candidates,observe_helper_source_lease))
     source+='''
 try:
  raw=sys.stdin.buffer.read(32769)
