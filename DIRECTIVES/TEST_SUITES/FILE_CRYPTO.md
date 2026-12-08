@@ -464,4 +464,56 @@ The native recipient-addition API is:
 
 - https://docs.openssl.org/3.6/man3/CMS_add1_recipient_cert/
 
+## E09 implementation and tool controls
+
+`file_output_recipe.py` defines a separate E09 case key for each file backend on each host.
+`file_output.py` executes each case against the admitted installed CLI. Do not bypass B05.
+Require only Python for embedded age, Python and GnuPG for GnuPG, or Python and OpenSSL for CMS.
+Require `file.gnupg-passphrase` for GnuPG and `file.cms-shared` for CMS.
+A missing optional backend cannot block the independent age case.
+The fixed development pilot keeps its eight cases. The full qualification catalog must select all three E09 variants.
+
+Use a private copy of the pinned PDF and a new case passphrase.
+Check encryption and decryption separately. Before each successful operation, create a distinct regular destination.
+Keep that original destination open through the operation. Invoke the installed CLI with `--force`.
+Require a different destination inode, one link, login-user ownership, and mode 0600.
+Read the original inode through its open descriptor. Require its original bytes, mode, owner, and modification time.
+This check rejects an in-place overwrite, including one that precedes a later rename.
+Require nonempty ciphertext that differs from the input and from the original destination.
+Require the restored PDF to match the pinned input byte for byte. Require unchanged operation inputs.
+E01, E03, and E06 supply the separate cryptographic profile and reference checks.
+
+On each VM, run eight refusal cases in each direction:
+
+1. An existing regular destination without `--force`.
+2. The input path as the forced destination.
+3. A hard link to the input as the forced destination.
+4. A symbolic link to the input as the forced destination.
+5. A symbolic link to a different fixture as the forced destination.
+6. A dangling symbolic link as the forced destination.
+7. A directory with a child file as the forced destination.
+8. A FIFO as the forced destination.
+
+Create a separate private cell and input copy for each refusal. Do not use an external path as a link target.
+Supply no passphrase to these operations. Require completion without a credential prompt, a nonzero exit,
+and the frozen same-file or existing-output diagnostic. Require no additional backend invocation.
+Compare bytes, inode identity, type, owner, mode, link count, and modification times before and after refusal.
+Check symbolic-link identity and its target separately. Check the directory entry set and its child bytes.
+Require no private staging files after each refusal and each successful publication.
+
+Use bounded observations from `file_objects.py`. Do not follow symbolic links or read FIFOs or devices.
+Limit a regular file observation to 16 MiB and a directory entry observation to 1024 entries.
+Hash entry names instead of publishing them. Limit the staging scan to 10000 entries and 32 directory levels.
+Keep passphrase bytes and native output out of published evidence.
+Require exactly two confined GnuPG invocations or two OpenSSL version and module-directory query pairs.
+Check private service absence before fixture removal. Preserve unresolved process ownership.
+
+On the physical Mac, omit all refusal operations and their fixtures. Use only successful forced publication.
+`test_file_output.py` checks the adapter with an explicitly inert CLI and inert optional providers.
+Its fault controls check unchanged objects, atomic replacement, source preservation, output permissions,
+exact restored bytes, diagnostic classes, staging absence, and backend invocation counts.
+Run these controls, `test_file_objects.py`, and `test_file_output_recipe.py` on the native VMs.
+They supply native filesystem and tool-policy evidence. They do not qualify an installed Lurker artifact.
+A Mac policy control on a VM supplies no native Mac acceptance.
+
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
