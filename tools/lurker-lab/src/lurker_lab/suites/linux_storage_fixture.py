@@ -1,0 +1,185 @@
+"""Own S03/S04 fixture paths and observations without creating encrypted storage."""
+
+import inspect
+
+from .bundles import load_json
+from .encrypted_control import encrypted_control_unreferenced
+from .linux_guard import guard_owner,root_directory,root_path,save_record
+from .linux_loop_identity import storage_source_record
+from .linux_btrfs_identity import linux_btrfs_identity
+from .linux_storage_identity import administrator_storage_source,linux_mapper_identity,observe_linux_storage
+from .mount_paths import mount_root_metadata,open_mount_directory
+from .mounted_identity import linux_mount_identity
+from .linux_luks2_profile import read_luks2_aes_profile
+
+
+STORAGE_FIXTURE_BASE='/var/db/lurker-lab/storage-fixtures'
+
+
+def storage_fixture_directories(claim, *, mounted=False):
+    import os
+    from pathlib import Path
+    for name in (('source_parent',) if mounted else ('source_parent','mountpoint')):
+        path=claim[name];descriptor=open_mount_directory(path)
+        try:
+            if mount_root_metadata(os.fstat(descriptor))!=claim[name+'_identity']:
+                raise ValueError('installed storage fixture directory changed its original identity')
+            # A prepared leaf must stay on its original parent mount. In
+            # particular, an empty foreign bind mount must not pass retirement.
+            parent=open_mount_directory(str(Path(path).parent))
+            try:
+                def mount_id(fd):
+                    lines=Path('/proc/self/fdinfo',str(fd)).read_text().splitlines()
+                    values=[row.split(':',1)[1].strip() for row in lines if row.startswith('mnt_id:')]
+                    if len(values)!=1 or not values[0].isdigit():raise ValueError('fixture descriptor lacks its native mount ID')
+                    return values[0]
+                if mount_id(descriptor)!=mount_id(parent):raise ValueError('installed storage fixture leaf has a live mount')
+            finally:os.close(parent)
+            if name=='mountpoint' and os.listdir(descriptor):
+                raise ValueError('installed storage mount leaf is not empty after normal close')
+        finally:os.close(descriptor)
+
+
+def storage_fixture_source(claim):
+    import os
+    descriptor=os.open(claim['image'],os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:
+        record=storage_source_record(os.fstat(descriptor))
+        if (record['uid']!=claim['lock']['uid'] or record['gid']!=claim['gid'] or record['mode']!=0o100600
+                or record['links']!=1 or record['bytes']!=536870912
+                or (claim['source'] is not None and record!=claim['source'])):
+            raise ValueError('installed storage image differs from its private original source')
+        profile=read_luks2_aes_profile(descriptor)
+        if claim['profile'] is not None and profile!=claim['profile']:
+            raise ValueError('installed storage metadata differs from its original created profile')
+        if storage_source_record(os.lstat(claim['image']))!=record:
+            raise ValueError('installed storage image pathname changed during source admission')
+        return record,profile
+    finally:os.close(descriptor)
+
+
+def storage_fixture_operation(request):
+    import fcntl
+    import os
+    from pathlib import Path
+    import pwd
+    import re
+    if (not isinstance(request,dict) or set(request)!={'schema','lock','transaction','action'}
+            or type(request['schema']) is not int or request['schema']!=1
+            or not isinstance(request['transaction'],str) or re.fullmatch('[a-f0-9]{32}',request['transaction']) is None
+            or request['action'] not in {'prepare','inspect','bind-source','observe-open-write','observe-close-write',
+                'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','retire'}):
+        raise ValueError('installed storage fixture request differs from its fixed contract')
+    owner=guard_owner(request['lock']);action=request['action'];transaction=request['transaction']
+    base=Path(STORAGE_FIXTURE_BASE);prefix=base/transaction
+    if action=='prepare':
+        root_directory(base,0o755)
+        if os.path.lexists(prefix):raise ValueError('installed storage fixture cannot repeat its original preparation')
+        prefix.mkdir(mode=0o755);prefix.chmod(0o755);journal=root_directory(prefix/'journal')
+        user=pwd.getpwuid(owner['uid']);leaves={}
+        for name in ('source','mnt'):
+            leaf=prefix/name;leaf.mkdir(mode=0o700);os.chown(leaf,user.pw_uid,user.pw_gid);leaf.chmod(0o700)
+            leaves[name]=str(leaf)
+        claim={'schema':1,'scope':'installed-storage-fixture','lock':owner,'transaction':transaction,'gid':user.pw_gid,
+               'source_parent':leaves['source'],'image':str(prefix/'source/image'),'mountpoint':leaves['mnt'],
+               'source_parent_identity':mount_root_metadata(os.lstat(leaves['source'])),
+               'mountpoint_identity':mount_root_metadata(os.lstat(leaves['mnt'])),'source':None,'profile':None}
+        state={'schema':1,'status':'prepared','next_phase':0,'original_chain':None,'current_chain':None}
+        save_record(journal/'claim.json',claim);save_record(journal/'state.json',state)
+    else:
+        root_path(prefix,True);journal=root_path(prefix/'journal',True)
+        claim=load_json(root_path(journal/'claim.json').read_bytes());state=load_json(root_path(journal/'state.json').read_bytes())
+        if (claim['scope']!='installed-storage-fixture' or claim['lock']!=owner or claim['transaction']!=transaction
+                or claim['image']!=str(prefix/'source/image') or claim['source_parent']!=str(prefix/'source')
+                or claim['mountpoint']!=str(prefix/'mnt')):
+            raise ValueError('installed storage fixture has a different original owner or paths')
+    descriptor=os.open(journal/'guard',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+    try:
+        root_path(journal/'guard');fcntl.flock(descriptor,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        # Reload under the original journal lock; two observers cannot advance
+        # from the same stale state. Inspect also takes this lock.
+        claim=load_json(root_path(journal/'claim.json').read_bytes())
+        state=load_json(root_path(journal/'state.json').read_bytes())
+        if action=='inspect':
+            guard_owner(owner)
+            return {'schema':1,'claim':claim,'state':state}
+        if action=='prepare':
+            storage_fixture_directories(claim)
+            if os.listdir(claim['source_parent']):raise ValueError('new installed storage source directory is not empty')
+        elif action=='bind-source':
+            if state['status']!='prepared' or claim['source'] is not None:
+                raise ValueError('installed storage source cannot be rebound or recreated')
+            storage_fixture_directories(claim)
+            if os.listdir(claim['source_parent'])!=['image']:raise ValueError('installed storage create left unexpected source entries')
+            source,profile=storage_fixture_source(claim)
+            candidate=claim|{'source':source,'profile':profile}
+            released=encrypted_control_unreferenced(candidate)
+            claim=candidate;save_record(journal/'claim.json',claim)
+            state.update(status='closed',release=released)
+        elif action.startswith('observe-open-'):
+            phases=('write','append','verify');index=state['next_phase']
+            if state['status']!='closed' or not 0<=index<3 or action!='observe-open-'+phases[index]:
+                raise ValueError('installed storage open observation changed the original phase order')
+            # The mount leaf now has the product filesystem. Check the source
+            # parent independently and let the mounted chain bind the new root.
+            storage_fixture_directories(claim,mounted=True)
+            source,profile=storage_fixture_source(claim)
+            mount_descriptor=open_mount_directory(claim['mountpoint'])
+            try:
+                mounted=linux_mount_identity(claim['mountpoint'],mount_descriptor)
+                btrfs=linux_btrfs_identity(mount_descriptor)
+            finally:os.close(mount_descriptor)
+            mapper=linux_mapper_identity(btrfs['device_path'])
+            chain=observe_linux_storage({'schema':1,'lock':owner,'image':claim['image'],'expected_image':source,
+                  'loop':mapper['loop'],'mountpoint':claim['mountpoint'],'expected_mount':mounted})
+            if (profile!=chain['profile'] or mounted['root']['uid']!=owner['uid'] or mounted['root']['gid']!=claim['gid']
+                    or mounted['root']['mode']!=0o40700):
+                raise ValueError('installed storage mounted profile or private caller root differs from policy')
+            original=state['original_chain']
+            if original is not None and (original['btrfs']['filesystem_uuid']!=chain['btrfs']['filesystem_uuid']
+                                         or original['profile']!=chain['profile']):
+                raise ValueError('installed storage reopen changed the original filesystem or encryption metadata')
+            state.update(status='open',original_chain=original or chain,current_chain=chain)
+        elif action.startswith('observe-close-'):
+            phases=('write','append','verify');index=state['next_phase']
+            if state['status']!='open' or not 0<=index<3 or action!='observe-close-'+phases[index]:
+                raise ValueError('installed storage close observation changed the original phase order')
+            storage_fixture_directories(claim);storage_fixture_source(claim)
+            mapper=state['current_chain']['mapper']
+            if os.path.lexists('/dev/mapper/'+mapper['name']) or os.path.lexists(mapper['path']):
+                raise ValueError('installed storage original mapper remains after normal close')
+            released=encrypted_control_unreferenced(claim)
+            state.update(status='closed',next_phase=index+1,current_chain=None,release=released)
+        elif action=='retire':
+            if state['status'] not in {'prepared','closed'}:raise ValueError('installed storage cannot retire an open or uncertain fixture')
+            storage_fixture_directories(claim)
+            if claim['source'] is None:
+                if os.listdir(claim['source_parent']):raise ValueError('unbound installed storage files must be retained')
+            else:
+                storage_fixture_source(claim)
+                if os.listdir(claim['source_parent'])!=['image']:raise ValueError('installed storage retirement has unexpected source entries')
+                state['release']=encrypted_control_unreferenced(claim)
+                os.unlink(claim['image'])
+            os.rmdir(claim['source_parent']);os.rmdir(claim['mountpoint']);state['status']='retired'
+        save_record(journal/'state.json',state);guard_owner(owner)
+        return {'schema':1,'claim':claim,'state':state}
+    finally:os.close(descriptor)
+
+
+def administrator_storage_fixture_source():
+    source=administrator_storage_source().rsplit('\ntry:\n raw=',1)[0]
+    source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
+    source+='\n'.join(inspect.getsource(function) for function in
+             (root_directory,save_record,encrypted_control_unreferenced,storage_fixture_directories,
+              storage_fixture_source,storage_fixture_operation))
+    source+='''
+try:
+ raw=sys.stdin.buffer.read(16385)
+ if len(raw)>16384:raise ValueError('installed storage fixture request exceeds its bound')
+ print(json.dumps(storage_fixture_operation(load_json(raw)),sort_keys=True,allow_nan=False))
+except BaseException as error:
+ print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'installed storage fixture refused'}))
+ raise SystemExit(1)
+'''
+    if len(source.encode())>=128*1024:raise ValueError('installed storage fixture source exceeds its bound')
+    return source

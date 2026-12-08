@@ -1,0 +1,121 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import uuid
+
+from lurker_lab.suites.linux_storage_fixture import (administrator_storage_fixture_source,storage_fixture_operation,
+                                                    storage_fixture_directories)
+from lurker_lab.suites.mount_paths import mount_root_metadata
+
+
+class StorageFixtureControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
+        self.base=Path(temporary.name)/'fixtures';self.owner={'uid':os.getuid(),'token':uuid.uuid4().hex}
+        self.request={'schema':1,'lock':self.owner,'transaction':uuid.uuid4().hex,'action':'prepare'}
+        module='lurker_lab.suites.linux_storage_fixture.'
+        self.enterContext(patch(module+'STORAGE_FIXTURE_BASE',str(self.base)))
+        self.guard=self.enterContext(patch(module+'guard_owner',side_effect=lambda owner:owner))
+        self.enterContext(patch(module+'root_path',side_effect=lambda path,directory=False:Path(path)))
+        def directory(path,mode=0o700):
+            path=Path(path);path.mkdir(mode=mode,parents=True,exist_ok=True);return path
+        self.enterContext(patch(module+'root_directory',side_effect=directory))
+        def save(path,value):Path(path).write_text(json.dumps(value))
+        self.enterContext(patch(module+'save_record',side_effect=save))
+        self.directories=self.enterContext(patch(module+'storage_fixture_directories'))
+        self.probe=self.enterContext(patch(module+'storage_fixture_source'))
+        self.release=self.enterContext(patch(module+'encrypted_control_unreferenced',return_value={'kernel_loops':0,'process_references':0}))
+
+    def action(self,action):return storage_fixture_operation(self.request|{'action':action})
+
+    def bind(self):
+        prepared=self.action('prepare');claim=prepared['claim'];image=Path(claim['image']);image.write_bytes(b'inert')
+        source={'device':1,'inode':2};profile={'uuid':'original','payload_bytes':520093696}
+        self.probe.return_value=(source,profile)
+        bound=self.action('bind-source')
+        return bound['claim'],profile
+
+    def test_prepare_makes_private_empty_caller_leaves_and_retire_keeps_only_journals(self):
+        prepared=self.action('prepare');claim=prepared['claim']
+        self.assertEqual(prepared['state']['status'],'prepared');self.assertIsNone(claim['source'])
+        self.assertFalse(Path(claim['image']).exists())
+        for key in ('source_parent','mountpoint'):
+            self.assertEqual(Path(claim[key]).stat().st_mode&0o777,0o700)
+            self.assertEqual(Path(claim[key]).stat().st_uid,os.getuid())
+        retired=self.action('retire');self.assertEqual(retired['state']['status'],'retired')
+        self.assertTrue((self.base/self.request['transaction']/'journal/claim.json').is_file())
+        self.assertFalse(Path(claim['source_parent']).exists());self.assertFalse(Path(claim['mountpoint']).exists())
+        self.release.assert_not_called()
+
+    def test_existing_preparation_and_unbound_files_cannot_be_overwritten_or_removed(self):
+        claim=self.action('prepare')['claim'];image=Path(claim['image']);image.write_bytes(b'preserve')
+        with self.assertRaises(ValueError):self.action('prepare')
+        with self.assertRaises(ValueError):self.action('retire')
+        self.assertEqual(image.read_bytes(),b'preserve');self.release.assert_not_called()
+
+    def test_binding_requires_released_original_source_and_cannot_repeat(self):
+        claim,profile=self.bind()
+        self.assertEqual(claim['profile'],profile);self.release.assert_called_once()
+        with self.assertRaises(ValueError):self.action('bind-source')
+        self.release.side_effect=ValueError('live reference')
+        with self.assertRaises(ValueError):self.action('retire')
+        self.assertTrue(Path(claim['image']).exists())
+
+    def test_all_three_native_observation_phases_are_ordered_and_keep_original_profile(self):
+        claim,profile=self.bind();module='lurker_lab.suites.linux_storage_fixture.'
+        mount={'root':{'uid':os.getuid(),'gid':os.getgid(),'mode':0o40700}}
+        mapper={'name':'inert-fixture-mapper-'+uuid.uuid4().hex,'path':str(self.base/'absent'),'loop':'/dev/loop7'}
+        chain={'mapper':mapper,'mount':mount,'profile':profile,'btrfs':{'filesystem_uuid':'original-filesystem'}}
+        with patch(module+'linux_mount_identity',return_value=mount),patch(module+'linux_btrfs_identity',return_value={'device_path':'inert'}), \
+             patch(module+'linux_mapper_identity',return_value=mapper),patch(module+'observe_linux_storage',return_value=chain) as observer:
+            for index,phase in enumerate(('write','append','verify')):
+                with self.assertRaises(ValueError):self.action('observe-close-'+phase)
+                opened=self.action('observe-open-'+phase)
+                self.assertEqual(opened['state']['current_chain'],chain)
+                with self.assertRaises(ValueError):self.action('retire')
+                with self.assertRaises(ValueError):self.action('observe-open-'+phase)
+                closed=self.action('observe-close-'+phase)
+                self.assertEqual((closed['state']['status'],closed['state']['next_phase']),('closed',index+1))
+            self.assertEqual(observer.call_count,3)
+            with self.assertRaises(ValueError):self.action('observe-open-write')
+        self.assertEqual(self.action('retire')['state']['status'],'retired')
+
+    def test_foreign_owner_unknown_device_and_force_selectors_refuse(self):
+        self.action('prepare');self.guard.reset_mock()
+        for change in ({'schema':True},{'transaction':'../outside'},{'force':True},{'image':'/dev/sda'},{'action':'format'}):
+            with self.assertRaises(ValueError):storage_fixture_operation(self.request|change)
+        self.guard.assert_not_called()
+        with self.assertRaises(ValueError):storage_fixture_operation(self.request|{'lock':{'uid':os.getuid(),'token':'different'},'action':'inspect'})
+
+
+class FrozenStorageFixtureControls(unittest.TestCase):
+    def test_frozen_stdlib_program_has_no_formatter_mount_dispatch_or_sdk_import(self):
+        source=administrator_storage_fixture_source();compile(source,'<installed-storage-fixture>','exec')
+        self.assertLess(len(source.encode()),128*1024)
+        for forbidden in ('import lurker_lab','from lurker_lab','Popen','ctypes.CDLL','mkfs.btrfs','luksFormat','shutil.rmtree'):
+            self.assertNotIn(forbidden,source)
+        with tempfile.TemporaryDirectory() as directory:
+            result=subprocess.run([sys.executable,'-I','-S','-B','-c',source],input=b'{}',cwd=directory,capture_output=True)
+            self.assertEqual((result.returncode,json.loads(result.stdout)['error']),(1,'installed storage fixture refused'))
+            self.assertEqual(result.stderr,b'');self.assertEqual(list(Path(directory).iterdir()),[])
+
+    def test_original_directory_replacement_symlink_and_nonempty_leaf_refuse(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary).resolve();claim={}
+            for name in ('source_parent','mountpoint'):
+                path=root/name;path.mkdir(mode=0o700)
+                claim[name]=str(path);claim[name+'_identity']=mount_root_metadata(path.stat())
+            storage_fixture_directories(claim)
+            unexpected=root/'mountpoint/unexpected';unexpected.write_bytes(b'preserve')
+            with self.assertRaises(ValueError):storage_fixture_directories(claim)
+            storage_fixture_directories(claim,mounted=True);unexpected.unlink()
+            original=root/'original';(root/'source_parent').rename(original)
+            (root/'source_parent').mkdir(mode=0o700)
+            with self.assertRaises(ValueError):storage_fixture_directories(claim)
+            (root/'source_parent').rmdir();(root/'source_parent').symlink_to(original,target_is_directory=True)
+            with self.assertRaises(OSError):storage_fixture_directories(claim)
