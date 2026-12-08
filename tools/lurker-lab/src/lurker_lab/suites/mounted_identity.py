@@ -28,7 +28,13 @@ def linux_mount_identity(path, descriptor, proc='/proc'):
     info = os.fstat(descriptor)
     fdinfo = (proc/'self/fdinfo'/str(descriptor)).read_text().splitlines()
     ids = [line.split(':',1)[1].strip() for line in fdinfo if line.startswith('mnt_id:')]
-    if (ids != [str(row['id'])] or row['device'] != str(os.major(info.st_dev))+':'+str(os.minor(info.st_dev))
+    inodes = [line.split(':',1)[1].strip() for line in fdinfo if line.startswith('ino:')]
+    stat_device = str(os.major(info.st_dev))+':'+str(os.minor(info.st_dev))
+    # Btrfs getattr reports the subvolume's anonymous device. Mountinfo uses
+    # the superblock device. The kernel descriptor mount ID binds both to
+    # this exact mount; preserve the two device observations independently.
+    if (row['id'] <= 0 or ids != [str(row['id'])] or inodes != [str(info.st_ino)]
+            or (row['filesystem'] != 'btrfs' and row['device'] != stat_device)
             or any(len(set(row[key]) & {'ro','rw'}) != 1 for key in ('options','super_options'))):
         raise ValueError('held descriptor does not match a complete native mount identity')
     namespace = (proc/'self/ns/mnt').readlink().as_posix()
@@ -42,7 +48,7 @@ def linux_mount_identity(path, descriptor, proc='/proc'):
     return {'schema':1,'system':'Linux','namespace':namespace,'mount_id':str(row['id']),
             'fsid_authority':'mountinfo-fdinfo','mountpoint':path,'source':mount_unescape(row['source']),
             'filesystem':row['filesystem'],'readonly':any('ro' in row[key] for key in ('options','super_options')),
-            'mount_root':mount_unescape(row['root']),'root':mount_root_metadata(info)}
+            'mount_root':mount_unescape(row['root']),'filesystem_device':row['device'],'root':mount_root_metadata(info)}
 
 
 def mounted_identity(path, descriptor, probe=None):

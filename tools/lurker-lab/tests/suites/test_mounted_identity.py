@@ -21,7 +21,7 @@ class MountedIdentityControls(unittest.TestCase):
         info=os.fstat(self.fd)
         self.row='35 24 '+str(os.major(info.st_dev))+':'+str(os.minor(info.st_dev))+' / '+str(self.path).replace(' ',r'\040')+' rw - ext4 /dev/owned rw\n'
         (self.proc/'self/mountinfo').write_text(self.row)
-        (self.proc/'self/fdinfo'/str(self.fd)).write_text('pos:\t0\nmnt_id:\t35\n')
+        (self.proc/'self/fdinfo'/str(self.fd)).write_text('pos:\t0\nmnt_id:\t35\nino:\t'+str(info.st_ino)+'\n')
 
     def test_linux_exact_mount_binds_device_fd_mount_id_namespace_and_escaped_path(self):
         value=linux_mount_identity(str(self.path),self.fd,self.proc)
@@ -38,6 +38,25 @@ class MountedIdentityControls(unittest.TestCase):
     def test_one_readonly_layer_prevents_writes_even_if_the_other_layer_is_readwrite(self):
         (self.proc/'self/mountinfo').write_text(self.row.replace('/dev/owned rw','/dev/owned ro'))
         self.assertIs(linux_mount_identity(str(self.path),self.fd,self.proc)['readonly'],True)
+
+    def test_btrfs_subvolume_device_can_differ_but_requires_both_descriptor_mount_and_inode_proof(self):
+        info=os.fstat(self.fd)
+        device=str(os.major(info.st_dev))+':'+str(os.minor(info.st_dev))
+        other=str(os.major(info.st_dev))+':'+str(os.minor(info.st_dev)^1)
+        row=self.row.replace(' ext4 ',' btrfs ').replace(' '+device+' ',' '+other+' ')
+        (self.proc/'self/mountinfo').write_text(row)
+        observed=linux_mount_identity(str(self.path),self.fd,self.proc)
+        self.assertEqual(observed['filesystem_device'],other)
+        self.assertEqual(observed['root']['device'],info.st_dev)
+        (self.proc/'self/mountinfo').write_text(row.replace(' btrfs ',' ext4 '))
+        with self.assertRaisesRegex(ValueError,'complete native mount identity'):
+            linux_mount_identity(str(self.path),self.fd,self.proc)
+        (self.proc/'self/mountinfo').write_text(row)
+        for packet in ('mnt_id:\t36\nino:\t'+str(info.st_ino)+'\n','mnt_id:\t35\nino:\t'+str(info.st_ino+1)+'\n',
+                       'mnt_id:\t35\n','mnt_id:\t35\nmnt_id:\t35\nino:\t'+str(info.st_ino)+'\n'):
+            (self.proc/'self/fdinfo'/str(self.fd)).write_text(packet)
+            with self.assertRaisesRegex(ValueError,'complete native mount identity'):
+                linux_mount_identity(str(self.path),self.fd,self.proc)
 
     def test_escape_decoder_cannot_turn_an_escaped_backslash_into_a_second_escape(self):
         self.assertEqual(mount_unescape(r'/path\134040'),r'/path\040')
