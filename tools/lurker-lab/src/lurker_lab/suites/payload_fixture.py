@@ -167,7 +167,9 @@ def run_payload_control(journal, claim, worker, query):
                 os.closerange(3,int(os.sysconf('SC_OPEN_MAX')))
                 os.chdir(str(Path(worker['manifest']['path']).parent))
                 code='import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.payload_control_worker import main;raise SystemExit(main())'
-                env={'PATH':'/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/pkg/bin','HOME':user.pw_dir,
+                workspace=Path(worker['manifest']['path']).parent
+                env={'PATH':'/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/pkg/bin','HOME':str(workspace/'home'),
+                     'TMPDIR':str(workspace/'tmp'),
                      'LC_ALL':'C','LANG':'C','TZ':'UTC','PYTHONDONTWRITEBYTECODE':'1'}
                 os.execve(worker['python']['path'],[worker['python']['path'],'-I','-B','-c',code,worker['tools']['path'],
                           worker['manifest']['path'],claim['mountpoint'],json.dumps(claim['lock'],sort_keys=True)],env)
