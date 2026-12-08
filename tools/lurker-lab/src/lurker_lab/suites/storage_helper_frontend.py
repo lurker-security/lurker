@@ -1,5 +1,6 @@
 """S04 installed-helper commands, fenced by package, capability and assertion order."""
 
+from copy import deepcopy
 import os
 from pathlib import Path
 import platform
@@ -38,7 +39,7 @@ class HelperStorageFrontend:
                 raise ValueError('Linux helper input differs from the fixed installed package executable')
             self.helper_admission=validate_helper_admission({'schema':1,'lock':self.owner,'helper_sha256':record.get('sha256')})
         self.state=state
-        self.package_state=json_bytes({name:state.get(name) for name in ('installed','candidate','package_transaction')})
+        self.package_state=deepcopy({name:state.get(name) for name in ('installed','candidate','package_transaction')})
         self.admitted=False;self.next_action=0;self.binding=None;self.last_dispatched=None
 
     def cleanup_close(self,phase):
@@ -77,7 +78,7 @@ class HelperStorageFrontend:
         paths=(image,mountpoint)
         if self.binding is not None and self.binding!=paths:raise ValueError('helper storage changed its original fixture paths')
         self.binding=paths
-        bound=json_bytes({name:self.state.get(name) for name in ('installed','candidate','package_transaction')})==self.package_state
+        bound={name:self.state.get(name) for name in ('installed','candidate','package_transaction')}==self.package_state
         try:observed=installed_package_unchanged(self.state) if bound else {'bytes_match':False,'admin_owned':False}
         except (OSError,ValueError,KeyError,TypeError):observed={'bytes_match':False,'admin_owned':False}
         self.case.add_evidence(action+'-installed-source',observed)

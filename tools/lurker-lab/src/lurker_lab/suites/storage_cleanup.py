@@ -1,6 +1,5 @@
 """One ordinary close of the originally admitted frontend after a payload failure."""
 
-from lurker_lab.common.records import json_bytes
 from .installed_helper import installed_package_unchanged
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command,storage_helper_request
 
@@ -12,7 +11,7 @@ def cleanup_storage_close(frontend, phase, kind):
             or STORAGE_COMMANDS[frontend.next_action]!='close-'+phase or frontend.last_dispatched!='open-'+phase
             or (kind=='helper' and not frontend.admitted)):
         raise ValueError('storage cleanup requires the original completed open and cannot repeat a close')
-    bound=json_bytes({name:frontend.state.get(name) for name in ('installed','candidate','package_transaction')})==frontend.package_state
+    bound={name:frontend.state.get(name) for name in ('installed','candidate','package_transaction')}==frontend.package_state
     try:observed=installed_package_unchanged(frontend.state) if bound else {'bytes_match':False,'admin_owned':False}
     except (OSError,ValueError,KeyError,TypeError):observed={'bytes_match':False,'admin_owned':False}
     case.add_evidence('cleanup-close-'+phase+'-installed-source',observed)

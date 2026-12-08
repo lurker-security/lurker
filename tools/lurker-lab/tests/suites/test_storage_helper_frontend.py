@@ -22,6 +22,7 @@ class StorageHelperFrontendControls(unittest.TestCase):
         self.owner={'schema':1,'token':'b'*32,'operation':'helper-frontend-control','machine':self.identity.machine,
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
         self.state={'installed':{'files':{'usr/lib/lurker/bin/lurker-helper':{'executable':True,'sha256':'c'*64}}}}
+        self.state['candidate']={'path':self.root/'candidate.pkg.tar.zst','files':{'payload':{'sha256':'e'*64}}}
         recipe=storage_smoke_recipe('debian','S04')
         self.case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']},steps=[],status='PASS',retained=[],
                                   work=self.root,guard=Mock(),add_evidence=Mock())

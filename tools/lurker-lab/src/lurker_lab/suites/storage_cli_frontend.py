@@ -1,5 +1,6 @@
 """S03 installed CLI commands with frozen ordering and private native prompt policies."""
 
+from copy import deepcopy
 import os
 import platform
 import re
@@ -45,7 +46,7 @@ class CliStorageFrontend:
         self.owner=load_json(json_bytes(owner));self.environment=dict(environment)
         self.binary=installed_candidate(case,state)
         self.lease_tools=linux_installed_lease_tools(state,self.binary) if identity.system=='Linux' else None
-        self.package_state=json_bytes({name:state.get(name) for name in ('installed','candidate','package_transaction')})
+        self.package_state=deepcopy({name:state.get(name) for name in ('installed','candidate','package_transaction')})
         self.next_action=0;self.binding=None;self.source_binding=None;self.last_dispatched=None
 
     def cleanup_close(self,phase):
@@ -79,7 +80,7 @@ class CliStorageFrontend:
             if source is not None:raise ValueError('this CLI storage action does not accept a Linux loop source claim')
             prompts=[] if closing else ['Passphrase: ','Confirm passphrase: '] if action=='create' else ['Passphrase: ']
         self.binding=paths
-        bound=json_bytes({name:self.state.get(name) for name in ('installed','candidate','package_transaction')})==self.package_state
+        bound={name:self.state.get(name) for name in ('installed','candidate','package_transaction')}==self.package_state
         try:observed=installed_package_unchanged(self.state) if bound else {'bytes_match':False,'admin_owned':False}
         except (OSError,ValueError,KeyError,TypeError):observed={'bytes_match':False,'admin_owned':False}
         self.case.add_evidence(action+'-installed-source',observed)

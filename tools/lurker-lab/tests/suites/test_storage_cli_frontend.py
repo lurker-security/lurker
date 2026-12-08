@@ -43,6 +43,7 @@ class StorageCliFrontendControls(unittest.TestCase):
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':host}
         self.state={'installed':{'files':{'usr/lib/lurker/bin/lurker':{'executable':True,'sha256':'c'*64},
                                          'usr/lib/lurker/bin/lurker-helper':{'executable':True,'sha256':'d'*64}}}}
+        self.state['candidate']={'path':self.root/'candidate.pkg.tar.zst','files':{'payload':{'sha256':'e'*64}}}
         self.frontend=CliStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state,{},owner=self.owner)
 
     def complete_until(self,identifier):
@@ -95,6 +96,13 @@ class StorageCliFrontendControls(unittest.TestCase):
         with self.assertRaises(AssertionError):self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
         self.case.private_terminal_operation.assert_not_called();self.case.retained.append({'pid':73})
         with self.assertRaises(ValueError):self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+
+    def test_nested_candidate_mutation_cannot_change_the_original_package_snapshot(self):
+        self.complete_until('create-installed-source-match')
+        self.state['candidate']['files']['payload']['sha256']='f'*64
+        with self.assertRaises(AssertionError):
+            self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+        self.case.private_terminal_operation.assert_not_called()
 
     def test_wrong_owner_machine_or_recipe_refuses_before_package_admission(self):
         for owner in (self.owner|{'uid':os.getuid()+1},self.owner|{'machine':'other'},self.owner|{'boot':'other'},self.owner|{'token':'bad'}):
