@@ -1,0 +1,86 @@
+"""Small synthetic input-contract controls; no product qualification."""
+
+from datetime import timedelta
+import hashlib
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
+from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.suites.storage_case_inputs import bounded_storage_input,prepare_storage_case_inputs
+from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+
+
+class StorageCaseInputControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
+        self.archive=self.root/'archive';(self.archive/'fixtures').mkdir(mode=0o700,parents=True)
+        self.content={name:('synthetic '+name+'\n').encode() for name in ('bitcoin.pdf','ethereum.pdf','transformer.pdf','page.txt')}
+        self.pins={name:{'name':name,'url':'builtin:storage-page-v1' if name=='page.txt' else 'https://fixture.invalid/'+name,
+                         'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()} for name,data in self.content.items()}
+        for module in ('storage_case_inputs','fixtures','payload_spec'):
+            self.enterContext(patch('lurker_lab.suites.'+module+'.storage_sources',return_value=self.pins))
+        self.lock={'schema':1,'kind':'qualification','payloads':{}}
+        for name,pin in self.pins.items():
+            self.lock['payloads'][name]={key:pin[key] for key in ('url','bytes','sha256')}
+            self.lock['payloads'][name].update(available=True,path='fixtures/'+pin['sha256'],problem=None)
+            path=self.archive/'fixtures'/pin['sha256'];path.write_bytes(self.content[name]);path.chmod(0o600)
+        self.save_lock()
+        recipe=storage_smoke_recipe('debian','S03');recipe['parameters']['inputs']=self.pins
+        planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
+                 'assertions':[step['id'] for step in recipe['assertions']]}
+        self.case=Case({'deadline':utc_text(utc_now()+timedelta(seconds=600)),'fixtures_sha256':hashlib.sha256(json_bytes(self.lock)).hexdigest()},
+                       planned,recipe,'1'*64,self.root/'results',self.root/'work')
+        self.case.check('installed-artifact-match',True)
+
+    def save_lock(self):
+        path=self.archive/'fixtures.json';path.write_bytes(json_bytes(self.lock));path.chmod(0o600)
+
+    def test_complete_inputs_are_verified_then_written_as_private_independent_inodes(self):
+        target=prepare_storage_case_inputs(self.case,self.archive)
+        self.assertEqual(set(os.listdir(target)),set(self.content))
+        for name,data in self.content.items():
+            self.assertEqual((target/name).read_bytes(),data);self.assertEqual((target/name).stat().st_mode&0o777,0o600)
+            self.assertNotEqual((target/name).stat().st_ino,(self.archive/'fixtures'/self.pins[name]['sha256']).stat().st_ino)
+        self.assertEqual(self.case.steps[-1]['id'],'pinned-inputs-match');self.assertEqual(self.case.steps[-1]['status'],'PASS')
+        with self.assertRaises(ValueError):prepare_storage_case_inputs(self.case,self.archive)
+
+    def test_unavailable_pdf_blocks_before_materialization_and_does_not_redefine_its_pin(self):
+        record=self.lock['payloads']['ethereum.pdf'];record.update(available=False,path=None,problem='pinned-input-unavailable')
+        (self.archive/'fixtures'/record['sha256']).unlink();self.save_lock()
+        self.case.plan['fixtures_sha256']=hashlib.sha256(json_bytes(self.lock)).hexdigest()
+        with self.assertRaises(CaseBlocked):prepare_storage_case_inputs(self.case,self.archive)
+        self.assertEqual((self.case.status,self.case.reason),('BLOCKED','setup'))
+        self.assertEqual(len(self.case.steps),1);self.assertFalse((self.case.work/'storage-inputs').exists())
+
+    def test_changed_lock_or_payload_bytes_fail_the_input_assertion(self):
+        path=self.archive/'fixtures'/self.pins['bitcoin.pdf']['sha256'];path.write_bytes(b'changed')
+        with self.assertRaises(CaseFailed):prepare_storage_case_inputs(self.case,self.archive)
+        self.assertEqual(self.case.steps[-1]['id'],'pinned-inputs-match');self.assertEqual(self.case.status,'FAIL')
+        self.assertFalse((self.case.work/'storage-inputs').exists())
+
+    def test_lock_digest_change_is_not_accepted_as_a_new_expectation(self):
+        self.lock['payloads']['bitcoin.pdf']['bytes']+=1;self.save_lock()
+        with self.assertRaises(CaseFailed):prepare_storage_case_inputs(self.case,self.archive)
+        self.assertFalse((self.case.work/'storage-inputs').exists())
+
+    def test_unplanned_archive_entry_is_preserved_and_refused_without_publishing_its_name(self):
+        unexpected=self.archive/'fixtures'/'opaque-unplanned-name';unexpected.write_bytes(b'preserve')
+        with self.assertRaises(CaseFailed):prepare_storage_case_inputs(self.case,self.archive)
+        self.assertEqual(unexpected.read_bytes(),b'preserve')
+        for path in self.case.result_root.rglob('*.json'):self.assertNotIn(b'opaque-unplanned-name',path.read_bytes())
+
+    def test_fifo_and_final_symlink_refuse_without_reading_or_following(self):
+        path=self.archive/'fixtures'/self.pins['bitcoin.pdf']['sha256'];path.unlink();os.mkfifo(path)
+        with self.assertRaises(ValueError):bounded_storage_input(self.archive,'fixtures/'+path.name,1024)
+        path.unlink();path.symlink_to(self.archive/'fixtures.json')
+        with self.assertRaises(OSError):bounded_storage_input(self.archive,'fixtures/'+path.name,1024)
+
+    def test_existing_materialization_cannot_be_replaced(self):
+        target=self.case.work/'storage-inputs';target.mkdir();(target/'sentinel').write_bytes(b'preserve')
+        with self.assertRaises(FileExistsError):prepare_storage_case_inputs(self.case,self.archive)
+        self.assertEqual((target/'sentinel').read_bytes(),b'preserve')
