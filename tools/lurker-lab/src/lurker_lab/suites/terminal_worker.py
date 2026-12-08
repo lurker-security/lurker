@@ -21,15 +21,18 @@ from .storage_create_authority import LinuxCreatePromptAuthority
 from .storage_prompts import LinuxStoragePrompts
 from .storage_commands import storage_cli_command
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
+from .generated_passphrase import generated_passphrase_valid
 
 
 MAX_TRANSCRIPT = 1024**2
 WITHHELD_LOG = b'Native command output is withheld for this private-file case.\n'
 
 
-def output_options(withhold_output, diagnostics):
+def output_options(withhold_output, diagnostics, output_profile=None):
     if type(withhold_output) is not bool:
         raise ValueError('terminal output policy must be Boolean')
+    if output_profile is not None and (not withhold_output or output_profile != 'generated-passphrase'):
+        raise ValueError('generated passphrase observation requires withheld output and its fixed profile')
     if not withhold_output:
         if diagnostics not in (None, {}):
             raise ValueError('diagnostic matches require withheld native output')
@@ -44,7 +47,10 @@ def output_options(withhold_output, diagnostics):
         if (not isinstance(literal, str) or not 1 <= len(literal) <= 256
                 or any(ord(character) < 32 or ord(character) > 126 for character in literal)):
             raise ValueError('private diagnostic patterns must be bounded printable ASCII literals')
-    return {'output_policy': 'withhold', 'diagnostics': copy.deepcopy(diagnostics)}
+    options = {'output_policy': 'withhold', 'diagnostics': copy.deepcopy(diagnostics)}
+    if output_profile is not None:
+        options['output_profile'] = output_profile
+    return options
 
 
 def redact(transcript, credentials):
@@ -64,7 +70,7 @@ def serve(root, credentials):
     intent = read_json(root / "intent.json")
     if intent.get('output_policy') not in (None, 'withhold'):
         raise ValueError('unknown native terminal output policy')
-    options = output_options(intent.get('output_policy') == 'withhold', intent.get('diagnostics'))
+    options = output_options(intent.get('output_policy') == 'withhold', intent.get('diagnostics'), intent.get('output_profile'))
     guardian = {"pid": os.getpid(), "signature": process_identity(os.getpid(),'UTC'), "signature_tz":'UTC'}
     atomic_json(root / "guardian.json", guardian)
     started, beginning = utc_now(), time.monotonic()
@@ -219,6 +225,9 @@ def serve(root, credentials):
         result['terminal_eof']=eof
         if options:
             result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
+        if options.get('output_profile') == 'generated-passphrase':
+            result['generated_passphrase_valid'] = bool(not failure and child_status is not None and eof
+                                                       and generated_passphrase_valid(transcript))
         if authority is not None:result['loop_proof_processes']=authority.active()
         if lease_required:
             result['lease_retirement']={'required':True,'complete':not resource_retained,'observation':authority.retirement}

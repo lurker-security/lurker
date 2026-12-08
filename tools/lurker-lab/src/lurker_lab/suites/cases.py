@@ -120,15 +120,17 @@ class Case:
     def terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None):
         return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, {})
 
-    def private_operation(self, label, argv, cwd, environment, inputs, timeout_seconds=None):
+    def private_operation(self, label, argv, cwd, environment, inputs, timeout_seconds=None, *, output_profile=None):
         """Withhold key-file command output; use only the frozen diagnostic literals."""
-        return self.private_terminal_operation(label, argv, cwd, environment, inputs, [], [], timeout_seconds)
+        return self.private_terminal_operation(label, argv, cwd, environment, inputs, [], [], timeout_seconds,
+                                               output_profile=output_profile)
 
-    def private_terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None, *, storage_context=None):
+    def private_terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None, *, storage_context=None, output_profile=None):
         """Use the private prompt channel and withhold all native command output."""
         self.guard()
         diagnostics = self.recipe.get('parameters', {}).get('private_diagnostics', {}).get(label, {})
         options={'withhold_output': True, 'diagnostics': diagnostics}
+        if output_profile is not None:options['output_profile']=output_profile
         if storage_context is not None:options['storage_context']=storage_context
         return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds,options)
 

@@ -30,11 +30,12 @@ def retained_guardians():
 
 
 def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadline, *, prompts, credentials, python,
-                     tools_archive, tools_sha256, withhold_output=False, diagnostics=None, storage_context=None):
+                     tools_archive, tools_sha256, withhold_output=False, diagnostics=None, storage_context=None,
+                     output_profile=None):
     sequence(argv, text)
     sequence(prompts, text)
     integer(timeout_seconds, 1)
-    options = output_options(withhold_output, diagnostics)
+    options = output_options(withhold_output, diagnostics, output_profile)
     if not argv or not Path(argv[0]).is_absolute() or not Path(python).is_absolute():
         raise ValueError("terminal commands require resolved absolute executables")
     empty_private = withhold_output and credentials == [] and prompts == []
@@ -103,6 +104,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         matches = result.get('diagnostics')
         valid = (result.get('output_policy') == 'withhold' and isinstance(matches, dict)
                  and matches.keys() == options['diagnostics'].keys() and all(type(value) is bool for value in matches.values()))
+    if output_profile is not None and valid:
+        valid = type(result.get('generated_passphrase_valid')) is bool
     if not valid:
         result = {"schema": 1, "status": "observer-timeout", "exit": None, "protocol_valid": False,
                   "protocol_error": "guardian-observation-unavailable", "prompts": 0, "started": intent["started"],
@@ -116,6 +119,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         data = WITHHELD_LOG
         result = result | {'output_policy': 'withhold'}
         result.setdefault('diagnostics', {name: None for name in options['diagnostics']})
+        if output_profile is not None:
+            result.setdefault('generated_passphrase_valid', False)
     if not result["retained"]:
         try:
             process.wait(timeout=3)
