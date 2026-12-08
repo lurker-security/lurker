@@ -1,4 +1,4 @@
-"""Observe CMS shared-recipient metadata without publishing random or key bytes."""
+"""Observe CMS shared and KEM recipient metadata without publishing key bytes."""
 
 import os
 import stat
@@ -14,6 +14,10 @@ AES256_CBC = '2.16.840.1.101.3.4.1.42'
 PBKDF2 = '1.2.840.113549.1.5.12'
 HMAC_SHA1 = '1.2.840.113549.2.7'
 PWRI_KEK = '1.2.840.113549.1.9.16.3.9'
+KEM_OTHER_RECIPIENT = '1.2.840.113549.1.9.16.13.3'
+ML_KEM_768 = '2.16.840.1.101.3.4.4.2'
+ML_KEM_1024 = '2.16.840.1.101.3.4.4.3'
+HKDF_SHA256 = '1.2.840.113549.1.9.16.3.28'
 
 
 def children(node, tag, minimum, maximum=None):
@@ -33,7 +37,54 @@ def octets(node, tag=4):
     return len(node.value)
 
 
+def kem_identifier(node):
+    if node.tag == 128 and 1 <= len(node.value) <= 64:
+        return 'subject-key-identifier', len(node.value)
+    issuer, serial = children(node, 48, 2)
+    # RFC 5280 bounds positive certificate serial numbers to 20 octets.
+    if (issuer.tag != 48 or serial.tag != 2 or not 1 <= len(serial.value) <= 20
+            or serial.value[0] & 128 or not any(serial.value)):
+        raise ValueError('invalid CMS KEM issuer and serial identifier')
+    for rdn in issuer.children:
+        for attribute in children(rdn, 49, 1, 128):
+            pair = children(attribute, 48, 2)
+            oid(pair[0])
+    return 'issuer-and-serial', node.encoded_bytes
+
+
+def profiled_algorithm(node):
+    name, params = algorithm(node)
+    form = 'absent' if params is None else 'null' if params.tag == 5 and not params.value else 'present'
+    return name, form
+
+
+def kem_recipient(node):
+    outer = children(node, 164, 2)
+    if oid(outer[0]) != KEM_OTHER_RECIPIENT:
+        raise ValueError('unsupported CMS other recipient')
+    fields = children(outer[1], 48, 8, 9)
+    if integer(fields[0]) != 0:
+        raise ValueError('unsupported CMS KEM recipient version')
+    kind, identifier_bytes = kem_identifier(fields[1])
+    kem, kem_params = profiled_algorithm(fields[2])
+    kdf, kdf_params = profiled_algorithm(fields[4])
+    kek_bytes, ukm_bytes = integer(fields[5]), None
+    tail = list(fields[6:])
+    if len(tail) == 3:
+        ukm_bytes = octets(children(tail.pop(0), 160, 1)[0])
+    wrap, wrap_params = profiled_algorithm(tail[0])
+    encapsulation_bytes, wrapped_bytes = octets(fields[3]), octets(tail[1])
+    if not 1 <= kek_bytes <= 65535 or encapsulation_bytes == 0 or wrapped_bytes == 0:
+        raise ValueError('invalid CMS KEM key lengths')
+    return {'kind': 'kem', 'identifier_kind': kind, 'identifier_bytes': identifier_bytes,
+            'kem_algorithm': kem, 'kem_parameters': kem_params, 'encapsulation_bytes': encapsulation_bytes,
+            'kdf': kdf, 'kdf_parameters': kdf_params, 'kek_bytes': kek_bytes, 'ukm_bytes': ukm_bytes,
+            'wrap_algorithm': wrap, 'wrap_parameters': wrap_params, 'wrapped_key_bytes': wrapped_bytes}
+
+
 def recipient(node):
+    if node.tag == 164:
+        return kem_recipient(node)
     fields = children(node, node.tag, 4)
     wrap, parameters = algorithm(fields[2])
     encrypted_bytes = octets(fields[3])
