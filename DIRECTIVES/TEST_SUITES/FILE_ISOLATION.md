@@ -209,16 +209,43 @@ Startup retirement accepts the unchanged runtime tree and its originally sealed 
 It cannot remove a root with payload changes or additional device nodes.
 Do not use unstarted retirement for a startup transaction, including a refused or failed start.
 
+## Private terminal observation
+
+`terminal_protocol.py` supplies the shared prompt, echo, and diagnostic checks.
+The existing terminal worker and isolated observer use these same checks.
+Inspect every new output byte for authorization prompts before accepting a declared credential prompt.
+Keep a bounded prompt look-behind after ordinary output. Preserve offsets when display escapes are present.
+Require ECHO and ECHONL to stay disabled for at least 100 milliseconds before a credential write.
+Refuse an unknown credential prompt, an authorization prompt, or an exposed credential.
+
+`isolation_terminal.py` observes an already admitted child through its original private terminal.
+Validate the prompt count, private ASCII input, diagnostic literals, and observation limit before `fork`.
+The caller must retain the original child PID and native birth, supervisor, root, and terminal ownership.
+The helper cannot admit execution, select a command, change identity, or remove a root.
+Its standard-library implementation is included in the fixed administrator source.
+It has no public administrator action. The E11 command supervisor remains incomplete.
+
+Keep terminal output in memory with a 1 MiB bound. Complete short credential writes.
+Emit only the predefined observation metadata and diagnostic Booleans.
+Do not emit credentials, native output, or an output digest.
+Freeze the observation on completion, protocol error, output limit, or deadline.
+When the child remains live, keep the same terminal open and drain output until that child terminates.
+Discard late bytes. Emit a separate terminal receipt without changing the frozen observation.
+An internal observer error must also drain and reap that same child before returning control.
+Never signal or restart the child. The caller can close the terminal only after the observer ends.
+
 ## Implementation boundary and required completion
 
 Discovery observation, runtime inputs, bounded copies, and protected unstarted-root preparation and retirement are implemented.
 The fixed credential-free startup runner and unchanged-tree startup retirement are also implemented.
 The native file I/O profile and guarded incomplete-preparation retirement are implemented.
 Fixed public PDF input seeding and its unchanged-tree retirement are implemented.
+The shared private terminal observer is implemented. Its E11 supervisor integration remains incomplete.
 These functions do not yet supply an executable E11 case.
 A runtime manifest alone does not prove that a program starts in a new root.
 
-Complete private credential input and the lifecycle of changed execution roots.
+Complete the typed E11 supervisor, private credential input, and the lifecycle of changed execution roots.
+Generate the case credential inside that supervisor. Keep it in memory and reuse it for the fixed case commands.
 Verify the copied optional backends, required loader configuration, and cleanup on each VM.
 Never execute a product or a copied backend as root.
 Keep credentials out of arguments, environment values, configuration records, and public logs.
@@ -260,6 +287,11 @@ This control does not download an input, execute a copied backend, or qualify th
 It also checks denial of the DragonFly device-control node.
 Require unchanged host device metadata and completed owned-root retirement in both missing-backend configurations.
 These controls do not execute an installed Lurker artifact or a copied optional backend. They do not qualify E11.
+Run `test_terminal_protocol.py` for prompt, echo interval, display escape, and diagnostic checks.
+Run `test_isolation_terminal.py` on native VMs for real private-terminal control exchanges.
+Check hidden input, credential exposure, authorization refusal, output overflow, deadline retention, and observer errors.
+Require natural child termination and reaping, unchanged frozen matches, and no credential in emitted receipts.
+These terminal controls run as the login user. They do not prove private input inside a changed execution root.
 A missing manifest gives an explicit skip. A skip supplies no native evidence.
 
 The native interface references are:
