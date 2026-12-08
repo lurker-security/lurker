@@ -39,8 +39,11 @@ def helper_response(case, binary, action, label, environment, control_input=None
                'log':result['published_log'], 'failure_reason':'timeout' if result['status']=='timeout' else 'assertion'}
     case.check(label+'-completed', result['status']=='completed' and not case.retained, **details)
     case.check(label+'-exit', result['exit'])
-    path = Path(result['log'])
-    value = helper_json(path.read_bytes()) if path.stat().st_size <= 65536 else None
+    try:
+        with Path(result['log']).open('rb') as stream:
+            value = helper_json(stream.read(65537))
+    except OSError:
+        value = None
     case.check(label+'-json', value is not None)
     return value
 

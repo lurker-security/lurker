@@ -11,11 +11,11 @@ from unittest.mock import Mock, patch
 import uuid
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.cases import Case
+from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.helper_protocol import DECODE_DIAGNOSTIC, INVALID_REQUEST, helper_capabilities
 from lurker_lab.suites.helper_recipe import helper_smoke_recipe, helper_system
-from lurker_lab.suites.helper_smoke import helper_smoke, private_home_unchanged
+from lurker_lab.suites.helper_smoke import helper_response, helper_smoke, private_home_unchanged
 from test_schema import plan
 
 
@@ -94,7 +94,8 @@ class HelperSmokeControls(unittest.TestCase):
         recheck.assert_not_called()
 
     def test_malformed_duplicate_and_nonzero_success_json_are_predefined_failures(self):
-        for options,last in (({'raw':'{}{}'},'capabilities-json'), ({'raw':'{"protocol_version":3,"protocol_version":1}'},'capabilities-json'),
+        for options,last in (({'raw':'{}{}'},'capabilities-json'), ({'raw':'x'*65537},'capabilities-json'),
+                             ({'raw':'{"protocol_version":3,"protocol_version":1}'},'capabilities-json'),
                              ({'exit_code':9},'capabilities-exit')):
             result,_,capture,_=self.execute(**options)
             self.assertEqual((result['status'],result['steps'][-1]['id']),('FAIL',last))
@@ -104,6 +105,29 @@ class HelperSmokeControls(unittest.TestCase):
         result,_,capture,_=self.execute(response={'ok':True,'logs':[],'error':None})
         self.assertEqual((result['status'],result['steps'][-1]['id']),('FAIL','invalid-request-refused'))
         self.assertEqual(capture.call_count,2)
+
+    def test_missing_observed_json_becomes_a_failed_protocol_assertion(self):
+        checks=[]
+        def check(name,value,**kwargs):
+            checks.append((name,value))
+            if value is False:
+                raise CaseFailed(name)
+        result={'argv':['/inert/helper','capabilities'],'exit':0,'status':'completed','duration_ms':1,
+                'published_log':None,'log':str(self.root/'missing-observed.log')}
+        case=SimpleNamespace(work=self.root,retained=[],operation=Mock(return_value=result),check=check)
+        with self.assertRaisesRegex(CaseFailed,'capabilities-json'):
+            helper_response(case,'/inert/helper','capabilities','capabilities',{})
+        self.assertEqual(checks[-1],('capabilities-json',False))
+
+    def test_forged_mac_negative_policy_refuses_before_installation_or_inventory(self):
+        recipe=helper_smoke_recipe('macos')
+        recipe['parameters']['happy_only']=False
+        case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']})
+        identity=SimpleNamespace(host_id='macos',system='Darwin',uid=os.getuid())
+        with patch('platform.system',return_value='Darwin'), patch('lurker_lab.suites.helper_smoke.installed_helper') as admission:
+            with self.assertRaisesRegex(ValueError,'assigned login-user native recipe'):
+                helper_smoke(case,None,identity,{})
+        admission.assert_not_called()
 
     def test_missing_initial_inventory_blocks_before_any_product_command(self):
         def capture(case,*args,**kwargs):
