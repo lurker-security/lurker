@@ -1,0 +1,61 @@
+import hashlib
+import unittest
+
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.catalog import pilot_catalog
+from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.schema import round_plan
+from test_schema import plan
+
+
+class DevelopmentCatalogTests(unittest.TestCase):
+    def test_file_selection_includes_every_file_case_and_backend_on_all_eleven_hosts(self):
+        catalog, rows = development_catalog(list(reversed(HOST_IDS)), "1" * 64,
+                                            supported_operations("debian"), suite="file")
+        value = plan()
+        value.update(hosts=sorted(HOST_IDS), plan=rows)
+        round_plan(value)
+        self.assertEqual(catalog["kind"], "file-pilot")
+        self.assertEqual(len(rows), 253)
+        for host in HOST_IDS:
+            selected = [row for row in rows if row["host"] == host]
+            self.assertEqual(len(selected), 23)
+            self.assertEqual({row["id"] for row in selected},
+                             {"B01", "B02", "B03", "B04", "B05", "B06", "S01"} |
+                             {"E" + str(number).zfill(2) for number in range(1, 12)})
+            for identifier, backends in (("E09", {"age", "gnupg", "openssl"}),
+                                         ("E10", {"age", "gnupg", "openssl"}),
+                                         ("E11", {"gnupg", "openssl"})):
+                self.assertEqual({row["key"].split("/")[2] for row in selected if row["id"] == identifier}, backends)
+        for row in rows:
+            recipe = catalog["recipes"][row["recipe_sha256"]]
+            self.assertEqual(hashlib.sha256(json_bytes(recipe)).hexdigest(), row["recipe_sha256"])
+            if row["suite"] == "file":
+                self.assertEqual(len(row["requires"]), 1)
+                self.assertEqual(row["requires"][0].split("/")[1], "B05")
+
+    def test_mac_negative_routes_stay_planned_but_are_disallowed_by_the_frozen_policy(self):
+        catalog, _ = development_catalog(["macos"], "1" * 64, supported_operations("macos"), suite="file")
+        for recipe in catalog["recipes"].values():
+            if recipe["id"] in {"E10", "E11"}:
+                self.assertFalse(recipe["parameters"]["negative_tests_permitted"])
+                self.assertTrue(recipe["key"].endswith("/negative-policy-blocked"))
+            elif recipe["suite"] == "file":
+                self.assertTrue(recipe["parameters"]["happy_only"])
+
+    def test_default_selection_preserves_the_existing_fixed_pilot(self):
+        registered = supported_operations("debian")
+        self.assertEqual(development_catalog(["debian"], "1" * 64, registered),
+                         pilot_catalog(["debian"], "1" * 64, registered))
+
+    def test_unknown_selection_and_missing_file_adapter_fail_before_dispatch(self):
+        for suite, registered in (("unknown", supported_operations("debian")),
+                                  ("file", supported_operations("debian") - {"cms-mixed"})):
+            with self.subTest(suite=suite), self.assertRaises(ValueError):
+                development_catalog(["debian"], "1" * 64, registered, suite=suite)
+
+
+if __name__ == "__main__":
+    unittest.main()
