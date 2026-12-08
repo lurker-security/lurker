@@ -45,6 +45,13 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_capabilities(case.recipe), {"kernel.module.dm_crypt"})
             self.assertNotIn("helper-storage", supported_operations(host))
 
+    def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):
+        from lurker_lab.suites.worker import required_capabilities
+        from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+        from lurker_lab.suites.catalog import LINUX
+        for host in LINUX:
+            self.assertEqual(required_capabilities(storage_smoke_recipe(host,'S04')),{'kernel.module.dm_crypt'})
+
     def test_linux_filesystem_refusals_dispatch_only_with_the_host_filesystem_prerequisite(self):
         from lurker_lab.suites.catalog import LINUX
         from lurker_lab.suites.linux_create_policy_recipe import FILESYSTEMS, linux_create_policy_recipe
