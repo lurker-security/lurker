@@ -273,6 +273,17 @@ Keep `format_completion_proven` false. This candidate observer does not prove un
 Run `test_linux_helper_crypto_policy.py` and `test_linux_helper_create_policy.py` for component controls.
 These controls give no installed-product credit. Connect persistent discovery, original handles, and final retirement before S04 registration.
 
+Use `discover_helper_create_invocation()` to find a live create candidate.
+Require one original installed root workflow below the admitted login helper.
+Find its stage only in the original protected source parent. Require one stage
+and one native crypto process with the complete invocation policy proof.
+Keep the selected workflow, source, and formatter birth for initialization.
+An empty scan returns pending. It does not prove absence or completed create.
+Reject ambiguous stages, workflows, and crypto processes. Do not hide a failed
+native policy proof as pending. Run `test_linux_helper_create_discovery.py` for
+these component controls. The persistent observer and private JSON connection
+are still required before S04 can run.
+
 Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
 Supply the original caller, image identity, package digest, and optional already-selected root workflow.
 Do not supply a loop pathname to that discovery interface.
