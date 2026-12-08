@@ -99,4 +99,5 @@ class PolicyDeviceCaseControls(unittest.TestCase):
             row={name:recipe[name] for name in ('key','id','host','suite','requires')}
             row.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),assertions=[v['id'] for v in recipe['assertions']])
             plan_row(row);self.assertTrue(recipe['parameters']['force']);self.assertFalse(recipe['parameters']['physical_device_credit'])
+            self.assertIsNone(recipe['parameters']['size_argument']);self.assertEqual(recipe['parameters']['fixture_bytes'],536870912)
         with self.assertRaises(ValueError):linux_device_policy_recipe('macos')

@@ -43,8 +43,10 @@ Do not accept a device path from the operator or use an existing user disk.
 Use protected OS Python with isolated startup and frozen standard-library code for fixture operations.
 
 Run the installed CLI as the login user with VeraCrypt, AES, Btrfs, a private random keyfile, and `--force`.
-Use the owned loop as the creation target. Force tests the device refusal with the normal destructive-create flag present.
-Require a nonzero exit and the exact diagnostic: `Create target must be a regular file; symlinks and devices are refused.`
+Use the owned loop as the creation target. Omit the size argument; a block-device request has no file-size argument.
+Force tests the device refusal with the normal destructive-create flag present.
+Require a nonzero exit and the exact diagnostic: `Unprivileged mode supports file containers only. Use Privileged for disks and partitions.`
+This policy runs before filesystem-helper discovery. Keep a missing filesystem helper independent from this device refusal.
 Require unchanged source bytes, node identity, write counters, keyfile, sentinel, and private session state.
 Include discard and flush counters when the kernel exposes them. Reject pending device I/O.
 Verify the installed package again.

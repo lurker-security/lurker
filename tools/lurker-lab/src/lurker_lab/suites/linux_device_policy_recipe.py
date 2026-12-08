@@ -4,7 +4,7 @@ from .catalog import DIMENSIONS,LINUX,assertion,key_for
 from .schema import case_key
 
 
-DEVICE_REFUSAL='Create target must be a regular file; symlinks and devices are refused.'
+DEVICE_REFUSAL='Unprivileged mode supports file containers only. Use Privileged for disks and partitions.'
 
 
 def linux_device_policy_recipe(host):
@@ -22,6 +22,6 @@ def linux_device_policy_recipe(host):
     return {'schema':1,'key':key,'id':'L08','host':host,'suite':'platform','operation':'linux-device-policy',
             'artifact_kind':'installed','timeout_seconds':300,'requires':[key_for(host,'B05')],
             'fixture':'owned-loop','privilege':'login-user','phase':'exercise','cleanup':'release-owned-device',
-            'parameters':{'filesystem':'btrfs','source':'device','size_gb':'0.5','force':True,
+            'parameters':{'filesystem':'btrfs','source':'device','fixture_bytes':536870912,'size_argument':None,'force':True,
                           'credential':'private-random-keyfile','scope':'device-refusal','physical_device_credit':False,
                           'private_diagnostics':{'refuse':{'policy':DEVICE_REFUSAL}}},'assertions':steps}

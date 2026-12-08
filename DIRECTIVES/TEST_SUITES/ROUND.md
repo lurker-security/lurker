@@ -38,7 +38,8 @@ Use `--suite storage` on a Linux host for the original eight cases plus S03.
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 It requires B05 and all four frozen storage inputs. An unavailable input blocks S03 before fixture preparation.
 Use `--suite policy` on a Linux host for the original eight cases plus four L08 file refusals and one device refusal.
-Require the installed host filesystem helper before these requests. A missing helper cannot prove the filesystem policy.
+Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
+The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
 Use `--suite implemented` to combine file, frontend, Linux S03, and all five L08 cases.
 This gives 32 cases per Linux host, 26 per BSD host, and 25 on the Mac.

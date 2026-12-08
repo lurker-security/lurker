@@ -59,7 +59,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 self.assertEqual(required_capabilities(case.recipe), {"host.linux-filesystem"})
                 self.assertEqual(required_tools(case.recipe), {"python"})
 
-    def test_linux_device_refusal_keeps_the_original_machine_lock_and_native_filesystem_prerequisite(self):
+    def test_linux_device_refusal_keeps_the_original_lock_without_an_unrelated_filesystem_prerequisite(self):
         from lurker_lab.suites.catalog import LINUX
         from lurker_lab.suites.linux_device_policy_recipe import linux_device_policy_recipe
         from lurker_lab.suites.worker import required_capabilities,required_tools
@@ -69,7 +69,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             with patch('lurker_lab.suites.operations.linux_device_policy',return_value='refused') as native:
                 self.assertEqual(execute_case(case,context),'refused')
             native.assert_called_once_with(case,context['inputs'],context['identity'],context['state'],context['lock'])
-            self.assertEqual(required_capabilities(case.recipe),{'host.linux-filesystem'})
+            self.assertEqual(required_capabilities(case.recipe),set())
             self.assertEqual(required_tools(case.recipe),{'python'})
 
     def test_helper_smoke_dispatches_without_unrelated_file_crypto_tools_on_all_hosts(self):
