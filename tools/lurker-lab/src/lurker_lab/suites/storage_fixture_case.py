@@ -37,11 +37,11 @@ class LinuxStorageFixture:
 
     def call(self,action,*,cleanup=False):
         self.case.guard()
-        actions={'prepare','inspect','bind-source','observe-open-write','observe-close-write','observe-open-append',
+        actions={'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write','observe-open-append',
                  'observe-close-append','observe-open-verify','observe-close-verify','retire'}
         if (action not in actions or (self.uncertain and action!='inspect') or self.case.retained
                 or self.case.status not in ({'PASS','FAIL'} if cleanup else {'PASS'})
-                or (cleanup and action not in {'inspect','observe-close-write','observe-close-append','observe-close-verify','retire'})):
+                or (cleanup and action not in {'inspect','verify-closed','observe-close-write','observe-close-append','observe-close-verify','retire'})):
             raise ValueError('installed storage fixture cannot change or replay an uncertain operation')
         if self.state is None and action!='prepare' and not (action=='inspect' and self.sequence>0):
             raise ValueError('installed storage fixture has not been prepared')
@@ -68,7 +68,7 @@ class LinuxStorageFixture:
                     or not isinstance(state,dict) or state.get('status') not in {'prepared','closed','open','retired'}
                     or type(state.get('next_phase')) is not int or not 0<=state['next_phase']<=3):
                 raise ValueError('fixture observation changed its original ownership or paths')
-            expected_status=('prepared' if action=='prepare' else 'closed' if action=='bind-source' or action.startswith('observe-close-')
+            expected_status=('prepared' if action=='prepare' else 'closed' if action in {'bind-source','verify-closed'} or action.startswith('observe-close-')
                              else 'open' if action.startswith('observe-open-') else 'retired' if action=='retire' else state['status'])
             if state['status']!=expected_status:raise ValueError('fixture observation differs from its requested transition')
             if self.claim is not None:

@@ -67,6 +67,15 @@ class StorageFixtureControls(unittest.TestCase):
         with self.assertRaises(ValueError):self.action('retire')
         self.assertTrue(Path(claim['image']).exists())
 
+    def test_fresh_closed_source_verification_rechecks_identity_and_native_references_without_advancing_phase(self):
+        claim,profile=self.bind();self.probe.reset_mock();self.release.reset_mock()
+        observed=self.action('verify-closed')
+        self.assertEqual(observed['state']['status'],'closed');self.assertEqual(observed['state']['next_phase'],0)
+        self.probe.assert_called_once_with(claim);self.release.assert_called_once_with(claim)
+        self.release.side_effect=ValueError('source still has a native reference')
+        with self.assertRaises(ValueError):self.action('verify-closed')
+        self.assertTrue(Path(claim['image']).exists());self.assertEqual(observed['claim']['profile'],profile)
+
     def test_all_three_native_observation_phases_are_ordered_and_keep_original_profile(self):
         claim,profile=self.bind();module='lurker_lab.suites.linux_storage_fixture.'
         mount={'root':{'uid':os.getuid(),'gid':os.getgid(),'mode':0o40700}}

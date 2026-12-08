@@ -67,7 +67,7 @@ def storage_fixture_operation(request):
     if (not isinstance(request,dict) or set(request)!={'schema','lock','transaction','action'}
             or type(request['schema']) is not int or request['schema']!=1
             or not isinstance(request['transaction'],str) or re.fullmatch('[a-f0-9]{32}',request['transaction']) is None
-            or request['action'] not in {'prepare','inspect','bind-source','observe-open-write','observe-close-write',
+            or request['action'] not in {'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write',
                 'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','retire'}):
         raise ValueError('installed storage fixture request differs from its fixed contract')
     owner=guard_owner(request['lock']);action=request['action'];transaction=request['transaction']
@@ -116,6 +116,11 @@ def storage_fixture_operation(request):
             released=encrypted_control_unreferenced(candidate)
             claim=candidate;save_record(journal/'claim.json',claim)
             state.update(status='closed',release=released)
+        elif action=='verify-closed':
+            if state['status']!='closed' or claim['source'] is None:
+                raise ValueError('closed storage verification requires its original bound source')
+            storage_fixture_directories(claim);storage_fixture_source(claim)
+            state['release']=encrypted_control_unreferenced(claim)
         elif action.startswith('observe-open-'):
             phases=('write','append','verify');index=state['next_phase']
             if state['status']!='closed' or not 0<=index<3 or action!='observe-open-'+phases[index]:

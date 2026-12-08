@@ -72,6 +72,11 @@ class StorageFixtureCaseControls(unittest.TestCase):
         self.assertEqual(self.case.cleanup_operation.call_count,1)
         self.assertEqual(self.case.status,'FAIL')
 
+    def test_fresh_closed_observation_cannot_accept_an_open_state(self):
+        self.fixture.call('prepare');self.state['status']='open'
+        with self.assertRaises(StorageFixtureFailure):self.fixture.call('verify-closed')
+        self.assertTrue(self.fixture.uncertain)
+
     def test_foreign_paths_malformed_observations_and_retained_process_refuse(self):
         self.claim['image']='/dev/sda'
         with self.assertRaises(StorageFixtureFailure):self.fixture.call('prepare')
