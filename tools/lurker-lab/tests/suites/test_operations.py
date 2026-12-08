@@ -7,7 +7,7 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 14)
+        self.assertEqual(len(supported_operations("debian")), 15)
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("debian"))
@@ -35,11 +35,12 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         context = {'inputs': object(), 'identity': SimpleNamespace(host_id='debian'), 'state': {}, 'archive': '/private/inputs'}
         expected_tools = {'age-passphrase': {'python'}, 'age-recipients': {'python', 'age', 'age-keygen'},
                           'gpg-passphrase': {'python', 'gpg'}, 'gpg-recipients': {'python', 'gpg'}, 'gpg-mixed': {'python', 'gpg'},
-                          'cms-shared': {'python', 'openssl'}, 'cms-recipients': {'python', 'openssl'}}
+                          'cms-shared': {'python', 'openssl'}, 'cms-recipients': {'python', 'openssl'}, 'cms-mixed': {'python', 'openssl'}}
         expected_capabilities = {'age-passphrase': set(), 'age-recipients': {'file.age-pq'},
                                  'gpg-passphrase': {'file.gnupg-passphrase'}, 'gpg-recipients': {'file.gnupg-pq'},
                                  'gpg-mixed': {'file.gnupg-pq', 'file.gnupg-passphrase'}, 'cms-shared': {'file.cms-shared'},
-                                 'cms-recipients': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'}}
+                                 'cms-recipients': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'},
+                                 'cms-mixed': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'}}
         for operation in expected_tools:
             case = SimpleNamespace(recipe={'operation': operation, 'parameters': {'input': {'sha256': '1'*64}}})
             with patch.dict('lurker_lab.suites.operations.FILE', {operation: lambda *args: args}):

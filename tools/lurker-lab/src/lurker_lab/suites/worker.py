@@ -37,7 +37,8 @@ def required_capabilities(recipe):
     return {'age-recipients': {'file.age-pq'}, 'gpg-passphrase': {'file.gnupg-passphrase'},
             'gpg-recipients': {'file.gnupg-pq'}, 'gpg-mixed': {'file.gnupg-pq', 'file.gnupg-passphrase'},
             'cms-shared': {'file.cms-shared'},
-            'cms-recipients': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'}}.get(recipe['operation'], set())
+            'cms-recipients': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'},
+            'cms-mixed': {'file.cms-shared', 'file.cms-mlkem-768', 'file.cms-mlkem-1024'}}.get(recipe['operation'], set())
 
 
 def native_identity(host):
@@ -54,7 +55,7 @@ def required_tools(recipe):
         return {"python", "age", "age-keygen"}
     if operation in {"gpg-passphrase", "gpg-recipients", "gpg-mixed"}:
         return {"python", "gpg"}
-    if operation in {"cms-shared", "cms-recipients"}:
+    if operation in {"cms-shared", "cms-recipients", "cms-mixed"}:
         return {"python", "openssl"}
     if operation == "release-build":
         tools = {"git", "python", "cargo", "rustc", "cc", "c++", "cmake", "make", "patch"}
