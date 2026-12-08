@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,7 @@ class FrozenStorageFixtureControls(unittest.TestCase):
             self.assertEqual((result.returncode,json.loads(result.stdout)['error']),(1,'installed storage fixture refused'))
             self.assertEqual(result.stderr,b'');self.assertEqual(list(Path(directory).iterdir()),[])
 
+    @unittest.skipUnless(platform.system()=='Linux','native Linux descriptor mount IDs are required')
     def test_original_directory_replacement_symlink_and_nonempty_leaf_refuse(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary).resolve();claim={}
