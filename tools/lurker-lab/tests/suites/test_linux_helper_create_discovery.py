@@ -60,6 +60,18 @@ class HelperCreateDiscoveryControls(unittest.TestCase):
         self.assertIsNone(discovery.discover_helper_create_invocation(self.request|{'workflow':self.workflow|{'start_ticks':999}}))
         self.policy.assert_not_called()
 
+    def test_growing_stage_is_not_probed_before_the_original_native_crypto_starts(self):
+        self.stage_probe.side_effect=ValueError('stage is still being filled with random bytes')
+        self.candidates[self.tool['path']]=[]
+        self.assertIsNone(discovery.discover_helper_create_invocation(self.request))
+        self.stage_probe.assert_not_called();self.policy.assert_not_called()
+        self.candidates[self.tool['path']]=[75]
+        self.ancestry.side_effect=ValueError('unrelated native crypto')
+        self.assertIsNone(discovery.discover_helper_create_invocation(self.request));self.stage_probe.assert_not_called()
+        self.ancestry.side_effect=lambda original,*args:[self.crypto,self.workflow,self.launcher]
+        with self.assertRaises(ValueError):discovery.discover_helper_create_invocation(self.request)
+        self.stage_probe.assert_called_once();self.policy.assert_not_called()
+
     def test_unrelated_workflow_or_crypto_cannot_select_a_stage_by_filename(self):
         self.ancestry.side_effect=ValueError('unrelated ancestry')
         self.assertIsNone(discovery.discover_helper_create_invocation(self.request));self.stage_probe.assert_not_called()

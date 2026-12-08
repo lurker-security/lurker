@@ -86,8 +86,7 @@ def discover_helper_create_invocation(request):
         except (FileNotFoundError,ProcessLookupError):continue
     if len(workflows)>1:raise ValueError('helper create has ambiguous original root workflows')
     if not workflows:return None  # Pending is neither process absence nor completed create.
-    workflow=workflows[0];stage=helper_create_stage_candidate(request['image'],workflow,claim)
-    if stage is None:return None
+    workflow=workflows[0]
     matches=[]
     for pid in candidates[tool['path']]:
         try:
@@ -98,6 +97,10 @@ def discover_helper_create_invocation(request):
             try:ancestry=linux_original_ancestry(crypto,launcher,owner['uid'])
             except ValueError:continue
             if [stable(value) for value in ancestry].count(stable(workflow))!=1:continue
+            # The product writes random bytes before it starts cryptsetup.
+            # A stage pathname during that write is not an invocation candidate.
+            stage=helper_create_stage_candidate(request['image'],workflow,claim)
+            if stage is None:continue
             value=observe_helper_create_invocation(request|{'stage':stage,'workflow':workflow,'crypto':crypto})
             matches.append(value)
         except (FileNotFoundError,ProcessLookupError):continue
