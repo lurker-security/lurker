@@ -19,8 +19,10 @@ from .isolation_devfs import (device_mounts, device_query, device_rulesets, devf
 from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
                                    other_bsd_file_references, root_references)
 from .isolation_startup import retire_startup_root, run_startup, startup_identity, startup_process, startup_query
+from .isolation_terminal import observe_private_terminal, validate_private_terminal
 from .linux_guard import save_record
 from .native_probe import NativeProbeTimeout, native_query
+from .terminal_protocol import AUTHORIZATION, CREDENTIAL, CSI, OSC, terminal_diagnostics, terminal_echo, terminal_prompt
 
 
 def administrator_source(system):
@@ -31,6 +33,7 @@ def administrator_source(system):
                  native_file_devices, device_tree_records, create_file_devices, device_query, device_mounts, device_rulesets,
                  devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs,
                  expose_private_terminal, retire_private_terminal,
+                 terminal_prompt, terminal_echo, terminal_diagnostics, validate_private_terminal, observe_private_terminal,
                  guards.root_path, guards.root_directory, save_record]
     if system in {'FreeBSD', 'DragonFly'}:
         functions += [guards.boot_fields, guards.boot_matches]
@@ -39,11 +42,13 @@ def administrator_source(system):
     functions += [guards.guard_owner, NativeProbeTimeout, native_query, root_record, root_tree, prepare_process,
                   inspect_prepared, prepare_root, retire_unstarted_root, confined_child, linux_root_users, root_references,
                   startup_query, startup_process, startup_identity, run_startup, retire_startup_root, retire_unprepared_root, root_operation]
-    source = 'import base64,binascii,fcntl,hashlib,json,os,platform,posixpath,pwd,re,shutil,stat,struct,sys\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
+    source = 'import base64,binascii,errno,fcntl,hashlib,json,os,platform,posixpath,pwd,re,select,shutil,stat,struct,sys,termios,time\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
     for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
                         ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS),
                         ('FILE_DEVICE_MODES', FILE_DEVICE_MODES), ('BITCOIN', BITCOIN)):
         source += name + '=' + repr(value) + '\n'
+    for name, pattern in (('AUTHORIZATION', AUTHORIZATION), ('CREDENTIAL', CREDENTIAL), ('OSC', OSC), ('CSI', CSI)):
+        source += name + '=re.compile(' + repr(pattern.pattern) + ',' + str(pattern.flags) + ')\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     for name, function in (('linux_file_references', linux_file_references), ('bsd_file_references', bsd_file_references),
                            ('other_bsd_file_references', other_bsd_file_references)):
