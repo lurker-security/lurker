@@ -8,13 +8,31 @@ from .isolation_root import guard_owner, inspect_prepared, load_json, native_que
 
 def startup_query(journal):
     from pathlib import Path
+    import platform
+    import time
+
     def query(argv):
-        number = len(list(journal.glob('native-*')))
-        if number >= 4096:
-            raise ValueError('isolated startup native observation exceeds its bound')
-        result = native_query(journal, 'native-' + str(number), argv, timeout=60, limit=8*1024*1024)
-        return {'exit': result['exit'], 'stdout': Path(result['stdout']['path']).read_text(),
-                'stderr': Path(result['stderr']['path']).read_text()}
+        for attempt in range(3):
+            number = len(list(journal.glob('native-*')))
+            if number >= 4096:
+                raise ValueError('isolated startup native observation exceeds its bound')
+            result = native_query(journal, 'native-' + str(number), argv, timeout=60, limit=8*1024*1024)
+            observation = {'exit': result['exit'], 'stdout': Path(result['stdout']['path']).read_text(),
+                           'stderr': Path(result['stderr']['path']).read_text()}
+            # FreeBSD can complete fstat with an allocation error and a
+            # partial inventory. Keep that probe's journal and
+            # retry only its exact observed availability error. The consumer
+            # must still validate a complete, diagnostic-free inventory.
+            paths = argv[2:] if argv[:2] == ['/usr/bin/fstat', '-m'] else argv[1:]
+            header = observation['stdout'].splitlines()[:1]
+            retry = (platform.system() == 'FreeBSD' and argv[0] == '/usr/bin/fstat'
+                     and paths and all(Path(value).is_absolute() for value in paths)
+                     and observation['exit'] == 0
+                     and observation['stderr'] == 'fstat: kinfo_getfile(): Cannot allocate memory\n'
+                     and header and header[0].split() == ['USER', 'CMD', 'PID', 'FD', 'MOUNT', 'INUM', 'MODE', 'SZ|DV', 'R/W', 'NAME'])
+            if not retry or attempt == 2:
+                return observation
+            time.sleep(0.05)
     return query
 
 
