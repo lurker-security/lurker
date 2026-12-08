@@ -132,5 +132,19 @@ print(json.dumps(fixture['completed']),flush=True)
         self.assertIsNotNone(client.process);self.assertIsNone(client.ready)
         first=client.failure;client.wait();self.assertEqual(client.failure,first);self.assertFalse(client.valid())
 
+    def test_refusal_diagnostic_keeps_only_fixed_error_location_and_preserves_the_first_record(self):
+        client=self.client()
+        frame={'schema':1,'state':'refused','error_type':'NameError','error':'helper observer original lifetime is unproven',
+               'retained':False,'resources_unproven':True,'pending':[],
+               'failure_site':{'function':'discover_helper_create_invocation','line':17}}
+        for change in ({'private':'DO-NOT-PUBLISH'},{'error':'DO-NOT-PUBLISH'},
+                       {'failure_site':{'function':'DO-NOT-PUBLISH','line':17}},{'error_type':'DO-NOT-PUBLISH'}):
+            client._record_refusal(frame|change)
+        path=client.root/'create-observer-refusal.json';self.assertFalse(path.exists())
+        client._record_refusal(frame);first=path.read_bytes()
+        self.assertEqual(json.loads(first),{'schema':1,'state':'refused','error_type':'NameError','failure_site':frame['failure_site']})
+        client._record_refusal(frame|{'error_type':'ValueError'});self.assertEqual(path.read_bytes(),first)
+        self.assertNotIn('pending',first.decode());self.assertIsNone(client.ready);self.assertFalse(client.valid())
+
 
 if __name__=='__main__':unittest.main()

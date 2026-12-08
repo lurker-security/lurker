@@ -89,7 +89,26 @@ class HelperCreateObserverClient:
     def _remaining(self):
         return max(0,(self.deadline-utc_now()).total_seconds())
 
+    def _record_refusal(self,value):
+        fields={'schema','state','error_type','error','retained','resources_unproven','pending','failure_site'}
+        if (not isinstance(value,dict) or set(value)!=fields or type(value['schema']) is not int or value['schema']!=1
+                or not isinstance(value['state'],str) or value['state'] not in {'refused','timeout'}
+                or not isinstance(value['error_type'],str) or value['error_type'] not in
+                   {'ValueError','TypeError','KeyError','NameError','AttributeError','OSError','FileNotFoundError',
+                    'ProcessLookupError','PermissionError','TimeoutError','RuntimeError','OverflowError','RecursionError'}
+                or value['error']!='helper observer original lifetime is unproven'
+                or type(value['retained']) is not bool or value['resources_unproven'] is not True
+                or not isinstance(value['pending'],list) or len(value['pending'])>3):return
+        site=value['failure_site']
+        if (not isinstance(site,dict) or set(site)!={'function','line'} or not isinstance(site['function'],str)
+                or re.fullmatch('[A-Za-z_][A-Za-z0-9_]{0,127}',site['function']) is None
+                or type(site['line']) is not int or not 1<=site['line']<=100000):return
+        path=self.root/f'{self.kind}-observer-refusal.json'
+        if not path.exists() and not path.is_symlink():
+            atomic_json(path,{'schema':1,'state':value['state'],'error_type':value['error_type'],'failure_site':site})
+
     def _frame(self,value):
+        self._record_refusal(value)
         if self.failure is not None:
             if value=={'schema':1,'state':'eventual','original_handles_terminal':True}:self.eventual=True
             return

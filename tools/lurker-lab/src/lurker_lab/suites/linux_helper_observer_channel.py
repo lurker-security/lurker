@@ -73,9 +73,12 @@ def serve_helper_lifetime_observer(packet,lifetime,scope,control_fd=0,output_fd=
             return 0
     except BaseException as error:
         pending=observer.pending() if observer is not None else []
+        trace=error.__traceback__
+        while trace.tb_next is not None:trace=trace.tb_next
         helper_observer_frame(output_fd,{'schema':1,'state':'timeout' if isinstance(error,TimeoutError) else 'refused',
             'error_type':type(error).__name__,'error':'helper observer original lifetime is unproven',
-            'retained':bool(pending),'resources_unproven':True,'pending':pending})
+            'retained':bool(pending),'resources_unproven':True,'pending':pending,
+            'failure_site':{'function':trace.tb_frame.f_code.co_name,'line':trace.tb_lineno}})
         if observer is not None and pending:
             observer.wait()
             helper_observer_frame(output_fd,{'schema':1,'state':'eventual','original_handles_terminal':True})
