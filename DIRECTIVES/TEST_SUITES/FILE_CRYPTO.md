@@ -242,7 +242,8 @@ The native mixed-envelope references are:
 ## CMS reference infrastructure
 
 `cms_ber.py`, `cms_metadata.py`, and `cms_reference.py` supply the shared reference operations for the CMS cases.
-Their presence does not complete E06, E07, or E08. Their installed-product adapters and qualification selection remain required.
+E06 uses these reference operations. E07 and E08 still require recipient decoders and installed-product adapters.
+Qualification selection and installed-product evidence remain required for all three cases.
 
 Read the CMS structure with a bounded BER observer. Permit definite lengths and native streamed constructed values.
 Limit an input to 16 MiB, 8192 nodes, and 24 nested levels. The pinned PDF fits these limits.
@@ -291,5 +292,49 @@ The CMS structure and native API references are:
 - https://www.rfc-editor.org/rfc/rfc5084
 - https://docs.openssl.org/3.5/man3/CMS_decrypt/
 - https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.4/crypto/cms/cms_asn1.c
+
+## E06 implementation and tool controls
+
+`file_catalog.py` defines E06. `cms_shared.py` executes it against the admitted installed CLI.
+Require the selected Python and OpenSSL executables and a ready `file.cms-shared` capability.
+A missing provider blocks only its dependent cases. Do not bypass B05 to obtain a CLI.
+
+Verify the native executable version and the selected reference library digest before credential generation.
+Bind each product OpenSSL query to the selected executable and reference library digests.
+Record only its query type and digest-match results. Do not record command arguments.
+This proof identifies the selected executable and the reference library.
+It does not identify the library mapped inside the product process. State that limit in the observation.
+
+Generate one private passphrase and one random 32-byte key.
+Write the same key as raw bytes and as 64 upper-case hex digits with a trailing CRLF.
+Keep all credential files private. Keep their contents and digests out of public evidence.
+Encrypt the pinned PDF separately with the passphrase, raw key, and hex key.
+Require three private, nonempty outputs that differ from the input.
+
+Observe AES-256-GCM at the content algorithm position, a 12-byte nonce, and a 16-byte authentication tag.
+Require the encrypted content length to equal the pinned input length.
+Require one password recipient with PBKDF2, 1400000 iterations, the native SHA-1 PRF, and AES-256-CBC wrapping.
+Require one KEK recipient with AES-256 key wrap for each key output.
+
+Restore the passphrase output through the CLI and the native reference helper.
+Restore each key output through the CLI with both key representations and through the reference helper with the raw key.
+Compare all eight restored files byte for byte. Require private output permissions.
+For each native reference, verify its original request digest, library identity, mode, byte counts, and output digest.
+Do not publish an invalid reference observation.
+
+On a VM, attempt encryption with a 31-byte key.
+Require a nonzero exit, the frozen key-length diagnostic, an absent output, and no private staging files.
+On the physical Mac, omit that operation and its invalid-key fixture.
+Require exactly nine product query pairs on a VM, or eight under the Mac happy-only policy.
+Check that the input, credentials, and encrypted outputs did not change.
+Remove private fixtures only after all their commands are terminal. Retain unresolved ownership records.
+
+`test_cms_shared.py` uses inert CLI and reference fixtures to check the adapter's failure assertions.
+Its controls cover profile fields, key representation, output permissions, invalid-key diagnostics,
+partial output, leftover staging files, reference proof binding, independent plaintext comparison, and missing providers.
+`test_cms_shared_native.py` uses real native CMS operations and the actual standalone reference helper.
+Assign its native tools with `LURKER_LAB_CMS_TOOLS` as specified above.
+These controls keep an inert installed-CLI boundary. They do not qualify an installed Lurker artifact.
+A Mac policy control on a VM supplies no native Mac acceptance evidence.
 
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
