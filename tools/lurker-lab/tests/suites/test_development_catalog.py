@@ -32,7 +32,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 315)
+        self.assertEqual(len(rows), 321)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -45,7 +45,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             31 if host in LINUX else 25 if host == "macos" else 26)
+                             32 if host in LINUX else 25 if host == "macos" else 26)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -104,17 +104,22 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 self.assertEqual(len(row["requires"]), 1)
                 self.assertEqual(row["requires"][0].split("/")[1], "B05")
 
-    def test_policy_selection_keeps_four_file_variants_and_the_device_gap_explicit(self):
+    def test_policy_selection_keeps_four_file_variants_and_one_owned_device_per_linux_host(self):
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, supported_operations("debian"), suite="policy")
-        self.assertEqual((catalog["kind"], len(rows)), ("policy-pilot", 72))
+        self.assertEqual((catalog["kind"], len(rows)), ("policy-pilot", 78))
         selected = [catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] == "L08"]
-        self.assertEqual(len(selected), 24)
-        self.assertEqual({recipe["parameters"]["filesystem"] for recipe in selected}, {"apfs", "ufs2", "hammer2", "zfs"})
-        self.assertTrue(all(not recipe["parameters"]["device_case_included"] for recipe in selected))
+        self.assertEqual(len(selected), 30)
+        files=[recipe for recipe in selected if recipe['parameters']['source']=='file']
+        devices=[recipe for recipe in selected if recipe['parameters']['source']=='device']
+        self.assertEqual({recipe["parameters"]["filesystem"] for recipe in files}, {"apfs", "ufs2", "hammer2", "zfs"})
+        self.assertEqual(len(files),24);self.assertEqual({recipe['host'] for recipe in devices},LINUX)
+        self.assertTrue(all(recipe['parameters']['force'] and not recipe['parameters']['physical_device_credit'] for recipe in devices))
         with self.assertRaisesRegex(ValueError, "requires Linux"):
             development_catalog(["macos"], "1" * 64, supported_operations("macos"), suite="policy")
         with self.assertRaisesRegex(ValueError, "linux-create-policy"):
             development_catalog(["debian"], "1" * 64, supported_operations("debian") - {"linux-create-policy"}, suite="policy")
+        with self.assertRaisesRegex(ValueError, 'linux-device-policy'):
+            development_catalog(['debian'],'1'*64,supported_operations('debian')-{'linux-device-policy'},suite='policy')
 
     def test_mac_negative_routes_stay_planned_but_are_disallowed_by_the_frozen_policy(self):
         catalog, _ = development_catalog(["macos"], "1" * 64, supported_operations("macos"), suite="file")

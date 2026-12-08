@@ -74,7 +74,7 @@ class ReportCommandTests(unittest.TestCase):
         run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="frontend")
 
     def test_combined_selection_reaches_the_console_runner_without_a_second_build(self):
-        result = {"round": "pilot-implemented", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 31}}
+        result = {"round": "pilot-implemented", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 32}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
             self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",
@@ -82,7 +82,7 @@ class ReportCommandTests(unittest.TestCase):
         run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="implemented")
 
     def test_all_host_console_command_starts_one_combined_development_round(self):
-        result = {"round": "pilot-all", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 315}}
+        result = {"round": "pilot-all", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 321}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
             self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",
@@ -106,7 +106,7 @@ class ReportCommandTests(unittest.TestCase):
         self.assertIn("not complete", output.getvalue())
 
     def test_policy_selection_reaches_the_console_runner(self):
-        result = {"round": "pilot-policy", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 12}}
+        result = {"round": "pilot-policy", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}
         with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
             self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",

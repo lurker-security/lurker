@@ -64,7 +64,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 315)
+        self.assertEqual(len(frozen["plan"]["plan"]), 321)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -101,7 +101,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 315)
+        self.assertEqual(len(frozen["plan"]["plan"]), 321)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item
@@ -125,11 +125,11 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 self.prepare(suite="unknown")
         self.assertFalse(self.site.output_root.exists())
 
-    def test_policy_selection_freezes_all_four_file_requests_and_records_the_device_gap(self):
+    def test_policy_selection_freezes_four_file_requests_and_one_owned_device_without_physical_credit(self):
         frozen = verify_archive(self.prepare(suite="policy"))
-        self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("policy-pilot", 12))
-        self.assertEqual(len([row for row in frozen["plan"]["plan"] if row["id"] == "L08"]), 4)
-        self.assertTrue(any("device refusal remains unimplemented" in item for item in frozen["presentation"]["limits"]))
+        self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("policy-pilot", 13))
+        self.assertEqual(len([row for row in frozen["plan"]["plan"] if row["id"] == "L08"]), 5)
+        self.assertTrue(any("no physical-device qualification credit" in item for item in frozen["presentation"]["limits"]))
 
     def test_native_source_bundle_catalog_assets_and_missing_prerequisites_are_frozen_before_ssh(self):
         root = self.prepare()

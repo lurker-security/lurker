@@ -76,8 +76,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "file": "build, installed CLI and E01 through E11 file cases",
                      "frontend": "build, S01, S02, S08, Unix S05 and age passphrase cases",
                      "storage": "build, installed Linux S03, S01 and age passphrase cases",
-                     "policy": "build, Linux L08 file refusals, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, Linux S03, S08, Unix S05, E01 through E11 and Linux L08 file refusals"}[suite]
+                     "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
+                     "implemented": "B01 through B06, S01, S02, Linux S03, S08, Unix S05, E01 through E11 and Linux L08 file and device refusals"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
                         "matrix": {host: ["not selected"] * 10 for host in hosts},
                         "limits": ["Development pilot: " + selection + " only.",
@@ -90,7 +90,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         if any(row["id"] == "S03" for row in rows):
             presentation["limits"].append("S03 executes the installed Linux CLI lifecycle only. Helper S04 and non-Linux storage frontends remain unimplemented.")
         if any(row["id"] == "L08" for row in rows):
-            presentation["limits"].append("L08 covers file requests for APFS, UFS2, HAMMER2 and ZFS only. Its device refusal remains unimplemented.")
+            presentation["limits"].append("L08 covers APFS, UFS2, HAMMER2 and ZFS file refusals and one owned-loop device refusal. This gives no physical-device qualification credit.")
         inputs = {"catalog.json": json_bytes(catalog), "fixtures.json": fixture_data, "inventory.json": inventory_data,
                   "profiles.json": json_bytes({"schema": 1, "hosts": profiles}),
                   "presentation.json": json_bytes(presentation), "report.html.j2": files("lurker_lab").joinpath("_assets/report.html.j2").read_bytes()

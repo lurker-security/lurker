@@ -17,6 +17,7 @@ from .helper_recipe import helper_smoke_recipe
 from .schema import case_key, fields, slug
 from .storage_recipe import storage_smoke_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
+from .linux_device_policy_recipe import linux_device_policy_recipe
 
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "implemented")
@@ -40,6 +41,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(storage_smoke_recipe(host, "S03"))
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
+            additions.append(linux_device_policy_recipe(host))
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
             if host != "macos":
