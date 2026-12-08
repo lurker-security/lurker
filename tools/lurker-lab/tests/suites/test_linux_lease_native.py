@@ -27,8 +27,10 @@ from lurker_lab.suites.linux_process_identity import linux_process_identity
 from lurker_lab.suites.native_probe import native_query
 
 
-def native_lease_holder_source():
+def native_lease_holder_source(*,root_client=False):
+    if type(root_client) is not bool:raise ValueError('native lease control requires an explicit caller or root client role')
     source=lease_primitives_source()+'\n'+inspect.getsource(root_directory)+'\n'+inspect.getsource(save_record)
+    source+='\nROOT_CLIENT='+repr(root_client)+'\n'
     return source+r'''
 import array,errno,fcntl,os,socket,struct
 from pathlib import Path
@@ -36,19 +38,20 @@ source_fd=loop_fd=None;connection=None;journal=None;result={'schema':1,'scope':'
 try:
  raw=sys.stdin.buffer.read(16385);request=load_json(raw)
  if len(raw)>16384 or set(request)!={'schema','lock','image','expected_image','socket'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native lease control')
- owner=guard_owner(request['lock']);expected='/tmp/lurker-lab-lease-'+str(owner['uid'])+'-'+owner['token']+'/control.sock'
+ owner=guard_owner(request['lock']);client_uid=0 if ROOT_CLIENT else owner['uid']
+ expected='/tmp/lurker-lab-lease-'+str(client_uid)+'-'+owner['token']+'/control.sock'
  if request['socket']!=expected:raise ValueError('native lease control socket differs from original owner')
  directory=open_mount_directory(str(Path(expected).parent))
  try:
   info=os.fstat(directory)
-  if info.st_uid!=owner['uid'] or info.st_mode!=0o40700:raise ValueError('native lease control socket parent is not private')
+  if info.st_uid!=client_uid or info.st_mode!=0o40700:raise ValueError('native lease control socket parent is not private')
  finally:os.close(directory)
  journal=root_directory('/var/db/lurker-lab/lease-controls/'+owner['token'])
  original=linux_process_identity(os.getpid());save_record(journal/'process.json',original)
  save_record(journal/'intent.json',{'schema':1,'scope':'native-loop-lease-control','lock':owner,'image':request['image'],'source':request['expected_image'],'process':original})
  connection=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);connection.settimeout(15);connection.connect(expected)
  peer=struct.unpack('=iii',connection.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
- if peer[1]!=owner['uid']:raise ValueError('native lease control has a foreign client UID')
+ if peer[1]!=client_uid:raise ValueError('native lease control has a foreign client UID')
  body,controls,flags,address=connection.recvmsg(4,socket.CMSG_SPACE(array.array('i').itemsize),socket.MSG_CMSG_CLOEXEC)
  descriptors=[]
  for level,kind,data in controls:
@@ -136,10 +139,15 @@ except BaseException as error:
 
 class FrozenNativeLeaseControlPrograms(unittest.TestCase):
     def test_lease_holder_observer_and_retirement_use_only_frozen_standard_library_sources(self):
-        for program in (native_lease_holder_source(),native_lease_observer_source(),native_lease_retirement_source()):
+        for program in (native_lease_holder_source(),native_lease_holder_source(root_client=True),
+                        native_lease_observer_source(),native_lease_retirement_source()):
             compile(program,'<native-lease-control>','exec');self.assertLess(len(program.encode()),128*1024)
             for forbidden in ('import lurker_lab','from lurker_lab','ctypes.CDLL','os.kill','shutil.rmtree'):
                 self.assertNotIn(forbidden,program)
+
+    def test_native_lease_client_role_cannot_be_an_arbitrary_uid_or_truthy_selector(self):
+        for value in (0,1,1000,None,'root'):
+            with self.assertRaises(ValueError):native_lease_holder_source(root_client=value)
 
 
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),
