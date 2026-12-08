@@ -21,13 +21,16 @@ The selection contains 23 cases per host, including separate backend variants fo
 The physical Mac permits happy paths only; E10 and E11 remain planned and blocked by that policy.
 See [development runs](ROUND.md#development-runs) for the complete console command and exit codes.
 
-Select `lurker-test pilot --suite frontend` for the original eight cases plus S02 and S08.
+Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S08, and Unix S05.
+This selection has eleven cases on each Unix host and ten on the physical Mac.
+S05 checks the installed desktop window, readable labels, software renderer, and normal close on Unix.
+Its native Mac adapter remains required. See [the desktop window contract](DESKTOP_WINDOW.md).
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
 
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install per host serves its 25 cases.
-The coordinator writes one development round report and eleven host reports for the 275 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 26 cases per Unix host and 25 on the Mac.
+The coordinator writes one development round report and eleven host reports for the 285 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.

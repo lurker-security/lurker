@@ -32,7 +32,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 275)
+        self.assertEqual(len(rows), 285)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -40,7 +40,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             expected.update(row["key"] for row in subset)
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
-            self.assertEqual(len([row for row in rows if row["host"] == host]), 25)
+            self.assertEqual(len([row for row in rows if row["host"] == host]), 25 if host == "macos" else 26)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -50,10 +50,16 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "frontend-pilot")
-        self.assertEqual(len(rows), 110)
+        self.assertEqual(len(rows), 120)
         for host in HOST_IDS:
-            self.assertEqual([row["id"] for row in rows if row["host"] == host],
-                             ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"])
+            expected = ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"]
+            if host != "macos":
+                expected.insert(-1, "S05")
+            self.assertEqual([row["id"] for row in rows if row["host"] == host], expected)
+
+    def test_missing_unix_desktop_adapter_cannot_silently_remove_s05(self):
+        with self.assertRaisesRegex(ValueError, "desktop-smoke"):
+            development_catalog(["netbsd"], "1" * 64, supported_operations("netbsd") - {"desktop-smoke"}, suite="frontend")
 
     def test_file_selection_includes_every_file_case_and_backend_on_all_eleven_hosts(self):
         catalog, rows = development_catalog(list(reversed(HOST_IDS)), "1" * 64,

@@ -6,6 +6,7 @@ from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
 from .catalog import pilot_catalog
 from .credential_recipe import credential_smoke_recipe
+from .desktop_recipe import desktop_smoke_recipe
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
                            cms_shared_recipe, gpg_mixed_recipe, gpg_passphrase_recipe,
                            gpg_recipient_recipe)
@@ -33,6 +34,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         additions = []
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
+            if host != "macos":
+                additions.append(desktop_smoke_recipe(host))
         if suite in {"file", "implemented"}:
             additions.extend(factory(host) for factory in (
                 age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,

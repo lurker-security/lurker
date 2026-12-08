@@ -30,15 +30,16 @@ lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian
 Replace `debian` with the assigned host ID. This selection plans 23 cases on each host:
 B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two variants for E11.
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
-Use `--suite frontend` for ten cases: the original eight cases plus S02 and S08.
+Use `--suite frontend` for the original eight cases plus S02, S08, and Unix S05.
+This gives eleven cases per Unix host and ten on the Mac. Native Mac S05 remains unimplemented.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
-Use `--suite implemented` to combine the file and frontend selections. This selection has 25 cases per host.
+Use `--suite implemented` to combine the file and frontend selections. This gives 26 cases per Unix host and 25 on the Mac.
 Build and install once. Run each case once. Restore the initial package state after the final case.
 All four selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
 On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
 The Mac S08 recipe omits the second keyfile create that must fail on a VM.
-These selections do not qualify filesystem, device, desktop, recovery, or native platform coverage.
+These selections do not complete filesystem, device, desktop, recovery, or native platform qualification.
 
 To run the implemented selection on all eleven hosts, start one command:
 
@@ -46,9 +47,9 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 275 keys, host profiles, setup receipts, and packaging inputs before SSH.
+The planner freezes all 285 keys, host profiles, setup receipts, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
-Each worker executes only its host's 25 keys and selects its native packaging inputs.
+Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
 An unavailable host remains in the report. An unrelated host failure does not cancel the other hosts.
 Do not dispatch a host with an unavailable or invalid setup apply receipt.

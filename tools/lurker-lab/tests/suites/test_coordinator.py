@@ -130,13 +130,13 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch("lurker_lab.suites.coordinator.observe_host", side_effect=AssertionError("unreachable hosts must not dispatch")):
             result = collect_round(root, self.site, wait=False)
         self.assertEqual((result["verdict"], result["counts"]["MISSING"], result["counts"]["planned"]),
-                         ("INCOMPLETE", 275, 275))
+                         ("INCOMPLETE", 285, 285))
         self.assertEqual({host["host"] for host in result["hosts"]}, set(HOST_IDS))
         for host in HOST_IDS:
             report = root / "reports/1/hosts" / host
             self.assertTrue((report / "index.html").is_file())
             self.assertTrue((report / "detail.html").is_file())
-            self.assertEqual(read_json(report / "results.json")["counts"]["planned"], 25)
+            self.assertEqual(read_json(report / "results.json")["counts"]["planned"], 25 if host == "macos" else 26)
 
     def test_invalid_setup_is_reported_without_acquiring_a_host_lock_or_transferring_sources(self):
         from test_handoff import setup_receipt
