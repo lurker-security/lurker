@@ -47,7 +47,10 @@ def storage_smoke_recipe(host, identifier):
         steps += [assertion('open-'+phase+'-'+name) for name in
                   ('source-chain-match','mount-identity-match','caller-match','writable')]
         steps += [assertion('payload-'+phase+'-'+action) for action in payload_actions(phase)]
-        if phase=='write':steps += [assertion('namespace-'+action) for action in NAMESPACE_ACTIONS]
+        steps += [assertion('payload-'+phase+'-source-chain-stable')]
+        if phase=='write':
+            steps += [assertion('namespace-'+action) for action in NAMESPACE_ACTIONS]
+            steps += [assertion('namespace-source-chain-stable')]
         steps += storage_command_assertions(frontend,'close-'+phase)
         steps += [assertion('close-'+phase+'-'+name) for name in ('original-processes-terminal','native-resources-released')]
     steps += [assertion(name) for name in ('source-identity-stable','installed-source-unchanged',
