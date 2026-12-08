@@ -242,7 +242,7 @@ The native mixed-envelope references are:
 ## CMS reference infrastructure
 
 `cms_ber.py`, `cms_metadata.py`, and `cms_reference.py` supply the shared reference operations for the CMS cases.
-E06 uses these reference operations. E07 and E08 still require installed-product adapters and recipient reference operations.
+E06 and E07 use these reference operations. E08 still requires its installed-product adapter.
 Qualification selection and installed-product evidence remain required for all three cases.
 
 Read the CMS structure with a bounded BER observer. Permit definite lengths and native streamed constructed values.
@@ -360,7 +360,7 @@ Keep native output withheld. Do not change host or operator configuration.
 Set `LURKER_LAB_CMS_KEM_TOOLS` to an absolute manifest path with the same fields as `LURKER_LAB_CMS_TOOLS`.
 Assign it only after both `file.cms-mlkem-768` and `file.cms-mlkem-1024` are ready.
 An absent assignment gives an explicit skip. These controls do not execute or qualify Lurker.
-E07 and E08 still require their installed CLI, independent reference, and qualification evidence.
+The native metadata controls supply no installed CLI or qualification evidence.
 
 The KEM structure and native default references are:
 
@@ -368,5 +368,56 @@ The KEM structure and native default references are:
 - https://raw.githubusercontent.com/openssl/openssl/openssl-3.6.0/crypto/cms/cms_asn1.c
 - https://raw.githubusercontent.com/openssl/openssl/openssl-3.6.0/crypto/objects/objects.txt
 - https://docs.openssl.org/3.6/man3/CMS_get0_RecipientInfos/
+
+## E07 implementation and tool controls
+
+`file_catalog.py` defines E07. `cms_recipients.py` executes it against the admitted installed CLI.
+Require `file.cms-shared`, `file.cms-mlkem-768`, and `file.cms-mlkem-1024`.
+A blocked KEM capability cannot block an independent shared-key or age case.
+The fixed development pilot keeps its eight cases. The full qualification catalog must select E07.
+
+Use `cms_certificates.py` to generate a private ML-DSA-65 certificate authority.
+Generate a separate ML-KEM-768 key for Alice and an ML-KEM-1024 key for Bob.
+Export each public key and issue its certificate with a distinct serial number.
+Include subject key identifier and key encipherment extensions. Use a one-day validity period.
+Run all seven native commands through the private process channel.
+Bind each command to the selected executable and reference library digests before execution.
+Clear configuration overrides in that child. Keep the operator's configuration unchanged.
+Require private, nonempty fixture files and distinct private keys, public keys, and certificates.
+Do not publish private key contents or digests.
+
+Encrypt the pinned PDF once with both certificates.
+Require one KEM recipient of each approved size, in addition to the frozen AES-256-GCM content profile.
+Require issuer and serial identifiers, HKDF-SHA256, a 32-byte KEK, and AES-256 key wrap.
+Check the encapsulation lengths separately. Require absent algorithm parameters and absent UKM in this profile.
+Restore through the installed CLI with each private key and certificate separately.
+Repeat both restorations through the native reference helper. Compare all four files byte for byte.
+Require private ciphertext and restored file permissions.
+
+The reference helper accepts a `recipient` mode only for decryption.
+Its strict request includes one additional `certificate` path. Shared-key requests cannot include that field.
+Read bounded private PEM files. Use the explicitly selected native library and its matching version.
+Own each parsed private key and certificate until the CMS operation is complete, then free both objects.
+Refuse every key-password request, including an empty password. Never prompt on an operator terminal.
+Authenticate in memory before publishing a new output. Refuse an existing output.
+Bind each reference observation to its request, library, mode, byte counts, and output digest.
+
+Require exactly three product OpenSSL query pairs. Record their types and digest-match results without arguments.
+Check that the selected native files and all source, credential, certificate, and ciphertext digests did not change.
+Remove private fixtures after terminal commands. Preserve unresolved process or directory ownership.
+The same E07 happy operations apply on the physical Mac. Do not add rejection controls to that host.
+
+`test_cms_certificates.py` checks private fixture generation and command digest binding.
+`test_cms_recipients.py` checks the predefined E07 failure assertions with inert CLI and reference boundaries.
+`test_cms_recipient_reference_native.py` checks real native recipient authentication, changed tags,
+mismatched credentials, and protected private-key refusal. Failed authentication cannot create an output or observation.
+`test_cms_recipients_native.py` checks the full adapter with real native cryptography and an inert installed CLI boundary.
+Assign both native modules with `LURKER_LAB_CMS_KEM_TOOLS` as specified above.
+These controls do not qualify an installed Lurker artifact. A Mac policy control on a VM supplies no native Mac acceptance.
+
+The native recipient reference APIs are:
+
+- https://docs.openssl.org/3.6/man3/PEM_read_bio_PrivateKey/
+- https://docs.openssl.org/3.6/man3/CMS_decrypt/
 
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
