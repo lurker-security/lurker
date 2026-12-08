@@ -112,8 +112,9 @@ class NativeIsolationRootControls(unittest.TestCase):
                 self.assertTrue(prepared['missing']['absent'])
                 self.assertGreater(len(prepared['present']['present']), 0)
                 if self.file_io:
-                    self.assertEqual(len(prepared['devices']), 4)
-                    self.assertEqual([node['source'] for node in prepared['devices']], host_devices)
+                    nodes = prepared['devfs']['view']['nodes'] if 'devfs' in prepared else prepared['devices']
+                    self.assertEqual(len(nodes), 4)
+                    self.assertEqual([node['source'] for node in nodes], host_devices)
                 self.assertTrue(all(item['uid'] == 0 and item['mode'] == 0o755 for item in prepared['copies']))
                 for node in prepared['tree']:
                     self.assertEqual(node['uid'], identity.uid if node['path'].startswith('/work') else 0)
@@ -164,6 +165,11 @@ class NativeIsolationRootControls(unittest.TestCase):
                         value = call(request)
                         if value['state'] == 'absent':
                             states[tx] = 'absent'
+                        elif value['state'] == 'preparation-uncertain':
+                            action = 'retire-device-preparation' if value['device_mounted'] else 'retire-unprepared'
+                            retired = call(request | {'action': action})
+                            if retired['state'] == 'retired-unprepared':
+                                states[tx] = 'retired'
                         elif value['state'] == 'prepared-unstarted':
                             retired = call(request | {'action': 'retire-unstarted'})
                             if retired['state'] == 'retired-unstarted':

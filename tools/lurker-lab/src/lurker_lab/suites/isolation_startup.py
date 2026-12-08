@@ -2,6 +2,7 @@
 
 from .isolation_child import confined_child
 from .isolation_references import root_references
+from .isolation_devfs import expose_private_terminal, retire_file_devfs, retire_private_terminal
 from .isolation_root import guard_owner, inspect_prepared, load_json, native_query, root_directory, root_path, root_record, save_record
 
 
@@ -91,6 +92,7 @@ def run_startup(journal, claim):
                 'supervisor': supervisor, 'argv': argv, 'root': identity, 'observation_seconds': 30})
     master = slave = incoming = outgoing = gate_in = gate_out = None
     child = status = None
+    terminal_device = None
     transcript, eof, failure = bytearray(), False, None
     def drain(wait):
         nonlocal eof, failure
@@ -113,6 +115,10 @@ def run_startup(journal, claim):
             failure = failure or 'output-limit'
     try:
         master, slave = os.openpty()
+        os.fchown(slave, account.pw_uid, account.pw_gid)
+        os.fchmod(slave, 0o600)
+        if prepared.get('devfs') is not None:
+            terminal_device = expose_private_terminal(journal, root, prepared['devfs'], slave, account.pw_uid, account.pw_gid)
         incoming, outgoing = os.pipe()
         gate_in, gate_out = os.pipe()
         child = os.fork()
@@ -193,6 +199,8 @@ def run_startup(journal, claim):
                     status = observed
             save_record(run / 'child-terminal.json', {'schema': 1, 'pid': child,
                         'exit': os.waitstatus_to_exitcode(status), 'supervisor': supervisor})
+        if terminal_device is not None:
+            retire_private_terminal(journal, root, prepared['devfs'], terminal_device)
         for descriptor in (master, slave, incoming, outgoing, gate_in, gate_out):
             if descriptor is not None:
                 os.close(descriptor)
@@ -239,6 +247,8 @@ def retire_startup_root(journal, claim):
         raise ValueError('native startup retirement requires descriptor-based removal')
     save_record(journal / 'retire.intent.json', {'schema': 1, 'transaction': claim['transaction'],
                 'root': references['root'], 'references': references, 'supervisor_state': 'absent' if absent else 'replaced'})
+    if prepared.get('devfs') is not None:
+        retire_file_devfs(journal, root, prepared['devfs'])
     shutil.rmtree(root)
     if os.path.lexists(root):
         raise ValueError('isolated startup root retirement did not finish')

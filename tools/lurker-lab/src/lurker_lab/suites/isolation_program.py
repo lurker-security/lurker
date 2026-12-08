@@ -8,10 +8,12 @@ from .elf_runtime import MAX_FILE, MAX_TOTAL, SYSTEMS, elf_header, file_identity
 from .file_discovery import GPG_DIRECTORIES, OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates
 from .isolation_authority import native_guards
 from .isolation_files import copy_runtime_file, owned_directory, validate_runtime_file
-from .isolation_root import ROOT_BASE, inspect_prepared, prepare_process, prepare_root, retire_unstarted_root, root_operation, root_record, root_tree
+from .isolation_root import ROOT_BASE, inspect_prepared, prepare_process, prepare_root, retire_unprepared_root, retire_unstarted_root, root_operation, root_record, root_tree
 from .isolation_spec import validate_isolation_spec
 from .isolation_child import confined_child
 from .isolation_devices import FILE_DEVICE_MODES, create_file_devices, device_tree_records, native_file_devices
+from .isolation_devfs import (device_mounts, device_query, device_rulesets, devfs_view, expose_private_terminal,
+                              inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs, retire_private_terminal)
 from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
                                    other_bsd_file_references, root_references)
 from .isolation_startup import retire_startup_root, run_startup, startup_identity, startup_process, startup_query
@@ -23,7 +25,9 @@ def administrator_source(system):
     guards = native_guards(system)
     functions = [unique_object, reject_constant, load_json, absolute_path, discovery_candidates, absent_candidates,
                  file_identity, elf_header, validate_runtime_file, owned_directory, copy_runtime_file, validate_isolation_spec,
-                 native_file_devices, device_tree_records, create_file_devices,
+                 native_file_devices, device_tree_records, create_file_devices, device_query, device_mounts, device_rulesets,
+                 devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs,
+                 expose_private_terminal, retire_private_terminal,
                  guards.root_path, guards.root_directory, save_record]
     if system in {'FreeBSD', 'DragonFly'}:
         functions += [guards.boot_fields, guards.boot_matches]
@@ -31,7 +35,7 @@ def administrator_source(system):
         functions += [guards.boot_identity]
     functions += [guards.guard_owner, NativeProbeTimeout, native_query, root_record, root_tree, prepare_process,
                   inspect_prepared, prepare_root, retire_unstarted_root, confined_child, linux_root_users, root_references,
-                  startup_query, startup_process, startup_identity, run_startup, retire_startup_root, root_operation]
+                  startup_query, startup_process, startup_identity, run_startup, retire_startup_root, retire_unprepared_root, root_operation]
     source = 'import fcntl,hashlib,json,os,platform,posixpath,pwd,re,shutil,stat,struct,sys\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
     for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
                         ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS),

@@ -16,6 +16,8 @@ from .elf_runtime import MAX_FILE, file_identity
 from .file_discovery import absent_candidates
 from .isolation_files import copy_runtime_file
 from .isolation_devices import create_file_devices, device_tree_records
+from .isolation_devfs import devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs
+from .isolation_references import root_references
 from .isolation_spec import validate_isolation_spec
 from .isolation_authority import guard_owner, root_directory, root_path
 from .linux_guard import save_record
@@ -33,7 +35,7 @@ def root_record(path):
     return load_json(path.read_bytes())
 
 
-def root_tree(root, devices=None):
+def root_tree(root, devices=None, devfs=None, unprepared_devfs=False):
     """Seal an unstarted root; no private payload names or contents can exist yet."""
     selected_devices = device_tree_records([] if devices is None else devices)
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -41,6 +43,16 @@ def root_tree(root, devices=None):
         original = os.fstat(descriptor)
         entries = []
         def collect(name, info, current=None, leaf=None):
+            if name == '/dev' and devfs is not None:
+                if unprepared_devfs:
+                    observed = {'device': info.st_dev, 'inode': info.st_ino, 'mode': info.st_mode,
+                                'uid': info.st_uid, 'gid': info.st_gid}
+                    if observed != {key: devfs['mounted'][key] for key in observed}:
+                        raise ValueError('incomplete private devfs changed its original mounted inode')
+                    entries.append({'path': '/dev', **observed})
+                else:
+                    entries.append(devfs_view(root, devfs))
+                return
             if info.st_dev != original.st_dev:
                 raise ValueError('isolated root contains an unexpected filesystem')
             record = {'path': name, 'device': info.st_dev, 'inode': info.st_ino, 'mode': info.st_mode,
@@ -85,6 +97,8 @@ def root_tree(root, devices=None):
             for name in directories + files:
                 path = '/' + (relative[2:] + '/' if relative != '.' else '') + name
                 collect(path, os.stat(name, dir_fd=current, follow_symlinks=False), current, name)
+            if relative == '.' and devfs is not None and 'dev' in directories:
+                directories.remove('dev')
         if {record['path'] for record in entries if 'rdev' in record} != set(selected_devices):
             raise ValueError('isolated file device inventory differs from its complete selection')
         return sorted(entries, key=lambda record: record['path'])
@@ -103,9 +117,11 @@ def prepare_process(journal):
 def inspect_prepared(journal, claim):
     prepared = root_record(journal / 'prepared.json')
     root = root_path(journal / 'root', True)
+    if prepared.get('devfs') is not None:
+        inspect_file_devfs(journal, root, prepared['devfs'])
     if (prepared['transaction'] != claim['transaction'] or prepared['lock'] != claim['lock']
             or prepared['specification_sha256'] != hashlib.sha256(json.dumps(claim['specification'], sort_keys=True).encode()).hexdigest()
-            or root_tree(root, prepared.get('devices', [])) != prepared['tree']):
+            or root_tree(root, prepared.get('devices', []), prepared.get('devfs')) != prepared['tree']):
         raise ValueError('isolated root or prepared journal differs from its original identity')
     missing = absent_candidates(root, claim['specification']['missing'], claim['specification']['search_path'])
     if not missing['absent']:
@@ -129,10 +145,14 @@ def prepare_root(journal, request):
                 'root': {'device': created.st_dev, 'inode': created.st_ino}, 'lock': request['lock']})
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     devices = []
+    devfs = None
     try:
         copies = [copy_runtime_file(descriptor, record, request['lock']['uid']) for record in request['specification']['files']]
         if request['specification'].get('io_profile') == 'file':
-            devices = create_file_devices(descriptor)
+            if platform.system() in {'FreeBSD', 'DragonFly'}:
+                devfs = prepare_file_devfs(journal, root)
+            else:
+                devices = create_file_devices(descriptor)
         account = pwd.getpwuid(request['lock']['uid'])
         work = root / 'work'
         work.mkdir(mode=0o700)
@@ -154,9 +174,11 @@ def prepare_root(journal, request):
         raise ValueError('prepared isolated root has a different dependency selection')
     result = {'schema': 1, 'state': 'prepared-unstarted', 'transaction': request['transaction'], 'lock': request['lock'],
               'root': str(root), 'specification_sha256': hashlib.sha256(json.dumps(request['specification'], sort_keys=True).encode()).hexdigest(),
-              'process': process, 'copies': copies, 'missing': missing, 'present': present, 'tree': root_tree(root, devices)}
+              'process': process, 'copies': copies, 'missing': missing, 'present': present, 'tree': root_tree(root, devices, devfs)}
     if devices:
         result['devices'] = devices
+    if devfs is not None:
+        result['devfs'] = devfs
     save_record(journal / 'prepared.json', result)
     return result
 
@@ -185,6 +207,8 @@ def retire_unstarted_root(journal, claim):
     process_proof = {'original': original, 'state': 'absent' if absent else 'replaced'}
     save_record(journal / 'retire.intent.json', {'schema': 1, 'transaction': claim['transaction'],
                                                 'root': prepared['tree'][0], 'preparation_process': process_proof})
+    if prepared.get('devfs') is not None:
+        retire_file_devfs(journal, journal / 'root', prepared['devfs'])
     shutil.rmtree(journal / 'root')
     if os.path.lexists(journal / 'root'):
         raise ValueError('owned unstarted root retirement did not finish')
@@ -194,8 +218,84 @@ def retire_unstarted_root(journal, claim):
     return result
 
 
+def retire_unprepared_root(journal, claim, device_preparation=False):
+    """Reconcile an unexecuted ordinary tree and explicitly its original device lease."""
+    from pathlib import PurePosixPath
+
+    if (journal / 'retired.json').exists():
+        if os.path.lexists(journal / 'root'):
+            raise ValueError('retired incomplete root was recreated')
+        return root_record(journal / 'retired.json')
+    forbidden = ('prepared.json', 'runs', 'retire.intent.json') + (() if device_preparation else ('device.intent.json',))
+    if any((journal / name).exists() for name in forbidden):
+        raise ValueError('incomplete root has preparation, execution or device ownership requiring reconciliation')
+    created, intended = root_record(journal / 'root-created.json'), root_record(journal / 'prepare.intent.json')
+    if (created['transaction'] != claim['transaction'] or created['lock'] != claim['lock']
+            or intended['transaction'] != claim['transaction'] or created['process'] != intended['process']):
+        raise ValueError('incomplete root changed its original creation identity')
+    original = created['process']
+    def query(argv):
+        number = len(list(journal.glob('incomplete-probe-*')))
+        if number >= 4096:
+            raise ValueError('incomplete root observation exceeds its bound')
+        value = native_query(journal, 'incomplete-probe-' + str(number), argv, timeout=60, limit=8*1024*1024)
+        return {'exit': value['exit'], 'stdout': Path(value['stdout']['path']).read_text(),
+                'stderr': Path(value['stderr']['path']).read_text()}
+    observed = query(['/bin/ps', '-p', str(original['pid']), '-o', 'lstart='])
+    signature = observed['stdout'].strip()
+    absent = observed == {'exit': 1, 'stdout': '', 'stderr': ''}
+    replaced = observed['exit'] == 0 and signature and signature != original['signature'] and not observed['stderr']
+    if not (absent or replaced):
+        raise ValueError('incomplete root original preparer is live or uncertain')
+    root = root_path(journal / 'root', True)
+    devfs = root_record(journal / 'device-mounted.json') if device_preparation else None
+    if devfs is not None:
+        if devfs['target'] != str(root/'dev'):
+            raise ValueError('incomplete private devfs changed its original target')
+        inspect_devfs_lease(journal, root, devfs)
+    tree = root_tree(root, devfs=devfs, unprepared_devfs=device_preparation)
+    if {key: tree[0][key] for key in ('device', 'inode')} != created['root']:
+        raise ValueError('incomplete root differs from its original created inode')
+    files = {record['path']: record for record in claim['specification']['files']}
+    work = {'/work', '/work/home', '/work/tmp', '/work/payload'}
+    directories = {'/', '/dev', *work}
+    for name in files:
+        directories.update(str(path) for path in PurePosixPath(name).parents)
+    for record in tree:
+        mode, name = record['mode'], record['path']
+        if stat.S_ISDIR(mode):
+            if name == '/dev' and devfs is not None:
+                continue
+            expected_uid = claim['lock']['uid'] if name in work else 0
+            if name not in directories or record['uid'] != expected_uid or stat.S_IMODE(mode) not in ({0o700} if name in work else {0o700, 0o755}):
+                raise ValueError('incomplete root contains an unexpected directory or owner')
+        elif (name not in files or record['uid'] != 0 or record['links'] != 1
+              or stat.S_IMODE(mode) not in {0o600, 0o755} or record['bytes'] > files[name]['identity']['bytes']
+              or (record['bytes'] == files[name]['identity']['bytes'] and record['sha256'] != files[name]['sha256'])):
+            raise ValueError('incomplete root contains an unexpected runtime file or changed complete copy')
+    references = root_references(root, [str(root / record['path'].lstrip('/')) for record in tree], query, platform.system())
+    if references['processes'] or root_tree(root, devfs=devfs, unprepared_devfs=device_preparation) != tree:
+        raise ValueError('incomplete root is live or changed during its retirement observation')
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise ValueError('incomplete root retirement requires descriptor-based removal')
+    save_record(journal / 'retire.intent.json', {'schema': 1, 'transaction': claim['transaction'],
+                'root': created['root'], 'references': references, 'preparation_process': original})
+    if devfs is not None:
+        retire_file_devfs(journal, root, devfs, unprepared=True)
+        after = root_tree(root)
+        if [entry for entry in after if entry['path'] != '/dev'] != [entry for entry in tree if entry['path'] != '/dev']:
+            raise ValueError('incomplete ordinary runtime changed during device retirement')
+    shutil.rmtree(root)
+    if os.path.lexists(root):
+        raise ValueError('incomplete root retirement did not finish')
+    result = {'schema': 1, 'state': 'retired-unprepared', 'transaction': claim['transaction'], 'lock': claim['lock'],
+              'root_absent': True, 'execution_started': False, 'references': references}
+    save_record(journal / 'retired.json', result)
+    return result
+
+
 def root_operation(request):
-    if (not isinstance(request, dict) or request.get('action') not in {'prepare', 'inspect', 'retire-unstarted', 'startup', 'retire-startup'}
+    if (not isinstance(request, dict) or request.get('action') not in {'prepare', 'inspect', 'retire-unstarted', 'startup', 'retire-startup', 'retire-unprepared', 'retire-device-preparation'}
             or set(request) != ({'schema', 'action', 'transaction', 'lock', 'specification'} if request.get('action') == 'prepare'
                                 else {'schema', 'action', 'transaction', 'lock'})
             or type(request['schema']) is not int or request['schema'] != 1
@@ -243,8 +343,16 @@ def root_operation(request):
             return run_startup(journal, claim)
         if request['action'] == 'retire-startup':
             return retire_startup_root(journal, claim)
+        if request['action'] == 'retire-unprepared':
+            return retire_unprepared_root(journal, claim)
+        if request['action'] == 'retire-device-preparation':
+            return retire_unprepared_root(journal, claim, device_preparation=True)
         if (journal / 'retired.json').exists():
             return retire_unstarted_root(journal, claim)
+        if not (journal / 'prepared.json').exists() and (journal / 'root-created.json').exists():
+            return {'schema': 1, 'state': 'preparation-uncertain', 'transaction': claim['transaction'], 'lock': claim['lock'],
+                    'process': root_record(journal / 'root-created.json')['process'],
+                    'device_mounted': (journal / 'device-mounted.json').exists()}
         if (journal / 'runs').exists():
             inspect_prepared(journal, claim)
             if (journal / 'runs/startup/result.json').exists():

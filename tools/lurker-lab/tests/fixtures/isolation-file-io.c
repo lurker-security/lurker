@@ -1,5 +1,6 @@
 /* Native device access after chroot and permanent privilege removal. */
 #include <sys/stat.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -43,5 +44,10 @@ int main(void)
         return 40;
     if (close(descriptor) != 0)
         return 41;
+    if (stat("/dev/devfs", &info) == 0) {
+        descriptor = open("/dev/devfs", O_RDWR);
+        if (descriptor >= 0 || (errno != EACCES && errno != EPERM))
+            return 42;
+    }
     return write(STDOUT_FILENO, message, sizeof(message) - 1) == sizeof(message) - 1 ? 0 : 50;
 }
