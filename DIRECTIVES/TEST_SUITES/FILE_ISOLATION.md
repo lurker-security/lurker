@@ -91,7 +91,7 @@ Record the created root device and inode before the first copy.
 Make successful repeat preparation and retirement return the original result.
 Refuse a changed description, forged owner, uncertain preparation, or uncertain retirement.
 
-Keep the runtime root below that private journal. Give its empty work directories to the login user with mode 0700.
+Keep the runtime root below that private journal. Give its work directories to the login user with mode 0700.
 Seal the complete unstarted tree with file digests, inode identities, owners, modes, and link counts.
 Reject links, special files, and additional filesystems except those in the fixed file I/O profile below.
 Reject excessive depth and oversized inventories.
@@ -137,12 +137,34 @@ Verify mount absence and the original empty underlying directory before root rem
 On FreeBSD, verify the owned rules before deleting them. Refuse deletion if another mount uses those rules.
 Require the original ruleset inventory after retirement. Keep every journal and private rules file.
 
+## Public PDF input
+
+Schema 3 requires the file I/O profile and a `public_input` packet.
+`isolation_input.py` accepts only the pinned Bitcoin PDF from the suite catalog.
+Require 184292 bytes and SHA-256 `b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553`.
+Require packet schema 1, name `bitcoin.pdf`, encoding `base64`, and canonical encoded data.
+Check the exact encoded length before decoding. Reject unknown fields and changed bytes.
+No packet can select a host source path, destination path, digest, or credential.
+Validate the packet before creating an administrator transaction.
+
+Seed `/work/payload/input.pdf` before device preparation and execution.
+Open each parent through a no-follow directory descriptor on the root filesystem.
+Require the login UID and primary GID, mode 0700, and an empty payload directory.
+Create the file exclusively. Complete short writes. Set login ownership and mode 0600.
+Synchronize the file and directory. Read the output again and verify its bytes and named inode.
+Include its fixed public path, digest, and identity in the prepared receipt and complete tree seal.
+Repeat preparation must return the original receipt. Never overwrite an existing input.
+The packet and protected claim contain public bytes only. Private execution inputs need a separate channel.
+
 ## Incomplete preparation
 
 The incomplete-tree actions require the same claim, created root inode, and original preparation process.
 Require that process to be absent or replaced. Reject every execution marker and every completed preparation.
 Permit only the declared runtime file paths and their ordinary parent directories.
 Require bounded partial copies. Verify the digest of each complete copy.
+For schema 3, also permit the fixed public input path with mode 0600 and one link.
+Require root or login ownership and the exact digest of its bounded public prefix.
+Reject an unexpected partial copy, another payload path, or changed complete input.
 Require no native root or runtime-file users. Repeat the tree observation before removal.
 
 The ordinary action refuses any device preparation intent.
@@ -192,10 +214,11 @@ Do not use unstarted retirement for a startup transaction, including a refused o
 Discovery observation, runtime inputs, bounded copies, and protected unstarted-root preparation and retirement are implemented.
 The fixed credential-free startup runner and unchanged-tree startup retirement are also implemented.
 The native file I/O profile and guarded incomplete-preparation retirement are implemented.
+Fixed public PDF input seeding and its unchanged-tree retirement are implemented.
 These functions do not yet supply an executable E11 case.
 A runtime manifest alone does not prove that a program starts in a new root.
 
-Complete payload seeding, private credential input, and the lifecycle of changed execution roots.
+Complete private credential input and the lifecycle of changed execution roots.
 Verify the copied optional backends, required loader configuration, and cleanup on each VM.
 Never execute a product or a copied backend as root.
 Keep credentials out of arguments, environment values, configuration records, and public logs.
@@ -228,6 +251,12 @@ Run `test_isolation_devices.py`, `test_isolation_devfs.py`, and `test_isolation_
 Run `test_isolation_file_io_native.py` with both native manifests on an assigned VM.
 It compiles `tests/fixtures/isolation-file-io.c` on that VM and selects the schema-2 profile.
 The unprivileged program reopens its controlling terminal, uses null input and output, reads entropy, and opens random input.
+Run `test_isolation_input.py` for packet, byte-copy, existing-entry, and private-directory refusal checks.
+Run `test_isolation_input_native.py` with both native manifests and `LURKER_LAB_PUBLIC_INPUT`.
+Set that variable to a local copy of the pinned PDF. The control verifies its bytes before preparation.
+It uses schema 3 in both dependency configurations. Its unprivileged C program reads the public input.
+Require the private file identity, complete byte count, repeat inspection, and normal owned retirement.
+This control does not download an input, execute a copied backend, or qualify the installed product.
 It also checks denial of the DragonFly device-control node.
 Require unchanged host device metadata and completed owned-root retirement in both missing-backend configurations.
 These controls do not execute an installed Lurker artifact or a copied optional backend. They do not qualify E11.
