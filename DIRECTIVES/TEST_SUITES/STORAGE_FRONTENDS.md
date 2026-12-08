@@ -296,8 +296,19 @@ retirement attempt. A later drain must not replace a failed observation.
 This component proves invocation and process retirement only. Keep create
 success unproven until the helper response, source publication, native format,
 and complete case assertions pass. Run `test_linux_helper_create_lifetime.py`
-for sequence controls. The persistent command channel, private JSON connection,
+for sequence controls. The observer client, private JSON connection,
 open-lease integration, and installed S04 execution remain incomplete.
+
+Use `administrator_helper_create_observer_source()` for the fixed observer server.
+Send only bounded original metadata and an absolute deadline through its pipe.
+Require its ready frame before private helper input. Send the fixed finish frame
+only after the original helper caller is reaped and its output pipes reach EOF.
+Reject unknown fields, premature finish, early control EOF, and missed phases.
+Keep a timeout or refusal as the first result. Publish later natural handle
+completion as a separate eventual frame. Do not send credentials through this
+observer channel. Run `test_linux_helper_create_observer.py` for pipe controls.
+These controls use a scripted lifetime fixture and give no product acceptance
+credit. Connect and verify the original observer process before S04 registration.
 
 Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
 Supply the original caller, image identity, package digest, and optional already-selected root workflow.
