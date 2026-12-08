@@ -1,0 +1,85 @@
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import MagicMock,Mock,patch
+
+from lurker_lab.suites.storage_payload_worker import main,run_storage_payload,storage_payload_manifest
+from lurker_lab.suites.mounted_payload import PayloadFailure
+
+
+class StoragePayloadManifestControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
+        token='a'*32;base='/var/db/lurker-lab/storage-fixtures/'+token
+        request={'schema':1,'lock':{'uid':os.getuid(),'token':token},'image':base+'/source/image',
+                 'expected_image':{'inode':73},'loop':'/dev/loop7','mountpoint':base+'/mnt','expected_mount':{'native':'mount'}}
+        self.value={'schema':1,'profile':'installed-linux-storage-v1','transaction':token,'phase':'write',
+                    'uid':os.getuid(),'gid':os.getgid(),'sudo':'/usr/bin/sudo','inputs':str(self.root/'inputs'),
+                    'journal':str(self.root/'new-journal'),'chain_request':request,
+                    'expected_chain':{'system':'Linux','source':request['expected_image'],'image':request['image'],
+                                      'mount':request['expected_mount'],'loop':{'loop':'/dev/loop7'},
+                                      'btrfs':{'filesystem':'btrfs'},'profile':{'cipher':'aes-xts-plain64'},
+                                      'mapper':{'target':{'target':'crypt'}}}}
+        self.path=self.root/'manifest.json';self.enterContext(patch('platform.system',return_value='Linux'))
+
+    def load(self):
+        self.path.write_text(json.dumps(self.value));self.path.chmod(0o600)
+        return storage_payload_manifest(self.path)
+
+    def test_installed_encrypted_profile_and_control_profile_have_separate_fixed_roots(self):
+        self.assertEqual(self.load(),self.value)
+        token=self.value['transaction'];self.value['profile']='native-linux-encrypted-control-v1'
+        request=self.value['chain_request'];chain=self.value['expected_chain']
+        request['image']=chain['image']='/var/db/lurker-lab/encrypted-controls/'+token+'/source/image'
+        request['mountpoint']='/var/db/lurker-lab/encrypted-controls/'+token+'/mnt'
+        self.assertEqual(self.load(),self.value)
+
+    def test_memory_mount_foreign_uid_noncanonical_journal_and_arbitrary_device_refuse(self):
+        original=json.loads(json.dumps(self.value))
+        changes=[lambda v:v.update(uid=os.getuid()+1),lambda v:v.update(schema=True),
+                 lambda v:v.update(profile='payload-v1'),lambda v:v.update(sudo='/untrusted/sudo'),
+                 lambda v:v['expected_chain']['btrfs'].update(filesystem='tmpfs'),
+                 lambda v:v['expected_chain']['mapper']['target'].update(target='linear'),
+                 lambda v:v['chain_request'].update(image='/dev/sda'),
+                 lambda v:v.update(journal='/var/db/lurker-lab/storage-fixtures/'+v['transaction']+'/output'),
+                 lambda v:v.update(journal=str(self.root/'../outside'))]
+        for change in changes:
+            self.value=json.loads(json.dumps(original));change(self.value)
+            with self.assertRaises(ValueError):self.load()
+
+    def test_worker_waits_original_probe_handles_before_printing_terminal_failure(self):
+        first,second=Mock(),Mock();events=[]
+        first.wait.side_effect=lambda:events.append('first');second.wait.side_effect=lambda:events.append('second')
+        with patch('lurker_lab.suites.storage_payload_worker.native_probe._probe_children',[first,second]), \
+             patch('builtins.print',side_effect=lambda value:events.append(json.loads(value))):
+            code=main([])
+        self.assertEqual(code,1);self.assertEqual(events[:2],['first','second'])
+        self.assertTrue(events[2]['native_children_terminal']);self.assertFalse(events[2]['product_qualification'])
+
+    def test_manifest_fifo_link_and_writable_or_oversized_file_refuse_before_reading(self):
+        os.mkfifo(self.path)
+        with self.assertRaises(ValueError):storage_payload_manifest(self.path)
+        self.path.unlink();self.load();original=self.root/'held';self.path.rename(original);self.path.symlink_to(original)
+        with self.assertRaises(ValueError):storage_payload_manifest(self.path)
+        self.path.unlink();original.rename(self.path);self.path.chmod(0o666)
+        with self.assertRaises(ValueError):storage_payload_manifest(self.path)
+        self.path.chmod(0o600);self.path.write_bytes(b'x'*32769)
+        with self.assertRaises(ValueError):storage_payload_manifest(self.path)
+
+    def test_after_source_failure_cannot_replace_the_first_payload_failure_receipt(self):
+        self.value['expected_chain']['mount']={'filesystem':'btrfs','readonly':False,
+                 'root':{'uid':os.getuid(),'gid':os.getgid(),'mode':0o40700}}
+        receipt={'schema':1,'status':'FAIL','first_failure':'write-bitcoin-pdf','actions':[{'id':'write-bitcoin-pdf','status':'FAIL'}]}
+        output=self.root/'native-output.json';output.write_text(json.dumps(self.value['expected_chain']))
+        stderr=self.root/'native-stderr';stderr.write_bytes(b'')
+        response={'exit':0,'stdout':{'path':str(output)},'stderr':{'path':str(stderr)}}
+        module='lurker_lab.suites.storage_payload_worker.'
+        with patch(module+'load_payload_inputs',return_value={}),patch(module+'administrator_python',return_value='/usr/bin/python3'), \
+             patch(module+'native_probe.native_query',side_effect=[response,ValueError('fixed source refusal')]), \
+             patch(module+'MountGuard',return_value=MagicMock()),patch(module+'run_payload_phase',side_effect=PayloadFailure(receipt)):
+            result={}
+            with self.assertRaises(PayloadFailure) as failure:run_storage_payload(self.value,result)
+        self.assertEqual(failure.exception.receipt,receipt);self.assertEqual(result['receipt'],receipt)
+        self.assertEqual(result['source_after_error_type'],'ValueError')
