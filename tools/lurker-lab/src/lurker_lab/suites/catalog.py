@@ -26,9 +26,9 @@ BITCOIN = {"name": "bitcoin.pdf", "url": "https://bitcoin.org/bitcoin.pdf", "byt
 
 
 def key_for(host, identifier, *, backend=None):
-    if identifier == 'E09':
+    if identifier in {'E09', 'E10'}:
         if backend not in {'age', 'gnupg', 'openssl'}:
-            raise ValueError('output case requires an independent file backend')
+            raise ValueError('file case requires an independent file backend')
     elif backend is not None:
         raise ValueError('this case does not select a file backend variant')
     values = dict.fromkeys(DIMENSIONS, "none")
@@ -53,10 +53,12 @@ def key_for(host, identifier, *, backend=None):
         values.update(backend="openssl", source="file", credential="certificates")
     if identifier == "E08":
         values.update(backend="openssl", source="file", credential="certificates-and-shared")
-    if identifier == 'E09':
+    if identifier in {'E09', 'E10'}:
         values.update(backend=backend, source='file', credential='passphrase', frontend='cli')
     if host == "macos" and identifier in {"S01", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09"}:
         values["variant"] = "happy-only"
+    if host == 'macos' and identifier == 'E10':
+        values['variant'] = 'negative-policy-blocked'
     return "/".join([host, identifier, *(values[name] for name in DIMENSIONS)])
 
 
