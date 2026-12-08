@@ -1,0 +1,62 @@
+"""Frozen S03/S04 default-container commands; private helper bodies stay in memory."""
+
+from pathlib import PurePosixPath
+
+from .catalog import LINUX
+from .helper_recipe import helper_system
+
+
+STORAGE_COMMANDS=('create','open-write','close-write','open-append','close-append','open-verify','close-verify')
+
+
+def default_storage_profile(host):
+    system=helper_system(host)
+    backend,filesystem,native=(('luks','btrfs','btrfs') if host in LINUX else {
+        'freebsd':('geli','ufs2','ufs'),'netbsd':('cgd','ufs2','ffs'),
+        'openbsd':('softraid','ufs1','ffs'),'dragonflybsd':('luks1','ufs1','ufs'),
+        'macos':('apple','apfs','apfs')}[host])
+    return {'system':system,'backend':backend,'filesystem':filesystem,'native_filesystem':native,
+            'size_gb':'0.5','size_mib':512,'source_bytes':536870912,'credential':'passphrase','cipher':'aes',
+            'source_kind':'file','happy_only':host=='macos',
+            'cli_prompt_policy':'linux-cryptsetup-v1' if host in LINUX else 'lurker-passphrase-v1'}
+
+
+def storage_paths(image, mountpoint):
+    for value in (image,mountpoint):
+        if (not isinstance(value,str) or not value.startswith('/') or value.startswith('//') or str(PurePosixPath(value))!=value
+                or '..' in PurePosixPath(value).parts or len(value.encode('utf-8'))>4096
+                or any(ord(char)<32 for char in value) or value=='/' or PurePosixPath(value).is_relative_to('/dev')):
+            raise ValueError('storage smoke requires bounded canonical regular-file fixture paths')
+    if image==mountpoint or PurePosixPath(image).is_relative_to(mountpoint) or PurePosixPath(mountpoint).is_relative_to(image):
+        raise ValueError('encrypted source and mountpoint must be independent paths')
+    return image,mountpoint
+
+
+def storage_cli_command(host, binary, action, image, mountpoint):
+    profile=default_storage_profile(host);storage_paths(image,mountpoint)
+    if (not isinstance(binary,str) or not binary.startswith('/') or binary.startswith('//')
+            or str(PurePosixPath(binary))!=binary or '..' in PurePosixPath(binary).parts
+            or any(ord(char)<32 for char in binary) or action not in STORAGE_COMMANDS):
+        raise ValueError('unknown installed storage command or executable')
+    if action=='create':return [binary,'create',image,profile['size_gb']]
+    if action.startswith('open-'):
+        backend=profile['backend'] if action=='open-write' else 'auto'
+        return [binary,'mount','--type',backend,image,mountpoint]
+    return [binary,'unmount','--type','auto',mountpoint]
+
+
+def storage_helper_request(host, action, image, mountpoint, passphrase=None):
+    profile=default_storage_profile(host);storage_paths(image,mountpoint)
+    if action not in STORAGE_COMMANDS:raise ValueError('unknown default-container helper action')
+    if action.startswith('close-'):
+        if passphrase is not None:raise ValueError('normal helper close must not carry a credential')
+        return {'action':'unmount','privilege_mode':'privileged','target':mountpoint,'tag':None,'volume_type':'auto'}
+    if (type(passphrase) is not bytes or not 16<=len(passphrase)<=64
+            or any(char<32 or char>126 for char in passphrase)):
+        raise ValueError('storage smoke requires a private printable passphrase')
+    common={'privilege_mode':'privileged','peer_sources':[],'passphrase':passphrase.decode('ascii'),'keyfile':None}
+    if action=='create':
+        return common|{'action':'create','target':image,'size_gb':profile['size_gb'],'force':False,
+                       'source_kind':'file','volume_type':profile['backend'],'cipher':'aes','filesystem':None}
+    return common|{'action':'mount','source':image,'mountpoint':mountpoint,'tag':None,'allow_degraded':False,
+                   'volume_type':profile['backend'] if action=='open-write' else 'auto'}
