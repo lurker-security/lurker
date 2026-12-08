@@ -13,6 +13,12 @@ If a measurement is unavailable or a budget does not fit, write the capacity obs
 Publish the planned receipts and reports. Do not start compilation to measure whether it will fit.
 These are admission budgets. They do not establish a measured peak for every native build or replace runtime space limits.
 
+After all cases finish, remove only that worker's disposable `cargo-target` directory.
+Require a private job directory and closed native resources before removal.
+Keep the source checkout, case journals, staged artifacts, package evidence, and reports.
+Do not follow a target symlink or remove a target with an unverified owner.
+Write the retirement observation in the host evidence. Retain the machine lock if removal cannot be verified.
+
 | ID | Procedure | Required evidence |
 | --- | --- | --- |
 | B01 | Run `cargo check --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
