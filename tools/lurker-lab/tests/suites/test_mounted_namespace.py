@@ -1,0 +1,108 @@
+"""Namespace receipt controls with public protocol bytes and an inert mount guard."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import tempfile
+import unittest
+from unittest.mock import Mock,patch
+
+from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.mounted_namespace import (NAMESPACE_ACTIONS, NAMESPACE_SHA256, REVERSED_SHA256,
+                                                NamespaceFailure, namespace_bytes, run_namespace_phase)
+from lurker_lab.suites.mounted_payload import payload_journal_path
+from lurker_lab.suites.namespace_directory import NamespaceDirectory
+from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY
+
+
+class MountedNamespaceControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
+        self.root=Path(temporary.name).resolve();self.mount=self.root/'mount';self.mount.mkdir(mode=0o700)
+        expected={'system':platform.system(),'mountpoint':str(self.mount),'readonly':False}
+        self.enterContext(patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=expected))
+        self.guard=MountGuard(str(self.mount),expected,os.getuid());self.addCleanup(self.guard.close)
+        self.guard.check_descriptor=Mock(side_effect=lambda fd,writable=False:mount_root_metadata(os.fstat(fd)))
+        def boundary(guard,value):
+            if Path(value).is_relative_to(self.mount):return payload_journal_path(guard,value)
+            return Path(value)
+        self.enterContext(patch('lurker_lab.suites.mounted_namespace.payload_journal_path',side_effect=boundary))
+        self.inputs={name:('fixed public protocol '+name+'\n').encode() for name in ('bitcoin.pdf','ethereum.pdf','transformer.pdf','page.txt')}
+        protected=self.mount/PAYLOAD_DIRECTORY;protected.mkdir(mode=0o700)
+        for name,data in self.inputs.items():(protected/name).write_bytes(data)
+        self.enterContext(patch('lurker_lab.suites.mounted_namespace.verified_payloads',return_value=self.inputs))
+
+    def run_phase(self):return run_namespace_phase(self.guard,self.inputs,'write',self.root/'namespace')
+
+    def test_fixed_binary_and_reversed_bytes_have_the_original_pinned_identities(self):
+        data=namespace_bytes()
+        self.assertEqual((len(data),hashlib.sha256(data).hexdigest(),hashlib.sha256(data[::-1]).hexdigest()),
+                         (32794,NAMESPACE_SHA256,REVERSED_SHA256))
+        self.assertIn(bytes(range(256)),data)
+
+    def test_all_individual_actions_and_protected_metadata_have_durable_receipts(self):
+        value=self.run_phase()
+        self.assertEqual(value['status'],'PASS')
+        self.assertEqual([entry['id'] for entry in value['actions']],list(NAMESPACE_ACTIONS))
+        self.assertTrue(all(entry['status']=='PASS' for entry in value['actions']))
+        self.assertTrue(value['protected_unchanged'])
+        self.assertEqual(value['protected_before'],value['protected_after'])
+        self.assertFalse(value['namespace_directory_remaining'])
+        self.assertEqual(set(p.name for p in self.mount.iterdir()),{PAYLOAD_DIRECTORY})
+        self.assertEqual(json.loads((self.root/'namespace/result.json').read_bytes()),value)
+
+    def test_rename_failure_keeps_first_failed_prefix_and_unexpected_fixture(self):
+        with patch.object(NamespaceDirectory,'rename_file',side_effect=OSError('declared rename failure')):
+            with self.assertRaises(NamespaceFailure) as caught:self.run_phase()
+        value=caught.exception.receipt
+        self.assertEqual((value['first_failure'],len(value['actions'])),('rename-file',6))
+        self.assertTrue(value['preserve_fixture'])
+        namespace=self.mount/value['directory']
+        self.assertEqual((namespace/'before.bin').read_bytes(),namespace_bytes())
+        self.assertEqual((namespace/'directory.before/child.bin').read_bytes(),namespace_bytes()[::-1])
+        self.assertEqual(json.loads((self.root/'namespace/result.json').read_bytes()),value)
+
+    def test_corrupt_protected_file_refuses_before_creating_namespace(self):
+        (self.mount/PAYLOAD_DIRECTORY/'page.txt').write_bytes(b'corrupt')
+        with self.assertRaises(NamespaceFailure) as caught:self.run_phase()
+        value=caught.exception.receipt
+        self.assertEqual(value['first_failure'],'protected-before')
+        self.assertFalse((self.mount/value['directory']).exists())
+        self.assertEqual((self.mount/PAYLOAD_DIRECTORY/'page.txt').read_bytes(),b'corrupt')
+
+    def test_changed_protected_mode_is_reported_even_when_all_payload_bytes_match(self):
+        original=NamespaceDirectory.rename_self
+        def rename_and_change(directory,name):
+            result=original(directory,name)
+            path=self.mount/PAYLOAD_DIRECTORY/'page.txt';path.chmod(path.stat().st_mode ^ 0o100)
+            return result
+        with patch.object(NamespaceDirectory,'rename_self',rename_and_change),self.assertRaises(NamespaceFailure) as caught:
+            self.run_phase()
+        value=caught.exception.receipt
+        self.assertEqual((value['first_failure'],len(value['actions'])),('protected-after',13))
+        self.assertFalse(value['protected_unchanged'])
+        self.assertFalse(value['namespace_directory_remaining'])
+        self.assertTrue(value['protected_after']['all_bytes_match'])
+
+    def test_unexpected_namespace_entry_is_preserved_and_blocks_directory_removal(self):
+        original=NamespaceDirectory.rename_self
+        def rename_and_add(directory,name):
+            result=original(directory,name);directory.create('unexpected',b'preserve unknown bytes');return result
+        with patch.object(NamespaceDirectory,'rename_self',rename_and_add),self.assertRaises(NamespaceFailure) as caught:
+            self.run_phase()
+        value=caught.exception.receipt
+        self.assertEqual(value['first_failure'],'remove-child-directory')
+        self.assertEqual((self.mount/value['directory']/'directory.after/unexpected').read_bytes(),b'preserve unknown bytes')
+
+    def test_journal_replay_does_not_change_the_original_result(self):
+        original=self.run_phase()
+        with self.assertRaises(FileExistsError):self.run_phase()
+        self.assertEqual(json.loads((self.root/'namespace/result.json').read_bytes()),original)
+
+    def test_journal_inside_mount_is_refused_before_creating_it(self):
+        with self.assertRaisesRegex(ValueError,'outside the tested mount'):
+            run_namespace_phase(self.guard,self.inputs,'write',self.mount/'namespace')
+        self.assertFalse((self.mount/'namespace').exists())
