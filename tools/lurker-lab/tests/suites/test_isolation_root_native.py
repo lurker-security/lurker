@@ -99,7 +99,7 @@ class NativeIsolationRootControls(unittest.TestCase):
                             if target is not None:
                                 path = target
                             elif retained == 'openssl' and Path(path).name != 'openssl':
-                                path = str(Path(path).with_name('eopenssl'))
+                                path = '/usr/local/bin/eopenssl'
                         record = record | {'path': path}
                         if path in records:
                             self.assertEqual(records[path], record)
