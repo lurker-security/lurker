@@ -107,6 +107,7 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
     def test_changed_command_output_policy_or_credential_sequence_refuses_before_dispatch(self):
         for changes in ({'withhold_output':False},{'prompts':['Passphrase: '],'credentials':[SECRET]},
                         {'credentials':[SECRET,SECRET,b'Different-Private-Storage-Secret']},
+                        {'storage_context':self.context|{'lease_tools':{'cli_sha256':'a'*64,'helper_sha256':'b'*64}}},
                         {'storage_context':self.context|{'image':str(self.directory/'foreign')}}):
             with self.assertRaises(ValueError):self.execute('raise SystemExit(0)',**changes)
             self.assertFalse(self.root.exists())

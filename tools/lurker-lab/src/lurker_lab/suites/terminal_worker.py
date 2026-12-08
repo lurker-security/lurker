@@ -81,6 +81,7 @@ def serve(root, credentials):
         if context.get('action')!='create':authority=LinuxPromptAuthority(context,root,intent['deadline'])
         matcher=LinuxStoragePrompts(context,1,authority)
         if (intent['prompts']!=matcher.prompts or len(set(credentials))!=1 or len(credentials[0])>64
+                or ('lease_tools' in context and intent['argv'][0]!='/usr/lib/lurker/bin/lurker')
                 or intent['argv']!=storage_cli_command(context['host'],intent['argv'][0],context['action'],
                                                        context['image'],context['mountpoint'])):
             raise ValueError('native storage prompt sequence or credential differs from the frozen policy')

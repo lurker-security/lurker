@@ -120,3 +120,14 @@ class StoragePromptControls(unittest.TestCase):
         with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid+0.5)
         with patch('os.geteuid',return_value=0):
             with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid)
+
+    def test_installed_open_uses_original_pid_lease_authority_for_prompt_and_before_secret(self):
+        context=self.context('open-write')|{'lease_tools':{'cli_sha256':'a'*64,'helper_sha256':'b'*64}}
+        authority=Mock();authority.prove.return_value=self.observe('/dev/loop8')|{'lease':{'scope':'synthetic-control'}}
+        matcher=LinuxStoragePrompts(context,self.pid,authority)
+        self.assertEqual(matcher.match(self.prompt('/dev/loop8'),0),'prompt');matcher.before_submit(0)
+        self.assertEqual(authority.prove.call_args_list,[unittest.mock.call('/dev/loop8',self.pid)]*2)
+        authority.assert_not_called()
+        with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid,lambda _:self.observe('/dev/loop8'))
+        for tools in (None,{}, {'cli_sha256':'a'*64,'helper_sha256':'bad'},{'cli_sha256':'a'*64,'helper_sha256':'b'*64,'path':'/untrusted'}):
+            with self.assertRaises(ValueError):validate_linux_prompt_context(context|{'lease_tools':tools})

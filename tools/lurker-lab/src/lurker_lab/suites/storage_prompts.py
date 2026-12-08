@@ -13,7 +13,7 @@ from .native_probe import NativeProbeTimeout
 from .storage_commands import storage_paths
 
 
-def linux_prompt_context(host, action, image, mountpoint, owner, source=None):
+def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None):
     storage_paths(image,mountpoint)
     if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
             or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
@@ -25,16 +25,22 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None):
                 or not source['device'] or not source['inode'] or source['uid']!=owner['uid']
                 or source['mode']!=0o100600 or source['links']!=1 or source['bytes']!=536870912):
             raise ValueError('Linux storage prompt context requires its private smoke image identity')
+    if lease_tools is not None:
+        if (not isinstance(lease_tools,dict) or set(lease_tools)!={'cli_sha256','helper_sha256'}
+                or any(not isinstance(value,str) or re.fullmatch('[a-f0-9]{64}',value) is None for value in lease_tools.values())):
+            raise ValueError('Linux lease tools require the admitted fixed CLI and helper digests')
     return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,
-                                 'lock':owner,'source':source}))
+                                 'lock':owner,'source':source,**({'lease_tools':lease_tools} if lease_tools is not None else {})}))
 
 
 def validate_linux_prompt_context(context):
-    if (not isinstance(context,dict) or set(context)!={'schema','host','action','image','mountpoint','lock','source'}
+    required={'schema','host','action','image','mountpoint','lock','source'}
+    if (not isinstance(context,dict) or set(context) not in (required,required|{'lease_tools'})
+            or ('lease_tools' in context and context['lease_tools'] is None)
             or type(context['schema']) is not int or context['schema']!=1):
         raise ValueError('unknown Linux storage prompt context schema')
     return linux_prompt_context(context['host'],context['action'],context['image'],context['mountpoint'],
-                                context['lock'],context['source'])
+                                context['lock'],context['source'],lease_tools=context.get('lease_tools'))
 
 
 class LinuxStoragePrompts:
@@ -45,7 +51,8 @@ class LinuxStoragePrompts:
         self.context=validate_linux_prompt_context(context)
         if (platform.system()!='Linux' or os.geteuid()==0 or os.getuid()!=os.geteuid()
                 or os.getuid()!=self.context['lock']['uid'] or type(pid) is not int or pid<=0
-                or (self.context['action']!='create' and not callable(observe_loop))):
+                or (self.context['action']!='create' and not callable(observe_loop))
+                or (self.context['action']!='create' and 'lease_tools' in self.context and not callable(getattr(observe_loop,'prove',None)))):
             raise ValueError('Linux storage prompts require their original native login-user command')
         self.pid,self.observe_loop=pid,observe_loop
         self.staged=None;self.bound=None;self.loop=None;self.next_prompt=0
@@ -82,10 +89,12 @@ class LinuxStoragePrompts:
     def _loop(self, path):
         if re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})',path) is None or (self.loop is not None and self.loop!=path):
             raise ValueError('cryptsetup changed its original whole loop device')
-        value=self.observe_loop(path)
+        leased='lease_tools' in self.context
+        value=self.observe_loop.prove(path,self.pid) if leased else self.observe_loop(path)
         source=self.context['source']
         required={'schema','system','boot','image','source','loop','device','inode','offset','size_limit','number',
                   'readonly','autoclear','direct_io','bytes','block_device'}
+        if leased:required.add('lease')
         if (not isinstance(value,dict) or set(value)!=required or type(value['schema']) is not int or value['schema']!=1
                 or value['system']!='Linux' or value['boot']!=self.context['lock'].get('boot')
                 or value['image']!=self.context['image'] or json_bytes(value['source'])!=json_bytes(source) or value['loop']!=path

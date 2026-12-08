@@ -48,6 +48,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         storage_context=validate_linux_prompt_context(storage_context)
         expected=['linux-format','linux-verify','linux-initialize'] if storage_context['action']=='create' else ['linux-open']
         if (not withhold_output or prompts!=expected or len(set(credentials))!=1 or len(credentials[0])>64
+                or ('lease_tools' in storage_context and argv[0]!='/usr/lib/lurker/bin/lurker')
                 or argv!=storage_cli_command(storage_context['host'],argv[0],storage_context['action'],
                                             storage_context['image'],storage_context['mountpoint'])):
             raise ValueError('Linux storage terminal requires its exact frozen command, private output and prompt sequence')

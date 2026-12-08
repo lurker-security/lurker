@@ -91,3 +91,65 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         self.root.chmod(0o755)
         with self.assertRaises(ValueError):LinuxPromptAuthority(self.context,self.root,utc_text(utc_now()+timedelta(seconds=30)))
         self.query.assert_not_called()
+
+    def installed_authority(self):
+        self.context['lease_tools']={'cli_sha256':'a'*64,'helper_sha256':'b'*64}
+        authority=LinuxPromptAuthority(self.context,self.root,utc_text(utc_now()+timedelta(seconds=30)))
+        self.client={'pid':3001,'ppid':os.getpid(),'uids':[os.getuid()]*4,'state':'S','start_ticks':73}
+        self.helper={'pid':4001,'uids':[0]*4,'state':'S','start_ticks':74}
+        self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.linux_process_identity',return_value=self.client))
+        self.watch=self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.LinuxLeaseWatch')).return_value
+        self.watch.request.return_value={'process':{'pid':os.getpid()},'fd':9};self.watch.active.return_value=[]
+        self.change={}
+        def observation(root,label,argv,**options):
+            request=json.loads(Path(argv[4]).read_bytes());directory=root/label;directory.mkdir(mode=0o700)
+            loop={'schema':1,'system':'Linux','boot':'original-boot','image':self.context['image'],
+                  'source':self.context['source'],'loop':'/dev/loop8'}
+            lease={'schema':1,'system':'Linux','boot':'original-boot','source':self.context['source'],'loop':loop,
+                   'client':self.client,'helper':self.helper,'source_fds':[4],'loop_fds':[5],'control':{'cookie':'original'},
+                   'client_executable':{'path':'/usr/lib/lurker/bin/lurker','sha256':'a'*64},
+                   'helper_executable':{'path':'/usr/lib/lurker/bin/lurker-helper','sha256':'b'*64},
+                   'endpoint':{'path':'/private/control.sock'},'watcher':request['watcher']}
+            output=directory/'stdout';output.write_text(json.dumps(loop|{'lease':lease|self.change}))
+            return {'exit':0,'stdout':{'path':str(output),'bytes':output.stat().st_size},'stderr':{'bytes':0}}
+        self.query.side_effect=observation
+        return authority
+
+    def test_installed_lease_is_discovered_once_then_original_handle_and_peer_are_rechecked_before_secret(self):
+        authority=self.installed_authority()
+        with self.assertRaises(ValueError):authority('/dev/loop8')
+        value=authority.prove('/dev/loop8',3001);self.assertEqual(value['lease']['helper'],self.helper)
+        self.assertEqual(self.query.call_count,2);self.watch.bind.assert_called_once_with(self.watch.request.return_value)
+        authority.prove('/dev/loop8',3001);self.assertEqual(self.query.call_count,3)
+        request=json.loads((self.root/'loop-proof-3-request.json').read_bytes())
+        self.assertEqual(request['client'],self.client);self.assertEqual(request['cli_sha256'],'a'*64)
+        self.assertEqual(request['watcher'],self.watch.request.return_value)
+        argv=self.query.call_args.args[2];self.assertIn('observe_cli_loop_lease',argv[-1]);self.assertNotIn('import lurker_lab',argv[-1])
+        self.watch.active.return_value=[{'pid':4001,'authority':'kernel-pidfd'}]
+        self.assertEqual(authority.active(),self.watch.active.return_value)
+        authority.wait();self.watch.wait.assert_called_once()
+
+    def test_replaced_helper_peer_or_executable_cannot_rebind_an_admitted_original_lease(self):
+        authority=self.installed_authority();authority.prove('/dev/loop8',3001)
+        for change in ({'helper':self.helper|{'start_ticks':75}},{'control':{'cookie':'other'}},
+                       {'client_executable':{'path':'/usr/lib/lurker/bin/lurker','sha256':'c'*64}},
+                       {'helper_executable':None}):
+            self.change=change
+            with self.assertRaises(ValueError):authority.prove('/dev/loop8',3001)
+        self.assertEqual(self.watch.bind.call_count,1)
+
+    def test_original_guardian_child_identity_is_required_before_root_dispatch(self):
+        authority=self.installed_authority();self.client['ppid']+=1
+        with self.assertRaises(ValueError):authority.prove('/dev/loop8',3001)
+        self.query.assert_not_called()
+
+    def test_unavailable_pidfd_witness_retains_the_first_original_helper_handle(self):
+        authority=self.installed_authority();observe=self.query.side_effect
+        def observation(*args,**kwargs):
+            if self.query.call_count==2:raise native_probe.NativeProbeTimeout({'pid':5001})
+            return observe(*args,**kwargs)
+        self.query.side_effect=observation
+        self.watch.active.return_value=[{'pid':4001,'authority':'kernel-pidfd','witness_bound':False}]
+        with self.assertRaises(native_probe.NativeProbeTimeout):authority.prove('/dev/loop8',3001)
+        self.assertIs(authority.watch,self.watch);self.watch.bind.assert_not_called()
+        self.assertEqual(authority.active(),self.watch.active.return_value)
