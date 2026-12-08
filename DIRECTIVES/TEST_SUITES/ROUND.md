@@ -32,11 +32,26 @@ B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two 
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
 Use `--suite frontend` for ten cases: the original eight cases plus S02 and S08.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
-All three selections use the same scripted worker, collection, cleanup, and report procedure.
+Use `--suite implemented` to combine the file and frontend selections. This selection has 25 cases per host.
+Build and install once. Run each case once. Restore the initial package state after the final case.
+All four selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
 On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
 The Mac S08 recipe omits the second keyfile create that must fail on a VM.
 These selections do not qualify filesystem, device, desktop, recovery, or native platform coverage.
+
+To run the implemented selection on all eleven hosts, start one command:
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
+```
+
+The planner freezes all 275 keys, host profiles, setup receipts, and packaging inputs before SSH.
+The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
+Each worker executes only its host's 25 keys and selects its native packaging inputs.
+The command waits for one round report with eleven individual host reports.
+An unavailable host remains in the report. An unrelated host failure does not cancel the other hosts.
+The report remains a development report. The complete qualification catalog is still required for `run`.
 
 Read `qualification_round` and `qualification_report` from the console output.
 The exit codes are 0 for PASS, 1 for FAIL, 2 for INCOMPLETE, and 64 for invalid input.
