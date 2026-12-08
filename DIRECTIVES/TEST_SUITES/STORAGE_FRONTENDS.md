@@ -157,12 +157,55 @@ After each product close, verify the original empty leaf, mapper absence, and co
 Reject an empty foreign bind mount, a replaced directory, and unexpected source entries.
 Retire only a verified closed source or an empty prepared fixture. Preserve unbound files and uncertain resources.
 Keep protected journals after retirement. Do not repeat preparation or clear uncertainty from a saved-state inspection.
+Use `verify-closed` for the final source assertion. Recheck the source, private leaves, and native references at that time.
+Do not use a saved claim alone as proof of the current closed source.
 
 Use `cleanup_close()` only after the original admitted open completed.
 Recheck package identity. Permit one ordinary credential-free close through the original frontend and paths.
 Do not repeat an attempted normal close or race a retained process.
 Use `Case.cleanup_private_terminal_operation()` for CLI cleanup and the private JSON cleanup channel for the helper.
 Keep the first failed assertion and its original completed prefix. Require independent native release before retirement.
+
+## Installed Linux orchestration
+
+Use `prepare_storage_case_inputs()` before encrypted fixture preparation.
+Verify the frozen fixture-lock digest, all four fixed input records, and each available payload.
+Reject links, FIFOs, changed files, and additional archive entries through bounded reads.
+Keep an unavailable PDF's original pin. Block its dependent case before creating the fixture.
+Fail changed bytes at the input assertion. Never replace a pin with observed bytes.
+Materialize private named copies on independent inodes for the payload workers.
+Refuse an existing or partial materialization. Do not overwrite it on a retry.
+
+`linux_storage_smoke()` connects both installed frontends to the ordered Linux fixture and payload interfaces.
+It selects the exact frozen recipe, keeps B05 as its dependency, and checks the installed artifact first.
+It records the initial inventory, prepares private leaves, and uses the seven declared product commands.
+It checks native source and mount facts before each payload phase.
+It imports every action, observes each ordinary close, and rechecks the final source and installed package.
+Its finalizer does not extend a failed assertion prefix.
+It permits one declared ordinary close after an admitted open. A previous close attempt cannot be replayed.
+Retire the source only after native release. Require the initial inventory before declaring cleanup complete.
+
+This orchestration remains unregistered. Its passing component controls mock package, product, and native boundaries.
+They do not provide installed-product receipts or complete original lease admission.
+Keep invocation-policy and original product lease gates incomplete until their native observations are connected.
+Do not add these operations to the pilot or qualification catalog during this partial integration.
+
+## Original Linux process and peer observations
+
+Record terminal launcher, guardian, and child births in explicit UTC.
+Use the same timezone when comparing their original identities.
+Use `linux_process_identity()` for the native start tick, parent, group, session, credentials, and namespace identities.
+Do not publish the process command name.
+Require the same boot and birth for original-process observations.
+An unreaped zombie remains present. A timeout or metadata error does not prove absence.
+
+Use `linux_unix_peer()` for one exact connected stream socket.
+Request only peer and UID metadata through SOCK_DIAG. Do not dump sockets or read stream bytes.
+Match the original kernel cookie when repeating an observation.
+These readers do not independently prove a Lurker lease.
+Complete lease admission must also join the original installed helper, source descriptor, loop descriptor, and original command's peer.
+Observe the helper while it holds the lease. Lurker normally releases that helper after mapper open and before filesystem mount.
+Prove its original release afterward. Do not require a live helper after a successful mount.
 
 ## Controls and remaining integration
 
@@ -195,10 +238,14 @@ Run `test_linux_luks2_profile.py` and `test_linux_crypt_target.py` for metadata 
 Run `test_linux_storage_fixture.py` and `test_storage_fixture_case.py` for fixture ownership and case-channel controls.
 Run `test_linux_storage_fixture_native.py` on each assigned Linux VM for real directory ownership and conservative retirement.
 Run `test_case_storage_cleanup.py` and both frontend controls for single-close cleanup after a payload failure.
+Run `test_storage_case_inputs.py` and `test_storage_case_inputs_native.py` for frozen materialization and real pinned bytes.
+Run `test_storage_smoke.py` and `test_storage_smoke_cleanup.py` for ordered orchestration and first-failure cleanup controls.
+Run `test_linux_unix_peer.py` and `test_linux_process_identity.py` for bounded native metadata decoding.
+Run their native counterparts on the six assigned Linux VMs for real socket peers, process sessions, and natural zombie/reap observations.
 
-The command constructors, recipes, private channels, both frontends, Linux fixture authority, and mounted worker case bridge are implemented.
+The command constructors, recipes, private channels, both frontends, Linux fixture authority, mounted worker bridge, and unregistered Linux orchestration are implemented.
 The independent native Linux encrypted fixture controller is also implemented.
-Complete invocation-policy and original product lease admission, the complete installed-product case executor, other OS source chains, and installed-product execution remain required.
+Complete invocation-policy and original product lease admission, other OS source chains and orchestration, and installed-product execution remain required.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
@@ -211,3 +258,9 @@ Calibration reference: https://man7.org/linux/man-pages/man8/cryptsetup-luksform
 Device-mapper ABI reference: https://raw.githubusercontent.com/torvalds/linux/master/include/uapi/linux/dm-ioctl.h
 
 Crypt INFO behavior: https://raw.githubusercontent.com/torvalds/linux/master/drivers/md/dm-crypt.c
+
+UNIX socket diagnostic ABI: https://raw.githubusercontent.com/torvalds/linux/master/include/uapi/linux/unix_diag.h
+
+Native process identity: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+
+Native credential identity: https://man7.org/linux/man-pages/man5/proc_pid_status.5.html
