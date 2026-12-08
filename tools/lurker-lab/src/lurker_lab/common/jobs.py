@@ -16,7 +16,7 @@ def process_identity(pid, signature_tz=None):
     environment = os.environ | {"LC_ALL": "C"}
     if signature_tz is not None:
         environment["TZ"] = signature_tz
-    result = subprocess.run(["ps", "-p", str(pid), "-o", "lstart="], capture_output=True, text=True, timeout=10,
+    result = subprocess.run(["/bin/ps", "-p", str(pid), "-o", "lstart="], capture_output=True, text=True, timeout=10,
                             env=environment)
     return result.stdout.strip() if result.returncode == 0 else ""
 

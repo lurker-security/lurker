@@ -41,6 +41,11 @@ class JobTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             process_identity(os.getpid(), "unknown")
 
+    def test_native_process_birth_does_not_resolve_ps_from_a_private_path(self):
+        expected=process_identity(os.getpid(),'UTC')
+        with patch.dict(os.environ,{'PATH':'/unavailable/private-tools'}):
+            self.assertEqual(process_identity(os.getpid(),'UTC'),expected)
+
     def test_terminal_receipt_is_observed_without_relaunch(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
