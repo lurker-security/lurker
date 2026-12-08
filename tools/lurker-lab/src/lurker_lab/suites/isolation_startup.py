@@ -132,7 +132,10 @@ def run_startup(journal, claim):
         gate_in = None
         save_record(run / 'pid.json', {'schema': 1, 'pid': child})
         proof = startup_identity(run, incoming, child)
-        expected = {'schema': 1, 'pid': child, 'uid': account.pw_uid, 'gid': account.pw_gid, 'groups': [],
+        if not isinstance(proof, dict) or proof.get('groups') not in ([], [account.pw_gid]):
+            raise ValueError('isolated startup child retained supplementary groups')
+        expected = {'schema': 1, 'pid': child, 'uid': account.pw_uid, 'gid': account.pw_gid,
+                    'groups': proof['groups'], 'supplementary_groups': [],
                     'root': identity, 'cwd': '/work', 'terminal': True, 'administrator_removed': True,
                     'exec_descriptors': [0, 1, 2]}
         if proof != expected:

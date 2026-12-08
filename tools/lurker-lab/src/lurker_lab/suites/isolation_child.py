@@ -49,8 +49,11 @@ def confined_child(root, identity, account, argv, environment, terminal, proof, 
     os.setgroups([])
     os.setgid(account['gid'])
     os.setuid(account['uid'])
-    if (os.getuid(), os.geteuid(), os.getgid(), os.getegid(), os.getgroups()) != (
-            account['uid'], account['uid'], account['gid'], account['gid'], []):
+    # DragonFly retains the effective primary GID in getgroups(), even after
+    # setgroups([]). That primary GID grants no supplementary membership.
+    groups = os.getgroups()
+    if ((os.getuid(), os.geteuid(), os.getgid(), os.getegid()) != (
+            account['uid'], account['uid'], account['gid'], account['gid']) or groups not in ([], [account['gid']])):
         raise ValueError('isolated child did not remove its administrator identity')
     for name, expected in (('getresuid', account['uid']), ('getresgid', account['gid'])):
         function = getattr(os, name, None)
@@ -66,7 +69,8 @@ def confined_child(root, identity, account, argv, environment, terminal, proof, 
     if not all(os.isatty(descriptor) for descriptor in (0, 1, 2)) or os.tcgetpgrp(0) != os.getpgrp():
         raise ValueError('isolated child has no private controlling terminal')
     progress('cwd')
-    result = {'schema': 1, 'pid': os.getpid(), 'uid': os.getuid(), 'gid': os.getgid(), 'groups': os.getgroups(),
+    result = {'schema': 1, 'pid': os.getpid(), 'uid': os.getuid(), 'gid': os.getgid(), 'groups': groups,
+              'supplementary_groups': [],
               'root': {'device': observed.st_dev, 'inode': observed.st_ino}, 'cwd': os.getcwd(),
               'terminal': True, 'administrator_removed': True, 'exec_descriptors': [0, 1, 2]}
     packet = (json.dumps(result, sort_keys=True) + '\n').encode()

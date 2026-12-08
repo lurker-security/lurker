@@ -11,7 +11,7 @@ class Executed(Exception):
 
 
 class IsolationChildControls(unittest.TestCase):
-    def transition(self, *, root_inode=12, regain=False, admission=b'X', maximum=256):
+    def transition(self, *, root_inode=12, regain=False, admission=b'X', maximum=256, primary=False, extra=False):
         state = {'uid': 0, 'gid': 0, 'groups': [0], 'fds': set(range(21)) | {100}, 'calls': []}
         def event(name, *values):
             state['calls'].append((name, *values))
@@ -47,7 +47,8 @@ class IsolationChildControls(unittest.TestCase):
             raise Executed()
         operating = SimpleNamespace(
             getuid=lambda: state['uid'], geteuid=lambda: state['uid'],
-            getgid=lambda: state['gid'], getegid=lambda: state['gid'], getgroups=lambda: state['groups'],
+            getgid=lambda: state['gid'], getegid=lambda: state['gid'],
+            getgroups=lambda: state['groups'] + ([state['gid']] if primary else []) + ([9999] if extra else []),
             getresuid=lambda: (state['uid'],)*3, getresgid=lambda: (state['gid'],)*3,
             setsid=lambda: event('session'), getpgrp=lambda: 99, tcgetpgrp=lambda fd: 99,
             dup2=lambda *args, **kwargs: event('dup', *args), tcsetpgrp=lambda *args: event('foreground', *args),
@@ -108,3 +109,15 @@ class IsolationChildControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'descriptor limit'):
                 transition()
             self.assertEqual(state['calls'], [])
+
+    def test_native_primary_gid_is_allowed_but_any_supplementary_gid_refuses_exec(self):
+        state, transition = self.transition(primary=True)
+        with self.assertRaises(Executed):
+            transition()
+        self.assertEqual(state['proof']['groups'], [1002])
+        self.assertEqual(state['proof']['supplementary_groups'], [])
+        state, transition = self.transition(extra=True)
+        with self.assertRaisesRegex(ValueError, 'administrator identity'):
+            transition()
+        self.assertNotIn('execution', state)
+        self.assertNotIn('proof', state)
