@@ -67,7 +67,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         archive = self.fixture.prepare(identifier="pilot-all-hosts-control", host="all", suite="implemented")
         self.check_stale_setup(self.packet(archive), 25)
 
-    def test_insufficient_build_space_reports_every_case_without_cloning_or_starting_a_build(self):
+    def test_insufficient_checkout_space_reports_every_case_without_cloning(self):
         self.check_stale_setup(self.request, 8, capacity_ready=False, setup_ready=True)
 
     def test_failed_build_retirement_publishes_the_report_and_retains_the_lock(self):
@@ -84,7 +84,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                     "tools": [{"name": "python", "path": sys.executable, "version": sys.version.splitlines()[0],
                                "sha256": sha256_file(Path(sys.executable).resolve())}]}
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
-             patch("lurker_lab.suites.worker.build_capacity", return_value={"ready": capacity_ready}), \
+             patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": capacity_ready}), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
              patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
@@ -149,7 +149,8 @@ class NativeWorkerControlTests(unittest.TestCase):
             case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
                          context["inputs"].environment, observe=lambda result: result["exit"] == 0)
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
-             patch("lurker_lab.suites.worker.build_capacity", return_value={"ready": True}), \
+             patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}), \
+             patch("lurker_lab.suites.worker.case_capacity", return_value={"ready": True, "admission_enforced": True}), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
              patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
@@ -163,7 +164,9 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertFalse(result["lock_retained"])
         self.assertFalse(target.exists())
         retirement = read_json(Path(result["bundle"]) / "evidence/build-target-retirement.json")
-        self.assertEqual(retirement, {"schema": 1, "clean": True, "status": "removed"})
+        self.assertEqual(retirement, {"schema": 1, "clean": True, "status": "absent"})
+        phase_retirement = read_json(Path(result["bundle"]) / "evidence/source-target-retirement.json")
+        self.assertEqual(phase_retirement, {"schema": 1, "clean": True, "status": "removed"})
 
     def test_unexpected_tool_failure_publishes_a_terminal_error_without_claiming_cleanup(self):
         request = self.root / "private-request.json"
@@ -190,7 +193,8 @@ class NativeWorkerControlTests(unittest.TestCase):
                          context['inputs'].environment, observe=lambda result: result['exit'] == 0)
 
         with patch('lurker_lab.suites.worker.native_identity', return_value=self.identity), \
-             patch('lurker_lab.suites.worker.build_capacity', return_value={'ready': True}), \
+             patch('lurker_lab.suites.worker.checkout_capacity', return_value={'ready': True}), \
+             patch('lurker_lab.suites.worker.case_capacity', return_value={'ready': True, 'admission_enforced': True}), \
              patch('lurker_lab.suites.worker.HostLock') as lock, \
              patch('lurker_lab.suites.worker.tools_identity', return_value=fixtures.tool_identity()), \
              patch('lurker_lab.suites.worker.observe_setup', return_value=observed), \
@@ -204,6 +208,101 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertEqual((result['status'], results['counts']['FAIL'], results['counts']['BLOCKED']), ('FAIL', 3, 5))
         blocked = next(item for item in results['cases'] if '/B01/' in item['key'])
         self.assertEqual((blocked['status'], blocked['reason'], blocked['first_step']), ('BLOCKED', 'setup', None))
+
+    def ready_observation(self):
+        from lurker_lab.suites.native_inputs import ARGUMENTS
+        return {"ready": True, "issues": [], "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
+                "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
+                "tool_ready": dict.fromkeys(ARGUMENTS, True), "tools": [], "capabilities": []}
+
+    def test_build_capacity_blocks_only_large_cases_and_keeps_independent_script_tests(self):
+        executed = []
+
+        def admission(roots, job, environment, host_id, recipe):
+            return {"ready": recipe["operation"] == "script-tests", "admission_enforced": True}
+
+        def script_failure(case, context):
+            executed.append(case.planned["id"])
+            environment = context["inputs"].environment
+            self.assertEqual(environment["TMPDIR"], str(self.job / "temporary"))
+            self.assertEqual((self.job / "temporary").stat().st_mode & 0o777, 0o700)
+            case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
+                         environment, observe=lambda result: result["exit"] == 0)
+
+        with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
+             patch("lurker_lab.suites.worker.HostLock"), \
+             patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
+             patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()), \
+             patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}), \
+             patch("lurker_lab.suites.worker.case_capacity", side_effect=admission), \
+             patch("lurker_lab.suites.worker.execute_case", side_effect=script_failure):
+            result = execute(self.request, self.job)
+        self.assertEqual(executed, ["B03"])
+        results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
+        self.assertEqual((results["counts"]["FAIL"], results["counts"]["BLOCKED"], results["counts"]["INVALID"]), (1, 7, 0))
+        self.assertFalse(result["lock_retained"])
+
+    def test_low_space_at_finalization_does_not_suppress_the_package_restore_case(self):
+        executed = []
+        target = self.job / "cargo-target"
+        target.mkdir(mode=0o755)
+
+        def admission(roots, job, environment, host_id, recipe):
+            final = recipe["phase"] == "finalize"
+            return {"ready": not final, "admission_enforced": not final}
+
+        def scripted_control(case, context):
+            # Synthetic observations test scheduling only; no product acceptance.
+            executed.append(case.planned["id"])
+            if case.planned["id"] == "B04":
+                self.assertFalse(target.exists())
+            case.artifact_sha256 = context["inputs"].product["sha256"]
+            kind = case.recipe["artifact_kind"]
+            if kind != "none" and not any(item["kind"] == kind for item in context["state"]["artifacts"]):
+                context["state"]["artifacts"].append({"name": "scheduling-control-" + kind, "kind": kind,
+                                                       "sha256": case.artifact_sha256, "bytes": 1})
+            for assertion in case.recipe["assertions"]:
+                value = assertion["expected"]
+                if assertion["comparison"] == "integer-range":
+                    value = value["min"]
+                case.check(assertion["id"], value)
+
+        with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
+             patch("lurker_lab.suites.worker.HostLock") as lock, \
+             patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
+             patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()), \
+             patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}), \
+             patch("lurker_lab.suites.worker.case_capacity", side_effect=admission), \
+             patch("lurker_lab.suites.worker.execute_case", side_effect=scripted_control):
+            result = execute(self.request, self.job)
+            lock.return_value.release.assert_called_once()
+        self.assertEqual(executed, ["B01", "B02", "B03", "B04", "B05", "E01", "S01", "B06"])
+        results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
+        self.assertEqual(results["counts"]["PASS"], 8)
+        self.assertEqual(result["status"], "PASS")
+
+    def test_uncertain_source_target_removal_blocks_release_without_retrying_removal(self):
+        def script_failure(case, context):
+            case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
+                         context["inputs"].environment, observe=lambda result: result["exit"] == 0)
+
+        def retirement(job, *, eligible):
+            return {"schema": 1, "clean": False, "status": "retained", "reason": "cleanup-unavailable" if eligible else "native-resources-retained"}
+
+        with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
+             patch("lurker_lab.suites.worker.HostLock") as lock, \
+             patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
+             patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()), \
+             patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}), \
+             patch("lurker_lab.suites.worker.case_capacity", return_value={"ready": True, "admission_enforced": True}), \
+             patch("lurker_lab.suites.worker.execute_case", side_effect=script_failure) as dispatched, \
+             patch("lurker_lab.suites.worker.retire_build_target", side_effect=retirement) as removal:
+            result = execute(self.request, self.job)
+            lock.return_value.release.assert_not_called()
+        self.assertEqual(dispatched.call_count, 3)
+        self.assertEqual([call.kwargs["eligible"] for call in removal.call_args_list], [True, False])
+        self.assertTrue(result["lock_retained"])
+        self.assertEqual(read_json(Path(result["bundle"]) / "host.json")["retained"], ["source-build-target"])
 
 
 class NativeToolScopeTests(unittest.TestCase):

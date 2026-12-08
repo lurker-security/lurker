@@ -19,7 +19,7 @@ from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
 from .cases import Case
 from .build_cleanup import retire_build_target
-from .capacity import build_capacity
+from .capacity import case_capacity, checkout_capacity
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
@@ -135,24 +135,26 @@ def execute(request, job):
         raise ValueError("native host facts already exist; observe the original worker instead of restarting")
     private_directory(facts)
     observed = observe_setup(handoff, host, profile, identity, roots)
-    capacity = build_capacity(roots)
-    atomic_json(facts / "evidence/build-capacity.json", capacity)
+    capacity = checkout_capacity(roots)
+    atomic_json(facts / "evidence/checkout-capacity.json", capacity)
     if not capacity["ready"]:
         observed["ready"] = False
-        observed["issues"].append({"id": "build.capacity", "problem": "insufficient or unverified native build space",
-                                   "evidence": "evidence/build-capacity.json"})
-    atomic_json(facts / "evidence/setup-recheck.json", observed)
+        observed["issues"].append({"id": "source.capacity", "problem": "insufficient or unverified checkout space",
+                                   "evidence": "evidence/checkout-capacity.json"})
     if not all(observed["tool_ready"].get(name) for name in ("git", "python")):
         observed["ready"] = False
         observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable"})
+    atomic_json(facts / "evidence/setup-recheck.json", observed)
     source = load_json(frozen["files"]["source.json"])
     checkout = Path(roots["source_root"]) / plan["round"]
     if observed["ready"]:
+        private_directory(job / "temporary")
         private_directory(checkout.parent)
         checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
         if sha256_file(checkout / "Cargo.lock") != first["parameters"]["lockfile_sha256"]:
             raise ValueError("native source lockfile differs from the predefined build input")
-    environment = observed["environment"] | {"CARGO_TARGET_DIR": str(job / "cargo-target")}
+    environment = observed["environment"] | {"CARGO_TARGET_DIR": str(job / "cargo-target"),
+                                              "TMPDIR": str(job / "temporary")}
     inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
                          Path(request["tools_path"]), request["tools_sha256"],
                          native_providers={item['id']: item.get('observed', {}) for item in observed.get('capabilities', [])
@@ -191,6 +193,16 @@ def execute(request, job):
                                if capabilities.get(name) != 'ready'}
                 if unavailable:
                     current.block('setup', {'capability': 'native-case-capabilities', 'unavailable': unavailable})
+            if recipe["operation"] == "release-build":
+                retirement = retire_build_target(job, eligible=not (state["retained"] or state["pending_cleanup"]))
+                atomic_json(facts / "evidence/source-target-retirement.json", retirement)
+                if not retirement["clean"]:
+                    state["pending_cleanup"].append("source-build-target")
+                    current.block("setup", {"capability": "closed-source-build-target", "observed": retirement})
+            capacity = case_capacity(roots, job, environment, host.id, recipe)
+            current.add_evidence("capacity", capacity)
+            if not capacity["ready"] and capacity["admission_enforced"]:
+                current.block("setup", {"capability": "case-storage-capacity"})
             execute_case(current, context)
 
         outcome = case.run(run)

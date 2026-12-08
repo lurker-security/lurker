@@ -98,6 +98,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
             target_bytes = allocated_target(Path(job) / "cargo-target")
         except (OSError, ValueError):
             return {"schema": 1, "ready": False, "operation": operation,
+                    "admission_enforced": True, "budget_kind": "stage-estimate",
                     "error": "target-allocation-unavailable", "paths": {}, "filesystems": {}}
         allocations["cargo-target"] = (str(Path(job) / "cargo-target"), max(0, target_budget - target_bytes))
         allocations["cargo-cache"] = (cargo_home, GIB)
