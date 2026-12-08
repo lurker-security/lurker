@@ -5,6 +5,7 @@ import inspect
 from lurker_lab.common.records import json_bytes,reject_constant,unique_object
 from .bundles import load_json
 from .linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
+from .linux_crypt_target import decode_crypt_status,linux_crypt_target
 from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile
@@ -67,11 +68,13 @@ def linux_mapper_identity(path):
             raise ValueError('native mapper does not have exactly one whole loop backing device')
         if slaves[0].resolve(strict=True)!=Path('/sys/devices/virtual/block',slaves[0].name):
             raise ValueError('native mapper loop dependency is not canonical')
+        result={'path':str(canonical),'kernel_name':canonical.name,'device':dev,'block_device':info.st_rdev,
+                'bytes':int(size)*512,'readonly':readonly=='1','name':name,'uuid':identifier,'loop':'/dev/'+slaves[0].name}
+        result['target']=linux_crypt_target(result)
         current=os.lstat(canonical)
         if (info.st_dev,info.st_ino,info.st_mode,info.st_rdev)!=(current.st_dev,current.st_ino,current.st_mode,current.st_rdev):
             raise ValueError('native mapper node changed during observation')
-        return {'path':str(canonical),'kernel_name':canonical.name,'device':dev,'block_device':info.st_rdev,
-                'bytes':int(size)*512,'readonly':readonly=='1','name':name,'uuid':identifier,'loop':'/dev/'+slaves[0].name}
+        return result
     finally:os.close(descriptor)
 
 
@@ -134,7 +137,7 @@ def administrator_storage_source():
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
                luks2_header_identity,decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile,
-               linux_mapper_identity,observe_linux_storage]
+               decode_crypt_status,linux_crypt_target,linux_mapper_identity,observe_linux_storage]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+'\n'.join(inspect.getsource(function) for function in functions)
     source+='''
 try:

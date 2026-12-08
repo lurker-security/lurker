@@ -54,14 +54,17 @@ class NativeLinuxEncryptedStorageControls(unittest.TestCase):
                 if result.returncode:raise RuntimeError('native encrypted control lock failed')
                 return result
         compiler=shutil.which('cc');self.assertIsNotNone(compiler)
-        header=journal/'abi.c';header.write_text('''#include <linux/btrfs.h>
+        header=journal/'abi.c';header.write_text('''#include <sys/ioctl.h>
+#include <linux/btrfs.h>
+#include <linux/dm-ioctl.h>
 #include <stddef.h>
 #include <stdio.h>
-int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,(unsigned long)BTRFS_IOC_DEV_INFO,sizeof(struct btrfs_ioctl_fs_info_args),sizeof(struct btrfs_ioctl_dev_info_args),offsetof(struct btrfs_ioctl_dev_info_args,path));return 0;}
+int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,(unsigned long)BTRFS_IOC_DEV_INFO,sizeof(struct btrfs_ioctl_fs_info_args),sizeof(struct btrfs_ioctl_dev_info_args),offsetof(struct btrfs_ioctl_dev_info_args,path));printf("%lx %zu %zu %zu %zu %zu\\n",(unsigned long)DM_TABLE_STATUS,sizeof(struct dm_ioctl),sizeof(struct dm_target_spec),offsetof(struct dm_ioctl,name),offsetof(struct dm_ioctl,uuid),offsetof(struct dm_target_spec,target_type));return 0;}
 ''')
         compiled=command([compiler,'-Wall','-Wextra','-Werror',str(header),'-o',str(journal/'abi')])
         self.assertEqual((compiled.returncode,compiled.stderr),(0,b''))
-        abi=command([str(journal/'abi')]);self.assertEqual(abi.stdout.strip(),b'8400941f d000941e 1024 4096 3072')
+        abi=command([str(journal/'abi')]);self.assertEqual(abi.stdout.strip(),
+                   b'8400941f d000941e 1024 4096 3072\nc138fd0c 312 40 48 176 24')
         lock=HostLock(Transport(),identity,uuid.uuid4().hex,operation);owner=lock.acquire();atomic_json(journal/'owner.json',owner)
         secret=secrets.token_urlsafe(32).encode('ascii');sequence=0;facts=[];inspected=None
         def query(source,request):
@@ -103,6 +106,9 @@ int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,
                 self.assertEqual((profile['cipher'],profile['key_bits'],profile['kdf']),('aes-xts-plain64',512,'argon2id'))
                 self.assertEqual((profile['metadata_copies'],profile['metadata_checksums_valid']),(2,True))
                 self.assertEqual(profile['payload_bytes'],chain['mapper']['bytes'])
+                self.assertEqual(chain['mapper']['target']['target'],'crypt')
+                self.assertTrue(chain['mapper']['target']['status_payload_empty'])
+                self.assertEqual(chain['mapper']['target']['length_sectors']*512,profile['payload_bytes'])
                 self.assertFalse(profile['invocation_policy_proven'])
                 if original_profile is None:original_profile=profile
                 else:self.assertEqual(profile,original_profile)
