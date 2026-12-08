@@ -17,6 +17,9 @@ Use the OS default file container for the storage cases. Supply a test password 
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
 Use [the installed storage frontend contract](STORAGE_FRONTENDS.md) for S03/S04 recipes and private helper input.
 On the physical Mac, use its explicit `happy-only` S02 recipe. Exclude the invalid request and record that policy in the plan.
+Use the `happy-only` S08 recipe on that Mac. Omit the second keyfile create that must fail on a VM.
+The scripted S08 capture checks the passphrase format in memory. Publish only the Boolean result.
+Keep keyfile bytes in memory for the preservation check. Do not publish a credential value or its digest.
 
 Use the default privileged LUKS2 route on Linux, Apple image on macOS, GELI on FreeBSD and CGD on NetBSD.
 Use softraid CRYPTO on OpenBSD and LUKS1 on DragonFly BSD.
