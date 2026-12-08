@@ -144,7 +144,8 @@ Keep the first failure and pending original identities. Drain original handles n
 These guards are connected to the private terminal path.
 Use the Linux S03 development run to verify installed-product execution.
 Passing component controls give no installed-product qualification credit.
-Keep S04 unavailable until its private-helper lifetime checks are connected.
+Select Linux S04 only with the connected private-helper lifetime checks.
+Keep other native S04 adapters unavailable until their lifecycle checks are implemented.
 
 Use `linux_crypt_target()` to prove that the original mapper has one complete active writable crypt target.
 Use only DM_TABLE_STATUS with zero input flags. Require the INFO status payload to be empty.
@@ -253,7 +254,7 @@ Require separate source and native-resource release before fixture deletion or l
 The persistent source-lease observer is connected to the private JSON guardian through `helper_open`.
 The original caller's installed input admission is connected through `helper_admission`.
 Require live observation, original handle retention, and retirement for every open.
-Verify installed S04 execution before registration.
+Require an installed S04 receipt before registering another native OS adapter.
 Do not infer a lease from expected KDF duration or infer process absence from a missed observation.
 This open observer does not establish helper-create invocation policy or staged-file ownership.
 
@@ -274,18 +275,20 @@ Permit formatting timestamp changes while device, inode, length, ownership, mode
 Before initialization, require the bound source and original formatter absence. An unreaped zombie remains present.
 Keep `format_completion_proven` false. This candidate observer does not prove unique selection, complete lifetime, or completed create.
 Run `test_linux_helper_crypto_policy.py` and `test_linux_helper_create_policy.py` for component controls.
-These controls give no installed-product credit. Connect persistent discovery, original handles, and final retirement before S04 registration.
+These controls give no installed-product credit. Require connected discovery, original handles, and final retirement for S04.
 
 Use `discover_helper_create_invocation()` to find a live create candidate.
 Require one original installed root workflow below the admitted login helper.
-Find its stage only in the original protected source parent. Require one stage
-and one native crypto process with the complete invocation policy proof.
+Wait for a native crypto process in the original workflow ancestry before probing its stage.
+The product fills the stage with random bytes before it starts cryptsetup.
+A growing stage alone is not an invocation candidate. Find the stage only in the original protected source parent.
+Require one stage and one native crypto process with the complete invocation policy proof.
 Keep the selected workflow, source, and formatter birth for initialization.
 An empty scan returns pending. It does not prove absence or completed create.
 Reject ambiguous stages, workflows, and crypto processes. Do not hide a failed
 native policy proof as pending. Run `test_linux_helper_create_discovery.py` for
 these component controls. The persistent observer and private JSON connection
-are implemented. Installed S04 execution remains unverified.
+are implemented. Require a complete installed-case receipt for native acceptance.
 
 Use `HelperCreateLifetime` for the persistent root observer's create sequence.
 Keep separate witnessed process handles for the original root workflow,
@@ -300,7 +303,7 @@ This component proves invocation and process retirement only. Keep create
 success unproven until the helper response, source publication, native format,
 and complete case assertions pass. Run `test_linux_helper_create_lifetime.py`
 for sequence controls. The create observer client is connected to private JSON.
-The persistent open-lease connection is implemented. Installed S04 execution remains unverified.
+The persistent open-lease connection is implemented. Require an installed S04 receipt on each assigned host.
 
 Use `administrator_helper_create_observer_source()` for the fixed observer server.
 Send only bounded original metadata and an absolute deadline through its pipe.
@@ -311,7 +314,7 @@ Keep a timeout or refusal as the first result. Publish later natural handle
 completion as a separate eventual frame. Do not send credentials through this
 observer channel. Run `test_linux_helper_create_observer.py` for pipe controls.
 These controls use a scripted lifetime fixture and give no product acceptance
-credit. Verify installed S04 execution before registration.
+credit. Require an installed S04 receipt before registering another native OS adapter.
 
 Use `HelperCreateObserverClient` for Linux S04 create. Keep the original
 observer process, bounded metadata pipes, and launch journal. Execute only the
@@ -325,6 +328,8 @@ and absence records, observer exit zero, and observer pipe EOF.
 Reject unknown fields and changed identities before publication. Keep an
 unproven result and the original observer as retained resources. Drain original
 processes naturally. Keep the first result unchanged after eventual completion.
+For an observer refusal, retain only its bounded error class, function name, and line number in a separate diagnostic record.
+Keep native error text, arguments, local variables, and credentials out of that record.
 
 After create, match the published image's device and inode to the observed
 root-owned stage. Require its assigned caller ownership, mode, link count, and
@@ -362,7 +367,7 @@ Run `test_linux_helper_open_lifetime.py`, `test_linux_helper_open_observer.py`,
 `test_helper_open_facts.py`, `test_helper_open_client.py`, and
 `test_private_json_open.py` for component and pipe controls. These controls do
 not execute installed Lurker. They give no S04 product acceptance credit.
-Keep S04 unregistered until installed execution is verified.
+Linux S04 is registered in the development catalog. Require an installed receipt on each host for native acceptance.
 
 Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
 Supply the original caller, image identity, package digest, and optional already-selected root workflow.
@@ -381,7 +386,7 @@ The existing login-guardian witness interfaces retain their own admission rules.
 The short native control closes its root observer handles after live admission.
 Its original login guardian retains separate handles through ordinary release.
 Use the persistent open observer and its first-result rules for this noninteractive path.
-Verify installed S04 execution before registration.
+Require an installed S04 receipt before registering another native OS adapter.
 
 ## Installed Linux fixture authority
 
@@ -430,11 +435,11 @@ Retire the source only after native release. Require the initial inventory befor
 The six Linux profiles register S03 through `cli-storage`.
 Select `--suite storage` for nine cases, including B01–B06, S01, E01, and S03.
 The combined `implemented` selection also includes Linux S03.
-Freeze all four storage inputs before SSH. Block S03 before fixture preparation if an input is unavailable.
+Freeze all four storage inputs before SSH. Block S03 and S04 before fixture preparation if an input is unavailable.
 Reserve space on the protected fixture filesystem before the product can create its image.
 Require the observed `dm_crypt` cohort. Keep the installed package, prompt, and native identity checks active.
 Passing component controls mock package, product, and native boundaries. They give no installed-product qualification credit.
-Keep S04 and the BSD/macOS storage adapters unavailable. Full qualification remains incomplete.
+Linux S03 and S04 are selectable. Keep the BSD/macOS storage adapters unavailable. Full qualification remains incomplete.
 
 ## Original Linux process and peer observations
 
@@ -591,11 +596,11 @@ Run the real Linux process-metadata controls only on Linux. Keep synthetic proof
 These component controls do not qualify an installed helper.
 
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, and mounted worker bridge are implemented.
-The Linux CLI orchestration is selectable in development runs. Its installed-product receipts establish its native result.
+Both Linux frontend orchestrations are selectable in development runs. Their installed-product receipts establish each native result.
 The independent native Linux encrypted fixture controller is also implemented.
-Connect private-helper live source-lease admission and root retirement to private JSON.
-Complete helper-create policy, other OS source chains, orchestration, and installed-product execution.
-Keep S04 and non-Linux S03 unavailable until their required native adapters are complete.
+The private-helper create policy, source-lease admission, and root retirement are connected to private JSON.
+Require complete installed-product execution on each assigned Linux host.
+Complete the other OS source chains and orchestration before selecting their S03 or S04 cases.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
 Native interface reference: https://btrfs.readthedocs.io/en/latest/btrfs-ioctl.html
