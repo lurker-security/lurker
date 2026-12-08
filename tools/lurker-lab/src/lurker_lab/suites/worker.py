@@ -34,6 +34,8 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
+    if recipe['operation'] == 'file-dependencies':
+        return set()
     if recipe['operation'] == 'file-truncated' and recipe['host'] == 'macos':
         return set()
     if recipe['operation'] in {'file-output', 'file-truncated'}:
@@ -52,6 +54,10 @@ def native_identity(host):
 
 def required_tools(recipe):
     operation = recipe["operation"]
+    if operation == 'file-dependencies':
+        if recipe['host'] == 'macos':
+            return {'python'}
+        return {'python', 'gpg' if recipe['parameters']['retained_backend'] == 'gnupg' else 'openssl'}
     if operation in {"workspace-check", "workspace-tests"}:
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
