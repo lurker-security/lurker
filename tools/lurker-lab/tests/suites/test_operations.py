@@ -7,7 +7,7 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 18)
+        self.assertEqual(len(supported_operations("debian")), 19)
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("debian"))
@@ -28,6 +28,20 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
+
+    def test_helper_smoke_dispatches_without_unrelated_file_crypto_tools_on_all_hosts(self):
+        from lurker_lab.common.inventory import HOST_IDS
+        from lurker_lab.suites.helper_recipe import helper_smoke_recipe
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+        for host in HOST_IDS:
+            recipe = helper_smoke_recipe(host)
+            case = SimpleNamespace(recipe=recipe)
+            context = {'inputs':object(), 'identity':SimpleNamespace(host_id=host), 'state':{}}
+            with patch('lurker_lab.suites.operations.helper_smoke',return_value='native-helper') as native:
+                self.assertEqual(execute_case(case,context),'native-helper')
+            native.assert_called_once_with(case,context['inputs'],context['identity'],context['state'])
+            self.assertEqual(required_tools(recipe),{'python'})
+            self.assertEqual(required_capabilities(recipe),set())
 
     def test_output_backend_variants_do_not_require_unrelated_crypto_capabilities(self):
         from pathlib import Path
