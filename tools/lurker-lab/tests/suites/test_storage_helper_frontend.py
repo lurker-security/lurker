@@ -101,3 +101,26 @@ class StorageHelperFrontendControls(unittest.TestCase):
         calls=self.admission.call_count
         with self.assertRaises(ValueError):HelperStorageFrontend(self.case,SimpleNamespace(),foreign,{}, {})
         self.assertEqual(self.admission.call_count,calls)
+
+    def test_failed_payload_cleanup_is_one_original_credential_free_helper_close(self):
+        self.admit()
+        for action in ('create','open-write'):
+            self.complete_until(action+'-installed-source-match')
+            self.frontend.command(action,'/owned/image','/protected/mount',b'Private-Frontend-Secret')
+        self.case.status='FAIL';original=list(self.case.steps)
+        self.case.cleanup_private_json_operation=Mock(return_value={'exit':0})
+        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
+            self.frontend.cleanup_close('write')
+            with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
+        request=self.case.cleanup_private_json_operation.call_args.args[5]
+        self.assertEqual(request,{'action':'unmount','privilege_mode':'privileged','target':'/protected/mount',
+                                  'tag':None,'volume_type':'auto'})
+        self.assertEqual(self.case.steps,original)
+
+    def test_retained_helper_or_previously_dispatched_close_cannot_be_replayed(self):
+        self.admit();self.frontend.binding=('/owned/image','/protected/mount');self.frontend.next_action=2
+        self.case.cleanup_private_json_operation=Mock();self.frontend.last_dispatched='close-write'
+        with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
+        self.frontend.last_dispatched='open-write';self.case.retained.append({'pid':1234})
+        with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
+        self.case.cleanup_private_json_operation.assert_not_called()

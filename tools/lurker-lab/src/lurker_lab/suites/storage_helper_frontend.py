@@ -9,6 +9,7 @@ from .helper_protocol import capabilities_match, helper_json
 from .installed_helper import installed_helper, installed_package_unchanged
 from .storage_commands import STORAGE_COMMANDS, storage_helper_request
 from .storage_recipe import storage_command_assertions, storage_smoke_recipe
+from .storage_cleanup import cleanup_storage_close
 
 
 class HelperStorageFrontend:
@@ -22,7 +23,10 @@ class HelperStorageFrontend:
         self.binary=installed_helper(case,state)
         self.state=state
         self.package_state=json_bytes({name:state.get(name) for name in ('installed','candidate','package_transaction')})
-        self.admitted=False;self.next_action=0;self.binding=None
+        self.admitted=False;self.next_action=0;self.binding=None;self.last_dispatched=None
+
+    def cleanup_close(self,phase):
+        return cleanup_storage_close(self,phase,'helper')
 
     def _expect(self, assertions):
         self.case.guard()
@@ -63,6 +67,7 @@ class HelperStorageFrontend:
         self.case.add_evidence(action+'-installed-source',observed)
         self.case.check(action+'-installed-source-match',observed.get('bytes_match') is True and observed.get('admin_owned') is True)
         self.case.cleanup='unknown'
+        self.last_dispatched=action
         result=self.case.private_json_operation(action,[self.binary,'run'],self.case.work,self.environment,self.inputs,
                                                request,timeout_seconds=600)
         self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained,

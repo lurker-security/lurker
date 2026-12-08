@@ -11,6 +11,7 @@ from .installed_helper import installed_package_unchanged
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
 from .storage_prompts import linux_prompt_context
 from .storage_recipe import storage_command_assertions,storage_smoke_recipe
+from .storage_cleanup import cleanup_storage_close
 
 
 class CliStorageFrontend:
@@ -30,7 +31,10 @@ class CliStorageFrontend:
         self.owner=load_json(json_bytes(owner));self.environment=dict(environment)
         self.binary=installed_candidate(case,state)
         self.package_state=json_bytes({name:state.get(name) for name in ('installed','candidate','package_transaction')})
-        self.next_action=0;self.binding=None;self.source_binding=None
+        self.next_action=0;self.binding=None;self.source_binding=None;self.last_dispatched=None
+
+    def cleanup_close(self,phase):
+        return cleanup_storage_close(self,phase,'cli')
 
     def command(self, action, image, mountpoint, passphrase=None, *, source=None):
         self.case.guard()
@@ -66,6 +70,7 @@ class CliStorageFrontend:
         self.case.add_evidence(action+'-installed-source',observed)
         self.case.check(action+'-installed-source-match',observed.get('bytes_match') is True and observed.get('admin_owned') is True)
         self.case.cleanup='unknown'
+        self.last_dispatched=action
         options={'storage_context':context} if context is not None else {}
         result=self.case.private_terminal_operation(action,argv,self.case.work,self.environment,self.inputs,
                                                     prompts,[passphrase]*len(prompts),timeout_seconds=600,**options)

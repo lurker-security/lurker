@@ -110,3 +110,26 @@ class StorageCliFrontendControls(unittest.TestCase):
         with self.assertRaises(ValueError):self.frontend.command('open-append','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret',
                                                               source=self.source_identity()|{'inode':74})
         self.assertEqual(self.case.private_terminal_operation.call_count,3)
+
+    def test_failed_payload_can_close_only_the_original_mount_once_without_a_credential(self):
+        for action in ('create','open-write'):
+            self.complete_until(action+'-installed-source-match')
+            self.frontend.command(action,'/owned/image','/protected/mount',b'Private-CLI-Storage-Secret',
+                                  source=self.source_identity() if action.startswith('open-') else None)
+        self.case.status='FAIL';original=list(self.case.steps)
+        self.case.cleanup_private_terminal_operation=Mock(return_value={'exit':0})
+        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
+            self.frontend.cleanup_close('write')
+            with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
+        call=self.case.cleanup_private_terminal_operation.call_args
+        self.assertEqual(call.args[1],['/admitted/lurker','unmount','--type','auto','/protected/mount'])
+        self.assertEqual(len(call.args),5);self.assertEqual(self.case.steps,original)
+
+    def test_cleanup_cannot_replay_a_failed_normal_close_or_use_changed_package_bytes(self):
+        self.frontend.binding=('/owned/image','/protected/mount');self.frontend.next_action=2
+        self.frontend.last_dispatched='close-write';self.case.cleanup_private_terminal_operation=Mock()
+        with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
+        self.frontend.last_dispatched='open-write'
+        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':False,'admin_owned':True}):
+            with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
+        self.case.cleanup_private_terminal_operation.assert_not_called()
