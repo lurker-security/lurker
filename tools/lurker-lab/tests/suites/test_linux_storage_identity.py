@@ -1,0 +1,106 @@
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.suites.linux_storage_identity import (administrator_storage_source,luks2_header_identity,
+                                                      observe_linux_storage)
+
+
+class LuksHeaderIdentityControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
+        self.path=Path(temporary.name)/'header';self.packet=bytearray(512)
+        self.packet[:6]=b'LUKS\xba\xbe';struct.pack_into('>H',self.packet,6,2);struct.pack_into('>Q',self.packet,8,16384)
+        self.packet[72:78]=b'sha256';self.packet[168:204]=b'12345678-9abc-def0-1234-56789abcdef0'
+
+    def observe(self):
+        self.path.write_bytes(self.packet)
+        descriptor=os.open(self.path,os.O_RDONLY)
+        try:return luks2_header_identity(descriptor)
+        finally:os.close(descriptor)
+
+    def test_primary_header_projects_only_format_uuid_and_header_size(self):
+        self.assertEqual(self.observe(),{'format':'luks2','uuid':'12345678-9abc-def0-1234-56789abcdef0','primary_header_bytes':16384})
+
+    def test_foreign_version_geometry_uuid_and_secondary_header_refuse(self):
+        original=bytes(self.packet)
+        for offset,bytes_ in ((0,b'OTHER!'),(6,b'\0\1'),(8,struct.pack('>Q',8192)),(8,struct.pack('>Q',32769)),
+                               (72,b'unknown'),(168,b'0'*36),(204,b'bad!'),(256,struct.pack('>Q',16384))):
+            self.packet=bytearray(original);self.packet[offset:offset+len(bytes_)]=bytes_
+            with self.assertRaises(ValueError):self.observe()
+
+
+class NativeStorageChainControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
+        self.image=self.root/'image';self.image.write_bytes(b'fixture')
+        self.mounted={'filesystem':'btrfs','readonly':False,'mount_root':'/','mountpoint':str(self.root)}
+        self.source={'fixture':'owned-source'};self.header={'uuid':'12345678-9abc-def0-1234-56789abcdef0'}
+        self.mapper={'name':'owned','uuid':'CRYPT-LUKS2-123456789abcdef0123456789abcdef0-owned',
+                     'loop':'/dev/loop7','readonly':False,'bytes':520093696}
+        self.btrfs={'device_path':'/dev/mapper/owned','device_bytes':520093696,'bytes_used':8388608,'filesystem_uuid':'btrfs-uuid'}
+        self.loop={'bytes':536870912,'readonly':False}
+        self.request={'schema':1,'lock':{'uid':os.getuid(),'boot':'original-boot'},'image':str(self.image),
+                      'expected_image':self.source,'loop':'/dev/loop7','mountpoint':str(self.root),'expected_mount':self.mounted}
+        prefix='lurker_lab.suites.linux_storage_identity.'
+        self.enterContext(patch('os.geteuid',return_value=0));self.enterContext(patch('platform.system',return_value='Linux'))
+        self.guard=self.enterContext(patch(prefix+'guard_owner',return_value=self.request['lock']))
+        self.mount=self.enterContext(patch(prefix+'linux_mount_identity',return_value=self.mounted))
+        self.fs=self.enterContext(patch(prefix+'linux_btrfs_identity',return_value=self.btrfs))
+        self.dm=self.enterContext(patch(prefix+'linux_mapper_identity',return_value=self.mapper))
+        self.lo=self.enterContext(patch(prefix+'observe_linux_loop',return_value=self.loop))
+        self.record=self.enterContext(patch(prefix+'storage_source_record',return_value=self.source))
+        self.hdr=self.enterContext(patch(prefix+'luks2_header_identity',return_value=self.header))
+
+    def test_exact_chain_joins_native_btrfs_device_mapper_uuid_and_original_image_loop(self):
+        result=observe_linux_storage(self.request)
+        self.assertEqual((result['header'],result['mapper'],result['loop'],result['btrfs']),
+                         (self.header,self.mapper,self.loop,self.btrfs))
+        self.assertEqual(self.guard.call_count,2);self.assertEqual(self.mount.call_count,2)
+        self.assertEqual(self.lo.call_args.kwargs,{'live_payload':True})
+
+    def test_foreign_mount_mapper_loop_extent_and_luks_uuid_refuse(self):
+        for mock,original,changes in ((self.mount,self.mounted,{'readonly':True}),
+                                      (self.dm,self.mapper,{'readonly':True}),
+                                      (self.dm,self.mapper,{'loop':'/dev/loop8'}),
+                                      (self.dm,self.mapper,{'uuid':'CRYPT-LUKS2-foreign-owned'}),
+                                      (self.fs,self.btrfs,{'device_bytes':100}),
+                                      (self.lo,self.loop,{'readonly':True})):
+            mock.return_value=original|changes
+            with self.assertRaises(ValueError):observe_linux_storage(self.request)
+            mock.return_value=original
+
+    def test_changed_native_chain_during_observation_refuses_but_allocated_usage_can_change(self):
+        self.fs.side_effect=[self.btrfs,self.btrfs|{'bytes_used':self.btrfs['bytes_used']+4096}]
+        self.assertEqual(observe_linux_storage(self.request)['btrfs'],self.btrfs)
+        self.fs.side_effect=[self.btrfs,self.btrfs|{'filesystem_uuid':'different'}]
+        with self.assertRaises(ValueError):observe_linux_storage(self.request)
+
+    def test_wrong_schema_or_original_lock_refuses_before_mount_open(self):
+        prefix='lurker_lab.suites.linux_storage_identity.'
+        with patch(prefix+'open_mount_directory') as opening:
+            for request in (self.request|{'schema':True},self.request|{'command':'forbidden'}):
+                with self.assertRaises(ValueError):observe_linux_storage(request)
+            self.guard.side_effect=ValueError('foreign original owner')
+            with self.assertRaises(ValueError):observe_linux_storage(self.request)
+            opening.assert_not_called()
+
+
+class FrozenNativeStorageSourceControls(unittest.TestCase):
+    def test_stdlib_only_observer_compiles_and_rejects_malformed_requests_without_side_effects(self):
+        source=administrator_storage_source();compile(source,'<native-storage>','exec')
+        self.assertLess(len(source.encode()),128*1024)
+        for forbidden in ('import lurker_lab','from lurker_lab','subprocess','O_RDWR','O_WRONLY','dmsetup'):
+            self.assertNotIn(forbidden,source)
+        with tempfile.TemporaryDirectory() as directory:
+            for packet in (b'{}',b'{"schema":1,"schema":1}',b'x'*32769):
+                result=subprocess.run([sys.executable,'-I','-S','-B','-c',source],input=packet,cwd=directory,capture_output=True)
+                value=json.loads(result.stdout)
+                self.assertEqual((result.returncode,value['state'],value['error']),(1,'refused','native storage observation refused'))
+                self.assertEqual(result.stderr,b'');self.assertEqual(list(Path(directory).iterdir()),[])
