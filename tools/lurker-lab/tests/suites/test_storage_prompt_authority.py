@@ -69,6 +69,7 @@ class StoragePromptAuthorityControls(unittest.TestCase):
                                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         self.addCleanup(original.wait)
         def expired(*args,**kwargs):
+            kwargs['on_start'](original,{'pid':original.pid,'signature':process_identity(original.pid,'UTC'),'signature_tz':'UTC'})
             native_probe._probe_children.append(original)
             raise native_probe.NativeProbeTimeout({'pid':original.pid})
         self.query.side_effect=expired
@@ -82,6 +83,27 @@ class StoragePromptAuthorityControls(unittest.TestCase):
             self.assertIs(self.authority.processes[0],original)
             self.authority.wait();self.assertEqual(original.returncode,0);self.assertEqual(self.authority.active(),[])
         finally:native_probe._probe_children.remove(original)
+
+    def test_concurrent_unrelated_global_probe_cannot_be_claimed_as_this_authoritys_original_child(self):
+        code='import pathlib,sys,time\nwhile not pathlib.Path(sys.argv[1]).exists():time.sleep(0.005)'
+        first=self.root/'release-original';second=self.root/'release-unrelated'
+        original=subprocess.Popen([sys.executable,'-c',code,str(first)],stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        unrelated=subprocess.Popen([sys.executable,'-c',code,str(second)],stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        def expired(*args,**kwargs):
+            kwargs['on_start'](original,{'pid':original.pid,'signature':process_identity(original.pid,'UTC'),'signature_tz':'UTC'})
+            native_probe._probe_children.extend([original,unrelated]);raise native_probe.NativeProbeTimeout({'pid':original.pid})
+        self.query.side_effect=expired
+        try:
+            with self.assertRaises(native_probe.NativeProbeTimeout):self.authority('/dev/loop8')
+            self.assertEqual(self.authority.processes,[original]);self.assertIsNone(unrelated.poll())
+            first.touch();self.authority.wait();self.assertEqual(original.returncode,0);self.assertIsNone(unrelated.poll())
+        finally:
+            first.touch();second.touch()
+            for process in (original,unrelated):
+                process.wait()
+                if process in native_probe._probe_children:native_probe._probe_children.remove(process)
 
     def test_create_context_wrong_caller_or_shared_journal_refuses_before_dispatch(self):
         create=linux_prompt_context('debian','create','/owned/image','/protected/mount',self.context['lock'])
@@ -177,6 +199,7 @@ class StoragePromptAuthorityControls(unittest.TestCase):
                                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         self.addCleanup(original.wait)
         def expired(*args,**kwargs):
+            kwargs['on_start'](original,{'pid':original.pid,'signature':process_identity(original.pid,'UTC'),'signature_tz':'UTC'})
             native_probe._probe_children.append(original)
             raise native_probe.NativeProbeTimeout({'pid':original.pid})
         self.query.side_effect=expired

@@ -35,13 +35,11 @@ def native_storage_query(authority, value, source, prefix):
     atomic_json(request,value)
     argv=['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','native-loop-proof',str(request),
           sudo,'-n',python,'-I','-S','-B','-c',source]
-    previous=set(native_probe._probe_children)
-    try:
-        result=native_probe.native_query(authority.root,label,argv,timeout=min(10,int(remaining)),limit=16384)
-    finally:
-        for process in native_probe._probe_children:
-            if process not in previous:
-                authority.processes.append(process)
+    def started(process,identity):
+        # The inspection runner supplies this exact original handle. A global
+        # retention list can also contain unrelated concurrent inspections.
+        authority.processes.append(process)
+    result=native_probe.native_query(authority.root,label,argv,timeout=min(10,int(remaining)),limit=16384,on_start=started)
     authority.records.append(result)
     if result['exit']!=0 or result['stderr']['bytes'] or result['stdout']['bytes']>16384:
         raise ValueError('native loop proof did not complete with one bounded observation')
