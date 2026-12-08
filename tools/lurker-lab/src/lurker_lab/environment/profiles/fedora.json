@@ -10,7 +10,6 @@
     "age",
     "bc",
     "direnv",
-    "tesseract", "tesseract-langpack-eng",
     "gcc", "gcc-c++", "make", "git", "python3", "python3-devel", "curl", "rustup", "uv",
     "golang", "java-25-openjdk-devel", "maven", "cmake", "ninja-build", "pkgconf-pkg-config",
     "boost-devel", "fuse-devel", "fuse3-devel", "openssl-devel",

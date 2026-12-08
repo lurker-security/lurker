@@ -6,7 +6,7 @@
 | archlinux | pacman, then pacman package install | Matching kernel headers, write-enabled UFS, FUSE2/FUSE3 and Fontconfig fonts |
 | debian | APT, then local DEB install | dpkg-deb, matching kernel modules, corrected UFS2 driver and X11/Wayland dependencies |
 | ubuntu | APT, then local DEB install | dpkg-deb, booted UFS write module, corrected UFS2 and session-authorized user FUSE |
-| fedora | DNF, then local RPM install | rpmbuild, matching kernel-devel, filesystem drivers, user FUSE, Tesseract and English data for desktop tests |
+| fedora | DNF, then local RPM install | rpmbuild, matching kernel-devel, filesystem drivers and user FUSE |
 | opensuse | Zypper, then local RPM install | Leap package identity, rpmbuild, UFS module configuration and native UFS2 driver |
 | gentoo | Portage, then merge the local repository package | Verified distfile, package keywords, USE flags and running kernel configuration |
 | freebsd | pkg, then native package add | GEOM, GELI, PEFS module, FUSE, marker5 guardian and correct 512-byte provider support |
