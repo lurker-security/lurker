@@ -1,0 +1,214 @@
+"""One fixed, credential-free CLI startup in a sealed native runtime root."""
+
+from .isolation_child import confined_child
+from .isolation_references import root_references
+from .isolation_root import guard_owner, inspect_prepared, load_json, native_query, root_directory, root_path, root_record, save_record
+
+
+def startup_query(journal):
+    from pathlib import Path
+    def query(argv):
+        number = len(list(journal.glob('native-*')))
+        if number >= 4096:
+            raise ValueError('isolated startup native observation exceeds its bound')
+        result = native_query(journal, 'native-' + str(number), argv, timeout=60, limit=8*1024*1024)
+        return {'exit': result['exit'], 'stdout': Path(result['stdout']['path']).read_text(),
+                'stderr': Path(result['stderr']['path']).read_text()}
+    return query
+
+
+def startup_process(query, pid):
+    result = query(['/bin/ps', '-p', str(pid), '-o', 'lstart='])
+    signature = result['stdout'].strip()
+    if result['exit'] != 0 or result['stderr'] or not signature or len(signature) > 128:
+        raise ValueError('isolated startup process has no native birth identity')
+    return {'pid': pid, 'signature': signature, 'signature_tz': 'UTC'}
+
+
+def run_startup(journal, claim):
+    import errno
+    import hashlib
+    import os
+    from pathlib import Path
+    import platform
+    import pwd
+    import select
+    import time
+
+    prepared = inspect_prepared(journal, claim)
+    if (journal / 'retire.intent.json').exists() or (journal / 'retired.json').exists():
+        raise ValueError('isolated startup cannot follow retirement')
+    if (journal / 'runs').exists():
+        result = root_record(journal / 'runs/startup/result.json')
+        if result['transaction'] != claim['transaction'] or result['lock'] != claim['lock']:
+            raise ValueError('isolated startup result changed its original owner')
+        return result
+    runs = root_directory(journal / 'runs', 0o700)
+    run = root_directory(runs / 'startup', 0o700)
+    query = startup_query(run)
+    supervisor = startup_process(query, os.getpid())
+    account = pwd.getpwuid(claim['lock']['uid'])
+    root = Path(prepared['root'])
+    identity = {name: prepared['tree'][0][name] for name in ('device', 'inode')}
+    argv = [claim['specification']['entry'], '--help']
+    environment = {'HOME': '/work/home', 'TMPDIR': '/work/tmp', 'PATH': claim['specification']['search_path'],
+                   'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'}
+    save_record(run / 'intent.json', {'schema': 1, 'transaction': claim['transaction'], 'lock': claim['lock'],
+                'supervisor': supervisor, 'argv': argv, 'root': identity, 'observation_seconds': 30})
+    master = slave = incoming = outgoing = gate_in = gate_out = None
+    child = status = None
+    transcript, eof, failure = bytearray(), False, None
+    def drain(wait):
+        nonlocal eof, failure
+        if eof:
+            time.sleep(wait)
+            return
+        if not select.select([master], [], [], wait)[0]:
+            return
+        try:
+            block = os.read(master, 65536)
+        except OSError as error:
+            if error.errno != errno.EIO:
+                raise
+            block = b''
+        if not block:
+            eof = True
+        available = 1024*1024 - len(transcript)
+        transcript.extend(block[:available])
+        if len(block) > available:
+            failure = failure or 'output-limit'
+    try:
+        master, slave = os.openpty()
+        incoming, outgoing = os.pipe()
+        gate_in, gate_out = os.pipe()
+        child = os.fork()
+        if child == 0:
+            try:
+                confined_child(str(root), identity, {'uid': account.pw_uid, 'gid': account.pw_gid},
+                               argv, environment, slave, outgoing, gate_in)
+            except BaseException:
+                try:
+                    os.write(2, b'isolated startup child could not execute\n')
+                finally:
+                    os._exit(125)
+        os.close(slave)
+        slave = None
+        os.close(outgoing)
+        outgoing = None
+        os.close(gate_in)
+        gate_in = None
+        save_record(run / 'pid.json', {'schema': 1, 'pid': child})
+        if not select.select([incoming], [], [], 10)[0]:
+            raise ValueError('isolated startup child did not publish its pre-execution identity')
+        packet = os.read(incoming, 4097)
+        if not packet.endswith(b'\n') or len(packet) > 4096:
+            raise ValueError('isolated startup child has an incomplete pre-execution identity')
+        proof = load_json(packet)
+        expected = {'schema': 1, 'pid': child, 'uid': account.pw_uid, 'gid': account.pw_gid, 'groups': [],
+                    'root': identity, 'cwd': '/work', 'terminal': True, 'administrator_removed': True,
+                    'exec_descriptors': [0, 1, 2]}
+        if proof != expected:
+            raise ValueError('isolated startup child differs from its required pre-execution identity')
+        process = startup_process(query, child)
+        save_record(run / 'child.json', process)
+        paths = [str(root / record['path'].lstrip('/')) for record in prepared['tree']]
+        references = root_references(root, paths, query, platform.system())
+        if child not in references['root_users']['processes']:
+            raise ValueError('native process inspection cannot verify the isolated child root')
+        save_record(run / 'preexec.json', {'identity': proof, 'process': process, 'references': references})
+        guard_owner(claim['lock'])
+        save_record(run / 'exec.intent.json', {'schema': 1, 'process': process, 'root': identity})
+        if os.write(gate_out, b'X') != 1:
+            raise ValueError('isolated startup execution admission was incomplete')
+        os.close(gate_out)
+        gate_out = None
+        deadline = time.monotonic() + 30
+        while status is None:
+            drain(0.05)
+            found, observed = os.waitpid(child, os.WNOHANG)
+            if found:
+                status = observed
+            elif time.monotonic() >= deadline and failure != 'deadline':
+                failure = 'deadline'
+                save_record(run / 'retained.json', {'schema': 1, 'process': process, 'supervisor': supervisor,
+                                                    'reason': failure, 'terminal_retained': True})
+        while not eof and select.select([master], [], [], 0)[0]:
+            drain(0)
+        with (run / 'terminal.bin').open('xb') as output:
+            output.write(transcript)
+            output.flush()
+            os.fsync(output.fileno())
+        result = {'schema': 1, 'state': 'startup-terminal', 'transaction': claim['transaction'], 'lock': claim['lock'],
+                  'supervisor': supervisor, 'process': process, 'preexec': proof, 'exit': os.waitstatus_to_exitcode(status),
+                  'observation_error': failure, 'captured_bytes': len(transcript),
+                  'output_sha256': hashlib.sha256(transcript).hexdigest()}
+        save_record(run / 'result.json', result)
+        return result
+    finally:
+        # EOF refuses exec if admission failed. Never signal the child or close
+        # its controlling terminal while it is live, even after a deadline.
+        if gate_out is not None:
+            os.close(gate_out)
+            gate_out = None
+        if child is not None and child > 0:
+            while status is None:
+                try:
+                    drain(0.1)
+                except OSError:
+                    time.sleep(0.1)
+                found, observed = os.waitpid(child, os.WNOHANG)
+                if found:
+                    status = observed
+            save_record(run / 'child-terminal.json', {'schema': 1, 'pid': child,
+                        'exit': os.waitstatus_to_exitcode(status), 'supervisor': supervisor})
+        for descriptor in (master, slave, incoming, outgoing, gate_in, gate_out):
+            if descriptor is not None:
+                os.close(descriptor)
+
+
+def retire_startup_root(journal, claim):
+    import os
+    import platform
+    import shutil
+
+    if (journal / 'retired.json').exists():
+        if os.path.lexists(journal / 'root'):
+            raise ValueError('retired isolated startup root was recreated')
+        return root_record(journal / 'retired.json')
+    if (journal / 'retire.intent.json').exists():
+        raise ValueError('isolated startup retirement is uncertain')
+    prepared = inspect_prepared(journal, claim)
+    run = root_path(journal / 'runs/startup', True)
+    intent = root_record(run / 'intent.json')
+    process = root_record(run / 'child-terminal.json')
+    pid = root_record(run / 'pid.json')
+    if (intent['transaction'] != claim['transaction'] or intent['lock'] != claim['lock']
+            or process['supervisor'] != intent['supervisor'] or process['pid'] != pid['pid']):
+        raise ValueError('isolated startup terminal proof changed its original process or owner')
+    query = startup_query(run)
+    supervisor = intent['supervisor']
+    observed = query(['/bin/ps', '-p', str(supervisor['pid']), '-o', 'lstart='])
+    signature = observed['stdout'].strip()
+    absent = observed == {'exit': 1, 'stdout': '', 'stderr': ''}
+    replaced = observed['exit'] == 0 and signature and signature != supervisor['signature'] and not observed['stderr']
+    if not (absent or replaced):
+        raise ValueError('isolated startup original supervisor is live or uncertain')
+    root = root_path(journal / 'root', True)
+    references = root_references(root, [str(root / record['path'].lstrip('/')) for record in prepared['tree']],
+                                 query, platform.system())
+    if references['processes']:
+        raise ValueError('isolated startup root still has native process references')
+    # This operation accepts only the unchanged startup tree. Payload execution,
+    # device nodes and modified work trees need their own lifecycle contract.
+    inspect_prepared(journal, claim)
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise ValueError('native startup retirement requires descriptor-based removal')
+    save_record(journal / 'retire.intent.json', {'schema': 1, 'transaction': claim['transaction'],
+                'root': references['root'], 'references': references, 'supervisor_state': 'absent' if absent else 'replaced'})
+    shutil.rmtree(root)
+    if os.path.lexists(root):
+        raise ValueError('isolated startup root retirement did not finish')
+    result = {'schema': 1, 'state': 'retired-startup', 'transaction': claim['transaction'], 'lock': claim['lock'],
+              'root_absent': True, 'execution_started': (run / 'exec.intent.json').exists(), 'references': references}
+    save_record(journal / 'retired.json', result)
+    return result
