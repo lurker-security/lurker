@@ -75,7 +75,8 @@ def run_control(manifest, mountpoint, owner, result):
     descriptor=open_mount_directory(mountpoint)
     try:expected=mounted_identity(mountpoint,descriptor,probe)
     finally:os.close(descriptor)
-    if expected['filesystem']!='tmpfs' or expected['readonly'] or expected['root']['uid']!=os.getuid():
+    filesystem='mfs' if platform.system()=='OpenBSD' else 'tmpfs'
+    if expected['filesystem']!=filesystem or expected['readonly'] or expected['root']['uid']!=os.getuid():
         raise ValueError('payload control requires the assigned writable native memory filesystem')
     result['mount']=expected
     with MountGuard(mountpoint,expected,os.getuid(),probe) as guard:

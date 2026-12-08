@@ -72,8 +72,8 @@ class PayloadFixtureControls(unittest.TestCase):
         with patch('lurker_lab.suites.payload_fixture.root_path',side_effect=lambda path,*args:path),patch.object(Path,'resolve',lambda path,**kwargs:path),patch.object(Path,'stat',return_value=Mock(st_mode=0o100755)):
             for system in ('Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'):
                 mount,unmount=control_commands(system,self.root/'mount',1234,1235)
-                self.assertIn('33554432',' '.join(mount))
-                self.assertIn('128',' '.join(mount))
+                self.assertIn('65536' if system=='OpenBSD' else '33554432',' '.join(mount))
+                self.assertIn('262144' if system=='OpenBSD' else '128',' '.join(mount))
                 self.assertEqual(unmount[-1],str(self.root/'mount'))
                 self.assertEqual(len(unmount),2)
                 self.assertNotIn('-f',unmount)

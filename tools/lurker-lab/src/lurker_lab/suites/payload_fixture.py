@@ -8,6 +8,7 @@ from .isolation_startup import startup_query, startup_process
 from .linux_guard import save_record
 from .isolation_authority import guard_owner, root_directory, root_path
 from .isolation_references import root_references
+from .payload_mfs import control_mfs_provider, control_mfs_terminal
 
 
 PAYLOAD_CONTROL_BASE = '/var/db/lurker-lab/payload-controls'
@@ -76,7 +77,10 @@ def control_commands(system, mountpoint, uid, gid):
     elif system=='FreeBSD':
         mount=[tool('/sbin/mount'),'-t','tmpfs','-o','size=33554432,inodes=128,mode=0700,uid='+str(uid)+',gid='+str(gid),'tmpfs',str(mountpoint)]
         unmount=[tool('/sbin/umount'),str(mountpoint)]
-    elif system in {'NetBSD','OpenBSD','DragonFly'}:
+    elif system=='OpenBSD':
+        mount=[tool('/sbin/mount_mfs'),'-s','65536','-i','262144','-o','noasync,nodev,nosuid,noexec','swap',str(mountpoint)]
+        unmount=[tool('/sbin/umount'),str(mountpoint)]
+    elif system in {'NetBSD','DragonFly'}:
         mount=[tool('/sbin/mount_tmpfs'),'-s','33554432','-n','128','-u',str(uid),'-g',str(gid),'-m','0700','tmpfs',str(mountpoint)]
         unmount=[tool('/sbin/umount'),str(mountpoint)]
     else:raise ValueError('memory fixture control is assigned only to disposable VMs')
@@ -146,6 +150,8 @@ def retire_payload_control(journal, claim, query, current=False):
     if mounted.exists():
         if control_mount_signature(mountpoint)!=root_record(mounted):
             raise ValueError('payload control mounted root changed from its original lease')
+        if claim.get('fixture')=='mfs' and control_mfs_provider(claim,query)!=root_record(journal/'provider.json'):
+            raise ValueError('memory FFS provider changed its original native lease')
         result=query(claim['unmount'])
         if result['exit']!=0 or result['stderr']:
             raise ValueError('owned payload fixture did not close normally')
@@ -155,6 +161,8 @@ def retire_payload_control(journal, claim, query, current=False):
             raise ValueError('payload fixture mount completed without an admitted root identity')
     if control_mount_signature(mountpoint)!=claim['underlying'] or list(mountpoint.iterdir()):
         raise ValueError('payload control underlying directory changed or is not empty')
+    if (journal/'provider.json').exists():
+        save_record(journal/'provider-terminal.json',control_mfs_terminal(root_record(journal/'provider.json'),query,control_process_absent))
     mountpoint.rmdir()
     value={'schema':1,'state':'retired','transaction':claim['transaction'],'lock':claim['lock'],'root_absent':True}
     save_record(journal/'retired.json',value)
@@ -176,6 +184,7 @@ def run_payload_control(journal, claim, worker, query):
     if mounted['device']==claim['underlying']['device'] or mounted['uid']!=user.pw_uid or mounted['gid']!=user.pw_gid or mounted['mode'] & 0o777!=0o700:
         raise ValueError('new payload fixture does not have its isolated native user root')
     save_record(journal/'mounted.json',mounted)
+    if claim.get('fixture')=='mfs':save_record(journal/'provider.json',control_mfs_provider(claim,query))
     save_record(journal/'state.json',{'schema':1,'state':'mounted','transaction':claim['transaction'],'mount':mounted})
     incoming,outgoing=os.pipe()
     with (journal/'worker.stdout').open('xb') as stdout,(journal/'worker.stderr').open('xb') as stderr:
@@ -253,10 +262,12 @@ def payload_control_operation(request):
         mount,unmount=control_commands(platform.system(),base/'mount',user.pw_uid,user.pw_gid)
         root_directory(base,0o755);root_directory(journal,0o700)
         (base/'mount').mkdir(mode=0o700)
+        if platform.system()=='OpenBSD':os.chown(base/'mount',user.pw_uid,user.pw_gid)
         query=startup_query(journal)
         controller=startup_process(query,os.getpid())
         claim={'schema':1,'transaction':request['transaction'],'lock':owner,'controller':controller,'worker':worker,
-               'mountpoint':str(base/'mount'),'underlying':control_mount_signature(base/'mount'),'mount':mount,'unmount':unmount}
+               'mountpoint':str(base/'mount'),'underlying':control_mount_signature(base/'mount'),'mount':mount,'unmount':unmount,
+               'fixture':'mfs' if platform.system()=='OpenBSD' else 'tmpfs'}
         save_record(journal/'claim.json',claim)
         save_record(journal/'state.json',{'schema':1,'state':'prepared','transaction':request['transaction'],'controller':controller})
     else:

@@ -14,6 +14,8 @@ from .payload_fixture import (PAYLOAD_CONTROL_BASE, control_commands, control_mo
                               control_user_file, payload_control_operation, retire_payload_control, run_payload_control)
 from .payload_fixture import control_worker_inputs
 from .payload_fixture import drop_control_user
+from .payload_mfs import control_mfs_provider, control_mfs_terminal
+from .openbsd_mount import observe_openbsd_mount
 from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
                                    other_bsd_file_references, root_references)
 
@@ -26,6 +28,7 @@ def administrator_payload_control_source(system):
     functions += [guards.guard_owner,NativeProbeTimeout,native_query,root_record,startup_query,startup_process,
                   open_mount_directory,mount_root_metadata,control_mount_signature,control_user_file,control_worker_inputs,control_commands,
                   control_process_absent,drop_control_user,linux_root_users,root_references,
+                  observe_openbsd_mount,control_mfs_provider,control_mfs_terminal,
                   retire_payload_control,run_payload_control,payload_control_operation]
     source='import json,os,stat,sys\n_probe_children=[]\nPAYLOAD_CONTROL_BASE='+repr(PAYLOAD_CONTROL_BASE)+'\n'
     source+='\n'.join(inspect.getsource(function) for function in functions)
