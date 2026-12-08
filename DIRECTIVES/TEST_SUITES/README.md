@@ -25,6 +25,11 @@ Select `lurker-test pilot --suite frontend` for the original eight cases plus S0
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
 
+Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
+to run the combined selection on all eleven hosts. One build and install per host serves its 25 cases.
+The coordinator writes one development round report and eleven host reports for the 275 planned keys.
+See [development runs](ROUND.md#development-runs) for the complete command.
+
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
 Complete filesystem, device, desktop, recovery, and native platform cases remain required for an eleven-host qualification round.
 
