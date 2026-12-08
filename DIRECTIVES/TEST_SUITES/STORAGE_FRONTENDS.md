@@ -284,6 +284,21 @@ native policy proof as pending. Run `test_linux_helper_create_discovery.py` for
 these component controls. The persistent observer and private JSON connection
 are still required before S04 can run.
 
+Use `HelperCreateLifetime` for the persistent root observer's create sequence.
+Keep separate witnessed process handles for the original root workflow,
+formatter, and initializer. Repeat candidate admission after handle capture.
+Require the formatter's kernel terminal event before initialization discovery.
+Keep the original source and workflow. Keep an unwitnessed original handle if
+admission fails, and wait for its natural completion. Do not signal it.
+After the private JSON caller is reaped, check all three original roles for
+kernel termination and original absence. A zombie remains present. Make one
+retirement attempt. A later drain must not replace a failed observation.
+This component proves invocation and process retirement only. Keep create
+success unproven until the helper response, source publication, native format,
+and complete case assertions pass. Run `test_linux_helper_create_lifetime.py`
+for sequence controls. The persistent command channel, private JSON connection,
+open-lease integration, and installed S04 execution remain incomplete.
+
 Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
 Supply the original caller, image identity, package digest, and optional already-selected root workflow.
 Do not supply a loop pathname to that discovery interface.
