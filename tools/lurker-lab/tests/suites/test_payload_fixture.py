@@ -5,10 +5,11 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock,patch
 
-from lurker_lab.suites.payload_fixture import (control_commands, control_process_absent, control_user_file,
+from lurker_lab.suites.payload_fixture import (control_commands, control_process_absent, control_user_file, drop_control_user,
                                                control_worker_inputs, retire_payload_control)
 from lurker_lab.suites.payload_fixture_program import administrator_payload_control_source
 
@@ -24,7 +25,8 @@ class PayloadFixtureControls(unittest.TestCase):
             self.assertLess(len(source.encode()),128*1024)
             compile(source,'protected-payload-supervisor','exec')
             self.assertNotIn('from lurker_lab',source.split("code='",1)[0])
-            self.assertIn('os.setresuid(user.pw_uid,user.pw_uid,user.pw_uid)',source)
+            self.assertIn('drop_control_user(user)',source)
+            self.assertIn('os.setuid(user.pw_uid)',source)
             self.assertNotIn('SIGKILL',source)
             self.assertNotIn('shutil.rmtree',source)
         with self.assertRaises(ValueError):administrator_payload_control_source('Darwin')
@@ -124,3 +126,27 @@ class PayloadFixtureControls(unittest.TestCase):
         with patch('lurker_lab.suites.payload_fixture.control_mount_signature',return_value=lease|{'inode':789}):
             with self.assertRaisesRegex(ValueError,'original lease'):retire_payload_control(journal,claim,query)
         query.assert_not_called()
+
+    def test_empty_failed_exec_needs_terminal_identity_and_complete_native_absence(self):
+        journal,claim,records,lease=self.retirement_fixture()
+        records.pop('worker-result.json');(journal/'worker-result.json').unlink()
+        records['child-terminal.json']['exit']=125
+        for name in ('worker.stdout','worker.stderr'):(journal/name).touch()
+        query=Mock(return_value={'exit':0,'stdout':'','stderr':''})
+        with patch('lurker_lab.suites.payload_fixture.root_references',return_value={'processes':[777]}):
+            with self.assertRaisesRegex(ValueError,'native users'):retire_payload_control(journal,claim,query)
+        query.assert_not_called()
+        with patch('lurker_lab.suites.payload_fixture.root_references',return_value={'processes':[]}),patch('lurker_lab.suites.payload_fixture.control_mount_signature',side_effect=[lease,claim['underlying']]):
+            self.assertEqual(retire_payload_control(journal,claim,query)['state'],'retired')
+        query.assert_called_once_with(claim['unmount'])
+
+    def test_native_setuid_drop_checks_all_available_ids_and_refuses_regain(self):
+        user=SimpleNamespace(pw_uid=1234,pw_gid=1235)
+        for name,value in (('getuid',1234),('geteuid',1234),('getgid',1235),('getegid',1235),('getgroups',[])):
+            self.enterContext(patch('os.'+name,return_value=value))
+        self.enterContext(patch('os.setgroups'));self.enterContext(patch('os.setgid'))
+        self.enterContext(patch('os.getresuid',None,create=True));self.enterContext(patch('os.getresgid',None,create=True))
+        with patch('os.setuid',side_effect=lambda uid: (_ for _ in ()).throw(PermissionError()) if uid==0 else None) as setter:
+            drop_control_user(user)
+            self.assertEqual([call.args for call in setter.call_args_list],[(1234,),(0,)])
+        with patch('os.setuid'),self.assertRaisesRegex(ValueError,'regain'):drop_control_user(user)

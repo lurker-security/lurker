@@ -13,6 +13,9 @@ from .native_probe import NativeProbeTimeout, native_query
 from .payload_fixture import (PAYLOAD_CONTROL_BASE, control_commands, control_mount_signature, control_process_absent,
                               control_user_file, payload_control_operation, retire_payload_control, run_payload_control)
 from .payload_fixture import control_worker_inputs
+from .payload_fixture import drop_control_user
+from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
+                                   other_bsd_file_references, root_references)
 
 
 def administrator_payload_control_source(system):
@@ -22,9 +25,13 @@ def administrator_payload_control_source(system):
     elif system in {'NetBSD','OpenBSD'}:functions += [guards.boot_identity]
     functions += [guards.guard_owner,NativeProbeTimeout,native_query,root_record,startup_query,startup_process,
                   open_mount_directory,mount_root_metadata,control_mount_signature,control_user_file,control_worker_inputs,control_commands,
-                  control_process_absent,retire_payload_control,run_payload_control,payload_control_operation]
+                  control_process_absent,drop_control_user,linux_root_users,root_references,
+                  retire_payload_control,run_payload_control,payload_control_operation]
     source='import json,os,stat,sys\n_probe_children=[]\nPAYLOAD_CONTROL_BASE='+repr(PAYLOAD_CONTROL_BASE)+'\n'
     source+='\n'.join(inspect.getsource(function) for function in functions)
+    for name,function in (('linux_file_references',linux_file_references),('bsd_file_references',bsd_file_references),
+                          ('other_bsd_file_references',other_bsd_file_references)):
+        source+='\n'+inspect.getsource(function).replace('def '+function.__name__+'(','def '+name+'(',1)
     source+='''
 try:
  os.umask(0o077)

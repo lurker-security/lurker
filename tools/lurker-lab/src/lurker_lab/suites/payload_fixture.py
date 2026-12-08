@@ -7,6 +7,7 @@ from .isolation_root import root_record
 from .isolation_startup import startup_query, startup_process
 from .linux_guard import save_record
 from .isolation_authority import guard_owner, root_directory, root_path
+from .isolation_references import root_references
 
 
 PAYLOAD_CONTROL_BASE = '/var/db/lurker-lab/payload-controls'
@@ -87,6 +88,25 @@ def control_process_absent(query, process):
     return result['stdout'].strip()!=process['signature']
 
 
+def drop_control_user(user):
+    import os
+    os.setgroups([])
+    # A privileged native setuid/setgid sets the real, effective and saved
+    # IDs. NetBSD does not expose the setresuid/getresuid Python interfaces.
+    os.setgid(user.pw_gid)
+    os.setuid(user.pw_uid)
+    if ((os.getuid(),os.geteuid(),os.getgid(),os.getegid())!=(user.pw_uid,user.pw_uid,user.pw_gid,user.pw_gid)
+            or set(os.getgroups())-{user.pw_gid}):
+        raise ValueError('payload control worker retained administrator credentials')
+    for name,expected in (('getresuid',user.pw_uid),('getresgid',user.pw_gid)):
+        function=getattr(os,name,None)
+        if function is not None and function()!=(expected,)*3:
+            raise ValueError('payload control worker retained a saved administrator identity')
+    try:os.setuid(0)
+    except PermissionError:pass
+    else:raise ValueError('payload control worker can regain administrator identity')
+
+
 def retire_payload_control(journal, claim, query, current=False):
     import os
     from pathlib import Path
@@ -105,11 +125,20 @@ def retire_payload_control(journal, claim, query, current=False):
                 or intent!={'schema':1,'child':process,'worker':claim['worker'],'mount':root_record(journal/'mounted.json')}
                 or not control_process_absent(query,process)):
             raise ValueError('payload control worker lacks its original terminal identity')
-        output=root_record(journal/'worker-result.json')
-        if (type(output.get('schema')) is not int or output['schema']!=1
-                or output.get('pid')!=process['pid'] or type(output.get('pid')) is not int
-                or output.get('native_children_terminal') is not True):
-            raise ValueError('payload control worker has unresolved native inspection children')
+        if (journal/'worker-result.json').exists():
+            output=root_record(journal/'worker-result.json')
+            if (type(output.get('schema')) is not int or output['schema']!=1
+                    or output.get('pid')!=process['pid'] or type(output.get('pid')) is not int
+                    or output.get('native_children_terminal') is not True):
+                raise ValueError('payload control worker has unresolved native inspection children')
+        else:
+            import platform
+            if terminal['exit']!=125 or list(mountpoint.iterdir()) or any((journal/name).stat().st_size for name in ('worker.stdout','worker.stderr')):
+                raise ValueError('payload control has no worker completion or empty terminal fixture proof')
+            references=root_references(mountpoint,[str(mountpoint)],query,platform.system())
+            save_record(journal/'empty-terminal-references.json',references)
+            if references['processes']:
+                raise ValueError('empty terminal payload fixture still has native users')
     mounted=journal/'mounted.json'
     if mounted.exists():
         if control_mount_signature(mountpoint)!=root_record(mounted):
@@ -152,14 +181,7 @@ def run_payload_control(journal, claim, worker, query):
             try:
                 os.close(outgoing)
                 os.setsid()
-                os.setgroups([])
-                os.setresgid(user.pw_gid,user.pw_gid,user.pw_gid)
-                os.setresuid(user.pw_uid,user.pw_uid,user.pw_uid)
-                if os.getresuid()!=(user.pw_uid,)*3 or os.getresgid()!=(user.pw_gid,)*3 or set(os.getgroups())-{user.pw_gid}:
-                    os._exit(125)
-                try:os.setuid(0)
-                except PermissionError:pass
-                else:os._exit(125)
+                drop_control_user(user)
                 if os.read(incoming,1)!=b'X':os._exit(125)
                 os.close(incoming)
                 null=os.open('/dev/null',os.O_RDONLY | os.O_NOFOLLOW)
