@@ -23,7 +23,7 @@ def administrator_payload_control_source(system):
     functions += [guards.guard_owner,NativeProbeTimeout,native_query,root_record,startup_query,startup_process,
                   open_mount_directory,mount_root_metadata,control_mount_signature,control_user_file,control_worker_inputs,control_commands,
                   control_process_absent,retire_payload_control,run_payload_control,payload_control_operation]
-    source='import json,os,sys\n_probe_children=[]\nPAYLOAD_CONTROL_BASE='+repr(PAYLOAD_CONTROL_BASE)+'\n'
+    source='import json,os,stat,sys\n_probe_children=[]\nPAYLOAD_CONTROL_BASE='+repr(PAYLOAD_CONTROL_BASE)+'\n'
     source+='\n'.join(inspect.getsource(function) for function in functions)
     source+='''
 try:

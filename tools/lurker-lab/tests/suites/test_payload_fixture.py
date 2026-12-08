@@ -40,6 +40,15 @@ class PayloadFixtureControls(unittest.TestCase):
         link.unlink();path.chmod(0o622)
         with self.assertRaises(ValueError):control_user_file(str(path),os.getuid())
 
+    def test_frozen_journal_reader_has_its_complete_standard_library_dependencies(self):
+        path=self.root/'public.json';path.write_text('{"schema":1}');path.chmod(0o600)
+        for system in ('Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'):
+            source=administrator_payload_control_source(system)
+            namespace={}
+            exec(compile(source[:source.rfind('\ntry:\n')],'frozen-supervisor-definitions','exec'),namespace)
+            namespace['root_path']=lambda path:path  # Inert user-owned journal boundary only.
+            self.assertEqual(namespace['root_record'](path),{'schema':1})
+
     def test_worker_inputs_refuse_changed_pins_and_unknown_fields(self):
         selected={}
         for name in ('python','tools','manifest'):
