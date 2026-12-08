@@ -57,11 +57,13 @@ class NativeCMSRecipientReferenceTests(unittest.TestCase):
         self.assertFalse(Path(request['observation']).exists())
 
     def test_encrypted_private_key_fails_without_a_password_prompt_or_output(self):
-        atomic_bytes(self.root / 'key-password', b'Private-CMS-encrypted-key-control-93274816\n')
-        self.fixture.native('encrypted-key', ['pkey', '-in', '768.key', '-aes-256-cbc', '-passout',
-                                             'file:' + str(self.root / 'key-password'), '-out', 'encrypted.key'])
-        path, request = self.request('encrypted-key', 'encrypted.key', '768.crt')
-        with self.assertRaises(ValueError):
-            run(path)
-        self.assertFalse(Path(request['output']).exists())
-        self.assertFalse(Path(request['observation']).exists())
+        for index, password in enumerate((b'Private-CMS-encrypted-key-control-93274816\n', b'\n')):
+            with self.subTest(empty_password=index == 1):
+                atomic_bytes(self.root / 'key-password', password)
+                self.fixture.native('encrypted-key', ['pkey', '-in', '768.key', '-aes-256-cbc', '-passout',
+                                                     'file:' + str(self.root / 'key-password'), '-out', 'encrypted.key'])
+                path, request = self.request('encrypted-key-' + str(index), 'encrypted.key', '768.crt')
+                with self.assertRaises(ValueError):
+                    run(path)
+                self.assertFalse(Path(request['output']).exists())
+                self.assertFalse(Path(request['observation']).exists())

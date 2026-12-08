@@ -155,7 +155,7 @@ class NativeCMS:
             raise ValueError('native CMS recipient reference requires bounded private inputs')
         self.clear_errors()
         # An encrypted or invalid key must fail without consulting a terminal.
-        password_callback = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_int, c.c_int, c.c_void_p)(lambda *_: 0)
+        password_callback = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_int, c.c_int, c.c_void_p)(lambda *_: -1)
         callback = c.cast(password_callback, c.c_void_p)
         key = self.required(self.read_private_key(self.input(private_key), None, callback, None))
         self.keys.append(key)
