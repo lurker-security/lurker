@@ -2,9 +2,11 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
-from lurker_lab.suites.cms_reference import NativeCMS, private_bytes
+from lurker_lab.common.records import atomic_bytes, atomic_json, sha256_file
+from lurker_lab.suites.cms_reference import NativeCMS, private_bytes, run
 
 
 class CMSReferenceInputTests(unittest.TestCase):
@@ -31,6 +33,40 @@ class CMSReferenceInputTests(unittest.TestCase):
             os.mkfifo(path, mode=0o600)
             with self.assertRaises(ValueError):
                 private_bytes(path, 32)
+
+    def test_a_matching_file_digest_cannot_replace_the_expected_native_version(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / 'inert-library'
+            path.write_bytes(b'native version selection control')
+            library = SimpleNamespace(OpenSSL_version=Mock(return_value=b'OpenSSL 3.5.4 30 Sep 2025'))
+            with patch('lurker_lab.suites.cms_reference.c.CDLL', return_value=library):
+                with self.assertRaisesRegex(ValueError, 'version differs'):
+                    NativeCMS(path, sha256_file(path), '3.6.0')
+
+    def test_a_request_changed_during_crypto_cannot_publish_output_or_an_observation(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            source, credential, library = (root / part for part in ('input', 'credential', 'library'))
+            atomic_bytes(source, b'public CMS request mutation control')
+            atomic_bytes(credential, b'Private-CMS-request-mutation-49261738\n')
+            atomic_bytes(library, b'inert-library')
+            request = {'schema': 1, 'library': {'path': str(library), 'sha256': sha256_file(library), 'version': '3.5.4'},
+                       'action': 'encrypt', 'mode': 'passphrase', 'credential': str(credential), 'input': str(source),
+                       'output': str(root / 'output'), 'observation': str(root / 'observation')}
+            path = root / 'request.json'
+            atomic_json(path, request)
+            def mutate(*_):
+                atomic_json(path, request | {'mode': 'key'})
+                return b'inert-encrypted-output'
+            native = Mock(identity=request['library'], encrypt=Mock(side_effect=mutate))
+            context = Mock()
+            context.__enter__ = Mock(return_value=native)
+            context.__exit__ = Mock(return_value=False)
+            with patch.dict(os.environ), patch('lurker_lab.suites.cms_reference.NativeCMS', return_value=context):
+                with self.assertRaisesRegex(ValueError, 'inputs changed'):
+                    run(path)
+            self.assertFalse(Path(request['output']).exists())
+            self.assertFalse(Path(request['observation']).exists())
 
     def test_wrong_reference_key_sizes_and_unbounded_payloads_are_refused(self):
         for data, mode, secret in ((b'input', 'key', bytes(31)), (b'input', 'key', bytes(33)),
