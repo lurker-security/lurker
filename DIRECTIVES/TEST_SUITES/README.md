@@ -74,6 +74,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Mounted payload contract](MOUNTED_PAYLOAD.md) | Fixed storage input lock and native descriptor identity before mounted payload I/O. |
 | [Mounted namespace contract](MOUNTED_NAMESPACE.md) | Ordered namespace actions, protected payload snapshots, and unrelated-account access controls. |
 | [Installed storage frontends](STORAGE_FRONTENDS.md) | S03/S04 command recipes, private helper JSON, package admission, and lifecycle gates. |
+| [Linux create policy](LINUX_CREATE_POLICY.md) | L08 file refusals, exact diagnostics, session absence, and cleanup. Device refusal remains required. |
 | [Storage lifecycle](STORAGE.md) | V01–V10. Check inner filesystems, directory backings, readers, credentials and persistence. |
 | [Application and recovery](REGRESSION.md) | R01–R08. Check application data, close, worker loss and frontend interchange. |
 
