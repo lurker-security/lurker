@@ -48,6 +48,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [File dependency isolation](FILE_ISOLATION.md) | E11 discovery paths, native runtime inputs, isolated copies, and required execution boundary. |
 | [Storage fixtures](FIXTURES.md) | Prepare the pinned payload, reader seeds and identified devices. |
 | [Mounted payload contract](MOUNTED_PAYLOAD.md) | Fixed storage input lock and native descriptor identity before mounted payload I/O. |
+| [Mounted namespace contract](MOUNTED_NAMESPACE.md) | Ordered namespace actions, protected payload snapshots, and unrelated-account access controls. |
 | [Storage lifecycle](STORAGE.md) | V01–V10. Check inner filesystems, directory backings, readers, credentials and persistence. |
 | [Application and recovery](REGRESSION.md) | R01–R08. Check application data, close, worker loss and frontend interchange. |
 

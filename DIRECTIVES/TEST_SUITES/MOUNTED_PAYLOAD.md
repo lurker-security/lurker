@@ -115,7 +115,8 @@ Run `test_openbsd_mount_native.py` on the assigned OpenBSD VM for positive FSID 
 Keep native command journals. Retain the original process and lock if a query times out.
 
 The fixed inputs, lock, native probes, mount guard, file phases, and VM fixture supervisor are implemented.
-Namespace operations, product container commands, and S03/S04 worker integration remain required.
+Use [the namespace contract](MOUNTED_NAMESPACE.md) for the implemented namespace actions and VM privacy controls.
+Product container commands and S03/S04 worker integration remain required.
 Native Mac probe execution remains unverified. Keep the physical Mac on happy cases only.
 Do not register a complete storage operation or dispatch full qualification until its required case recipe and adapter exist.
 
