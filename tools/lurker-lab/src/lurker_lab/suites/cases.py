@@ -132,6 +132,22 @@ class Case:
         if storage_context is not None:options['storage_context']=storage_context
         return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds,options)
 
+    def cleanup_private_terminal_operation(self, label, argv, cwd, environment, inputs, timeout_seconds=600):
+        """Run only a declared credential-free ordinary CLI storage close after failure."""
+        from pathlib import PurePosixPath
+        self.guard()
+        if (self.status not in {'PASS','FAIL'} or self.retained or self.recipe.get('operation')!='cli-storage'
+                or self.recipe.get('cleanup')!='release-owned-storage'
+                or not isinstance(argv,list) or len(argv)!=5 or argv[1:4]!=['unmount','--type','auto']
+                or any(not isinstance(value,str) for value in argv)
+                or any(not value.startswith('/') or str(PurePosixPath(value))!=value or '..' in PurePosixPath(value).parts
+                       or any(ord(char)<32 for char in value) for value in (argv[0],argv[4]))
+                or argv[4]=='/' or PurePosixPath(argv[4]).is_relative_to('/dev')):
+            raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
+        self.cleanup='unknown'
+        return self._terminal_operation('cleanup-'+slug(label),argv,cwd,environment,inputs,[],[],timeout_seconds,
+                                        {'withhold_output':True,'diagnostics':{}},cleanup=True)
+
     def private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds=None):
         """Send a helper request only through private pipes and publish fixed response facts."""
         self.guard()
@@ -165,9 +181,9 @@ class Case:
                                  for kind,record in identities.values())
         return result|{'published_log':log}
 
-    def _terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, options):
+    def _terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, options, *, cleanup=False):
         self.guard()
-        if self.status != "PASS" or self.retained:
+        if self.status not in ({'PASS','FAIL'} if cleanup else {'PASS'}) or self.retained:
             raise ValueError("case cannot launch a terminal after a terminal observation")
         limit = self.recipe["timeout_seconds"] if timeout_seconds is None else min(timeout_seconds, self.recipe["timeout_seconds"])
         operation_root = self.work / slug(label)
