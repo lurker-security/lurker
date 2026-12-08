@@ -12,6 +12,7 @@ import termios
 import time
 import unittest
 import uuid
+from unittest.mock import Mock,patch
 
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.lock import HostLock
@@ -27,6 +28,7 @@ from lurker_lab.suites.linux_process_identity import linux_process_identity
 from lurker_lab.suites.linux_process_watch import LinuxProcessWatch
 from lurker_lab.suites.native_probe import native_query
 from lurker_lab.suites.terminal_worker import WITHHELD_LOG
+from lurker_lab.suites.terminal_protocol import terminal_echo
 
 
 def native_create_phase_source():
@@ -88,13 +90,17 @@ except BaseException as error:
 class NativePrivateCryptoTerminal:
     def __init__(self,journal,label,argv,secret):
         self.root=journal/label;self.root.mkdir(mode=0o700);self.secret=secret;self.status=None;self.eof=False;self.sent_eof=False
-        self.transcript=bytearray();self.consumed=0
+        self.transcript=bytearray();self.consumed=0;self.inputs=0
         atomic_json(self.root/'intent.json',{'schema':1,'argv':argv,'scope':'native-create-phase-control','output_policy':'withhold'})
-        self.pid,self.master=pty.fork()
+        self.master,slave=pty.openpty();self.original_eof=termios.tcgetattr(slave)[6][termios.VEOF]
+        self.pid=os.fork()
         if self.pid==0:
-            try:os.execve(argv[0],argv,{'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','HOME':str(self.root),'TMPDIR':str(self.root),
-                                     'LC_ALL':'C','LANG':'C','TZ':'UTC','TERM':'dumb'})
+            try:
+                os.close(self.master);os.login_tty(slave)
+                os.execve(argv[0],argv,{'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','HOME':str(self.root),'TMPDIR':str(self.root),
+                                      'LC_ALL':'C','LANG':'C','TZ':'UTC','TERM':'dumb'})
             except BaseException:os._exit(127)
+        os.close(slave)
         atomic_json(self.root/'process.json',{'pid':self.pid,'signature':process_identity(self.pid,'UTC'),'signature_tz':'UTC'})
 
     def read(self,wait,*,check=True):
@@ -117,7 +123,18 @@ class NativePrivateCryptoTerminal:
         position=self.transcript.find(literal,self.consumed)
         if position<0:raise ValueError('native control did not observe its declared private prompt')
         self.consumed=position+len(literal)
-        if termios.tcgetattr(self.master)[3]&(termios.ECHO|termios.ECHONL):raise ValueError('native control terminal echo is enabled')
+        self.hidden()
+
+    def hidden(self):
+        pending=time.monotonic();hidden_since=None
+        while True:
+            self.poll()
+            if self.status is not None:raise ValueError('original native control exited before private input')
+            flags=termios.tcgetattr(self.master)[3]
+            event,hidden_since=terminal_echo(pending,hidden_since,time.monotonic(),flags)
+            if event=='ready':return
+            if event=='terminal-echo-enabled':raise ValueError('native control terminal echo did not become stably hidden')
+            self.read(0.01)
 
     def poll(self):
         if self.status is None:
@@ -125,13 +142,26 @@ class NativePrivateCryptoTerminal:
             if child:self.status=status
 
     def send_secret(self):
-        if termios.tcgetattr(self.master)[3]&(termios.ECHO|termios.ECHONL):raise ValueError('native control echo changed before input')
-        os.write(self.master,self.secret+b'\n')
+        self.hidden()
+        if os.write(self.master,self.secret+b'\n')!=len(self.secret)+1:raise ValueError('native control private input was incomplete')
+        self.inputs+=1
 
     def normal_eof(self):
         self.poll()
         if self.status is None and not self.sent_eof:
-            try:os.write(self.master,termios.tcgetattr(self.master)[6][termios.VEOF]);self.sent_eof=True
+            previous=None;settled=None;deadline=time.monotonic()+1
+            while self.status is None and time.monotonic()<deadline:
+                try:flags=termios.tcgetattr(self.master)[3]
+                except OSError as error:
+                    import errno
+                    if error.errno not in {errno.EIO,errno.ENOTTY}:raise
+                    break
+                now=time.monotonic()
+                if flags!=previous:previous=flags;settled=now
+                elif now-settled>=0.1:break
+                self.read(0.01,check=False);self.poll()
+            if self.status is not None:return
+            try:os.write(self.master,self.original_eof);self.sent_eof=True
             except OSError as error:
                 import errno
                 if error.errno not in {errno.EIO,errno.ENOTTY}:raise
@@ -154,6 +184,39 @@ class FrozenNativeCreatePhaseControls(unittest.TestCase):
                 self.assertNotIn(forbidden,source)
 
 
+class NativePrivateTerminalProtocolControls(unittest.TestCase):
+    def control(self):
+        value=NativePrivateCryptoTerminal.__new__(NativePrivateCryptoTerminal)
+        value.master=7;value.pid=73;value.status=None;value.eof=False;value.sent_eof=False
+        value.secret=b'public-protocol-fixture';value.original_eof=b'\x04';value.transcript=bytearray();value.inputs=0
+        value.poll=Mock();value.read=Mock();return value
+
+    def test_transient_visible_echo_after_a_prompt_must_settle_before_private_input(self):
+        import itertools
+        value=self.control();calls=0
+        def attributes(fd):
+            nonlocal calls
+            calls+=1;return [0,0,0,termios.ECHO if calls==1 else 0]
+        with patch('time.monotonic',side_effect=itertools.count(0,0.05).__next__), \
+             patch('termios.tcgetattr',side_effect=attributes),patch('os.write',return_value=len(value.secret)+1) as write:
+            value.send_secret();self.assertGreaterEqual(calls,4)
+            write.assert_called_once_with(7,value.secret+b'\n');self.assertEqual(value.inputs,1)
+
+    def test_normal_eof_uses_the_original_slave_character_after_wrapper_terminal_changes(self):
+        import itertools
+        value=self.control()
+        attributes=[0,0,0,0,0,0,[b'\x00']*32]
+        with patch('time.monotonic',side_effect=itertools.count(0,0.05).__next__), \
+             patch('termios.tcgetattr',return_value=attributes),patch('os.write') as write:
+            value.normal_eof();write.assert_called_once_with(7,b'\x04');self.assertTrue(value.sent_eof)
+
+    def test_late_drain_does_not_repeat_an_exposure_failure_or_store_late_bytes(self):
+        value=self.control();del value.read;value.transcript.extend(value.secret)
+        before=bytes(value.transcript)
+        with patch('select.select',return_value=([7],[],[])),patch('os.read',return_value=value.secret):value.read(0,check=False)
+        self.assertEqual(bytes(value.transcript),before)
+
+
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),
                      'an assigned disposable Linux VM is required')
 class NativeCreatePhaseControl(unittest.TestCase):
@@ -161,7 +224,7 @@ class NativeCreatePhaseControl(unittest.TestCase):
         identity=Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_bytes()))
         self.assertEqual((identity.uid,identity.system),(os.getuid(),'Linux'))
         journal=Path.cwd()/('create-phases-control-'+uuid.uuid4().hex);journal.mkdir(mode=0o700)
-        counter=0;terminals=[];watches={};retired=False
+        counter=0;terminals=[];watches={};retired=False;format_completed=False
         def command(argv):
             nonlocal counter
             counter+=1;value=native_query(journal,'read-'+str(counter),argv,timeout=30,limit=1024*1024)
@@ -206,7 +269,7 @@ class NativeCreatePhaseControl(unittest.TestCase):
             try:profile=read_luks2_aes_profile(fd)
             finally:os.close(fd)
             self.assertEqual((profile['format'],profile['cipher'],profile['key_bits']),('luks2','aes-xts-plain64',512))
-            atomic_json(journal/'profile.json',profile)
+            atomic_json(journal/'profile.json',profile);format_completed=True
             argv=[identity.sudo,'-n',tool['path'],'open','--type','luks',str(stage),'lurker_policy_'+owner['token']]
             initializing=NativePrivateCryptoTerminal(journal,'initialize',argv,secret);terminals.append(initializing)
             initializing.prompt(prompt);value=prove('initialize');self.assertEqual(value['crypto']['uids'],[0]*4)
@@ -222,5 +285,6 @@ class NativeCreatePhaseControl(unittest.TestCase):
             for watch in watches.values():watch.wait()
             atomic_json(journal/('completion.json' if retired else 'retained.json'),{'schema':1,'scope':'native-create-phase-control',
                         'state':'clean' if retired else 'retained','lock':owner,'source':source,'stage':str(stage),'retired':retired,
-                        'product_qualification':False,'credentials_supplied':2,'initializer_credential_supplied':False})
+                        'product_qualification':False,'credentials_supplied':sum(t.inputs for t in terminals),
+                        'format_completed':format_completed,'initializer_credential_supplied':False})
         self.assertTrue(retired)
