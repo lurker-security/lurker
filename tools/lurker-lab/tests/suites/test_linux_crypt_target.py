@@ -15,7 +15,8 @@ def mapper():
 
 def status_packet():
     value=mapper();packet=bytearray(4096)
-    struct.pack_into('=IIIIIIiIIIQ',packet,0,4,50,0,353,312,1,2,32,7,0,value['block_device'])
+    device=(os.minor(value['block_device'])&255)|(os.major(value['block_device'])<<8)|((os.minor(value['block_device'])&~255)<<12)
+    struct.pack_into('=IIIIIIiIIIQ',packet,0,4,50,0,353,312,1,2,32,7,0,device)
     for offset,name in ((48,'name'),(176,'uuid')):
         raw=value[name].encode();packet[offset:offset+len(raw)]=raw
     struct.pack_into('=QQiI',packet,312,0,value['bytes']//512,0,48);packet[336:341]=b'crypt'
