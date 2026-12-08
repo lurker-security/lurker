@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.records import json_bytes, read_json, sha256_file
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot
 from lurker_lab.suites.collection import collection_lock
@@ -132,3 +132,13 @@ class DurableCoordinatorTests(unittest.TestCase):
             self.assertTrue((report / "index.html").is_file())
             self.assertTrue((report / "detail.html").is_file())
             self.assertEqual(read_json(report / "results.json")["counts"]["planned"], 25)
+
+    def test_invalid_setup_is_reported_without_acquiring_a_host_lock_or_transferring_sources(self):
+        from test_handoff import setup_receipt
+        atomic_json(self.site.output_root / "setup/999/hosts/debian/receipt.json", setup_receipt())
+        root = self.fixture.fixture.prepare(identifier="pilot-invalid-setup")
+        with patch("lurker_lab.suites.coordinator.HostLock", side_effect=AssertionError("invalid setup must not acquire a lock")), \
+             patch("lurker_lab.suites.coordinator.transfer_file", side_effect=AssertionError("invalid setup must not transfer")):
+            state = observe_host(root, self.site, self.host, self.identity, wait=False)
+        self.assertEqual(state, {"status": "blocked", "reason": "apply-receipt-invalid", "lock_retained": False})
+        self.assertEqual(read_json(root / "launch/debian/state.json"), state)

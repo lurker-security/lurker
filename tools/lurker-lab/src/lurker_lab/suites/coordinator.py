@@ -89,7 +89,7 @@ def observe_host(root, site, host, identity, *, wait):
         else:
             handoff = load_json(frozen["files"]["setup/" + host.id + ".json"])
             if handoff["status"] != "available" or not handoff["receipt"].get("prerequisites", {}).get("report-runtime"):
-                record = {"status": "blocked", "reason": "apply-receipt-unavailable", "lock_retained": False}
+                record = {"status": "blocked", "reason": handoff["problem"] or "apply-receipt-unavailable", "lock_retained": False}
                 atomic_json(local / "state.json", record)
                 return record
             if request_path.exists():

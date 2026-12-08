@@ -14,7 +14,8 @@ def validate_handoff(value, host_id, profile_sha256):
     if value["host"] != host_id:
         raise ValueError("setup handoff belongs to a different host")
     if value["status"] == "unavailable":
-        if value["receipt"] is not None or value["sha256"] is not None or value["problem"] != "apply-receipt-unavailable":
+        if (value["receipt"] is not None or value["sha256"] is not None
+                or value["problem"] not in {"apply-receipt-unavailable", "apply-receipt-invalid"}):
             raise ValueError("unavailable setup handoff has an ambiguous state")
         return value
     if value["status"] != "available" or value["problem"] is not None:
@@ -63,3 +64,12 @@ def local_handoff(output_root, host_id, profile_sha256):
         return validate_handoff(value, host_id, profile_sha256)
     return {"schema": 1, "host": host_id, "status": "unavailable", "receipt": None,
             "sha256": None, "problem": "apply-receipt-unavailable"}
+
+
+def planned_handoff(output_root, host_id, profile_sha256):
+    """Isolate an unusable latest apply receipt without accepting an older one."""
+    try:
+        return local_handoff(output_root, host_id, profile_sha256)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return {"schema": 1, "host": host_id, "status": "unavailable", "receipt": None,
+                "sha256": None, "problem": "apply-receipt-invalid"}

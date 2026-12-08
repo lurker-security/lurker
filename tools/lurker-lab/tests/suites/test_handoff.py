@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.records import atomic_json, json_bytes
-from lurker_lab.suites.handoff import local_handoff, validate_handoff
+from lurker_lab.suites.handoff import local_handoff, planned_handoff, validate_handoff
 
 
 def setup_receipt():
@@ -62,3 +62,24 @@ class SetupHandoffTests(unittest.TestCase):
         value["sha256"] = hashlib.sha256(json_bytes(value["receipt"])).hexdigest()
         with self.assertRaisesRegex(ValueError, "dependency lock changed"):
             validate_handoff(value, "debian", "a" * 64)
+
+    def test_planning_marks_an_invalid_latest_apply_unavailable_without_using_the_older_receipt(self):
+        self.store("001", setup_receipt())
+        self.store("002", setup_receipt() | {"profile_sha256": "b" * 64})
+        value = planned_handoff(self.root, "debian", "a" * 64)
+        self.assertEqual(value, {"schema": 1, "host": "debian", "status": "unavailable", "receipt": None,
+                                 "sha256": None, "problem": "apply-receipt-invalid"})
+        validate_handoff(value, "debian", "a" * 64)
+        with self.assertRaisesRegex(ValueError, "different host profile"):
+            local_handoff(self.root, "debian", "a" * 64)
+
+    def test_malformed_latest_receipt_cannot_abort_other_hosts_or_select_an_older_apply(self):
+        self.store("001", setup_receipt())
+        latest = self.root / "setup/002/hosts/debian/receipt.json"
+        latest.parent.mkdir(parents=True)
+        for content in (b"[", b"[]", b"{\"action\":\"apply\"}"):
+            latest.write_bytes(content)
+            with self.subTest(content=content):
+                value = planned_handoff(self.root, "debian", "a" * 64)
+                self.assertEqual(value["problem"], "apply-receipt-invalid")
+                self.assertIsNone(value["receipt"])

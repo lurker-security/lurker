@@ -22,7 +22,7 @@ from .deb_build import ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .fixtures import pilot_fixtures
 from .frozen import freeze_archive
-from .handoff import local_handoff
+from .handoff import planned_handoff
 from .operations import supported_operations
 
 
@@ -49,7 +49,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
     development_catalog(hosts, "0" * 64, registered, suite=suite)
     version = version or tools_identity()
     profiles = {host: load_profile(host) for host in hosts}
-    handoffs = {host: local_handoff(site.output_root, host, profiles[host]["sha256"]) for host in hosts}
+    handoffs = {host: planned_handoff(site.output_root, host, profiles[host]["sha256"]) for host in hosts}
     root = private_directory(site.output_root)
     with tempfile.TemporaryDirectory(prefix=".pilot-inputs-", dir=root) as temporary:
         temporary = Path(temporary)
@@ -79,6 +79,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                         "matrix": {host: ["not selected"] * 10 for host in hosts},
                         "limits": ["Development pilot: " + selection + " only.",
                                    "Filesystem, device, desktop and recovery qualification remains outside this pilot scope."]}
+        presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
+                                      for host in hosts if handoffs[host]["status"] != "available")
         inputs = {"catalog.json": json_bytes(catalog), "fixtures.json": fixture_data, "inventory.json": inventory_data,
                   "profiles.json": json_bytes({"schema": 1, "hosts": profiles}),
                   "presentation.json": json_bytes(presentation), "report.html.j2": files("lurker_lab").joinpath("_assets/report.html.j2").read_bytes()

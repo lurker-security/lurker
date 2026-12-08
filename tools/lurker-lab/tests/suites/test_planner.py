@@ -8,7 +8,7 @@ from unittest.mock import patch
 import lurker_lab
 from lurker_lab.common.assets import ASSETS, source_path
 from lurker_lab.common.inventory import HOST_IDS, load_site
-from lurker_lab.common.records import read_json, sha256_file
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planner import prepare_pilot
 from lurker_lab.suites.macos_inputs import ASSETS as MACOS_ASSETS
@@ -89,6 +89,20 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "all eleven"):
             self.prepare(host="all", suite="implemented")
         self.assertFalse(self.site.output_root.exists())
+
+    def test_invalid_setup_for_one_host_does_not_cancel_the_other_ten_plans(self):
+        from test_handoff import setup_receipt
+        self.site.output_root.mkdir(mode=0o700)
+        receipt = setup_receipt() | {"host_id": "openbsd", "identity": {"host_id": "openbsd"},
+                                     "profile_sha256": "0" * 64}
+        atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
+        root = self.prepare(host="all", suite="implemented")
+        frozen = verify_archive(root)
+        self.assertEqual(len(frozen["plan"]["plan"]), 275)
+        handoff = read_json(root / "setup/openbsd.json")
+        self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
+        self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item
+                            for item in frozen["presentation"]["limits"]))
 
     def test_unknown_suite_is_rejected_before_source_or_host_operations(self):
         with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("invalid selection must not read source")):
