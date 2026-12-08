@@ -18,6 +18,28 @@ A clean clone can use its local HEAD, including a commit absent from the remote 
 The CI entry point uses the same command, site file and exit codes as an operator.
 A path filter or a previous successful round cannot replace this round.
 
+## Development runs
+
+The full qualification catalog is not complete. Until it is complete, use an explicit development selection.
+Run this command to build, install, test the file features, restore the initial package state, and write the reports:
+
+```sh
+lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian --suite file
+```
+
+Replace `debian` with the assigned host ID. This selection plans 23 cases on each host:
+B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two variants for E11.
+Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
+Both selections use the same scripted worker, collection, cleanup, and report procedure.
+The command waits for the report. It requires no model service or AI agent.
+On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
+These selections do not qualify filesystem, device, desktop, recovery, or native platform coverage.
+
+Read `qualification_round` and `qualification_report` from the console output.
+The exit codes are 0 for PASS, 1 for FAIL, 2 for INCOMPLETE, and 64 for invalid input.
+Use the recorded round ID with `lurker-test collect` after a coordinator interruption.
+Use `lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/pilots` to reproduce a development report offline.
+
 Use a UTC timestamp and a random 128-bit suffix for the round ID.
 Generate the suffix once. Reuse the recorded ID for collect and report.
 Keep the planned checkout across an SSH interruption. A new build gets a new round ID.
