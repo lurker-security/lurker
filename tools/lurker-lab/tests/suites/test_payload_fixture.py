@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.suites.payload_fixture import (control_commands, control_process_absent, control_user_file, drop_control_user,
-                                               control_worker_inputs, retire_payload_control)
+                                               control_worker_inputs, payload_control_operation, retire_payload_control)
 from lurker_lab.suites.payload_fixture_program import administrator_payload_control_source
 
 
@@ -61,6 +61,13 @@ class PayloadFixtureControls(unittest.TestCase):
         with self.assertRaises(ValueError):control_worker_inputs(selected|{'manifest_sha256':'0'*64},os.getuid())
         with self.assertRaises(ValueError):control_worker_inputs(selected|{'argv':['arbitrary']},os.getuid())
 
+    def test_group_writable_login_sdk_is_allowed_only_after_drop_and_never_as_payload_input(self):
+        path=self.root/'sdk-python';path.write_bytes(b'public executable protocol fixture');path.chmod(0o775)
+        self.assertEqual(control_user_file(str(path),os.getuid(),True)['bytes'],path.stat().st_size)
+        with self.assertRaises(ValueError):control_user_file(str(path),os.getuid())
+        path.chmod(0o777)
+        with self.assertRaises(ValueError):control_user_file(str(path),os.getuid(),True)
+
     def test_fixed_native_mount_commands_are_bounded_and_never_force_unmount(self):
         with patch('lurker_lab.suites.payload_fixture.root_path',side_effect=lambda path,*args:path),patch.object(Path,'resolve',lambda path,**kwargs:path),patch.object(Path,'stat',return_value=Mock(st_mode=0o100755)):
             for system in ('Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'):
@@ -79,6 +86,15 @@ class PayloadFixtureControls(unittest.TestCase):
         self.assertTrue(control_process_absent(lambda argv:{'exit':0,'stdout':'another birth\n','stderr':''},process))
         for value in ({'exit':1,'stdout':'','stderr':'ps failed'}, {'exit':0,'stdout':'','stderr':''}):
             with self.assertRaises(ValueError):control_process_absent(lambda argv:value,process)
+
+    def test_absent_transaction_inspection_is_read_only_and_keeps_original_owner(self):
+        base=self.root/'protected-controls';base.mkdir()
+        request={'schema':1,'action':'inspect','transaction':'a'*32,'lock':{'token':'original'}}
+        with patch('lurker_lab.suites.payload_fixture.PAYLOAD_CONTROL_BASE',str(base)),patch('lurker_lab.suites.payload_fixture.guard_owner',side_effect=lambda owner:owner),patch('lurker_lab.suites.payload_fixture.root_path',side_effect=lambda path,*args:path) as checked:
+            result=payload_control_operation(request)
+        self.assertEqual((result['state'],result['lock'],result['root_absent']),('absent',request['lock'],True))
+        checked.assert_called_once_with(base,True)
+        self.assertEqual(list(base.iterdir()),[])
 
     def retirement_fixture(self):
         journal=self.root/'journal';journal.mkdir()

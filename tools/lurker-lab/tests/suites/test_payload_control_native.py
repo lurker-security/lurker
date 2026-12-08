@@ -98,7 +98,9 @@ class NativePayloadControls(unittest.TestCase):
                 # journaled retirement still requires the original reaped
                 # worker, drained native children and unchanged native lease.
                 observed,state=request('inspect')
-                if observed.returncode==0:
+                if observed.returncode==0 and state.get('state')=='absent' and state.get('root_absent') is True:
+                    retired=True
+                elif observed.returncode==0:
                     observed,state=request('retire')
                     retired=observed.returncode==0 and state.get('state')=='retired' and state.get('root_absent') is True
             if retired and not uncertain:

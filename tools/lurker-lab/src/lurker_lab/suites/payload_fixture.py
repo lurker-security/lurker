@@ -37,7 +37,10 @@ def control_user_file(value, uid, executable=False):
     try:
         info=os.fstat(descriptor)
         allowed={0,uid} if executable else {uid}
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid not in allowed or info.st_mode & 0o7022
+        # A login-user SDK may use a shared primary group. It is never a
+        # privileged executable: only the permanently dropped child runs it.
+        forbidden=0o7002 if executable and info.st_uid==uid else 0o7022
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid not in allowed or info.st_mode & forbidden
                 or info.st_nlink!=1 or not 0<info.st_size<=64*1024*1024 or (executable and not info.st_mode & 0o111)):
             raise ValueError('payload control input has an unsafe regular-file identity')
         with os.fdopen(descriptor,'rb',closefd=False) as stream:digest=hashlib.file_digest(stream,'sha256').hexdigest()
@@ -239,6 +242,11 @@ def payload_control_operation(request):
     owner=guard_owner(request['lock'])
     base=Path(PAYLOAD_CONTROL_BASE)/request['transaction']
     journal=base/'journal'
+    if request['action']=='inspect' and not os.path.lexists(base):
+        parent=base.parent
+        while not os.path.lexists(parent):parent=parent.parent
+        root_path(parent,True)
+        return {'schema':1,'state':'absent','transaction':request['transaction'],'lock':owner,'root_absent':True}
     if request['action']=='run' and not base.exists():
         worker=control_worker_inputs(request['worker'],owner['uid'])
         user=pwd.getpwuid(owner['uid'])
