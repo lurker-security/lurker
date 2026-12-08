@@ -32,10 +32,10 @@ class TrustedLeaseExecutableControls(unittest.TestCase):
 
 class CliLeaseSelectionControls(unittest.TestCase):
     def setUp(self):
-        self.owner={'uid':1000,'boot':'original'};self.client={'pid':100001,'uids':[1000]*4,'boot':'original'}
+        self.owner={'uid':1000,'boot':'original'};self.client={'pid':100001,'ppid':100000,'uids':[1000]*4,'boot':'original'}
         self.helper={'pid':100002,'uids':[0]*4,'boot':'original'};self.loop={'loop':'/dev/loop7','source':{'inode':73}}
         self.request={'schema':1,'lock':self.owner,'image':'/owned/image','expected_image':{'inode':73},'loop':'/dev/loop7',
-                      'client':self.client,'cli_sha256':'a'*64,'helper_sha256':'b'*64}
+                      'client':self.client,'cli_sha256':'a'*64,'helper_sha256':'b'*64,'watcher':None}
         module='lurker_lab.suites.linux_lease_admission.'
         self.enterContext(patch(module+'guard_owner',return_value=self.owner))
         self.enterContext(patch(module+'observe_linux_loop',return_value=self.loop))
@@ -61,6 +61,21 @@ class CliLeaseSelectionControls(unittest.TestCase):
                       self.request|{'schema':True},self.request|{'helper_sha256':'bad'}):
             with self.assertRaises(ValueError):observe_cli_loop_lease(value)
         self.join.assert_not_called()
+
+    def test_held_pidfd_witness_must_belong_to_the_original_cli_guardian(self):
+        watcher={'process':{'pid':100000,'uids':[1000]*4},'fd':9}
+        with patch('lurker_lab.suites.linux_lease_admission.linux_pidfd_witness',return_value={'authority':'kernel-pidfd'}) as witness:
+            value=observe_cli_loop_lease(self.request|{'watcher':watcher})
+            self.assertEqual(value['lease']['watcher'],{'authority':'kernel-pidfd'})
+            witness.assert_called_once_with(watcher['process'],9,self.helper)
+
+    def test_foreign_watcher_or_missing_held_descriptor_cannot_claim_original_guardian(self):
+        for watcher in ({'process':{'pid':100003,'uids':[1000]*4},'fd':9},
+                        {'process':{'pid':100000,'uids':[0]*4},'fd':9},{'process':{'pid':100000,'uids':[1000]*4}}):
+            with patch('pathlib.Path.iterdir',return_value=iter([Path('/proc/100002')])), \
+                 patch('lurker_lab.suites.linux_lease_admission.linux_pidfd_witness') as witness:
+                with self.assertRaises(ValueError):observe_cli_loop_lease(self.request|{'watcher':watcher})
+                witness.assert_not_called()
 
 
 class FrozenCliLeaseSourceControls(unittest.TestCase):

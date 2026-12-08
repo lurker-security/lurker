@@ -4,6 +4,7 @@ import inspect
 
 from .linux_guard import guard_owner,root_path
 from .linux_lease_identity import lease_primitives_source,linux_lease_source_peer
+from .linux_lease_watch import linux_pidfd_witness
 from .linux_loop_identity import observe_linux_loop
 from .linux_process_identity import linux_process_identity
 from .mount_paths import open_mount_directory
@@ -72,7 +73,7 @@ def observe_cli_loop_lease(request):
     import os
     from pathlib import Path
     import re
-    if (not isinstance(request,dict) or set(request)!={'schema','lock','image','expected_image','loop','client','cli_sha256','helper_sha256'}
+    if (not isinstance(request,dict) or set(request)!={'schema','lock','image','expected_image','loop','client','cli_sha256','helper_sha256','watcher'}
             or type(request['schema']) is not int or request['schema']!=1
             or any(not isinstance(request[name],str) or re.fullmatch('[a-f0-9]{64}',request[name]) is None
                    for name in ('cli_sha256','helper_sha256'))):
@@ -101,16 +102,23 @@ def observe_cli_loop_lease(request):
             matches.append(proof|{'client_executable':cli,'helper_executable':executable,'endpoint':endpoint})
         except (FileNotFoundError,ProcessLookupError):continue
     if len(matches)!=1:raise ValueError('native CLI has no unique installed helper source lease')
+    proof=matches[0];watcher=request['watcher'];witness=None
+    if watcher is not None:
+        if (not isinstance(watcher,dict) or set(watcher)!={'process','fd'} or not isinstance(watcher['process'],dict)
+                or watcher['process'].get('uids')!=[owner['uid']]*4
+                or client.get('ppid')!=watcher['process'].get('pid')):
+            raise ValueError('native lease watcher is not the original CLI guardian')
+        witness=linux_pidfd_witness(watcher['process'],watcher['fd'],proof['helper'])
     guard_owner(owner)
     if (observe_linux_loop(observation)!=loop
             or trusted_process_executable(client['pid'],cli['path'],cli['sha256'])!=cli):
         raise ValueError('original CLI or loop changed after helper admission')
-    return loop|{'lease':matches[0]}
+    return loop|{'lease':proof|{'watcher':witness}}
 
 
 def administrator_cli_lease_source():
     source=lease_primitives_source()+'\n'+'\n'.join(inspect.getsource(function) for function in
-                    (trusted_process_executable,linux_helper_lease_role,observe_cli_loop_lease))
+                    (linux_pidfd_witness,trusted_process_executable,linux_helper_lease_role,observe_cli_loop_lease))
     source+='''
 try:
  raw=sys.stdin.buffer.read(32769)
