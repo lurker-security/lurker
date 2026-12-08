@@ -5,10 +5,36 @@ from lurker_lab.suites.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
 from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGTH_DIAGNOSTIC, cms_recipient_recipe, cms_shared_recipe
+from lurker_lab.suites.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGTH_DIAGNOSTIC, CMS_WRONG_PASSPHRASE, cms_mixed_recipe, cms_recipient_recipe, cms_shared_recipe
 
 
 class FileCatalogTests(unittest.TestCase):
+    def test_mixed_cms_requires_eight_restorations_and_only_vm_wrong_passphrase_attempts(self):
+        for host in HOST_IDS:
+            recipe = cms_mixed_recipe(host)
+            parts = case_key(recipe['key'])
+            self.assertEqual((parts[2], parts[5:9]), ('openssl', ['file', 'login-user', 'cli', 'certificates-and-shared']))
+            identifiers = [item['id'] for item in recipe['assertions']]
+            self.assertEqual(len(identifiers), len(set(identifiers)))
+            for name in ('alice', 'bob', 'key', 'passphrase'):
+                for suffix in ('restored-byte-match', 'reference-proof', 'reference-byte-match'):
+                    self.assertIn(name + '-' + suffix, identifiers)
+            self.assertEqual(recipe['parameters']['password_profile']['iterations'], 1400000)
+            self.assertEqual(recipe['parameters']['openssl_queries']['certificate-decrypt'], 2)
+            if host == 'macos':
+                self.assertEqual(parts[-1], 'happy-only')
+                self.assertNotIn('wrong-decrypt-exit', identifiers)
+                self.assertEqual(recipe['parameters']['private_diagnostics'], {})
+                self.assertEqual(recipe['parameters']['openssl_queries']['version'], 5)
+            else:
+                self.assertIn('private-staging-absent', identifiers)
+                self.assertEqual(recipe['parameters']['private_diagnostics']['wrong-decrypt'], CMS_WRONG_PASSPHRASE)
+                self.assertEqual(recipe['parameters']['openssl_queries']['version'], 6)
+            for item in recipe['assertions']:
+                validate_expected(item['comparison'], item['expected'])
+        with self.assertRaisesRegex(ValueError, 'unknown native'):
+            cms_mixed_recipe('unknown')
+
     def test_cms_recipient_recipe_requires_both_kem_types_and_four_separate_restorations(self):
         for host in HOST_IDS:
             recipe = cms_recipient_recipe(host)

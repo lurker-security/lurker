@@ -30,7 +30,7 @@ def key_for(host, identifier):
     values.update(privilege="login-user", variant="default")
     if identifier in {"B05", "B06"}:
         values["privilege"] = "mixed"
-    if identifier in {"S01", "E01", "E02", "E03", "E04", "E05", "E06", "E07"}:
+    if identifier in {"S01", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08"}:
         values["frontend"] = "cli"
     if identifier == "E01":
         values.update(backend="age", source="file", credential="passphrase")
@@ -46,7 +46,9 @@ def key_for(host, identifier):
         values.update(backend="openssl", source="file", credential="passphrase-and-shared-key")
     if identifier == "E07":
         values.update(backend="openssl", source="file", credential="certificates")
-    if host == "macos" and identifier in {"S01", "E01", "E02", "E03", "E04", "E05", "E06", "E07"}:
+    if identifier == "E08":
+        values.update(backend="openssl", source="file", credential="certificates-and-shared")
+    if host == "macos" and identifier in {"S01", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08"}:
         values["variant"] = "happy-only"
     return "/".join([host, identifier, *(values[name] for name in DIMENSIONS)])
 

@@ -11,6 +11,7 @@ CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1ta
 GPG_PROFILE = {'cipher': 9, 's2k_type': 3, 'hash': 10, 'count': 65011712}
 GPG_WRONG_PASSPHRASE = 'GnuPG could not decrypt the file with the supplied passphrase.'
 CMS_KEY_LENGTH_DIAGNOSTIC = 'A CMS AES keyfile must contain 32 raw bytes or 64 hex digits.'
+CMS_WRONG_PASSPHRASE = {'unlock': 'Unlock CMS file with passphrase failed', 'authentication': 'Decrypt CMS file failed'}
 CMS_CERTIFICATE_LABELS = ('fixture-ca', 'fixture-alice-key', 'fixture-alice-public', 'fixture-alice-certificate',
                           'fixture-bob-key', 'fixture-bob-public', 'fixture-bob-certificate')
 GPG_AES_STATUSES = {name: {'line': '[GNUPG:] DECRYPTION_INFO ' + fields} for name, fields in (
@@ -198,3 +199,32 @@ def cms_recipient_recipe(host):
                            'kem_profiles': kem_profiles,
                            'openssl_queries': {'version': 3, 'modules-directory': 1, 'certificate-decrypt': 2, 'other': 0},
                            'private_diagnostics': {}}, 'assertions': assertions}
+
+
+def cms_mixed_recipe(host):
+    if host not in HOST_IDS:
+        raise ValueError('unknown native file case profile')
+    happy_only = host == 'macos'
+    recipient = cms_recipient_recipe(host)
+    parameters = copy.deepcopy(recipient['parameters'])
+    shared = cms_shared_recipe(host)['parameters']
+    parameters.update(password_profile=shared['password_profile'], key_profile=shared['key_profile'],
+                      openssl_queries={'version': 5 if happy_only else 6, 'modules-directory': 3 if happy_only else 4,
+                                       'certificate-decrypt': 2, 'other': 0})
+    assertions = copy.deepcopy(recipient['assertions'][:3 + 2 * len(CMS_CERTIFICATE_LABELS) + 2])
+    assertions += [assertion('shared-credentials-private'), assertion('encrypt-terminal-protocol'), assertion('encrypt-exit', 0),
+                   assertion('cipher-private'), assertion('cipher-distinct'), assertion('cms-mixed-profile')]
+    for name in ('alice', 'bob', 'key', 'passphrase'):
+        assertions += [assertion(name + '-decrypt-terminal-protocol'), assertion(name + '-decrypt-exit', 0),
+                       assertion(name + '-restored-byte-match'), assertion(name + '-restored-private'),
+                       assertion(name + '-reference-terminal-protocol'), assertion(name + '-reference-exit', 0),
+                       assertion(name + '-reference-proof'), assertion(name + '-reference-byte-match'), assertion(name + '-reference-private')]
+    if not happy_only:
+        assertions += [assertion('wrong-decrypt-terminal-protocol'), assertion('wrong-decrypt-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                       assertion('wrong-passphrase-diagnostic'), assertion('wrong-output-absent'), assertion('private-staging-absent')]
+        parameters['private_diagnostics']['wrong-decrypt'] = copy.deepcopy(CMS_WRONG_PASSPHRASE)
+    assertions += [assertion(name) for name in ('cms-invocations-bound', 'reference-tools-bound', 'source-unchanged', 'cleanup-complete')]
+    return {'schema': 1, 'key': key_for(host, 'E08'), 'id': 'E08', 'host': host, 'suite': 'file',
+            'operation': 'cms-mixed', 'artifact_kind': 'installed', 'timeout_seconds': 600,
+            'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
+            'phase': 'exercise', 'cleanup': 'private-files-removed', 'parameters': parameters, 'assertions': assertions}
