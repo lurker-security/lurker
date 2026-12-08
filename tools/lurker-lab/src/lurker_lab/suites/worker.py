@@ -20,6 +20,8 @@ from .bundles import load_json, publish_manifest
 from .cases import Case
 from .capacity import build_capacity
 from .development_catalog import CATALOG_SUITES, development_catalog
+from .deb_build import ASSETS as LINUX_ASSETS
+from .macos_inputs import ASSETS as MACOS_ASSETS
 from .commands import utc_now, utc_text
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
@@ -121,7 +123,8 @@ def execute(request, job):
         raise ValueError("this worker requires an implemented qualification catalog before a full round")
     first = next(recipe for recipe in frozen["catalog"]["recipes"].values() if recipe["id"] == "B01")
     expected_catalog, expected_rows = development_catalog(
-        plan["hosts"], first["parameters"]["lockfile_sha256"], supported_operations(host.id),
+        plan["hosts"], first["parameters"]["lockfile_sha256"],
+        {name: supported_operations(name) for name in plan["hosts"]},
         suite=CATALOG_SUITES[frozen["catalog"]["kind"]])
     if expected_catalog != frozen["catalog"] or expected_rows != plan["plan"]:
         raise ValueError("native executable recipes differ from the suite's predefined catalog")
@@ -158,8 +161,10 @@ def execute(request, job):
     assets = load_json(frozen["files"]["source-assets.json"])
     if assets["commit"] != source["commit"]:
         raise ValueError("native integration assets differ from the selected product")
+    selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
-               "assets": assets["files"], "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
+               "assets": {name: assets["files"][name] for name in selected_assets},
+               "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     outcomes = {}
     rows = [row for row in plan["plan"] if row["host"] == host.id]
     rows.sort(key=lambda row: (PHASES[frozen["catalog"]["recipes"][row["recipe_sha256"]]["phase"]], row["key"]))

@@ -13,6 +13,7 @@ from lurker_lab.environment.profiles import load_profile
 from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools
+from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
 from test_handoff import setup_receipt
 import test_planner as fixtures
 
@@ -60,6 +61,10 @@ class NativeWorkerControlTests(unittest.TestCase):
 
     def test_combined_selection_keeps_all_twenty_five_receipts_and_reports(self):
         archive = self.fixture.prepare(identifier="pilot-implemented-control", suite="implemented")
+        self.check_stale_setup(self.packet(archive), 25)
+
+    def test_worker_executes_only_its_twenty_five_keys_from_an_eleven_host_plan(self):
+        archive = self.fixture.prepare(identifier="pilot-all-hosts-control", host="all", suite="implemented")
         self.check_stale_setup(self.packet(archive), 25)
 
     def test_insufficient_build_space_reports_every_case_without_cloning_or_starting_a_build(self):
@@ -111,6 +116,8 @@ class NativeWorkerControlTests(unittest.TestCase):
 
     def test_native_failures_stop_dependencies_but_keep_independent_cases_and_reports(self):
         from lurker_lab.suites.native_inputs import ARGUMENTS
+        archive = self.fixture.prepare(identifier="pilot-all-native-failure", host="all", suite="implemented")
+        request = self.packet(archive)
         provider = {'executable': '/native/openssl', 'library': {'path': '/native/libcrypto', 'sha256': '1' * 64, 'version': '3.5.4'}}
         observed = {"ready": True, "issues": [], "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
@@ -125,6 +132,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             # worker scheduling without running product builds or package actions.
             executed.append(case.planned["id"])
             self.assertEqual(context['inputs'].native_providers, {'file.cms-shared': provider})
+            self.assertEqual(set(context['assets']), set(LINUX_ASSETS))
             case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
                          context["inputs"].environment, observe=lambda result: result["exit"] == 0)
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
@@ -134,11 +142,11 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=native_failure):
             lock.return_value.acquire.return_value = {"token": "1" * 32}
-            result = execute(self.request, self.job)
+            result = execute(request, self.job)
             lock.return_value.release.assert_called_once()
         self.assertEqual(executed, ["B01", "B02", "B03", "B04"])
         results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
-        self.assertEqual((result["status"], results["counts"]["FAIL"], results["counts"]["BLOCKED"]), ("FAIL", 4, 4))
+        self.assertEqual((result["status"], results["counts"]["FAIL"], results["counts"]["BLOCKED"]), ("FAIL", 4, 21))
         self.assertFalse(result["lock_retained"])
 
     def test_unexpected_tool_failure_publishes_a_terminal_error_without_claiming_cleanup(self):

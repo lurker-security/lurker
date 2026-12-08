@@ -7,11 +7,13 @@ from unittest.mock import patch
 
 import lurker_lab
 from lurker_lab.common.assets import ASSETS, source_path
-from lurker_lab.common.inventory import load_site
+from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planner import prepare_pilot
 from lurker_lab.suites.macos_inputs import ASSETS as MACOS_ASSETS
+from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
+from lurker_lab.suites.operations import supported_operations
 import test_workspace as fixtures
 
 
@@ -58,6 +60,35 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["catalog"]["kind"], "frontend-pilot")
         self.assertEqual(len(frozen["plan"]["plan"]), 10)
         self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
+
+    def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
+        frozen = verify_archive(self.prepare(host="all", suite="implemented"))
+        self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
+        self.assertEqual(len(frozen["plan"]["plan"]), 275)
+        self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
+        profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
+        self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
+        assets = read_json(self.site.output_root / "pilots/pilot-native-control/source-assets.json")
+        self.assertEqual(set(assets["files"]), set(MACOS_ASSETS) | set(LINUX_ASSETS))
+        for host in HOST_IDS:
+            self.assertIn("setup/" + host + ".json", frozen["files"])
+            self.assertEqual(frozen["presentation"]["matrix"][host], ["not selected"] * 10)
+        self.assertEqual(frozen["presentation"]["kind"], "pilot")
+
+    def test_one_missing_host_adapter_rejects_the_entire_plan_before_source_or_ssh(self):
+        def registry(host):
+            return supported_operations(host) - ({"credential-smoke"} if host == "netbsd" else set())
+        with patch("lurker_lab.suites.planner.supported_operations", side_effect=registry), \
+             patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must not read source")):
+            with self.assertRaisesRegex(ValueError, "credential-smoke"):
+                self.prepare(host="all", suite="implemented")
+        self.assertFalse(self.site.output_root.exists())
+
+    def test_all_host_selection_requires_the_complete_eleven_host_inventory(self):
+        self.site = replace(self.site, hosts={name: host for name, host in self.site.hosts.items() if name != "macos"})
+        with self.assertRaisesRegex(ValueError, "all eleven"):
+            self.prepare(host="all", suite="implemented")
+        self.assertFalse(self.site.output_root.exists())
 
     def test_unknown_suite_is_rejected_before_source_or_host_operations(self):
         with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("invalid selection must not read source")):

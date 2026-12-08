@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, read_json, sha256_file
+from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot
 from lurker_lab.suites.collection import collection_lock
 import test_worker as fixtures
@@ -117,3 +118,17 @@ class DurableCoordinatorTests(unittest.TestCase):
             result = collect_round(self.root, self.site, wait=False)
         self.assertEqual((result["verdict"], result["counts"]["MISSING"], result["counts"]["planned"]), ("INCOMPLETE", 8, 8))
         self.assertTrue((self.root / "reports/1/index.html").is_file())
+
+    def test_eleven_unreachable_hosts_still_get_all_case_keys_and_individual_reports(self):
+        root = self.fixture.fixture.prepare(identifier="pilot-all-collection", host="all", suite="implemented")
+        with patch("lurker_lab.suites.coordinator.inspect_hosts", return_value=({}, dict.fromkeys(HOST_IDS, "offline control"))), \
+             patch("lurker_lab.suites.coordinator.observe_host", side_effect=AssertionError("unreachable hosts must not dispatch")):
+            result = collect_round(root, self.site, wait=False)
+        self.assertEqual((result["verdict"], result["counts"]["MISSING"], result["counts"]["planned"]),
+                         ("INCOMPLETE", 275, 275))
+        self.assertEqual({host["host"] for host in result["hosts"]}, set(HOST_IDS))
+        for host in HOST_IDS:
+            report = root / "reports/1/hosts" / host
+            self.assertTrue((report / "index.html").is_file())
+            self.assertTrue((report / "detail.html").is_file())
+            self.assertEqual(read_json(report / "results.json")["counts"]["planned"], 25)

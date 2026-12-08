@@ -40,7 +40,7 @@ def main(argv=None, default_repo=None):
         command.add_argument("--repo", type=Path, default=default_repo, required=default_repo is None)
         command.add_argument("--commit", default="HEAD")
         if name == "pilot":
-            command.add_argument("--host", required=True)
+            command.add_argument("--host", required=True, help="one configured host ID, or all eleven hosts")
             command.add_argument("--suite", choices=DEVELOPMENT_SUITES, default="smoke")
     collect = commands.add_parser("collect")
     collect.add_argument("--config", type=Path, required=True)

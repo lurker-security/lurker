@@ -81,6 +81,14 @@ class ReportCommandTests(unittest.TestCase):
                                    "--host", "debian", "--suite", "implemented"]), 2)
         run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="implemented")
 
+    def test_all_host_console_command_starts_one_combined_development_round(self):
+        result = {"round": "pilot-all", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 275}}
+        with patch("lurker_lab.suites.cli.load_site", return_value="site"), \
+             patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["pilot", "--config", "/site.toml", "--repo", "/product",
+                                   "--host", "all", "--suite", "implemented"]), 2)
+        run.assert_called_once_with("site", Path("/product"), "HEAD", "all", suite="implemented")
+
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
         with patch("lurker_lab.suites.cli.load_site", return_value=object()), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")), \

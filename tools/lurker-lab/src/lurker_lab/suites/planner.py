@@ -11,6 +11,7 @@ import tempfile
 import uuid
 
 from lurker_lab.common.assets import source_path
+from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity
@@ -35,21 +36,27 @@ def source_bytes(repo, commit, name):
 
 
 def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=None, suite="smoke"):
-    if host_id not in site.hosts:
-        raise ValueError("pilot requires one configured host ID")
-    registered = supported_operations(host_id)
+    if host_id == "all":
+        if set(site.hosts) != set(HOST_IDS):
+            raise ValueError("all-host development requires all eleven configured host IDs")
+        hosts = sorted(site.hosts)
+    elif host_id in site.hosts:
+        hosts = [host_id]
+    else:
+        raise ValueError("pilot requires a configured host ID or all")
+    registered = {host: supported_operations(host) for host in hosts}
     # Adapter coverage is checked before source transfers, downloads or SSH.
-    development_catalog([host_id], "0" * 64, registered, suite=suite)
+    development_catalog(hosts, "0" * 64, registered, suite=suite)
     version = version or tools_identity()
-    profile = load_profile(host_id)
-    handoff = local_handoff(site.output_root, host_id, profile["sha256"])
+    profiles = {host: load_profile(host) for host in hosts}
+    handoffs = {host: local_handoff(site.output_root, host, profiles[host]["sha256"]) for host in hosts}
     root = private_directory(site.output_root)
     with tempfile.TemporaryDirectory(prefix=".pilot-inputs-", dir=root) as temporary:
         temporary = Path(temporary)
         source = bundle_source(repo, revision, temporary / "source.bundle")
         lockfile = source_bytes(repo, source["commit"], "Cargo.lock")
-        catalog, rows = development_catalog([host_id], hashlib.sha256(lockfile).hexdigest(), registered, suite=suite)
-        selected_assets = MACOS_ASSETS if host_id == "macos" else ASSETS
+        catalog, rows = development_catalog(hosts, hashlib.sha256(lockfile).hexdigest(), registered, suite=suite)
+        selected_assets = sorted({name for host in hosts for name in (MACOS_ASSETS if host == "macos" else ASSETS)})
         assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in selected_assets}
         fixtures, payloads = pilot_fixtures(site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,
@@ -63,23 +70,23 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         plan = {"schema": 1, "round": identifier, "created": utc_text(now), "deadline": utc_text(now + timedelta(days=7)),
                 "product_commit": source["commit"], "product_tree": source["tree"], "suite_commit": version["commit"],
                 "inventory_sha256": hashlib.sha256(inventory_data).hexdigest(), "fixtures_sha256": hashlib.sha256(fixture_data).hexdigest(),
-                "hosts": [host_id], "plan": rows}
+                "hosts": hosts, "plan": rows}
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
                      "frontend": "build, S01, S02, S08 and age passphrase cases",
                      "implemented": "B01 through B06, S01, S02, S08 and E01 through E11"}[suite]
-        presentation = {"schema": 1, "kind": "pilot", "platforms": {host_id: PLATFORMS[host_id]},
-                        "matrix": {host_id: ["not selected"] * 10},
+        presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
+                        "matrix": {host: ["not selected"] * 10 for host in hosts},
                         "limits": ["Development pilot: " + selection + " only.",
                                    "Filesystem, device, desktop and recovery qualification remains outside this pilot scope."]}
         inputs = {"catalog.json": json_bytes(catalog), "fixtures.json": fixture_data, "inventory.json": inventory_data,
-                  "profiles.json": json_bytes({"schema": 1, "hosts": {host_id: profile}}),
+                  "profiles.json": json_bytes({"schema": 1, "hosts": profiles}),
                   "presentation.json": json_bytes(presentation), "report.html.j2": files("lurker_lab").joinpath("_assets/report.html.j2").read_bytes()
                       if files("lurker_lab").joinpath("_assets/report.html.j2").is_file()
                       else source_path(Path(__file__).resolve().parents[1], "_assets/report.html.j2").read_bytes(),
                   "source.bundle": (temporary / "source.bundle").read_bytes(), "source.json": json_bytes(source),
                   "tools.zip": (temporary / "tools.zip").read_bytes(), "tools.json": json_bytes(version),
-                  "setup/" + host_id + ".json": json_bytes(handoff),
+                  **{"setup/" + host + ".json": json_bytes(handoffs[host]) for host in hosts},
                   "source-assets.json": json_bytes({"schema": 1, "commit": source["commit"], "files": assets}), **payloads}
         destination = root / "pilots" / identifier
         freeze_archive(destination, plan, inputs)
