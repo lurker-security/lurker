@@ -14,6 +14,9 @@ Use the OS default file container for the storage cases. Supply a test password 
 | S07 | Enter unequal password confirmation values in the desktop create form. Then cancel. | The form prevents creation. No target, create action or new session appears. |
 | S08 | Create a keyfile with `generate-keyfile`. Run `generate-passphrase` through a private capture. | Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output. |
 
+Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
+On the physical Mac, use its explicit `happy-only` S02 recipe. Exclude the invalid request and record that policy in the plan.
+
 Use the default privileged LUKS2 route on Linux, Apple image on macOS, GELI on FreeBSD and CGD on NetBSD.
 Use softraid CRYPTO on OpenBSD and LUKS1 on DragonFly BSD.
 For S03 and S04, require a native mount identity before the first write.
