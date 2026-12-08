@@ -3,6 +3,7 @@
 Use these bytes for the mounted storage cases. Stage the files before dispatch.
 Supply a verified offline copy or obtain the exact files from the listed sources.
 Reject a changed download. Never set the expected digest from a test output.
+Use [the mounted payload contract](MOUNTED_PAYLOAD.md) for the fixed input lock and native mount guard.
 
 | File | Bytes | SHA-256 before use | Source |
 | --- | ---: | --- | --- |
