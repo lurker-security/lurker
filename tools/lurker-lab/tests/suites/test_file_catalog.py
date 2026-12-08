@@ -22,6 +22,7 @@ class FileCatalogTests(unittest.TestCase):
                 self.assertIn(label + '-exit', identifiers)
             for person in ('alice', 'bob'):
                 self.assertIn(person + '-restored-byte-match', identifiers)
+                self.assertIn(person + '-reference-proof', identifiers)
                 self.assertIn(person + '-reference-byte-match', identifiers)
             self.assertEqual([item['encapsulation_bytes'] for item in recipe['parameters']['kem_profiles']], [1088, 1568])
             self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 3, 'modules-directory': 3, 'other': 0})

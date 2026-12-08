@@ -179,6 +179,7 @@ def cms_recipient_recipe(host):
         assertions += [assertion(person + '-decrypt-terminal-protocol'), assertion(person + '-decrypt-exit', 0),
                        assertion(person + '-restored-byte-match'), assertion(person + '-restored-private'),
                        assertion(person + '-reference-terminal-protocol'), assertion(person + '-reference-exit', 0),
+                       assertion(person + '-reference-proof'),
                        assertion(person + '-reference-byte-match'), assertion(person + '-reference-private')]
     assertions += [assertion(name) for name in ('cms-invocations-bound', 'reference-tools-bound', 'source-unchanged', 'cleanup-complete')]
     kem_profiles = []
