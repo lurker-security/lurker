@@ -134,8 +134,10 @@ After all three inputs, require original CLI reaping and PTY EOF before create r
 Call the fixed create-retirement observer once. Require original formatter and initializer absence independently.
 A terminal pidfd does not prove reaping. Preserve present zombies and unavailable observations as resource uncertainty.
 Keep the first failure and pending original identities. Drain original handles naturally without retrying the operation.
-These guards are connected to the private terminal path. Installed-product execution remains unverified.
-Do not register S03 or S04 from passing component controls alone.
+These guards are connected to the private terminal path.
+Use the Linux S03 development run to verify installed-product execution.
+Passing component controls give no installed-product qualification credit.
+Keep S04 unavailable until its private-helper lifetime checks are connected.
 
 Use `linux_crypt_target()` to prove that the original mapper has one complete active writable crypt target.
 Use only DM_TABLE_STATUS with zero input flags. Require the INFO status payload to be empty.
@@ -307,11 +309,14 @@ Its finalizer does not extend a failed assertion prefix.
 It permits one declared ordinary close after an admitted open. A previous close attempt cannot be replayed.
 Retire the source only after native release. Require the initial inventory before declaring cleanup complete.
 
-This orchestration remains unregistered. Its passing component controls mock package, product, and native boundaries.
-They do not provide installed-product receipts.
-The CLI prompt path includes installed lease admission. Its installed-product execution is not yet verified.
-Keep invocation-policy and private-helper lease gates incomplete until their native observations are connected.
-Do not add these operations to the pilot or qualification catalog during this partial integration.
+The six Linux profiles register S03 through `cli-storage`.
+Select `--suite storage` for nine cases, including B01–B06, S01, E01, and S03.
+The combined `implemented` selection also includes Linux S03.
+Freeze all four storage inputs before SSH. Block S03 before fixture preparation if an input is unavailable.
+Reserve space on the protected fixture filesystem before the product can create its image.
+Require the observed `dm_crypt` cohort. Keep the installed package, prompt, and native identity checks active.
+Passing component controls mock package, product, and native boundaries. They give no installed-product qualification credit.
+Keep S04 and the BSD/macOS storage adapters unavailable. Full qualification remains incomplete.
 
 ## Original Linux process and peer observations
 
@@ -466,11 +471,12 @@ Retain a live original inspector and keep its first failed result unchanged afte
 Run the real Linux process-metadata controls only on Linux. Keep synthetic proof checks available on BSD.
 These component controls do not qualify an installed helper.
 
-The command constructors, recipes, private channels, both frontends, Linux fixture authority, mounted worker bridge, and unregistered Linux orchestration are implemented.
+The command constructors, recipes, private channels, both frontends, Linux fixture authority, and mounted worker bridge are implemented.
+The Linux CLI orchestration is selectable in development runs. Its installed-product receipts establish its native result.
 The independent native Linux encrypted fixture controller is also implemented.
 Connect private-helper live source-lease admission and root retirement to private JSON.
 Complete helper-create policy, other OS source chains, orchestration, and installed-product execution.
-Do not register S03 or S04 as executable case operations until all required native adapters exist.
+Keep S04 and non-Linux S03 unavailable until their required native adapters are complete.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
 Native interface reference: https://btrfs.readthedocs.io/en/latest/btrfs-ioctl.html

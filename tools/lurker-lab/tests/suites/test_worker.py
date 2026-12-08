@@ -68,13 +68,17 @@ class NativeWorkerControlTests(unittest.TestCase):
         archive = self.fixture.prepare(identifier="pilot-frontend-control", suite="frontend")
         self.check_stale_setup(self.packet(archive), 11)
 
-    def test_combined_selection_keeps_all_twenty_six_unix_receipts_and_reports(self):
+    def test_combined_selection_keeps_all_twenty_seven_linux_receipts_and_reports(self):
         archive = self.fixture.prepare(identifier="pilot-implemented-control", suite="implemented")
-        self.check_stale_setup(self.packet(archive), 26)
+        self.check_stale_setup(self.packet(archive), 27)
 
-    def test_worker_executes_only_its_twenty_six_unix_keys_from_an_eleven_host_plan(self):
+    def test_worker_executes_only_its_twenty_seven_linux_keys_from_an_eleven_host_plan(self):
         archive = self.fixture.prepare(identifier="pilot-all-hosts-control", host="all", suite="implemented")
-        self.check_stale_setup(self.packet(archive), 26)
+        self.check_stale_setup(self.packet(archive), 27)
+
+    def test_storage_selection_reports_every_linux_case_when_setup_is_unavailable(self):
+        archive = self.fixture.prepare(identifier="pilot-storage-control", suite="storage")
+        self.check_stale_setup(self.packet(archive), 9)
 
     def test_insufficient_checkout_space_reports_every_case_without_cloning(self):
         self.check_stale_setup(self.request, 8, capacity_ready=False, setup_ready=True)
@@ -173,7 +177,10 @@ class NativeWorkerControlTests(unittest.TestCase):
             lock.return_value.release.assert_called_once()
         self.assertEqual(executed, ["B01", "B02", "B03", "B04"])
         results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
-        self.assertEqual((result["status"], results["counts"]["FAIL"], results["counts"]["BLOCKED"]), ("FAIL", 4, 22))
+        self.assertEqual((result["status"], results["counts"]["FAIL"], results["counts"]["BLOCKED"]), ("FAIL", 4, 23))
+        storage = next(read_json(path) for path in (Path(result["bundle"]) / "cases").glob("*.json")
+                       if read_json(path)["key"].split("/")[1] == "S03")
+        self.assertEqual((storage["status"], storage["reason"]), ("BLOCKED", "dependency"))
         self.assertFalse(result["lock_retained"])
         self.assertFalse(target.exists())
         retirement = read_json(Path(result["bundle"]) / "evidence/build-target-retirement.json")

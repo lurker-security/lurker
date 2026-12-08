@@ -34,9 +34,13 @@ Use `--suite frontend` for the original eight cases plus S02, S08, and Unix S05.
 This gives eleven cases per Unix host and ten on the Mac. Native Mac S05 remains unimplemented.
 The Unix S05 development variant checks window lifecycle only. Font readability remains unverified; no OCR is used.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
-Use `--suite implemented` to combine the file and frontend selections. This gives 26 cases per Unix host and 25 on the Mac.
+Use `--suite storage` on a Linux host for the original eight cases plus S03.
+S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
+It requires B05 and all four frozen storage inputs. An unavailable input blocks S03 before fixture preparation.
+Use `--suite implemented` to combine file, frontend, and Linux S03 cases.
+This gives 27 cases per Linux host, 26 per BSD host, and 25 on the Mac.
 Build and install once. Run each case once. Restore the initial package state after the final case.
-All four selections use the same scripted worker, collection, cleanup, and report procedure.
+All five selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
 On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
 The Mac S08 recipe omits the second keyfile create that must fail on a VM.
@@ -48,7 +52,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 285 keys, host profiles, setup receipts, and packaging inputs before SSH.
+The planner freezes all 291 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.

@@ -3,7 +3,7 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.catalog import pilot_catalog
+from lurker_lab.suites.catalog import LINUX, pilot_catalog
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.schema import round_plan
@@ -32,15 +32,18 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 285)
+        self.assertEqual(len(rows), 291)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
             _, subset = development_catalog(list(HOST_IDS), "1" * 64, registered, suite=suite)
             expected.update(row["key"] for row in subset)
+        _, storage = development_catalog(sorted(LINUX), "1" * 64, registered, suite="storage")
+        expected.update(row["key"] for row in storage)
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
-            self.assertEqual(len([row for row in rows if row["host"] == host]), 25 if host == "macos" else 26)
+            self.assertEqual(len([row for row in rows if row["host"] == host]),
+                             27 if host in LINUX else 25 if host == "macos" else 26)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -60,6 +63,19 @@ class DevelopmentCatalogTests(unittest.TestCase):
     def test_missing_unix_desktop_adapter_cannot_silently_remove_s05(self):
         with self.assertRaisesRegex(ValueError, "desktop-smoke"):
             development_catalog(["netbsd"], "1" * 64, supported_operations("netbsd") - {"desktop-smoke"}, suite="frontend")
+
+    def test_storage_selection_requires_the_installed_linux_cli_operation_and_keeps_b05_dependency(self):
+        catalog, rows = development_catalog(sorted(LINUX), "1" * 64, supported_operations("debian"), suite="storage")
+        self.assertEqual((catalog["kind"], len(rows)), ("storage-pilot", 54))
+        for row in rows:
+            if row["id"] == "S03":
+                self.assertEqual(row["requires"][0].split("/")[1], "B05")
+                self.assertEqual(catalog["recipes"][row["recipe_sha256"]]["operation"], "cli-storage")
+        for host in set(HOST_IDS) - LINUX:
+            with self.subTest(host=host), self.assertRaisesRegex(ValueError, "requires Linux"):
+                development_catalog([host], "1" * 64, supported_operations(host), suite="storage")
+        with self.assertRaisesRegex(ValueError, "cli-storage"):
+            development_catalog(["debian"], "1" * 64, supported_operations("debian") - {"cli-storage"}, suite="storage")
 
     def test_file_selection_includes_every_file_case_and_backend_on_all_eleven_hosts(self):
         catalog, rows = development_catalog(list(reversed(HOST_IDS)), "1" * 64,

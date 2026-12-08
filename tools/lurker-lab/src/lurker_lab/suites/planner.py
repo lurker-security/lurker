@@ -20,7 +20,7 @@ from .development_catalog import development_catalog
 from .commands import utc_now, utc_text
 from .deb_build import ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
-from .fixtures import pilot_fixtures
+from .fixtures import pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
 from .handoff import planned_handoff
 from .operations import supported_operations
@@ -58,7 +58,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         catalog, rows = development_catalog(hosts, hashlib.sha256(lockfile).hexdigest(), registered, suite=suite)
         selected_assets = sorted({name for host in hosts for name in (MACOS_ASSETS if host == "macos" else ASSETS)})
         assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in selected_assets}
-        fixtures, payloads = pilot_fixtures(site.fixture_cache)
+        fixture_loader = qualification_fixtures if any(row["id"] == "S03" for row in rows) else pilot_fixtures
+        fixtures, payloads = fixture_loader(site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,
                      "hosts": {name: asdict(host) for name, host in sorted(site.hosts.items())}}
         inventory_data, fixture_data = json_bytes(inventory), json_bytes(fixtures)
@@ -74,7 +75,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
                      "frontend": "build, S01, S02, S08, Unix S05 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, S08, Unix S05 and E01 through E11"}[suite]
+                     "storage": "build, installed Linux S03, S01 and age passphrase cases",
+                     "implemented": "B01 through B06, S01, S02, Linux S03, S08, Unix S05 and E01 through E11"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
                         "matrix": {host: ["not selected"] * 10 for host in hosts},
                         "limits": ["Development pilot: " + selection + " only.",
@@ -82,8 +84,10 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("Unix S05 is selected only for Unix hosts. Native Mac S05 and S03, S04, S06, S07 remain unimplemented.")
+            presentation["limits"].append("Unix S05 is selected only for Unix hosts. Native Mac S05, non-Linux S03, S04, S06 and S07 remain unimplemented.")
             presentation["limits"].append("Unix S05 covers window lifecycle only. Font readability remains unverified; no OCR is used.")
+        if any(row["id"] == "S03" for row in rows):
+            presentation["limits"].append("S03 executes the installed Linux CLI lifecycle only. Helper S04 and non-Linux storage frontends remain unimplemented.")
         inputs = {"catalog.json": json_bytes(catalog), "fixtures.json": fixture_data, "inventory.json": inventory_data,
                   "profiles.json": json_bytes({"schema": 1, "hosts": profiles}),
                   "presentation.json": json_bytes(presentation), "report.html.j2": files("lurker_lab").joinpath("_assets/report.html.j2").read_bytes()

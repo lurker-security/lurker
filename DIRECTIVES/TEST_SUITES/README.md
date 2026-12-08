@@ -29,9 +29,14 @@ Its native Mac adapter remains required. See [the desktop window contract](DESKT
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
 
+Select `lurker-test pilot --suite storage` on a Linux host for the original eight cases plus S03.
+S03 runs the installed CLI through create, three opens, mounted payload checks, and ordinary closes.
+It verifies the native source chain and final release. S04 and non-Linux S03 remain unavailable.
+See [the installed storage contract](STORAGE_FRONTENDS.md). Native acceptance requires an installed-product receipt.
+
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 26 cases per Unix host and 25 on the Mac.
-The coordinator writes one development round report and eleven host reports for the 285 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 27 cases per Linux host, 26 per BSD host, and 25 on the Mac.
+The coordinator writes one development round report and eleven host reports for the 291 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.

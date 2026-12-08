@@ -4,7 +4,7 @@ import hashlib
 
 from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
-from .catalog import pilot_catalog
+from .catalog import LINUX, pilot_catalog
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
@@ -15,16 +15,19 @@ from .file_output_recipe import file_output_recipe
 from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from .schema import case_key, fields, slug
+from .storage_recipe import storage_smoke_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "implemented")
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "implemented")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
-                  "implemented-pilot": "implemented"}
+                  "storage-pilot": "storage", "implemented-pilot": "implemented"}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite not in DEVELOPMENT_SUITES:
         raise ValueError("unknown development suite")
+    if suite == "storage" and not set(hosts) <= LINUX:
+        raise ValueError("storage development selection currently requires Linux hosts")
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
     if suite == "smoke":
         return catalog, rows
@@ -32,6 +35,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     for host in sorted({row["host"] for row in rows}):
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
+        if suite in {"storage", "implemented"} and host in LINUX:
+            additions.append(storage_smoke_recipe(host, "S03"))
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
             if host != "macos":
