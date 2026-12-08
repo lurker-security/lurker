@@ -18,7 +18,8 @@ class NativeTemporaryTests(unittest.TestCase):
     def test_each_worker_gets_a_short_private_directory_on_native_storage(self):
         first, second = self.allocate(), self.allocate()
         self.assertNotEqual(first["path"], second["path"])
-        self.assertLessEqual(len(os.fsencode(first["path"])), 24)
+        self.assertLessEqual(len(os.fsencode(first["path"])), 32)
+        self.assertEqual(Path(first["path"]).parent, Path("/var/tmp").resolve(strict=True))
         info = Path(first["path"]).lstat()
         self.assertEqual((info.st_uid, info.st_mode & 0o777), (os.getuid(), 0o700))
         self.assertEqual((first["device"], first["inode"]), (info.st_dev, info.st_ino))

@@ -23,6 +23,7 @@ Count existing owned Cargo target blocks against the total target estimate.
 Count a hard-linked file once. Do not follow symbolic links. Block the affected build if this count is unavailable.
 Use the selected Cargo cache path and the native installation prefix.
 Set build and source-test `TMPDIR` to a new private `/var/tmp/ll-*` directory.
+Resolve the OS temporary-directory link before allocation. Record the real path.
 Keep this path short. A long round path can exceed the native Unix socket address limit in source tests.
 Record its path, device, inode, and owner in the worker journal and host evidence.
 Measure the temporary directory's actual filesystem before each case.

@@ -181,7 +181,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         phase_retirement = read_json(Path(result["bundle"]) / "evidence/source-target-retirement.json")
         self.assertEqual(phase_retirement, {"schema": 1, "clean": True, "status": "removed"})
         temporary = read_json(Path(result["bundle"]) / "evidence/build-temporary.json")["temporary"]
-        self.assertLessEqual(len(os.fsencode(temporary["path"])), 24)
+        self.assertLessEqual(len(os.fsencode(temporary["path"])), 32)
         self.assertFalse(Path(temporary["path"]).exists())
         self.assertEqual(read_json(Path(result["bundle"]) / "evidence/build-temporary-retirement.json"),
                          {"schema": 1, "clean": True, "status": "removed"})
@@ -242,8 +242,8 @@ class NativeWorkerControlTests(unittest.TestCase):
         def script_failure(case, context):
             executed.append(case.planned["id"])
             environment = context["inputs"].environment
-            self.assertTrue(environment["TMPDIR"].startswith("/var/tmp/ll-"))
-            self.assertLessEqual(len(os.fsencode(environment["TMPDIR"])), 24)
+            self.assertEqual(Path(environment["TMPDIR"]).parent, Path("/var/tmp").resolve(strict=True))
+            self.assertLessEqual(len(os.fsencode(environment["TMPDIR"])), 32)
             self.assertEqual(Path(environment["TMPDIR"]).stat().st_mode & 0o777, 0o700)
             case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
                          environment, observe=lambda result: result["exit"] == 0)

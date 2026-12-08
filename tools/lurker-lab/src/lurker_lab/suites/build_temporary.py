@@ -9,7 +9,10 @@ import tempfile
 
 
 def prepare_temporary():
-    path = Path(tempfile.mkdtemp(prefix="ll-", dir="/var/tmp"))
+    parent = Path("/var/tmp").resolve(strict=True)
+    if str(parent) not in {"/var/tmp", "/tmp", "/private/var/tmp"}:
+        raise ValueError("native temporary directory parent is unsupported")
+    path = Path(tempfile.mkdtemp(prefix="ll-", dir=parent))
     info = path.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
         raise ValueError("native temporary directory ownership is unavailable")
@@ -24,9 +27,9 @@ def retire_temporary(record, *, eligible):
     descriptor = None
     try:
         if (record["schema"] != 1 or record["uid"] != os.getuid()
-                or not re.fullmatch(r"/var/tmp/ll-[A-Za-z0-9_-]{8}", record["path"])):
+                or not re.fullmatch(r"/(?:var/|private/var/)?tmp/ll-[A-Za-z0-9_-]{8}", record["path"])):
             raise ValueError("temporary directory binding is invalid")
-        descriptor = os.open("/var/tmp", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        descriptor = os.open(str(Path(record["path"]).parent), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         name = Path(record["path"]).name
         try:
             info = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
