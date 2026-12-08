@@ -4,14 +4,15 @@ import shutil
 import socket
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.suites.build_temporary import prepare_temporary
+from lurker_lab.suites.build_temporary import prepare_temporary, retire_temporary
 
 
 class NativeTemporaryTests(unittest.TestCase):
     def allocate(self):
         result = prepare_temporary()
-        self.addCleanup(shutil.rmtree, result["path"])
+        self.addCleanup(shutil.rmtree, result["path"], ignore_errors=True)
         return result
 
     def test_each_worker_gets_a_short_private_directory_on_native_storage(self):
@@ -41,3 +42,41 @@ class NativeTemporaryTests(unittest.TestCase):
                 with connected:
                     client.sendall(b"native socket works")
                     self.assertEqual(connected.recv(64), b"native socket works")
+
+    def test_closed_temporary_work_is_removed_without_following_an_internal_link(self):
+        record = self.allocate()
+        external = tempfile.TemporaryDirectory()
+        self.addCleanup(external.cleanup)
+        sentinel = Path(external.name) / "unrelated"
+        sentinel.write_bytes(b"keep")
+        root = Path(record["path"])
+        (root / "source-test-output").write_bytes(b"temporary compilation data")
+        (root / "outside").symlink_to(external.name, target_is_directory=True)
+        self.assertEqual(retire_temporary(record, eligible=True), {"schema": 1, "clean": True, "status": "removed"})
+        self.assertFalse(root.exists())
+        self.assertEqual(sentinel.read_bytes(), b"keep")
+
+    def test_live_resources_keep_the_original_temporary_directory(self):
+        record = self.allocate()
+        result = retire_temporary(record, eligible=False)
+        self.assertFalse(result["clean"])
+        self.assertTrue(Path(record["path"]).is_dir())
+
+    def test_removal_must_verify_absence_before_claiming_clean(self):
+        record = self.allocate()
+        with patch("lurker_lab.suites.build_temporary.shutil.rmtree"):
+            self.assertFalse(retire_temporary(record, eligible=True)["clean"])
+        self.assertTrue(Path(record["path"]).is_dir())
+
+    def test_replaced_directory_and_outside_path_cannot_be_removed(self):
+        record = self.allocate()
+        original = Path(record["path"])
+        saved = original.with_name(original.name + "-saved")
+        original.rename(saved)
+        self.addCleanup(shutil.rmtree, saved)
+        original.mkdir(mode=0o700)
+        (original / "replacement").write_bytes(b"keep")
+        self.assertFalse(retire_temporary(record, eligible=True)["clean"])
+        self.assertEqual((original / "replacement").read_bytes(), b"keep")
+        self.assertFalse(retire_temporary(record | {"path": str(saved)}, eligible=True)["clean"])
+        self.assertTrue(saved.is_dir())

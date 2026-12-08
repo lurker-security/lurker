@@ -2,6 +2,8 @@
 
 import os
 from pathlib import Path
+import re
+import shutil
 import stat
 import tempfile
 
@@ -12,3 +14,36 @@ def prepare_temporary():
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
         raise ValueError("native temporary directory ownership is unavailable")
     return {"schema": 1, "path": str(path), "device": info.st_dev, "inode": info.st_ino, "uid": info.st_uid}
+
+
+def retire_temporary(record, *, eligible):
+    if record is None:
+        return {"schema": 1, "clean": True, "status": "absent"}
+    if not eligible:
+        return {"schema": 1, "clean": False, "status": "retained", "reason": "native-resources-retained"}
+    descriptor = None
+    try:
+        if (record["schema"] != 1 or record["uid"] != os.getuid()
+                or not re.fullmatch(r"/var/tmp/ll-[A-Za-z0-9_-]{8}", record["path"])):
+            raise ValueError("temporary directory binding is invalid")
+        descriptor = os.open("/var/tmp", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        name = Path(record["path"]).name
+        try:
+            info = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
+        except FileNotFoundError:
+            return {"schema": 1, "clean": True, "status": "absent"}
+        if (not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700
+                or (info.st_dev, info.st_ino, info.st_uid) != (record["device"], record["inode"], record["uid"])
+                or not shutil.rmtree.avoids_symlink_attacks):
+            raise ValueError("temporary directory identity changed")
+        shutil.rmtree(name, dir_fd=descriptor)
+        try:
+            os.stat(name, dir_fd=descriptor, follow_symlinks=False)
+        except FileNotFoundError:
+            return {"schema": 1, "clean": True, "status": "removed"}
+        raise ValueError("temporary directory remains after removal")
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"schema": 1, "clean": False, "status": "retained", "reason": "temporary-cleanup-unverified"}
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
