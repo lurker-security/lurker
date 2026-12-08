@@ -113,6 +113,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
     elif operation == "cli-storage":
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
+    elif operation == "linux-create-policy":
+        work = GIB
     finalization = recipe["phase"] == "finalize"
     if finalization:
         work = reports = temporary = 0

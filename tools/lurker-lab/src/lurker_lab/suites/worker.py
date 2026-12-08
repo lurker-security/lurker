@@ -41,6 +41,8 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 def required_capabilities(recipe):
     if recipe['operation'] == 'cli-storage':
         return {'kernel.module.dm_crypt'}
+    if recipe['operation'] == 'linux-create-policy':
+        return {'host.linux-filesystem'}
     if recipe['operation'] == 'file-dependencies':
         return set()
     if recipe['operation'] == 'file-truncated' and recipe['host'] == 'macos':

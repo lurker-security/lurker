@@ -156,3 +156,13 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], GIB)
         self.assertFalse(result["filesystems"]["2"]["ready"])
+
+    def test_file_policy_refusal_has_its_own_space_without_a_protected_storage_fixture(self):
+        def native(path):
+            return observed(path, 0, 2) if str(path).startswith("/var/db/") else observed(path, 2 * GIB)
+        with patch("lurker_lab.suites.capacity.volume", side_effect=native):
+            result = case_capacity(self.roots, "/lab/job", self.environment, "debian",
+                                   {"operation": "linux-create-policy", "phase": "exercise"})
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["paths"]["work"]["additional_bytes"], GIB)
+        self.assertNotIn("encrypted-fixture", result["paths"])
