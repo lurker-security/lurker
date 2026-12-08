@@ -1,0 +1,131 @@
+"""Fixed Linux cryptsetup prompts, bound to the original staged image or kernel loop."""
+
+import os
+from pathlib import Path
+import re
+
+from lurker_lab.common.records import json_bytes
+from .bundles import load_json
+from .catalog import LINUX
+from .linux_loop_identity import storage_source_record
+from .mount_paths import open_mount_directory
+from .storage_commands import storage_paths
+
+
+def linux_prompt_context(host, action, image, mountpoint, owner, source=None):
+    storage_paths(image,mountpoint)
+    if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
+            or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
+            or owner['uid']<=0 or (action=='create')!=(source is None)):
+        raise ValueError('Linux storage prompt context requires its assigned action, owner and source')
+    if source is not None:
+        if (not isinstance(source,dict) or set(source)!={'device','inode','mode','uid','gid','links','bytes'}
+                or any(type(value) is not int or value<0 for value in source.values())
+                or not source['device'] or not source['inode'] or source['uid']!=owner['uid']
+                or source['mode']!=0o100600 or source['links']!=1 or source['bytes']!=536870912):
+            raise ValueError('Linux storage prompt context requires its private smoke image identity')
+    return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,
+                                 'lock':owner,'source':source}))
+
+
+def validate_linux_prompt_context(context):
+    if (not isinstance(context,dict) or set(context)!={'schema','host','action','image','mountpoint','lock','source'}
+            or type(context['schema']) is not int or context['schema']!=1):
+        raise ValueError('unknown Linux storage prompt context schema')
+    return linux_prompt_context(context['host'],context['action'],context['image'],context['mountpoint'],
+                                context['lock'],context['source'])
+
+
+class LinuxStoragePrompts:
+    lookbehind=8192
+
+    def __init__(self, context, pid, observe_loop=None):
+        import platform
+        self.context=validate_linux_prompt_context(context)
+        if (platform.system()!='Linux' or os.geteuid()==0 or os.getuid()!=os.geteuid()
+                or os.getuid()!=self.context['lock']['uid'] or type(pid) is not int or pid<=0
+                or (self.context['action']!='create' and not callable(observe_loop))):
+            raise ValueError('Linux storage prompts require their original native login-user command')
+        self.pid,self.observe_loop=pid,observe_loop
+        self.staged=None;self.bound=None;self.loop=None;self.next_prompt=0
+        self.prompts=['linux-format','linux-verify','linux-initialize'] if self.context['action']=='create' else ['linux-open']
+
+    def _stage(self, path):
+        if self.staged is None:
+            image=Path(self.context['image']);prefix='.'+image.name+'.lurker-tmp-'+str(self.pid)+'-'
+            if (Path(path).parent!=image.parent or str(Path(path))!=path
+                    or not Path(path).name.startswith(prefix)):
+                raise ValueError('cryptsetup stage differs from the original CLI source and PID')
+            suffix=Path(path).name[len(prefix):]
+            match=re.fullmatch(r'([1-9][0-9]{0,29})-(0|[1-9][0-9]{0,3})',suffix)
+            if match is None or int(match[2])>=1024:
+                raise ValueError('cryptsetup stage has a different publication identity')
+        elif path!=self.staged:
+            raise ValueError('cryptsetup changed its original stage path')
+        parent=open_mount_directory(str(Path(path).parent))
+        try:
+            descriptor=os.open(Path(path).name,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent)
+            try:
+                before=os.fstat(descriptor);record=storage_source_record(before)
+                if (record['mode']!=0o100600 or record['links']!=1 or record['uid']!=os.getuid()
+                        or record['bytes']!=536870912 or (self.bound is not None and record!=self.bound)):
+                    raise ValueError('cryptsetup stage no longer has its original private source identity')
+                current=os.stat(Path(path).name,dir_fd=parent,follow_symlinks=False)
+                stable=lambda info:(storage_source_record(info),info.st_mtime_ns,info.st_ctime_ns)
+                if stable(before)!=stable(current) or stable(before)!=stable(os.fstat(descriptor)):
+                    raise ValueError('cryptsetup stage changed during source admission')
+            finally:os.close(descriptor)
+        finally:os.close(parent)
+        self.staged,self.bound=path,record
+
+    def _loop(self, path):
+        if re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})',path) is None or (self.loop is not None and self.loop!=path):
+            raise ValueError('cryptsetup changed its original whole loop device')
+        value=self.observe_loop(path)
+        source=self.context['source']
+        required={'schema','system','boot','image','source','loop','device','inode','offset','size_limit','number',
+                  'readonly','autoclear','direct_io','bytes','block_device'}
+        if (not isinstance(value,dict) or set(value)!=required or type(value['schema']) is not int or value['schema']!=1
+                or value['system']!='Linux' or value['boot']!=self.context['lock'].get('boot')
+                or value['image']!=self.context['image'] or json_bytes(value['source'])!=json_bytes(source) or value['loop']!=path
+                or any(type(value[name]) is not int for name in ('device','inode','offset','size_limit','number','bytes','block_device'))
+                or any(type(value[name]) is not bool for name in ('readonly','autoclear','direct_io'))
+                or value['device']!=source['device'] or value['inode']!=source['inode']
+                or value['offset']!=0 or value['size_limit']!=0 or value['bytes']!=source['bytes']
+                or value['readonly'] or not value['autoclear'] or value['number']!=int(path[9:])
+                or value['block_device']!=os.makedev(7,value['number'])):
+            raise ValueError('cryptsetup loop has no exact writable original kernel backing proof')
+        self.loop=path
+
+    def match(self, tail, supplied):
+        if supplied!=self.next_prompt:return 'unexpected-credential-prompt'
+        line=tail.split(b'\n')[-1].lstrip(b'\r').rstrip(b' \t')
+        if line==b'Verify passphrase:':
+            if self.context['action']!='create' or supplied!=1:return 'unexpected-credential-prompt'
+            try:self._stage(self.staged)
+            except (OSError,ValueError,TypeError):return 'storage-prompt-source-mismatch'
+            return 'prompt'
+        prefix=b'Enter passphrase for '
+        if line.startswith(prefix) and line.endswith(b':'):
+            if len(line)>4352:return 'storage-prompt-source-mismatch'
+            try:
+                path=line[len(prefix):-1].decode('utf-8','strict')
+                if self.context['action']=='create':
+                    if supplied not in {0,2}:return 'unexpected-credential-prompt'
+                    self._stage(path)
+                else:
+                    if supplied!=0:return 'unexpected-credential-prompt'
+                    self._loop(path)
+            except (OSError,ValueError,TypeError,UnicodeError):return 'storage-prompt-source-mismatch'
+            return 'prompt'
+        # A long native path must not evade the generic 128-byte prompt guard.
+        if re.search(rb'(?:passphrase|password)[^\r\n]*:[ \t]*$',line,re.I):return 'unexpected-credential-prompt'
+        return 'waiting'
+
+    def before_submit(self, supplied):
+        if supplied!=self.next_prompt:raise ValueError('cryptsetup prompt submission order changed')
+        if self.context['action']=='create':self._stage(self.staged)
+        else:self._loop(self.loop)
+
+    def submitted(self):
+        self.next_prompt+=1

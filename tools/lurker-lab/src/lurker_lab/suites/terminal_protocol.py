@@ -10,7 +10,7 @@ OSC = re.compile(rb"\x1b\].*?(?:\x07|\x1b\\)", re.S)
 CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
-def terminal_prompt(transcript, consumed, prompts, supplied, pending):
+def terminal_prompt(transcript, consumed, prompts, supplied, pending, matcher=None):
     visible = bytes(transcript)
     plain = b'\x1b' not in visible
     if not plain:
@@ -19,7 +19,10 @@ def terminal_prompt(transcript, consumed, prompts, supplied, pending):
     if AUTHORIZATION.search(tail):
         return 'authorization-prompt', consumed
     if pending is None:
-        if supplied < len(prompts) and tail.rstrip(b' \t').endswith(prompts[supplied].rstrip(b' \t')):
+        if matcher is not None:
+            event=matcher.match(tail,supplied)
+            if event!='waiting':return event,len(visible) if event=='prompt' else consumed
+        elif supplied < len(prompts) and tail.rstrip(b' \t').endswith(prompts[supplied].rstrip(b' \t')):
             return 'prompt', len(visible)
         if CREDENTIAL.search(tail):
             return 'unexpected-credential-prompt', consumed
@@ -27,7 +30,8 @@ def terminal_prompt(transcript, consumed, prompts, supplied, pending):
     # Inspect every new byte before advancing, including a large current read.
     # A later escape terminator can change earlier visible offsets. Preserve
     # the original cursor whenever display escapes are present.
-    return 'waiting', max(consumed, len(visible) - 512) if plain else consumed
+    lookbehind=512 if matcher is None else matcher.lookbehind
+    return 'waiting', max(consumed, len(visible) - lookbehind) if plain else consumed
 
 
 def terminal_echo(pending, hidden_since, now, flags):

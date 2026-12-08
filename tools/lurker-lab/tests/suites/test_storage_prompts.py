@@ -1,0 +1,122 @@
+"""Frozen cryptsetup prompt controls; mock kernel facts never supply product evidence."""
+
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock,patch
+
+from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,
+                                               validate_linux_prompt_context)
+from lurker_lab.suites.terminal_protocol import terminal_prompt
+
+
+class StoragePromptControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
+        self.root=Path(temporary.name).resolve();self.image=str(self.root/'image');self.mountpoint=str(self.root/'mount')
+        self.owner={'uid':os.getuid(),'host_id':'debian','boot':'original-boot'};self.pid=7391
+        self.stage=self.root/('.image.lurker-tmp-'+str(self.pid)+'-1234567890123456789-0')
+        self.make_image(self.stage)
+        self.enterContext(patch('platform.system',return_value='Linux'))
+
+    def make_image(self,path):
+        descriptor=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        os.ftruncate(descriptor,536870912);os.close(descriptor)
+
+    def context(self,action='create'):
+        source=None if action=='create' else storage_source_record(self.stage.stat())
+        return linux_prompt_context('debian',action,self.image,self.mountpoint,self.owner,source)
+
+    def prompt(self,path):return b'Enter passphrase for '+os.fsencode(path)+b': '
+
+    def observe(self,path):
+        source=storage_source_record(self.stage.stat());number=int(path[9:])
+        return {'schema':1,'system':'Linux','boot':'original-boot','image':self.image,'source':source,'loop':path,
+                'device':source['device'],'inode':source['inode'],'offset':0,'size_limit':0,'number':number,
+                'readonly':False,'autoclear':True,'direct_io':False,'bytes':536870912,'block_device':os.makedev(7,number)}
+
+    def test_create_accepts_only_its_three_native_prompts_and_rechecks_before_each_submission(self):
+        matcher=LinuxStoragePrompts(self.context(),self.pid)
+        self.assertEqual(matcher.prompts,['linux-format','linux-verify','linux-initialize'])
+        for supplied,prompt in enumerate((self.prompt(self.stage),b'Verify passphrase: ',self.prompt(self.stage))):
+            self.assertEqual(terminal_prompt(prompt,0,[],supplied,None,matcher)[0],'prompt')
+            matcher.before_submit(supplied);matcher.submitted()
+        self.assertEqual(terminal_prompt(self.prompt(self.stage),0,[],3,None,matcher)[0],'unexpected-credential-prompt')
+
+    def test_unknown_stage_wrong_cli_pid_wrong_parent_or_invalid_publication_suffix_cannot_match(self):
+        for path in (str(self.stage).replace('-7391-','-7392-'),str(self.stage).replace('-0','-1024'),
+                     str(self.root/'.image.lurker-tmp-7391-0-0'),str(self.root/'other' /self.stage.name),
+                     self.image,str(self.stage)+'-extra'):
+            matcher=LinuxStoragePrompts(self.context(),self.pid)
+            self.assertEqual(matcher.match(self.prompt(path),0),'storage-prompt-source-mismatch',path)
+
+    def test_wrong_prompt_order_extra_password_or_generic_text_cannot_request_a_secret(self):
+        for text in (b'Verify passphrase: ',b'Passphrase: ',b'Password: ',b'Enter passphrase for '+b'x'*4000+b': '):
+            matcher=LinuxStoragePrompts(self.context(),self.pid)
+            self.assertNotEqual(terminal_prompt(text,0,[],0,None,matcher)[0],'prompt')
+        matcher=LinuxStoragePrompts(self.context(),self.pid)
+        self.assertEqual(matcher.match(b'progress without a credential question',0),'waiting')
+
+    def test_authorization_refusal_takes_priority_even_over_a_known_image_prompt(self):
+        for prefix in (b'[sudo] ',b'doas ',b'polkit ',b'password for operator\n'):
+            matcher=LinuxStoragePrompts(self.context(),self.pid)
+            with patch.object(matcher,'match') as match:
+                event,_=terminal_prompt(prefix+self.prompt(self.stage),0,[],0,None,matcher)
+                self.assertEqual(event,'authorization-prompt');match.assert_not_called()
+
+    def test_source_replacement_or_mode_change_between_prompt_and_send_refuses(self):
+        matcher=LinuxStoragePrompts(self.context(),self.pid)
+        self.assertEqual(matcher.match(self.prompt(self.stage),0),'prompt')
+        self.stage.chmod(0o644)
+        with self.assertRaises(ValueError):matcher.before_submit(0)
+        self.stage.chmod(0o600);self.stage.rename(self.root/'original');self.make_image(self.stage)
+        with self.assertRaises(ValueError):matcher.before_submit(0)
+
+    def test_source_alias_multiple_links_and_nonprivate_stage_refuse(self):
+        original=self.root/'original';self.stage.rename(original);self.stage.symlink_to(original)
+        matcher=LinuxStoragePrompts(self.context(),self.pid)
+        self.assertEqual(matcher.match(self.prompt(self.stage),0),'storage-prompt-source-mismatch')
+        self.stage.unlink();os.link(original,self.stage)
+        self.assertEqual(matcher.match(self.prompt(self.stage),0),'storage-prompt-source-mismatch')
+
+    def test_partial_large_prompt_keeps_its_path_until_the_final_colon_arrives(self):
+        parent=self.root
+        for index in range(8):parent=parent/(str(index)+'x'*99);parent.mkdir()
+        stage=parent/self.stage.name;self.make_image(stage)
+        context=linux_prompt_context('debian','create',str(parent/'image'),self.mountpoint,self.owner)
+        matcher=LinuxStoragePrompts(context,self.pid);prompt=self.prompt(stage)
+        transcript=b'progress\n'+prompt[:-2]
+        event,consumed=terminal_prompt(transcript,0,[],0,None,matcher)
+        self.assertEqual((event,consumed),('waiting',0))
+        self.assertEqual(terminal_prompt(transcript+b': ',consumed,[],0,None,matcher)[0],'prompt')
+
+    def test_open_requires_live_exact_writable_autoclear_kernel_identity_and_rechecks_it_before_send(self):
+        observer=Mock(side_effect=self.observe);matcher=LinuxStoragePrompts(self.context('open-write'),self.pid,observer)
+        self.assertEqual(matcher.prompts,['linux-open'])
+        self.assertEqual(matcher.match(self.prompt('/dev/loop8'),0),'prompt')
+        matcher.before_submit(0);self.assertEqual(observer.call_count,2);matcher.submitted()
+        self.assertEqual(matcher.match(self.prompt('/dev/loop8'),1),'unexpected-credential-prompt')
+
+    def test_open_rejects_foreign_boot_source_extent_node_access_and_extra_native_text(self):
+        valid=self.observe('/dev/loop8')
+        for change in ({'boot':'other'},{'source':valid['source']|{'inode':1}},{'inode':1},
+                       {'offset':512},{'size_limit':1024},{'readonly':True},{'autoclear':False},
+                       {'readonly':0},{'number':True},{'block_device':os.makedev(7,9)},
+                       {'native_text':'must not become an observation'}):
+            matcher=LinuxStoragePrompts(self.context('open-verify'),self.pid,lambda _:valid|change)
+            self.assertEqual(matcher.match(self.prompt('/dev/loop8'),0),'storage-prompt-source-mismatch',change)
+        matcher=LinuxStoragePrompts(self.context('open-append'),self.pid,lambda _:valid)
+        for path in ('/dev/loop08','/dev/loop8p1',self.image):
+            self.assertEqual(matcher.match(self.prompt(path),0),'storage-prompt-source-mismatch')
+
+    def test_unknown_context_fields_wrong_identity_and_absent_native_observer_cannot_enable_a_policy(self):
+        context=self.context()
+        for changed in (context|{'schema':True},context|{'regex':'.*'},context|{'host':'macos'},
+                        context|{'source':{}},context|{'action':'close-write'}):
+            with self.assertRaises(ValueError):validate_linux_prompt_context(changed)
+        with self.assertRaises(ValueError):LinuxStoragePrompts(self.context('open-write'),self.pid)
+        with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid+0.5)
+        with patch('os.geteuid',return_value=0):
+            with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid)
