@@ -38,7 +38,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
         if suite in {"storage", "implemented"} and host in LINUX:
-            additions.append(storage_smoke_recipe(host, "S03"))
+            additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))

@@ -179,7 +179,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(case.steps[-1]['id'],'open-write-source-chain-match');self.assertEqual(self.payload_calls,[])
         self.assertEqual(self.frontend_calls,['create','open-write','cleanup-close-write'])
 
-    def test_cli_admission_keeps_helper_unregistered_and_full_qualification_incomplete(self):
-        self.assertIn('cli-storage',supported_operations('debian'));self.assertNotIn('helper-storage',supported_operations('debian'))
+    def test_both_linux_frontends_are_registered_and_full_qualification_remains_incomplete(self):
+        self.assertIn('cli-storage',supported_operations('debian'));self.assertIn('helper-storage',supported_operations('debian'))
         self.assertEqual(len(pilot_recipes('debian','1'*64)),8)
         with self.assertRaises(ValueError):qualification_catalog()

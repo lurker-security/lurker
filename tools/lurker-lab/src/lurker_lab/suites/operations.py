@@ -56,7 +56,7 @@ def supported_operations(host_id):
     if host_id != "macos":
         result.add("desktop-smoke")
     if host_id in LINUX:
-        result.update({"cli-storage", "linux-create-policy", "linux-device-policy"})
+        result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy"})
     return result
 
 
@@ -67,7 +67,7 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
-    if operation == "cli-storage":
+    if operation in {"cli-storage", "helper-storage"}:
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == "linux-create-policy":
         return linux_create_policy(case, inputs, identity, state)

@@ -1,4 +1,4 @@
-"""Installed Linux CLI storage sequence; the helper sequence remains unregistered."""
+"""Installed Linux CLI and private-helper storage sequences."""
 
 import os
 import platform

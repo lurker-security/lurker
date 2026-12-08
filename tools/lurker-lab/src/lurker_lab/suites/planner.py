@@ -75,9 +75,9 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
                      "frontend": "build, S01, S02, S08, Unix S05 and age passphrase cases",
-                     "storage": "build, installed Linux S03, S01 and age passphrase cases",
+                     "storage": "build, installed Linux S03/S04, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, Linux S03, S08, Unix S05, E01 through E11 and Linux L08 file and device refusals"}[suite]
+                     "implemented": "B01 through B06, S01, S02, Linux S03/S04, S08, Unix S05, E01 through E11 and Linux L08 file and device refusals"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
                         "matrix": {host: ["not selected"] * 10 for host in hosts},
                         "limits": ["Development pilot: " + selection + " only.",
@@ -85,10 +85,10 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("Unix S05 is selected only for Unix hosts. Native Mac S05, non-Linux S03, S04, S06 and S07 remain unimplemented.")
+            presentation["limits"].append("Unix S05 is selected only for Unix hosts. Native Mac S05, non-Linux S03/S04, S06 and S07 remain unimplemented.")
             presentation["limits"].append("Unix S05 covers window lifecycle only. Font readability remains unverified; no OCR is used.")
         if any(row["id"] == "S03" for row in rows):
-            presentation["limits"].append("S03 executes the installed Linux CLI lifecycle only. Helper S04 and non-Linux storage frontends remain unimplemented.")
+            presentation["limits"].append("S03 and S04 execute the installed Linux CLI and helper lifecycles. Non-Linux storage frontends remain unimplemented.")
         if any(row["id"] == "L08" for row in rows):
             presentation["limits"].append("L08 covers APFS, UFS2, HAMMER2 and ZFS file refusals and one owned-loop device refusal. This gives no physical-device qualification credit.")
         inputs = {"catalog.json": json_bytes(catalog), "fixtures.json": fixture_data, "inventory.json": inventory_data,

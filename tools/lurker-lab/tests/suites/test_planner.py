@@ -64,7 +64,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 321)
+        self.assertEqual(len(frozen["plan"]["plan"]), 327)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -101,7 +101,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 321)
+        self.assertEqual(len(frozen["plan"]["plan"]), 327)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item
@@ -110,14 +110,14 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_storage_selection_freezes_every_payload_before_ssh_and_keeps_missing_inputs_explicit(self):
         from lurker_lab.suites.payload_spec import storage_sources
         frozen = verify_archive(self.prepare(suite="storage"))
-        self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("storage-pilot", 9))
+        self.assertEqual((frozen["catalog"]["kind"], len(frozen["plan"]["plan"])), ("storage-pilot", 10))
         import json
         lock = json.loads(frozen["files"]["fixtures.json"])
         self.assertEqual(lock["kind"], "qualification")
         self.assertEqual(set(lock["payloads"]), set(storage_sources()))
         self.assertTrue(lock["payloads"]["page.txt"]["available"])
         self.assertFalse(lock["payloads"]["ethereum.pdf"]["available"])
-        self.assertIn("S03", {row["id"] for row in frozen["plan"]["plan"]})
+        self.assertTrue({"S03","S04"}<={row["id"] for row in frozen["plan"]["plan"]})
 
     def test_unknown_suite_is_rejected_before_source_or_host_operations(self):
         with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("invalid selection must not read source")):
