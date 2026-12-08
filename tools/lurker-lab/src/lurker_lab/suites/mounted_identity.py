@@ -1,0 +1,90 @@
+"""Hold and revalidate a live native mount before every mounted payload action."""
+
+import os
+from pathlib import Path
+import platform
+import re
+import stat
+
+from lurker_lab.common.records import json_bytes
+from .bundles import load_json
+from .linux_state import mount_inventory
+from .mount_paths import mount_root_metadata, open_mount_directory
+
+
+def mount_unescape(value):
+    if re.search(r'\\(?!040|011|012|134)',value):
+        raise ValueError('native mount path contains an unknown escape')
+    return re.sub(r'\\(040|011|012|134)',lambda match:chr(int(match[1],8)),value)
+
+
+def linux_mount_identity(path, descriptor, proc='/proc'):
+    proc = Path(proc)
+    rows = mount_inventory((proc/'self/mountinfo').read_text())
+    selected = [row for row in rows if mount_unescape(row['mountpoint']) == path]
+    if len(selected) != 1:
+        raise ValueError('payload path is not one exact live native mount')
+    row = selected[0]
+    info = os.fstat(descriptor)
+    fdinfo = (proc/'self/fdinfo'/str(descriptor)).read_text().splitlines()
+    ids = [line.split(':',1)[1].strip() for line in fdinfo if line.startswith('mnt_id:')]
+    if (ids != [str(row['id'])] or row['device'] != str(os.major(info.st_dev))+':'+str(os.minor(info.st_dev))
+            or any(len(set(row[key]) & {'ro','rw'}) != 1 for key in ('options','super_options'))):
+        raise ValueError('held descriptor does not match a complete native mount identity')
+    namespace = (proc/'self/ns/mnt').readlink().as_posix()
+    if re.fullmatch(r'mnt:\[[1-9][0-9]*\]',namespace) is None:
+        raise ValueError('payload mount namespace is malformed')
+    current = open_mount_directory(path)
+    try:
+        if mount_root_metadata(os.fstat(current)) != mount_root_metadata(info):
+            raise ValueError('payload mount path differs from its held descriptor')
+    finally:os.close(current)
+    return {'schema':1,'system':'Linux','namespace':namespace,'mount_id':str(row['id']),
+            'fsid_authority':'mountinfo-fdinfo','mountpoint':path,'source':mount_unescape(row['source']),
+            'filesystem':row['filesystem'],'readonly':any('ro' in row[key] for key in ('options','super_options')),
+            'mount_root':mount_unescape(row['root']),'root':mount_root_metadata(info)}
+
+
+def mounted_identity(path, descriptor, probe=None):
+    if platform.system() == 'Linux':
+        return linux_mount_identity(path,descriptor)
+    if probe is None:
+        raise ValueError('the native BSD or Apple descriptor observer is unavailable')
+    return probe.identity(path,descriptor)
+
+
+class MountGuard:
+    def __init__(self, path, expected, uid, probe=None):
+        if (os.geteuid() == 0 or type(uid) is not int or uid <= 0 or uid != os.getuid() or uid != os.geteuid()
+                or path == '/' or not isinstance(expected,dict) or expected.get('mountpoint') != path
+                or expected.get('system') != platform.system()):
+            raise ValueError('mounted payload requires its assigned login user and disposable native mount')
+        self._expected_bytes = json_bytes(expected)
+        self.path,self.expected,self.uid,self.probe = path,load_json(self._expected_bytes),uid,probe
+        self.descriptor = open_mount_directory(path)
+        try:
+            if not stat.S_ISDIR(os.fstat(self.descriptor).st_mode):
+                raise ValueError('mounted payload root is not a directory')
+            self.check()
+        except BaseException:
+            self.close()
+            raise
+
+    def check(self, writable=False):
+        if self.descriptor is None or os.getuid() != self.uid or os.geteuid() != self.uid:
+            raise ValueError('mounted payload caller or held descriptor changed')
+        current = mounted_identity(self.path,self.descriptor,self.probe)
+        if json_bytes(current) != self._expected_bytes or type(current.get('readonly')) is not bool or (writable and current['readonly']):
+            raise ValueError('mounted payload identity changed or write access is unavailable')
+        return current
+
+    def close(self):
+        if self.descriptor is not None:
+            os.close(self.descriptor)
+            self.descriptor = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self,*args):
+        self.close()

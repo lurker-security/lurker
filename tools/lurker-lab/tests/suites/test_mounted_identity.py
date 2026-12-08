@@ -1,0 +1,91 @@
+import copy
+import os
+from pathlib import Path
+import platform
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.suites.mount_paths import mount_root_metadata, open_mount_directory
+from lurker_lab.suites.mounted_identity import MountGuard, linux_mount_identity, mount_unescape
+
+
+class MountedIdentityControls(unittest.TestCase):
+    def setUp(self):
+        directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
+        self.root=Path(directory.name).resolve();self.proc=self.root/'proc'
+        (self.proc/'self/fdinfo').mkdir(parents=True);(self.proc/'self/ns').mkdir()
+        (self.proc/'self/ns/mnt').symlink_to('mnt:[123]')
+        self.path=self.root/'owned mount';self.path.mkdir()
+        self.fd=open_mount_directory(str(self.path));self.addCleanup(os.close,self.fd)
+        info=os.fstat(self.fd)
+        self.row='35 24 '+str(os.major(info.st_dev))+':'+str(os.minor(info.st_dev))+' / '+str(self.path).replace(' ',r'\040')+' rw - ext4 /dev/owned rw\n'
+        (self.proc/'self/mountinfo').write_text(self.row)
+        (self.proc/'self/fdinfo'/str(self.fd)).write_text('pos:\t0\nmnt_id:\t35\n')
+
+    def test_linux_exact_mount_binds_device_fd_mount_id_namespace_and_escaped_path(self):
+        value=linux_mount_identity(str(self.path),self.fd,self.proc)
+        self.assertEqual((value['mountpoint'],value['mount_id'],value['namespace']),(str(self.path),'35','mnt:[123]'))
+        self.assertEqual(value['root'],mount_root_metadata(os.fstat(self.fd)))
+        self.assertIs(value['readonly'],False)
+
+    def test_absent_duplicate_wrong_fd_or_device_and_ambiguous_access_refuse(self):
+        for row in (self.row.replace(str(self.path).replace(' ',r'\040'),'/other'),self.row+self.row.replace('35 24','36 24'),
+                    self.row.replace('35 24','36 24'),self.row.replace(' rw -',' ro,rw -'),self.row.replace(' - ext4',' - ext4').replace('/dev/owned rw','/dev/owned defaults')):
+            (self.proc/'self/mountinfo').write_text(row)
+            with self.assertRaises(ValueError):linux_mount_identity(str(self.path),self.fd,self.proc)
+
+    def test_one_readonly_layer_prevents_writes_even_if_the_other_layer_is_readwrite(self):
+        (self.proc/'self/mountinfo').write_text(self.row.replace('/dev/owned rw','/dev/owned ro'))
+        self.assertIs(linux_mount_identity(str(self.path),self.fd,self.proc)['readonly'],True)
+
+    def test_escape_decoder_cannot_turn_an_escaped_backslash_into_a_second_escape(self):
+        self.assertEqual(mount_unescape(r'/path\134040'),r'/path\040')
+        self.assertEqual(mount_unescape(r'/path\040space'),'/path space')
+        with self.assertRaises(ValueError):mount_unescape(r'/unknown\777')
+
+    def test_guard_refuses_os_root_root_identity_and_a_replaced_mount_before_io(self):
+        expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':False,'root':mount_root_metadata(os.fstat(self.fd))}
+        with self.assertRaises(ValueError):MountGuard('/',expected,os.getuid())
+        with self.assertRaises(ValueError):MountGuard(str(self.path),expected,0)
+        with patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=copy.deepcopy(expected)) as observe:
+            with MountGuard(str(self.path),expected,os.getuid()) as guard:
+                self.assertEqual(guard.check(writable=True),expected)
+                observe.return_value=expected|{'root':{}}
+                with self.assertRaisesRegex(ValueError,'identity changed'):guard.check(writable=True)
+            self.assertIsNone(guard.descriptor)
+
+    def test_guard_allows_readonly_verification_but_never_readonly_mutation(self):
+        expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':True}
+        with patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=expected):
+            with MountGuard(str(self.path),expected,os.getuid()) as guard:
+                guard.check()
+                with self.assertRaisesRegex(ValueError,'write access'):guard.check(writable=True)
+
+    def test_expected_mount_record_is_frozen_and_boolean_metadata_cannot_replace_an_integer(self):
+        expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':False,'root':{'inode':1}}
+        with patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=copy.deepcopy(expected)) as observe:
+            with MountGuard(str(self.path),expected,os.getuid()) as guard:
+                expected['root']['inode']=2
+                self.assertEqual(guard.check()['root']['inode'],1)
+                observe.return_value=guard.expected|{'root':{'inode':True}}
+                with self.assertRaisesRegex(ValueError,'identity changed'):guard.check()
+
+
+@unittest.skipUnless(platform.system()=='Linux','native Linux descriptor identity is required')
+class NativeLinuxMountIdentityControls(unittest.TestCase):
+    def test_native_root_is_observable_but_not_a_disposable_payload_target(self):
+        descriptor=open_mount_directory('/')
+        try:
+            expected=linux_mount_identity('/',descriptor)
+            self.assertEqual(expected['root'],mount_root_metadata(os.fstat(descriptor)))
+            self.assertEqual(expected['mountpoint'],'/')
+        finally:os.close(descriptor)
+        with self.assertRaisesRegex(ValueError,'disposable native mount'):MountGuard('/',expected,os.getuid())
+
+    def test_plain_unmounted_directory_never_supplies_a_native_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=str(Path(directory).resolve());descriptor=open_mount_directory(path)
+            try:
+                with self.assertRaisesRegex(ValueError,'exact live native mount'):linux_mount_identity(path,descriptor)
+            finally:os.close(descriptor)
