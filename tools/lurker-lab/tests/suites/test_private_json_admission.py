@@ -121,4 +121,3 @@ class PrivateJsonAdmissionEnvelopeControls(unittest.TestCase):
                                          tools_archive='/not-read.zip',tools_sha256='a'*64,helper_admission=changed)
                 self.assertFalse(root.exists())
             launched.assert_not_called()
-
