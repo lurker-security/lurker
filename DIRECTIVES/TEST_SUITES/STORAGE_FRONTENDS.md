@@ -91,6 +91,37 @@ Keep `invocation_policy_proven` false for header observations. Do not infer comm
 Keep salts, verifier bytes, metadata checksums, and raw JSON in memory. Do not publish them or their digests.
 These checks do not authenticate keyslot contents without the credential.
 
+### Native create option observations
+
+Use `observe_cli_create_invocation()` to observe the installed CLI's native crypto child.
+Require the fixed installed CLI path and admitted package digest.
+Resolve cryptsetup only from protected native system paths. Bind its executable inode and digest to the live process.
+Use `linux_original_ancestry()` to join the crypto child to the original login CLI.
+Limit the chain to 16 processes. Repeat every original birth, parent, credential, boot, and namespace observation.
+Reject foreign, replaced, terminal, cyclic, or unrelated process chains.
+
+Bind the publication stage to the original CLI PID, image parent, image name, and bounded suffix.
+Hold and recheck its private source identity while reading the native invocation.
+Read arguments only after native executable admission. Do not publish raw arguments or process command names.
+Use `cryptsetup_create_policy()` to compare the declared option values.
+Accept equivalent option order and the declared native aliases. Reject duplicate, conflicting, missing, and additional options.
+For format and verification, require the fixed AES/LUKS2, Argon2id, memory maximum, calibration target, and urandom option.
+Require interactive passphrase verification. Reject a keyfile or supplied-passphrase option.
+For initialization, require an interactive writable LUKS open of the original stage and a Lurker mapper name.
+
+The initial format prompt need not retain a source descriptor.
+Treat observed source FD numbers as supporting metadata. Do not use them as a stable source lease.
+The option observer can set its own `invocation_policy_proven` to true after complete admission.
+Keep its `format_completion_proven` false. Options do not prove completed formatting or random bytes consumed.
+Keep the header observer's `invocation_policy_proven` false. Preserve the option and header observations separately.
+
+The observer is implemented, but the installed create prompt authority is not yet connected.
+Before that connection is complete, require repeated checks immediately before each credential input.
+Bind format and verification to the same original crypto process.
+Require original format-process absence before admitting the initialization phase.
+Retain original native inspection handles and resource uncertainty on a deadline or invalid proof.
+Do not register S03 or S04 from these component observations.
+
 Use `linux_crypt_target()` to prove that the original mapper has one complete active writable crypt target.
 Use only DM_TABLE_STATUS with zero input flags. Require the INFO status payload to be empty.
 Never select TABLE or IMA status. Never request a key-bearing device-mapper table.
@@ -289,6 +320,16 @@ Require a terminal pidfd and a negative original-absence result at the same time
 Ask only the original parent to reap its child. Then require a positive original-absence result.
 Verify both original root processes are absent before declaring the control retired.
 Keep the protected intent and completion records. These controls do not execute installed Lurker.
+Run `test_linux_process_ancestry.py` and `test_linux_cryptsetup_policy.py` for ancestry and option refusals.
+Run `test_linux_cryptsetup_policy_native.py` on the six assigned Linux VMs.
+Start the native system cryptsetup tool as the login user against a new sparse source.
+Observe its hidden initial passphrase prompt without sending a credential.
+Verify the executable, original ancestry, staged identity, and default format options with frozen administrator OS Python.
+Refuse a changed crypto birth, foreign source inode, and wrong phase.
+Send the terminal's normal EOF character. Require original process completion, unchanged source bytes, and complete source-reference absence.
+Remove the source and release the original lock only after those checks.
+Withhold native terminal output. Publish only fixed policy fields and ownership observations.
+These controls do not format the source, test initialization opens, or execute installed Lurker.
 
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, mounted worker bridge, and unregistered Linux orchestration are implemented.
 The independent native Linux encrypted fixture controller is also implemented.
