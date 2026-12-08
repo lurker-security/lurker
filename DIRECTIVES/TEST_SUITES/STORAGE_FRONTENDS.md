@@ -73,8 +73,23 @@ Match the mapper UUID and single loop dependency to the original image device an
 Match the mapper's LUKS2 UUID to the primary image header UUID.
 Read sysfs and bounded native metadata. Do not read device-mapper tables or publish key material.
 Permit backing-file timestamp changes during admitted mounted I/O. Preserve all source identity and extent checks.
-The primary-header probe establishes format and UUID identity only.
-Complete checksum, cipher, key size, and KDF admission remain separate requirements.
+The primary-header identity probe establishes format and UUID identity only.
+Also use `read_luks2_aes_profile()` for both complete metadata copies.
+Verify each native checksum, header offset, sequence, UUID, JSON padding, and metadata consistency.
+Require one AES-XTS 512-bit keyslot bound to one complete dynamic crypt segment.
+Reject tokens, additional slots, persistent flags, reencryption requirements, and overlapping extents.
+Require Argon2id and record its stored iteration, memory, and CPU costs.
+The 1048576 KiB memory option is a maximum. Native calibration can select a lower value.
+The 5000 ms iteration option is a calibration target. The header does not store that target.
+Keep `invocation_policy_proven` false for header observations. Do not infer command options or random-source use from metadata.
+Keep salts, verifier bytes, metadata checksums, and raw JSON in memory. Do not publish them or their digests.
+These checks do not authenticate keyslot contents without the credential.
+
+Use `linux_crypt_target()` to prove that the original mapper has one complete active writable crypt target.
+Use only DM_TABLE_STATUS with zero input flags. Require the INFO status payload to be empty.
+Never select TABLE or IMA status. Never request a key-bearing device-mapper table.
+Bind the returned name, UUID, device number, target extent, and event number to the original mapper.
+Verify the ioctl constant and structure offsets against each host's native headers before encrypted controls.
 Original product lease-process and session admission also remain required.
 
 Use the declared Passphrase and Confirm passphrase literals on BSD and macOS.
@@ -126,6 +141,29 @@ Check package bytes and administrator ownership before each request.
 Refuse a command until all preceding native and payload assertions have completed.
 Keep cleanup unknown when a storage command starts. The lifecycle adapter must prove final release.
 
+## Installed Linux fixture authority
+
+Use `LinuxStorageFixture` for the case-owned authority channel.
+Derive one transaction from the frozen plan digest and case key.
+Use protected OS Python and the frozen standard-library program from `administrator_storage_fixture_source()`.
+Do not import SDK code as administrator.
+
+Prepare a new source directory and mount leaf below protected, traversable ancestors.
+Make both leaves caller-owned 0700. Leave the image absent for the installed product's create command.
+Never create encrypted storage or invoke a formatter, mount command, or repair command in this authority.
+After product create, bind the private 512 MiB image, both metadata copies, and native source absence.
+Require the fixed write, append, and verify observation order. Keep the original encryption and filesystem identities across reopens.
+After each product close, verify the original empty leaf, mapper absence, and complete source-reference absence.
+Reject an empty foreign bind mount, a replaced directory, and unexpected source entries.
+Retire only a verified closed source or an empty prepared fixture. Preserve unbound files and uncertain resources.
+Keep protected journals after retirement. Do not repeat preparation or clear uncertainty from a saved-state inspection.
+
+Use `cleanup_close()` only after the original admitted open completed.
+Recheck package identity. Permit one ordinary credential-free close through the original frontend and paths.
+Do not repeat an attempted normal close or race a retained process.
+Use `Case.cleanup_private_terminal_operation()` for CLI cleanup and the private JSON cleanup channel for the helper.
+Keep the first failed assertion and its original completed prefix. Require independent native release before retirement.
+
 ## Controls and remaining integration
 
 Run `test_storage_commands.py`, `test_storage_recipe.py`, and `test_storage_helper_frontend.py` for frozen command and ordering controls.
@@ -145,17 +183,31 @@ Use the fixed AES profile and private credential pipes. Withhold native command 
 Set TMPDIR to each native command's private operation directory. Keep compiler scratch files there.
 Journal each original PID and UTC birth before its execution gate opens.
 Preserve the first deadline observation. Wait for the original command without a signal or restart.
-Run all 55 payload and namespace actions as the assigned login user across two normal reopens.
+Run all 55 payload and namespace actions through separate supervised login-user workers across two normal reopens.
+Require source-chain observations before and after each worker. Correlate its original PID and UTC birth with its phase claim.
 Keep each action receipt and each native source-chain observation.
 Refuse foreign owners, image identities, loop selections, and nonexact mounts through the read-only observer.
 Before retirement, prove ordinary unmount, mapper close, original loop release, and absence of source references.
 Keep the fixture and lock if any command, identity, or retirement observation remains uncertain.
 These encrypted fixtures test the harness and native adapters. They do not invoke Lurker or satisfy B05 admission.
 
-The command constructors, recipes, private channels, case API, both frontends, and default Linux source-chain identity are implemented.
+Run `test_linux_luks2_profile.py` and `test_linux_crypt_target.py` for metadata and key-free target refusals.
+Run `test_linux_storage_fixture.py` and `test_storage_fixture_case.py` for fixture ownership and case-channel controls.
+Run `test_linux_storage_fixture_native.py` on each assigned Linux VM for real directory ownership and conservative retirement.
+Run `test_case_storage_cleanup.py` and both frontend controls for single-close cleanup after a payload failure.
+
+The command constructors, recipes, private channels, both frontends, Linux fixture authority, and mounted worker case bridge are implemented.
 The independent native Linux encrypted fixture controller is also implemented.
-Complete create-profile and product lease admission, application fixture orchestration, other OS source chains, and installed-product execution remain required.
+Complete invocation-policy and original product lease admission, the complete installed-product case executor, other OS source chains, and installed-product execution remain required.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
 Native interface reference: https://btrfs.readthedocs.io/en/latest/btrfs-ioctl.html
+
+LUKS2 metadata reference: https://gitlab.com/cryptsetup/LUKS2-docs/-/blob/main/luks2_doc.tex
+
+Calibration reference: https://man7.org/linux/man-pages/man8/cryptsetup-luksformat.8.html
+
+Device-mapper ABI reference: https://raw.githubusercontent.com/torvalds/linux/master/include/uapi/linux/dm-ioctl.h
+
+Crypt INFO behavior: https://raw.githubusercontent.com/torvalds/linux/master/drivers/md/dm-crypt.c
