@@ -72,7 +72,7 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
     with (root / "native.log").open("xb") as output:
         process = subprocess.Popen(argv, cwd=cwd, env=actual_env, stdin=subprocess.DEVNULL if control_input is None else subprocess.PIPE, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
-        identity = {"pid": process.pid, "signature": process_identity(process.pid)}
+        identity = {"pid": process.pid, "signature": process_identity(process.pid, "UTC"), "signature_tz": "UTC"}
         atomic_json(root / "process.json", identity)
         try:
             process.communicate(input=control_input, timeout=max(0, remaining - (time.monotonic() - beginning)))

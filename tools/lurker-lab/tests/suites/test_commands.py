@@ -6,6 +6,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.common.jobs import live_identity
 from lurker_lab.common.records import read_json
@@ -36,12 +37,14 @@ class NativeCommandTests(unittest.TestCase):
             self.run_command('print("must not execute again")')
 
     def test_timeout_retains_the_same_live_process_and_does_not_restart_it(self):
-        result = self.run_command('import time; print("started",flush=True); time.sleep(30)', timeout=1)
+        with patch.dict(os.environ,{'TZ':'Pacific/Honolulu'}):
+            result = self.run_command('import time; print("started",flush=True); time.sleep(30)', timeout=1)
         identity = result["process"]
         try:
             self.assertEqual(result["status"], "timeout")
             self.assertIsNone(result["exit"])
             self.assertTrue(result["retained"])
+            self.assertEqual(identity['signature_tz'],'UTC')
             self.assertTrue(live_identity(identity))
             self.assertIn(identity, retained_children())
             self.assertIn("started", Path(result["log"]).read_text())
