@@ -56,11 +56,20 @@ class PayloadDirectory:
     def names(self):
         self.check()
         names=set()
-        with os.scandir(self.descriptor) as entries:
-            for entry in entries:
-                if len(names)>=16:
-                    raise ValueError('payload directory exceeds its fixed entry bound')
-                names.add(entry.name)
+        # A held directory can retain its opening-time enumeration state.
+        # Open a separate description after writes, without replacing the
+        # original identity guard or changing its directory cursor.
+        scan=os.open('.',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=self.descriptor)
+        try:
+            self.guard.check_descriptor(scan)
+            if mount_root_metadata(os.fstat(scan))!=self.original:
+                raise ValueError('payload inventory descriptor differs from its held directory')
+            with os.scandir(scan) as entries:
+                for entry in entries:
+                    if len(names)>=16:
+                        raise ValueError('payload directory exceeds its fixed entry bound')
+                    names.add(entry.name)
+        finally:os.close(scan)
         self.check()
         return names
 

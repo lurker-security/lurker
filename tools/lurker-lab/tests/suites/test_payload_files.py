@@ -88,3 +88,14 @@ class PayloadFileControls(unittest.TestCase):
             self.guard.check_descriptor.side_effect=ValueError('foreign mount')
             with self.assertRaisesRegex(ValueError,'foreign mount'):payload.create('file',b'bytes')
             self.assertFalse((self.root/PAYLOAD_DIRECTORY/'file').exists())
+
+    def test_each_inventory_sees_new_entries_without_reusing_or_changing_the_held_cursor(self):
+        with PayloadDirectory(self.guard,True) as payload:
+            payload.create('first',b'first')
+            self.assertEqual(payload.names(),{'first'})
+            with os.scandir(payload.descriptor) as entries:list(entries)
+            position=os.lseek(payload.descriptor,0,os.SEEK_CUR)
+            payload.create('second',b'second')
+            self.assertEqual(payload.names(),{'first','second'})
+            self.assertEqual(payload.names(),{'first','second'})
+            self.assertEqual(os.lseek(payload.descriptor,0,os.SEEK_CUR),position)
