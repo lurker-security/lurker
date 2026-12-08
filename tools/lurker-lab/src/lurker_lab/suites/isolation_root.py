@@ -15,6 +15,7 @@ from .bundles import load_json
 from .elf_runtime import MAX_FILE, file_identity
 from .file_discovery import absent_candidates
 from .isolation_files import copy_runtime_file
+from .isolation_input import public_input_bytes, seed_public_input
 from .isolation_devices import create_file_devices, device_tree_records
 from .isolation_devfs import devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs
 from .isolation_references import root_references
@@ -36,7 +37,7 @@ def root_record(path):
 
 
 def root_tree(root, devices=None, devfs=None, unprepared_devfs=False):
-    """Seal an unstarted root; no private payload names or contents can exist yet."""
+    """Seal runtime and optional fixed public input before any private operation."""
     selected_devices = device_tree_records([] if devices is None else devices)
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
@@ -146,13 +147,9 @@ def prepare_root(journal, request):
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     devices = []
     devfs = None
+    public_input = None
     try:
         copies = [copy_runtime_file(descriptor, record, request['lock']['uid']) for record in request['specification']['files']]
-        if request['specification'].get('io_profile') == 'file':
-            if platform.system() in {'FreeBSD', 'DragonFly'}:
-                devfs = prepare_file_devfs(journal, root)
-            else:
-                devices = create_file_devices(descriptor)
         account = pwd.getpwuid(request['lock']['uid'])
         work = root / 'work'
         work.mkdir(mode=0o700)
@@ -163,6 +160,13 @@ def prepare_root(journal, request):
             os.chown(path, account.pw_uid, account.pw_gid)
         work.chmod(0o700)
         os.chown(work, account.pw_uid, account.pw_gid)
+        if request['specification']['schema'] == 3:
+            public_input = seed_public_input(descriptor, request['specification']['public_input'], account.pw_uid, account.pw_gid)
+        if request['specification'].get('io_profile') == 'file':
+            if platform.system() in {'FreeBSD', 'DragonFly'}:
+                devfs = prepare_file_devfs(journal, root)
+            else:
+                devices = create_file_devices(descriptor)
         os.fchmod(descriptor, 0o755)
         os.fsync(descriptor)
     finally:
@@ -179,6 +183,8 @@ def prepare_root(journal, request):
         result['devices'] = devices
     if devfs is not None:
         result['devfs'] = devfs
+    if public_input is not None:
+        result['public_input'] = public_input
     save_record(journal / 'prepared.json', result)
     return result
 
@@ -261,6 +267,8 @@ def retire_unprepared_root(journal, claim, device_preparation=False):
     directories = {'/', '/dev', *work}
     for name in files:
         directories.update(str(path) for path in PurePosixPath(name).parents)
+    public_data = (public_input_bytes(claim['specification']['public_input'])
+                   if claim['specification'].get('schema') == 3 else None)
     for record in tree:
         mode, name = record['mode'], record['path']
         if stat.S_ISDIR(mode):
@@ -269,6 +277,11 @@ def retire_unprepared_root(journal, claim, device_preparation=False):
             expected_uid = claim['lock']['uid'] if name in work else 0
             if name not in directories or record['uid'] != expected_uid or stat.S_IMODE(mode) not in ({0o700} if name in work else {0o700, 0o755}):
                 raise ValueError('incomplete root contains an unexpected directory or owner')
+        elif name == '/work/payload/input.pdf' and public_data is not None:
+            if (not stat.S_ISREG(mode) or record['uid'] not in {0, claim['lock']['uid']} or record['links'] != 1
+                    or stat.S_IMODE(mode) != 0o600 or record['bytes'] > len(public_data)
+                    or record['sha256'] != hashlib.sha256(public_data[:record['bytes']]).hexdigest()):
+                raise ValueError('incomplete root contains a changed public input copy')
         elif (name not in files or record['uid'] != 0 or record['links'] != 1
               or stat.S_IMODE(mode) not in {0o600, 0o755} or record['bytes'] > files[name]['identity']['bytes']
               or (record['bytes'] == files[name]['identity']['bytes'] and record['sha256'] != files[name]['sha256'])):

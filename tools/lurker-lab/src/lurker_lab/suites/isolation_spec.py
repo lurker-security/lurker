@@ -5,18 +5,23 @@ from pathlib import PurePosixPath
 from .elf_runtime import MAX_TOTAL, SYSTEMS
 from .file_discovery import absolute_path, discovery_candidates
 from .isolation_files import validate_runtime_file
+from .isolation_input import public_input_bytes
 
 
 def validate_isolation_spec(specification, login_uid):
     names = {'schema', 'system', 'entry', 'missing', 'search_path', 'files'}
-    if isinstance(specification, dict) and specification.get('schema') == 2:
+    if isinstance(specification, dict) and specification.get('schema') in (2, 3):
         names.add('io_profile')
+        if specification['schema'] == 3:
+            names.add('public_input')
     if (not isinstance(specification, dict) or set(specification) != names
-            or type(specification['schema']) is not int or specification['schema'] not in {1, 2}
-            or (specification['schema'] == 2 and specification['io_profile'] != 'file')
+            or type(specification['schema']) is not int or specification['schema'] not in {1, 2, 3}
+            or (specification['schema'] in {2, 3} and specification['io_profile'] != 'file')
             or specification['system'] not in SYSTEMS or specification['missing'] not in {'gnupg', 'openssl'}
             or not isinstance(specification['files'], list) or not 1 <= len(specification['files']) <= 256):
         raise ValueError('isolated root specification has an invalid schema or selection')
+    if specification['schema'] == 3:
+        public_input_bytes(specification['public_input'])
     entry = absolute_path(specification['entry'])
     if entry not in {'/usr/lib/lurker/bin/lurker', '/usr/local/bin/lurker', '/usr/pkg/bin/lurker'}:
         raise ValueError('isolated root entry differs from an admitted installed CLI layout')

@@ -49,5 +49,24 @@ int main(void)
         if (descriptor >= 0 || (errno != EACCES && errno != EPERM))
             return 42;
     }
+#ifdef PUBLIC_INPUT_BYTES
+    descriptor = open("/work/payload/input.pdf", O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (descriptor < 0 || fstat(descriptor, &info) != 0 || !S_ISREG(info.st_mode)
+        || info.st_uid != getuid() || info.st_gid != getgid()
+        || (info.st_mode & 07777) != 0600 || info.st_nlink != 1
+        || info.st_size != PUBLIC_INPUT_BYTES)
+        return 60;
+    if (read(descriptor, bytes, 5) != 5 || bytes[0] != '%' || bytes[1] != 'P'
+        || bytes[2] != 'D' || bytes[3] != 'F' || bytes[4] != '-')
+        return 61;
+    {
+        ssize_t count;
+        off_t total = 5;
+        while ((count = read(descriptor, bytes, sizeof(bytes))) > 0)
+            total += count;
+        if (count < 0 || total != PUBLIC_INPUT_BYTES || close(descriptor) != 0)
+            return 62;
+    }
+#endif
     return write(STDOUT_FILENO, message, sizeof(message) - 1) == sizeof(message) - 1 ? 0 : 50;
 }

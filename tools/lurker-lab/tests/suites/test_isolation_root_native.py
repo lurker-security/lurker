@@ -14,9 +14,11 @@ from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.elf_runtime import runtime_manifest
+from lurker_lab.suites.catalog import BITCOIN
 from lurker_lab.suites.isolation_authority import administrator_python
 from lurker_lab.suites.isolation_devices import native_file_devices
 from lurker_lab.suites.isolation_program import administrator_source
+from lurker_lab.suites.isolation_input import public_input_packet
 from lurker_lab.suites.native_probe import native_query
 
 
@@ -25,6 +27,7 @@ from lurker_lab.suites.native_probe import native_query
 class NativeIsolationRootControls(unittest.TestCase):
     exercise_startup = False
     file_io = False
+    public_input = False
 
     def test_both_protected_dependency_roots_follow_the_declared_lifecycle(self):
         identity = Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_text()))
@@ -70,13 +73,15 @@ class NativeIsolationRootControls(unittest.TestCase):
         try:
             self.assertEqual(lock.inspect(), owner)
             host_devices = native_file_devices() if self.file_io else None
+            packet = public_input_packet(Path(os.environ['LURKER_LAB_PUBLIC_INPUT']).read_bytes()) if self.public_input else None
             boundary = '/bin/echo'
             if self.exercise_startup:
                 compiler = shutil.which('cc')
                 self.assertIsNotNone(compiler, 'native startup control requires the setup C compiler')
                 boundary = str(journal / 'inert-startup')
                 source = Path(__file__).resolve().parents[1] / ('fixtures/isolation-file-io.c' if self.file_io else 'fixtures/isolation-startup.c')
-                compiled = command([str(Path(compiler).resolve(strict=True)), str(source), '-o', boundary])
+                flags = ['-DPUBLIC_INPUT_BYTES=' + str(BITCOIN['bytes'])] if self.public_input else []
+                compiled = command([str(Path(compiler).resolve(strict=True)), *flags, str(source), '-o', boundary])
                 self.assertEqual(compiled.returncode, 0, 'native inert startup boundary did not compile')
                 Path(boundary).chmod(0o755)
             for missing, retained in (('gnupg', 'openssl'), ('openssl', 'gpg')):
@@ -102,6 +107,8 @@ class NativeIsolationRootControls(unittest.TestCase):
                                       'missing': missing, 'search_path': search, 'files': list(records.values())}}
                 if self.file_io:
                     request['specification'].update(schema=2, io_profile='file')
+                if self.public_input:
+                    request['specification'].update(schema=3, public_input=packet)
                 transactions[tx], states[tx] = request, 'uncertain'
                 atomic_json(journal / 'transactions.json', {'states': states, 'requests': transactions})
                 initial = {key: value for key, value in request.items() if key != 'specification'} | {'action': 'inspect'}
@@ -111,6 +118,12 @@ class NativeIsolationRootControls(unittest.TestCase):
                 self.assertEqual(prepared['state'], 'prepared-unstarted')
                 self.assertTrue(prepared['missing']['absent'])
                 self.assertGreater(len(prepared['present']['present']), 0)
+                if self.public_input:
+                    public = prepared['public_input']
+                    self.assertEqual((public['path'], public['bytes'], public['sha256'], public['uid'], public['mode']),
+                                     ('/work/payload/input.pdf', BITCOIN['bytes'], BITCOIN['sha256'], identity.uid, 0o600))
+                    sealed = next(item for item in prepared['tree'] if item['path'] == public['path'])
+                    self.assertEqual((sealed['inode'], sealed['sha256']), (public['inode'], public['sha256']))
                 if self.file_io:
                     nodes = prepared['devfs']['view']['nodes'] if 'devfs' in prepared else prepared['devices']
                     self.assertEqual(len(nodes), 4)

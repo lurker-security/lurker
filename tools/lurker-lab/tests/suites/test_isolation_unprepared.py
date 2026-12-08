@@ -1,5 +1,6 @@
 from contextlib import ExitStack
 import copy
+import hashlib
 import os
 from pathlib import Path
 import stat
@@ -79,3 +80,27 @@ class IsolationUnpreparedControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'ownership requiring reconciliation'):
                 retire_unprepared_root(self.journal, self.claim)
             path.unlink()
+
+    def public_copy(self, data, *, uid=None):
+        self.claim['specification'].update(schema=3, public_input={'control': 'public'})
+        self.tree.append({'path': '/work/payload/input.pdf', 'device': self.tree[0]['device'], 'inode': 999,
+                          'mode': stat.S_IFREG | 0o600, 'uid': os.getuid() if uid is None else uid,
+                          'gid': os.getgid(), 'links': 1, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
+        self.control()
+        patched = patch('lurker_lab.suites.isolation_root.public_input_bytes', return_value=b'%PDF-public')
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def test_partial_fixed_public_copy_can_retire_only_its_verified_prefix(self):
+        self.public_copy(b'%PDF-', uid=0)
+        self.assertEqual(retire_unprepared_root(self.journal, self.claim)['state'], 'retired-unprepared')
+
+    def test_complete_login_owned_fixed_public_copy_can_retire(self):
+        self.public_copy(b'%PDF-public')
+        self.assertEqual(retire_unprepared_root(self.journal, self.claim)['state'], 'retired-unprepared')
+
+    def test_unexpected_partial_public_bytes_are_retained(self):
+        self.public_copy(b'wrong')
+        with self.assertRaisesRegex(ValueError, 'changed public input'):
+            retire_unprepared_root(self.journal, self.claim)
+        self.assertTrue((self.journal/'root').exists())

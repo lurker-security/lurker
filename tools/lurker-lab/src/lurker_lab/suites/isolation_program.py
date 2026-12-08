@@ -4,10 +4,12 @@ import inspect
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
+from .catalog import BITCOIN
 from .elf_runtime import MAX_FILE, MAX_TOTAL, SYSTEMS, elf_header, file_identity
 from .file_discovery import GPG_DIRECTORIES, OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates
 from .isolation_authority import native_guards
 from .isolation_files import copy_runtime_file, owned_directory, validate_runtime_file
+from .isolation_input import public_input_bytes, public_input_packet, seed_public_input
 from .isolation_root import ROOT_BASE, inspect_prepared, prepare_process, prepare_root, retire_unprepared_root, retire_unstarted_root, root_operation, root_record, root_tree
 from .isolation_spec import validate_isolation_spec
 from .isolation_child import confined_child
@@ -24,7 +26,8 @@ from .native_probe import NativeProbeTimeout, native_query
 def administrator_source(system):
     guards = native_guards(system)
     functions = [unique_object, reject_constant, load_json, absolute_path, discovery_candidates, absent_candidates,
-                 file_identity, elf_header, validate_runtime_file, owned_directory, copy_runtime_file, validate_isolation_spec,
+                 file_identity, elf_header, validate_runtime_file, owned_directory, copy_runtime_file,
+                 public_input_packet, public_input_bytes, seed_public_input, validate_isolation_spec,
                  native_file_devices, device_tree_records, create_file_devices, device_query, device_mounts, device_rulesets,
                  devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs,
                  expose_private_terminal, retire_private_terminal,
@@ -36,10 +39,10 @@ def administrator_source(system):
     functions += [guards.guard_owner, NativeProbeTimeout, native_query, root_record, root_tree, prepare_process,
                   inspect_prepared, prepare_root, retire_unstarted_root, confined_child, linux_root_users, root_references,
                   startup_query, startup_process, startup_identity, run_startup, retire_startup_root, retire_unprepared_root, root_operation]
-    source = 'import fcntl,hashlib,json,os,platform,posixpath,pwd,re,shutil,stat,struct,sys\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
+    source = 'import base64,binascii,fcntl,hashlib,json,os,platform,posixpath,pwd,re,shutil,stat,struct,sys\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
     for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
                         ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS),
-                        ('FILE_DEVICE_MODES', FILE_DEVICE_MODES)):
+                        ('FILE_DEVICE_MODES', FILE_DEVICE_MODES), ('BITCOIN', BITCOIN)):
         source += name + '=' + repr(value) + '\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     for name, function in (('linux_file_references', linux_file_references), ('bsd_file_references', bsd_file_references),
