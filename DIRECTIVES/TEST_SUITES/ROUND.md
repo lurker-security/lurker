@@ -30,9 +30,12 @@ lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian
 Replace `debian` with the assigned host ID. This selection plans 23 cases on each host:
 B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two variants for E11.
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
-Both selections use the same scripted worker, collection, cleanup, and report procedure.
+Use `--suite frontend` for ten cases: the original eight cases plus S02 and S08.
+S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
+All three selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
 On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
+The Mac S08 recipe omits the second keyfile create that must fail on a VM.
 These selections do not qualify filesystem, device, desktop, recovery, or native platform coverage.
 
 Read `qualification_round` and `qualification_report` from the console output.
