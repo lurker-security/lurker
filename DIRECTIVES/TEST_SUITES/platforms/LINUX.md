@@ -29,8 +29,8 @@ Record HAMMER2 and OpenZFS module compatibility separately. A missing cohort blo
 | L08 | Request login-user VeraCrypt creation on APFS, UFS2, HAMMER2 and ZFS. Request login-user device creation. | Each request fails without a new session or a write to the device. |
 
 Use `scripts/test-linux-cross-mode.py`, `scripts/test-linux-loop-lease.py`, `scripts/test-credentials.py` and `scripts/test-linux-force-package.py` for controls.
-Use [the file refusal contract](../LINUX_CREATE_POLICY.md) for the four L08 file variants.
-Keep the L08 device request separate. A file refusal does not prove that a device remains unchanged.
+Use [the create policy contract](../LINUX_CREATE_POLICY.md) for the four L08 file variants and the owned-loop device refusal.
+Verify unchanged device bytes and write counters independently from file refusals. Keep physical-device qualification separate.
 The open path in `crates/lurker-core/src/userspace.rs` has no UFS1 signature decoder.
 A privileged UFS1 pass gives no login-user UFS1 credit.
 
