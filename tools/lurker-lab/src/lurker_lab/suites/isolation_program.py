@@ -20,12 +20,20 @@ from .isolation_references import (bsd_file_references, linux_file_references, l
                                    other_bsd_file_references, root_references)
 from .isolation_startup import admit_confined_child, retire_startup_root, run_startup, startup_identity, startup_process, startup_query
 from .isolation_terminal import observe_private_terminal, validate_private_terminal
+from .isolation_case import FILE_CASE_COMMANDS, file_case_facts, run_file_case
+from .isolation_case_operation import file_case_operation, inspect_file_case
+from .isolation_commands import isolation_command
+from .isolation_execution import run_isolated_file_command
+from .isolation_execution_root import inspect_execution_root
+from .isolation_retirement import retire_file_case
 from .linux_guard import save_record
 from .native_probe import NativeProbeTimeout, native_query
 from .terminal_protocol import AUTHORIZATION, CREDENTIAL, CSI, OSC, terminal_diagnostics, terminal_echo, terminal_prompt
 
 
-def administrator_source(system):
+def administrator_source(system, profile='lifecycle'):
+    if profile not in ('lifecycle', 'file-case'):
+        raise ValueError('unknown isolated administrator source profile')
     guards = native_guards(system)
     functions = [unique_object, reject_constant, load_json, absolute_path, discovery_candidates, absent_candidates,
                  file_identity, elf_header, validate_runtime_file, owned_directory, copy_runtime_file,
@@ -42,10 +50,17 @@ def administrator_source(system):
     functions += [guards.guard_owner, NativeProbeTimeout, native_query, root_record, root_tree, prepare_process,
                   inspect_prepared, prepare_root, retire_unstarted_root, confined_child, linux_root_users, root_references,
                   startup_query, startup_process, startup_identity, admit_confined_child, run_startup, retire_startup_root, retire_unprepared_root, root_operation]
+    if profile == 'file-case':
+        excluded = {owned_directory, copy_runtime_file, seed_public_input, create_file_devices, prepare_file_devfs,
+                    prepare_process, prepare_root, retire_unstarted_root, retire_unprepared_root, run_startup,
+                    retire_startup_root, root_operation}
+        functions = [function for function in functions if function not in excluded]
+        functions += [isolation_command, inspect_execution_root, run_isolated_file_command, file_case_facts,
+                      run_file_case, retire_file_case, inspect_file_case, file_case_operation]
     source = 'import base64,binascii,errno,fcntl,hashlib,json,os,platform,posixpath,pwd,re,select,shutil,stat,struct,sys,termios,time\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
     for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
                         ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS),
-                        ('FILE_DEVICE_MODES', FILE_DEVICE_MODES), ('BITCOIN', BITCOIN)):
+                        ('FILE_DEVICE_MODES', FILE_DEVICE_MODES), ('BITCOIN', BITCOIN), ('FILE_CASE_COMMANDS', FILE_CASE_COMMANDS)):
         source += name + '=' + repr(value) + '\n'
     for name, pattern in (('AUTHORIZATION', AUTHORIZATION), ('CREDENTIAL', CREDENTIAL), ('OSC', OSC), ('CSI', CSI)):
         source += name + '=re.compile(' + repr(pattern.pattern) + ',' + str(pattern.flags) + ')\n'
@@ -58,10 +73,10 @@ try:
  os.umask(0o077)
  raw=sys.stdin.buffer.read(2*1024*1024+1)
  if len(raw)>2*1024*1024:raise ValueError('isolated root request exceeds its byte bound')
- result=root_operation(load_json(raw))
+ result=DISPATCH(load_json(raw))
  print(json.dumps(result,sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':str(error)[:256]},sort_keys=True))
  raise SystemExit(1)
-'''
+'''.replace('DISPATCH(', ('file_case_operation' if profile == 'file-case' else 'root_operation')+'(')
     return source
