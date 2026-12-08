@@ -44,6 +44,9 @@ Use protected OS Python with isolated startup and frozen standard-library code f
 
 Run the installed CLI as the login user with VeraCrypt, AES, Btrfs, a private random keyfile, and `--force`.
 Use the owned loop as the creation target. Omit the size argument; a block-device request has no file-size argument.
+Omit `--filesystem`. Filesystem selection rejects a login-user device before
+the specific file-container-only policy can run. Use `none` for the filesystem
+dimension of this device-policy case.
 Force tests the device refusal with the normal destructive-create flag present.
 Require a nonzero exit and the exact diagnostic: `Unprivileged mode supports file containers only. Use Privileged for disks and partitions.`
 This policy runs before filesystem-helper discovery. Keep a missing filesystem helper independent from this device refusal.
