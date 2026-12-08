@@ -10,6 +10,10 @@ from .isolation_authority import native_guards
 from .isolation_files import copy_runtime_file, owned_directory, validate_runtime_file
 from .isolation_root import ROOT_BASE, inspect_prepared, prepare_process, prepare_root, retire_unstarted_root, root_operation, root_record, root_tree
 from .isolation_spec import validate_isolation_spec
+from .isolation_child import confined_child
+from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
+                                   other_bsd_file_references, root_references)
+from .isolation_startup import retire_startup_root, run_startup, startup_process, startup_query
 from .linux_guard import save_record
 from .native_probe import NativeProbeTimeout, native_query
 
@@ -24,12 +28,16 @@ def administrator_source(system):
     elif system in {'NetBSD', 'OpenBSD'}:
         functions += [guards.boot_identity]
     functions += [guards.guard_owner, NativeProbeTimeout, native_query, root_record, root_tree, prepare_process,
-                  inspect_prepared, prepare_root, retire_unstarted_root, root_operation]
+                  inspect_prepared, prepare_root, retire_unstarted_root, confined_child, linux_root_users, root_references,
+                  startup_query, startup_process, run_startup, retire_startup_root, root_operation]
     source = 'import fcntl,hashlib,json,os,platform,posixpath,pwd,re,shutil,stat,struct,sys\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
     for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
                         ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS)):
         source += name + '=' + repr(value) + '\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
+    for name, function in (('linux_file_references', linux_file_references), ('bsd_file_references', bsd_file_references),
+                           ('other_bsd_file_references', other_bsd_file_references)):
+        source += '\n' + inspect.getsource(function).replace('def ' + function.__name__ + '(', 'def ' + name + '(', 1)
     source += '''
 try:
  os.umask(0o077)

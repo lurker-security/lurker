@@ -178,7 +178,7 @@ def retire_unstarted_root(journal, claim):
 
 
 def root_operation(request):
-    if (not isinstance(request, dict) or request.get('action') not in {'prepare', 'inspect', 'retire-unstarted'}
+    if (not isinstance(request, dict) or request.get('action') not in {'prepare', 'inspect', 'retire-unstarted', 'startup', 'retire-startup'}
             or set(request) != ({'schema', 'action', 'transaction', 'lock', 'specification'} if request.get('action') == 'prepare'
                                 else {'schema', 'action', 'transaction', 'lock'})
             or type(request['schema']) is not int or request['schema'] != 1
@@ -222,6 +222,27 @@ def root_operation(request):
             return prepare_root(journal, request)
         if request['action'] == 'retire-unstarted':
             return retire_unstarted_root(journal, claim)
+        if request['action'] == 'startup':
+            return run_startup(journal, claim)
+        if request['action'] == 'retire-startup':
+            return retire_startup_root(journal, claim)
         if (journal / 'retired.json').exists():
             return retire_unstarted_root(journal, claim)
+        if (journal / 'runs').exists():
+            inspect_prepared(journal, claim)
+            if (journal / 'runs/startup/result.json').exists():
+                return root_record(journal / 'runs/startup/result.json')
+            return {'schema': 1, 'state': 'startup-uncertain', 'transaction': claim['transaction'], 'lock': claim['lock']}
         return inspect_prepared(journal, claim)
+
+
+def run_startup(journal, claim):
+    # Library entry point only. The privileged source embeds the actual function
+    # rather than this import of a mutable project package.
+    from .isolation_startup import run_startup as operation
+    return operation(journal, claim)
+
+
+def retire_startup_root(journal, claim):
+    from .isolation_startup import retire_startup_root as operation
+    return operation(journal, claim)

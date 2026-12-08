@@ -21,6 +21,8 @@ from lurker_lab.suites.native_probe import native_query
 @unittest.skipUnless(os.environ.get('LURKER_LAB_ISOLATION_HOST') and os.environ.get('LURKER_LAB_FILE_TOOLS'),
                      'native file isolation and machine owner were not explicitly assigned')
 class NativeIsolationRootControls(unittest.TestCase):
+    exercise_startup = False
+
     def test_both_protected_dependency_roots_are_repeatable_inspected_and_retired_without_execution(self):
         identity = Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_text()))
         self.assertNotEqual(identity.system, 'Darwin')
@@ -105,11 +107,30 @@ class NativeIsolationRootControls(unittest.TestCase):
                 changed['specification']['files'][0]['sha256'] = '0'*64
                 call(changed, expected=1)
                 self.assertEqual(call(inspect), prepared)
-                retired = call(inspect | {'action': 'retire-unstarted'})
-                self.assertEqual((retired['state'], retired['root_absent'], retired['execution_started']), ('retired-unstarted', True, False))
-                self.assertIn(retired['preparation_process']['state'], {'absent', 'replaced'})
+                retirement = 'retire-unstarted'
+                if self.exercise_startup:
+                    states[tx] = 'started'
+                    atomic_json(journal / 'transactions.json', {'states': states, 'requests': transactions})
+                    started = call(inspect | {'action': 'startup'})
+                    self.assertEqual((started['state'], started['exit'], started['observation_error']), ('startup-terminal', 0, None))
+                    self.assertGreater(started['captured_bytes'], 0)
+                    self.assertEqual(started['preexec']['uid'], identity.uid)
+                    self.assertEqual(started['preexec']['groups'], [])
+                    self.assertEqual(started['preexec']['exec_descriptors'], [0, 1, 2])
+                    self.assertTrue(started['preexec']['administrator_removed'])
+                    self.assertEqual(call(inspect | {'action': 'startup'}), started)
+                    self.assertEqual(call(inspect), started)
+                    call(inspect | {'action': 'retire-unstarted'}, expected=1)
+                    retirement = 'retire-startup'
+                retired = call(inspect | {'action': retirement})
+                self.assertEqual((retired['state'], retired['root_absent'], retired['execution_started']),
+                                 ('retired-startup', True, True) if self.exercise_startup else ('retired-unstarted', True, False))
+                if self.exercise_startup:
+                    self.assertEqual(retired['references']['processes'], [])
+                else:
+                    self.assertIn(retired['preparation_process']['state'], {'absent', 'replaced'})
                 states[tx] = 'retired'
-                self.assertEqual(call(inspect | {'action': 'retire-unstarted'}), retired)
+                self.assertEqual(call(inspect | {'action': retirement}), retired)
                 self.assertEqual(call(inspect), retired)
         finally:
             # Preserve the original transaction and lock on uncertain creation.
@@ -125,6 +146,10 @@ class NativeIsolationRootControls(unittest.TestCase):
                         elif value['state'] == 'prepared-unstarted':
                             retired = call(request | {'action': 'retire-unstarted'})
                             if retired['state'] == 'retired-unstarted':
+                                states[tx] = 'retired'
+                        elif value['state'] in {'startup-terminal', 'startup-uncertain'}:
+                            retired = call(request | {'action': 'retire-startup'})
+                            if retired['state'] == 'retired-startup':
                                 states[tx] = 'retired'
                     except BaseException:
                         pass
