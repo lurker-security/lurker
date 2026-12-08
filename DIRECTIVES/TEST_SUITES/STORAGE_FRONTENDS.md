@@ -296,8 +296,8 @@ retirement attempt. A later drain must not replace a failed observation.
 This component proves invocation and process retirement only. Keep create
 success unproven until the helper response, source publication, native format,
 and complete case assertions pass. Run `test_linux_helper_create_lifetime.py`
-for sequence controls. The observer client, private JSON connection,
-open-lease integration, and installed S04 execution remain incomplete.
+for sequence controls. The create observer client is connected to private JSON.
+Open-lease integration and installed S04 execution remain incomplete.
 
 Use `administrator_helper_create_observer_source()` for the fixed observer server.
 Send only bounded original metadata and an absolute deadline through its pipe.
@@ -308,7 +308,28 @@ Keep a timeout or refusal as the first result. Publish later natural handle
 completion as a separate eventual frame. Do not send credentials through this
 observer channel. Run `test_linux_helper_create_observer.py` for pipe controls.
 These controls use a scripted lifetime fixture and give no product acceptance
-credit. Connect and verify the original observer process before S04 registration.
+credit. Verify installed S04 execution before registration.
+
+Use `HelperCreateObserverClient` for Linux S04 create. Keep the original
+observer process, bounded metadata pipes, and launch journal. Execute only the
+frozen observer with protected OS Python. Send no credential to this process.
+Bind `helper_create` to the exact protected case image and frozen create body.
+The private JSON guardian must admit the installed input recipient, then the
+observer's original ready frame, before it writes any request byte.
+Require the original helper caller to be reaped and both output pipes to reach
+EOF before sending finish. Require valid native role, source, option, handle,
+and absence records, observer exit zero, and observer pipe EOF.
+Reject unknown fields and changed identities before publication. Keep an
+unproven result and the original observer as retained resources. Drain original
+processes naturally. Keep the first result unchanged after eventual completion.
+
+After create, match the published image's device and inode to the observed
+root-owned stage. Require its assigned caller ownership, mode, link count, and
+length. A different published inode cannot replace the observed stage.
+The native header, helper response, and full storage assertions remain required.
+Run `test_helper_create_facts.py`, `test_helper_create_client.py`, and
+`test_private_json_create.py` for metadata and real-pipe controls. These controls
+do not execute installed Lurker and give no S04 product acceptance credit.
 
 Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
 Supply the original caller, image identity, package digest, and optional already-selected root workflow.
