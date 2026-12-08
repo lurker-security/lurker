@@ -1,5 +1,8 @@
 from datetime import timedelta
+import os
 from pathlib import Path
+import platform
+import subprocess
 import sys
 import tempfile
 import time
@@ -121,13 +124,18 @@ if not pathlib.Path(sys.argv[1]).exists():pathlib.Path(sys.argv[1]).write_text('
 
     def test_exited_parent_cannot_close_a_terminal_still_held_by_a_detached_descendant(self):
         marker=self.base/'descendant-completion.txt'
-        code=HIDDEN+'''import pathlib
+        pidfile=self.base/'descendant.pid'
+        code=HIDDEN+'''import json,pathlib,subprocess
 tty.write(b'Passphrase: ');tty.readline()
 reader,writer=os.pipe()
 child=os.fork()
 if child:
  os.close(writer);os.read(reader,1);os._exit(0)
-os.close(reader);os.setsid();os.write(writer,b'R');os.close(writer)
+os.close(reader);os.setsid()
+birth=subprocess.check_output(['/bin/ps','-p',str(os.getpid()),'-o','lstart='],
+                              env=dict(os.environ,LC_ALL='C',TZ='UTC'),text=True).strip()
+pathlib.Path(sys.argv[2]).write_text(json.dumps({'pid':os.getpid(),'signature':birth}))
+os.write(writer,b'R');os.close(writer)
 signal.signal(signal.SIGHUP,lambda *_: (pathlib.Path(sys.argv[1]).write_text('hup'),os._exit(3)))
 time.sleep(1.2)
 try:tty.write(b'\\nlate output\\n')
@@ -135,10 +143,31 @@ except OSError:pathlib.Path(sys.argv[1]).write_text('tty-closed')
 else:pathlib.Path(sys.argv[1]).write_text('completed')
 os._exit(0)
 '''
-        result=self.execute(code,extra=[marker])
-        self.assertEqual((result['exit'],result['retained']),(0,True))
+        result=self.execute(code,extra=[marker,pidfile])
+        self.assertEqual(result['exit'],0)
         frozen=(self.root/'result.json').read_bytes()
-        self.assertEqual(self.finish_retained(result)['exit'],0)
-        self.assertEqual(marker.read_text(),'completed')
+        if platform.system()=='Linux':
+            self.assertEqual((result['retained'],result['terminal_eof']),(True,False))
+            self.assertEqual(self.finish_retained(result)['exit'],0)
+            self.assertEqual(marker.read_text(),'completed')
+        else:
+            # BSD revokes the terminal when its session leader exits. Prove
+            # kernel EOF preceded the guardian's close, then observe the
+            # detached fixture's own natural completion separately.
+            self.assertEqual((result['retained'],result['terminal_eof']),(False,True))
+            deadline=time.monotonic()+5
+            while not marker.exists() and time.monotonic()<deadline:time.sleep(0.02)
+            self.assertTrue(marker.exists());self.assertEqual(marker.read_text(),'tty-closed')
+        original=read_json(pidfile);deadline=time.monotonic()+5
+        while True:
+            observed=subprocess.run(['/bin/ps','-p',str(original['pid']),'-o','lstart='],capture_output=True,text=True,
+                                    env=dict(os.environ,LC_ALL='C',TZ='UTC'))
+            absent=observed.returncode==1 and not observed.stdout.strip() and not observed.stderr
+            replaced=observed.returncode==0 and observed.stdout.strip() and observed.stdout.strip()!=original['signature'] and not observed.stderr
+            if absent or replaced:break
+            self.assertEqual(observed.returncode,0,'native ps could not establish original process state')
+            self.assertEqual(observed.stderr,'')
+            self.assertLess(time.monotonic(),deadline,'the original detached fixture is still present')
+            time.sleep(0.02)
         self.assertEqual((self.root/'result.json').read_bytes(),frozen)
         self.assert_private()

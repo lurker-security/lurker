@@ -206,6 +206,7 @@ def serve(root, credentials):
                   "started": utc_text(started), "ended": utc_text(utc_now()), "deadline": intent["deadline"],
                   "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)), "guardian": guardian,
                   "process": child_identity, "retained": retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
+        result['terminal_eof']=eof
         if options:
             result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
         if authority is not None:result['loop_proof_processes']=authority.active()
