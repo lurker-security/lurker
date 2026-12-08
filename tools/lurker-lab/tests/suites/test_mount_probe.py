@@ -97,3 +97,15 @@ class MountProbeControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'native login user'):
                 compile_mount_probe(self.root/'forbidden','/native/cc',query)
         self.assertFalse((self.root/'forbidden').exists())
+
+    def test_compiler_source_changes_and_foreign_source_attestation_cannot_load_a_library(self):
+        def query(argv):
+            Path(argv[-3]).write_bytes(b'changed compilation input')
+            return {'exit':0,'stderr':''}
+        with patch('platform.system',return_value='FreeBSD'):
+            with self.assertRaisesRegex(ValueError,'source changed during compilation'):
+                compile_mount_probe(self.root/'changed-build','/native/cc',query)
+            with patch('ctypes.CDLL') as loading:
+                with self.assertRaisesRegex(ValueError,'source differs from the frozen suite'):
+                    NativeMountProbe({'system':'FreeBSD','source_sha256':'0'*64})
+                loading.assert_not_called()

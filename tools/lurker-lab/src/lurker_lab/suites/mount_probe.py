@@ -52,12 +52,19 @@ def compile_mount_probe(directory, compiler, query):
     directory.mkdir(mode=0o700)
     source = files('lurker_lab').joinpath('_assets/mount-probe.c').read_bytes()
     target, library = directory/'mount-probe.c', directory/'mount-probe.so'
-    with target.open('xb') as stream:stream.write(source)
+    descriptor = os.open(target,os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,0o600)
+    with os.fdopen(descriptor,'wb') as stream:
+        stream.write(source)
+        stream.flush()
+        os.fsync(stream.fileno())
+    source_identity = library_record(target)
     argv = [compiler,'-Wall','-Wextra','-Werror','-dynamiclib' if system=='Darwin' else '-shared',
             '-fPIC',str(target),'-o',str(library)]
     result = query(argv)
     if type(result.get('exit')) is not int or result['exit'] != 0 or result.get('stderr'):
         raise ValueError('native mount observer compilation did not complete without diagnostics')
+    if library_record(target) != source_identity or source_identity['sha256'] != hashlib.sha256(source).hexdigest():
+        raise ValueError('native mount observer source changed during compilation')
     observed = library_record(library)
     return {'system':system,'library':str(library),'library_sha256':observed['sha256'],
             'source_sha256':hashlib.sha256(source).hexdigest(),'argv':argv}
@@ -67,6 +74,9 @@ class NativeMountProbe:
     def __init__(self, compiled, openbsd_authority=None):
         if os.geteuid() == 0 or platform.system() not in NATIVE_MOUNT_SYSTEMS or compiled['system'] != platform.system():
             raise ValueError('native descriptor observer requires its native login-user runtime')
+        source = files('lurker_lab').joinpath('_assets/mount-probe.c').read_bytes()
+        if compiled.get('source_sha256') != hashlib.sha256(source).hexdigest():
+            raise ValueError('native mount observer source differs from the frozen suite')
         self.library = Path(compiled['library'])
         self.original = library_record(self.library)
         if self.original['sha256'] != compiled['library_sha256']:
