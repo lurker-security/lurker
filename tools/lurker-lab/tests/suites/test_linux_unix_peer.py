@@ -33,7 +33,7 @@ class UnixPeerControls(unittest.TestCase):
     def test_single_read_only_exact_query_requests_only_peer_and_uid_without_dumping_or_stream_io(self):
         channel=MagicMock();channel.__enter__.return_value=channel;channel.getsockname.return_value=(1001,0)
         channel.sendto.return_value=40;channel.recvmsg.return_value=(response(),[],0,(0,0))
-        with patch('platform.system',return_value='Linux'),patch('socket.socket',return_value=channel):
+        with patch('platform.system',return_value='Linux'),patch('socket.AF_NETLINK',16,create=True),patch('socket.socket',return_value=channel):
             self.assertEqual(linux_unix_peer(73)['peer_inode'],74)
         request=channel.sendto.call_args.args[0]
         self.assertEqual(struct.unpack('=IHHIIBBHIIIII',request),(40,20,1,1,1001,1,0,0,4294967295,73,0x44,4294967295,4294967295))
