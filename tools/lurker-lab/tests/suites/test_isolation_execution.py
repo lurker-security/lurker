@@ -40,6 +40,7 @@ class FileExecutionControls(unittest.TestCase):
         stack.enter_context(patch(module+'isolation_command', return_value=self.command))
         stack.enter_context(patch(module+'guard_owner'))
         stack.enter_context(patch(module+'inspect_execution_root', return_value=(self.prepared, [])))
+        self.references = stack.enter_context(patch(module+'root_references', return_value={'processes': []}))
         stack.enter_context(patch(module+'root_path', side_effect=lambda path, *args: path))
         stack.enter_context(patch(module+'root_directory', side_effect=lambda path, mode: (path.mkdir(mode=mode), path)[1]))
         stack.enter_context(patch(module+'root_record', side_effect=lambda _: copy.deepcopy(self.owner)))
@@ -108,3 +109,11 @@ class FileExecutionControls(unittest.TestCase):
         self.assertEqual(self.saved[-1][1]['exit'], 7)
         self.assertTrue(self.saved[-1][1]['reaped'])
         self.assertNotIn(SECRET.decode(), json.dumps(self.saved))
+
+    def test_a_previous_native_user_blocks_the_next_command_before_fork(self):
+        fork, _, _ = self.controls()
+        self.references.return_value = {'processes': [456]}
+        with self.assertRaisesRegex(ValueError, 'previous native root or file user'):
+            self.run_command()
+        fork.assert_not_called()
+        self.assertEqual(self.saved, [])

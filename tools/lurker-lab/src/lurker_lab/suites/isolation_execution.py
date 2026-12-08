@@ -4,7 +4,9 @@ import errno
 import os
 from pathlib import Path
 import pwd
+import platform
 import select
+import stat
 import time
 
 from .isolation_child import confined_child
@@ -12,6 +14,7 @@ from .isolation_commands import isolation_command
 from .isolation_devfs import expose_private_terminal, retire_private_terminal
 from .isolation_execution_root import inspect_execution_root
 from .isolation_root import guard_owner, root_directory, root_path, root_record, save_record
+from .isolation_references import root_references
 from .isolation_startup import admit_confined_child, startup_process, startup_query
 from .isolation_terminal import observe_private_terminal, validate_private_terminal
 
@@ -24,7 +27,7 @@ def run_isolated_file_command(journal, claim, name, credential):
     credentials = [credential] * len(command['prompts'])
     validate_private_terminal(command['prompts'], credentials, command['diagnostics'], command['seconds'])
     guard_owner(claim['lock'])
-    prepared, _ = inspect_execution_root(journal, claim)
+    prepared, tree = inspect_execution_root(journal, claim)
     case = root_path(journal/'runs/file-case', True)
     if os.path.lexists(case/name):
         raise ValueError('isolated file command already has an original operation; observe it')
@@ -33,10 +36,14 @@ def run_isolated_file_command(journal, claim, name, credential):
     if (owner.get('kind') != 'file-case' or owner['transaction'] != claim['transaction']
             or owner['lock'] != claim['lock'] or owner['supervisor'] != supervisor):
         raise ValueError('isolated file command differs from its original case supervisor')
+    root = Path(prepared['root'])
+    references = root_references(root, [str(root/record['path'].lstrip('/')) for record in tree
+                                       if not stat.S_ISCHR(record['mode'])], startup_query(case), platform.system())
+    if references['processes']:
+        raise ValueError('isolated file command has a previous native root or file user')
     run = root_directory(case/name, 0o700)
     query = startup_query(run)
     account = pwd.getpwuid(claim['lock']['uid'])
-    root = Path(prepared['root'])
     identity = {key: prepared['tree'][0][key] for key in ('device', 'inode')}
     save_record(run/'intent.json', {'schema': 1, 'transaction': claim['transaction'], 'lock': claim['lock'],
                 'supervisor': supervisor, 'command': name, 'argv': command['argv'], 'root': identity,
