@@ -159,7 +159,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         with self.assertRaises(CaseBlocked):self.run_case(case)
         self.assertEqual(self.fixtures,[]);self.assertEqual(self.frontend_calls,[])
 
-    def test_incomplete_native_orchestration_does_not_register_or_bypass_the_package_gate(self):
-        self.assertNotIn('cli-storage',supported_operations('debian'));self.assertNotIn('helper-storage',supported_operations('debian'))
+    def test_cli_admission_keeps_helper_unregistered_and_full_qualification_incomplete(self):
+        self.assertIn('cli-storage',supported_operations('debian'));self.assertNotIn('helper-storage',supported_operations('debian'))
         self.assertEqual(len(pilot_recipes('debian','1'*64)),8)
         with self.assertRaises(ValueError):qualification_catalog()

@@ -35,6 +35,8 @@ from .pkg_install import cycle_pkg, install_pkg
 from .rpm_install import cycle_rpm, install_rpm
 from .release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
+from .catalog import LINUX
+from .storage_smoke import linux_storage_smoke
 
 
 SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}
@@ -51,6 +53,8 @@ def supported_operations(host_id):
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     if host_id != "macos":
         result.add("desktop-smoke")
+    if host_id in LINUX:
+        result.add("cli-storage")
     return result
 
 
@@ -61,6 +65,8 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
+    if operation == "cli-storage":
+        return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == 'helper-smoke':
         return helper_smoke(case, inputs, identity, state)
     if operation == 'credential-smoke':

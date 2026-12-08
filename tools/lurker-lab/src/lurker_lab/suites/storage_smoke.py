@@ -1,4 +1,4 @@
-"""Unregistered installed Linux S03/S04 orchestration; native qualification gates remain."""
+"""Installed Linux CLI storage sequence; the helper sequence remains unregistered."""
 
 import os
 import platform
@@ -63,7 +63,7 @@ def storage_open_chain_matches(chain,claim,identity):
 
 
 def linux_storage_smoke(case,inputs,identity,state,archive,owner):
-    """Connect existing adapters without registering incomplete qualification operations."""
+    """Run the frozen lifecycle through its installed frontend and native observations."""
     case.guard();expected=storage_smoke_recipe(identity.host_id,case.recipe.get('id'))
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system!='Linux'
             or platform.system()!='Linux' or case.status!='PASS' or case.retained

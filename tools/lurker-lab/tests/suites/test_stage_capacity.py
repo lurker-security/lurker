@@ -146,3 +146,13 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertEqual(result["filesystems"]["2"]["paths"], ["x11-temporary"])
         self.assertTrue(independent["ready"])
+
+    def test_storage_measures_the_protected_fixture_filesystem_before_product_create(self):
+        def native(path):
+            return observed(path, RESERVE, 2) if str(path).startswith("/var/db/") else observed(path)
+        with patch("lurker_lab.suites.capacity.volume", side_effect=native):
+            result = case_capacity(self.roots, "/lab/job", self.environment, "debian",
+                                   {"operation": "cli-storage", "phase": "exercise"})
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], GIB)
+        self.assertFalse(result["filesystems"]["2"]["ready"])

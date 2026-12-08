@@ -7,19 +7,19 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 21)
+        self.assertEqual(len(supported_operations("debian")), 22)
         self.assertIn("credential-smoke", supported_operations("debian"))
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
-        self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
-        self.assertEqual(supported_operations("dragonflybsd"), supported_operations("debian"))
+        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"cli-storage"})
+        self.assertEqual(supported_operations("dragonflybsd"), supported_operations("freebsd"))
         self.assertEqual(supported_operations("fedora"), supported_operations("debian"))
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
         self.assertEqual(supported_operations("archlinux"), supported_operations("debian"))
         self.assertEqual(supported_operations("gentoo"), supported_operations("debian"))
-        self.assertEqual(supported_operations("netbsd"), supported_operations("debian"))
-        self.assertEqual(supported_operations("openbsd"), supported_operations("debian"))
+        self.assertEqual(supported_operations("netbsd"), supported_operations("freebsd"))
+        self.assertEqual(supported_operations("openbsd"), supported_operations("freebsd"))
         self.assertIn("release-build", supported_operations("macos"))
-        self.assertEqual(supported_operations("macos"), supported_operations("debian") - {"desktop-smoke"})
+        self.assertEqual(supported_operations("macos"), supported_operations("freebsd") - {"desktop-smoke"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -29,6 +29,21 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
+
+    def test_linux_cli_storage_dispatch_keeps_its_frozen_inputs_and_original_lock(self):
+        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+        from lurker_lab.suites.worker import required_capabilities
+        for host in LINUX:
+            case = SimpleNamespace(recipe=storage_smoke_recipe(host, "S03"))
+            context = {"inputs": object(), "identity": SimpleNamespace(host_id=host), "state": {},
+                       "archive": "/private/frozen-inputs", "lock": object()}
+            with patch("lurker_lab.suites.operations.linux_storage_smoke", return_value="storage") as native:
+                self.assertEqual(execute_case(case, context), "storage")
+            native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"],
+                                           context["archive"], context["lock"])
+            self.assertEqual(required_capabilities(case.recipe), {"kernel.module.dm_crypt"})
+            self.assertNotIn("helper-storage", supported_operations(host))
 
     def test_helper_smoke_dispatches_without_unrelated_file_crypto_tools_on_all_hosts(self):
         from lurker_lab.common.inventory import HOST_IDS
