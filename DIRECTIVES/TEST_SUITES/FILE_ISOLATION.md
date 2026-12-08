@@ -78,6 +78,8 @@ Do not import a user-controlled tool archive in the privileged process.
 | `prepare` | Validate the machine owner and complete description. Create and seal one protected, unstarted runtime root. |
 | `inspect` | Verify the original claim and root tree. Report absence without creating a transaction. |
 | `retire-unstarted` | Require unchanged ownership and tree, no execution marker, and an absent or replaced original preparer. Remove only that owned root. |
+| `startup` | Run the fixed CLI `--help` command after the native root, identity, and terminal checks. Record the original child and supervisor. |
+| `retire-startup` | Require the original child terminal proof, an absent or replaced supervisor, no native process references, and an unchanged root tree. |
 
 Use `/var/db/lurker-lab/file-roots/TRANSACTION` for the root-owned journal.
 Require a private mode-0700 journal and an exclusive native file lock.
@@ -93,15 +95,49 @@ Retirement requires the same complete tree and a native observation of the origi
 An existing `runs` marker prohibits unstarted retirement. This operation cannot clean up an executed case.
 Keep all journal records after retiring the runtime root. Keep the machine lock when ownership remains uncertain.
 
+## Native startup and unchanged-tree retirement
+
+`isolation_child.py` performs the fixed child transition after `fork`.
+Create a new session and a private controlling terminal before changing the process root.
+Close inherited descriptors. Retain only the private terminal and two anonymous control pipes during the transition.
+Change the root and working directory. Compare the root device and inode with the sealed record.
+Disable core dumps. Clear supplementary groups. Set the login account's primary GID and UID.
+Verify real, effective, and available saved identities. Require refusal of a return to UID zero.
+Permit a native group vector that contains only the primary GID. DragonFly reports this vector after `setgroups([])`.
+Require no other group. Record the native vector and the empty supplementary group set separately.
+
+`isolation_startup.py` accepts one ordered, bounded transition receipt from the child.
+Record each transition phase in the protected journal. Require the complete identity receipt within ten seconds.
+Observe the original child PID and native birth. Independently verify its process root before admitting execution.
+Close both control pipes before `exec`. Only terminal descriptors 0, 1, and 2 can remain.
+The fixed startup command has no credentials, payload, arbitrary arguments, or caller-selected environment values.
+
+Record the supervisor, child, execution intent, terminal result, output digest, and child termination.
+Limit captured startup output to 1 MiB. Keep it in the protected journal.
+A deadline ends the observation. It does not authorize a signal, restart, or terminal closure.
+Keep the terminal open and drain it until the original child terminates.
+Repeat startup returns its original terminal result. An uncertain start cannot be repeated.
+
+`isolation_references.py` checks process roots and mapped-file or descriptor references before removal.
+Linux compares native process-root inode identities as well as the existing executable, map, and descriptor inventory.
+The BSD checks include root vnodes and the existing native file and map inventories.
+DragonFly's filtered `fstat` omits live root vnodes. Use its complete wide inventory and compare the exact root path and inode.
+Permit its kernel PID-zero rows. Reject an empty global inventory, unknown header, malformed owner, or changed root inode.
+Verify the unchanged sealed tree again after process observation. Remove only the owned runtime root.
+Keep every journal. Refuse retirement while the original supervisor or another root user remains live.
+
+Startup retirement accepts only an unchanged runtime tree. It cannot remove a root with payload changes or new device nodes.
+Do not use unstarted retirement for a startup transaction, including a refused or failed start.
+
 ## Implementation boundary and required completion
 
 Discovery observation, runtime inputs, bounded copies, and protected unstarted-root preparation and retirement are implemented.
-These functions do not yet supply a native process runner or an executable E11 case.
+The fixed credential-free startup runner and unchanged-tree startup retirement are also implemented.
+These functions do not yet supply an executable E11 case.
 A runtime manifest alone does not prove that a program starts in a new root.
 
-Complete the native process runner and the lifecycle of executed roots.
-Use established native isolation. Drop supplementary groups, GID, and UID before executing the candidate.
-Verify native startup, required loader configuration, private terminal access, and cleanup on each VM.
+Complete payload seeding, private credential input, native terminal device access, and the lifecycle of changed execution roots.
+Verify the copied optional backends, required loader configuration, and cleanup on each VM.
 Never execute a product or a copied backend as root.
 Keep credentials out of arguments, environment values, configuration records, and public logs.
 Retain the original process and root when a timeout leaves ownership uncertain.
@@ -123,7 +159,13 @@ It acquires the machine lock, prepares both dependency configurations, rejects c
 verifies repeat inspection, retires both unstarted roots, and releases the lock only after cleanup.
 Keep its persistent command journals and original ownership on a failure.
 It uses an inert CLI boundary at the installed path. It does not start that CLI or a copied backend.
-The controls do not enter a changed process root or qualify an installed Lurker artifact.
+Run `test_isolation_startup_native.py` with the same two manifests to check native startup.
+It compiles `tests/fixtures/isolation-startup.c` with the setup C compiler on the assigned VM.
+Use this name-independent ELF fixture at the installed CLI boundary. Do not depend on a renamed multi-call host utility.
+It enters each prepared root, removes privilege, verifies the controlling terminal and native root observation,
+starts the inert fixture, checks repeat results, rejects unstarted retirement, and retires the unchanged root.
+Run `test_isolation_child.py`, `test_isolation_references.py`, and `test_isolation_startup.py` for the transition and retirement guards.
+These controls do not execute an installed Lurker artifact or a copied optional backend. They do not qualify E11.
 A missing manifest gives an explicit skip. A skip supplies no native evidence.
 
 The native interface references are:
@@ -134,3 +176,10 @@ The native interface references are:
 - https://man.netbsd.org/ldd.1
 - https://man.openbsd.org/ldd.1
 - https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/master/usr.bin/ldd/ldd.1
+- https://docs.python.org/3/library/os.html
+- https://man7.org/linux/man-pages/man2/chroot.2.html
+- https://man.openbsd.org/fstat.1
+- https://man.netbsd.org/fstat.1
+- https://man.freebsd.org/cgi/man.cgi?query=fstat&sektion=1
+- https://man.dragonflybsd.org/?command=fstat&section=1
+- https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/master/sys/kern/kern_prot.c
