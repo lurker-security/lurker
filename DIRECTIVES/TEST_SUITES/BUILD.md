@@ -22,7 +22,12 @@ Do not reserve the full round before an independent case can run.
 Count existing owned Cargo target blocks against the total target estimate.
 Count a hard-linked file once. Do not follow symbolic links. Block the affected build if this count is unavailable.
 Use the selected Cargo cache path and the native installation prefix.
-Set `TMPDIR` to the worker's private `temporary` directory.
+Set build and source-test `TMPDIR` to a new private `/var/tmp/ll-*` directory.
+Keep this path short. A long round path can exceed the native Unix socket address limit in source tests.
+Record its path, device, inode, and owner in the worker journal and host evidence.
+Measure the temporary directory's actual filesystem before each case.
+After all owned native resources close, remove only that same private directory and record the result.
+Preserve it and retain the machine lock if its identity or removal is unverified.
 For Unix S05, also measure global `/tmp`. Native X servers can write compiled keyboard files there despite `TMPDIR`.
 
 If checkout space is unavailable, block execution before checkout and publish all planned receipts.

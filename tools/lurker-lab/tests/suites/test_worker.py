@@ -3,6 +3,7 @@ import hashlib
 import io
 import os
 from pathlib import Path
+import shutil
 import sys
 from unittest.mock import patch
 import unittest
@@ -13,6 +14,7 @@ from lurker_lab.environment.profiles import load_profile
 from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools
+from lurker_lab.suites.build_temporary import prepare_temporary
 from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
 from test_handoff import setup_receipt
 import test_planner as fixtures
@@ -38,6 +40,13 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.job = self.root / "worker-job"
         self.job.mkdir(mode=0o700)
         self.request = self.packet(self.archive)
+        def tracked_temporary():
+            value = prepare_temporary()
+            self.addCleanup(shutil.rmtree, value["path"], ignore_errors=True)
+            return value
+        temporary = patch("lurker_lab.suites.worker.prepare_temporary", side_effect=tracked_temporary)
+        temporary.start()
+        self.addCleanup(temporary.stop)
 
     def packet(self, archive):
         frozen = verify_archive(archive)
@@ -69,6 +78,10 @@ class NativeWorkerControlTests(unittest.TestCase):
 
     def test_insufficient_checkout_space_reports_every_case_without_cloning(self):
         self.check_stale_setup(self.request, 8, capacity_ready=False, setup_ready=True)
+
+    def test_unavailable_short_temporary_storage_blocks_before_source_checkout(self):
+        with patch("lurker_lab.suites.worker.prepare_temporary", side_effect=OSError("unavailable native temporary storage")):
+            self.check_stale_setup(self.request, 8, setup_ready=True)
 
     def test_failed_build_retirement_publishes_the_report_and_retains_the_lock(self):
         with patch("lurker_lab.suites.worker.retire_build_target", return_value={
@@ -167,6 +180,11 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertEqual(retirement, {"schema": 1, "clean": True, "status": "absent"})
         phase_retirement = read_json(Path(result["bundle"]) / "evidence/source-target-retirement.json")
         self.assertEqual(phase_retirement, {"schema": 1, "clean": True, "status": "removed"})
+        temporary = read_json(Path(result["bundle"]) / "evidence/build-temporary.json")["temporary"]
+        self.assertLessEqual(len(os.fsencode(temporary["path"])), 24)
+        self.assertFalse(Path(temporary["path"]).exists())
+        self.assertEqual(read_json(Path(result["bundle"]) / "evidence/build-temporary-retirement.json"),
+                         {"schema": 1, "clean": True, "status": "removed"})
 
     def test_unexpected_tool_failure_publishes_a_terminal_error_without_claiming_cleanup(self):
         request = self.root / "private-request.json"
@@ -224,8 +242,9 @@ class NativeWorkerControlTests(unittest.TestCase):
         def script_failure(case, context):
             executed.append(case.planned["id"])
             environment = context["inputs"].environment
-            self.assertEqual(environment["TMPDIR"], str(self.job / "temporary"))
-            self.assertEqual((self.job / "temporary").stat().st_mode & 0o777, 0o700)
+            self.assertTrue(environment["TMPDIR"].startswith("/var/tmp/ll-"))
+            self.assertLessEqual(len(os.fsencode(environment["TMPDIR"])), 24)
+            self.assertEqual(Path(environment["TMPDIR"]).stat().st_mode & 0o777, 0o700)
             case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
                          environment, observe=lambda result: result["exit"] == 0)
 

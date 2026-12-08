@@ -19,6 +19,7 @@ from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
 from .cases import Case
 from .build_cleanup import retire_build_target
+from .build_temporary import prepare_temporary, retire_temporary
 from .capacity import case_capacity, checkout_capacity
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .deb_build import ASSETS as LINUX_ASSETS
@@ -146,17 +147,25 @@ def execute(request, job):
     if not all(observed["tool_ready"].get(name) for name in ("git", "python")):
         observed["ready"] = False
         observed["issues"].append({"id": "source.tools", "problem": "source checkout tools are unavailable"})
-    atomic_json(facts / "evidence/setup-recheck.json", observed)
     source = load_json(frozen["files"]["source.json"])
     checkout = Path(roots["source_root"]) / plan["round"]
+    temporary = None
     if observed["ready"]:
-        private_directory(job / "temporary")
+        try:
+            temporary = prepare_temporary()
+            atomic_json(job / "temporary.json", temporary)
+        except (OSError, ValueError):
+            observed["ready"] = False
+            observed["issues"].append({"id": "source.temporary", "problem": "short private native temporary storage is unavailable"})
+    atomic_json(facts / "evidence/build-temporary.json", {"schema": 1, "temporary": temporary})
+    atomic_json(facts / "evidence/setup-recheck.json", observed)
+    if observed["ready"]:
         private_directory(checkout.parent)
         checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
         if sha256_file(checkout / "Cargo.lock") != first["parameters"]["lockfile_sha256"]:
             raise ValueError("native source lockfile differs from the predefined build input")
     environment = observed["environment"] | {"CARGO_TARGET_DIR": str(job / "cargo-target"),
-                                              "TMPDIR": str(job / "temporary")}
+                                              "TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}
     inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
                          Path(request["tools_path"]), request["tools_sha256"],
                          native_providers={item['id']: item.get('observed', {}) for item in observed.get('capabilities', [])
@@ -223,6 +232,10 @@ def execute(request, job):
     atomic_json(facts / "evidence/build-target-retirement.json", retirement)
     if not retirement["clean"] and not retained:
         retained.append("build-target")
+    temporary_retirement = retire_temporary(temporary, eligible=not retained)
+    atomic_json(facts / "evidence/build-temporary-retirement.json", temporary_retirement)
+    if not temporary_retirement["clean"] and not retained:
+        retained.append("build-temporary")
     tools = observed["tools"] + [{"name": "lurker-lab", "path": request["tools_path"], "version": plan["suite_commit"], "sha256": request["tools_sha256"]}]
     value = {"schema": 1, "round": plan["round"], "host": host.id, "plan_sha256": plan_sha,
              "os": identity.system, "release": identity.release, "arch": identity.arch,
