@@ -1,9 +1,7 @@
 """Keep original lease-helper pidfds until the kernel reports their termination."""
 
-import os
-import select
-
 from .linux_process_identity import linux_process_identity
+from .linux_process_watch import LinuxProcessWatch
 
 
 def linux_pidfd_witness(watcher,descriptor,original):
@@ -44,37 +42,10 @@ def linux_pidfd_witness(watcher,descriptor,original):
             'boot':original['boot'],'original_start_ticks':original['start_ticks']}
 
 
-class LinuxLeaseWatch:
+class LinuxLeaseWatch(LinuxProcessWatch):
     def __init__(self,original):
         if (not isinstance(original,dict) or original.get('system')!='Linux' or original.get('uids')!=[0]*4
                 or type(original.get('pid')) is not int or original['pid']<=0
                 or type(original.get('start_ticks')) is not int or original['start_ticks']<=0):
             raise ValueError('lease watcher requires the original administrator helper identity')
-        self.watcher=linux_process_identity(os.getpid())
-        self.original=dict(original);self.fd=os.pidfd_open(original['pid'],0);self.bound=False
-        self.poller=select.poll();self.poller.register(self.fd,select.POLLIN)
-
-    def request(self):
-        if self.fd is None:raise ValueError('original lease process handle is already terminal and closed')
-        return {'process':self.watcher,'fd':self.fd}
-
-    def bind(self,witness):
-        if self.fd is None:raise ValueError('a terminal closed process handle cannot acquire a live witness')
-        expected={'schema':1,'authority':'kernel-pidfd','watcher':self.watcher,'fd':self.fd,'pid':self.original['pid'],
-                  'boot':self.original['boot'],'original_start_ticks':self.original['start_ticks']}
-        if witness!=expected:raise ValueError('native witness differs from the held original process handle')
-        self.bound=True
-
-    def active(self):
-        if self.fd is None:return []
-        events=self.poller.poll(0)
-        if events:
-            if len(events)!=1 or events[0][0]!=self.fd or not events[0][1]&select.POLLIN:
-                raise ValueError('native process handle has no definite kernel terminal event')
-            self.poller.unregister(self.fd);os.close(self.fd);self.fd=None
-            return []
-        return [{'pid':self.original['pid'],'boot':self.original['boot'],'original_start_ticks':self.original['start_ticks'],
-                 'authority':'kernel-pidfd','witness_bound':self.bound,'fd':self.fd}]
-
-    def wait(self):
-        while self.active():self.poller.poll(1000)
+        super().__init__(original,0)

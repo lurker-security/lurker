@@ -20,19 +20,23 @@ from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux_cryptsetup_policy import cryptsetup_policy_primitives_source,native_cryptsetup_tool
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux_process_watch import LinuxProcessWatch,linux_process_pidfd_witness
 from lurker_lab.suites.native_probe import native_query
 from lurker_lab.suites.terminal_worker import WITHHELD_LOG
 
 
 def native_policy_control_source(action):
     if action not in {'observe','retire'}:raise ValueError('unknown native policy control action')
-    return cryptsetup_policy_primitives_source()+'\n'+inspect.getsource(encrypted_control_unreferenced)+'\nACTION='+repr(action)+r'''
+    return cryptsetup_policy_primitives_source()+'\n'+inspect.getsource(linux_process_pidfd_witness)+'\n'+inspect.getsource(encrypted_control_unreferenced)+'\nACTION='+repr(action)+r'''
 try:
  raw=sys.stdin.buffer.read(32769);request=load_json(raw)
- if len(raw)>32768 or set(request)!={'schema','lock','client','crypto','stage','source','phase'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native policy control request')
+ if len(raw)>32768 or set(request)!={'schema','lock','client','crypto','stage','source','phase','watcher'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native policy control request')
  owner=guard_owner(request['lock'])
  if request['client']['uids']!=[owner['uid']]*4 or request['client']['boot']!=owner['boot']:raise ValueError('foreign native policy client')
- if ACTION=='observe':value=linux_cryptsetup_invocation(request['client'],request['crypto'],request['stage'],request['source'],request['phase'])
+ if ACTION=='observe':
+  value=linux_cryptsetup_invocation(request['client'],request['crypto'],request['stage'],request['source'],request['phase'])
+  watcher=request['watcher'];value['watcher']=None
+  if watcher is not None:value['watcher']=linux_process_pidfd_witness(watcher['process'],watcher['fd'],request['crypto'],request['crypto']['uids'][0])
  else:
   absence=linux_original_process_absence(request['crypto'])
   if not absence['original_absent']:raise ValueError('original crypto process remains present')
@@ -60,7 +64,7 @@ class NativeCryptsetupOptionControl(unittest.TestCase):
         identity=Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_bytes()))
         self.assertEqual((identity.uid,identity.system),(os.getuid(),'Linux'))
         journal=Path.cwd()/('crypto-policy-control-'+uuid.uuid4().hex);journal.mkdir(mode=0o700)
-        counter=0;pid=master=status=None;eof=sent=False;retired=False
+        counter=0;pid=master=status=watch=None;eof=sent=False;retired=False
         def command(argv):
             nonlocal counter
             counter+=1;value=native_query(journal,'read-'+str(counter),argv,timeout=30,limit=1024*1024)
@@ -111,11 +115,15 @@ class NativeCryptsetupOptionControl(unittest.TestCase):
             flags=termios.tcgetattr(master)
             self.assertFalse(flags[3]&(termios.ECHO|termios.ECHONL));self.assertTrue(flags[3]&termios.ICANON)
             request={'schema':1,'lock':owner,'client':linux_process_identity(os.getpid()),'crypto':linux_process_identity(pid),
-                     'stage':str(stage),'source':source,'phase':'format'}
+                     'stage':str(stage),'source':source,'phase':'format','watcher':None}
             code,value=query(request);self.assertEqual(code,0,value);self.assertTrue(value['proof']['invocation_policy_proven'])
             self.assertFalse(value['proof']['format_completion_proven']);atomic_json(journal/'policy-proof.json',value)
+            watch=LinuxProcessWatch(request['crypto'],os.getuid());request['watcher']=watch.request()
+            code,value=query(request);self.assertEqual(code,0,value);watch.bind(value['proof']['watcher'])
+            self.assertTrue(watch.active()[0]['witness_bound']);atomic_json(journal/'process-handle-proof.json',value)
             for change in ({'crypto':request['crypto']|{'start_ticks':request['crypto']['start_ticks']+1}},
-                           {'source':source|{'inode':source['inode']+1}}, {'phase':'initialize'}):
+                           {'source':source|{'inode':source['inode']+1}}, {'phase':'initialize'},
+                           {'watcher':watch.request()|{'fd':master}}):
                 code,refusal=query(request|change);self.assertEqual((code,refusal['state']),(1,'refused'))
             os.write(master,flags[6][termios.VEOF]);sent=True
             while status is None or not eof:
@@ -124,6 +132,7 @@ class NativeCryptsetupOptionControl(unittest.TestCase):
                     child,observed=os.waitpid(pid,os.WNOHANG)
                     if child:status=observed
             self.assertNotEqual(os.waitstatus_to_exitcode(status),0)
+            watch.wait();self.assertEqual(watch.active(),[])
             self.assertEqual(storage_source_record(stage.lstat()),source);self.assertEqual(sha256_file(stage),original_hash)
             code,value=query(request,'retire');self.assertEqual(code,0,value);atomic_json(journal/'release.json',value)
             stage.unlink();lock.release();self.assertIsNone(lock.inspect());retired=True
@@ -138,6 +147,7 @@ class NativeCryptsetupOptionControl(unittest.TestCase):
                         child,observed=os.waitpid(pid,os.WNOHANG)
                         if child:status=observed
                 os.close(master)
+            if watch is not None:watch.wait()
             atomic_bytes(journal/'terminal.log',WITHHELD_LOG)
             atomic_json(journal/('completion.json' if retired else 'retained.json'),
                         {'schema':1,'scope':'native-crypto-option-control','state':'clean' if retired else 'retained',
