@@ -3,6 +3,16 @@
 Run these cases on each of the eleven hosts. Use the frozen checkout and the selected host recipe.
 Give each case its own receipt. Use the installed release for all subsequent product cases.
 
+Before the checkout and build, measure free space for the source, work, cache, results, installation, and temporary paths.
+The scripted worker uses these minimum free-space budgets: source 1 GiB, work 16 GiB, cache 8 GiB,
+results 4 GiB, installation 2 GiB, and temporary files 1 GiB.
+Add the budgets for paths on the same filesystem. Do not count the same free bytes once for each path.
+For example, a shared source, work, cache, results, and installation filesystem requires 31 GiB free.
+A separate temporary filesystem requires 1 GiB free.
+If a measurement is unavailable or a budget does not fit, write the capacity observation and block execution before checkout.
+Publish the planned receipts and reports. Do not start compilation to measure whether it will fit.
+These are admission budgets. They do not establish a measured peak for every native build or replace runtime space limits.
+
 | ID | Procedure | Required evidence |
 | --- | --- | --- |
 | B01 | Run `cargo check --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
