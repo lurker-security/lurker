@@ -34,15 +34,16 @@ Use `--suite frontend` for the original eight cases plus S02, S08, and Unix S05.
 This gives eleven cases per Unix host and ten on the Mac. Native Mac S05 remains unimplemented.
 The Unix S05 development variant checks window lifecycle only. Font readability remains unverified; no OCR is used.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
-Use `--suite storage` on a Linux host for the original eight cases plus S03.
+Use `--suite storage` on a Linux host for the original eight cases plus S03 and S04.
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
-It requires B05 and all four frozen storage inputs. An unavailable input blocks S03 before fixture preparation.
+S04 runs the same sequence through private installed-helper JSON requests.
+Both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
 Use `--suite policy` on a Linux host for the original eight cases plus four L08 file refusals and one device refusal.
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
-Use `--suite implemented` to combine file, frontend, Linux S03, and all five L08 cases.
-This gives 32 cases per Linux host, 26 per BSD host, and 25 on the Mac.
+Use `--suite implemented` to combine file, frontend, Linux S03/S04, and all five L08 cases.
+This gives 33 cases per Linux host, 26 per BSD host, and 25 on the Mac.
 Build and install once. Run each case once. Restore the initial package state after the final case.
 All six selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
@@ -56,7 +57,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 321 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes all 327 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
