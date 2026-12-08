@@ -60,7 +60,7 @@ def absent_candidates(root, backend, search_path):
                         missing = True
                         break
                     except OSError as error:
-                        if error.errno in {errno.ELOOP, errno.ENOTDIR}:
+                        if error.errno in {errno.ELOOP, errno.ENOTDIR, errno.EMLINK, getattr(errno, 'EFTYPE', -1)}:
                             raise ValueError('dependency inspection found a non-directory ancestor') from None
                         raise
                     os.close(current)
