@@ -242,7 +242,7 @@ The native mixed-envelope references are:
 ## CMS reference infrastructure
 
 `cms_ber.py`, `cms_metadata.py`, and `cms_reference.py` supply the shared reference operations for the CMS cases.
-E06 and E07 use these reference operations. E08 still requires its installed-product adapter.
+E06, E07, and E08 use these reference operations.
 Qualification selection and installed-product evidence remain required for all three cases.
 
 Read the CMS structure with a bounded BER observer. Permit definite lengths and native streamed constructed values.
@@ -421,5 +421,47 @@ The native recipient reference APIs are:
 
 - https://docs.openssl.org/3.6/man3/PEM_read_bio_PrivateKey/
 - https://docs.openssl.org/3.6/man3/CMS_decrypt/
+
+## E08 implementation and tool controls
+
+`file_catalog.py` defines E08. `cms_mixed.py` executes it against the admitted installed CLI.
+Require the same shared and two KEM capabilities as E07. Keep unrelated file cases independent.
+Use E07's private certificate fixtures. Generate a separate passphrase and a random 32-byte shared key.
+Write the reference passphrase and raw key to private files. Do not publish their contents or digests.
+
+Encrypt the pinned PDF once with the passphrase, shared key, and both certificates.
+Require exactly two KEM recipients, one KEK recipient, and one password recipient.
+Check both KEM sizes and the complete E06 key and password profiles against the same content profile.
+An extra recipient or a missing credential type fails the profile assertion.
+
+Restore separately through the CLI with Alice's key, Bob's key, the raw shared key, and the entered passphrase.
+Repeat all four restorations through the private native API references.
+Compare all eight files byte for byte. Require private output permissions and bound reference observations.
+Use the OpenSSL CLI route for both product private-key decryptions.
+Use the library route for encryption and product shared-credential decryption.
+
+On a VM, generate a different passphrase after the correct restorations.
+Require a nonzero exit and one frozen unlock or authentication diagnostic.
+Require an absent destination and no private staging files. Keep native errors withheld.
+On the physical Mac, omit that operation and do not generate its wrong credential.
+Require six version queries, four module-directory queries, and two certificate-decryption commands on a VM.
+Under the Mac policy, require five version queries and three module-directory queries.
+Require zero other invocations under both policies. Check all source and credential digests before cleanup.
+
+For native tool controls, `NativeCMS.encrypt_envelope` adds certificates and shared credentials to one partial envelope.
+Use the public OpenSSL APIs and retain each parsed certificate until the envelope is freed.
+Transfer each shared credential allocation only after its native add operation succeeds.
+Permit one to eight bounded recipients. Reject empty selections and invalid shared credentials before native encryption.
+The existing request-file schema still selects one decryption credential at a time.
+
+`test_cms_mixed.py` checks the predefined failure assertions with inert CLI and reference boundaries.
+`test_cms_mixed_reference_native.py` checks four real native reference restorations and failed authentication without publication.
+`test_cms_mixed_native.py` checks the full adapter with real native cryptography and an inert installed CLI boundary.
+Assign both native modules with `LURKER_LAB_CMS_KEM_TOOLS` as specified above.
+These controls do not qualify Lurker. A Mac policy control on a VM supplies no native Mac acceptance.
+
+The native recipient-addition API is:
+
+- https://docs.openssl.org/3.6/man3/CMS_add1_recipient_cert/
 
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
