@@ -239,4 +239,57 @@ The native mixed-envelope references are:
 - https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/g10/encrypt.c
 - https://raw.githubusercontent.com/gpg/gnupg/gnupg-2.5.24/agent/gpg-agent.c
 
+## CMS reference infrastructure
+
+`cms_ber.py`, `cms_metadata.py`, and `cms_reference.py` supply the shared reference operations for the CMS cases.
+Their presence does not complete E06, E07, or E08. Their installed-product adapters and qualification selection remain required.
+
+Read the CMS structure with a bounded BER observer. Permit definite lengths and native streamed constructed values.
+Limit an input to 16 MiB, 8192 nodes, and 24 nested levels. The pinned PDF fits these limits.
+Reject truncated values, unclosed streams, values outside their parent, and trailing data.
+Observe the authenticated content type and the content-encryption algorithm at their defined structural positions.
+An AES object identifier inside ciphertext is not evidence of the content algorithm.
+Check the nonce and authentication tag lengths. Check the tag length against its declared value.
+
+For shared recipients, observe the KEK and password recipient types separately.
+Record the key-wrap algorithm, wrapped-key length, key-identifier length, and password-derivation fields.
+Decode the PBKDF2 iteration count and explicit or default PRF.
+Keep salts, nonces, IV values, key identifiers, wrapped keys, and encrypted content out of the observations.
+The observer accepts only the implemented shared-recipient envelope shape. Other recipient or attribute forms need an explicit decoder before qualification.
+Its `valid` field describes that shape. Each case must still compare the observed algorithms and counts with its frozen profile.
+
+Use the selected setup receipt to identify the native OpenSSL executable and matching libcrypto.
+The reference helper loads an explicit canonical library path. Check its SHA-256 and exact native version before use.
+Pass a private request file to the helper. Put credentials in private files, never in arguments or environment variables.
+Read only bounded login-owned regular files with private permissions. Reject links and nonregular inputs.
+Use the public OpenSSL CMS APIs for encryption and decryption. Do not implement cryptographic primitives in the suite.
+Clear reference configuration overrides inside the reference process. Do not change the operator's configuration.
+
+For the current native password reference, use 1400000 iterations and OpenSSL's PWRI wrapping profile.
+The wrapped file key uses its native AES-256-CBC profile. The content uses AES-256-GCM.
+For the shared-key reference, supply exactly 32 raw bytes and use AES-256 key wrap.
+Compare each restored payload byte for byte. Metadata alone does not prove authentication.
+
+Do not publish reference plaintext until the native authenticated operation succeeds.
+Recheck the request and library digests before writing a new private output.
+Refuse an existing destination. Write the public observation only after the output is complete.
+Bind that observation to the original request digest, library identity, action, mode, and output digest.
+Keep native errors and credential bytes out of the public observation.
+
+`test_cms_reference_native.py` checks real native key and password operations, the structural profiles,
+wrong credentials, a changed authentication tag, and absent output after failed authentication.
+Set `LURKER_LAB_CMS_TOOLS` to an absolute JSON manifest with `openssl` and `library` fields.
+Copy the executable path and library observation from the setup receipt's ready `file.cms-shared` capability.
+The library object supplies its canonical `path`, `sha256`, and `version`.
+These optional controls skip without an assigned manifest. A skip supplies no native acceptance evidence.
+The controls do not execute or qualify an installed Lurker artifact.
+
+The CMS structure and native API references are:
+
+- https://www.rfc-editor.org/rfc/rfc5652.txt
+- https://www.rfc-editor.org/rfc/rfc5083
+- https://www.rfc-editor.org/rfc/rfc5084
+- https://docs.openssl.org/3.5/man3/CMS_decrypt/
+- https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.4/crypto/cms/cms_asn1.c
+
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
