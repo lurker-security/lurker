@@ -9,6 +9,8 @@ from .linux_loop_identity import storage_source_record
 from .linux_process_ancestry import linux_original_ancestry
 from .linux_process_fds import linux_process_descriptors
 from .linux_process_identity import linux_process_identity
+from .linux_process_identity import linux_original_process_absence
+from .linux_process_watch import linux_process_pidfd_witness
 from .mount_paths import open_mount_directory
 
 
@@ -121,7 +123,7 @@ def observe_cli_create_invocation(request):
     import os
     from pathlib import Path
     import re
-    if (not isinstance(request,dict) or set(request)!={'schema','lock','image','stage','source','client','cli_sha256','phase'}
+    if (not isinstance(request,dict) or set(request)!={'schema','lock','image','stage','source','client','cli_sha256','phase','watcher','previous_format'}
             or type(request['schema']) is not int or request['schema']!=1 or request['phase'] not in {'format','verify','initialize'}):
         raise ValueError('CLI create invocation differs from its fixed request')
     owner=guard_owner(request['lock']);client=request['client'];image=Path(request['image']);stage=Path(request['stage'])
@@ -129,6 +131,14 @@ def observe_cli_create_invocation(request):
             or re.fullmatch(re.escape('.'+image.name+'.lurker-tmp-'+str(client['pid'])+'-')+r'[1-9][0-9]{0,29}-(?:0|[1-9][0-9]{0,3})',stage.name) is None
             or int(stage.name.rsplit('-',1)[1])>=1024):
         raise ValueError('CLI create invocation has a foreign caller or publication stage')
+    previous=request['previous_format'];absence=None
+    if request['phase']=='initialize':
+        if (not isinstance(previous,dict) or previous.get('uids')!=[owner['uid']]*4 or previous.get('boot')!=owner['boot']
+                or previous.get('namespaces')!=client.get('namespaces')):
+            raise ValueError('initialization requires its original caller-owned format process')
+        absence=linux_original_process_absence(previous)
+        if not absence['original_absent']:raise ValueError('original format process remains present before initialization')
+    elif previous is not None:raise ValueError('format prompts do not accept a previous-process selector')
     cli=trusted_process_executable(client['pid'],'/usr/lib/lurker/bin/lurker',request['cli_sha256'])
     tool=native_cryptsetup_tool();entries=[p for p in Path('/proc').iterdir() if p.name.isascii() and p.name.isdecimal()]
     if len(entries)>100000:raise ValueError('native create process inventory exceeds its bound')
@@ -137,22 +147,29 @@ def observe_cli_create_invocation(request):
         try:
             if os.readlink(entry/'exe')!=tool['path']:continue
             crypto=linux_process_identity(int(entry.name))
+            if crypto['uids']!=[0 if request['phase']=='initialize' else owner['uid']]*4:continue
             try:linux_original_ancestry(crypto,client,owner['uid'])
             except ValueError:continue
             try:value=linux_cryptsetup_invocation(client,crypto,str(stage),request['source'],request['phase'])
             except ValueError:continue
-            matches.append(value)
+            matches.append((value,crypto))
         except (FileNotFoundError,ProcessLookupError):continue
     if len(matches)!=1:raise ValueError('CLI create has no unique native invocation for its original stage and policy')
+    proof,crypto=matches[0];watcher=request['watcher'];witness=None
+    if watcher is not None:
+        if (not isinstance(watcher,dict) or set(watcher)!={'process','fd'} or not isinstance(watcher['process'],dict)
+                or watcher['process'].get('uids')!=[owner['uid']]*4 or watcher['process'].get('pid')!=client.get('ppid')):
+            raise ValueError('create process watcher is not the original CLI guardian')
+        witness=linux_process_pidfd_witness(watcher['process'],watcher['fd'],crypto,crypto['uids'][0])
     guard_owner(owner)
     if trusted_process_executable(client['pid'],cli['path'],cli['sha256'])!=cli:
         raise ValueError('original installed CLI changed during invocation admission')
-    return matches[0]|{'client_executable':cli}
+    return proof|{'client_executable':cli,'watcher':witness,'previous_format_absence':absence}
 
 
 def cryptsetup_policy_primitives_source():
     source=lease_primitives_source()+'\n'+'\n'.join(inspect.getsource(function) for function in
-              (trusted_process_executable,linux_original_ancestry,cryptsetup_create_policy,native_cryptsetup_tool,
+              (trusted_process_executable,linux_original_ancestry,linux_process_pidfd_witness,cryptsetup_create_policy,native_cryptsetup_tool,
                linux_cryptsetup_invocation,observe_cli_create_invocation))
     if len(source.encode())>=128*1024:raise ValueError('native invocation library exceeds its bound')
     return source

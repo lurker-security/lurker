@@ -20,14 +20,14 @@ from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux_cryptsetup_policy import cryptsetup_policy_primitives_source,native_cryptsetup_tool
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_identity import linux_process_identity
-from lurker_lab.suites.linux_process_watch import LinuxProcessWatch,linux_process_pidfd_witness
+from lurker_lab.suites.linux_process_watch import LinuxProcessWatch
 from lurker_lab.suites.native_probe import native_query
 from lurker_lab.suites.terminal_worker import WITHHELD_LOG
 
 
 def native_policy_control_source(action):
     if action not in {'observe','retire'}:raise ValueError('unknown native policy control action')
-    return cryptsetup_policy_primitives_source()+'\n'+inspect.getsource(linux_process_pidfd_witness)+'\n'+inspect.getsource(encrypted_control_unreferenced)+'\nACTION='+repr(action)+r'''
+    return cryptsetup_policy_primitives_source()+'\n'+inspect.getsource(encrypted_control_unreferenced)+'\nACTION='+repr(action)+r'''
 try:
  raw=sys.stdin.buffer.read(32769);request=load_json(raw)
  if len(raw)>32768 or set(request)!={'schema','lock','client','crypto','stage','source','phase','watcher'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native policy control request')

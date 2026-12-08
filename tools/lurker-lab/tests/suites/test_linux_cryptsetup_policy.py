@@ -56,10 +56,10 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
 class InstalledCreateSelectionControls(unittest.TestCase):
     def setUp(self):
         module='lurker_lab.suites.linux_cryptsetup_policy.'
-        self.owner={'uid':1000,'boot':'original'};self.client={'pid':73,'uids':[1000]*4,'boot':'original'}
+        self.owner={'uid':1000,'boot':'original'};self.client={'pid':73,'ppid':72,'uids':[1000]*4,'boot':'original','namespaces':{}}
         self.crypto={'pid':74,'uids':[1000]*4,'boot':'original'}
         self.request={'schema':1,'lock':self.owner,'image':'/owned/image','stage':'/owned/.image.lurker-tmp-73-1-0',
-                      'source':{'inode':17},'client':self.client,'cli_sha256':'b'*64,'phase':'format'}
+                      'source':{'inode':17},'client':self.client,'cli_sha256':'b'*64,'phase':'format','watcher':None,'previous_format':None}
         self.enterContext(patch(module+'guard_owner',return_value=self.owner))
         self.enterContext(patch(module+'native_cryptsetup_tool',return_value={'path':'/usr/sbin/cryptsetup','sha256':'a'*64}))
         self.enterContext(patch(module+'trusted_process_executable',side_effect=lambda pid,path,sha:{'path':path,'sha256':sha}))
@@ -87,6 +87,29 @@ class InstalledCreateSelectionControls(unittest.TestCase):
                         self.request|{'client':self.client|{'uids':[0]*4}},self.request|{'command':'untrusted'},self.request|{'schema':True}):
             with self.assertRaises(ValueError):observe_cli_create_invocation(changed)
         self.invocation.assert_not_called()
+
+    def test_caller_process_handle_must_belong_to_the_original_cli_guardian(self):
+        watcher={'process':{'pid':72,'uids':[1000]*4},'fd':8}
+        with patch('lurker_lab.suites.linux_cryptsetup_policy.linux_process_pidfd_witness',return_value={'authority':'kernel-pidfd'}) as witness:
+            result=observe_cli_create_invocation(self.request|{'watcher':watcher})
+            self.assertEqual(result['watcher'],{'authority':'kernel-pidfd'})
+            witness.assert_called_once_with(watcher['process'],8,self.crypto,1000)
+            with self.assertRaises(ValueError):observe_cli_create_invocation(self.request|{'watcher':watcher|{'process':{'pid':71,'uids':[1000]*4}}})
+
+    def test_initialization_requires_root_crypto_and_original_format_absence(self):
+        previous=self.client|{'pid':71};self.crypto['uids']=[0]*4
+        request=self.request|{'phase':'initialize','previous_format':previous}
+        with patch('lurker_lab.suites.linux_cryptsetup_policy.linux_original_process_absence',return_value={'original_absent':True}) as absence:
+            result=observe_cli_create_invocation(request);self.assertTrue(result['previous_format_absence']['original_absent'])
+            absence.assert_called_once_with(previous)
+            absence.return_value={'original_absent':False}
+            with self.assertRaises(ValueError):observe_cli_create_invocation(request)
+
+    def test_phase_cannot_switch_native_credential_roles_or_accept_an_unrelated_previous_process(self):
+        self.crypto['uids']=[0]*4
+        with self.assertRaises(ValueError):observe_cli_create_invocation(self.request)
+        with self.assertRaises(ValueError):observe_cli_create_invocation(self.request|{'previous_format':self.client})
+        with self.assertRaises(ValueError):observe_cli_create_invocation(self.request|{'phase':'initialize'})
 
 
 class FrozenCreatePolicyControls(unittest.TestCase):
