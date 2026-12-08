@@ -1,0 +1,156 @@
+"""Observe native default-create arguments without credentials or raw argument reports."""
+
+import inspect
+
+from .linux_guard import guard_owner,root_path
+from .linux_lease_admission import trusted_process_executable
+from .linux_lease_identity import lease_primitives_source
+from .linux_loop_identity import storage_source_record
+from .linux_process_ancestry import linux_original_ancestry
+from .linux_process_fds import linux_process_descriptors
+from .linux_process_identity import linux_process_identity
+from .mount_paths import open_mount_directory
+
+
+def cryptsetup_create_policy(arguments,stage,phase):
+    import os
+    import re
+    if (not isinstance(arguments,list) or not arguments or any(type(value) is not bytes or b'\0' in value for value in arguments)
+            or not isinstance(stage,str) or len(os.fsencode(stage))>4096 or phase not in {'format','verify','initialize'}):
+        raise ValueError('native create policy requires bounded arguments and one declared phase')
+    if arguments[0] not in (b'cryptsetup',b'/usr/sbin/cryptsetup',b'/usr/bin/cryptsetup',b'/sbin/cryptsetup',b'/bin/cryptsetup'):
+        raise ValueError('native create policy has a different tool invocation name')
+    if phase in {'format','verify'}:
+        expected=[b'-v',b'--type',b'luks2',b'-c',b'aes-xts-plain64',b'-s',b'512',b'--pbkdf',b'argon2id',
+                  b'--pbkdf-memory',b'1048576',b'-i',b'5000',b'--use-urandom',b'--batch-mode',b'--verify-passphrase',
+                  b'luksFormat',os.fsencode(stage)]
+        if arguments[1:]!=expected:raise ValueError('native format options differ from the frozen interactive AES policy')
+        return {'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks2','cipher':'aes-xts-plain64',
+                'key_bits':512,'kdf':'argon2id','memory_limit_kib':1048576,'calibration_target_ms':5000,
+                'random_source_option':'urandom','interactive_verification':True}
+    if (len(arguments)!=6 or arguments[1:5]!=[b'open',b'--type',b'luks',os.fsencode(stage)]
+            or re.fullmatch(rb'lurker_[A-Za-z0-9_-]{1,120}',arguments[5]) is None):
+        raise ValueError('native initialization options differ from the frozen writable interactive open')
+    return {'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks','readonly':False,
+            'credential_transport':'native-tty','mapper':arguments[5].decode('ascii')}
+
+
+def native_cryptsetup_tool():
+    import hashlib
+    import os
+    from pathlib import Path
+    import shutil
+    path=shutil.which('cryptsetup',path='/usr/sbin:/usr/bin:/sbin:/bin')
+    if path is None:raise ValueError('native cryptsetup prerequisite is unavailable')
+    path=root_path(Path(path).resolve(strict=True));fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+    try:
+        before=os.fstat(fd)
+        if before.st_size<=0 or before.st_size>512*1024*1024 or before.st_mode&0o111!=0o111:
+            raise ValueError('native cryptsetup executable has invalid bounded geometry')
+        digest=hashlib.sha256();size=0
+        while size<=before.st_size:
+            block=os.read(fd,min(1024*1024,before.st_size+1-size))
+            if not block:break
+            size+=len(block);digest.update(block)
+        stable=lambda value:(value.st_dev,value.st_ino,value.st_mode,value.st_uid,value.st_gid,value.st_nlink,
+                             value.st_size,value.st_mtime_ns,value.st_ctime_ns)
+        if size!=before.st_size or stable(before)!=stable(os.fstat(fd)) or stable(before)!=stable(path.lstat()):
+            raise ValueError('native cryptsetup executable changed during admission')
+        return {'path':str(path),'sha256':digest.hexdigest()}
+    finally:os.close(fd)
+
+
+def linux_cryptsetup_invocation(client,crypto,stage,source,phase):
+    import os
+    from pathlib import Path
+    if (os.geteuid()!=0 or not isinstance(source,dict) or set(source)!={'device','inode','mode','uid','gid','links','bytes'}
+            or any(type(value) is not int or value<0 for value in source.values()) or source['mode']!=0o100600
+            or source['links']!=1 or source['bytes']!=536870912 or source['uid']<=0 or not source['device'] or not source['inode']
+            or not isinstance(stage,str) or str(Path(stage))!=stage or not Path(stage).is_absolute()
+            or '..' in Path(stage).parts or len(os.fsencode(stage))>4096 or any(ord(c)<32 for c in stage)
+            or client.get('uids')!=[source['uid']]*4):
+        raise ValueError('native invocation requires its original private smoke source and caller')
+    tool=native_cryptsetup_tool();executable=trusted_process_executable(crypto['pid'],tool['path'],tool['sha256'])
+    ancestry=linux_original_ancestry(crypto,client,source['uid'])
+    parent=open_mount_directory(str(Path(stage).parent));fd=None
+    try:
+        fd=os.open(Path(stage).name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=parent)
+        original=os.fstat(fd)
+        if storage_source_record(original)!=source:raise ValueError('native invocation has a different original staged source')
+        def arguments():
+            descriptor=os.open('/proc/'+str(crypto['pid'])+'/cmdline',os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+            try:raw=os.read(descriptor,16385)
+            finally:os.close(descriptor)
+            if len(raw)>16384 or not raw.endswith(b'\0'):raise ValueError('native crypto argument metadata is incomplete or oversized')
+            return raw[:-1].split(b'\0')
+        policy=cryptsetup_create_policy(arguments(),stage,phase)
+        descriptors=linux_process_descriptors(crypto['pid'])
+        source_fds=[entry['fd'] for entry in descriptors if entry['kind']=='regular'
+                    and {key:entry[key] for key in source}==source and not entry['flags']&0x200000]
+        stable=lambda value:(storage_source_record(value),value.st_mtime_ns,value.st_ctime_ns)
+        identity=lambda value:{key:item for key,item in value.items() if key!='state'}
+        if (cryptsetup_create_policy(arguments(),stage,phase)!=policy
+                or [identity(p) for p in linux_original_ancestry(crypto,client,source['uid'])]!=[identity(p) for p in ancestry]
+                or trusted_process_executable(crypto['pid'],tool['path'],tool['sha256'])!=executable
+                or stable(original)!=stable(os.fstat(fd))
+                or stable(original)!=stable(os.stat(Path(stage).name,dir_fd=parent,follow_symlinks=False))):
+            raise ValueError('native create invocation changed during observation')
+        return {'schema':1,'system':'Linux','boot':client['boot'],'scope':'native-cryptsetup-invocation',
+                'client':client,'crypto':crypto,'ancestry':ancestry,'executable':executable,'stage':stage,'source':source,
+                'source_fds':source_fds,'policy':policy,'invocation_policy_proven':True,'format_completion_proven':False}
+    finally:
+        if fd is not None:os.close(fd)
+        os.close(parent)
+
+
+def observe_cli_create_invocation(request):
+    import os
+    from pathlib import Path
+    import re
+    if (not isinstance(request,dict) or set(request)!={'schema','lock','image','stage','source','client','cli_sha256','phase'}
+            or type(request['schema']) is not int or request['schema']!=1 or request['phase'] not in {'format','verify','initialize'}):
+        raise ValueError('CLI create invocation differs from its fixed request')
+    owner=guard_owner(request['lock']);client=request['client'];image=Path(request['image']);stage=Path(request['stage'])
+    if (client.get('uids')!=[owner['uid']]*4 or client.get('boot')!=owner['boot'] or stage.parent!=image.parent
+            or re.fullmatch(re.escape('.'+image.name+'.lurker-tmp-'+str(client['pid'])+'-')+r'[1-9][0-9]{0,29}-(?:0|[1-9][0-9]{0,3})',stage.name) is None
+            or int(stage.name.rsplit('-',1)[1])>=1024):
+        raise ValueError('CLI create invocation has a foreign caller or publication stage')
+    cli=trusted_process_executable(client['pid'],'/usr/lib/lurker/bin/lurker',request['cli_sha256'])
+    tool=native_cryptsetup_tool();entries=[p for p in Path('/proc').iterdir() if p.name.isascii() and p.name.isdecimal()]
+    if len(entries)>100000:raise ValueError('native create process inventory exceeds its bound')
+    matches=[]
+    for entry in entries:
+        try:
+            if os.readlink(entry/'exe')!=tool['path']:continue
+            crypto=linux_process_identity(int(entry.name))
+            try:linux_original_ancestry(crypto,client,owner['uid'])
+            except ValueError:continue
+            try:value=linux_cryptsetup_invocation(client,crypto,str(stage),request['source'],request['phase'])
+            except ValueError:continue
+            matches.append(value)
+        except (FileNotFoundError,ProcessLookupError):continue
+    if len(matches)!=1:raise ValueError('CLI create has no unique native invocation for its original stage and policy')
+    guard_owner(owner)
+    if trusted_process_executable(client['pid'],cli['path'],cli['sha256'])!=cli:
+        raise ValueError('original installed CLI changed during invocation admission')
+    return matches[0]|{'client_executable':cli}
+
+
+def cryptsetup_policy_primitives_source():
+    source=lease_primitives_source()+'\n'+'\n'.join(inspect.getsource(function) for function in
+              (trusted_process_executable,linux_original_ancestry,cryptsetup_create_policy,native_cryptsetup_tool,
+               linux_cryptsetup_invocation,observe_cli_create_invocation))
+    if len(source.encode())>=128*1024:raise ValueError('native invocation library exceeds its bound')
+    return source
+
+
+def administrator_create_policy_source():
+    return cryptsetup_policy_primitives_source()+'''
+try:
+ raw=sys.stdin.buffer.read(32769)
+ if len(raw)>32768:raise ValueError('native create request exceeds its bound')
+ print(json.dumps(observe_cli_create_invocation(load_json(raw)),sort_keys=True,allow_nan=False))
+except BaseException as error:
+ print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native create policy refused'},sort_keys=True))
+ raise SystemExit(1)
+'''
