@@ -22,6 +22,31 @@ from .schema import timestamp
 from .storage_prompts import validate_linux_prompt_context
 
 
+def native_storage_query(authority, value, source, prefix):
+    remaining=(authority.deadline-utc_now()).total_seconds()
+    if remaining<1:raise ValueError('loop proof deadline has passed before dispatch')
+    # Resolve and revalidate administrator tools for every proof. Do not
+    # invoke a user-managed SDK interpreter, wrapper or mutable module as root.
+    python=administrator_python()
+    sudo=str(root_path(Path('/usr/bin/sudo').resolve(strict=True)))
+    if Path(sudo).name!='sudo':raise ValueError('loop proof sudo differs from the native system tool')
+    authority.counter+=1;label=prefix+'-'+str(authority.counter)
+    request=authority.root/(label+'-request.json')
+    atomic_json(request,value)
+    argv=['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','native-loop-proof',str(request),
+          sudo,'-n',python,'-I','-S','-B','-c',source]
+    previous=set(native_probe._probe_children)
+    try:
+        result=native_probe.native_query(authority.root,label,argv,timeout=min(10,int(remaining)),limit=16384)
+    finally:
+        for process in native_probe._probe_children:
+            if process not in previous:
+                authority.processes.append(process)
+    authority.records.append(result)
+    if result['exit']!=0 or result['stderr']['bytes'] or result['stdout']['bytes']>16384:
+        raise ValueError('native loop proof did not complete with one bounded observation')
+    return load_json(Path(result['stdout']['path']).read_bytes())
+
 class LinuxPromptAuthority:
     def __init__(self, context, root, deadline):
         self.context=validate_linux_prompt_context(context)
@@ -51,29 +76,7 @@ class LinuxPromptAuthority:
         return self._query(value,source,'loop-proof')
 
     def _query(self, value, source, prefix):
-        remaining=(self.deadline-utc_now()).total_seconds()
-        if remaining<1:raise ValueError('loop proof deadline has passed before dispatch')
-        # Resolve and revalidate administrator tools for every proof. Do not
-        # invoke a user-managed SDK interpreter, wrapper or mutable module as root.
-        python=administrator_python()
-        sudo=str(root_path(Path('/usr/bin/sudo').resolve(strict=True)))
-        if Path(sudo).name!='sudo':raise ValueError('loop proof sudo differs from the native system tool')
-        self.counter+=1;label=prefix+'-'+str(self.counter)
-        request=self.root/(label+'-request.json')
-        atomic_json(request,value)
-        argv=['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','native-loop-proof',str(request),
-              sudo,'-n',python,'-I','-S','-B','-c',source]
-        previous=set(native_probe._probe_children)
-        try:
-            result=native_probe.native_query(self.root,label,argv,timeout=min(10,int(remaining)),limit=16384)
-        finally:
-            for process in native_probe._probe_children:
-                if process not in previous:
-                    self.processes.append(process)
-        self.records.append(result)
-        if result['exit']!=0 or result['stderr']['bytes'] or result['stdout']['bytes']>16384:
-            raise ValueError('native loop proof did not complete with one bounded observation')
-        return load_json(Path(result['stdout']['path']).read_bytes())
+        return native_storage_query(self,value,source,prefix)
 
     def _admit(self,value,loop):
         lease=value.get('lease') if isinstance(value,dict) else None
