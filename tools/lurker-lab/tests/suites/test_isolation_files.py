@@ -93,6 +93,13 @@ class IsolationFileControls(unittest.TestCase):
             copy_runtime_file(self.descriptor, self.record, os.getuid())
         self.assertFalse((parent / 'bin').exists())
 
+    def test_safe_native_group_inheritance_does_not_require_the_process_primary_group(self):
+        with patch('lurker_lab.suites.isolation_files.os.getegid', return_value=os.getegid() + 1):
+            result = copy_runtime_file(self.descriptor, self.record, os.getuid())
+        self.assertEqual(result['uid'], os.geteuid())
+        self.assertEqual(result['mode'], 0o755)
+        self.assertEqual(result['gid'], (self.root / 'usr/bin/isolated-program').stat().st_gid)
+
     def test_record_rejects_traversal_reserved_roots_modes_and_unknown_fields(self):
         for field, value in (('path', '/usr/../etc/passwd'), ('path', '/dev/tty'), ('source', '/etc/shadow'), ('sha256', 'bad')):
             changed = copy.deepcopy(self.record)

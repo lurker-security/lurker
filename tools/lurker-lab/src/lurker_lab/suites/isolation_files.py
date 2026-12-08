@@ -41,8 +41,9 @@ def validate_runtime_file(record, login_uid):
 
 def owned_directory(descriptor):
     info = os.fstat(descriptor)
-    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_gid != os.getegid()
-            or info.st_mode & 0o6022):
+    # OpenBSD inherits the parent directory's group. Owner identity and the
+    # absence of group/world writes define this boundary on every native OS.
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o6022:
         raise ValueError('isolated root directory owner, mode or type differs')
     return info
 
@@ -100,7 +101,7 @@ def copy_runtime_file(root_descriptor, record, login_uid):
         os.fsync(output)
         copied = os.fstat(output)
         if (not stat.S_ISREG(copied.st_mode) or copied.st_nlink != 1 or copied.st_uid != os.geteuid()
-                or copied.st_gid != os.getegid() or stat.S_IMODE(copied.st_mode) != 0o755 or copied.st_size != offset):
+                or stat.S_IMODE(copied.st_mode) != 0o755 or copied.st_size != offset):
             raise ValueError('isolated runtime copy has an unexpected identity')
         os.fsync(current)
         return {'path': destination, 'sha256': digest.hexdigest(), 'bytes': offset,
