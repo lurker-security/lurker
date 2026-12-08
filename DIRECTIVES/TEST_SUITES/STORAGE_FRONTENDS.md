@@ -37,6 +37,44 @@ Import every mounted action as its own assertion. A successful script exit or he
 Require original process completion and release of owned native resources after each close.
 Restore the initial native inventory. Remove private files only after verified ordinary release.
 
+## CLI frontend admission
+
+Use `CliStorageFrontend` for the S03 command interface.
+Require the exact frozen recipe, assigned native login user, original lock identity, and admitted installed CLI.
+Keep the original package state, image path, mountpoint, and encrypted source identity through the case.
+Check package bytes and administrator ownership before each command.
+Refuse a command until all preceding native and payload assertions have completed.
+Send credentials only through `Case.private_terminal_operation()`. Withhold all native terminal output.
+Normal close must carry no credential or Linux loop source claim.
+
+Use `linux_prompt_context()` for Linux create and open commands.
+Do not use arbitrary prompt patterns or regular expressions.
+Create has three prompts: format, verification, and initialization open.
+Bind the staged filename to the exact image parent, image name, original CLI PID, and publication suffix.
+Require a private caller-owned regular file with one link and the fixed 512 MiB length.
+Bind its original device and inode at the first prompt. Check it again at each later prompt and before each input.
+
+Open has one cryptsetup prompt for a whole loop device.
+Use `LinuxPromptAuthority` to read its kernel backing identity before accepting that prompt.
+Use protected OS Python with isolated startup and frozen standard-library code. Do not import the SDK as root.
+Require the original machine lock, image device and inode, complete image extent, and consistent native access flags.
+Require writable access and the product's live autoclear lease before input.
+Reject a partition alias, different source, changed boot, partial extent, or missing proof.
+The observer must not change a device or publish native name buffers, legacy key fields, or image content.
+This loop proof does not establish the encrypted mapper, filesystem, or complete mounted source chain.
+
+Use the declared Passphrase and Confirm passphrase literals on BSD and macOS.
+Keep the physical Mac's happy-only policy.
+Reject sudo, doas, and polkit prompts before any credential input on every host.
+Recheck hidden terminal echo and source identity immediately before input.
+Check new terminal output after a kernel proof. Do not send a credential after a proof deadline.
+
+Keep the original PTY open until the original child is terminal and all original output descriptors reach EOF.
+An exited parent can leave a detached descendant with an open descriptor.
+Retain the original loop-proof process and guardian if an inspection exceeds its deadline.
+Do not signal, restart, or close a live process's terminal because its observation timed out.
+Keep the first result immutable. Publish eventual completion separately.
+
 ## Private helper input
 
 Use `Case.private_json_operation()` for S04 create, mount, and unmount requests.
@@ -78,12 +116,16 @@ Keep cleanup unknown when a storage command starts. The lifecycle adapter must p
 
 Run `test_storage_commands.py`, `test_storage_recipe.py`, and `test_storage_helper_frontend.py` for frozen command and ordering controls.
 Run `test_helper_response.py`, `test_private_json.py`, and `test_case_private_json.py` for private transport and case ownership controls.
-The private-pipe controls use inert protocol programs. They do not supply product qualification evidence.
+Run `test_storage_cli_frontend.py`, `test_storage_prompts.py`, and `test_storage_terminal.py` for CLI ordering and private native prompt controls.
+Run `test_storage_prompt_authority.py` and `test_linux_loop_identity.py` for proof transport and kernel identity controls.
+Run `test_linux_loop_identity_native.py` on the six assigned Linux VMs for actual disposable loop observations and ordinary release.
+The native loop controls use three new sparse images per host. They test writable and read-only access, foreign source refusal, and original ownership.
+Keep the original lock if admission, process completion, or release remains uncertain.
+Run `test_terminal.py` for original PTY and detached descriptor ownership.
+These controls use inert protocol programs and native test attachments. They do not supply installed-product qualification evidence.
 
-The command constructors, recipes, private pipe channel, case API, and S04 frontend interface are implemented.
+The command constructors, recipes, private channels, case API, both frontend interfaces, and Linux loop identity observer are implemented.
 Native encrypted-source admission, owned regular-file fixtures, lifecycle orchestration, and installed-product execution remain required.
-The S03 Linux terminal adapter also needs the frozen cryptsetup prompt policy.
-Linux create has format, verification, and initialization-open prompts. Its native staging path is not a fixed literal.
-Do not relax authorization-prompt refusal to accept these prompts.
+Linux mapper and native header admission remain required in addition to the loop proof.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.

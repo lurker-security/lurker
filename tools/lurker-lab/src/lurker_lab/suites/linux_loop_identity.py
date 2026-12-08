@@ -1,4 +1,4 @@
-"""Read a loop's kernel backing identity without changing devices or reading keys."""
+"""Read a loop's kernel backing identity without changing devices or publishing native buffers."""
 
 import inspect
 
