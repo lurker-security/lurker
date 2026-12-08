@@ -92,9 +92,14 @@ def execute(request, job):
         native_changes, settings = freebsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
     if host.id == "dragonflybsd":
-        from . import dragonfly
+        from . import dragonfly, x11_directory
         native_changes, settings = dragonfly.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
+        x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=request['action'] == 'apply')
+        changes.extend(x11_changes)
+        native_configuration_capabilities.append(capability(
+            'setting.dragonfly.x11-directory', x11_directory.EXPECTED, x11_settings,
+            x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned DragonFly X11 socket directory.'))
     if host.id == "netbsd":
         from . import netbsd
         native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")

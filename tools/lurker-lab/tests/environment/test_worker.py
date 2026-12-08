@@ -88,6 +88,35 @@ class WorkerTests(unittest.TestCase):
                 self.assertIn("receipt.identity", [record["id"] for record in result["receipt"]["capabilities"]])
                 self.assertFalse((Path(host.roots["result_root"]) / "latest-setup.json").exists())
 
+    def test_dragonfly_verifies_the_x11_directory_and_publishes_its_own_capability(self):
+        from lurker_lab.environment import dragonfly, x11_directory
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+            root = Path(directory)
+            host, identity, request = self.inputs(root, 'dragonflybsd')
+            identity = replace(identity, system='DragonFly', release='6.5-SYNTHETIC', distribution='', distribution_release='')
+            request['identity'] = identity.record()
+            native_lock = {'manager': 'pkg', 'packages': {}}
+            atomic_json(root/'dependency-lock.json', native_lock)
+            stack.enter_context(patch.dict(os.environ, dict(os.environ)))
+            stack.enter_context(patch('lurker_lab.environment.worker.HostLock'))
+            replacements = {
+                'parse_identity': identity, 'measure_resources': ({}, []),
+                'sdks.prepare': (host, [], [], {}), 'prepare_packages': (native_lock, [], []),
+                'probe_capabilities': [], 'linux_kernel.probe': [],
+                'age_probe.probe': {'id': 'file.age-pq', 'status': 'ready'},
+                'gnupg_probe.probe': [], 'cms_probe.probe': [],
+            }
+            for name, value in replacements.items():
+                stack.enter_context(patch('lurker_lab.environment.worker.'+name, return_value=value))
+            stack.enter_context(patch('lurker_lab.environment.worker.report_runtime.prepare', return_value=(
+                {'site': '/private/report-site'}, [], {'id': 'report.runtime', 'status': 'ready'})))
+            stack.enter_context(patch.object(dragonfly, 'prepare', return_value=([], dragonfly.EXPECTED)))
+            prepare = stack.enter_context(patch.object(x11_directory, 'prepare', return_value=([], x11_directory.EXPECTED)))
+            result = execute(request, root)
+            prepare.assert_called_once_with(identity, root, apply=False)
+            capability = next(row for row in result['receipt']['capabilities'] if row['id'] == 'setting.dragonfly.x11-directory')
+            self.assertEqual(capability['status'], 'ready'); self.assertEqual(capability['observed'], x11_directory.EXPECTED)
+
     def test_mac_development_activation_keeps_its_verified_python_site_free_of_bytecode(self):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             root = Path(directory)
