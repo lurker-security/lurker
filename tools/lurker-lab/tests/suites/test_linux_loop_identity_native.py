@@ -1,6 +1,7 @@
 """Actual disposable Linux loops; protected OS Python owns attachment and normal release."""
 
 import inspect
+from datetime import timedelta
 import json
 import os
 from pathlib import Path
@@ -12,9 +13,12 @@ import uuid
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json
 from lurker_lab.common.ssh import Identity
+from lurker_lab.suites.commands import utc_now,utc_text
 from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux_loop_identity import administrator_loop_source,storage_source_record
 from lurker_lab.suites.native_probe import native_query
+from lurker_lab.suites.storage_prompt_authority import LinuxPromptAuthority
+from lurker_lab.suites.storage_prompts import LinuxStoragePrompts,linux_prompt_context
 
 
 def loop_control_source():
@@ -116,7 +120,7 @@ class NativeLinuxLoopIdentityControls(unittest.TestCase):
                 return result
         lock=HostLock(Transport(),identity,uuid.uuid4().hex,operation);owner=lock.acquire()
         atomic_json(journal/'owner.json',owner)
-        observations=[];attached=[];released=[];images=[]
+        observations=[];attached=[];released=[];images=[];authorities=[]
         def query(source,value):
             request=journal/('request-'+str(counter+1)+'.json');atomic_json(request,value)
             shell='request=$1; shift; exec "$@" < "$request"'
@@ -140,6 +144,18 @@ class NativeLinuxLoopIdentityControls(unittest.TestCase):
                 uncertain=False
                 self.assertEqual(value['source'],request['expected_image']);self.assertEqual(value['readonly'],name=='readonly')
             original,foreign,readonly=attached
+            context=linux_prompt_context(identity.host_id,'open-write',original['image'],str(journal.resolve()/'mount'),
+                                         owner,original['expected_image'])
+            authority=LinuxPromptAuthority(context,journal.resolve(),utc_text(utc_now()+timedelta(seconds=30)))
+            authorities.append(authority)
+            proof=authority(original['loop']);self.assertEqual(proof['source'],original['expected_image'])
+            self.assertFalse(proof['autoclear']);self.assertEqual(authority.active(),[])
+            atomic_json(journal/'prompt-authority.json',proof)
+            # A persistent test loop is a valid read-only observation, but it
+            # cannot impersonate the product's required live autoclear lease.
+            matcher=LinuxStoragePrompts(context,os.getpid(),authority)
+            self.assertEqual(matcher.match(('Enter passphrase for '+original['loop']+': ').encode(),0),
+                             'storage-prompt-source-mismatch')
             for variant,request in (
                     ('original',original),('readonly',readonly),('foreign-loop',original|{'loop':foreign['loop']}),
                     ('foreign-inode',original|{'expected_image':original['expected_image']|{'inode':foreign['expected_image']['inode']}}),
@@ -156,6 +172,7 @@ class NativeLinuxLoopIdentityControls(unittest.TestCase):
                 observations.append({'variant':variant,'exit':code,'observation':value})
                 atomic_json(journal/'observations.json',observations)
         finally:
+            if any(authority.active() for authority in authorities):uncertain=True
             if not uncertain:
                 for original in reversed(attached):
                     code,value=query(loop_control_source(),{'action':'release','observation':original})
