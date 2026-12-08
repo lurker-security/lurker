@@ -9,8 +9,11 @@ from .isolation_files import validate_runtime_file
 
 def validate_isolation_spec(specification, login_uid):
     names = {'schema', 'system', 'entry', 'missing', 'search_path', 'files'}
+    if isinstance(specification, dict) and specification.get('schema') == 2:
+        names.add('io_profile')
     if (not isinstance(specification, dict) or set(specification) != names
-            or type(specification['schema']) is not int or specification['schema'] != 1
+            or type(specification['schema']) is not int or specification['schema'] not in {1, 2}
+            or (specification['schema'] == 2 and specification['io_profile'] != 'file')
             or specification['system'] not in SYSTEMS or specification['missing'] not in {'gnupg', 'openssl'}
             or not isinstance(specification['files'], list) or not 1 <= len(specification['files']) <= 256):
         raise ValueError('isolated root specification has an invalid schema or selection')

@@ -66,3 +66,10 @@ class IsolationSpecControls(unittest.TestCase):
         for change in ({'schema': True}, {'system': 'Darwin'}, {'extra': 'not permitted'}, {'files': []}, {'files': self.specification['files']*129}):
             with self.assertRaises(ValueError):
                 self.verify(self.specification | change)
+
+    def test_second_schema_selects_only_the_fixed_file_io_profile(self):
+        self.verify(self.specification | {'schema': 2, 'io_profile': 'file'})
+        for change in ({'io_profile': 'file'}, {'schema': 2}, {'schema': 2, 'io_profile': 'host-devices'},
+                       {'schema': 2, 'io_profile': 'file', 'device': '/dev/sda'}):
+            with self.assertRaises(ValueError):
+                self.verify(self.specification | change)
