@@ -18,7 +18,7 @@ def linux_device_policy_recipe(host):
     steps.append(assertion('refuse-exit',{'min':1,'max':255},'integer-range'))
     steps += [assertion(name) for name in ('refuse-diagnostic','device-source-unchanged','device-writes-unchanged',
               'keyfile-unchanged','sentinel-unchanged','sessions-absent','installed-source-unchanged',
-              'device-released','native-inventory-restored','cleanup-complete')]
+              'cleanup-complete','device-released','native-inventory-restored')]
     return {'schema':1,'key':key,'id':'L08','host':host,'suite':'platform','operation':'linux-device-policy',
             'artifact_kind':'installed','timeout_seconds':300,'requires':[key_for(host,'B05')],
             'fixture':'owned-loop','privilege':'login-user','phase':'exercise','cleanup':'release-owned-device',
