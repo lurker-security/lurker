@@ -12,7 +12,7 @@ from lurker_lab.suites.unix_stage import MANIFEST, PRODUCTS, inspect_archive, ma
 COMMIT = "a" * 40
 
 
-def payload(commit=COMMIT):
+def payload(commit=COMMIT, *, loader_relative=False):
     files = {"bin/" + name: b"\x7fELF\x02\x01" + b"\0" * 12 + b"\x3e\0" + name.encode() for name in PRODUCTS}
     files["share/lurker/licenses/LURKER-LICENSE"] = b"Fixture notice\n"
     files["share/lurker/licenses/rust/fixture/LICENSE"] = b"Fixture dependency notice\n"
@@ -23,10 +23,15 @@ def payload(commit=COMMIT):
                                 {"sha256": hashlib.sha256(data).hexdigest(), "executable": False}
                                 for name, data in files.items() if name.startswith("share/lurker/licenses/rust/")}}}
     files["share/lurker/provenance/rust-binaries.json"] = json_bytes(rust)
+    if loader_relative:
+        files["lib/libfixture.so"] = b"inert native dependency fixture"
     manifest = {"schema": 1, "source_commit": commit, "os": "Linux", "architecture": "x86_64", "selected_backends": [],
                 "desktop_runtime": {"renderer": "Slint/winit software renderer"},
                 "native_dependencies": [{"file": "bin/" + name, "bundled": True, "dependencies": []} for name in PRODUCTS],
                 "files": {name: {"sha256": hashlib.sha256(data).hexdigest(), "executable": name.startswith("bin/")} for name, data in files.items()}}
+    if loader_relative:
+        manifest["native_dependencies"][0]["dependencies"] = [{"name": "libfixture.so", "path": "bin/../lib/libfixture.so",
+            "bundled": True, "sha256": hashlib.sha256(files["lib/libfixture.so"]).hexdigest(), "required_versions": []}]
     return files, manifest
 
 
@@ -58,6 +63,37 @@ class UnixStageTests(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual(result["products"], sorted(PRODUCTS))
         self.assertEqual(result["manifest"]["files"], manifest["files"])
+
+    def test_internal_parent_components_in_loader_references_are_resolved_inside_the_payload(self):
+        files, manifest = payload(loader_relative=True)
+        self.assertTrue(self.inspect(files, manifest)["valid"])
+
+    def test_bundled_references_cannot_escape_or_traverse_missing_and_regular_components(self):
+        for path in ("../outside", "/lib/libfixture.so", "missing/../lib/libfixture.so",
+                     "bin/lurker/../../lib/libfixture.so", "lib//libfixture.so", "lib/libfixture.so/."):
+            files, manifest = payload(loader_relative=True)
+            manifest["native_dependencies"][0]["dependencies"][0]["path"] = path
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                self.inspect(files, manifest)
+
+    def test_parent_components_follow_directory_symlinks_before_resolving_the_parent(self):
+        files, manifest = payload(loader_relative=True)
+        files["subdir/library.so"] = b"correct target after following the directory link"
+        files["library.so"] = b"incorrect lexical normalization target"
+        for name in ("subdir/library.so", "library.so"):
+            manifest["files"][name] = {"sha256": hashlib.sha256(files[name]).hexdigest(), "executable": False}
+        manifest["native_dependencies"][0]["dependencies"][0].update(
+            path="alias/../library.so", sha256=hashlib.sha256(files["subdir/library.so"]).hexdigest())
+        extra = []
+        for name in ("subdir", "subdir/inner"):
+            directory = tarfile.TarInfo("lurker/" + name)
+            directory.type, directory.mode = tarfile.DIRTYPE, 0o755
+            extra.append(directory)
+        alias = tarfile.TarInfo("lurker/alias")
+        alias.type, alias.linkname = tarfile.SYMTYPE, "subdir/inner"
+        extra.append(alias)
+        manifest["files"]["alias"] = {"symlink": alias.linkname}
+        self.assertTrue(self.inspect(files, manifest, extra)["valid"])
 
     def test_changed_bytes_unlisted_payload_wrong_source_and_false_binary_provenance_fail(self):
         for mutation in ("bytes", "unlisted", "source", "provenance"):

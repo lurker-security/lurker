@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path, PurePosixPath
 import re
 import tarfile
+from collections import deque
 
 from lurker_lab.common.records import atomic_json, sha256_file
 from .bundles import load_json
@@ -49,6 +50,44 @@ def resolve_link(name, members):
                 raise ValueError("staged link has no payload target")
             return current
     raise ValueError("staged link cycle")
+
+
+def resolve_bundled_dependency(path, members, directories):
+    """Resolve loader-relative components and links without leaving the payload."""
+    def parts(value):
+        if (not isinstance(value, str) or not value or value.startswith("/")
+                or "\\" in value or ":" in value or "\x00" in value):
+            raise ValueError("unsafe bundled dependency path")
+        return value.split("/")
+
+    pending, resolved, links = deque(parts(path)), [], 0
+    while pending:
+        part = pending.popleft()
+        if not part:
+            raise ValueError("empty bundled dependency path component")
+        if part == ".":
+            continue
+        if part == "..":
+            if not resolved:
+                raise ValueError("bundled dependency leaves the payload root")
+            resolved.pop()
+            continue
+        name = "/".join([*resolved, part])
+        member = members.get(name)
+        if member is not None and member.issym():
+            links += 1
+            if links > 40:
+                raise ValueError("bundled dependency link cycle or excessive link depth")
+            pending.extendleft(reversed(parts(member.linkname)))
+        elif (member is not None and member.isdir()) or (member is None and name in directories):
+            resolved.append(part)
+        elif member is not None and member.isfile():
+            if pending:
+                raise ValueError("bundled dependency traverses a regular file")
+            return name
+        else:
+            raise ValueError("bundled dependency has no payload target")
+    raise ValueError("bundled dependency does not name a regular file")
 
 
 def inspect_archive(archive, expected_sha256, commit, system, architecture):
@@ -154,6 +193,8 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
             raise ValueError("native dependency inventory omits a shipped product")
         library_roots = [Path(name).resolve() for name in ("/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/pkg/lib",
                                                           "/usr/local/share/lurker-lab/netbsd-fuse")]
+        directories = {str(parent) for name in members for parent in PurePosixPath(name).parents}
+        directories.update(name for name, member in members.items() if member.isdir())
         for item in manifest["native_dependencies"]:
             fields(item, "file bundled dependencies")
             text(item["file"])
@@ -162,7 +203,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
             for dependency in item["dependencies"]:
                 expected = digest(dependency["sha256"])
                 if dependency["bundled"] is True:
-                    name = resolve_link(evidence_path(dependency["path"]), members)
+                    name = resolve_bundled_dependency(dependency["path"], members, directories)
                     actual = inventory[name].get("sha256")
                 elif dependency["bundled"] is False:
                     path = Path(dependency["path"]).resolve(strict=True)

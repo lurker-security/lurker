@@ -41,7 +41,7 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
         self.identity = SimpleNamespace(system="Linux", arch="x86_64")
 
     def seed_archive(self, corrupted=False):
-        files, manifest = payload(self.fixture.product["commit"])
+        files, manifest = payload(self.fixture.product["commit"], loader_relative=True)
         if corrupted:
             files["bin/lurker"] += b"changed"
         with tarfile.open(self.seed, "w:gz") as archive:
