@@ -54,12 +54,14 @@ class IsolationDevfsControls(unittest.TestCase):
             inspect_file_devfs(self.root, self.root, lease)
 
     def test_uncertain_original_mount_cannot_authorize_even_a_normal_unmount(self):
-        with patch('lurker_lab.suites.isolation_devfs.inspect_file_devfs', side_effect=ValueError('changed mount')), \
-                patch('lurker_lab.suites.isolation_devfs.device_query') as query, \
-                patch('lurker_lab.suites.isolation_devfs.save_record') as save, self.assertRaises(ValueError):
-            retire_file_devfs(self.root, self.root, {})
-        query.assert_not_called()
-        save.assert_not_called()
+        for unprepared in (False, True):
+            function = 'inspect_devfs_lease' if unprepared else 'inspect_file_devfs'
+            with patch('lurker_lab.suites.isolation_devfs.'+function, side_effect=ValueError('changed mount')), \
+                    patch('lurker_lab.suites.isolation_devfs.device_query') as query, \
+                    patch('lurker_lab.suites.isolation_devfs.save_record') as save, self.assertRaises(ValueError):
+                retire_file_devfs(self.root, self.root, {}, unprepared=unprepared)
+            query.assert_not_called()
+            save.assert_not_called()
 
     def test_only_fixed_device_names_and_matching_root_owned_nodes_enter_the_view(self):
         mounted = {'device': 100, 'inode': 1, 'mode': stat.S_IFDIR | 0o755, 'uid': 0, 'gid': 0, 'links': 2}
