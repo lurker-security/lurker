@@ -1,0 +1,32 @@
+"""Resolve the helper only from the admitted native package inventory."""
+
+from pathlib import Path
+import re
+
+from .installed import installed_candidate, macos_candidate
+from .installed_files import observe_files
+
+
+def installed_helper(case, state):
+    cli = installed_candidate(case, state)
+    installed = state['installed']
+    mac = installed.get('layout') == 'macos'
+    path = str(Path(cli).with_name('lurker-helper'))
+    name = 'Contents/MacOS/lurker-helper' if mac else path.lstrip('/')
+    record = installed['files'].get(name)
+    admitted = (isinstance(record, dict) and isinstance(record.get('sha256'), str)
+                and re.fullmatch('[a-f0-9]{64}', record['sha256']) is not None
+                and (type(record.get('mode')) is int and record['mode'] == 0o755 if mac
+                     else record.get('executable') is True))
+    case.check('installed-helper-admitted', bool(admitted))
+    case.add_evidence('installed-helper', {'path':path, 'sha256':record['sha256'],
+                                         'package_sha256':installed['sha256'], 'layout':installed.get('layout', 'linux')})
+    return path
+
+
+def installed_package_unchanged(state):
+    installed = state['installed']
+    layout = installed.get('layout', 'linux')
+    observed = (macos_candidate(installed, state) if layout == 'macos'
+                else observe_files(installed['files'], layout=layout))
+    return observed
