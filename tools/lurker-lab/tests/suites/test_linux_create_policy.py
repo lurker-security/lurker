@@ -15,6 +15,7 @@ from lurker_lab.suites.cases import Case, CaseBlocked, CaseFailed
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.linux_create_policy import linux_create_policy, no_private_sessions
 from lurker_lab.suites.linux_create_policy_recipe import FILESYSTEMS, REFUSAL, linux_create_policy_recipe
+from lurker_lab.suites.schema import plan_row
 
 
 class LinuxCreatePolicyControls(unittest.TestCase):
@@ -49,6 +50,7 @@ class LinuxCreatePolicyControls(unittest.TestCase):
         planned = {name: recipe[name] for name in ("key", "id", "host", "suite", "requires")}
         planned.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
                        assertions=[step["id"] for step in recipe["assertions"]])
+        plan_row(planned)
         case = Case({"deadline": utc_text(utc_now() + timedelta(minutes=5))}, planned, recipe, "1" * 64,
                     self.root / filesystem / "results", self.root / filesystem / "work", "2" * 64)
         case.private_operation = lambda label, argv, cwd, environment, inputs, **options: self.refuse(case, argv, environment)

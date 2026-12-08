@@ -25,7 +25,7 @@ def linux_create_policy_recipe(host, filesystem):
     assertions += [assertion(name) for name in ("refuse-diagnostic", "target-absent", "sentinel-unchanged",
                    "keyfile-unchanged", "sessions-absent", "installed-source-unchanged",
                    "native-inventory-restored", "cleanup-complete")]
-    return {"schema": 1, "key": key, "id": "L08", "host": host, "suite": "native",
+    return {"schema": 1, "key": key, "id": "L08", "host": host, "suite": "platform",
             "operation": "linux-create-policy", "artifact_kind": "installed", "timeout_seconds": 300,
             "requires": [key_for(host, "B05")], "fixture": "private-files", "privilege": "login-user",
             "phase": "exercise", "cleanup": "private-files-removed",
