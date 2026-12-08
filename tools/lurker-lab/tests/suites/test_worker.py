@@ -58,14 +58,18 @@ class NativeWorkerControlTests(unittest.TestCase):
         archive = self.fixture.prepare(identifier="pilot-frontend-control", suite="frontend")
         self.check_stale_setup(self.packet(archive), 10)
 
-    def check_stale_setup(self, request, planned):
-        observed = {"ready": False, "issues": [{"id": "setup.receipt", "problem": "controlled stale setup"}],
+    def test_insufficient_build_space_reports_every_case_without_cloning_or_starting_a_build(self):
+        self.check_stale_setup(self.request, 8, capacity_ready=False, setup_ready=True)
+
+    def check_stale_setup(self, request, planned, *, capacity_ready=True, setup_ready=False):
+        observed = {"ready": setup_ready, "issues": [] if setup_ready else [{"id": "setup.receipt", "problem": "controlled stale setup"}],
                     "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
                     "tool_ready": {"git": True, "python": True},
                     "tools": [{"name": "python", "path": sys.executable, "version": sys.version.splitlines()[0],
                                "sha256": sha256_file(Path(sys.executable).resolve())}]}
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
+             patch("lurker_lab.suites.worker.build_capacity", return_value={"ready": capacity_ready}), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
              patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
@@ -120,6 +124,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
                          context["inputs"].environment, observe=lambda result: result["exit"] == 0)
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \
+             patch("lurker_lab.suites.worker.build_capacity", return_value={"ready": True}), \
              patch("lurker_lab.suites.worker.HostLock") as lock, \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
              patch("lurker_lab.suites.worker.observe_setup", return_value=observed), \
@@ -157,6 +162,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                          context['inputs'].environment, observe=lambda result: result['exit'] == 0)
 
         with patch('lurker_lab.suites.worker.native_identity', return_value=self.identity), \
+             patch('lurker_lab.suites.worker.build_capacity', return_value={'ready': True}), \
              patch('lurker_lab.suites.worker.HostLock') as lock, \
              patch('lurker_lab.suites.worker.tools_identity', return_value=fixtures.tool_identity()), \
              patch('lurker_lab.suites.worker.observe_setup', return_value=observed), \

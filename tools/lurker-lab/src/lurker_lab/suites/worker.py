@@ -18,6 +18,7 @@ from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
 from .cases import Case
+from .capacity import build_capacity
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .commands import utc_now, utc_text
 from .inputs_transfer import unpack_inputs
@@ -130,6 +131,12 @@ def execute(request, job):
         raise ValueError("native host facts already exist; observe the original worker instead of restarting")
     private_directory(facts)
     observed = observe_setup(handoff, host, profile, identity, roots)
+    capacity = build_capacity(roots)
+    atomic_json(facts / "evidence/build-capacity.json", capacity)
+    if not capacity["ready"]:
+        observed["ready"] = False
+        observed["issues"].append({"id": "build.capacity", "problem": "insufficient or unverified native build space",
+                                   "evidence": "evidence/build-capacity.json"})
     atomic_json(facts / "evidence/setup-recheck.json", observed)
     if not all(observed["tool_ready"].get(name) for name in ("git", "python")):
         observed["ready"] = False
