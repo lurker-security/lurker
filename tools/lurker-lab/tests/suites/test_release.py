@@ -5,6 +5,7 @@ import sys
 import tarfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools
@@ -57,6 +58,7 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
             recipe["parameters"]["backends"] = []
             recipe["assertions"][-1]["expected"] = []
         case = self.fixture.case("B04", configure=configure)
+        self.case_work = case.work
         state = {}
         result = case.run(lambda item: build_unix(item, self.inputs, self.identity, self.root / "native-cache", state))
         return result, state
@@ -69,6 +71,17 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
         self.assertTrue(state["staged"]["archive"].is_file())
         self.assertTrue(any(name.endswith("-staged.tar.gz") for name in result["evidence"]))
         self.assertEqual(state["artifacts"][0]["kind"], "staged")
+        self.assertEqual(result["cleanup"], "clean")
+        self.assertFalse((self.case_work / "staged").exists())
+        self.assertTrue(any(name.endswith("-staging-retirement.json") for name in result["evidence"]))
+
+    def test_unverified_retirement_fails_cleanup_and_preserves_the_published_archive(self):
+        self.seed_archive()
+        with patch("lurker_lab.suites.release.retire_unix_staging", return_value={"schema": 1, "clean": False, "status": "retained"}):
+            result, state = self.run_case()
+        self.assertEqual((result["status"], result["reason"], result["cleanup"]), ("FAIL", "cleanup", "retained"))
+        self.assertTrue(state["staged"]["archive"].is_file())
+        self.assertTrue((self.case_work / "staged/package.tar.gz").is_file())
 
     def test_successful_builder_with_corrupted_payload_cannot_publish_a_release(self):
         self.seed_archive(corrupted=True)
@@ -77,6 +90,7 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
         self.assertEqual(result["steps"][-1]["id"], "staged-manifest-valid")
         self.assertEqual(result["steps"][-1]["observed"], False)
         self.assertNotIn("staged", state)
+        self.assertTrue((self.case_work / "staged/package.tar.gz").is_file())
         self.assertFalse(list((self.root / "results").rglob("*-staged.tar.gz")))
 
 

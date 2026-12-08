@@ -5,6 +5,7 @@ import hashlib
 from lurker_lab.common.records import atomic_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .schema import digest
+from .staging_cleanup import retire_unix_staging
 from .workspace import source_clean
 
 
@@ -73,3 +74,6 @@ def build_unix(case, inputs, identity, cache_root, state):
     atomic_bytes(destination, data)
     case.evidence.append(relative)
     state["staged"] = {"archive": destination, "sha256": actual_sha, "observation": audited}
+    retirement = retire_unix_staging(case.work, destination, actual_sha, eligible=not case.retained)
+    case.add_evidence("staging-retirement", retirement)
+    case.cleanup = "clean" if retirement["clean"] else "retained"
