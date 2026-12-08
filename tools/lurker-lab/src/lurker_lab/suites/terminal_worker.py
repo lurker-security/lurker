@@ -64,7 +64,7 @@ def serve(root, credentials):
     if intent.get('output_policy') not in (None, 'withhold'):
         raise ValueError('unknown native terminal output policy')
     options = output_options(intent.get('output_policy') == 'withhold', intent.get('diagnostics'))
-    guardian = {"pid": os.getpid(), "signature": process_identity(os.getpid())}
+    guardian = {"pid": os.getpid(), "signature": process_identity(os.getpid(),'UTC'), "signature_tz":'UTC'}
     atomic_json(root / "guardian.json", guardian)
     started, beginning = utc_now(), time.monotonic()
     remaining = (timestamp(intent["deadline"]) - started).total_seconds()
@@ -92,7 +92,7 @@ def serve(root, credentials):
         except BaseException:
             os.write(2, b"native terminal command could not execute\n")
             os._exit(127)
-    child_identity = {"pid": pid, "signature": process_identity(pid)}
+    child_identity = {"pid": pid, "signature": process_identity(pid,'UTC'), "signature_tz":'UTC'}
     if matcher is not None:matcher.pid=pid
     atomic_json(root / "child.json", child_identity)
     transcript, consumed, supplied = bytearray(), 0, 0

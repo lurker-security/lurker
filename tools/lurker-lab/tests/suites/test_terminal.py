@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.common.records import read_json
 from lurker_lab.common.source import package_tools
@@ -60,9 +61,11 @@ tty.write(b'\\nConfirm passphrase: ');second=tty.readline()
 tty.write(b'\\nprivate terminal completed\\n')
 raise SystemExit(0 if first==second and len(first)>16 else 4)
 """
-        result = self.execute(code, prompts=["Passphrase: ", "Confirm passphrase: "], credentials=[SECRET, SECRET])
+        with patch.dict(os.environ,{'TZ':'Pacific/Honolulu'}):
+            result = self.execute(code, prompts=["Passphrase: ", "Confirm passphrase: "], credentials=[SECRET, SECRET])
         self.assertEqual((result["status"], result["exit"], result["prompts"], result["retained"]), ("completed", 0, 2, False))
         self.assertTrue(result["protocol_valid"])
+        self.assertEqual((result['process']['signature_tz'],result['guardian']['signature_tz']),('UTC','UTC'))
         self.assertIn(b"private terminal completed", Path(result["log"]).read_bytes())
         self.assert_private()
 

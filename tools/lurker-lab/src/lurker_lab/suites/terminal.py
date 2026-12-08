@@ -83,7 +83,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     with (root / "guardian.log").open("xb") as output:
         process = subprocess.Popen([python, "-c", code, str(tools_archive), str(root)], stdin=subprocess.PIPE,
                                    stdout=output, stderr=subprocess.STDOUT, cwd=cwd, env=actual_env, start_new_session=True, close_fds=True)
-    identity = {"pid": process.pid, "signature": process_identity(process.pid)}
+    identity = {"pid": process.pid, "signature": process_identity(process.pid,'UTC'), "signature_tz":'UTC'}
     atomic_json(root / "launcher.json", identity)
     _guardians[process.pid] = process
     # Only credentials cross this pipe. They never enter a request file or argv.
