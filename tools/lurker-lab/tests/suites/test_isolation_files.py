@@ -23,6 +23,15 @@ class IsolationFileControls(unittest.TestCase):
         self.record = observe_elf(str(self.source))
         self.record['path'] = '/usr/bin/isolated-program'
 
+    def existing_parent(self):
+        # Preserve the private fixture even when another control sets umask 0.
+        previous = os.umask(0)
+        try:
+            (self.root / 'usr').mkdir(mode=0o700)
+            (self.root / 'usr/bin').mkdir(mode=0o700)
+        finally:
+            os.umask(previous)
+
     def test_copy_preserves_source_and_publishes_one_plain_owned_executable(self):
         before = observe_elf(str(self.source))
         result = copy_runtime_file(self.descriptor, self.record, os.getuid())
@@ -36,7 +45,7 @@ class IsolationFileControls(unittest.TestCase):
 
     def test_existing_destination_is_never_replaced(self):
         target = self.root / 'usr/bin/isolated-program'
-        target.parent.mkdir(parents=True)
+        self.existing_parent()
         target.write_bytes(b'original destination')
         original = target.stat()
         with self.assertRaises(FileExistsError):
@@ -56,7 +65,7 @@ class IsolationFileControls(unittest.TestCase):
         outside = self.base / 'external-target'
         outside.write_bytes(b'preserve external bytes')
         target = self.root / 'usr/bin/isolated-program'
-        target.parent.mkdir(parents=True)
+        self.existing_parent()
         target.symlink_to(outside)
         with self.assertRaises(FileExistsError):
             copy_runtime_file(self.descriptor, self.record, os.getuid())
