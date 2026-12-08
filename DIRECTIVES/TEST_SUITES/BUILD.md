@@ -45,6 +45,16 @@ Keep the source checkout, case journals, staged artifacts, package evidence, and
 Do not follow a target symlink or remove a target with an unverified owner.
 Write the retirement observation in the host evidence. Retain the machine lock if removal cannot be verified.
 
+After Unix B04 verifies the full staging archive, publish a separate archive in
+the case evidence. Use this published archive for native packaging. Then remove
+only the duplicate builder output in that case's private work directory.
+Verify that both archives have the recorded digest before removal. Accept only
+an owned staging directory or the native publisher's private staging link and
+container. Do not follow links in the payload. Keep the published archive,
+source, logs, caches, case journals, and reports. Record the removal result in
+the case evidence. Fail cleanup and retain the machine lock if removal cannot
+be verified. This procedure does not apply to the macOS release adapter.
+
 | ID | Procedure | Required evidence |
 | --- | --- | --- |
 | B01 | Run `cargo check --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
