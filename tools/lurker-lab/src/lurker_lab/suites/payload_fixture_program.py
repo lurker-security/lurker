@@ -1,0 +1,42 @@
+"""Freeze a stdlib-only VM control; its SDK child executes after permanent drop."""
+
+import inspect
+
+from lurker_lab.common.records import reject_constant, unique_object
+from .bundles import load_json
+from .isolation_authority import native_guards
+from .isolation_root import root_record
+from .isolation_startup import startup_process, startup_query
+from .linux_guard import save_record
+from .mount_paths import mount_root_metadata, open_mount_directory
+from .native_probe import NativeProbeTimeout, native_query
+from .payload_fixture import (PAYLOAD_CONTROL_BASE, control_commands, control_mount_signature, control_process_absent,
+                              control_user_file, payload_control_operation, retire_payload_control, run_payload_control)
+from .payload_fixture import control_worker_inputs
+
+
+def administrator_payload_control_source(system):
+    guards=native_guards(system)
+    functions=[unique_object,reject_constant,load_json,guards.root_path,guards.root_directory,save_record]
+    if system in {'FreeBSD','DragonFly'}:functions += [guards.boot_fields,guards.boot_matches]
+    elif system in {'NetBSD','OpenBSD'}:functions += [guards.boot_identity]
+    functions += [guards.guard_owner,NativeProbeTimeout,native_query,root_record,startup_query,startup_process,
+                  open_mount_directory,mount_root_metadata,control_mount_signature,control_user_file,control_worker_inputs,control_commands,
+                  control_process_absent,retire_payload_control,run_payload_control,payload_control_operation]
+    source='import json,os,sys\n_probe_children=[]\nPAYLOAD_CONTROL_BASE='+repr(PAYLOAD_CONTROL_BASE)+'\n'
+    source+='\n'.join(inspect.getsource(function) for function in functions)
+    source+='''
+try:
+ os.umask(0o077)
+ raw=sys.stdin.buffer.read(16385)
+ if len(raw)>16384:raise ValueError('payload control request exceeds its byte bound')
+ result=payload_control_operation(load_json(raw))
+ print(json.dumps(result,sort_keys=True,allow_nan=False))
+except BaseException as error:
+ for child in _probe_children:
+  child.wait()
+ print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':str(error)[:256]},sort_keys=True))
+ raise SystemExit(1)
+'''
+    if len(source.encode())>=128*1024:raise ValueError('payload control administrator source exceeds its bound')
+    return source
