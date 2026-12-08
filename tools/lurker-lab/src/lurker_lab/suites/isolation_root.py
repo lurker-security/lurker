@@ -1,0 +1,227 @@
+"""Protected E11 runtime preparation, inspection and unstarted-root retirement."""
+
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import pwd
+import re
+import shutil
+import stat
+
+from .bundles import load_json
+from .elf_runtime import MAX_FILE, file_identity
+from .file_discovery import absent_candidates
+from .isolation_files import copy_runtime_file
+from .isolation_spec import validate_isolation_spec
+from .isolation_authority import guard_owner, root_directory, root_path
+from .linux_guard import save_record
+from .native_probe import native_query
+
+
+ROOT_BASE = '/var/db/lurker-lab/file-roots'
+
+
+def root_record(path):
+    path = root_path(path)
+    info = path.stat()
+    if info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600 or not 1 <= info.st_size <= 2 * 1024 * 1024:
+        raise ValueError('isolated root journal record has an unsafe mode, count or size')
+    return load_json(path.read_bytes())
+
+
+def root_tree(root):
+    """Seal an unstarted root; no private payload names or contents can exist yet."""
+    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        original = os.fstat(descriptor)
+        entries = []
+        def collect(name, info, current=None, leaf=None):
+            if info.st_dev != original.st_dev:
+                raise ValueError('isolated root contains an unexpected filesystem')
+            record = {'path': name, 'device': info.st_dev, 'inode': info.st_ino, 'mode': info.st_mode,
+                      'uid': info.st_uid, 'gid': info.st_gid, 'links': info.st_nlink}
+            if stat.S_ISREG(info.st_mode):
+                if info.st_nlink != 1 or info.st_size > MAX_FILE:
+                    raise ValueError('isolated root regular file exceeds its observation bound')
+                incoming = os.open(leaf, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=current)
+                try:
+                    opened = os.fstat(incoming)
+                    if (opened.st_dev, opened.st_ino) != (info.st_dev, info.st_ino):
+                        raise ValueError('isolated root file changed before observation')
+                    digest, offset = hashlib.sha256(), 0
+                    while offset < info.st_size:
+                        data = os.pread(incoming, min(1024 * 1024, info.st_size - offset), offset)
+                        if not data:
+                            raise ValueError('isolated root file ended during observation')
+                        digest.update(data)
+                        offset += len(data)
+                    after = os.fstat(incoming)
+                    if file_identity(after) != file_identity(info):
+                        raise ValueError('isolated root file changed during observation')
+                    record.update(bytes=info.st_size, sha256=digest.hexdigest())
+                finally:
+                    os.close(incoming)
+            elif not stat.S_ISDIR(info.st_mode):
+                raise ValueError('unstarted isolated root contains a link or special entry')
+            entries.append(record)
+            if len(entries) > 2048:
+                raise ValueError('isolated root exceeds its entry bound')
+        collect('/', original)
+        def error(_):
+            raise ValueError('isolated root directory observation is incomplete')
+        for relative, directories, files, current in os.fwalk('.', dir_fd=descriptor, follow_symlinks=False, onerror=error):
+            if relative.count(os.sep) > 32:
+                raise ValueError('isolated root exceeds its directory depth bound')
+            for name in directories + files:
+                path = '/' + (relative[2:] + '/' if relative != '.' else '') + name
+                collect(path, os.stat(name, dir_fd=current, follow_symlinks=False), current, name)
+        return sorted(entries, key=lambda record: record['path'])
+    finally:
+        os.close(descriptor)
+
+
+def prepare_process(journal):
+    result = native_query(journal, 'prepare-self', ['/bin/ps', '-p', str(os.getpid()), '-o', 'lstart='], timeout=10, limit=4096)
+    signature = Path(result['stdout']['path']).read_text().strip()
+    if result['exit'] != 0 or result['stderr']['bytes'] != 0 or not signature or len(signature) > 128:
+        raise ValueError('isolated root preparation has no native process identity')
+    return {'pid': os.getpid(), 'signature': signature, 'signature_tz': 'UTC'}
+
+
+def inspect_prepared(journal, claim):
+    prepared = root_record(journal / 'prepared.json')
+    root = root_path(journal / 'root', True)
+    if (prepared['transaction'] != claim['transaction'] or prepared['lock'] != claim['lock']
+            or prepared['specification_sha256'] != hashlib.sha256(json.dumps(claim['specification'], sort_keys=True).encode()).hexdigest()
+            or root_tree(root) != prepared['tree']):
+        raise ValueError('isolated root or prepared journal differs from its original identity')
+    missing = absent_candidates(root, claim['specification']['missing'], claim['specification']['search_path'])
+    if not missing['absent']:
+        raise ValueError('isolated root no longer excludes the selected dependency')
+    return prepared
+
+
+def prepare_root(journal, request):
+    if (journal / 'retired.json').exists() or (journal / 'retire.intent.json').exists() or (journal / 'runs').exists():
+        raise ValueError('isolated root transaction cannot be prepared after retirement or execution')
+    if (journal / 'prepared.json').exists():
+        return inspect_prepared(journal, request)
+    if (journal / 'prepare.intent.json').exists() or os.path.lexists(journal / 'root'):
+        raise ValueError('isolated root preparation is uncertain; observe its original process')
+    process = prepare_process(journal)
+    save_record(journal / 'prepare.intent.json', {'schema': 1, 'transaction': request['transaction'], 'process': process})
+    root = journal / 'root'
+    root.mkdir(mode=0o700)
+    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        copies = [copy_runtime_file(descriptor, record, request['lock']['uid']) for record in request['specification']['files']]
+        account = pwd.getpwuid(request['lock']['uid'])
+        work = root / 'work'
+        work.mkdir(mode=0o700)
+        for name in ('home', 'tmp', 'payload'):
+            path = work / name
+            path.mkdir(mode=0o700)
+            path.chmod(0o700)
+            os.chown(path, account.pw_uid, account.pw_gid)
+        work.chmod(0o700)
+        os.chown(work, account.pw_uid, account.pw_gid)
+        os.fchmod(descriptor, 0o755)
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+    selection = validate_isolation_spec(request['specification'], request['lock']['uid'])
+    missing = absent_candidates(root, selection['missing'], request['specification']['search_path'])
+    present = absent_candidates(root, selection['present_backend'], request['specification']['search_path'])
+    if not missing['absent'] or present['present'] != selection['present_candidates']:
+        raise ValueError('prepared isolated root has a different dependency selection')
+    result = {'schema': 1, 'state': 'prepared-unstarted', 'transaction': request['transaction'], 'lock': request['lock'],
+              'root': str(root), 'specification_sha256': hashlib.sha256(json.dumps(request['specification'], sort_keys=True).encode()).hexdigest(),
+              'process': process, 'copies': copies, 'missing': missing, 'present': present, 'tree': root_tree(root)}
+    save_record(journal / 'prepared.json', result)
+    return result
+
+
+def retire_unstarted_root(journal, claim):
+    if (journal / 'retired.json').exists():
+        if os.path.lexists(journal / 'root'):
+            raise ValueError('retired isolated root was recreated')
+        return root_record(journal / 'retired.json')
+    if (journal / 'runs').exists() or (journal / 'retire.intent.json').exists():
+        raise ValueError('isolated root execution or retirement ownership requires reconciliation')
+    prepared = inspect_prepared(journal, claim)
+    original = prepared['process']
+    attempt = len(list(journal.glob('retire-worker-*')))
+    if attempt >= 64:
+        raise ValueError('isolated root retirement observation exceeds its retry bound')
+    observed = native_query(journal, 'retire-worker-' + str(attempt),
+                            ['/bin/ps', '-p', str(original['pid']), '-o', 'lstart='], timeout=10, limit=4096)
+    signature = Path(observed['stdout']['path']).read_text().strip()
+    absent = observed['exit'] == 1 and not signature and observed['stderr']['bytes'] == 0
+    replaced = observed['exit'] == 0 and signature and signature != original['signature'] and observed['stderr']['bytes'] == 0
+    if not (absent or replaced):
+        raise ValueError('isolated root original preparation process is live or uncertain')
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise ValueError('native root retirement requires descriptor-based removal')
+    process_proof = {'original': original, 'state': 'absent' if absent else 'replaced'}
+    save_record(journal / 'retire.intent.json', {'schema': 1, 'transaction': claim['transaction'],
+                                                'root': prepared['tree'][0], 'preparation_process': process_proof})
+    shutil.rmtree(journal / 'root')
+    if os.path.lexists(journal / 'root'):
+        raise ValueError('owned unstarted root retirement did not finish')
+    result = {'schema': 1, 'state': 'retired-unstarted', 'transaction': claim['transaction'], 'lock': claim['lock'],
+              'root_absent': True, 'execution_started': False, 'preparation_process': process_proof}
+    save_record(journal / 'retired.json', result)
+    return result
+
+
+def root_operation(request):
+    if (not isinstance(request, dict) or request.get('action') not in {'prepare', 'inspect', 'retire-unstarted'}
+            or set(request) != ({'schema', 'action', 'transaction', 'lock', 'specification'} if request.get('action') == 'prepare'
+                                else {'schema', 'action', 'transaction', 'lock'})
+            or type(request['schema']) is not int or request['schema'] != 1
+            or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
+        raise ValueError('invalid isolated root administrator request')
+    guard_owner(request['lock'])
+    if request['action'] == 'prepare':
+        validate_isolation_spec(request['specification'], request['lock']['uid'])
+        if request['specification']['system'] != platform.system():
+            raise ValueError('isolated root specification differs from its native system')
+        base = root_directory(ROOT_BASE, 0o700)
+        journal = root_directory(base / request['transaction'], 0o700)
+    else:
+        base = Path(ROOT_BASE)
+        if request['action'] == 'inspect' and not os.path.lexists(base):
+            root_path(base.parent, True)
+            return {'schema': 1, 'state': 'absent', 'transaction': request['transaction'], 'lock': request['lock']}
+        root_path(base, True)
+        if request['action'] == 'inspect' and not os.path.lexists(base / request['transaction']):
+            return {'schema': 1, 'state': 'absent', 'transaction': request['transaction'], 'lock': request['lock']}
+        journal = root_path(base / request['transaction'], True)
+    if stat.S_IMODE(journal.stat().st_mode) != 0o700:
+        raise ValueError('isolated root journal is not private')
+    descriptor = os.open(journal / 'guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, 'a+b') as guard:
+        info = os.fstat(guard.fileno())
+        if info.st_uid != 0 or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600:
+            raise ValueError('isolated root guard has an invalid owner or mode')
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        path = journal / 'claim.json'
+        if not path.exists():
+            if request['action'] != 'prepare':
+                raise ValueError('isolated root has no original preparation claim')
+            save_record(path, request)
+        claim = root_record(path)
+        if claim['lock'] != request['lock'] or claim['transaction'] != request['transaction']:
+            raise ValueError('isolated root request changed its original machine owner')
+        if request['action'] == 'prepare':
+            if claim != request:
+                raise ValueError('isolated root preparation changed its original specification')
+            return prepare_root(journal, request)
+        if request['action'] == 'retire-unstarted':
+            return retire_unstarted_root(journal, claim)
+        if (journal / 'retired.json').exists():
+            return retire_unstarted_root(journal, claim)
+        return inspect_prepared(journal, claim)

@@ -1,0 +1,44 @@
+"""Assemble fixed stdlib-only E11 administrator code for the selected native OS."""
+
+import inspect
+
+from lurker_lab.common.records import reject_constant, unique_object
+from .bundles import load_json
+from .elf_runtime import MAX_FILE, MAX_TOTAL, SYSTEMS, elf_header, file_identity
+from .file_discovery import GPG_DIRECTORIES, OPENSSL_FALLBACKS, absolute_path, absent_candidates, discovery_candidates
+from .isolation_authority import native_guards
+from .isolation_files import copy_runtime_file, owned_directory, validate_runtime_file
+from .isolation_root import ROOT_BASE, inspect_prepared, prepare_process, prepare_root, retire_unstarted_root, root_operation, root_record, root_tree
+from .isolation_spec import validate_isolation_spec
+from .linux_guard import save_record
+from .native_probe import NativeProbeTimeout, native_query
+
+
+def administrator_source(system):
+    guards = native_guards(system)
+    functions = [unique_object, reject_constant, load_json, absolute_path, discovery_candidates, absent_candidates,
+                 file_identity, elf_header, validate_runtime_file, owned_directory, copy_runtime_file, validate_isolation_spec,
+                 guards.root_path, guards.root_directory, save_record]
+    if system in {'FreeBSD', 'DragonFly'}:
+        functions += [guards.boot_fields, guards.boot_matches]
+    elif system in {'NetBSD', 'OpenBSD'}:
+        functions += [guards.boot_identity]
+    functions += [guards.guard_owner, NativeProbeTimeout, native_query, root_record, root_tree, prepare_process,
+                  inspect_prepared, prepare_root, retire_unstarted_root, root_operation]
+    source = 'import fcntl,hashlib,json,os,platform,posixpath,pwd,re,shutil,stat,struct,sys\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
+    for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
+                        ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS)):
+        source += name + '=' + repr(value) + '\n'
+    source += '\n'.join(inspect.getsource(function) for function in functions)
+    source += '''
+try:
+ os.umask(0o077)
+ raw=sys.stdin.buffer.read(2*1024*1024+1)
+ if len(raw)>2*1024*1024:raise ValueError('isolated root request exceeds its byte bound')
+ result=root_operation(load_json(raw))
+ print(json.dumps(result,sort_keys=True,allow_nan=False))
+except BaseException as error:
+ print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':str(error)[:256]},sort_keys=True))
+ raise SystemExit(1)
+'''
+    return source
