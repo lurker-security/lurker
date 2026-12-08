@@ -51,7 +51,8 @@ int lurker_lab_mount_probe(int descriptor, char *output, size_t capacity)
 {
     lab_mount held, selected, *rows;
     struct stat info;
-    if (fstat(descriptor, &info) || !S_ISDIR(info.st_mode) || LAB_FSTAT(descriptor, &held)) return EINVAL;
+    if (fstat(descriptor, &info) || !(S_ISDIR(info.st_mode) || S_ISREG(info.st_mode))
+        || LAB_FSTAT(descriptor, &held)) return EINVAL;
     int count = getmntinfo(&rows, LAB_NOWAIT);
     if (count <= 0 || count > 65536) return EIO;
     unsigned matches = 0;

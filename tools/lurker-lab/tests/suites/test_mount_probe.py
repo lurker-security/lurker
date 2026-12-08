@@ -40,6 +40,25 @@ class MountProbeControls(unittest.TestCase):
         self.assertEqual(value['root'],mount_root_metadata(os.fstat(self.fd)))
         self.assertEqual(value['fsid_authority'],'descriptor')
 
+    def test_regular_file_descriptor_requires_the_same_fsid_names_and_root_authority(self):
+        path=self.root/'public-file';path.write_bytes(b'public fixture')
+        fd=os.open(path,os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            with patch('platform.system',return_value='FreeBSD'):
+                probe=self.probe()
+                expected=probe.identity(str(self.root),self.fd)
+                self.assertEqual(probe.same_mount(fd,expected)['root']['inode'],os.fstat(fd).st_ino)
+                with self.assertRaisesRegex(ValueError,'different native mount'):
+                    probe.same_mount(fd,expected|{'mount_id':'fsid:0200000002000000'})
+            value=self.value|{'held_fsid':'0'*16,'table_fsid':'0'*16}
+            authority={'schema':1,'system':'OpenBSD','fsid':'0100000002000000','root':mount_root_metadata(os.fstat(self.fd)),
+                       **{name:value[name] for name in ('source','mountpoint','filesystem','readonly')}}
+            with patch('platform.system',return_value='OpenBSD'):
+                probe=self.probe(value,lambda path:authority)
+                expected=probe.identity(str(self.root),self.fd)
+                self.assertEqual(probe.same_mount(fd,expected)['root']['inode'],os.fstat(fd).st_ino)
+        finally:os.close(fd)
+
     def test_mismatched_zero_malformed_or_nonexact_identity_cannot_authorize_io(self):
         for changed in ({'table_fsid':'0200000002000000'}, {'held_fsid':'0'*16,'table_fsid':'0'*16},
                         {'held_fsid':'not-hex'}, {'readonly':0}, {'mountpoint':'/'}, {'filesystem':''}):

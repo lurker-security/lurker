@@ -10,6 +10,7 @@ import re
 import stat
 import sys
 
+from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .mount_paths import mount_root_metadata, open_mount_directory
 
@@ -86,7 +87,7 @@ class NativeMountProbe:
         self.function.restype = ctypes.c_int
         self.openbsd_authority = openbsd_authority
 
-    def identity(self, path, descriptor):
+    def _observe(self, descriptor, root=None):
         if os.geteuid() == 0 or library_record(self.library) != self.original:
             raise ValueError('native mount observer runtime or library changed')
         system, before = platform.system(), mount_root_metadata(os.fstat(descriptor))
@@ -98,7 +99,6 @@ class NativeMountProbe:
         if (not isinstance(value, dict) or set(value) != required or type(value['readonly']) is not bool
                 or any(not isinstance(value[name],str) or not value[name] or any(c in value[name] for c in '\x00\r\n')
                        for name in ('source','mountpoint','filesystem'))
-                or value['mountpoint'] != path
                 or any(not isinstance(value[name],str) or re.fullmatch('[a-f0-9]{16}',value[name]) is None
                        for name in ('held_fsid','table_fsid'))):
             raise ValueError('native descriptor mount identity is malformed or not an exact mount')
@@ -109,9 +109,10 @@ class NativeMountProbe:
                     and int.from_bytes(bytes.fromhex(table)[:4],sys.byteorder) == before['device'] & 0xffffffff):
                 authority, fsid = 'cached-device-match', table
             elif system == 'OpenBSD' and not int(held,16) and not int(table,16) and self.openbsd_authority is not None:
-                observation = self.openbsd_authority(path)
+                observation = self.openbsd_authority(value['mountpoint'])
                 if (not isinstance(observation,dict) or type(observation.get('schema')) is not int or observation['schema'] != 1
-                        or observation.get('system') != 'OpenBSD' or observation.get('root') != before
+                        or observation.get('system') != 'OpenBSD'
+                        or json_bytes(observation.get('root')) != json_bytes(before if root is None else root)
                         or any(type(observation.get(name)) is not type(value[name]) or observation[name] != value[name]
                                for name in ('mountpoint','source','filesystem','readonly'))
                         or not isinstance(observation.get('fsid'),str) or re.fullmatch('[a-f0-9]{16}',observation['fsid']) is None
@@ -120,10 +121,26 @@ class NativeMountProbe:
                 authority, fsid = 'administrator', observation['fsid']
             else:
                 raise ValueError('positive native descriptor FSID is unavailable or inconsistent')
-        current = open_mount_directory(path)
-        try:
-            if mount_root_metadata(os.fstat(current)) != before or mount_root_metadata(os.fstat(descriptor)) != before:
-                raise ValueError('native mounted path no longer matches its held descriptor')
-        finally:os.close(current)
+        if mount_root_metadata(os.fstat(descriptor)) != before:
+            raise ValueError('native descriptor changed during mount observation')
         return {'schema':1,'system':system,'namespace':None,'mount_id':'fsid:'+fsid,'fsid_authority':authority,
                 'root':before,**{name:value[name] for name in ('source','mountpoint','filesystem','readonly')}}
+
+    def identity(self, path, descriptor):
+        observed = self._observe(descriptor)
+        if observed['mountpoint'] != path:
+            raise ValueError('native descriptor is not an exact mount')
+        current = open_mount_directory(path)
+        try:
+            if mount_root_metadata(os.fstat(current)) != observed['root'] or mount_root_metadata(os.fstat(descriptor)) != observed['root']:
+                raise ValueError('native mounted path no longer matches its held descriptor')
+        finally:os.close(current)
+        return observed
+
+    def same_mount(self, descriptor, expected):
+        observed = self._observe(descriptor,expected['root'])
+        fields = ('schema','system','namespace','mount_id','fsid_authority','source','mountpoint','filesystem','readonly')
+        if (json_bytes({name:observed[name] for name in fields}) != json_bytes({name:expected[name] for name in fields})
+                or observed['root']['device'] != expected['root']['device']):
+            raise ValueError('payload descriptor belongs to a different native mount')
+        return observed

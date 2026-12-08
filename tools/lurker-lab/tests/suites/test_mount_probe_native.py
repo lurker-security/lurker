@@ -68,6 +68,10 @@ class NativeMountProbeControls(unittest.TestCase):
                 expected={'OpenBSD':'administrator','DragonFly':'cached-device-match'}.get(identity.system,'descriptor')
                 self.assertEqual(original['fsid_authority'],expected)
                 observations.append(original)
+                held_file=os.open('/etc/passwd',os.O_RDONLY | os.O_NOFOLLOW)
+                try:
+                    self.assertEqual(probe.same_mount(held_file,original)['mount_id'],original['mount_id'])
+                finally:os.close(held_file)
             finally:os.close(descriptor)
             descriptor=open_mount_directory(str(journal.resolve()))
             try:
