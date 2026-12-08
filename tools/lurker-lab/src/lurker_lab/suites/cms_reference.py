@@ -48,7 +48,12 @@ class NativeCMS:
         self.allocate = bind('CRYPTO_malloc', pointer, size, c.c_char_p, integer)
         self.clear_free = bind('CRYPTO_clear_free', None, pointer, size, c.c_char_p, integer)
         self.clear_errors = bind('ERR_clear_error', None)
+        self.read_private_key = bind('PEM_read_bio_PrivateKey', pointer, pointer, pointer, pointer, pointer)
+        self.read_certificate = bind('PEM_read_bio_X509', pointer, pointer, pointer, pointer, pointer)
+        self.key_free = bind('EVP_PKEY_free', None, pointer)
+        self.certificate_free = bind('X509_free', None, pointer)
         self.bios, self.envelopes, self.buffers, self.allocations = [], [], [], []
+        self.keys, self.certificates = [], []
 
     def __enter__(self):
         return self
@@ -56,6 +61,10 @@ class NativeCMS:
     def __exit__(self, *_):
         for value in reversed(self.envelopes):
             self.cms_free(value)
+        for value in reversed(self.keys):
+            self.key_free(value)
+        for value in reversed(self.certificates):
+            self.certificate_free(value)
         for value in reversed(self.bios):
             self.bio_free(value)
         for value, size in self.allocations:
@@ -64,6 +73,8 @@ class NativeCMS:
         self.bios.clear()
         self.allocations.clear()
         self.buffers.clear()
+        self.keys.clear()
+        self.certificates.clear()
 
     @staticmethod
     def required(value):
@@ -138,6 +149,24 @@ class NativeCMS:
         self.required(self.cms_decrypt(envelope, None, None, None, output, 0x80))
         return self.result(output)
 
+    def decrypt_recipient(self, encoded, private_key, certificate):
+        if (type(encoded) is not bytes or not 0 < len(encoded) <= MAX_BYTES - 65536
+                or any(type(value) is not bytes or not 0 < len(value) <= 65536 for value in (private_key, certificate))):
+            raise ValueError('native CMS recipient reference requires bounded private inputs')
+        self.clear_errors()
+        # An encrypted or invalid key must fail without consulting a terminal.
+        password_callback = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_int, c.c_int, c.c_void_p)(lambda *_: 0)
+        callback = c.cast(password_callback, c.c_void_p)
+        key = self.required(self.read_private_key(self.input(private_key), None, callback, None))
+        self.keys.append(key)
+        cert = self.required(self.read_certificate(self.input(certificate), None, callback, None))
+        self.certificates.append(cert)
+        envelope = self.required(self.cms_read(self.input(encoded), None))
+        self.envelopes.append(envelope)
+        output = self.output()
+        self.required(self.cms_decrypt(envelope, key, cert, None, output, 0x80))
+        return self.result(output)
+
 
 def private_bytes(path, limit):
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as incoming:
@@ -155,12 +184,15 @@ def run(request_path):
     raw = private_bytes(request_path, 65536)
     request_digest = hashlib.sha256(raw).hexdigest()
     request = json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_constant)
-    fields(request, 'schema library action mode credential input output observation')
+    recipient = isinstance(request, dict) and request.get('mode') == 'recipient'
+    fields(request, 'schema library action mode credential input output observation' + (' certificate' if recipient else ''))
     schema(request['schema'])
     fields(request['library'], 'path sha256 version')
-    if request['action'] not in {'encrypt', 'decrypt'} or request['mode'] not in {'key', 'passphrase'}:
+    if (request['action'] not in {'encrypt', 'decrypt'} or request['mode'] not in {'key', 'passphrase', 'recipient'}
+            or (recipient and request['action'] != 'decrypt')):
         raise ValueError('unsupported CMS reference action')
-    secret = private_bytes(request['credential'], 512)
+    secret = private_bytes(request['credential'], 65536 if recipient else 512)
+    certificate = private_bytes(request['certificate'], 65536) if recipient else None
     if request['mode'] == 'passphrase' and secret.endswith(b'\n'):
         secret = secret[:-1]
     data = private_bytes(request['input'], MAX_BYTES - 65536)
@@ -168,7 +200,7 @@ def run(request_path):
     for name in ('OPENSSL_MODULES', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH'):
         os.environ.pop(name, None)
     with NativeCMS(request['library']['path'], request['library']['sha256'], request['library']['version']) as native:
-        result = getattr(native, request['action'])(data, request['mode'], secret)
+        result = native.decrypt_recipient(data, secret, certificate) if recipient else getattr(native, request['action'])(data, request['mode'], secret)
         if sha256_file(request_path) != request_digest or sha256_file(native.identity['path']) != native.identity['sha256']:
             raise ValueError('CMS reference inputs changed during the native operation')
         descriptor = os.open(request['output'], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)

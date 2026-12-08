@@ -74,3 +74,30 @@ class CMSReferenceInputTests(unittest.TestCase):
                                    (b'input', 'unknown', bytes(32))):
             with self.assertRaises(ValueError):
                 NativeCMS.validate(data, mode, secret)
+
+    def test_recipient_request_keeps_key_and_certificate_private_and_uses_the_exact_reference_method(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            paths = {part: root / part for part in ('input', 'key', 'certificate', 'library')}
+            for part, path in paths.items():
+                atomic_bytes(path, ('private-inert-' + part).encode())
+            request = {'schema': 1, 'library': {'path': str(paths['library']), 'sha256': sha256_file(paths['library']), 'version': '3.6.0'},
+                       'action': 'decrypt', 'mode': 'recipient', 'credential': str(paths['key']), 'certificate': str(paths['certificate']),
+                       'input': str(paths['input']), 'output': str(root / 'output'), 'observation': str(root / 'observation')}
+            path = root / 'request.json'
+            atomic_json(path, request)
+            native = Mock(identity=request['library'], decrypt_recipient=Mock(return_value=b'public restored fixture'))
+            context = Mock()
+            context.__enter__ = Mock(return_value=native)
+            context.__exit__ = Mock(return_value=False)
+            with patch.dict(os.environ), patch('lurker_lab.suites.cms_reference.NativeCMS', return_value=context):
+                observation = run(path)
+            native.decrypt_recipient.assert_called_once_with(b'private-inert-input', b'private-inert-key', b'private-inert-certificate')
+            self.assertEqual(observation['mode'], 'recipient')
+            self.assertEqual(Path(request['output']).read_bytes(), b'public restored fixture')
+            self.assertNotIn('private-inert-', str(observation))
+            for malformed in (request | {'action': 'encrypt'}, {key: value for key, value in request.items() if key != 'certificate'},
+                              request | {'mode': 'key'}):
+                atomic_json(path, malformed)
+                with self.assertRaises(ValueError):
+                    run(path)

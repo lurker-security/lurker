@@ -16,10 +16,12 @@ from .installed import installed_candidate, private_environment
 from .private_cleanup import cleanup_private_trees
 
 
-def native_reference(case, inputs, environment, library, label, credential, mode, cipher, destination):
+def native_reference(case, inputs, environment, library, label, credential, mode, cipher, destination, *, certificate=None):
     request_path, observation_path = [case.work / (label + suffix) for suffix in ('-request.json', '-observation.json')]
     request = {'schema': 1, 'library': library, 'action': 'decrypt', 'mode': mode, 'credential': str(credential),
                'input': str(cipher), 'output': str(destination), 'observation': str(observation_path)}
+    if certificate is not None:
+        request['certificate'] = str(certificate)
     atomic_json(request_path, request)
     request_digest = sha256_file(request_path)
     code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.cms_reference import main;raise SystemExit(main())'
