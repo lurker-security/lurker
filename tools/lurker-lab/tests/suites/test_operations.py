@@ -7,7 +7,7 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 16)
+        self.assertEqual(len(supported_operations("debian")), 17)
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("debian"))
@@ -47,6 +47,25 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           Path(context['archive']) / 'fixtures' / recipe['parameters']['input']['sha256']))
                 self.assertEqual(required_tools(recipe), tools[backend])
                 self.assertEqual(required_capabilities(recipe), capabilities[backend])
+
+    def test_truncation_variants_keep_independent_admission_and_report_mac_policy_before_crypto_setup(self):
+        from pathlib import Path
+        from lurker_lab.common.inventory import HOST_IDS
+        from lurker_lab.suites.file_truncated_recipe import file_truncated_recipe
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+        tools = {'age': {'python'}, 'gnupg': {'python', 'gpg'}, 'openssl': {'python', 'openssl'}}
+        capabilities = {'age': set(), 'gnupg': {'file.gnupg-passphrase'}, 'openssl': {'file.cms-shared'}}
+        for host in HOST_IDS:
+            context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {}, 'archive': '/private/inputs'}
+            for backend in tools:
+                recipe = file_truncated_recipe(host, backend)
+                case = SimpleNamespace(recipe=recipe)
+                with patch.dict('lurker_lab.suites.operations.FILE', {'file-truncated': lambda *args: args}):
+                    result = execute_case(case, context)
+                self.assertEqual(result, (case, context['inputs'], context['identity'], context['state'],
+                                          Path(context['archive']) / 'fixtures' / recipe['parameters']['input']['sha256']))
+                self.assertEqual(required_tools(recipe), {'python'} if host == 'macos' else tools[backend])
+                self.assertEqual(required_capabilities(recipe), set() if host == 'macos' else capabilities[backend])
 
     def test_file_cases_select_only_their_own_adapter_and_pinned_payload(self):
         from pathlib import Path
