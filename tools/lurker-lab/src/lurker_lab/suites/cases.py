@@ -148,13 +148,13 @@ class Case:
         return self._terminal_operation('cleanup-'+slug(label),argv,cwd,environment,inputs,[],[],timeout_seconds,
                                         {'withhold_output':True,'diagnostics':{}},cleanup=True)
 
-    def private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds=None):
+    def private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds=None, *, helper_admission=None):
         """Send a helper request only through private pipes and publish fixed response facts."""
         self.guard()
         if self.status!='PASS' or self.retained:raise ValueError('case cannot launch a private helper after a terminal observation')
-        return self._private_json_operation(label,argv,cwd,environment,inputs,request,timeout_seconds)
+        return self._private_json_operation(label,argv,cwd,environment,inputs,request,timeout_seconds,helper_admission=helper_admission)
 
-    def cleanup_private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds=600):
+    def cleanup_private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds=600, *, helper_admission=None):
         self.guard()
         if (self.status not in {'PASS','FAIL'} or self.retained
                 or not self.recipe.get('cleanup') or self.recipe['cleanup'] in {'none','not-needed'}):
@@ -163,13 +163,15 @@ class Case:
                 or set(request)-{'action','privilege_mode','target','tag','volume_type'}):
             raise ValueError('private helper cleanup accepts only an ordinary credential-free unmount')
         self.cleanup='unknown'
-        return self._private_json_operation('cleanup-'+slug(label),argv,cwd,environment,inputs,request,timeout_seconds)
+        return self._private_json_operation('cleanup-'+slug(label),argv,cwd,environment,inputs,request,timeout_seconds,
+                                            helper_admission=helper_admission)
 
-    def _private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds):
+    def _private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds, *, helper_admission=None):
         limit=self.recipe['timeout_seconds'] if timeout_seconds is None else min(timeout_seconds,self.recipe['timeout_seconds'])
         root=self.work/slug(label)
         result=execute_private_json(argv,cwd,environment,root,limit,self.plan['deadline'],request=request,
-                                   python=inputs.tools['python'],tools_archive=inputs.tools_archive,tools_sha256=inputs.tools_sha256)
+                                   python=inputs.tools['python'],tools_archive=inputs.tools_archive,tools_sha256=inputs.tools_sha256,
+                                   **({'helper_admission':helper_admission} if helper_admission is not None else {}))
         self.add_evidence(label+'-private-json',result)
         log=self.add_log(label,Path(result['log']).read_bytes())
         if result['retained']:
@@ -179,6 +181,8 @@ class Case:
                         (('process',result['process']),('private-json-guardian',result['guardian']))}
             self.retained.extend({'kind':kind,**record,'operation':str(root),'reason':reason}
                                  for kind,record in identities.values())
+            self.retained.extend({'kind':'native-helper-input',**record,'operation':str(root),'reason':reason}
+                                 for record in result.get('helper_input_processes',[]))
         return result|{'published_log':log}
 
     def _terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, options, *, cleanup=False):

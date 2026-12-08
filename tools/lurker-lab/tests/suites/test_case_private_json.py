@@ -38,11 +38,11 @@ class CasePrivateJsonControls(unittest.TestCase):
         return Case({'deadline':utc_text(utc_now()+timedelta(seconds=600))},planned,recipe,'2'*64,
                     self.root/'results',self.root/'work')
 
-    def call(self,case,label='mount',cleanup=False):
+    def call(self,case,label='mount',cleanup=False,**options):
         method=case.cleanup_private_json_operation if cleanup else case.private_json_operation
         request={'action':'unmount','target':'/owned/mount'} if cleanup else self.request
         return method(label,['/installed/lurker-helper','run'],case.work,{'HOME':str(case.work)},
-                      self.inputs,request,timeout_seconds=999)
+                      self.inputs,request,timeout_seconds=999,**options)
 
     def test_private_request_reaches_only_the_private_channel_and_published_facts(self):
         case=self.case();result=self.call(case)
@@ -61,6 +61,24 @@ class CasePrivateJsonControls(unittest.TestCase):
         self.assertEqual({v['pid'] for v in case.retained},{2001,2002})
         with self.assertRaises(ValueError):self.call(case,'second',cleanup=True)
         self.assertEqual(self.command.call_count,1)
+
+    def test_helper_input_context_reaches_normal_and_cleanup_channels_without_becoming_private_body(self):
+        case=self.case();context={'synthetic':'forwarded native admission'}
+        self.call(case,helper_admission=context)
+        self.assertEqual(self.command.call_args.kwargs['helper_admission'],context)
+        self.assertEqual(self.command.call_args.kwargs['request'],self.request)
+        case.status='FAIL';self.call(case,'close',cleanup=True,helper_admission=context)
+        self.assertEqual(self.command.call_args.kwargs['helper_admission'],context)
+        self.assertEqual(self.command.call_args.kwargs['request']['action'],'unmount')
+
+    def test_live_native_input_inspector_is_retained_with_original_guardian_and_child(self):
+        case=self.case();inspector={'pid':2003,'signature':'inspector UTC birth','signature_tz':'UTC'}
+        self.native_result.update(status='protocol-error',retained=True,helper_input_processes=[inspector])
+        self.call(case)
+        self.assertEqual(case.cleanup,'unknown')
+        self.assertEqual({v['kind'] for v in case.retained},{'process','private-json-guardian','native-helper-input'})
+        self.assertEqual(next(v for v in case.retained if v['kind']=='native-helper-input')['pid'],2003)
+        with self.assertRaises(ValueError):self.call(case,'close',cleanup=True)
 
     def test_declared_private_cleanup_after_failure_preserves_the_assertion_prefix(self):
         case=self.case();case.status='FAIL';original=list(case.steps)
