@@ -56,7 +56,7 @@ Bind the staged filename to the exact image parent, image name, original CLI PID
 Require a private caller-owned regular file with one link and the fixed 512 MiB length.
 Bind its original device and inode at the first prompt. Check it again at each later prompt and before each input.
 
-Open has one cryptsetup prompt for a whole loop device.
+Open has one cryptsetup prompt. Its label can name the whole loop device or its original backing image.
 Use `LinuxPromptAuthority` to read its kernel backing identity before accepting that prompt.
 Use protected OS Python with isolated startup and frozen standard-library code. Do not import the SDK as root.
 Require the original machine lock, image device and inode, complete image extent, and consistent native access flags.
@@ -69,6 +69,13 @@ Check the original births, credentials, sessions, and namespaces again before cr
 Reject a partition alias, different source, changed boot, partial extent, or missing proof.
 The observer must not change a device or publish native name buffers, legacy key fields, or image content.
 This loop proof does not establish the encrypted mapper, filesystem, or complete mounted source chain.
+
+For a backing-image label, require the exact assigned image path. Do not accept a path alias.
+Use `observe_cli_source_lease()` to find candidates from an installed root helper's original source and loop descriptors.
+Require the complete installed CLI, source, loop, and control-peer proof for one unique candidate.
+A matching prompt filename or descriptor alone does not authorize password input.
+Bind the original helper process handle before accepting the prompt. Repeat the fixed loop proof before input.
+Do not discover a replacement helper or loop after this binding.
 
 Use `observe_linux_storage()` for the default mounted Linux source chain.
 Match the held mount identity before and after observation.
@@ -360,6 +367,7 @@ Run `test_storage_commands.py`, `test_storage_recipe.py`, and `test_storage_help
 Run `test_helper_response.py`, `test_private_json.py`, and `test_case_private_json.py` for private transport and case ownership controls.
 Run `test_storage_cli_frontend.py`, `test_storage_prompts.py`, and `test_storage_terminal.py` for CLI ordering and private native prompt controls.
 Run `test_storage_prompt_authority.py` and `test_linux_loop_identity.py` for proof transport and kernel identity controls.
+Run `test_linux_cli_source.py` for backing-image label discovery and ambiguous or foreign lease refusals.
 Run `test_linux_loop_identity_native.py` on the six assigned Linux VMs for actual disposable loop observations and ordinary release.
 The native loop controls use three new sparse images per host. They test writable and read-only access, foreign source refusal, and original ownership.
 Keep the original lock if admission, process completion, or release remains uncertain.
