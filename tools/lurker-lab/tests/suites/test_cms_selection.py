@@ -37,7 +37,7 @@ class CMSSelectionTests(unittest.TestCase):
         self.assertEqual(self.invoke()['exit'], 0)
         result = self.selection.observation()
         self.assertTrue(result['valid'] and result['all_match'])
-        self.assertEqual(result['queries'], {'version': 1, 'modules-directory': 0, 'other': 0})
+        self.assertEqual(result['queries'], {'version': 1, 'modules-directory': 0, 'certificate-decrypt': 0, 'other': 0})
         self.assertNotIn('argv', str(result))
 
     def test_changed_reference_library_refuses_exec_and_invalidates_its_observation(self):
@@ -45,6 +45,18 @@ class CMSSelectionTests(unittest.TestCase):
         self.assertIsNone(select_provider(self.inputs))
         self.assertEqual(self.invoke()['exit'], 126)
         self.assertFalse(self.selection.observation()['all_match'])
+
+    def test_certificate_decryption_is_classified_without_publishing_private_path_arguments(self):
+        path = shutil.which('openssl', path=self.selection.environment['PATH'])
+        argv = [path, 'cms', '-binary', '-in', '/private/control-input', '-out', '/private/control-output',
+                '-decrypt', '-inform', 'DER', '-inkey', '/private/control-key', '-recip', '/private/control-certificate']
+        self.assertEqual(self.case.private_operation('certificate', argv, self.case.work, self.selection.environment, self.inputs)['exit'], 0)
+        changed = list(argv)
+        changed[9] = 'PEM'
+        self.assertEqual(self.case.private_operation('other-format', changed, self.case.work, self.selection.environment, self.inputs)['exit'], 0)
+        result = self.selection.observation()
+        self.assertEqual(result['queries'], {'version': 0, 'modules-directory': 0, 'certificate-decrypt': 1, 'other': 1})
+        self.assertNotIn('/private/control-', str(result))
 
     def test_changed_executable_cannot_keep_the_original_selection_proof(self):
         self.openssl.write_text(self.openssl.read_text() + '\nraise SystemExit(9)\n')

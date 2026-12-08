@@ -163,7 +163,8 @@ def cms_shared_recipe(host):
                            'password_profile': {'kind': 'password', 'kdf': PBKDF2, 'iterations': 1400000,
                                                 'prf': HMAC_SHA1, 'wrap_algorithm': PWRI_KEK, 'wrap_cipher': AES256_CBC, 'wrap_iv_bytes': 16},
                            'key_profile': {'kind': 'key', 'wrap_algorithm': AES256_WRAP, 'wrapped_key_bytes': 40},
-                           'openssl_queries': {'version': 8 if happy_only else 9, 'modules-directory': 8 if happy_only else 9, 'other': 0},
+                           'openssl_queries': {'version': 8 if happy_only else 9, 'modules-directory': 8 if happy_only else 9,
+                                               'certificate-decrypt': 0, 'other': 0},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
 
 
@@ -195,5 +196,5 @@ def cms_recipient_recipe(host):
                            'content_profile': {'content_type': AUTH_ENVELOPE, 'encrypted_content_type': DATA,
                                                'cipher': AES256_GCM, 'nonce_bytes': 12, 'tag_bytes': 16},
                            'kem_profiles': kem_profiles,
-                           'openssl_queries': {'version': 3, 'modules-directory': 3, 'other': 0},
+                           'openssl_queries': {'version': 3, 'modules-directory': 1, 'certificate-decrypt': 2, 'other': 0},
                            'private_diagnostics': {}}, 'assertions': assertions}

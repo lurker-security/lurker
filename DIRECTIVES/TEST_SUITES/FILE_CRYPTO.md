@@ -402,7 +402,9 @@ Refuse every key-password request, including an empty password. Never prompt on 
 Authenticate in memory before publishing a new output. Refuse an existing output.
 Bind each reference observation to its request, library, mode, byte counts, and output digest.
 
-Require exactly three product OpenSSL query pairs. Record their types and digest-match results without arguments.
+Require three product version queries, one module-directory query, and two native certificate-decryption commands.
+Lurker uses libcrypto for encryption and the matching OpenSSL CLI for private-key decryption.
+Record these invocation types and digest-match results without arguments.
 Check that the selected native files and all source, credential, certificate, and ciphertext digests did not change.
 Remove private fixtures after terminal commands. Preserve unresolved process or directory ownership.
 The same E07 happy operations apply on the physical Mac. Do not add rejection controls to that host.

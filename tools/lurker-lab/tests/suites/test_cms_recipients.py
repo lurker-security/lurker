@@ -30,16 +30,20 @@ import os,pathlib,shutil,subprocess,sys
 a=sys.argv[1:];action=a[0];source,destination=map(pathlib.Path,a[-2:]);os.umask(0o077)
 openssl=shutil.which('openssl')
 subprocess.run([openssl,'version'],check=True,stdout=subprocess.DEVNULL)
-subprocess.run([openssl,'info','-modulesdir'],check=True,stdout=subprocess.DEVNULL)
 if action=='encrypt':
+ subprocess.run([openssl,'info','-modulesdir'],check=True,stdout=subprocess.DEVNULL)
  certificates=[pathlib.Path(a[index+1]) for index,value in enumerate(a) if value=='--public-key']
  assert [path.stem for path in certificates]==['alice','bob']
  secret=b''
+ data=crypt(source.read_bytes(),secret,'recipient',action)
 else:
  key=pathlib.Path(a[a.index('--private-key')+1]);certificate=pathlib.Path(a[a.index('--certificate')+1])
  assert key.stem==certificate.stem and key.stem in ('alice','bob')
  secret=key.read_bytes();print(secret.hex(),flush=True)
-data=crypt(source.read_bytes(),secret,'recipient',action)
+ result=subprocess.run([openssl,'cms','-binary','-in',str(source),'-out',str(destination),'-decrypt','-inform','DER',
+                        '-inkey',str(key),'-recip',str(certificate)])
+ if result.returncode:raise SystemExit(2)
+ data=destination.read_bytes()
 # WRONG_PLAINTEXT
 destination.write_bytes(data);destination.chmod(0o600)
 # WRONG_MODE
@@ -59,6 +63,10 @@ class CMSRecipientCaseTests(unittest.TestCase):
         self.addCleanup(self.generation.doCleanups)
         self.fixture = self.generation.fixture
         self.openssl = self.generation.openssl
+        crypto_command = "elif a[0]=='cms':output.write_bytes(crypt(value('-in').read_bytes(),b'','recipient','decrypt'))\nelse:raise SystemExit(2)"
+        bootstrap = 'import sys\nsys.path.insert(0,' + repr(str(self.generation.inputs.tools_archive)) + ')\n'
+        self.openssl.write_text(self.openssl.read_text().split('\n', 1)[0] + '\n' + bootstrap + inert_crypto()
+                               + generation.OPENSSL.replace('else:raise SystemExit(2)', crypto_command))
         self.original_archive = self.generation.inputs.tools_archive
         self.archive = self.fixture.root / 'inert-reference-tools.zip'
         self.reference = inert_crypto() + shared.REFERENCE

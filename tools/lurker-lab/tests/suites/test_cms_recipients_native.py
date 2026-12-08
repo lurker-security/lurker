@@ -19,10 +19,8 @@ def crypt(data,secret,mode,action):
  for path,expected in ((NATIVE_OPENSSL,NATIVE_SHA),(LIBRARY['path'],LIBRARY['sha256'])):
   with open(path,'rb') as incoming:
    if hashlib.file_digest(incoming,'sha256').hexdigest()!=expected:raise SystemExit(126)
- if action=='encrypt':
-  args=['cms','-encrypt','-binary','-aes-256-gcm','-stream','-in',str(source),'-outform','DER',*map(str,certificates)]
- else:
-  args=['cms','-decrypt','-binary','-inform','DER','-in',str(source),'-inkey',str(key),'-recip',str(certificate)]
+ assert action=='encrypt'
+ args=['cms','-encrypt','-binary','-aes-256-gcm','-stream','-in',str(source),'-outform','DER',*map(str,certificates)]
  result=subprocess.run([NATIVE_OPENSSL,*args],capture_output=True)
  if result.returncode:raise SystemExit(2)
  return result.stdout
