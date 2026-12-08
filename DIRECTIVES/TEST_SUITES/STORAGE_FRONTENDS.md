@@ -432,9 +432,9 @@ Its finalizer does not extend a failed assertion prefix.
 It permits one declared ordinary close after an admitted open. A previous close attempt cannot be replayed.
 Retire the source only after native release. Require the initial inventory before declaring cleanup complete.
 
-The six Linux profiles register S03 through `cli-storage`.
-Select `--suite storage` for nine cases, including B01–B06, S01, E01, and S03.
-The combined `implemented` selection also includes Linux S03.
+The six Linux profiles register S03 through `cli-storage` and S04 through `helper-storage`.
+Select `--suite storage` for ten cases, including B01–B06, S01, E01, S03, and S04.
+The combined `implemented` selection also includes Linux S03 and S04.
 Freeze all four storage inputs before SSH. Block S03 and S04 before fixture preparation if an input is unavailable.
 Reserve space on the protected fixture filesystem before the product can create its image.
 Require the observed `dm_crypt` cohort. Keep the installed package, prompt, and native identity checks active.
