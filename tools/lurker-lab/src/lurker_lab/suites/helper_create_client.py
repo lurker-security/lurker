@@ -29,14 +29,14 @@ def validate_helper_create_context(value):
     if (not isinstance(value,dict) or set(value)!={'schema','image'} or type(value['schema']) is not int or value['schema']!=1
             or not isinstance(value['image'],str)
             or re.fullmatch(re.escape(STORAGE_FIXTURE_BASE)+r'/[a-f0-9]{32}/source/image',value['image']) is None):
-        raise ValueError('helper create observer requires its exact protected case image')
+        raise ValueError('helper lifetime observer requires its exact protected case image')
     return load_json(json_bytes(value))
 
 
 def validate_helper_create_request(request,create,context):
     create=validate_helper_create_context(create);context=validate_helper_admission(context)
     if not isinstance(request,dict) or not isinstance(request.get('passphrase'),str):
-        raise ValueError('helper create observer requires the frozen private create request')
+        raise ValueError('helper lifetime observer requires the frozen private create request')
     expected=storage_helper_request(context['lock']['host_id'],'create',create['image'],
                                     '/lurker-lab-observer-unused-mount',request['passphrase'].encode('ascii'))
     if json_bytes(request)!=json_bytes(expected):raise ValueError('helper create request differs from its original observer image or profile')
@@ -44,8 +44,27 @@ def validate_helper_create_request(request,create,context):
 
 
 class HelperCreateObserverClient:
+    # These hooks select fixed code and validators. None are operator inputs.
+    kind='create'
+
+    def _activity(self,value):
+        return validate_helper_create_context(value)
+
+    def _ready_frame(self,value):
+        return helper_create_ready_valid(value,self.context,self.guardian,self.launcher,self.deadline_text)
+
+    def _completed_frame(self,value):
+        return helper_create_completed_valid(value,self.context,self.ready)
+
+    def _source(self):
+        return administrator_helper_create_observer_source()
+
+    def _request(self):
+        return {'schema':1,'lock':self.context['lock'],'image':self.operation_context['image'],'guardian':self.guardian,
+                'launcher':self.launcher,'helper_sha256':self.context['helper_sha256']}
+
     def __init__(self,context,create,root,deadline,guardian,launcher):
-        self.context=validate_helper_admission(context);self.create=validate_helper_create_context(create)
+        self.context=validate_helper_admission(context);self.operation_context=self._activity(create)
         owner=self.context['lock'];namespaces=guardian.get('namespaces') if isinstance(guardian,dict) else None
         try:
             identities=(helper_process_record(guardian,owner,namespaces,owner['uid'])
@@ -54,9 +73,9 @@ class HelperCreateObserverClient:
         if (platform.system()!='Linux' or os.getuid()!=os.geteuid() or os.geteuid()==0
                 or not identities or os.getuid()!=self.context['lock']['uid'] or guardian.get('pid')!=os.getpid()
                 or launcher.get('ppid')!=os.getpid() or not same_helper_process(guardian,linux_process_identity(os.getpid()))):
-            raise ValueError('helper create observer requires its original assigned JSON guardian')
+            raise ValueError('helper lifetime observer requires its original assigned JSON guardian')
         self.root=Path(root)
-        if self.root!=self.root.resolve(strict=True):raise ValueError('helper create observer journal is not canonical')
+        if self.root!=self.root.resolve(strict=True):raise ValueError('helper lifetime observer journal is not canonical')
         private_directory(self.root)
         self.deadline_text=deadline;self.deadline=timestamp(deadline)
         self.guardian,self.launcher=load_json(json_bytes(guardian)),load_json(json_bytes(launcher))
@@ -75,12 +94,12 @@ class HelperCreateObserverClient:
             if value=={'schema':1,'state':'eventual','original_handles_terminal':True}:self.eventual=True
             return
         if self.ready is None:
-            if not helper_create_ready_valid(value,self.context,self.guardian,self.launcher,self.deadline_text):
+            if not self._ready_frame(value):
                 self._fail('observer-ready-invalid');return
             self.ready=value
         elif self.completed is not None:
             self._fail('observer-extra-frame')
-        elif not self.finish_sent or not helper_create_completed_valid(value,self.context,self.ready):
+        elif not self.finish_sent or not self._completed_frame(value):
             self._fail('observer-retirement-invalid')
         else:self.completed=value
 
@@ -126,14 +145,14 @@ class HelperCreateObserverClient:
         return not pending
 
     def start(self):
-        if self.started:raise ValueError('helper create observer cannot be launched twice')
+        if self.started:raise ValueError('helper lifetime observer cannot be launched twice')
         self.started=True
-        if (self.root/'create-observer-launch.json').exists() or (self.root/'create-observer-launch.json').is_symlink():
-            raise ValueError('helper create observer journal already has an original launch')
-        if self._remaining()<1:raise ValueError('helper create observer deadline passed before launch')
+        if (self.root/f'{self.kind}-observer-launch.json').exists() or (self.root/f'{self.kind}-observer-launch.json').is_symlink():
+            raise ValueError('helper lifetime observer journal already has an original launch')
+        if self._remaining()<1:raise ValueError('helper lifetime observer deadline passed before launch')
         python=administrator_python();sudo=str(root_path(Path('/usr/bin/sudo').resolve(strict=True)))
-        if Path(sudo).name!='sudo':raise ValueError('helper create observer requires protected native sudo')
-        source=administrator_helper_create_observer_source()
+        if Path(sudo).name!='sudo':raise ValueError('helper lifetime observer requires protected native sudo')
+        source=self._source()
         self.process=subprocess.Popen([sudo,'-n',python,'-I','-S','-B','-c',source],cwd=self.root,
             env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LC_ALL':'C','LANG':'C','TZ':'UTC'},stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,close_fds=True)
@@ -141,9 +160,8 @@ class HelperCreateObserverClient:
         for stream in (self.process.stdin,self.process.stdout,self.process.stderr):os.set_blocking(stream.fileno(),False)
         self.readers={self.process.stdout:'stdout',self.process.stderr:'stderr'}
         self.identity['signature']=process_identity(self.process.pid,'UTC')
-        request={'schema':1,'lock':self.context['lock'],'image':self.create['image'],'guardian':self.guardian,
-                 'launcher':self.launcher,'helper_sha256':self.context['helper_sha256']}
-        atomic_json(self.root/'create-observer-launch.json',{'schema':1,'process':self.identity,'deadline':self.deadline_text,
+        request=self._request()
+        atomic_json(self.root/f'{self.kind}-observer-launch.json',{'schema':1,'process':self.identity,'deadline':self.deadline_text,
                     'source_sha256':hashlib.sha256(source.encode()).hexdigest(),'request':request})
         if not self.identity['signature']:self._fail('observer-birth-unavailable')
         if self.failure is None:self._write((json.dumps({'schema':1,'request':request,'deadline':self.deadline_text},allow_nan=False)+'\n').encode())
@@ -153,13 +171,13 @@ class HelperCreateObserverClient:
             if self.process.poll() is not None and not self.readers:break
         if self.ready is None:self._fail('observer-ready-unavailable')
         if self.failure is not None:
-            self.process.stdin.close();raise ValueError('helper create observer did not admit original readiness')
+            self.process.stdin.close();raise ValueError('helper lifetime observer did not admit original readiness')
         return self.ready
 
     def finish(self,*,caller_reaped,output_eof):
-        if self.finish_sent:raise ValueError('helper create observer finish cannot be repeated')
+        if self.finish_sent:raise ValueError('helper lifetime observer finish cannot be repeated')
         if caller_reaped is not True or output_eof is not True:
-            raise ValueError('helper create observer finish requires original caller reaping and pipe EOF')
+            raise ValueError('helper lifetime observer finish requires original caller reaping and pipe EOF')
         self.finish_sent=True
         if self.process is None or self.ready is None or self.failure is not None or self._remaining()<=0:
             self._fail('observer-finish-unavailable');return False
@@ -188,5 +206,5 @@ class HelperCreateObserverClient:
         while self.process.poll() is None or self.readers:self.poll(0.05)
         self.process.wait()
         self.waited=True
-        atomic_json(self.root/'create-observer-eventual.json',{'schema':1,'process':self.identity,
+        atomic_json(self.root/f'{self.kind}-observer-eventual.json',{'schema':1,'process':self.identity,
                     'exit':self.process.returncode,'eventual_handles_terminal':self.eventual})
