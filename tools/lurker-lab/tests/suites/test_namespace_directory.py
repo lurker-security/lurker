@@ -55,7 +55,10 @@ class NamespaceDirectoryControls(unittest.TestCase):
         path=self.root/'owned/before';path.write_bytes(b'changed original')
         with self.assertRaises(ValueError):parent.rename_file('before',parent,'after',original)
         self.assertFalse((path.parent/'after').exists())
-        path.unlink();path.write_bytes(b'fixed original')
+        # Keep the original inode allocated. Immediate unlink/recreate can
+        # reuse it within the native timestamp resolution on OpenBSD.
+        path.rename(path.with_name('retained-original'));path.write_bytes(b'fixed original')
+        self.assertNotEqual(path.stat().st_ino,original['inode'])
         with self.assertRaises(ValueError):parent.remove_file('before',original)
         self.assertEqual(path.read_bytes(),b'fixed original')
 
