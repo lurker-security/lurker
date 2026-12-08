@@ -4,6 +4,7 @@ from datetime import timedelta
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,7 @@ from lurker_lab.suites.private_json_worker import helper_input,serve
 from test_storage_helper_input import input_context,input_proof
 
 
+@unittest.skipUnless(platform.system()=='Linux','real Linux native process metadata is required')
 class PrivateJsonAdmissionControls(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()

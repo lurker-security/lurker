@@ -61,6 +61,7 @@ class HelperInputAuthorityControls(unittest.TestCase):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
         self.guardian,self.child=input_identities();self.proof=input_proof(self.guardian,self.child)
         module='lurker_lab.suites.storage_helper_input.'
+        self.enterContext(patch('platform.system',return_value='Linux'))
         self.enterContext(patch(module+'linux_process_identity',return_value=self.guardian|{'state':'S'}))
         self.query=self.enterContext(patch(module+'native_storage_query',return_value=self.proof))
         self.authority=LinuxHelperInputAuthority(input_context(),self.root,utc_text(utc_now()+timedelta(seconds=30)))
