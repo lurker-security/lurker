@@ -21,6 +21,7 @@ from lurker_lab.suites.linux_guard import administrator_python,root_directory,sa
 from lurker_lab.suites.linux_lease_identity import lease_primitives_source
 from lurker_lab.suites.linux_lease_admission import trusted_process_executable
 from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witness
+from lurker_lab.suites.linux_lease_retirement import administrator_lease_absence_source
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_identity import linux_process_identity
 from lurker_lab.suites.native_probe import native_query
@@ -202,6 +203,9 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
             self.assertFalse(value['product_qualification']);self.assertEqual(value['proof']['source'],source)
             self.assertEqual(value['proof']['control']['helper']['peer_inode'],value['proof']['control']['client']['socket_inode'])
             atomic_json(journal/'proof.json',value)
+            absence_request={'schema':1,'lock':owner,'guardian':watch.watcher,'helper':watch.original}
+            code,value=query(administrator_lease_absence_source(),absence_request)
+            self.assertEqual((code,value['helper']['state'],value['helper']['original_absent']),(0,'present',False))
             for change in ({'client':request['client']|{'start_ticks':request['client']['start_ticks']+1}},
                            {'helper':claim['process']|{'start_ticks':claim['process']['start_ticks']+1}},
                            {'expected_image':source|{'inode':source['inode']+1}},
@@ -210,6 +214,8 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
             connection.close();connection=None;os.close(source_fd);source_fd=None
             self.assertEqual(process.wait(timeout=30),0);out=process.stdout.read(16385);err=process.stderr.read(4097)
             watch.wait();self.assertEqual(watch.active(),[])
+            code,value=query(administrator_lease_absence_source(),absence_request)
+            self.assertEqual((code,value['helper']['original_absent']),(0,True));atomic_json(journal/'helper-absence.json',value)
             self.assertEqual(err,b'');completion=json.loads(out);self.assertEqual(completion['state'],'released');atomic_json(journal/'holder-completion.json',completion)
             uncertain=False
             code,value=query(native_lease_retirement_source(),{'schema':1,'lock':owner,'image':str(image),'source':source,'helper':claim['process']})
