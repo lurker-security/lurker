@@ -43,6 +43,20 @@ def select_provider(inputs):
         return None
 
 
+def verified_selection(case, inputs, environment, selected):
+    """Check the public version before any private fixture command can run."""
+    version = case.operation('cms-provider-version', [selected['executable'], 'version'], case.work, environment, timeout_seconds=10)
+    fields = Path(version['log']).read_text().split() if version['status'] == 'completed' and version['exit'] == 0 else []
+    matches = (fields[:2] == ['OpenSSL', selected['library']['version']]
+               and sha256_file(selected['executable']) == selected['sha256']
+               and sha256_file(selected['library']['path']) == selected['library']['sha256'])
+    if not matches and not case.retained:
+        case.block('setup', {'capability': 'file.cms-shared', 'native_executable_version_matches': False})
+    case.add_evidence('cms-provider', selected)
+    case.check('cms-provider-match', matches, failure_reason='timeout' if case.retained else 'assertion')
+    return CMSSelection(case, inputs, environment, selected)
+
+
 class CMSSelection:
     def __init__(self, case, inputs, environment, selected):
         self.selected = selected

@@ -10,7 +10,7 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, reject_constant
 from .age_passphrase import file_observation, terminal_check
 from .cms_metadata import envelope_profile
 from .cms_reference import private_bytes
-from .cms_selection import CMSSelection, select_provider
+from .cms_selection import select_provider, verified_selection
 from .gpg_passphrase import restored_file
 from .installed import installed_candidate, private_environment
 from .private_cleanup import cleanup_private_trees
@@ -77,15 +77,7 @@ def cms_shared(case, inputs, identity, state, fixture):
     cleanup = {'clean': False}
     case.cleanup = 'unknown'
     try:
-        version = case.operation('cms-provider-version', [selected['executable'], 'version'], case.work, environment, timeout_seconds=10)
-        version_fields = Path(version['log']).read_text().split() if version['status'] == 'completed' and version['exit'] == 0 else []
-        matches = (len(version_fields) >= 2 and version_fields[:2] == ['OpenSSL', selected['library']['version']]
-                   and sha256_file(selected['executable']) == selected['sha256'])
-        if not matches and not case.retained:
-            case.block('setup', {'capability': 'file.cms-shared', 'native_executable_version_matches': False})
-        case.add_evidence('cms-provider', selected)
-        case.check('cms-provider-match', matches, failure_reason='timeout' if case.retained else 'assertion')
-        selection = CMSSelection(case, inputs, environment, selected)
+        selection = verified_selection(case, inputs, environment, selected)
         environment = selection.environment
         data = fixture.read_bytes()
         if len(data) != expected['bytes'] or hashlib.sha256(data).hexdigest() != expected['sha256']:
