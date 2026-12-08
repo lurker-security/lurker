@@ -87,7 +87,7 @@ class NativeMountProbe:
         self.function.restype = ctypes.c_int
         self.openbsd_authority = openbsd_authority
 
-    def _observe(self, descriptor, root=None):
+    def _observe(self, descriptor, root=None, path=None):
         if os.geteuid() == 0 or library_record(self.library) != self.original:
             raise ValueError('native mount observer runtime or library changed')
         system, before = platform.system(), mount_root_metadata(os.fstat(descriptor))
@@ -102,6 +102,8 @@ class NativeMountProbe:
                 or any(not isinstance(value[name],str) or re.fullmatch('[a-f0-9]{16}',value[name]) is None
                        for name in ('held_fsid','table_fsid'))):
             raise ValueError('native descriptor mount identity is malformed or not an exact mount')
+        if path is not None and value['mountpoint'] != path:
+            raise ValueError('native descriptor is not an exact mount')
         held, table = value['held_fsid'], value['table_fsid']
         authority, fsid = 'descriptor', held
         if not int(held,16) or held != table:
@@ -127,7 +129,7 @@ class NativeMountProbe:
                 'root':before,**{name:value[name] for name in ('source','mountpoint','filesystem','readonly')}}
 
     def identity(self, path, descriptor):
-        observed = self._observe(descriptor)
+        observed = self._observe(descriptor,path=path)
         if observed['mountpoint'] != path:
             raise ValueError('native descriptor is not an exact mount')
         current = open_mount_directory(path)
@@ -138,7 +140,7 @@ class NativeMountProbe:
         return observed
 
     def same_mount(self, descriptor, expected):
-        observed = self._observe(descriptor,expected['root'])
+        observed = self._observe(descriptor,expected['root'],expected['mountpoint'])
         fields = ('schema','system','namespace','mount_id','fsid_authority','source','mountpoint','filesystem','readonly')
         if (json_bytes({name:observed[name] for name in fields}) != json_bytes({name:expected[name] for name in fields})
                 or observed['root']['device'] != expected['root']['device']):
