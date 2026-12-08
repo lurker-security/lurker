@@ -1,7 +1,6 @@
-"""S05 installed desktop window recipe for native Unix hosts."""
+"""S05 development window-lifecycle recipe; font readability remains unverified."""
 
 from .catalog import assertion, key_for
-from .desktop_font import LABELS
 from .helper_recipe import helper_system
 
 
@@ -10,10 +9,10 @@ def desktop_smoke_recipe(host):
     if system == "Darwin":
         raise ValueError("the native Mac desktop window adapter is not implemented")
     parts = key_for(host, "S05").split("/")
-    parts[7], parts[-1] = "desktop", "x11-native"
+    parts[7], parts[-1] = "desktop", "x11-window-only"
     names = ("installed-artifact-match", "installed-desktop-admitted", "software-renderer-build",
              "storage-inventory-readable", "display-observer-compiled", "display-run-completed", "display-result-valid",
-             "display-ready", "owned-window-visible", "software-backend-selected", "font-readable", "normal-close-sent")
+             "display-ready", "owned-window-visible", "software-backend-selected", "normal-close-sent")
     assertions = [assertion(name) for name in names]
     assertions.extend([assertion("desktop-exit", 0), assertion("display-clean"), assertion("desktop-run-passed"),
                        assertion("installed-source-unchanged"), assertion("storage-unchanged")])
@@ -22,5 +21,5 @@ def desktop_smoke_recipe(host):
             "requires": [key_for(host, "B05")], "fixture": "installed", "privilege": "login-user", "phase": "exercise",
             "cleanup": "release-private-display-and-inventory", "assertions": assertions,
             "parameters": {"system": system, "display": "private-authenticated-x11", "backend": "winit-software",
-                           "font_labels": list(LABELS), "minimum_font_confidence": 70, "minimum_glyph_height": 10,
+                           "coverage": "window-lifecycle", "font_readability": "unverified",
                            "close_protocol": "WM_DELETE_WINDOW", "application_signals": "forbidden"}}

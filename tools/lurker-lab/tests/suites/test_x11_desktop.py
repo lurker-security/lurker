@@ -15,29 +15,29 @@ class DesktopPrerequisiteTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.request = {"schema": 1, "root": str(self.root / "display"), "binary": "/installed/lurker-desktop",
                         "binary_sha256": "1" * 64, "uid": os.getuid(), "observer": {}, "tools": {},
-                        "traineddata": None, "environment": {"PATH": "/usr/bin:/bin"}, "timeout_seconds": 60}
+                        "environment": {"PATH": "/usr/bin:/bin"}, "timeout_seconds": 60}
 
-    def test_missing_font_tools_block_before_any_process_launch(self):
+    def test_missing_display_tools_block_before_any_process_launch(self):
         with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"), \
              patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
             result = run_desktop(self.request)
         self.assertEqual((result["status"], result["cleanup"], result["processes"]), ("blocked", "clean", []))
-        self.assertEqual(result["missing"], ["Xvfb", "xauth", "tesseract"])
+        self.assertEqual(result["missing"], ["Xvfb", "xauth"])
         self.assertEqual(result, read_json(self.root / "display/result.json"))
 
     def test_changed_or_unavailable_observer_blocks_before_application_launch(self):
-        record = {"path": "/unavailable/eng.traineddata", "sha256": "1" * 64}
-        self.request.update(observer=record, tools=dict.fromkeys(("Xvfb", "xauth", "tesseract"), record), traineddata=record)
+        record = {"path": "/unavailable/test-tool", "sha256": "1" * 64}
+        self.request.update(observer=record, tools=dict.fromkeys(("Xvfb", "xauth"), record))
         with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"), \
              patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
             result = run_desktop(self.request)
         self.assertEqual((result["status"], result["reason"], result["processes"]), ("blocked", "desktop-tool-changed", []))
 
     def test_exhausted_global_x11_temporary_space_blocks_before_application_launch(self):
-        data = self.root / "eng.traineddata"
+        data = self.root / "test-tool"
         data.write_bytes(b"unused preflight control")
         record = {"path": str(data), "sha256": sha256_file(data)}
-        self.request.update(observer=record, tools=dict.fromkeys(("Xvfb", "xauth", "tesseract"), record), traineddata=record)
+        self.request.update(observer=record, tools=dict.fromkeys(("Xvfb", "xauth"), record))
         with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"), \
              patch("lurker_lab.suites.x11_desktop.shutil.disk_usage", return_value=type("Volume", (), {"free": 0})()), \
              patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):

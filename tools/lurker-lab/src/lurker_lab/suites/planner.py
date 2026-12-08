@@ -83,6 +83,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
             presentation["limits"].append("Unix S05 is selected only for Unix hosts. Native Mac S05 and S03, S04, S06, S07 remain unimplemented.")
+            presentation["limits"].append("Unix S05 covers window lifecycle only. Font readability remains unverified; no OCR is used.")
         inputs = {"catalog.json": json_bytes(catalog), "fixtures.json": fixture_data, "inventory.json": inventory_data,
                   "profiles.json": json_bytes({"schema": 1, "hosts": profiles}),
                   "presentation.json": json_bytes(presentation), "report.html.j2": files("lurker_lab").joinpath("_assets/report.html.j2").read_bytes()

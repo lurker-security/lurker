@@ -15,7 +15,7 @@ Use the OS default file container for the storage cases. Supply a test password 
 | S08 | Create a keyfile with `generate-keyfile`. Run `generate-passphrase` through a private capture. | Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output. |
 
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
-Use [the desktop window contract](DESKTOP_WINDOW.md) for Unix S05 observations, readable labels, and normal close.
+Use [the desktop window contract](DESKTOP_WINDOW.md) for Unix S05 window observations, normal close, and current coverage limits.
 Use [the installed storage frontend contract](STORAGE_FRONTENDS.md) for S03/S04 recipes and private helper input.
 On the physical Mac, use its explicit `happy-only` S02 recipe. Exclude the invalid request and record that policy in the plan.
 Use the `happy-only` S08 recipe on that Mac. Omit the second keyfile create that must fail on a VM.

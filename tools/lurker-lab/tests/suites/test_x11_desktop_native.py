@@ -1,4 +1,4 @@
-"""Run the actual desktop script with an inert X11 app and a fixed OCR control."""
+"""Check the window script and normal close with an inert native X11 window."""
 
 import os
 from pathlib import Path
@@ -11,7 +11,6 @@ from unittest.mock import patch
 from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.x11_desktop import run_desktop
 import test_x11_probe_native as fixture
-from test_desktop_font import tsv
 
 
 @unittest.skipUnless(platform.system() in {"Linux", "FreeBSD", "NetBSD", "OpenBSD", "DragonFly"}
@@ -26,16 +25,10 @@ class NativeDesktopScriptTests(unittest.TestCase):
     def setUp(self):
         self.root = self.native.root / self._testMethodName
         self.root.mkdir(mode=0o700)
-        self.ocr = self.root / "fixed-font-control"
-        self.ocr.write_text("#!" + sys.executable + "\nimport sys\nsys.stderr.write('Estimating resolution as 150\\n')\nsys.stdout.buffer.write(" + repr(tsv()) + ")\n")
-        self.ocr.chmod(0o700)
-        self.english = self.root / "eng.traineddata"
-        self.english.write_bytes(b"inert language data; OCR control does not interpret image content")
         self.request = {"schema": 1, "root": str(self.root / "display"), "binary": str(self.native.fixture),
                         "binary_sha256": sha256_file(self.native.fixture), "uid": os.getuid(),
-                        "observer": self.record(self.native.observer), "traineddata": self.record(self.english),
-                        "tools": {"Xvfb": self.record(fixture.tool("Xvfb")), "xauth": self.record(fixture.tool("xauth")),
-                                  "tesseract": self.record(self.ocr)}, "timeout_seconds": 60,
+                        "observer": self.record(self.native.observer),
+                        "tools": {"Xvfb": self.record(fixture.tool("Xvfb")), "xauth": self.record(fixture.tool("xauth"))}, "timeout_seconds": 60,
                         "environment": {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}}
 
     def record(self, path):
@@ -59,21 +52,27 @@ class NativeDesktopScriptTests(unittest.TestCase):
         with patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=launch):
             return run_desktop(self.request)
 
-    def test_script_captures_pixels_checks_labels_closes_normally_and_reaps_children(self):
+    def test_script_captures_pixels_closes_normally_and_reaps_children(self):
         result = self.execute()
         self.assertEqual((result["status"], result["cleanup"], result["retained"]), ("passed", "clean", []), result)
         observed = result["observations"]
-        self.assertTrue(observed["font"]["readable"])
+        self.assertEqual((result["scope"], observed["font_readability"]), ("window-lifecycle", "unverified"))
+        self.assertNotIn("font", [item["role"] for item in result["queries"]])
         self.assertTrue(observed["normal_close_sent"])
         self.assertEqual(observed["desktop_exit"], 0)
         self.assertEqual((self.root / "display/home/ordinary-close.txt").read_text(), "WM_DELETE_WINDOW\n")
 
-    def test_failed_font_assertion_still_closes_the_application_normally(self):
-        self.ocr.write_text("#!" + sys.executable + "\nimport sys\nsys.stdout.buffer.write(" + repr(tsv(labels=("Location",))) + ")\n")
-        self.request["tools"]["tesseract"] = self.record(self.ocr)
+    def test_failed_frame_observation_still_closes_the_application_normally(self):
+        observer = self.root / "refused-frame-observer"
+        observer.write_text("#!" + sys.executable + "\nimport os,sys\n"
+                            "if sys.argv[1]=='snapshot' and sys.argv[-1].endswith('rendered-frame.ppm'):\n"
+                            " print('{\"found\":false}');raise SystemExit(2)\n"
+                            "os.execv(" + repr(self.native.observer) + ", [" + repr(self.native.observer) + "]+sys.argv[1:])\n")
+        observer.chmod(0o700)
+        self.request["observer"] = self.record(observer)
         result = self.execute()
         self.assertEqual((result["status"], result["reason"], result["cleanup"]),
-                         ("failed", "desktop-font-unreadable", "clean"), result)
+                         ("failed", "desktop-window-changed", "clean"), result)
         self.assertTrue(result["observations"]["normal_close_sent"])
         self.assertEqual(result["observations"]["desktop_exit"], 0)
 

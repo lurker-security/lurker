@@ -4,12 +4,14 @@ Use `desktop_recipe.py`, `desktop_smoke.py`, and `x11_desktop.py` for Unix S05.
 Run the installed desktop as the assigned login user. Use the package inventory from B05.
 Do not use a development binary or import a product test module.
 The native Mac window adapter remains required. Do not run its checks through X11.
+The development recipe uses the `x11-window-only` variant. It does not complete full S05 acceptance.
+Font readability remains required by S05 and unverified by this recipe. Do not treat a window-only pass as font evidence.
 
 ## Prerequisites
 
-Require a native C compiler, X11 headers and libraries, Xvfb, xauth, Tesseract, and English OCR data.
-Record the executable and `eng.traineddata` digests. Verify these bytes before launch.
-Keep OCR local. Use its fixed TSV output and the comparisons below. No agent selects an outcome.
+Require a native C compiler, X11 headers and libraries, Xvfb, and xauth.
+Record the executable digests. Verify these bytes before launch.
+The scripts use no OCR or language data. No agent selects an outcome.
 
 Require an available native X11 socket directory and at least 64 MiB free in global `/tmp`.
 Some X servers write compiled keyboard data there even when `TMPDIR` selects a private directory.
@@ -29,20 +31,14 @@ Block S05 before application launch when a prerequisite is unavailable.
 9. Capture its native RGB pixels. Require a TrueColor frame between 300 and 4096 pixels in each dimension.
 10. Capture a second frame after initial painting. Require the same window and PID.
 
-Keep frames and raw OCR text in private case work. Publish frame digests, dimensions, and fixed comparison results.
-Do not publish unrelated text from the window.
+Keep frames in private case work. Publish frame digests, dimensions, and fixed comparison results.
 
 ## Readable text
 
-Run the local English OCR command with sparse-text segmentation and TSV output.
-Keep diagnostic stderr separate from TSV stdout.
-Require all four labels: `Location`, `Size`, `Passphrase`, and `Confirm`.
-For each label, require confidence of at least 70 and glyph height of at least 10 pixels.
-Require its observed bounds to fit inside the captured frame.
-Ignore case and trailing label punctuation. Do not substitute another word.
-Reject malformed TSV, missing labels, nonfinite confidence, and oversized output.
-
-These comparisons check rendered text. Pixel variation alone does not satisfy the font assertion.
+The window-lifecycle script does not establish readable text.
+Record `font_readability=unverified` in its observations and frozen recipe.
+Keep this limit in the development report. Pixel variation alone does not satisfy the font requirement.
+Full S05 acceptance still requires a suitable objective text-rendering check.
 
 ## Normal close and cleanup
 
@@ -53,7 +49,7 @@ After the application exits, stop the owned Xvfb process and reap it.
 Remove the private authorization file only after all owned children close.
 Require the selected X lock and socket to be absent. Do not remove them manually.
 
-Try normal close after a failed font assertion. Preserve that first failure.
+Try normal close after a failed window observation. Preserve that first failure.
 If normal close fails, retain the application, display, private files, and machine lock.
 Do not close its display to force the application to exit.
 Recheck installed bytes and the native storage inventory after verified display cleanup.
@@ -62,13 +58,10 @@ Record any new native resource as a cleanup failure.
 Use the X Consortium close protocol:
 https://xorg.freedesktop.org/releases/current/doc/xorg-docs/icccm/icccm.html
 
-Use the Tesseract TSV command contract:
-https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html
-
 ## Script controls
 
 Run `test_x11_probe_native.py` on the ten disposable Unix hosts.
 Use inert windows to check native pixels, PID binding, ordinary close, missing close support, and evidence preservation.
-Run `test_x11_desktop_native.py` for the complete script with an inert application and fixed OCR output.
-Those controls do not give installed Lurker or real font-recognition acceptance credit.
-Run `test_desktop_font.py`, `test_x11_desktop.py`, and `test_desktop_smoke.py` for comparisons and receipt behavior.
+Run `test_x11_desktop_native.py` to check the window script's cleanup with an inert native window.
+Those controls do not give installed Lurker acceptance credit.
+Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.

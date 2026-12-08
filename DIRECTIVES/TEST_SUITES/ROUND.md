@@ -32,6 +32,7 @@ B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two 
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
 Use `--suite frontend` for the original eight cases plus S02, S08, and Unix S05.
 This gives eleven cases per Unix host and ten on the Mac. Native Mac S05 remains unimplemented.
+The Unix S05 development variant checks window lifecycle only. Font readability remains unverified; no OCR is used.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
 Use `--suite implemented` to combine the file and frontend selections. This gives 26 cases per Unix host and 25 on the Mac.
 Build and install once. Run each case once. Restore the initial package state after the final case.

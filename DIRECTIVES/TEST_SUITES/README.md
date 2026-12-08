@@ -23,7 +23,8 @@ See [development runs](ROUND.md#development-runs) for the complete console comma
 
 Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S08, and Unix S05.
 This selection has eleven cases on each Unix host and ten on the physical Mac.
-S05 checks the installed desktop window, readable labels, software renderer, and normal close on Unix.
+The Unix S05 development variant checks window identity, the software renderer, and normal close.
+It records font readability as unverified. It does not complete the full S05 requirement.
 Its native Mac adapter remains required. See [the desktop window contract](DESKTOP_WINDOW.md).
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
@@ -61,7 +62,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Build and installation](BUILD.md) | B01–B06. Compile, test, package, install and reinstall. |
 | [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
 | [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory, and physical Mac policy. |
-| [Installed desktop window](DESKTOP_WINDOW.md) | Unix S05 window identity, readable labels, software renderer, normal close, and private display cleanup. |
+| [Installed desktop window](DESKTOP_WINDOW.md) | Unix S05 development window identity, software renderer, normal close, and private display cleanup; font readability remains unverified. |
 | [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
 | [File dependency isolation](FILE_ISOLATION.md) | E11 discovery paths, native runtime inputs, isolated copies, and required execution boundary. |
 | [Storage fixtures](FIXTURES.md) | Prepare the pinned payload, reader seeds and identified devices. |

@@ -20,9 +20,9 @@ from lurker_lab.suites.schema import case_key
 from test_schema import plan
 
 
-GOOD = {"schema": 1, "status": "passed", "reason": "ok", "cleanup": "clean", "retained": [],
+GOOD = {"schema": 1, "scope": "window-lifecycle", "status": "passed", "reason": "ok", "cleanup": "clean", "retained": [],
         "observations": {"display_ready": True, "window": {"visible": True}, "pid_match": True,
-                         "software_backend_requested": True, "font": {"readable": True},
+                         "software_backend_requested": True, "font_readability": "unverified",
                          "normal_close_sent": True, "desktop_exit": 0, "display_clean": True}}
 
 
@@ -33,7 +33,9 @@ class DesktopRecipeTests(unittest.TestCase):
             self.assertEqual(case_key(recipe["key"])[7], "desktop")
             self.assertEqual(recipe["requires"][0].split("/")[:2], [host, "B05"])
             self.assertEqual(recipe["parameters"]["application_signals"], "forbidden")
-            self.assertEqual(len(recipe["assertions"]), 17)
+            self.assertEqual(len(recipe["assertions"]), 16)
+            self.assertTrue(recipe["key"].endswith("/x11-window-only"))
+            self.assertEqual(recipe["parameters"]["font_readability"], "unverified")
         with self.assertRaisesRegex(ValueError, "Mac desktop"):
             desktop_smoke_recipe("macos")
 
@@ -86,10 +88,10 @@ class DesktopSmokeTests(unittest.TestCase):
             return {"status": "completed", "exit": 0 if value["status"] == "passed" else 1,
                     "argv": argv, "duration_ms": 1, "published_log": None}
 
-        tools = dict.fromkeys(("Xvfb", "xauth", "tesseract"), None if missing else descriptor)
+        tools = dict.fromkeys(("Xvfb", "xauth"), None if missing else descriptor)
         with patch("lurker_lab.suites.desktop_smoke.platform.system", return_value="Linux"), \
              patch("lurker_lab.suites.desktop_smoke.installed_desktop", side_effect=admitted), \
-             patch("lurker_lab.suites.desktop_smoke.desktop_prerequisites", return_value=(tools, None if missing else descriptor)), \
+             patch("lurker_lab.suites.desktop_smoke.desktop_prerequisites", return_value=tools), \
              patch("lurker_lab.suites.desktop_smoke.capture_storage", side_effect=inventory) as capture, \
              patch("lurker_lab.suites.desktop_smoke.compile_x11_probe", return_value=descriptor), \
              patch("lurker_lab.suites.desktop_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
@@ -99,17 +101,17 @@ class DesktopSmokeTests(unittest.TestCase):
 
     def test_scripted_observations_produce_every_ordered_assertion_and_final_inventory(self):
         result, case, capture, dispatched = self.execute()
-        self.assertEqual((result["status"], result["cleanup"], len(result["steps"])), ("PASS", "clean", 17))
+        self.assertEqual((result["status"], result["cleanup"], len(result["steps"])), ("PASS", "clean", 16))
         self.assertEqual(capture.call_count, 2)
         self.assertEqual(case.retained, [])
         dispatched.assert_called_once()
 
-    def test_font_failure_is_preserved_after_normal_close_and_storage_cleanup(self):
+    def test_window_failure_is_preserved_after_normal_close_and_storage_cleanup(self):
         value = deepcopy(GOOD)
         value["status"] = "failed"
-        value["observations"]["font"]["readable"] = False
+        value["observations"]["window"]["visible"] = False
         result, _, capture, _ = self.execute(value)
-        self.assertEqual((result["status"], result["steps"][-1]["id"], result["cleanup"]), ("FAIL", "font-readable", "clean"))
+        self.assertEqual((result["status"], result["steps"][-1]["id"], result["cleanup"]), ("FAIL", "owned-window-visible", "clean"))
         self.assertEqual(capture.call_count, 2)
 
     def test_refused_close_retains_native_children_without_a_second_inventory_command(self):
@@ -121,7 +123,7 @@ class DesktopSmokeTests(unittest.TestCase):
         self.assertEqual(case.retained[0]["pid"], 123)
         capture.assert_called_once()
 
-    def test_missing_font_prerequisites_block_without_a_product_or_inventory_command(self):
+    def test_missing_display_prerequisites_block_without_a_product_or_inventory_command(self):
         result, _, capture, dispatched = self.execute(missing=True)
         self.assertEqual((result["status"], result["reason"]), ("BLOCKED", "display"))
         capture.assert_not_called()

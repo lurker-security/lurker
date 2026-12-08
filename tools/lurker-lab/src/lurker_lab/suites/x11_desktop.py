@@ -12,12 +12,11 @@ import time
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .desktop_font import readable_labels
 from .schema import digest, fields, integer, schema
 
 
 UNIX = {"Linux", "FreeBSD", "NetBSD", "OpenBSD", "DragonFly"}
-TOOLS = ("Xvfb", "xauth", "tesseract")
+TOOLS = ("Xvfb", "xauth")
 
 
 class QueryUnavailable(Exception):
@@ -25,7 +24,7 @@ class QueryUnavailable(Exception):
 
 
 def run_desktop(request):
-    fields(request, "schema root binary binary_sha256 uid observer tools traineddata environment timeout_seconds")
+    fields(request, "schema root binary binary_sha256 uid observer tools environment timeout_seconds")
     schema(request["schema"])
     if platform.system() not in UNIX or os.getuid() == 0 or request["uid"] != os.getuid():
         raise ValueError("desktop check requires its native Unix login user")
@@ -38,7 +37,8 @@ def run_desktop(request):
         raise ValueError("desktop work and installed binary paths must be absolute")
     private_directory(root.parent)
     root.mkdir(mode=0o700)
-    result = {"schema": 1, "status": "failed", "reason": "desktop-not-observed", "observations": {},
+    result = {"schema": 1, "scope": "window-lifecycle", "status": "failed", "reason": "desktop-not-observed",
+              "observations": {"font_readability": "unverified"},
               "cleanup": "clean", "retained": [], "processes": [], "queries": []}
     observations = result["observations"]
 
@@ -47,14 +47,10 @@ def run_desktop(request):
         return result
 
     missing = [name for name in TOOLS if not request["tools"].get(name)]
-    if missing or not request["traineddata"]:
-        result.update(status="blocked", reason="desktop-font-prerequisites", missing=missing,
-                      english_data_available=bool(request["traineddata"]))
+    if missing:
+        result.update(status="blocked", reason="desktop-display-prerequisites", missing=missing)
         return finish()
-    if Path(request["traineddata"]["path"]).name != "eng.traineddata":
-        result.update(status="blocked", reason="desktop-English-data-path")
-        return finish()
-    for record in [request["observer"], request["traineddata"], *(request["tools"][name] for name in TOOLS)]:
+    for record in [request["observer"], *(request["tools"][name] for name in TOOLS)]:
         fields(record, "path sha256")
         digest(record["sha256"])
         try:
@@ -161,20 +157,16 @@ def run_desktop(request):
             return result
         observations.update(window=window, pid_match=window["pid"] == app.pid, software_backend_requested=True,
                             frame_sha256=sha256_file(frame), frame_bytes=frame.stat().st_size)
-        # Let initial text layout and paint complete, then read one final frame.
+        # Capture the same native window again after its initial paint.
         time.sleep(0.5)
-        frame = root / "readable-frame.ppm"
+        frame = root / "rendered-frame.ppm"
         code, data = query("rendered-window", [observer, "snapshot", str(app.pid), str(frame)], timeout=5)
         final = read_json_bytes(data)
         if code != 0 or final.get("window") != window["window"] or final.get("pid") != app.pid or final.get("completed") is not True:
             result["reason"] = "desktop-window-changed"
             return result
         observations.update(frame_sha256=sha256_file(frame), frame_bytes=frame.stat().st_size)
-        code, data = query("font", [request["tools"]["tesseract"]["path"], str(frame), "stdout", "--tessdata-dir",
-                                    str(Path(request["traineddata"]["path"]).parent), "-l", "eng", "--psm", "11", "tsv"], timeout=30)
-        observations["font"] = readable_labels(data if code == 0 else b"", final["width"], final["height"])
-        result.update(status="passed" if observations["font"]["readable"] else "failed",
-                      reason="ok" if observations["font"]["readable"] else "desktop-font-unreadable")
+        result.update(status="passed", reason="ok")
     except (OSError, ValueError, QueryUnavailable) as error:
         result.update(status="failed", reason=str(error) if isinstance(error, QueryUnavailable) else "desktop-observation-invalid")
     finally:

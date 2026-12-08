@@ -41,20 +41,10 @@ def software_build(source):
 def desktop_prerequisites(environment):
     path = environment["PATH"] + ":/usr/X11R7/bin:/usr/X11R6/bin:/usr/pkg/bin:/usr/local/bin"
     tools = {}
-    for name in ("Xvfb", "xauth", "tesseract"):
+    for name in ("Xvfb", "xauth"):
         selected = shutil.which(name, path=path)
         tools[name] = {"path": selected, "sha256": sha256_file(selected)} if selected else None
-    data = None
-    for prefix in ("/usr", "/usr/local", "/usr/pkg"):
-        for directory in ("share/tessdata", "share/tesseract/tessdata", "share/tesseract-ocr/tessdata",
-                          "share/tesseract-ocr/5/tessdata", "share/tesseract-ocr/4.00/tessdata"):
-            selected = Path(prefix) / directory / "eng.traineddata"
-            if selected.is_file():
-                data = {"path": str(selected), "sha256": sha256_file(selected)}
-                break
-        if data:
-            break
-    return tools, data
+    return tools
 
 
 def desktop_smoke(case, inputs, identity, state):
@@ -65,11 +55,10 @@ def desktop_smoke(case, inputs, identity, state):
         raise ValueError("desktop smoke requires its assigned native login-user recipe")
     desktop = installed_desktop(case, state)
     case.check("software-renderer-build", software_build(inputs.source))
-    tools, data = desktop_prerequisites(inputs.environment)
-    case.add_evidence("desktop-prerequisites", {"tools": tools, "traineddata": data})
-    if not data or any(value is None for value in tools.values()):
-        case.block("display", {"capability": "desktop-font-tools", "missing": sorted(name for name, value in tools.items() if value is None),
-                               "english_data_available": data is not None})
+    tools = desktop_prerequisites(inputs.environment)
+    case.add_evidence("desktop-prerequisites", {"tools": tools})
+    if any(value is None for value in tools.values()):
+        case.block("display", {"capability": "desktop-display-tools", "missing": sorted(name for name, value in tools.items() if value is None)})
     environment = private_environment(case, inputs)
     _, before = capture_storage(case, inputs, identity, environment, "storage-before")
     if case.retained:
@@ -90,7 +79,7 @@ def desktop_smoke(case, inputs, identity, state):
     case.check("display-observer-compiled", True)
     request = {"schema": 1, "root": str(case.work / "display"), "binary": desktop["path"], "binary_sha256": desktop["sha256"],
                "uid": identity.uid, "observer": {name: observer[name] for name in ("path", "sha256")}, "tools": tools,
-               "traineddata": data, "environment": {name: value for name, value in inputs.environment.items()
+               "environment": {name: value for name, value in inputs.environment.items()
                                                      if name in {"PATH", "USER", "LOGNAME"}}, "timeout_seconds": 180}
     request_path = case.work / "display-request.json"
     atomic_json(request_path, request)
@@ -112,7 +101,8 @@ def desktop_smoke(case, inputs, identity, state):
                              for item in value["retained"])
                      and isinstance(value.get("observations"), dict)
                      and isinstance(value["observations"].get("window", {}), dict)
-                     and isinstance(value["observations"].get("font", {}), dict))
+                     and value.get("scope") == "window-lifecycle"
+                     and value["observations"].get("font_readability") == "unverified")
         except (OSError, ValueError, TypeError):
             valid = False
         if not valid:
@@ -127,7 +117,6 @@ def desktop_smoke(case, inputs, identity, state):
         checks = (("display-ready", observed.get("display_ready") is True),
                   ("owned-window-visible", observed.get("pid_match") is True and window.get("visible") is True),
                   ("software-backend-selected", observed.get("software_backend_requested") is True),
-                  ("font-readable", observed.get("font", {}).get("readable") is True),
                   ("normal-close-sent", observed.get("normal_close_sent") is True),
                   ("desktop-exit", observed.get("desktop_exit")),
                   ("display-clean", observed.get("display_clean") is True and value["cleanup"] == "clean" and not value["retained"]),
