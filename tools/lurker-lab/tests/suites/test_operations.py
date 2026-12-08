@@ -7,7 +7,7 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 20)
+        self.assertEqual(len(supported_operations("debian")), 21)
         self.assertIn("credential-smoke", supported_operations("debian"))
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
@@ -19,7 +19,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("netbsd"), supported_operations("debian"))
         self.assertEqual(supported_operations("openbsd"), supported_operations("debian"))
         self.assertIn("release-build", supported_operations("macos"))
-        self.assertEqual(supported_operations("macos"), supported_operations("debian"))
+        self.assertEqual(supported_operations("macos"), supported_operations("debian") - {"desktop-smoke"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -43,6 +43,21 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             native.assert_called_once_with(case,context['inputs'],context['identity'],context['state'])
             self.assertEqual(required_tools(recipe),{'python'})
             self.assertEqual(required_capabilities(recipe),set())
+
+    def test_desktop_case_dispatches_on_unix_without_borrowing_a_mac_display_adapter(self):
+        from lurker_lab.common.inventory import HOST_IDS
+        from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+        for host in set(HOST_IDS) - {"macos"}:
+            recipe = desktop_smoke_recipe(host)
+            case = SimpleNamespace(recipe=recipe)
+            context = {"inputs": object(), "identity": SimpleNamespace(host_id=host), "state": {}}
+            with patch("lurker_lab.suites.operations.desktop_smoke", return_value="native-desktop") as native:
+                self.assertEqual(execute_case(case, context), "native-desktop")
+            native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"])
+            self.assertEqual(required_tools(recipe), {"python", "cc"})
+            self.assertEqual(required_capabilities(recipe), set())
+        self.assertNotIn("desktop-smoke", supported_operations("macos"))
 
     def test_output_backend_variants_do_not_require_unrelated_crypto_capabilities(self):
         from pathlib import Path

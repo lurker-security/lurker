@@ -66,6 +66,8 @@ def required_tools(recipe):
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
         return {"git", "python", "cc"}
+    if operation == "desktop-smoke":
+        return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}
     if operation in {'file-output', 'file-truncated'}:

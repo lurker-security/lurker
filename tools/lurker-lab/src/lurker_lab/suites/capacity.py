@@ -109,6 +109,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work, reports, temporary = 2 * GIB, 256 * MIB, 256 * MIB
     elif operation == "file-dependencies":
         work = 2 * GIB
+    elif operation == "desktop-smoke":
+        allocations["x11-temporary"] = ("/tmp", 64 * MIB)
     finalization = recipe["phase"] == "finalize"
     if finalization:
         work = reports = temporary = 0

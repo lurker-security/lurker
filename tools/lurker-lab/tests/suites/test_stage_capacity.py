@@ -134,3 +134,15 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertFalse(result["admission_enforced"])
         self.assertTrue(all(item["additional_bytes"] == 0 for item in result["paths"].values()))
+
+    def test_x11_accounts_for_native_keyboard_temporary_files_without_blocking_other_cases(self):
+        def native(path):
+            return observed(path, 0, 2) if str(path) == "/tmp" else observed(path)
+        with patch("lurker_lab.suites.capacity.volume", side_effect=native):
+            result = case_capacity(self.roots, "/lab/job", self.environment, "dragonflybsd",
+                                   {"operation": "desktop-smoke", "phase": "exercise"})
+            independent = case_capacity(self.roots, "/lab/job", self.environment, "dragonflybsd",
+                                        {"operation": "script-tests", "phase": "source"})
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["filesystems"]["2"]["paths"], ["x11-temporary"])
+        self.assertTrue(independent["ready"])
