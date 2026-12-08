@@ -145,3 +145,82 @@ marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
         self.assertEqual(result['loop_proof_processes'],[identity])
         self.assertEqual(process.returncode,0);self.assertEqual(read_json(self.root/'eventual.json')['exit'],0)
         self.assert_private()
+
+    def serve_installed_lease_control(self,outcome):
+        """Mock installed admission and root observations; retain real PTY and process ownership."""
+        self.root.mkdir(mode=0o700)
+        source={'device':2049,'inode':123,'mode':0o100600,'uid':os.getuid(),'gid':os.getgid(),'links':1,'bytes':536870912}
+        context=linux_prompt_context('debian','open-write',str(self.image),str(self.mountpoint),self.owner,source,
+                                    lease_tools={'cli_sha256':'a'*64,'helper_sha256':'b'*64})
+        prefix=HIDDEN.split('image=')[0]
+        code=(prefix+"tty.write(b'Enter passphrase for /dev/loop8: ');value=tty.readline();tty.write(b'\\n');raise SystemExit(0 if len(value)>16 else 9)\n"
+              if outcome!='early-failure' else prefix+"tty.write(b'[sudo] password for operator: ');time.sleep(0.1)\n")
+        self.binary.write_text('#!'+sys.executable+'\n'+code);self.binary.chmod(0o700)
+        intent={'argv':['/usr/lib/lurker/bin/lurker','mount','--type','luks',str(self.image),str(self.mountpoint)],
+                'cwd':str(self.directory),'environment':{'HOME':str(self.directory),'PATH':'/usr/bin:/bin'},
+                'prompts':['linux-open'],'deadline':utc_text(utc_now()+timedelta(seconds=5)),
+                'output_policy':'withhold','storage_context':context}
+        atomic_json(self.root/'intent.json',intent)
+        instances=[];probes=[];test=self
+        class Authority:
+            def __init__(self,*args):self.retirement=None;self.calls=0;self.cli=None;instances.append(self)
+            def __call__(self,*args):raise ValueError('the installed policy requires its original CLI PID')
+            def prove(self,loop,pid):
+                self.cli=pid
+                return {'schema':1,'system':'Linux','boot':'original-boot','image':str(test.image),'source':source,'loop':loop,
+                        'device':source['device'],'inode':source['inode'],'offset':0,'size_limit':0,'number':8,
+                        'readonly':False,'autoclear':True,'direct_io':False,'bytes':536870912,'block_device':os.makedev(7,8),
+                        'lease':{'scope':'synthetic-installed-admission-control'}}
+            def finish(self):
+                self.calls+=1
+                with test.assertRaises(ChildProcessError):os.waitpid(self.cli,os.WNOHANG)
+                if outcome=='timeout':
+                    process=subprocess.Popen([sys.executable,'-I','-S','-B','-c','import time;time.sleep(0.6)'],
+                                             stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                    probes.append(process);raise NativeProbeTimeout({'pid':process.pid})
+                helper={'schema':1,'pid':7001,'boot':'original-boot','original_start_ticks':77,
+                        'state':'present' if outcome=='present' else 'absent','original_absent':outcome!='present'}
+                self.retirement={'schema':1,'system':'Linux','boot':'original-boot','helper':helper}
+                if outcome=='present':raise ValueError('original helper remains present')
+                return self.retirement
+            def retirement_complete(self):return self.retirement is not None and self.retirement['helper']['original_absent']
+            def retirement_pending(self):
+                return [] if self.retirement_complete() else [{'pid':7001,'boot':'original-boot','original_start_ticks':77,
+                                                               'authority':'proc-start-ticks','original_absence':'unconfirmed'}]
+            def active(self):
+                return [{'pid':p.pid,'signature':process_identity(p.pid,'UTC'),'signature_tz':'UTC'} for p in probes if p.poll() is None]
+            def wait(self):
+                for process in probes:process.wait()
+        original_exec=os.execve
+        def inert_exec(path,argv,environment):
+            # Translate only inside the unprivileged PTY child. Never replace or execute installed Lurker.
+            if path!='/usr/lib/lurker/bin/lurker':os._exit(102)
+            original_exec(str(self.binary),[str(self.binary),*argv[1:]],environment)
+        with patch('lurker_lab.suites.terminal_worker.LinuxPromptAuthority',Authority),patch('os.execve',new=inert_exec):
+            terminal_worker.serve(self.root,[SECRET])
+        self.assert_private();return read_json(self.root/'result.json'),instances[0],probes
+
+    def test_installed_control_reports_success_only_after_original_child_reaping_and_helper_absence(self):
+        result,authority,_=self.serve_installed_lease_control('absent')
+        self.assertEqual((result['status'],result['exit'],result['retained'],authority.calls),('completed',0,False,1))
+        self.assertTrue(result['lease_retirement']['complete']);self.assertEqual(result['loop_proof_processes'],[])
+
+    def test_present_helper_preserves_resource_uncertainty_after_all_known_handles_finish(self):
+        result,authority,_=self.serve_installed_lease_control('present')
+        self.assertEqual((result['protocol_error'],result['retained'],authority.calls),('storage-lease-release-unconfirmed',True,1))
+        self.assertFalse(result['lease_retirement']['complete']);self.assertFalse(result['lease_retirement']['observation']['helper']['original_absent'])
+        self.assertEqual(result['loop_proof_processes'][0]['original_start_ticks'],77)
+        authority.retirement['helper'].update(state='absent',original_absent=True)
+        self.assertEqual(read_json(self.root/'result.json'),result)
+
+    def test_absence_timeout_keeps_original_probe_and_first_result_after_natural_completion(self):
+        result,authority,probes=self.serve_installed_lease_control('timeout')
+        self.assertEqual((result['protocol_error'],result['retained'],authority.calls),('storage-lease-release-unavailable',True,1))
+        self.assertEqual(len(probes),1);self.assertEqual(probes[0].returncode,0)
+        self.assertEqual(read_json(self.root/'eventual.json')['exit'],0)
+        self.assertFalse(result['lease_retirement']['complete']);self.assertEqual(read_json(self.root/'result.json'),result)
+
+    def test_earlier_protocol_failure_is_preserved_and_cannot_start_a_retirement_retry(self):
+        result,authority,_=self.serve_installed_lease_control('early-failure')
+        self.assertEqual((result['protocol_error'],result['retained'],result['prompts'],authority.calls),('authorization-prompt',True,0,0))
+        self.assertFalse(result['lease_retirement']['complete'])

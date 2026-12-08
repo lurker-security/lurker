@@ -74,11 +74,12 @@ def serve(root, credentials):
     prompts = [value.encode("ascii") for value in intent["prompts"]]
     if len(credentials) != len(prompts):
         raise ValueError("terminal credentials differ from the declared prompt count")
-    matcher=authority=None
+    matcher=authority=None;lease_required=False
     if intent.get('storage_context') is not None:
         if not options:raise ValueError('native storage prompts require withheld output')
         context=intent['storage_context']
         if context.get('action')!='create':authority=LinuxPromptAuthority(context,root,intent['deadline'])
+        lease_required=context.get('action')!='create' and 'lease_tools' in context
         matcher=LinuxStoragePrompts(context,1,authority)
         if (intent['prompts']!=matcher.prompts or len(set(credentials))!=1 or len(credentials[0])>64
                 or ('lease_tools' in context and intent['argv'][0]!='/usr/lib/lurker/bin/lurker')
@@ -194,9 +195,15 @@ def serve(root, credentials):
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
                 child_status = status
-        retained = child_status is None or not eof or bool(authority is not None and authority.active())
         if not failure and supplied != len(prompts):
             failure = "incomplete-prompt-sequence"
+        if lease_required and child_status is not None and eof and not failure:
+            try:authority.finish()
+            except NativeProbeTimeout:failure='storage-lease-release-unavailable'
+            except (OSError,ValueError,TypeError):failure='storage-lease-release-unconfirmed'
+        resource_retained=lease_required and not authority.retirement_complete()
+        if resource_retained and not failure:failure='storage-lease-release-unconfirmed'
+        retained = child_status is None or not eof or bool(authority is not None and authority.active())
         if child_status is not None and not retained:
             os.close(master)
             master = None
@@ -206,11 +213,14 @@ def serve(root, credentials):
                   "protocol_valid": failure is None, "protocol_error": failure, "prompts": supplied,
                   "started": utc_text(started), "ended": utc_text(utc_now()), "deadline": intent["deadline"],
                   "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)), "guardian": guardian,
-                  "process": child_identity, "retained": retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
+                  "process": child_identity, "retained": retained or resource_retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
         result['terminal_eof']=eof
         if options:
             result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
         if authority is not None:result['loop_proof_processes']=authority.active()
+        if lease_required:
+            result['lease_retirement']={'required':True,'complete':not resource_retained,'observation':authority.retirement}
+            if resource_retained:result['loop_proof_processes']+=authority.retirement_pending()
         atomic_json(root / "result.json", result)
         # A closed observation is immutable. Keep draining without persisting late
         # bytes so the retained child can finish without a HUP or a full PTY buffer.
