@@ -108,6 +108,15 @@ Keep the original PTY open until the original child is terminal and all original
 An exited parent can leave a detached descendant with an open descriptor.
 Retain the original loop-proof process and guardian if an inspection exceeds its deadline.
 Retain the original helper's kernel process handle until its terminal event.
+After the original CLI is reaped and the PTY reaches EOF, call `LinuxPromptAuthority.finish()` once.
+Require the previously witnessed helper to be kernel terminal before the absence query.
+Use the fixed administrator observer to compare its original boot, PID, and start tick.
+An absent or replaced PID proves original absence. A live process or an unreaped zombie does not.
+Require this proof before a successful installed Linux open result.
+Keep the fixture and lock if the proof is unavailable, negative, late, or invalid.
+Record pending original identities separately from live process handles.
+Wait for original inspection handles to finish naturally. Their later exit does not clear resource uncertainty in the first result.
+Do not retry the absence query or replace an earlier protocol failure.
 Do not signal, restart, or close a live process's terminal because its observation timed out.
 Keep the first result immutable. Publish eventual completion separately.
 
@@ -222,6 +231,9 @@ Require the watcher to be the original CLI guardian. Reject a foreign descriptor
 Repeat the installed lease proof with that witness before sending the credential.
 A pidfd terminal event proves termination. It does not provide an exit code or prove that a zombie was reaped.
 Use a separate administrator observation to prove original process absence when that assertion is required.
+Use `observe_lease_helper_absence()` for the CLI completion check.
+Bind the query to the original login guardian and the already-admitted root helper.
+This observer reads native metadata only. It does not reap, signal, or detach a resource.
 Observe the helper while it holds the lease. Lurker normally releases that helper after mapper open and before filesystem mount.
 Prove its original release afterward. Do not require a live helper after a successful mount.
 
@@ -269,10 +281,18 @@ Refuse changed births, a foreign source, and a non-pidfd descriptor.
 Close only the original control channel to request ordinary release. Do not signal the helper.
 Verify original helper absence and complete source-reference absence before removing the private source and releasing the lock.
 These controls do not execute installed Lurker or prove the installed CLI's complete lifecycle.
+Run `test_linux_lease_retirement.py` for fixed-request and unavailable-metadata controls.
+Run `test_linux_lease_absence_native.py` on the six assigned Linux VMs.
+Keep one root child behind an anonymous pipe until its original birth is recorded.
+Close the pipe normally. Let its parent hold the resulting zombie without reaping it.
+Require a terminal pidfd and a negative original-absence result at the same time.
+Ask only the original parent to reap its child. Then require a positive original-absence result.
+Verify both original root processes are absent before declaring the control retired.
+Keep the protected intent and completion records. These controls do not execute installed Lurker.
 
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, mounted worker bridge, and unregistered Linux orchestration are implemented.
 The independent native Linux encrypted fixture controller is also implemented.
-Complete invocation-policy and private-helper lease admission, required original-process absence assertions, other OS source chains and orchestration, and installed-product execution remain required.
+Complete invocation-policy and private-helper lease admission and retirement, other OS source chains and orchestration, and installed-product execution remain required.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
