@@ -92,9 +92,12 @@ class NativeWorkerControlTests(unittest.TestCase):
 
     def test_native_failures_stop_dependencies_but_keep_independent_cases_and_reports(self):
         from lurker_lab.suites.native_inputs import ARGUMENTS
+        provider = {'executable': '/native/openssl', 'library': {'path': '/native/libcrypto', 'sha256': '1' * 64, 'version': '3.5.4'}}
         observed = {"ready": True, "issues": [], "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
                     "tool_ready": dict.fromkeys(ARGUMENTS, True),
+                    'capabilities': [{'id': 'file.cms-shared', 'status': 'ready', 'observed': provider},
+                                     {'id': 'file.cms-mlkem-768', 'status': 'blocked'}],
                     "tools": [{"name": "python", "path": sys.executable, "version": sys.version.splitlines()[0],
                                "sha256": sha256_file(Path(sys.executable).resolve())}]}
         executed = []
@@ -102,6 +105,7 @@ class NativeWorkerControlTests(unittest.TestCase):
             # A real child supplies a failing first observation. This controls
             # worker scheduling without running product builds or package actions.
             executed.append(case.planned["id"])
+            self.assertEqual(context['inputs'].native_providers, {'file.cms-shared': provider})
             case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,
                          context["inputs"].environment, observe=lambda result: result["exit"] == 0)
         with patch("lurker_lab.suites.worker.native_identity", return_value=self.identity), \

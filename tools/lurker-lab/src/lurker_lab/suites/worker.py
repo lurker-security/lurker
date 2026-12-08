@@ -120,7 +120,9 @@ def execute(request, job):
             raise ValueError("native source lockfile differs from the predefined build input")
     environment = observed["environment"] | {"CARGO_TARGET_DIR": str(job / "cargo-target")}
     inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
-                         Path(request["tools_path"]), request["tools_sha256"])
+                         Path(request["tools_path"]), request["tools_sha256"],
+                         native_providers={item['id']: item.get('observed', {}) for item in observed.get('capabilities', [])
+                                           if item['id'] == 'file.cms-shared' and item['status'] == 'ready'})
     state = {"artifacts": [{"name": "product-source", "kind": "source", "sha256": source["sha256"], "bytes": source["bytes"]}],
              "retained": [], "resources": [], "pending_cleanup": []}
     assets = load_json(frozen["files"]["source-assets.json"])

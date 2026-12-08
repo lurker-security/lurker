@@ -19,6 +19,7 @@ class BuildInputs:
     jobs: int
     tools_archive: Path | None = None
     tools_sha256: str | None = None
+    native_providers: dict | None = None
 
 
 def source_clean(case, inputs):
