@@ -37,6 +37,7 @@ On Linux, match the exact mountinfo row to the held descriptor's `mnt_id` and de
 Require the descriptor's `ino` field to match the held inode.
 For Btrfs, preserve both devices: stat reports the subvolume device and mountinfo reports the superblock device.
 Use the exact kernel descriptor mount ID to bind these observations. Keep device equality required for other filesystems.
+The Btrfs mountinfo device can also be anonymous. Obtain the backing mapper through the independent native source-chain probe.
 Record the mount namespace. Decode each native path escape once.
 Require an unambiguous access flag in both the mount options and superblock options.
 Either read-only flag prevents a write. Do not infer access from the mountpoint mode.
@@ -65,6 +66,11 @@ Create `Lurker test payload` exclusively. Request mode 0700 for the directory an
 Record the actual native metadata. Do not require Unix mode semantics on a non-Unix filesystem.
 Check each file descriptor against the same native mount before and after I/O.
 Reject a replaced name, foreign mount, link, special file, or changed identity.
+Open a fresh directory description for each bounded inventory after writes.
+Match it to the held directory and mount. Preserve the held descriptor's directory cursor.
+Do not reuse an earlier enumeration state that can omit new entries.
+Report missing expected public names and the number of unexpected entries on an inventory failure.
+Do not publish unexpected names or remove their entries to satisfy the inventory.
 
 Use `run_payload_phase()` for the fixed ordered actions and durable JSON receipts.
 The write phase has 14 actions. The append phase has 18 actions. The verify phase has 9 actions.
@@ -118,6 +124,7 @@ The fixed inputs, lock, native probes, mount guard, file phases, and VM fixture 
 Use [the namespace contract](MOUNTED_NAMESPACE.md) for the implemented namespace actions and VM privacy controls.
 Product container commands and S03/S04 worker integration remain required.
 Native Mac probe execution remains unverified. Keep the physical Mac on happy cases only.
+Use the independent encrypted Linux controls in STORAGE_FRONTENDS.md to test actual close and reopen persistence of these actions.
 Do not register a complete storage operation or dispatch full qualification until its required case recipe and adapter exist.
 
 Native interface references:

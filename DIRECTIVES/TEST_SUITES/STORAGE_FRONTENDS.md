@@ -64,6 +64,19 @@ Reject a partition alias, different source, changed boot, partial extent, or mis
 The observer must not change a device or publish native name buffers, legacy key fields, or image content.
 This loop proof does not establish the encrypted mapper, filesystem, or complete mounted source chain.
 
+Use `observe_linux_storage()` for the default mounted Linux source chain.
+Match the held mount identity before and after observation.
+Read the native Btrfs filesystem and device UUIDs through FS_INFO and DEV_INFO.
+Require one fresh filesystem device. Match its complete byte length to the writable mapper.
+Do not use the mountinfo device number as the mapper device number. Btrfs can report an anonymous device.
+Match the mapper UUID and single loop dependency to the original image device and inode.
+Match the mapper's LUKS2 UUID to the primary image header UUID.
+Read sysfs and bounded native metadata. Do not read device-mapper tables or publish key material.
+Permit backing-file timestamp changes during admitted mounted I/O. Preserve all source identity and extent checks.
+The primary-header probe establishes format and UUID identity only.
+Complete checksum, cipher, key size, and KDF admission remain separate requirements.
+Original product lease-process and session admission also remain required.
+
 Use the declared Passphrase and Confirm passphrase literals on BSD and macOS.
 Keep the physical Mac's happy-only policy.
 Reject sudo, doas, and polkit prompts before any credential input on every host.
@@ -125,8 +138,23 @@ Keep the original lock if admission, process completion, or release remains unce
 Run `test_terminal.py` for original PTY and detached descriptor ownership.
 These controls use inert protocol programs and native test attachments. They do not supply installed-product qualification evidence.
 
-The command constructors, recipes, private channels, case API, both frontend interfaces, and Linux loop identity observer are implemented.
-Native encrypted-source admission, owned regular-file fixtures, lifecycle orchestration, and installed-product execution remain required.
-Linux mapper and native header admission remain required in addition to the loop proof.
+Run `test_linux_storage_native.py` on the six assigned Linux VMs with all four pinned public inputs.
+Verify the ioctl constants, structure sizes, and path offset against that host's native headers before fixture creation.
+The frozen OS-Python controller creates one new sparse 512 MiB image with native LUKS2 and Btrfs.
+Use the fixed AES profile and private credential pipes. Withhold native command output.
+Journal each original PID and UTC birth before its execution gate opens.
+Preserve the first deadline observation. Wait for the original command without a signal or restart.
+Run all 55 payload and namespace actions as the assigned login user across two normal reopens.
+Keep each action receipt and each native source-chain observation.
+Refuse foreign owners, image identities, loop selections, and nonexact mounts through the read-only observer.
+Before retirement, prove ordinary unmount, mapper close, original loop release, and absence of source references.
+Keep the fixture and lock if any command, identity, or retirement observation remains uncertain.
+These encrypted fixtures test the harness and native adapters. They do not invoke Lurker or satisfy B05 admission.
+
+The command constructors, recipes, private channels, case API, both frontends, and default Linux source-chain identity are implemented.
+The independent native Linux encrypted fixture controller is also implemented.
+Complete create-profile and product lease admission, application fixture orchestration, other OS source chains, and installed-product execution remain required.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
+
+Native interface reference: https://btrfs.readthedocs.io/en/latest/btrfs-ioctl.html
