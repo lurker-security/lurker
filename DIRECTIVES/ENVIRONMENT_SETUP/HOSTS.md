@@ -15,6 +15,12 @@
 | dragonflybsd | pkg, then native package add | Native cryptsetup, dmsetup, HAMMER2, stock FUSE, Go adapters and private tcplay |
 | macos | Xcode command line tools and Homebrew, then app copy from DMG | Native arm64 tools, external macFUSE, FUSE-T FSKit, guardian and graphical login session |
 
+For a disposable VM that retains repeated native builds, use 80 GiB as an
+initial disk allowance for the OS, prerequisites, caches, work, and reports.
+Increase this allowance for long campaigns. This size does not prove readiness.
+Measure the actual free space on each configured filesystem before each stage.
+Use the [native build allocation estimates](../TEST_SUITES/BUILD.md).
+
 ## Host customizations
 
 Use the [six Linux distribution setup profiles](LINUX.md) for package names, kernel/module configuration and host driver installation.
