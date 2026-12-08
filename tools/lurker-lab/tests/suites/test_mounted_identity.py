@@ -90,6 +90,29 @@ class MountedIdentityControls(unittest.TestCase):
                 observe.return_value=guard.expected|{'root':{'inode':True}}
                 with self.assertRaisesRegex(ValueError,'identity changed'):guard.check()
 
+    def test_payload_descriptor_must_share_the_frozen_mount_and_cannot_be_a_fifo(self):
+        file=self.path/'file';file.write_bytes(b'public fixture')
+        fd=os.open(file,os.O_RDONLY | os.O_NOFOLLOW);self.addCleanup(os.close,fd)
+        expected={'system':platform.system(),'mountpoint':str(self.path),'readonly':False,
+                  'root':mount_root_metadata(os.fstat(self.fd)),'mount_id':'35'}
+        with patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=expected):
+            with MountGuard(str(self.path),expected,os.getuid()) as guard:
+                if platform.system()=='Linux':
+                    with patch('pathlib.Path.read_text',return_value='mnt_id:\t35\nino:\t'+str(os.fstat(fd).st_ino)+'\n'):
+                        self.assertEqual(guard.check_descriptor(fd)['inode'],os.fstat(fd).st_ino)
+                    with patch('pathlib.Path.read_text',return_value='mnt_id:\t36\nino:\t'+str(os.fstat(fd).st_ino)+'\n'):
+                        with self.assertRaisesRegex(ValueError,'different kernel mount'):guard.check_descriptor(fd)
+                else:
+                    from unittest.mock import Mock
+                    guard.probe=Mock()
+                    guard.check_descriptor(fd)
+                    guard.probe.same_mount.assert_called_once_with(fd,expected)
+                fifo=self.path/'fifo';os.mkfifo(fifo)
+                held=os.open(fifo,os.O_RDONLY | os.O_NONBLOCK)
+                try:
+                    with self.assertRaisesRegex(ValueError,'regular member'):guard.check_descriptor(held)
+                finally:os.close(held)
+
 
 @unittest.skipUnless(platform.system()=='Linux','native Linux descriptor identity is required')
 class NativeLinuxMountIdentityControls(unittest.TestCase):

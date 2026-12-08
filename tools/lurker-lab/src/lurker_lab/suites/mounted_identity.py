@@ -84,6 +84,24 @@ class MountGuard:
             raise ValueError('mounted payload identity changed or write access is unavailable')
         return current
 
+    def check_descriptor(self, descriptor, writable=False):
+        current = self.check(writable)
+        info = os.fstat(descriptor)
+        if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)) or info.st_dev != current['root']['device']:
+            raise ValueError('payload descriptor is not a regular member of the held filesystem')
+        if platform.system() == 'Linux':
+            lines = Path('/proc/self/fdinfo',str(descriptor)).read_text().splitlines()
+            ids = [line.split(':',1)[1].strip() for line in lines if line.startswith('mnt_id:')]
+            inodes = [line.split(':',1)[1].strip() for line in lines if line.startswith('ino:')]
+            if ids != [current['mount_id']] or inodes != [str(info.st_ino)]:
+                raise ValueError('payload descriptor belongs to a different kernel mount')
+        else:
+            self.probe.same_mount(descriptor,current)
+        if mount_root_metadata(os.fstat(descriptor)) != mount_root_metadata(info):
+            raise ValueError('payload descriptor changed during native mount observation')
+        self.check(writable)
+        return mount_root_metadata(info)
+
     def close(self):
         if self.descriptor is not None:
             os.close(self.descriptor)
