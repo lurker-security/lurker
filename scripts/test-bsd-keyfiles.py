@@ -152,6 +152,7 @@ def parse_args(argv=None):
     parser.add_argument("--root", type=Path, default=Path("/tmp"))
     parser.add_argument("--size-gb", default="0.125")
     parser.add_argument("--timeout", type=float, default=180)
+    parser.set_defaults(mount_root=None, native_folder_authorization=False)
     options = parser.parse_args(argv)
     if options.backend not in BACKENDS.get(platform.system(), set()) or os.geteuid() != 0:
         parser.error("Run as root on the designated FreeBSD or DragonFly test guest with a native backend")

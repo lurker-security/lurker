@@ -15,7 +15,7 @@ SPEC.loader.exec_module(HARNESS)
 
 class BSDKeyfileSafetyTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-keyfile-selftest-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="lurker-keyfile-selftest-", dir="/tmp")
         self.addCleanup(self.temporary.cleanup)
         self.parent = Path(self.temporary.name)
 
@@ -23,7 +23,7 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
         return HARNESS.BSDKeyfileSuite(SimpleNamespace(
             binary=Path(sys.executable).resolve(), backend=backend, root=str(self.parent),
             cipher="aes" if backend == "geli" else None, auto_detect=True, unprivileged=False,
-            timeout=3, commit="a" * 40, size_gb="0.125"))
+            timeout=3, commit="a" * 40, size_gb="0.125", mount_root=None, native_folder_authorization=False))
 
     def arguments(self, *extra):
         return ["--binary", sys.executable, "--backend", "geli", "--commit", "a" * 40,
@@ -142,6 +142,9 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
                     HARNESS.parse_args(self.arguments(*extra))
             options = HARNESS.parse_args(self.arguments())
         self.assertTrue(options.auto_detect)
+        suite = HARNESS.BSDKeyfileSuite(options)
+        self.assertEqual(suite.mountpoint.parent, suite.root)
+        self.assertFalse(suite.options.native_folder_authorization)
 
     def test_failure_retains_evidence_and_does_not_try_future_storage_steps(self):
         suite = self.suite("pefs")
