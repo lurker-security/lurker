@@ -34,6 +34,9 @@ Check it before and after each action. A changed source, filesystem, mount ID, d
 Require write access for write and append. Permit a read-only identity only for verification.
 
 On Linux, match the exact mountinfo row to the held descriptor's `mnt_id` and device.
+Require the descriptor's `ino` field to match the held inode.
+For Btrfs, preserve both devices: stat reports the subvolume device and mountinfo reports the superblock device.
+Use the exact kernel descriptor mount ID to bind these observations. Keep device equality required for other filesystems.
 Record the mount namespace. Decode each native path escape once.
 Require an unambiguous access flag in both the mount options and superblock options.
 Either read-only flag prevents a write. Do not infer access from the mountpoint mode.
@@ -72,6 +75,7 @@ Native interface references:
 
 - https://man7.org/linux/man-pages/man5/proc_pid_mountinfo.5.html
 - https://man7.org/linux/man-pages/man5/proc_pid_fdinfo.5.html
+- https://raw.githubusercontent.com/torvalds/linux/master/fs/btrfs/inode.c
 - https://man.freebsd.org/cgi/man.cgi?query=statfs&sektion=2
 - https://man.netbsd.org/statvfs.2
 - https://man.openbsd.org/statfs.2
