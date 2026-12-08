@@ -16,6 +16,11 @@ The standalone `lurker-test pilot` command implements B01–B06, S01, and E01 fo
 openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. These are development pilots. The Mac integration recipes use happy paths only.
 See [native build and installation cases](BUILD.md) for the package and lifecycle controls.
 
+Select `lurker-test pilot --suite file` to add E02–E11 to the same build, install, cleanup, and report sequence.
+The selection contains 23 cases per host, including separate backend variants for E09–E11.
+The physical Mac permits happy paths only; E10 and E11 remain planned and blocked by that policy.
+See [development runs](ROUND.md#development-runs) for the complete console command and exit codes.
+
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
 Complete filesystem, device, desktop, recovery, and native platform cases remain required for an eleven-host qualification round.
 
