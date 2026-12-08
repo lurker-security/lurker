@@ -84,12 +84,22 @@ def native_payload_control(self, profile):
         self.assertFalse(set(result['groups'])-{os.getgid()})
         self.assertTrue(result['native_children_terminal'])
         self.assertEqual(result['profile'],profile)
-        if profile=='namespace-v1':
+        if profile in {'namespace-v1','privacy-v1'}:
             namespace=result['namespace']
             self.assertEqual((namespace['status'],len(namespace['actions'])),('PASS',14))
             self.assertTrue(namespace['protected_unchanged'])
             self.assertFalse(namespace['namespace_directory_remaining'])
             self.assertEqual(namespace['protected_before'],namespace['protected_after'])
+        if profile=='privacy-v1':
+            privacy=result['privacy']
+            self.assertEqual((privacy['status'],privacy['scope']),('PASS','native-memory-fixture-privacy-control'))
+            self.assertFalse(privacy['product_qualification'])
+            self.assertNotIn(privacy['identity']['uid'],(0,identity.uid))
+            self.assertEqual(privacy['identity']['uid'],privacy['identity']['euid'])
+            self.assertTrue(privacy['identity']['parent_traversed'])
+            self.assertTrue(privacy['original_child_absent'] and privacy['worker_exited_zero'] and privacy['mount_unchanged'])
+            self.assertEqual(len(privacy['identity']['observations']),3)
+            self.assertTrue(all(not row['opened'] and row['errno'] in {1,13} for row in privacy['identity']['observations']))
         for phase,count,receipt in zip(('write','append','verify'),(14,18,9),result['phases'],strict=True):
             self.assertEqual((receipt['phase'],receipt['status'],len(receipt['actions'])),(phase,'PASS',count))
             for name,expected in payload_expectations(phase).items():

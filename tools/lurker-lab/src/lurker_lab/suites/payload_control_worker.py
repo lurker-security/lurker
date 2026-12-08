@@ -14,6 +14,8 @@ from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard, mounted_identity
 from .mounted_payload import PayloadFailure, run_payload_phase
 from .mounted_namespace import NamespaceFailure, run_namespace_phase
+from .mount_privacy import validate_privacy_denials
+from .mount_privacy_program import administrator_mount_privacy_source
 from . import native_probe
 from .openbsd_mount import administrator_mount_source
 from .payload_inputs import load_payload_inputs
@@ -36,7 +38,7 @@ def control_manifest(path):
     if value['sudo'] not in {'/usr/bin/sudo','/usr/local/bin/sudo','/usr/pkg/bin/sudo'}:
         raise ValueError('payload control observer requires the assigned native sudo')
     value.setdefault('profile','payload-v1')
-    if not isinstance(value['profile'],str) or value['profile'] not in {'payload-v1','namespace-v1'}:
+    if not isinstance(value['profile'],str) or value['profile'] not in {'payload-v1','namespace-v1','privacy-v1'}:
         raise ValueError('payload control profile is not implemented')
     journal=Path(value['journal'])
     if not journal.is_absolute() or str(journal)!=value['journal'] or journal.parent!=journal.parent.resolve(strict=True):
@@ -69,6 +71,24 @@ def run_control(manifest, mountpoint, owner, result):
             raise ValueError('payload control native mount authority did not complete')
         return load_json(observed['stdout'].encode('utf-8'))
 
+    def privacy_control():
+        transaction=Path(mountpoint).parent.name
+        request=journal/'privacy-request.json'
+        atomic_json(request,{'schema':1,'transaction':transaction,'lock':owner})
+        shell='request=$1; shift; exec "$@" < "$request"'
+        observed=query(['/bin/sh','-c',shell,'mount-privacy-read',str(request),manifest['sudo'],'-n',
+                        administrator_python(platform.system()),'-I','-S','-B','-c',
+                        administrator_mount_privacy_source(platform.system())])
+        value=load_json(observed['stdout'].encode('utf-8'));result['privacy']=value
+        if (observed['exit']!=0 or observed['stderr'] or value.get('status')!='PASS'
+                or value.get('scope')!='native-memory-fixture-privacy-control' or value.get('product_qualification') is not False
+                or value.get('transaction')!=transaction or value.get('mount_unchanged') is not True
+                or value.get('worker_exited_zero') is not True or value.get('original_child_absent') is not True
+                or value['identity']['uid'] in {0,os.getuid()} or value['identity']['euid']!=value['identity']['uid']):
+            raise ValueError('unrelated-account memory-fixture privacy control did not pass')
+        validate_privacy_denials(value['identity'],mountpoint)
+        return value
+
     probe=None
     if platform.system()!='Linux':
         compiled=compile_mount_probe(journal/'native-build',manifest['compiler'],query)
@@ -86,8 +106,12 @@ def run_control(manifest, mountpoint, owner, result):
     with MountGuard(mountpoint,expected,os.getuid(),probe) as guard:
         for phase in ('write','append','verify'):
             result['phases'].append(run_payload_phase(guard,inputs,phase,journal/phase))
-            if phase=='write' and manifest['profile']=='namespace-v1':
+            if phase=='write' and manifest['profile'] in {'namespace-v1','privacy-v1'}:
                 result['namespace']=run_namespace_phase(guard,inputs,'write',journal/'namespace')
+                if manifest['profile']=='privacy-v1':
+                    guard.check(True)
+                    privacy_control()
+                    guard.check(True)
     result['status']='PASS'
 
 
