@@ -15,24 +15,38 @@ from .mount_paths import open_mount_directory
 def cryptsetup_create_policy(arguments,stage,phase):
     import os
     import re
-    if (not isinstance(arguments,list) or not arguments or any(type(value) is not bytes or b'\0' in value for value in arguments)
+    if (not isinstance(arguments,list) or not 1<=len(arguments)<=128 or any(type(value) is not bytes or b'\0' in value for value in arguments)
+            or sum(len(value)+1 for value in arguments)>16384
             or not isinstance(stage,str) or len(os.fsencode(stage))>4096 or phase not in {'format','verify','initialize'}):
         raise ValueError('native create policy requires bounded arguments and one declared phase')
     if arguments[0] not in (b'cryptsetup',b'/usr/sbin/cryptsetup',b'/usr/bin/cryptsetup',b'/sbin/cryptsetup',b'/bin/cryptsetup'):
         raise ValueError('native create policy has a different tool invocation name')
+    aliases={b'--type':'type',b'-c':'cipher',b'--cipher':'cipher',b'-s':'key_bits',b'--key-size':'key_bits',
+             b'--pbkdf':'kdf',b'--pbkdf-memory':'memory',b'-i':'time',b'--iter-time':'time'}
+    switches={b'-v',b'--use-urandom',b'--batch-mode',b'--verify-passphrase'}
+    values={};selected=set();positional=[];index=1
+    while index<len(arguments):
+        token=arguments[index]
+        if token in aliases:
+            key=aliases[token]
+            if key in values or index+1>=len(arguments):raise ValueError('native crypto options repeat or omit a value')
+            values[key]=arguments[index+1];index+=2
+        elif token in switches:
+            if token in selected:raise ValueError('native crypto options repeat a switch')
+            selected.add(token);index+=1
+        else:positional.append(token);index+=1
     if phase in {'format','verify'}:
-        expected=[b'-v',b'--type',b'luks2',b'-c',b'aes-xts-plain64',b'-s',b'512',b'--pbkdf',b'argon2id',
-                  b'--pbkdf-memory',b'1048576',b'-i',b'5000',b'--use-urandom',b'--batch-mode',b'--verify-passphrase',
-                  b'luksFormat',os.fsencode(stage)]
-        if arguments[1:]!=expected:raise ValueError('native format options differ from the frozen interactive AES policy')
+        if (values!={'type':b'luks2','cipher':b'aes-xts-plain64','key_bits':b'512','kdf':b'argon2id','memory':b'1048576','time':b'5000'}
+                or selected!=switches or positional!=[b'luksFormat',os.fsencode(stage)]):
+            raise ValueError('native format options differ from the frozen interactive AES policy')
         return {'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks2','cipher':'aes-xts-plain64',
                 'key_bits':512,'kdf':'argon2id','memory_limit_kib':1048576,'calibration_target_ms':5000,
                 'random_source_option':'urandom','interactive_verification':True}
-    if (len(arguments)!=6 or arguments[1:5]!=[b'open',b'--type',b'luks',os.fsencode(stage)]
-            or re.fullmatch(rb'lurker_[A-Za-z0-9_-]{1,120}',arguments[5]) is None):
+    if (values!={'type':b'luks'} or selected or len(positional)!=3 or positional[:2]!=[b'open',os.fsencode(stage)]
+            or re.fullmatch(rb'lurker_[A-Za-z0-9_-]{1,120}',positional[2]) is None):
         raise ValueError('native initialization options differ from the frozen writable interactive open')
     return {'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks','readonly':False,
-            'credential_transport':'native-tty','mapper':arguments[5].decode('ascii')}
+            'credential_transport':'native-tty','mapper':positional[2].decode('ascii')}
 
 
 def native_cryptsetup_tool():

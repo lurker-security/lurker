@@ -42,6 +42,16 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
                         arguments[:-1]+[b'foreign_mapper'],arguments+[b'--key-file',b'-']):
             with self.assertRaises(ValueError):cryptsetup_create_policy(changed,self.stage,'initialize')
 
+    def test_equivalent_option_order_and_documented_aliases_preserve_the_same_policy(self):
+        changed=[self.arguments[0],b'luksFormat',self.stage.encode(),b'--iter-time',b'5000',b'--key-size',b'512',
+                 b'--cipher',b'aes-xts-plain64',b'--type',b'luks2',b'--pbkdf',b'argon2id',b'--pbkdf-memory',b'1048576',
+                 b'--verify-passphrase',b'--use-urandom',b'-v',b'--batch-mode']
+        self.assertEqual(cryptsetup_create_policy(changed,self.stage,'format'),cryptsetup_create_policy(self.arguments,self.stage,'format'))
+
+    def test_duplicate_or_conflicting_options_never_supply_a_unique_observed_policy(self):
+        for extra in ([b'--iter-time',b'5000'],[b'--cipher',b'twofish-xts-plain64'],[b'--use-urandom'],[b'--pbkdf-memory']):
+            with self.assertRaises(ValueError):cryptsetup_create_policy(self.arguments+extra,self.stage,'format')
+
 
 class InstalledCreateSelectionControls(unittest.TestCase):
     def setUp(self):
