@@ -40,7 +40,7 @@ def linux_source_loop_candidates(helper,source):
     return ['/dev/loop'+str(unit) for unit in sorted(units)]
 
 
-def observe_helper_source_lease(request):
+def find_helper_source_lease(request):
     import os
     from pathlib import Path
     import re
@@ -100,14 +100,20 @@ def observe_helper_source_lease(request):
                     raise ValueError('source discovery changed its original workflow or lease child')
                 matches[(client['pid'],helper['pid'],loop)]=value
         except (FileNotFoundError,ProcessLookupError):continue
-    if len(matches)!=1:raise ValueError('native helper source has no unique live installed source/loop/peer proof')
+    if len(matches)>1:raise ValueError('native helper source has no unique live installed source/loop/peer proof')
     guard_owner(owner)
-    return next(iter(matches.values()))
+    return next(iter(matches.values())) if matches else None
+
+
+def observe_helper_source_lease(request):
+    value=find_helper_source_lease(request)
+    if value is None:raise ValueError('native helper source has no unique live installed source/loop/peer proof')
+    return value
 
 
 def administrator_helper_source_lease_source():
     source=administrator_helper_lease_source().rsplit('\ntry:\n raw=',1)[0]+'\n'+'\n'.join(inspect.getsource(function) for function in
-                                                                              (linux_source_loop_candidates,observe_helper_source_lease))
+                                                                              (linux_source_loop_candidates,find_helper_source_lease,observe_helper_source_lease))
     source+='''
 try:
  raw=sys.stdin.buffer.read(32769)

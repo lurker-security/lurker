@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.linux_helper_source import (administrator_helper_source_lease_source,linux_source_loop_candidates,
-                                                 observe_helper_source_lease)
+                                                 find_helper_source_lease,observe_helper_source_lease)
 
 
 class HelperSourceDiscoveryControls(unittest.TestCase):
@@ -48,6 +48,19 @@ class HelperSourceDiscoveryControls(unittest.TestCase):
         self.full.assert_called_once_with(self.request|{'loop':'/dev/loop73','client':self.client})
         self.fds.assert_called_once_with(self.helper['pid'])
         self.assertTrue(all(call.args[1]==0 for call in self.endpoint_probe.call_args_list))
+
+    def test_pending_discovery_is_distinct_from_a_required_positive_observation(self):
+        self.descriptors=[]
+        self.assertIsNone(find_helper_source_lease(self.request))
+        with self.assertRaises(ValueError):observe_helper_source_lease(self.request)
+        self.full.assert_not_called()
+
+    def test_pending_interface_does_not_hide_metadata_errors_or_ambiguous_matches(self):
+        self.fds.side_effect=PermissionError('unavailable metadata')
+        with self.assertRaises(PermissionError):find_helper_source_lease(self.request)
+        self.fds.side_effect=lambda pid:self.descriptors
+        self.descriptors.append(self.block|{'fd':9,'rdevice':os.makedev(7,74)})
+        with self.assertRaises(ValueError):find_helper_source_lease(self.request)
 
     def test_a_caller_loop_selector_or_invalid_source_identity_cannot_reach_descriptor_observation(self):
         for changed in ({'loop':'/dev/loop7'},{'schema':True},{'expected_image':self.source|{'uid':0}},
