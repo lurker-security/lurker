@@ -34,12 +34,13 @@ S03 runs the installed CLI through create, three opens, mounted payload checks, 
 It verifies the native source chain and final release. S04 and non-Linux S03 remain unavailable.
 See [the installed storage contract](STORAGE_FRONTENDS.md). Native acceptance requires an installed-product receipt.
 
-Select `lurker-test pilot --suite policy` on a Linux host for the original eight cases plus four L08 file refusals.
-Verify APFS, UFS2, HAMMER2, and ZFS separately. The L08 device request remains unimplemented.
+Select `lurker-test pilot --suite policy` on a Linux host for the original eight cases plus five L08 refusals.
+Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced login-user device request on a fresh owned loop.
+This selection gives no physical-device qualification credit.
 
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 31 cases per Linux host, 26 per BSD host, and 25 on the Mac.
-The coordinator writes one development round report and eleven host reports for the 315 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 32 cases per Linux host, 26 per BSD host, and 25 on the Mac.
+The coordinator writes one development round report and eleven host reports for the 321 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
@@ -77,7 +78,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Mounted payload contract](MOUNTED_PAYLOAD.md) | Fixed storage input lock and native descriptor identity before mounted payload I/O. |
 | [Mounted namespace contract](MOUNTED_NAMESPACE.md) | Ordered namespace actions, protected payload snapshots, and unrelated-account access controls. |
 | [Installed storage frontends](STORAGE_FRONTENDS.md) | S03/S04 command recipes, private helper JSON, package admission, and lifecycle gates. |
-| [Linux create policy](LINUX_CREATE_POLICY.md) | L08 file refusals, exact diagnostics, session absence, and cleanup. Device refusal remains required. |
+| [Linux create policy](LINUX_CREATE_POLICY.md) | L08 file and owned-device refusals, exact diagnostics, unchanged bytes, session absence, and cleanup. |
 | [Storage lifecycle](STORAGE.md) | V01–V10. Check inner filesystems, directory backings, readers, credentials and persistence. |
 | [Application and recovery](REGRESSION.md) | R01–R08. Check application data, close, worker loss and frontend interchange. |
 
