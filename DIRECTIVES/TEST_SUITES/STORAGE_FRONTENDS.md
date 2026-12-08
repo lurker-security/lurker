@@ -58,7 +58,8 @@ Open has one cryptsetup prompt for a whole loop device.
 Use `LinuxPromptAuthority` to read its kernel backing identity before accepting that prompt.
 Use protected OS Python with isolated startup and frozen standard-library code. Do not import the SDK as root.
 Require the original machine lock, image device and inode, complete image extent, and consistent native access flags.
-Require writable access and the product's live autoclear lease before input.
+Require writable access and the native autoclear flag before input.
+Complete lifecycle admission must also verify the original lease process and session.
 Reject a partition alias, different source, changed boot, partial extent, or missing proof.
 The observer must not change a device or publish native name buffers, legacy key fields, or image content.
 This loop proof does not establish the encrypted mapper, filesystem, or complete mounted source chain.
