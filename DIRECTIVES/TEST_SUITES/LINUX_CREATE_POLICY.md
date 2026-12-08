@@ -42,7 +42,7 @@ Protect its directory from login-user access. Record its original source, loop, 
 Do not accept a device path from the operator or use an existing user disk.
 Use protected OS Python with isolated startup and frozen standard-library code for fixture operations.
 
-Run the installed CLI as the login user with VeraCrypt, AES, Btrfs, a private random keyfile, and `--force`.
+Run the installed CLI as the login user with VeraCrypt, AES, a private random keyfile, and `--force`.
 Use the owned loop as the creation target. Omit the size argument; a block-device request has no file-size argument.
 Omit `--filesystem`. Filesystem selection rejects a login-user device before
 the specific file-container-only policy can run. Use `none` for the filesystem
