@@ -57,7 +57,7 @@ class LinuxPromptAuthority:
         return load_json(Path(result['stdout']['path']).read_bytes())
 
     def active(self):
-        return [{'pid':process.pid,'signature':process_identity(process.pid),'signature_tz':'UTC'}
+        return [{'pid':process.pid,'signature':process_identity(process.pid,'UTC'),'signature_tz':'UTC'}
                 for process in self.processes if process.poll() is None]
 
     def wait(self):

@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.jobs import process_identity
 from lurker_lab.suites import native_probe
 from lurker_lab.suites.commands import utc_now,utc_text
 from lurker_lab.suites.storage_prompt_authority import LinuxPromptAuthority
@@ -64,7 +65,7 @@ class StoragePromptAuthorityControls(unittest.TestCase):
             with self.assertRaises(ValueError):self.authority('/dev/loop8')
 
     def test_timeout_keeps_the_original_probe_handle_until_its_natural_terminal_exit(self):
-        original=subprocess.Popen([sys.executable,'-c','import time;time.sleep(0.3)'],stdin=subprocess.DEVNULL,
+        original=subprocess.Popen([sys.executable,'-c','import time;time.sleep(0.6)'],stdin=subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         self.addCleanup(original.wait)
         def expired(*args,**kwargs):
@@ -73,7 +74,11 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         self.query.side_effect=expired
         try:
             with self.assertRaises(native_probe.NativeProbeTimeout):self.authority('/dev/loop8')
-            self.assertEqual([entry['pid'] for entry in self.authority.active()],[original.pid])
+            with patch.dict(os.environ,{'TZ':'Pacific/Honolulu'}):
+                records=self.authority.active()
+                self.assertEqual([entry['pid'] for entry in records],[original.pid])
+                self.assertEqual(records[0]['signature'],process_identity(original.pid,'UTC'))
+                self.assertEqual(records[0]['signature_tz'],'UTC')
             self.assertIs(self.authority.processes[0],original)
             self.authority.wait();self.assertEqual(original.returncode,0);self.assertEqual(self.authority.active(),[])
         finally:native_probe._probe_children.remove(original)
