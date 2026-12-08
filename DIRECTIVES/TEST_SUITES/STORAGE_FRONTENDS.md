@@ -203,6 +203,33 @@ Check package bytes and administrator ownership before each request.
 Refuse a command until all preceding native and payload assertions have completed.
 Keep cleanup unknown when a storage command starts. The lifecycle adapter must prove final release.
 
+## Linux private-helper lease roles
+
+Use `observe_helper_loop_lease()` for a live S04 open on the original caller-owned image.
+Require the fixed installed helper path and its admitted package digest for all three roles.
+The original caller process must execute `lurker-helper run` as the assigned login user.
+The root workflow must execute `lurker-helper --as-root run` in that caller's original ancestry.
+The distinct root lease process must be a direct child of that workflow.
+Require its private root-owned socket under `/tmp/lurker-loop-0-<nonce>/control.sock`.
+Do not apply the CLI socket's caller-ownership rule to this root workflow.
+
+Read bounded role arguments only after installed executable admission.
+Require one exact source descriptor, writable autoclear loop, and connected control peer through the native lease join.
+Reject ambiguous matches. Repeat the executable, ancestry, endpoint, source, and peer observations.
+After discovery, bind repeated requests to the same original root workflow.
+Require the original JSON guardian to hold two distinct kernel process handles for the workflow and lease process.
+Repeat live admission with both handle witnesses. A discovered process alone is insufficient.
+
+Use `observe_helper_process_absence()` only for the already-admitted original workflow and its lease child.
+Check both original births independently with the existing root-only absence observer.
+An exited lease child can remain present while its parent is alive. An absent lease child does not prove workflow retirement.
+Require separate source and native-resource release before fixture deletion or lock release.
+
+These observers are not yet connected to the private JSON guardian.
+Complete live observation, original handle retention, and retirement before S04 registration.
+Do not infer a lease from expected KDF duration or infer process absence from a missed observation.
+This open observer does not establish helper-create invocation policy or staged-file ownership.
+
 ## Installed Linux fixture authority
 
 Use `LinuxStorageFixture` for the case-owned authority channel.
@@ -366,9 +393,20 @@ Settle terminal changes before ordinary EOF. During final draining, discard late
 Keep the first failed or timed-out observation immutable. A fresh control does not replace its receipt.
 These controls verify native phase admission and retirement. They do not open the initializer's mapper or run installed Lurker.
 
+Run `test_linux_helper_lease.py` for private-helper role, ancestry, package, peer, and handle refusals.
+Its installed executable and native admission boundaries are synthetic.
+Run `test_linux_helper_retirement.py` for the fixed two-role retirement request and unavailable-metadata controls.
+Run `test_linux_helper_retirement_native.py` on each assigned Linux VM.
+Keep the root workflow alive while its original child exits through normal pipe EOF.
+Require a terminal child pidfd and a negative absence result while the child remains a zombie.
+Let the original parent reap that child. Require child absence while the workflow remains present.
+Complete the workflow normally. Then require both original births to be absent.
+Keep protected intent and completion records. Verify lock release after original process retirement.
+These controls use OS Python. They do not execute installed Lurker or prove a live product source lease.
+
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, mounted worker bridge, and unregistered Linux orchestration are implemented.
 The independent native Linux encrypted fixture controller is also implemented.
-Complete private-helper lease admission and retirement, other OS source chains and orchestration, and installed-product execution remain required.
+Connect private-helper lease admission and retirement to private JSON. Complete helper-create policy, other OS source chains, orchestration, and installed-product execution.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
