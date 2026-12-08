@@ -384,6 +384,12 @@ Use this name-independent ELF fixture at the installed CLI boundary. Do not depe
 It enters each prepared root, removes privilege, verifies the controlling terminal and native root observation,
 starts the inert fixture, checks repeat results, rejects unstarted retirement, and retires the unchanged root.
 Run `test_isolation_child.py`, `test_isolation_references.py`, and `test_isolation_startup.py` for the transition and retirement guards.
+Run `test_isolation_query.py` for native query retry controls.
+On FreeBSD, permit up to three completed `fstat` queries for the same absolute paths.
+Retry only exit 0 with the known header and the exact `kinfo_getfile(): Cannot allocate memory` diagnostic.
+Keep each query and its original output in a separate native journal.
+Require a complete inventory without diagnostics before use. A persistent error must stop the case.
+Do not retry an unknown error, a live query, a timeout, or an application operation.
 Run `test_isolation_devices.py`, `test_isolation_devfs.py`, and `test_isolation_unprepared.py` for the device and incomplete-tree guards.
 Run `test_isolation_file_io_native.py` with both native manifests on an assigned VM.
 It compiles `tests/fixtures/isolation-file-io.c` on that VM and selects the schema-2 profile.
