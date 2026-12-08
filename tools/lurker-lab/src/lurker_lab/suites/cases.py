@@ -12,6 +12,7 @@ from .commands import execute, utc_now, utc_text
 from .receipts import choice, receipt, step
 from .schema import digest, slug
 from .terminal import execute_terminal
+from .private_json import execute_private_json
 
 
 class CaseFailed(Exception):
@@ -129,6 +130,39 @@ class Case:
         diagnostics = self.recipe.get('parameters', {}).get('private_diagnostics', {}).get(label, {})
         return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds,
                                         {'withhold_output': True, 'diagnostics': diagnostics})
+
+    def private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds=None):
+        """Send a helper request only through private pipes and publish fixed response facts."""
+        self.guard()
+        if self.status!='PASS' or self.retained:raise ValueError('case cannot launch a private helper after a terminal observation')
+        return self._private_json_operation(label,argv,cwd,environment,inputs,request,timeout_seconds)
+
+    def cleanup_private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds=600):
+        self.guard()
+        if (self.status not in {'PASS','FAIL'} or self.retained
+                or not self.recipe.get('cleanup') or self.recipe['cleanup'] in {'none','not-needed'}):
+            raise ValueError('private helper cleanup requires declared cleanup and no retained process')
+        if (not isinstance(request,dict) or request.get('action')!='unmount'
+                or set(request)-{'action','privilege_mode','target','tag','volume_type'}):
+            raise ValueError('private helper cleanup accepts only an ordinary credential-free unmount')
+        self.cleanup='unknown'
+        return self._private_json_operation('cleanup-'+slug(label),argv,cwd,environment,inputs,request,timeout_seconds)
+
+    def _private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds):
+        limit=self.recipe['timeout_seconds'] if timeout_seconds is None else min(timeout_seconds,self.recipe['timeout_seconds'])
+        root=self.work/slug(label)
+        result=execute_private_json(argv,cwd,environment,root,limit,self.plan['deadline'],request=request,
+                                   python=inputs.tools['python'],tools_archive=inputs.tools_archive,tools_sha256=inputs.tools_sha256)
+        self.add_evidence(label+'-private-json',result)
+        log=self.add_log(label,Path(result['log']).read_bytes())
+        if result['retained']:
+            self.cleanup='unknown'
+            reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'protocol'
+            identities={record['pid']:(kind,record) for kind,record in
+                        (('process',result['process']),('private-json-guardian',result['guardian']))}
+            self.retained.extend({'kind':kind,**record,'operation':str(root),'reason':reason}
+                                 for kind,record in identities.values())
+        return result|{'published_log':log}
 
     def _terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds, options):
         self.guard()
