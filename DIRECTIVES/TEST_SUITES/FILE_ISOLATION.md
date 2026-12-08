@@ -54,13 +54,52 @@ Do not modify a source file, source permission, host package, or host search pat
 A failed copy leaves a private partial file for the owned root's recovery procedure.
 Do not admit that root for execution. Do not delete it while process ownership is uncertain.
 
+## Protected runtime preparation
+
+`isolation_spec.py` validates the complete root description before filesystem changes.
+Require the admitted CLI path, one missing backend, and an explicit executable path for the other backend.
+Require unique file paths, compatible machine ABIs, and every declared ELF interpreter.
+Include interpreter aliases declared by shared objects even when `ldd` lists a different alias.
+Reject a file path that conflicts with a parent directory or with a missing-backend candidate.
+
+`isolation_authority.py` selects the native administrator Python and machine-owner checks.
+`pkg_guard.py` supplies independent FreeBSD and DragonFly boot and owner checks.
+Compare their native boot time fields through the public sysctl ABI.
+Use the existing Linux, NetBSD, and OpenBSD guards for those hosts.
+Reject macOS for these administrator operations.
+
+`isolation_program.py` assembles fixed standard-library code for the selected OS.
+Run it with the protected native Python and `-I -S -B`.
+Do not import a user-controlled tool archive in the privileged process.
+`isolation_root.py` implements these preparation operations:
+
+| Operation | Required result |
+| --- | --- |
+| `prepare` | Validate the machine owner and complete description. Create and seal one protected, unstarted runtime root. |
+| `inspect` | Verify the original claim and root tree. Report absence without creating a transaction. |
+| `retire-unstarted` | Require unchanged ownership and tree, no execution marker, and an absent or replaced original preparer. Remove only that owned root. |
+
+Use `/var/db/lurker-lab/file-roots/TRANSACTION` for the root-owned journal.
+Require a private mode-0700 journal and an exclusive native file lock.
+Keep the claim and specification digest unchanged across requests.
+Record the original preparation PID and native process birth before copying runtime files.
+Make successful repeat preparation and retirement return the original result.
+Refuse a changed description, forged owner, uncertain preparation, or uncertain retirement.
+
+Keep the runtime root below that private journal. Give its empty work directories to the login user with mode 0700.
+Seal the complete unstarted tree with file digests, inode identities, owners, modes, and link counts.
+Reject links, special files, unexpected filesystems, excessive depth, and oversized inventories.
+Retirement requires the same complete tree and a native observation of the original preparer's termination.
+An existing `runs` marker prohibits unstarted retirement. This operation cannot clean up an executed case.
+Keep all journal records after retiring the runtime root. Keep the machine lock when ownership remains uncertain.
+
 ## Implementation boundary and required completion
 
-Discovery observation, native runtime observation, and bounded file copying are implemented.
-These functions do not yet supply a privileged root lifecycle or an executable E11 case.
+Discovery observation, runtime inputs, bounded copies, and protected unstarted-root preparation and retirement are implemented.
+These functions do not yet supply a native process runner or an executable E11 case.
 A runtime manifest alone does not prove that a program starts in a new root.
 
-Complete the administrator-controlled root, machine-lock binding, journal, and native process runner.
+Complete the native process runner and the lifecycle of executed roots.
 Use established native isolation. Drop supplementary groups, GID, and UID before executing the candidate.
 Verify native startup, required loader configuration, private terminal access, and cleanup on each VM.
 Never execute a product or a copied backend as root.
@@ -75,7 +114,16 @@ Run `test_file_discovery.py`, `test_elf_runtime.py`, and `test_isolation_files.p
 Run the optional native modules with the `LURKER_LAB_FILE_TOOLS` manifest specified in FILE_CRYPTO.md.
 `test_elf_runtime_native.py` checks real loader closures without changing their sources.
 `test_isolation_files_native.py` copies those closures into private login-owned control roots.
-The controls do not enter a privileged root or qualify an installed Lurker artifact.
+`test_isolation_spec.py`, `test_isolation_authority.py`, and `test_isolation_root.py` check admission and ownership rules.
+`test_pkg_guard.py` checks the FreeBSD and DragonFly native boot fields and forged-owner rejection.
+The native root control also requires `LURKER_LAB_ISOLATION_HOST`.
+Set it to an absolute JSON file containing the current setup receipt's identity object.
+Run `test_isolation_root_native.py` only on an assigned VM with noninteractive sudo.
+It acquires the machine lock, prepares both dependency configurations, rejects changed requests,
+verifies repeat inspection, retires both unstarted roots, and releases the lock only after cleanup.
+Keep its persistent command journals and original ownership on a failure.
+It uses an inert CLI boundary at the installed path. It does not start that CLI or a copied backend.
+The controls do not enter a changed process root or qualify an installed Lurker artifact.
 A missing manifest gives an explicit skip. A skip supplies no native evidence.
 
 The native interface references are:
