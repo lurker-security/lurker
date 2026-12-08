@@ -16,8 +16,9 @@ from .helper_recipe import helper_smoke_recipe
 from .schema import case_key, fields, slug
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend")
-CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend"}
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "implemented")
+CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
+                  "implemented-pilot": "implemented"}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -28,12 +29,13 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         return catalog, rows
     catalog["kind"] = next(kind for kind, selection in CATALOG_SUITES.items() if selection == suite)
     for host in sorted({row["host"] for row in rows}):
-        if suite == "frontend":
-            additions = [helper_smoke_recipe(host), credential_smoke_recipe(host)]
-        else:
-            additions = [factory(host) for factory in (
+        additions = []
+        if suite in {"frontend", "implemented"}:
+            additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
+        if suite in {"file", "implemented"}:
+            additions.extend(factory(host) for factory in (
                 age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,
-                gpg_mixed_recipe, cms_shared_recipe, cms_recipient_recipe, cms_mixed_recipe)]
+                gpg_mixed_recipe, cms_shared_recipe, cms_recipient_recipe, cms_mixed_recipe))
             additions.extend(factory(host, backend)
                              for factory in (file_output_recipe, file_truncated_recipe)
                              for backend in ("age", "gnupg", "openssl"))

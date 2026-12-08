@@ -11,6 +11,25 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
+    def test_combined_selection_runs_each_file_and_frontend_case_once_per_host(self):
+        registered = supported_operations("debian")
+        catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, registered, suite="implemented")
+        value = plan()
+        value.update(hosts=sorted(HOST_IDS), plan=rows)
+        round_plan(value)
+        self.assertEqual(catalog["kind"], "implemented-pilot")
+        self.assertEqual(len(rows), 275)
+        selected = {row["key"] for row in rows}
+        expected = set()
+        for suite in ("file", "frontend"):
+            _, subset = development_catalog(list(HOST_IDS), "1" * 64, registered, suite=suite)
+            expected.update(row["key"] for row in subset)
+        self.assertEqual(selected, expected)
+        for host in HOST_IDS:
+            self.assertEqual(len([row for row in rows if row["host"] == host]), 25)
+            self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
+            self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
+
     def test_frontend_selection_registers_helper_and_credential_cases_on_all_hosts(self):
         catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian"), suite="frontend")
         value = plan()

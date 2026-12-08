@@ -66,7 +66,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                 "hosts": [host_id], "plan": rows}
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
-                     "frontend": "build, S01, S02, S08 and age passphrase cases"}[suite]
+                     "frontend": "build, S01, S02, S08 and age passphrase cases",
+                     "implemented": "B01 through B06, S01, S02, S08 and E01 through E11"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host_id: PLATFORMS[host_id]},
                         "matrix": {host_id: ["not selected"] * 10},
                         "limits": ["Development pilot: " + selection + " only.",
