@@ -25,6 +25,7 @@ from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witn
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_ancestry import linux_original_ancestry
 from lurker_lab.suites.linux_process_identity import linux_process_identity
+from lurker_lab.suites.linux_observer_handles import linux_root_observer_witness
 from lurker_lab.suites.native_probe import native_query
 from test_linux_lease_native import native_lease_holder_source,native_lease_retirement_source
 
@@ -106,7 +107,10 @@ raise SystemExit(0 if retired else 1)
 
 def native_root_lease_observer_source():
     return lease_primitives_source()+'\n'+'\n'.join(inspect.getsource(function) for function in
-                (trusted_process_executable,linux_pidfd_witness,linux_original_ancestry,linux_source_loop_candidates))+r'''
+                (trusted_process_executable,linux_pidfd_witness,linux_original_ancestry,linux_source_loop_candidates,
+                 linux_root_observer_witness))+r'''
+import os
+owned={}
 try:
  raw=sys.stdin.buffer.read(32769);request=load_json(raw)
  if len(raw)>32768 or set(request)!={'schema','lock','image','expected_image','client','helper','executable','guardian','watcher'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native root lease observation')
@@ -120,10 +124,20 @@ try:
  observation={name:request[name] for name in ('schema','lock','image','expected_image')};observation['loop']=candidates[0];loop=observe_linux_loop(observation)
  proof=linux_lease_source_peer(client,helper,request['expected_image'],loop)
  witnesses={role:linux_pidfd_witness(guardian,watcher[role+'_fd'],original) for role,original in (('client',client),('helper',helper))}
+ observer_handles={}
+ for role,original,uid in (('client',client,0),('helper',helper,0),('guardian',guardian,owner['uid'])):
+  owned[role]=os.pidfd_open(original['pid'],0);observer_handles[role]=linux_root_observer_witness(owned[role],original,uid)
+ refusals={}
+ for role,descriptor,original,uid in (('different-target',owned['client'],helper,0),('different-birth',owned['helper'],helper|{'start_ticks':helper['start_ticks']+1},0),('wrong-uid',owned['helper'],helper,owner['uid'])):
+  try:linux_root_observer_witness(descriptor,original,uid)
+  except ValueError:refusals[role]=True
+  else:raise ValueError('root observer accepted a foreign process handle role')
  if observe_linux_loop(observation)!=loop:raise ValueError('native root loop changed during admission')
- guard_owner(owner);print(json.dumps({'schema':1,'scope':'native-root-source-lease-control','product_qualification':False,'proof':proof,'loop_candidates':candidates,'ancestry':ancestry,'executable':admitted,'watcher':witnesses},sort_keys=True))
+ guard_owner(owner);print(json.dumps({'schema':1,'scope':'native-root-source-lease-control','product_qualification':False,'proof':proof,'loop_candidates':candidates,'ancestry':ancestry,'executable':admitted,'watcher':witnesses,'observer_handles':observer_handles,'observer_handle_refusals':refusals},sort_keys=True))
 except BaseException as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__},sort_keys=True));raise SystemExit(1)
+finally:
+ for descriptor in owned.values():os.close(descriptor)
 '''
 
 
@@ -190,6 +204,11 @@ class NativeRootSourceLeaseControl(unittest.TestCase):
             for role,watch in watches.items():watch.bind(proof['watcher'][role]);self.assertTrue(watch.active()[0]['witness_bound'])
             self.assertEqual((proof['proof']['client']['uids'],proof['proof']['helper']['uids']),([0]*4,[0]*4))
             self.assertEqual(proof['loop_candidates'],[claim['observation']['loop']])
+            self.assertEqual(proof['observer_handle_refusals'],{'different-target':True,'different-birth':True,'wrong-uid':True})
+            for role,uid in (('client',0),('helper',0),('guardian',os.getuid())):
+                witness=proof['observer_handles'][role]
+                self.assertEqual(witness['expected_uid'],uid);self.assertEqual(witness['observer']['uids'],[0]*4)
+                self.assertEqual(witness['pid'],request[role]['pid'])
             self.assertEqual(proof['proof']['control']['client']['uid'],0);self.assertEqual(proof['proof']['source'],source)
             self.assertFalse(proof['product_qualification']);atomic_json(journal/'proof.json',proof)
             for changed in ({'client':request['client']|{'start_ticks':request['client']['start_ticks']+1}},
