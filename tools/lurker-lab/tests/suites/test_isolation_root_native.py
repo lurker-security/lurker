@@ -28,12 +28,14 @@ class NativeIsolationRootControls(unittest.TestCase):
     exercise_startup = False
     file_io = False
     public_input = False
+    file_case = False
 
     def test_both_protected_dependency_roots_follow_the_declared_lifecycle(self):
         identity = Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_text()))
         self.assertNotEqual(identity.system, 'Darwin')
         selected = json.loads(Path(os.environ['LURKER_LAB_FILE_TOOLS']).read_text())
         program, python = administrator_source(identity.system), administrator_python(identity.system)
+        case_program = administrator_source(identity.system, 'file-case') if self.file_case else None
         operation = 'isolation-control-' + uuid.uuid4().hex
         journal = Path.cwd() / operation
         journal.mkdir(mode=0o700)
@@ -61,8 +63,9 @@ class NativeIsolationRootControls(unittest.TestCase):
             # The login-user shell opens the request before sudo. No root
             # file-reading option or credential-bearing argument is required.
             script = 'request=$1; shift; exec "$@" < "$request"'
+            source = case_program if request['action'] in ('file-case', 'inspect-file-case', 'retire-file-case') else program
             result = command(['/bin/sh', '-c', script, 'file-root-control', str(request_path),
-                              identity.sudo, '-n', python, '-I', '-S', '-B', '-c', program])
+                              identity.sudo, '-n', python, '-I', '-S', '-B', '-c', source])
             value = json.loads(result.stdout)
             self.assertEqual(result.returncode, expected, value.get('error', 'unexpected root operation exit'))
             self.assertEqual(result.stderr, b'')
@@ -79,7 +82,8 @@ class NativeIsolationRootControls(unittest.TestCase):
                 compiler = shutil.which('cc')
                 self.assertIsNotNone(compiler, 'native startup control requires the setup C compiler')
                 boundary = str(journal / 'inert-startup')
-                source = Path(__file__).resolve().parents[1] / ('fixtures/isolation-file-io.c' if self.file_io else 'fixtures/isolation-startup.c')
+                fixture = 'fixtures/isolation-case.c' if self.file_case else ('fixtures/isolation-file-io.c' if self.file_io else 'fixtures/isolation-startup.c')
+                source = Path(__file__).resolve().parents[1] / fixture
                 flags = ['-DPUBLIC_INPUT_BYTES=' + str(BITCOIN['bytes'])] if self.public_input else []
                 compiled = command([str(Path(compiler).resolve(strict=True)), *flags, str(source), '-o', boundary])
                 self.assertEqual(compiled.returncode, 0, 'native inert startup boundary did not compile')
@@ -140,7 +144,28 @@ class NativeIsolationRootControls(unittest.TestCase):
                 call(changed, expected=1)
                 self.assertEqual(call(inspect), prepared)
                 retirement = 'retire-unstarted'
-                if self.exercise_startup:
+                if self.file_case:
+                    states[tx] = 'file-case-started'
+                    atomic_json(journal / 'transactions.json', {'states': states, 'requests': transactions})
+                    self.assertEqual(call(inspect | {'action': 'inspect-file-case'})['state'], 'file-case-not-started')
+                    started = call(inspect | {'action': 'file-case'})
+                    self.assertEqual(started['state'], 'file-case-terminal')
+                    self.assertEqual(set(started['commands']), {'backend-version', 'missing-backend', 'age-encrypt', 'age-decrypt'})
+                    for name, value in started['commands'].items():
+                        self.assertTrue(value['observation']['protocol_valid'], (name, value['observation']['protocol_error']))
+                        self.assertEqual(value['preexec']['uid'], identity.uid)
+                        self.assertTrue(value['preexec']['administrator_removed'])
+                        self.assertEqual(value['preexec']['exec_descriptors'], [0, 1, 2])
+                        self.assertEqual(value['terminal']['exit'], 7 if name == 'missing-backend' else 0)
+                    self.assertTrue(started['commands']['backend-version']['observation']['diagnostics']['backend-version'])
+                    self.assertTrue(started['commands']['missing-backend']['observation']['diagnostics']['dependency'])
+                    self.assertTrue(all(type(value) is bool and value for value in started['facts'].values()), started['facts'])
+                    self.assertEqual(call(inspect | {'action': 'file-case'}), started)
+                    call(inspect | {'action': 'retire-unstarted'}, expected=1)
+                    inspect = inspect | {'action': 'inspect-file-case'}
+                    self.assertEqual(call(inspect), started)
+                    retirement = 'retire-file-case'
+                elif self.exercise_startup:
                     states[tx] = 'started'
                     atomic_json(journal / 'transactions.json', {'states': states, 'requests': transactions})
                     started = call(inspect | {'action': 'startup'})
@@ -157,7 +182,8 @@ class NativeIsolationRootControls(unittest.TestCase):
                     retirement = 'retire-startup'
                 retired = call(inspect | {'action': retirement})
                 self.assertEqual((retired['state'], retired['root_absent'], retired['execution_started']),
-                                 ('retired-startup', True, True) if self.exercise_startup else ('retired-unstarted', True, False))
+                                 ('retired-file-case', True, True) if self.file_case else (
+                                     ('retired-startup', True, True) if self.exercise_startup else ('retired-unstarted', True, False)))
                 if self.exercise_startup:
                     self.assertEqual(retired['references']['processes'], [])
                 else:
@@ -173,11 +199,20 @@ class NativeIsolationRootControls(unittest.TestCase):
             # retirement operation; a failed proof keeps the ownership intact.
             for tx, state in list(states.items()):
                 if state != 'retired':
-                    request = {key: value for key, value in transactions[tx].items() if key != 'specification'} | {'action': 'inspect'}
+                    action = 'inspect-file-case' if state == 'file-case-started' else 'inspect'
+                    request = {key: value for key, value in transactions[tx].items() if key != 'specification'} | {'action': action}
                     try:
                         value = call(request)
                         if value['state'] == 'absent':
                             states[tx] = 'absent'
+                        elif value['state'] in {'file-case-terminal', 'file-case-uncertain'}:
+                            retired = call(request | {'action': 'retire-file-case'})
+                            if retired['state'] == 'retired-file-case':
+                                states[tx] = 'retired'
+                        elif value['state'] == 'file-case-not-started':
+                            retired = call(request | {'action': 'retire-unstarted'})
+                            if retired['state'] == 'retired-unstarted':
+                                states[tx] = 'retired'
                         elif value['state'] == 'preparation-uncertain':
                             action = 'retire-device-preparation' if value['device_mounted'] else 'retire-unprepared'
                             retired = call(request | {'action': action})
