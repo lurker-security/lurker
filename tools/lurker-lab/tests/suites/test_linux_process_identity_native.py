@@ -7,9 +7,11 @@ import platform
 import subprocess
 import sys
 import unittest
+import tempfile
 
 from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.linux_process_identity import linux_original_process_absence,linux_process_identity
+from lurker_lab.suites.linux_process_fds import linux_process_descriptors
 
 
 @unittest.skipUnless(platform.system()=='Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),
@@ -21,6 +23,13 @@ class NativeLinuxProcessIdentityControls(unittest.TestCase):
         parent=linux_process_identity(os.getpid())
         self.assertEqual((parent['ppid'],parent['process_group'],parent['session']),(os.getppid(),os.getpgrp(),os.getsid(0)))
         self.assertEqual((parent['uids'],parent['gids']),([os.getuid()]*4,[os.getgid()]*4))
+        with tempfile.TemporaryFile() as held:
+            held.write(b'private descriptor bytes');held.flush()
+            before=held.tell();info=os.fstat(held.fileno())
+            selected=[value for value in linux_process_descriptors(os.getpid()) if value['fd']==held.fileno()]
+            self.assertEqual(len(selected),1);self.assertEqual((selected[0]['device'],selected[0]['inode']),(info.st_dev,info.st_ino))
+            self.assertEqual(selected[0]['kind'],'regular');self.assertEqual(selected[0]['flags']&os.O_ACCMODE,os.O_RDWR)
+            self.assertEqual(held.tell(),before)  # The observer did not duplicate or read the target file.
         child=subprocess.Popen([sys.executable,'-I','-S','-B','-c',"import sys;print('ready',flush=True);sys.stdin.buffer.read()"],
                                stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
         try:
