@@ -14,6 +14,7 @@ from .commands import utc_now
 from .linux_guard import administrator_python,root_path
 from .linux_loop_identity import administrator_loop_source
 from .linux_lease_admission import administrator_cli_lease_source
+from .linux_lease_retirement import administrator_lease_absence_source
 from .linux_lease_watch import LinuxLeaseWatch
 from .linux_process_identity import linux_process_identity
 from lurker_lab.common.records import json_bytes
@@ -32,6 +33,7 @@ class LinuxPromptAuthority:
         private_directory(self.root)
         self.deadline=timestamp(deadline);self.counter=0;self.processes=[];self.records=[]
         self.client=self.lease=self.watch=None
+        self.retirement_attempted=False;self.retirement=None
 
     def __call__(self, loop):
         if 'lease_tools' in self.context:raise ValueError('installed lease authority requires its original CLI PID')
@@ -40,6 +42,15 @@ class LinuxPromptAuthority:
     def _observe(self, loop, client=None, watcher=None):
         if not isinstance(loop,str) or re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})',loop) is None:
             raise ValueError('loop prompt authority requires an exact whole loop device')
+        value={'schema':1,'lock':self.context['lock'],'image':self.context['image'],
+               'expected_image':self.context['source'],'loop':loop}
+        source=administrator_loop_source()
+        if client is not None:
+            value.update(client=client,watcher=watcher,**self.context['lease_tools'])
+            source=administrator_cli_lease_source()
+        return self._query(value,source,'loop-proof')
+
+    def _query(self, value, source, prefix):
         remaining=(self.deadline-utc_now()).total_seconds()
         if remaining<1:raise ValueError('loop proof deadline has passed before dispatch')
         # Resolve and revalidate administrator tools for every proof. Do not
@@ -47,14 +58,8 @@ class LinuxPromptAuthority:
         python=administrator_python()
         sudo=str(root_path(Path('/usr/bin/sudo').resolve(strict=True)))
         if Path(sudo).name!='sudo':raise ValueError('loop proof sudo differs from the native system tool')
-        self.counter+=1;label='loop-proof-'+str(self.counter)
+        self.counter+=1;label=prefix+'-'+str(self.counter)
         request=self.root/(label+'-request.json')
-        value={'schema':1,'lock':self.context['lock'],'image':self.context['image'],
-               'expected_image':self.context['source'],'loop':loop}
-        source=administrator_loop_source()
-        if client is not None:
-            value.update(client=client,watcher=watcher,**self.context['lease_tools'])
-            source=administrator_cli_lease_source()
         atomic_json(request,value)
         argv=['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','native-loop-proof',str(request),
               sudo,'-n',python,'-I','-S','-B','-c',source]
@@ -106,6 +111,38 @@ class LinuxPromptAuthority:
         value=self._observe(loop,self.client,self.watch.request())
         lease,_=self._admit(value,loop);self.watch.bind(lease['watcher'])
         return value
+
+    def finish(self):
+        if ('lease_tools' not in self.context or self.watch is None or self.watch.bound is not True
+                or self.lease is None or self.retirement_attempted):
+            raise ValueError('lease retirement requires one original admitted helper and no previous attempt')
+        self.retirement_attempted=True
+        if self.watch.active():raise ValueError('original helper has no kernel terminal event')
+        value=self._query({'schema':1,'lock':self.context['lock'],'guardian':self.watch.watcher,
+                           'helper':self.watch.original},administrator_lease_absence_source(),'lease-absence')
+        expected={'schema':1,'pid':self.watch.original['pid'],'boot':self.context['lock']['boot'],
+                  'original_start_ticks':self.watch.original['start_ticks']}
+        helper=value.get('helper') if isinstance(value,dict) else None
+        if (not isinstance(value,dict) or set(value)!={'schema','system','boot','helper'}
+                or type(value['schema']) is not int or value['schema']!=1 or value['system']!='Linux'
+                or value['boot']!=expected['boot'] or not isinstance(helper,dict)
+                or helper.get('state') not in {'absent','replaced','present'}
+                or type(helper.get('original_absent')) is not bool
+                or json_bytes(helper)!=json_bytes(expected|{'state':helper['state'],'original_absent':helper['state']!='present'})):
+            raise ValueError('original helper absence proof differs from the admitted birth')
+        self.retirement=value
+        if not helper['original_absent']:raise ValueError('original helper remains present, including an unreaped zombie')
+        return value
+
+    def retirement_complete(self):
+        return self.retirement is not None and self.retirement['helper']['original_absent'] is True
+
+    def retirement_pending(self):
+        if self.retirement_complete():return []
+        if self.watch is None:return []
+        return [{'pid':self.watch.original['pid'],'boot':self.watch.original['boot'],
+                 'original_start_ticks':self.watch.original['start_ticks'],'authority':'proc-start-ticks',
+                 'original_absence':'unconfirmed'}]
 
     def active(self):
         return ([{'pid':process.pid,'signature':process_identity(process.pid,'UTC'),'signature_tz':'UTC'}

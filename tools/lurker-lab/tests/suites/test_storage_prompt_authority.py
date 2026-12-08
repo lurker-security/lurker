@@ -96,13 +96,20 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         self.context['lease_tools']={'cli_sha256':'a'*64,'helper_sha256':'b'*64}
         authority=LinuxPromptAuthority(self.context,self.root,utc_text(utc_now()+timedelta(seconds=30)))
         self.client={'pid':3001,'ppid':os.getpid(),'uids':[os.getuid()]*4,'state':'S','start_ticks':73}
-        self.helper={'pid':4001,'uids':[0]*4,'state':'S','start_ticks':74}
+        self.helper={'pid':4001,'uids':[0]*4,'state':'S','start_ticks':74,'boot':'original-boot'}
         self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.linux_process_identity',return_value=self.client))
         self.watch=self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.LinuxLeaseWatch')).return_value
         self.watch.request.return_value={'process':{'pid':os.getpid()},'fd':9};self.watch.active.return_value=[]
-        self.change={}
+        self.watch.original=self.helper;self.watch.watcher={'pid':os.getpid(),'boot':'original-boot'};self.watch.bound=True
+        self.change={};self.absence_state='absent';self.absence_change={}
         def observation(root,label,argv,**options):
             request=json.loads(Path(argv[4]).read_bytes());directory=root/label;directory.mkdir(mode=0o700)
+            if label.startswith('lease-absence-'):
+                value={'schema':1,'system':'Linux','boot':'original-boot',
+                       'helper':{'schema':1,'pid':4001,'boot':'original-boot','original_start_ticks':74,
+                                 'state':self.absence_state,'original_absent':self.absence_state!='present'}|self.absence_change}
+                output=directory/'stdout';output.write_text(json.dumps(value))
+                return {'exit':0,'stdout':{'path':str(output),'bytes':output.stat().st_size},'stderr':{'bytes':0}}
             loop={'schema':1,'system':'Linux','boot':'original-boot','image':self.context['image'],
                   'source':self.context['source'],'loop':'/dev/loop8'}
             lease={'schema':1,'system':'Linux','boot':'original-boot','source':self.context['source'],'loop':loop,
@@ -128,6 +135,57 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         self.watch.active.return_value=[{'pid':4001,'authority':'kernel-pidfd'}]
         self.assertEqual(authority.active(),self.watch.active.return_value)
         authority.wait();self.watch.wait.assert_called_once()
+
+    def test_absence_is_observed_once_after_the_original_witnessed_helper_is_kernel_terminal(self):
+        authority=self.installed_authority();authority.prove('/dev/loop8',3001)
+        result=authority.finish();self.assertTrue(authority.retirement_complete());self.assertEqual(authority.retirement_pending(),[])
+        self.assertTrue(result['helper']['original_absent'])
+        request=json.loads((self.root/'lease-absence-3-request.json').read_bytes())
+        self.assertEqual(request,{'schema':1,'lock':self.context['lock'],'guardian':self.watch.watcher,'helper':self.helper})
+        argv=self.query.call_args.args[2];self.assertIn('observe_lease_helper_absence',argv[-1]);self.assertNotIn('import lurker_lab',argv[-1])
+        calls=self.query.call_count
+        with self.assertRaises(ValueError):authority.finish()
+        self.assertEqual(self.query.call_count,calls)
+
+    def test_present_zombie_does_not_satisfy_retirement(self):
+        authority=self.installed_authority();authority.prove('/dev/loop8',3001);self.absence_state='present'
+        with self.assertRaises(ValueError):authority.finish()
+        self.assertFalse(authority.retirement_complete());self.assertEqual(authority.retirement['helper']['state'],'present')
+        self.assertEqual(authority.retirement_pending()[0]['original_start_ticks'],74)
+
+    def test_different_birth_does_not_satisfy_original_retirement(self):
+        authority=self.installed_authority();authority.prove('/dev/loop8',3001);self.absence_change={'original_start_ticks':75}
+        with self.assertRaises(ValueError):authority.finish()
+        self.assertIsNone(authority.retirement);self.assertFalse(authority.retirement_complete())
+
+    def test_live_helper_cannot_become_absence_by_waiting(self):
+        authority=self.installed_authority();authority.prove('/dev/loop8',3001)
+        self.watch.active.return_value=[{'pid':4001,'authority':'kernel-pidfd'}];calls=self.query.call_count
+        with self.assertRaises(ValueError):authority.finish()
+        self.assertEqual(self.query.call_count,calls);self.assertFalse(authority.retirement_complete())
+
+    def test_expired_deadline_does_not_dispatch_or_clear_pending_original_absence(self):
+        authority=self.installed_authority();authority.prove('/dev/loop8',3001);calls=self.query.call_count
+        authority.deadline=utc_now()-timedelta(seconds=1)
+        with self.assertRaises(ValueError):authority.finish()
+        self.assertEqual(self.query.call_count,calls);self.assertFalse(authority.retirement_complete())
+        self.assertEqual(authority.retirement_pending()[0]['pid'],4001)
+
+    def test_absence_observation_timeout_keeps_its_original_probe_and_pending_birth(self):
+        authority=self.installed_authority();authority.prove('/dev/loop8',3001)
+        original=subprocess.Popen([sys.executable,'-c','import time;time.sleep(0.6)'],stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        self.addCleanup(original.wait)
+        def expired(*args,**kwargs):
+            native_probe._probe_children.append(original)
+            raise native_probe.NativeProbeTimeout({'pid':original.pid})
+        self.query.side_effect=expired
+        try:
+            with self.assertRaises(native_probe.NativeProbeTimeout):authority.finish()
+            self.assertFalse(authority.retirement_complete());self.assertEqual(authority.retirement_pending()[0]['pid'],4001)
+            self.assertEqual([entry['pid'] for entry in authority.active()],[original.pid]);authority.wait()
+        finally:native_probe._probe_children.remove(original)
+        self.watch.wait.assert_called_once()
 
     def test_replaced_helper_peer_or_executable_cannot_rebind_an_admitted_original_lease(self):
         authority=self.installed_authority();authority.prove('/dev/loop8',3001)
