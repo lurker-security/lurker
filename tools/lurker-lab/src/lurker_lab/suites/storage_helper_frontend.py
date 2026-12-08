@@ -1,0 +1,78 @@
+"""S04 installed-helper commands, fenced by package, capability and assertion order."""
+
+import os
+from pathlib import Path
+import platform
+
+from lurker_lab.common.records import json_bytes
+from .helper_protocol import capabilities_match, helper_json
+from .installed_helper import installed_helper, installed_package_unchanged
+from .storage_commands import STORAGE_COMMANDS, storage_helper_request
+from .storage_recipe import storage_command_assertions, storage_smoke_recipe
+
+
+class HelperStorageFrontend:
+    def __init__(self, case, inputs, identity, state, environment):
+        expected=storage_smoke_recipe(identity.host_id,'S04')
+        if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
+                or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
+                or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)):
+            raise ValueError('helper storage requires its frozen assigned login-user S04 recipe')
+        self.case,self.inputs,self.identity,self.environment=case,inputs,identity,dict(environment)
+        self.binary=installed_helper(case,state)
+        self.state=state
+        self.package_state=json_bytes({name:state.get(name) for name in ('installed','candidate','package_transaction')})
+        self.admitted=False;self.next_action=0;self.binding=None
+
+    def _expect(self, assertions):
+        self.case.guard()
+        if self.case.status!='PASS' or self.case.retained:
+            raise ValueError('helper storage cannot dispatch after a terminal or retained operation')
+        offset=len(self.case.steps)
+        if json_bytes(self.case.recipe['assertions'][offset:offset+len(assertions)])!=json_bytes(assertions):
+            raise ValueError('helper storage attempted a command before its required native assertions')
+
+    def capabilities(self):
+        from .catalog import assertion
+        expected=[assertion('capabilities-completed'),assertion('capabilities-exit',0),
+                  assertion('capabilities-json-valid'),assertion('capabilities-match')]
+        self._expect(expected)
+        if self.admitted:raise ValueError('helper storage capability admission cannot be replayed')
+        result=self.case.operation('capabilities',[self.binary,'capabilities'],self.case.work,self.environment,timeout_seconds=30)
+        self.case.check('capabilities-completed',result['status']=='completed' and not self.case.retained,
+                        argv=result['argv'],exit_value=result['exit'],duration_ms=result['duration_ms'],
+                        log=result['published_log'],failure_reason='timeout' if result['status']=='timeout' else 'assertion')
+        self.case.check('capabilities-exit',result['exit'])
+        with Path(result['log']).open('rb') as stream:value=helper_json(stream.read(65537))
+        self.case.check('capabilities-json-valid',value is not None)
+        self.case.check('capabilities-match',capabilities_match(value,self.case.recipe['parameters']['capabilities']))
+        self.admitted=True
+        return value
+
+    def command(self, action, image, mountpoint, passphrase=None):
+        if not self.admitted or self.next_action>=len(STORAGE_COMMANDS) or action!=STORAGE_COMMANDS[self.next_action]:
+            raise ValueError('helper storage command changed its admitted lifecycle order')
+        self._expect(storage_command_assertions('helper',action))
+        request=storage_helper_request(self.identity.host_id,action,image,mountpoint,passphrase)
+        paths=(image,mountpoint)
+        if self.binding is not None and self.binding!=paths:raise ValueError('helper storage changed its original fixture paths')
+        self.binding=paths
+        bound=json_bytes({name:self.state.get(name) for name in ('installed','candidate','package_transaction')})==self.package_state
+        try:observed=installed_package_unchanged(self.state) if bound else {'bytes_match':False,'admin_owned':False}
+        except (OSError,ValueError,KeyError,TypeError):observed={'bytes_match':False,'admin_owned':False}
+        self.case.add_evidence(action+'-installed-source',observed)
+        self.case.check(action+'-installed-source-match',observed.get('bytes_match') is True and observed.get('admin_owned') is True)
+        self.case.cleanup='unknown'
+        result=self.case.private_json_operation(action,[self.binary,'run'],self.case.work,self.environment,self.inputs,
+                                               request,timeout_seconds=600)
+        self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained,
+                        argv=result['argv'],exit_value=result['exit'],duration_ms=result['duration_ms'],
+                        log=result['published_log'],failure_reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'assertion')
+        self.case.check(action+'-private-protocol-valid',result['protocol_valid'])
+        self.case.check(action+'-exit',result['exit'])
+        facts=result['response']
+        for suffix,field in (('response-json-valid','response_valid'),('response-ok','ok'),
+                             ('response-error-absent','error_absent'),('stderr-empty','stderr_empty')):
+            self.case.check(action+'-'+suffix,facts[field])
+        self.next_action+=1
+        return result

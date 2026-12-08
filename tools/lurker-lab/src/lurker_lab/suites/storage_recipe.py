@@ -23,7 +23,8 @@ def storage_smoke_key(host, identifier):
 
 def storage_command_assertions(frontend, label):
     if frontend not in {'cli','helper'}:raise ValueError('unknown installed storage frontend')
-    result=[assertion(label+'-completed'),assertion(label+'-private-protocol-valid'),assertion(label+'-exit',0)]
+    result=[assertion(label+'-installed-source-match'),assertion(label+'-completed'),
+            assertion(label+'-private-protocol-valid'),assertion(label+'-exit',0)]
     if frontend=='helper':
         result += [assertion(label+'-'+name) for name in ('response-json-valid','response-ok','response-error-absent','stderr-empty')]
     return result
