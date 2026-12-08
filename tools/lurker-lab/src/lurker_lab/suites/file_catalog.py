@@ -4,13 +4,15 @@ import copy
 
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import BITCOIN, assertion, key_for
-from .cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, HMAC_SHA1, PBKDF2, PWRI_KEK
+from .cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, HKDF_SHA256, HMAC_SHA1, ML_KEM_768, ML_KEM_1024, PBKDF2, PWRI_KEK
 
 
 CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1tagpq1)"
 GPG_PROFILE = {'cipher': 9, 's2k_type': 3, 'hash': 10, 'count': 65011712}
 GPG_WRONG_PASSPHRASE = 'GnuPG could not decrypt the file with the supplied passphrase.'
 CMS_KEY_LENGTH_DIAGNOSTIC = 'A CMS AES keyfile must contain 32 raw bytes or 64 hex digits.'
+CMS_CERTIFICATE_LABELS = ('fixture-ca', 'fixture-alice-key', 'fixture-alice-public', 'fixture-alice-certificate',
+                          'fixture-bob-key', 'fixture-bob-public', 'fixture-bob-certificate')
 GPG_AES_STATUSES = {name: {'line': '[GNUPG:] DECRYPTION_INFO ' + fields} for name, fields in (
     ('mdc', '2 9 0'), ('mdc-legacy', '2 9'), ('eax', '0 9 1'), ('ocb', '0 9 2'), ('gcm', '0 9 3'),
     ('mdc-compliance', '2 9 0 0'), ('eax-compliance', '0 9 1 0'), ('ocb-compliance', '0 9 2 0'), ('gcm-compliance', '0 9 3 0'))}
@@ -163,3 +165,34 @@ def cms_shared_recipe(host):
                            'key_profile': {'kind': 'key', 'wrap_algorithm': AES256_WRAP, 'wrapped_key_bytes': 40},
                            'openssl_queries': {'version': 8 if happy_only else 9, 'modules-directory': 8 if happy_only else 9, 'other': 0},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
+
+
+def cms_recipient_recipe(host):
+    if host not in HOST_IDS:
+        raise ValueError('unknown native file case profile')
+    assertions = [assertion(name) for name in ('installed-artifact-match', 'pinned-input-match', 'cms-provider-match')]
+    for label in CMS_CERTIFICATE_LABELS:
+        assertions += [assertion(label + '-terminal-protocol'), assertion(label + '-exit', 0)]
+    assertions += [assertion(name) for name in ('credentials-private', 'recipient-credentials-distinct', 'encrypt-terminal-protocol')]
+    assertions += [assertion('encrypt-exit', 0), assertion('cipher-private'), assertion('cipher-distinct'), assertion('cms-recipient-profile')]
+    for person in ('alice', 'bob'):
+        assertions += [assertion(person + '-decrypt-terminal-protocol'), assertion(person + '-decrypt-exit', 0),
+                       assertion(person + '-restored-byte-match'), assertion(person + '-restored-private'),
+                       assertion(person + '-reference-terminal-protocol'), assertion(person + '-reference-exit', 0),
+                       assertion(person + '-reference-byte-match'), assertion(person + '-reference-private')]
+    assertions += [assertion(name) for name in ('cms-invocations-bound', 'reference-tools-bound', 'source-unchanged', 'cleanup-complete')]
+    kem_profiles = []
+    for kem, length in ((ML_KEM_768, 1088), (ML_KEM_1024, 1568)):
+        kem_profiles.append({'kind': 'kem', 'identifier_kind': 'issuer-and-serial', 'kem_algorithm': kem, 'kem_parameters': 'absent',
+                             'encapsulation_bytes': length, 'kdf': HKDF_SHA256, 'kdf_parameters': 'absent', 'kek_bytes': 32,
+                             'ukm_bytes': None, 'wrap_algorithm': AES256_WRAP, 'wrap_parameters': 'absent', 'wrapped_key_bytes': 40})
+    return {'schema': 1, 'key': key_for(host, 'E07'), 'id': 'E07', 'host': host, 'suite': 'file',
+            'operation': 'cms-recipients', 'artifact_kind': 'installed', 'timeout_seconds': 600,
+            'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
+            'phase': 'exercise', 'cleanup': 'private-files-removed',
+            'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': host == 'macos',
+                           'content_profile': {'content_type': AUTH_ENVELOPE, 'encrypted_content_type': DATA,
+                                               'cipher': AES256_GCM, 'nonce_bytes': 12, 'tag_bytes': 16},
+                           'kem_profiles': kem_profiles,
+                           'openssl_queries': {'version': 3, 'modules-directory': 3, 'other': 0},
+                           'private_diagnostics': {}}, 'assertions': assertions}

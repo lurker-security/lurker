@@ -5,10 +5,35 @@ from lurker_lab.suites.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
 from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
-from lurker_lab.suites.file_catalog import CMS_KEY_LENGTH_DIAGNOSTIC, cms_shared_recipe
+from lurker_lab.suites.file_catalog import CMS_CERTIFICATE_LABELS, CMS_KEY_LENGTH_DIAGNOSTIC, cms_recipient_recipe, cms_shared_recipe
 
 
 class FileCatalogTests(unittest.TestCase):
+    def test_cms_recipient_recipe_requires_both_kem_types_and_four_separate_restorations(self):
+        for host in HOST_IDS:
+            recipe = cms_recipient_recipe(host)
+            parts = case_key(recipe['key'])
+            self.assertEqual((parts[2], parts[5:9]), ('openssl', ['file', 'login-user', 'cli', 'certificates']))
+            self.assertEqual(parts[-1], 'happy-only' if host == 'macos' else 'default')
+            identifiers = [item['id'] for item in recipe['assertions']]
+            self.assertEqual(len(identifiers), len(set(identifiers)))
+            for label in CMS_CERTIFICATE_LABELS:
+                self.assertIn(label + '-terminal-protocol', identifiers)
+                self.assertIn(label + '-exit', identifiers)
+            for person in ('alice', 'bob'):
+                self.assertIn(person + '-restored-byte-match', identifiers)
+                self.assertIn(person + '-reference-byte-match', identifiers)
+            self.assertEqual([item['encapsulation_bytes'] for item in recipe['parameters']['kem_profiles']], [1088, 1568])
+            self.assertEqual(recipe['parameters']['openssl_queries'], {'version': 3, 'modules-directory': 3, 'other': 0})
+            self.assertEqual(identifiers[-4:], ['cms-invocations-bound', 'reference-tools-bound', 'source-unchanged', 'cleanup-complete'])
+            for item in recipe['assertions']:
+                validate_expected(item['comparison'], item['expected'])
+        first = cms_recipient_recipe('debian')
+        first['parameters']['kem_profiles'][0]['kek_bytes'] = 0
+        self.assertEqual(cms_recipient_recipe('debian')['parameters']['kem_profiles'][0]['kek_bytes'], 32)
+        with self.assertRaisesRegex(ValueError, 'unknown native'):
+            cms_recipient_recipe('unknown')
+
     def test_cms_shared_recipe_separates_three_envelopes_and_checks_both_key_representations(self):
         for host in HOST_IDS:
             recipe = cms_shared_recipe(host)
