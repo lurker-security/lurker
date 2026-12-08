@@ -80,20 +80,77 @@ Do not import a user-controlled tool archive in the privileged process.
 | `retire-unstarted` | Require unchanged ownership and tree, no execution marker, and an absent or replaced original preparer. Remove only that owned root. |
 | `startup` | Run the fixed CLI `--help` command after the native root, identity, and terminal checks. Record the original child and supervisor. |
 | `retire-startup` | Require the original child terminal proof, an absent or replaced supervisor, no native process references, and an unchanged root tree. |
+| `retire-unprepared` | Require the original created inode, a stopped preparer, no execution or device intent, and no native users. Remove only an ordinary incomplete tree. |
+| `retire-device-preparation` | Apply the incomplete-tree checks. Require the saved native mount lease. Normally unmount that same device filesystem before removing the ordinary tree. |
 
 Use `/var/db/lurker-lab/file-roots/TRANSACTION` for the root-owned journal.
 Require a private mode-0700 journal and an exclusive native file lock.
 Keep the claim and specification digest unchanged across requests.
 Record the original preparation PID and native process birth before copying runtime files.
+Record the created root device and inode before the first copy.
 Make successful repeat preparation and retirement return the original result.
 Refuse a changed description, forged owner, uncertain preparation, or uncertain retirement.
 
 Keep the runtime root below that private journal. Give its empty work directories to the login user with mode 0700.
 Seal the complete unstarted tree with file digests, inode identities, owners, modes, and link counts.
-Reject links, special files, unexpected filesystems, excessive depth, and oversized inventories.
+Reject links, special files, and additional filesystems except those in the fixed file I/O profile below.
+Reject excessive depth and oversized inventories.
 Retirement requires the same complete tree and a native observation of the original preparer's termination.
 An existing `runs` marker prohibits unstarted retirement. This operation cannot clean up an executed case.
 Keep all journal records after retiring the runtime root. Keep the machine lock when ownership remains uncertain.
+
+## File I/O profile
+
+Schema 1 keeps the existing runtime-only description.
+Schema 2 requires `io_profile` with the value `file`. No request can select a device path or number.
+`isolation_devices.py` observes the native null, terminal, random, and urandom devices.
+Require root ownership and fixed native aliases. Keep their current device identities.
+Do not change a host device or the host device configuration.
+
+On Linux, NetBSD, and OpenBSD, create only those four character nodes inside the owned root.
+Use mode 0666 for null and terminal access. Use mode 0444 for entropy input.
+Bind each created node to its native source, inode, device number, mode, and owner.
+Inspect nodes without opening them. Require the same complete selection during later tree checks.
+Do not create storage, memory, or arbitrary character devices.
+
+FreeBSD and DragonFly require native device filesystems.
+`isolation_devfs.py` mounts one private `devfs` below the owned root.
+Record the native mount row, mounted inode, underlying directory inode, rules, and visible device selection.
+Hide devices outside the specified selection. Keep ordinary runtime traversal outside this leased filesystem.
+Compare the same mount and rules before use and retirement.
+
+FreeBSD uses a new, unused ruleset number. Keep the fixed null and entropy devices and the native terminal provider.
+Its `/dev/tty` lookup uses `ctty` or the current controlling terminal.
+Permit the native `pts` directory to appear when a terminal is allocated.
+Require numeric terminal names and native device identities and permissions.
+Do not use transient terminal counts or directory link counts as the mount identity.
+Give the newly allocated slave descriptor to the login account with mode 0600.
+Use a temporary rule for that exact terminal node in the private mount.
+Retire that rule after the original child terminates and before closing the terminal master.
+
+DragonFly applies a private rules file to this mount only.
+Its required device-control node remains restricted to root with mode 0600.
+The unprivileged control program must fail to open that node.
+
+Retirement uses normal unmount. Never force an unmount.
+Verify mount absence and the original empty underlying directory before root removal.
+On FreeBSD, verify the owned rules before deleting them. Refuse deletion if another mount uses those rules.
+Require the original ruleset inventory after retirement. Keep every journal and private rules file.
+
+## Incomplete preparation
+
+The incomplete-tree actions require the same claim, created root inode, and original preparation process.
+Require that process to be absent or replaced. Reject every execution marker and every completed preparation.
+Permit only the declared runtime file paths and their ordinary parent directories.
+Require bounded partial copies. Verify the digest of each complete copy.
+Require no native root or runtime-file users. Repeat the tree observation before removal.
+
+The ordinary action refuses any device preparation intent.
+The device action requires a recorded mounted identity and unchanged native lease.
+It can retire an unexecuted mount whose visible-device check failed.
+It must verify the ordinary tree again after normal unmount.
+A device intent without a proven mounted identity remains unresolved.
+Neither action can retire a started command or a root with private payload changes.
 
 ## Native startup and unchanged-tree retirement
 
@@ -126,17 +183,19 @@ Permit its kernel PID-zero rows. Reject an empty global inventory, unknown heade
 Verify the unchanged sealed tree again after process observation. Remove only the owned runtime root.
 Keep every journal. Refuse retirement while the original supervisor or another root user remains live.
 
-Startup retirement accepts only an unchanged runtime tree. It cannot remove a root with payload changes or new device nodes.
+Startup retirement accepts the unchanged runtime tree and its originally sealed device profile.
+It cannot remove a root with payload changes or additional device nodes.
 Do not use unstarted retirement for a startup transaction, including a refused or failed start.
 
 ## Implementation boundary and required completion
 
 Discovery observation, runtime inputs, bounded copies, and protected unstarted-root preparation and retirement are implemented.
 The fixed credential-free startup runner and unchanged-tree startup retirement are also implemented.
+The native file I/O profile and guarded incomplete-preparation retirement are implemented.
 These functions do not yet supply an executable E11 case.
 A runtime manifest alone does not prove that a program starts in a new root.
 
-Complete payload seeding, private credential input, native terminal device access, and the lifecycle of changed execution roots.
+Complete payload seeding, private credential input, and the lifecycle of changed execution roots.
 Verify the copied optional backends, required loader configuration, and cleanup on each VM.
 Never execute a product or a copied backend as root.
 Keep credentials out of arguments, environment values, configuration records, and public logs.
@@ -165,6 +224,12 @@ Use this name-independent ELF fixture at the installed CLI boundary. Do not depe
 It enters each prepared root, removes privilege, verifies the controlling terminal and native root observation,
 starts the inert fixture, checks repeat results, rejects unstarted retirement, and retires the unchanged root.
 Run `test_isolation_child.py`, `test_isolation_references.py`, and `test_isolation_startup.py` for the transition and retirement guards.
+Run `test_isolation_devices.py`, `test_isolation_devfs.py`, and `test_isolation_unprepared.py` for the device and incomplete-tree guards.
+Run `test_isolation_file_io_native.py` with both native manifests on an assigned VM.
+It compiles `tests/fixtures/isolation-file-io.c` on that VM and selects the schema-2 profile.
+The unprivileged program reopens its controlling terminal, uses null input and output, reads entropy, and opens random input.
+It also checks denial of the DragonFly device-control node.
+Require unchanged host device metadata and completed owned-root retirement in both missing-backend configurations.
 These controls do not execute an installed Lurker artifact or a copied optional backend. They do not qualify E11.
 A missing manifest gives an explicit skip. A skip supplies no native evidence.
 
@@ -183,3 +248,10 @@ The native interface references are:
 - https://man.freebsd.org/cgi/man.cgi?query=fstat&sektion=1
 - https://man.dragonflybsd.org/?command=fstat&section=1
 - https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/master/sys/kern/kern_prot.c
+- https://man7.org/linux/man-pages/man2/mknod.2.html
+- https://man.netbsd.org/mknod.2
+- https://man.openbsd.org/mknod.2
+- https://man.freebsd.org/cgi/man.cgi?query=devfs&sektion=8
+- https://man.freebsd.org/cgi/man.cgi?query=mknod&sektion=8
+- https://raw.githubusercontent.com/freebsd/freebsd-src/main/sys/kern/tty_tty.c
+- https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/master/sbin/devfsctl/devfsctl.8
