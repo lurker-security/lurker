@@ -59,11 +59,17 @@ class IsolationReferenceControls(unittest.TestCase):
                 calls = []
                 def query(argv):
                     calls.append(argv)
+                    if system == 'DragonFly':
+                        return {'exit': 0, 'stderr': '', 'stdout':
+                            'USER CMD PID FD PATH INUM MODE SZ|DV R/W\n'
+                            'root swapper 0 root / 1 drwxr-xr-x offset:0 r\n'
+                            'user worker 23 root ' + str(self.root) + ' ' + str(self.root.stat().st_ino) + ' drwxr-xr-x offset:0 r\n'}
                     return observed
                 result = root_references(self.root, [str(self.root)], query, system)
                 expected = 24 if system in {'FreeBSD', 'DragonFly'} else 25
                 self.assertEqual(result['processes'], [23, expected])
-                self.assertEqual(calls, [['/usr/bin/fstat', str(self.root)]])
+                self.assertEqual(calls, [['/usr/bin/fstat', '-m', '-w'] if system == 'DragonFly'
+                                         else ['/usr/bin/fstat', str(self.root)]])
                 self.assertEqual((first.call_count, second.call_count), (1, 0) if expected == 24 else (0, 1))
 
     def test_unknown_native_formats_and_missing_root_inventory_refuse_cleanup(self):
@@ -74,3 +80,10 @@ class IsolationReferenceControls(unittest.TestCase):
                     root_references(self.root, [str(self.root)], lambda _: observed, 'OpenBSD')
             with self.assertRaisesRegex(ValueError, 'omits its root'):
                 root_references(self.root, [], None, 'OpenBSD')
+
+    def test_dragonfly_requires_a_nonempty_global_inventory_and_the_original_root_inode(self):
+        header = 'USER CMD PID FD PATH INUM MODE SZ|DV R/W\n'
+        for output in ('USER CMD PID FD\n', header,
+                       header + 'user worker 23 root ' + str(self.root) + ' 0 drwxr-xr-x offset:0 r\n'):
+            with patch('platform.system', return_value='DragonFly'), self.assertRaises(ValueError):
+                root_references(self.root, [str(self.root)], lambda _: {'exit': 0, 'stderr': '', 'stdout': output}, 'DragonFly')

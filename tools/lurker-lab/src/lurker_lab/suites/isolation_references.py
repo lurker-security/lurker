@@ -61,17 +61,29 @@ def root_references(root, paths, query, system):
         # Every descendant inherits its process root, including a process that
         # closes all ordinary files. Native fstat's vnode filter includes this
         # root reference. File/map observation below also checks outside users.
-        result = query(['/usr/bin/fstat', str(root)])
+        # DragonFly's filename filter also omits live chroot vnodes. Its wide
+        # unfiltered inventory exposes the exact root path and inode instead.
+        dragonfly = system == 'DragonFly'
+        result = query(['/usr/bin/fstat', '-m', '-w'] if dragonfly else ['/usr/bin/fstat', str(root)])
         lines = result['stdout'].splitlines()
-        if (result['exit'] != 0 or result['stderr'] or not lines
-                or lines[0].split()[:4] != ['USER', 'CMD', 'PID', 'FD'] or lines[0].split()[-1] != 'NAME'):
+        header = lines[0].split() if lines else []
+        valid_header = (header == ['USER', 'CMD', 'PID', 'FD', 'PATH', 'INUM', 'MODE', 'SZ|DV', 'R/W'] if dragonfly
+                        else len(header) >= 9 and header[:4] == ['USER', 'CMD', 'PID', 'FD'] and header[-1] == 'NAME')
+        if result['exit'] != 0 or result['stderr'] or not valid_header or (dragonfly and len(lines) < 2):
             raise ValueError('isolated root native vnode inventory is unavailable')
         users = set()
         for line in lines[1:]:
             fields = line.split()
-            if len(fields) < 9 or not fields[2].isdigit() or int(fields[2]) <= 0:
+            if not fields:
+                continue
+            if len(fields) < (5 if dragonfly else 9) or not fields[2].isdigit() or int(fields[2]) < (0 if dragonfly else 1):
                 raise ValueError('isolated root native vnode owner is malformed')
-            users.add(int(fields[2]))
+            if not dragonfly:
+                users.add(int(fields[2]))
+            elif fields[3] == 'root' and fields[4] == str(root):
+                if len(fields) < 9 or fields[5] != str(original.st_ino) or not fields[6].startswith('d'):
+                    raise ValueError('isolated root native vnode identity differs from its original inode')
+                users.add(int(fields[2]))
         roots = {'processes': sorted(users), 'observed_rows': len(lines) - 1}
         files = (bsd_file_references(paths, query) if system in {'FreeBSD', 'DragonFly'}
                  else other_bsd_file_references(paths, query, system))
