@@ -5,9 +5,37 @@ from lurker_lab.suites.assertions import validate_expected
 from lurker_lab.suites.catalog import BITCOIN, PILOT_IDS, pilot_recipes, qualification_catalog
 from lurker_lab.suites.file_catalog import CLASSICAL_DIAGNOSTIC, GPG_PROFILE, GPG_WRONG_PASSPHRASE, age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe, gpg_mixed_recipe
 from lurker_lab.suites.schema import case_key
+from lurker_lab.suites.file_catalog import CMS_KEY_LENGTH_DIAGNOSTIC, cms_shared_recipe
 
 
 class FileCatalogTests(unittest.TestCase):
+    def test_cms_shared_recipe_separates_three_envelopes_and_checks_both_key_representations(self):
+        for host in HOST_IDS:
+            recipe = cms_shared_recipe(host)
+            parts = case_key(recipe['key'])
+            self.assertEqual(parts[2], 'openssl')
+            self.assertEqual(parts[5:9], ['file', 'login-user', 'cli', 'passphrase-and-shared-key'])
+            identifiers = [item['id'] for item in recipe['assertions']]
+            self.assertEqual(len(identifiers), len(set(identifiers)))
+            for run in ('passphrase', 'raw-key', 'hex-key'):
+                self.assertIn(run + '-cms-profile', identifiers)
+                self.assertIn(run + '-reference-proof', identifiers)
+            for run in ('raw-key', 'hex-key'):
+                for credential in ('raw', 'hex'):
+                    self.assertIn(run + '-' + credential + '-restored-byte-match', identifiers)
+            self.assertEqual(recipe['parameters']['password_profile']['iterations'], 1400000)
+            if host == 'macos':
+                self.assertEqual(parts[-1], 'happy-only')
+                self.assertNotIn('invalid-key-exit', identifiers)
+                self.assertEqual(recipe['parameters']['private_diagnostics'], {})
+            else:
+                self.assertIn('invalid-key-output-absent', identifiers)
+                self.assertEqual(recipe['parameters']['private_diagnostics'], {'invalid-key': {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}})
+            for item in recipe['assertions']:
+                validate_expected(item['comparison'], item['expected'])
+        with self.assertRaisesRegex(ValueError, 'unknown native'):
+            cms_shared_recipe('unknown')
+
     def test_mixed_gpg_requires_both_private_keyrings_and_three_shared_restorations(self):
         for host in HOST_IDS:
             recipe = gpg_mixed_recipe(host)

@@ -4,11 +4,13 @@ import copy
 
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import BITCOIN, assertion, key_for
+from .cms_metadata import AES256_CBC, AES256_GCM, AES256_WRAP, AUTH_ENVELOPE, DATA, HMAC_SHA1, PBKDF2, PWRI_KEK
 
 
 CLASSICAL_DIAGNOSTIC = "Expected a post-quantum age recipient (age1pq1 or age1tagpq1)"
 GPG_PROFILE = {'cipher': 9, 's2k_type': 3, 'hash': 10, 'count': 65011712}
 GPG_WRONG_PASSPHRASE = 'GnuPG could not decrypt the file with the supplied passphrase.'
+CMS_KEY_LENGTH_DIAGNOSTIC = 'A CMS AES keyfile must contain 32 raw bytes or 64 hex digits.'
 GPG_AES_STATUSES = {name: {'line': '[GNUPG:] DECRYPTION_INFO ' + fields} for name, fields in (
     ('mdc', '2 9 0'), ('mdc-legacy', '2 9'), ('eax', '0 9 1'), ('ocb', '0 9 2'), ('gcm', '0 9 3'),
     ('mdc-compliance', '2 9 0 0'), ('eax-compliance', '0 9 1 0'), ('ocb-compliance', '0 9 2 0'), ('gcm-compliance', '0 9 3 0'))}
@@ -126,4 +128,38 @@ def gpg_mixed_recipe(host):
             'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': happy_only, 'gpg_profile': copy.deepcopy(GPG_PROFILE),
                            'gpg_agent_exit_codes': [0, 2],
                            'gpg_invocations': {'alice': 1, 'bob': 1, 'empty': 3 if happy_only else 4},
+                           'private_diagnostics': diagnostics}, 'assertions': assertions}
+
+
+def cms_shared_recipe(host):
+    if host not in HOST_IDS:
+        raise ValueError('unknown native file case profile')
+    happy_only = host == 'macos'
+    assertions = [assertion(name) for name in ('installed-artifact-match', 'pinned-input-match', 'cms-provider-match', 'credentials-private')]
+    for run, credentials in (('passphrase', ('passphrase',)), ('raw-key', ('raw', 'hex')), ('hex-key', ('raw', 'hex'))):
+        assertions += [assertion(run + '-encrypt-terminal-protocol'), assertion(run + '-encrypt-exit', 0),
+                       assertion(run + '-cipher-private'), assertion(run + '-cipher-distinct'), assertion(run + '-cms-profile')]
+        for credential in credentials:
+            prefix = run + '-' + credential
+            assertions += [assertion(prefix + '-decrypt-terminal-protocol'), assertion(prefix + '-decrypt-exit', 0),
+                           assertion(prefix + '-restored-byte-match'), assertion(prefix + '-restored-private')]
+        assertions += [assertion(run + '-reference-terminal-protocol'), assertion(run + '-reference-exit', 0),
+                       assertion(run + '-reference-proof'), assertion(run + '-reference-byte-match'), assertion(run + '-reference-private')]
+    diagnostics = {}
+    if not happy_only:
+        assertions += [assertion('invalid-key-terminal-protocol'), assertion('invalid-key-exit', {'min': 1, 'max': 255}, 'integer-range'),
+                       assertion('invalid-key-diagnostic'), assertion('invalid-key-output-absent'), assertion('private-staging-absent')]
+        diagnostics['invalid-key'] = {'key-length': CMS_KEY_LENGTH_DIAGNOSTIC}
+    assertions += [assertion(name) for name in ('cms-invocations-bound', 'source-unchanged', 'cleanup-complete')]
+    return {'schema': 1, 'key': key_for(host, 'E06'), 'id': 'E06', 'host': host, 'suite': 'file',
+            'operation': 'cms-shared', 'artifact_kind': 'installed', 'timeout_seconds': 600,
+            'requires': [key_for(host, 'B05')], 'fixture': 'bitcoin-pdf', 'privilege': 'login-user',
+            'phase': 'exercise', 'cleanup': 'private-files-removed',
+            'parameters': {'input': copy.deepcopy(BITCOIN), 'happy_only': happy_only,
+                           'content_profile': {'content_type': AUTH_ENVELOPE, 'encrypted_content_type': DATA,
+                                               'cipher': AES256_GCM, 'nonce_bytes': 12, 'tag_bytes': 16},
+                           'password_profile': {'kind': 'password', 'kdf': PBKDF2, 'iterations': 1400000,
+                                                'prf': HMAC_SHA1, 'wrap_algorithm': PWRI_KEK, 'wrap_cipher': AES256_CBC, 'wrap_iv_bytes': 16},
+                           'key_profile': {'kind': 'key', 'wrap_algorithm': AES256_WRAP, 'wrapped_key_bytes': 40},
+                           'openssl_queries': {'version': 8 if happy_only else 9, 'modules-directory': 8 if happy_only else 9, 'other': 0},
                            'private_diagnostics': diagnostics}, 'assertions': assertions}
