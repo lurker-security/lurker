@@ -516,4 +516,59 @@ Run these controls, `test_file_objects.py`, and `test_file_output_recipe.py` on 
 They supply native filesystem and tool-policy evidence. They do not qualify an installed Lurker artifact.
 A Mac policy control on a VM supplies no native Mac acceptance.
 
+## E10 implementation and tool controls
+
+`file_truncated_recipe.py` defines one E10 key per backend and host.
+`file_truncated.py` executes each VM case against the admitted installed CLI.
+Use the same independent Python, GnuPG passphrase, and CMS shared-provider requirements as E09.
+Keep B05 admission. Keep the eight-case development pilot unchanged.
+
+Encrypt a private copy of the pinned PDF with a new passphrase.
+Require a private, nonempty ciphertext of more than 64 bytes, bounded at 16 MiB.
+Restore that complete ciphertext first. Compare the restored PDF byte for byte and require mode 0600.
+Require unchanged source and ciphertext identities and digests before creating a damaged copy.
+A failed baseline cannot supply a valid truncation test.
+
+Create three separate private copies of the original ciphertext:
+
+1. Keep its first eight bytes.
+2. Keep half its bytes, rounded down.
+3. Remove its final byte.
+
+Check the exact prefix bytes and length before each operation. Require a new, absent destination.
+Decrypt each copy with the same passphrase through the private terminal channel.
+Require a nonzero exit and a frozen read, unlock, or authenticated-payload error class for that backend.
+Do not accept an unrelated dependency or authorization error as a decryption error.
+Keep native command output withheld. Publish only the declared diagnostic matches.
+Require an absent destination, including absence of a dangling symbolic link.
+Require no private staging files and no partial plaintext after each rejection.
+Compare every original and damaged input with its saved identity and digest after each operation.
+Include the valid baseline plaintext in these preservation checks.
+
+Require exactly five confined GnuPG invocations or five OpenSSL version and module-directory query pairs.
+Verify private service absence and remove the private fixtures only after terminal commands.
+Retain unresolved process ownership. A timeout cannot supply a successful rejection result.
+
+The current physical Mac permits happy cases only. Keep its three E10 keys visible with the
+`negative-policy-blocked` variant. Return a setup block with the `physical-mac-happy-only` policy.
+Do this before installed-product lookup, provider selection, credential generation, or private payload creation.
+Do not execute a truncated decryption there. Do not report this policy block as a pass or completed coverage.
+
+`test_file_truncated.py` uses explicit inert formats and providers to check the predefined failure assertions.
+It covers the baseline, private permissions, all truncation sizes, partial or empty output, dangling output links,
+leftover staging files, changed inputs, unclassified errors, false success, and incorrect backend counts.
+`test_file_truncated_native.py` repeats the adapter controls with actual upstream ciphertexts on native VMs.
+Use real GnuPG passphrase operations and native CMS password operations.
+Require GnuPG's authenticated completion status as well as its exit status before reading a reference output.
+The age control uses a fresh private hybrid identity below the inert CLI boundary.
+It checks real encrypted truncations. It does not check Lurker's age passphrase profile.
+
+Set `LURKER_LAB_FILE_TOOLS` to an absolute JSON manifest path for the optional native controls.
+Supply the selected `age`, `age-keygen`, `gpg`, and `openssl` executable paths, and the CMS `library` object.
+Use the ready setup observations. The library object contains its canonical `path`, `sha256`, and `version`.
+An absent manifest gives four explicit skips. A skip supplies no native acceptance evidence.
+All controls retain an inert installed-CLI boundary and map native refusals to the declared fixture diagnostics.
+They do not qualify an installed Lurker artifact or prove its native diagnostic mapping.
+A Mac policy control on a VM supplies no native Mac acceptance.
+
 The [SSH development recipe](recipes/file-encryption.json) builds and exercises the CLI on a selected host. The installed-package cases use the candidate binary instead.
