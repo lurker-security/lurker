@@ -14,6 +14,20 @@ from .storage_recipe import storage_command_assertions,storage_smoke_recipe
 from .storage_cleanup import cleanup_storage_close
 
 
+def linux_installed_lease_tools(state,binary):
+    installed=state.get('installed',{})
+    if binary!='/usr/lib/lurker/bin/lurker' or installed.get('layout','linux')!='linux':
+        raise ValueError('Linux CLI lease tools differ from the fixed installed package layout')
+    files=installed.get('files',{});tools={}
+    for role,name in (('cli','lurker'),('helper','lurker-helper')):
+        record=files.get('usr/lib/lurker/bin/'+name)
+        if (not isinstance(record,dict) or record.get('executable') is not True or not isinstance(record.get('sha256'),str)
+                or re.fullmatch('[a-f0-9]{64}',record['sha256']) is None):
+            raise ValueError('Linux CLI lease lacks its installed executable package digest')
+        tools[role+'_sha256']=record['sha256']
+    return tools
+
+
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
         expected=storage_smoke_recipe(identity.host_id,'S03')
@@ -30,6 +44,7 @@ class CliStorageFrontend:
         self.case,self.inputs,self.identity,self.state=case,inputs,identity,state
         self.owner=load_json(json_bytes(owner));self.environment=dict(environment)
         self.binary=installed_candidate(case,state)
+        self.lease_tools=linux_installed_lease_tools(state,self.binary) if identity.system=='Linux' else None
         self.package_state=json_bytes({name:state.get(name) for name in ('installed','candidate','package_transaction')})
         self.next_action=0;self.binding=None;self.source_binding=None;self.last_dispatched=None
 
@@ -54,7 +69,7 @@ class CliStorageFrontend:
             raise ValueError('CLI storage requires its private printable smoke passphrase')
         context=None
         if linux and not closing:
-            context=linux_prompt_context(self.identity.host_id,action,image,mountpoint,self.owner,source)
+            context=linux_prompt_context(self.identity.host_id,action,image,mountpoint,self.owner,source,lease_tools=self.lease_tools)
             if source is not None:
                 if self.source_binding is not None and self.source_binding!=json_bytes(source):
                     raise ValueError('CLI storage changed its original encrypted source identity')

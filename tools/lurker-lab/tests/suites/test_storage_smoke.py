@@ -42,7 +42,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_payload_case',side_effect=self.payload))
         self.enterContext(patch('lurker_lab.suites.storage_smoke.LinuxStorageFixture',side_effect=self.fixture))
 
-    def admit_cli(self,case,state):case.check('installed-artifact-match',True);return '/installed/lurker'
+    def admit_cli(self,case,state):case.check('installed-artifact-match',True);return '/usr/lib/lurker/bin/lurker'
     def admit_helper(self,case,state):
         self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/installed/lurker-helper'
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
@@ -112,7 +112,10 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         for index,identifier in enumerate(ids):case.check(identifier,not (self.bad_payload and index==4))
         case.check(('namespace-' if phase=='namespace' else 'payload-'+phase+'-')+'source-chain-stable',True)
 
-    def run_case(self,case):return linux_storage_smoke(case,self.inputs,self.identity,{},self.root/'archive',self.owner)
+    def run_case(self,case):
+        state={'installed':{'files':{'usr/lib/lurker/bin/lurker':{'executable':True,'sha256':'c'*64},
+                                     'usr/lib/lurker/bin/lurker-helper':{'executable':True,'sha256':'d'*64}}}}
+        return linux_storage_smoke(case,self.inputs,self.identity,state,self.root/'archive',self.owner)
 
     def test_both_frontends_execute_the_full_frozen_order_and_all_individual_assertions(self):
         for identifier in ('S03','S04'):

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend,linux_installed_lease_tools
 from lurker_lab.suites.storage_commands import STORAGE_COMMANDS
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 
@@ -24,7 +24,7 @@ class StorageCliFrontendControls(unittest.TestCase):
 
     def admit(self,case,state):
         case.check('installed-artifact-match',True)
-        return '/admitted/lurker'
+        return '/usr/lib/lurker/bin/lurker' if self.identity.system=='Linux' else '/admitted/lurker'
 
     def setup_host(self,host,system):
         self.system.return_value=system
@@ -41,7 +41,9 @@ class StorageCliFrontendControls(unittest.TestCase):
                          'argv':['/admitted/lurker'],'duration_ms':1,'published_log':'withheld'})
         self.owner={'schema':1,'token':'b'*32,'operation':'smoke-control','machine':self.identity.machine,
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':host}
-        self.state={};self.frontend=CliStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state,{},owner=self.owner)
+        self.state={'installed':{'files':{'usr/lib/lurker/bin/lurker':{'executable':True,'sha256':'c'*64},
+                                         'usr/lib/lurker/bin/lurker-helper':{'executable':True,'sha256':'d'*64}}}}
+        self.frontend=CliStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state,{},owner=self.owner)
 
     def complete_until(self,identifier):
         while self.case.recipe['assertions'][len(self.case.steps)]['id']!=identifier:
@@ -59,10 +61,11 @@ class StorageCliFrontendControls(unittest.TestCase):
             call=self.case.private_terminal_operation.call_args
             if closing:
                 self.assertEqual(call.args[5:7],([],[]));self.assertNotIn('storage_context',call.kwargs)
-                self.assertEqual(call.args[1],['/admitted/lurker','unmount','--type','auto','/protected/mount'])
+                self.assertEqual(call.args[1],[self.frontend.binary,'unmount','--type','auto','/protected/mount'])
             else:
                 self.assertEqual(call.kwargs['storage_context']['lock'],self.owner)
                 self.assertEqual(call.kwargs['storage_context']['source'],None if action=='create' else self.source_identity())
+                self.assertEqual(call.kwargs['storage_context']['lease_tools'],{'cli_sha256':'c'*64,'helper_sha256':'d'*64})
                 self.assertEqual(call.args[5],['linux-format','linux-verify','linux-initialize'] if action=='create' else ['linux-open'])
                 self.assertTrue(all(value==b'Private-CLI-Storage-Secret' for value in call.args[6]))
         self.assertEqual(self.frontend.next_action,7);self.assertEqual(self.case.cleanup,'unknown')
@@ -122,7 +125,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             self.frontend.cleanup_close('write')
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         call=self.case.cleanup_private_terminal_operation.call_args
-        self.assertEqual(call.args[1],['/admitted/lurker','unmount','--type','auto','/protected/mount'])
+        self.assertEqual(call.args[1],[self.frontend.binary,'unmount','--type','auto','/protected/mount'])
         self.assertEqual(len(call.args),5);self.assertEqual(self.case.steps,original)
 
     def test_cleanup_cannot_replay_a_failed_normal_close_or_use_changed_package_bytes(self):
@@ -133,3 +136,11 @@ class StorageCliFrontendControls(unittest.TestCase):
         with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':False,'admin_owned':True}):
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         self.case.cleanup_private_terminal_operation.assert_not_called()
+
+    def test_linux_helper_package_digest_is_mandatory_before_any_command_or_secret(self):
+        for record in (None,{}, {'executable':False,'sha256':'d'*64},{'executable':True,'sha256':'bad'}):
+            state={'installed':{'files':dict(self.state['installed']['files'])}}
+            state['installed']['files']['usr/lib/lurker/bin/lurker-helper']=record
+            with self.assertRaises(ValueError):linux_installed_lease_tools(state,self.frontend.binary)
+        with self.assertRaises(ValueError):linux_installed_lease_tools(self.state,'/checkout/target/lurker')
+        self.case.private_terminal_operation.assert_not_called()
