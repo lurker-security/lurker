@@ -15,6 +15,7 @@ from .bundles import load_json
 from .elf_runtime import MAX_FILE, file_identity
 from .file_discovery import absent_candidates
 from .isolation_files import copy_runtime_file
+from .isolation_devices import create_file_devices, device_tree_records
 from .isolation_spec import validate_isolation_spec
 from .isolation_authority import guard_owner, root_directory, root_path
 from .linux_guard import save_record
@@ -32,8 +33,9 @@ def root_record(path):
     return load_json(path.read_bytes())
 
 
-def root_tree(root):
+def root_tree(root, devices=None):
     """Seal an unstarted root; no private payload names or contents can exist yet."""
+    selected_devices = device_tree_records([] if devices is None else devices)
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         original = os.fstat(descriptor)
@@ -64,6 +66,11 @@ def root_tree(root):
                     record.update(bytes=info.st_size, sha256=digest.hexdigest())
                 finally:
                     os.close(incoming)
+            elif stat.S_ISCHR(info.st_mode) and name in selected_devices:
+                expected = selected_devices[name]
+                if any(record[key] != expected[key] for key in record if key != 'path') or info.st_rdev != expected['rdev']:
+                    raise ValueError('isolated file device differs from its created identity')
+                record['rdev'] = info.st_rdev
             elif not stat.S_ISDIR(info.st_mode):
                 raise ValueError('unstarted isolated root contains a link or special entry')
             entries.append(record)
@@ -78,6 +85,8 @@ def root_tree(root):
             for name in directories + files:
                 path = '/' + (relative[2:] + '/' if relative != '.' else '') + name
                 collect(path, os.stat(name, dir_fd=current, follow_symlinks=False), current, name)
+        if {record['path'] for record in entries if 'rdev' in record} != set(selected_devices):
+            raise ValueError('isolated file device inventory differs from its complete selection')
         return sorted(entries, key=lambda record: record['path'])
     finally:
         os.close(descriptor)
@@ -96,7 +105,7 @@ def inspect_prepared(journal, claim):
     root = root_path(journal / 'root', True)
     if (prepared['transaction'] != claim['transaction'] or prepared['lock'] != claim['lock']
             or prepared['specification_sha256'] != hashlib.sha256(json.dumps(claim['specification'], sort_keys=True).encode()).hexdigest()
-            or root_tree(root) != prepared['tree']):
+            or root_tree(root, prepared.get('devices', [])) != prepared['tree']):
         raise ValueError('isolated root or prepared journal differs from its original identity')
     missing = absent_candidates(root, claim['specification']['missing'], claim['specification']['search_path'])
     if not missing['absent']:
@@ -115,9 +124,15 @@ def prepare_root(journal, request):
     save_record(journal / 'prepare.intent.json', {'schema': 1, 'transaction': request['transaction'], 'process': process})
     root = journal / 'root'
     root.mkdir(mode=0o700)
+    created = root.lstat()
+    save_record(journal / 'root-created.json', {'schema': 1, 'transaction': request['transaction'], 'process': process,
+                'root': {'device': created.st_dev, 'inode': created.st_ino}, 'lock': request['lock']})
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    devices = []
     try:
         copies = [copy_runtime_file(descriptor, record, request['lock']['uid']) for record in request['specification']['files']]
+        if request['specification'].get('io_profile') == 'file':
+            devices = create_file_devices(descriptor)
         account = pwd.getpwuid(request['lock']['uid'])
         work = root / 'work'
         work.mkdir(mode=0o700)
@@ -139,7 +154,9 @@ def prepare_root(journal, request):
         raise ValueError('prepared isolated root has a different dependency selection')
     result = {'schema': 1, 'state': 'prepared-unstarted', 'transaction': request['transaction'], 'lock': request['lock'],
               'root': str(root), 'specification_sha256': hashlib.sha256(json.dumps(request['specification'], sort_keys=True).encode()).hexdigest(),
-              'process': process, 'copies': copies, 'missing': missing, 'present': present, 'tree': root_tree(root)}
+              'process': process, 'copies': copies, 'missing': missing, 'present': present, 'tree': root_tree(root, devices)}
+    if devices:
+        result['devices'] = devices
     save_record(journal / 'prepared.json', result)
     return result
 

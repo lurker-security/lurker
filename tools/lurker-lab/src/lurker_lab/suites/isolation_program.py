@@ -11,6 +11,7 @@ from .isolation_files import copy_runtime_file, owned_directory, validate_runtim
 from .isolation_root import ROOT_BASE, inspect_prepared, prepare_process, prepare_root, retire_unstarted_root, root_operation, root_record, root_tree
 from .isolation_spec import validate_isolation_spec
 from .isolation_child import confined_child
+from .isolation_devices import FILE_DEVICE_MODES, create_file_devices, device_tree_records, native_file_devices
 from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
                                    other_bsd_file_references, root_references)
 from .isolation_startup import retire_startup_root, run_startup, startup_identity, startup_process, startup_query
@@ -22,6 +23,7 @@ def administrator_source(system):
     guards = native_guards(system)
     functions = [unique_object, reject_constant, load_json, absolute_path, discovery_candidates, absent_candidates,
                  file_identity, elf_header, validate_runtime_file, owned_directory, copy_runtime_file, validate_isolation_spec,
+                 native_file_devices, device_tree_records, create_file_devices,
                  guards.root_path, guards.root_directory, save_record]
     if system in {'FreeBSD', 'DragonFly'}:
         functions += [guards.boot_fields, guards.boot_matches]
@@ -32,7 +34,8 @@ def administrator_source(system):
                   startup_query, startup_process, startup_identity, run_startup, retire_startup_root, root_operation]
     source = 'import fcntl,hashlib,json,os,platform,posixpath,pwd,re,shutil,stat,struct,sys\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
     for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
-                        ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS)):
+                        ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS),
+                        ('FILE_DEVICE_MODES', FILE_DEVICE_MODES)):
         source += name + '=' + repr(value) + '\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     for name, function in (('linux_file_references', linux_file_references), ('bsd_file_references', bsd_file_references),

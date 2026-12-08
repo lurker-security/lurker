@@ -66,6 +66,7 @@ def run_startup(journal, claim):
     import platform
     import pwd
     import select
+    import stat
     import time
 
     prepared = inspect_prepared(journal, claim)
@@ -142,7 +143,7 @@ def run_startup(journal, claim):
             raise ValueError('isolated startup child differs from its required pre-execution identity')
         process = startup_process(query, child)
         save_record(run / 'child.json', process)
-        paths = [str(root / record['path'].lstrip('/')) for record in prepared['tree']]
+        paths = [str(root / record['path'].lstrip('/')) for record in prepared['tree'] if not stat.S_ISCHR(record['mode'])]
         references = root_references(root, paths, query, platform.system())
         if child not in references['root_users']['processes']:
             raise ValueError('native process inspection cannot verify the isolated child root')
@@ -201,6 +202,7 @@ def retire_startup_root(journal, claim):
     import os
     import platform
     import shutil
+    import stat
 
     if (journal / 'retired.json').exists():
         if os.path.lexists(journal / 'root'):
@@ -225,12 +227,13 @@ def retire_startup_root(journal, claim):
     if not (absent or replaced):
         raise ValueError('isolated startup original supervisor is live or uncertain')
     root = root_path(journal / 'root', True)
-    references = root_references(root, [str(root / record['path'].lstrip('/')) for record in prepared['tree']],
+    references = root_references(root, [str(root / record['path'].lstrip('/')) for record in prepared['tree']
+                                       if not stat.S_ISCHR(record['mode'])],
                                  query, platform.system())
     if references['processes']:
         raise ValueError('isolated startup root still has native process references')
-    # This operation accepts only the unchanged startup tree. Payload execution,
-    # device nodes and modified work trees need their own lifecycle contract.
+    # This operation accepts only the unchanged startup tree, including its
+    # originally sealed devices. Payload changes need their own lifecycle.
     inspect_prepared(journal, claim)
     if not shutil.rmtree.avoids_symlink_attacks:
         raise ValueError('native startup retirement requires descriptor-based removal')

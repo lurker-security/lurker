@@ -15,6 +15,7 @@ from lurker_lab.common.records import atomic_json
 from lurker_lab.common.ssh import Identity
 from lurker_lab.suites.elf_runtime import runtime_manifest
 from lurker_lab.suites.isolation_authority import administrator_python
+from lurker_lab.suites.isolation_devices import native_file_devices
 from lurker_lab.suites.isolation_program import administrator_source
 from lurker_lab.suites.native_probe import native_query
 
@@ -23,6 +24,7 @@ from lurker_lab.suites.native_probe import native_query
                      'native file isolation and machine owner were not explicitly assigned')
 class NativeIsolationRootControls(unittest.TestCase):
     exercise_startup = False
+    file_io = False
 
     def test_both_protected_dependency_roots_follow_the_declared_lifecycle(self):
         identity = Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_text()))
@@ -67,12 +69,13 @@ class NativeIsolationRootControls(unittest.TestCase):
             return {'exit': result.returncode, 'stdout': result.stdout.decode(), 'stderr': result.stderr.decode()}
         try:
             self.assertEqual(lock.inspect(), owner)
+            host_devices = native_file_devices() if self.file_io else None
             boundary = '/bin/echo'
             if self.exercise_startup:
                 compiler = shutil.which('cc')
                 self.assertIsNotNone(compiler, 'native startup control requires the setup C compiler')
                 boundary = str(journal / 'inert-startup')
-                source = Path(__file__).resolve().parents[1] / 'fixtures/isolation-startup.c'
+                source = Path(__file__).resolve().parents[1] / ('fixtures/isolation-file-io.c' if self.file_io else 'fixtures/isolation-startup.c')
                 compiled = command([str(Path(compiler).resolve(strict=True)), str(source), '-o', boundary])
                 self.assertEqual(compiled.returncode, 0, 'native inert startup boundary did not compile')
                 Path(boundary).chmod(0o755)
@@ -97,6 +100,8 @@ class NativeIsolationRootControls(unittest.TestCase):
                 request = {'schema': 1, 'action': 'prepare', 'transaction': tx, 'lock': owner,
                     'specification': {'schema': 1, 'system': identity.system, 'entry': entry,
                                       'missing': missing, 'search_path': search, 'files': list(records.values())}}
+                if self.file_io:
+                    request['specification'].update(schema=2, io_profile='file')
                 transactions[tx], states[tx] = request, 'uncertain'
                 atomic_json(journal / 'transactions.json', {'states': states, 'requests': transactions})
                 initial = {key: value for key, value in request.items() if key != 'specification'} | {'action': 'inspect'}
@@ -106,6 +111,9 @@ class NativeIsolationRootControls(unittest.TestCase):
                 self.assertEqual(prepared['state'], 'prepared-unstarted')
                 self.assertTrue(prepared['missing']['absent'])
                 self.assertGreater(len(prepared['present']['present']), 0)
+                if self.file_io:
+                    self.assertEqual(len(prepared['devices']), 4)
+                    self.assertEqual([node['source'] for node in prepared['devices']], host_devices)
                 self.assertTrue(all(item['uid'] == 0 and item['mode'] == 0o755 for item in prepared['copies']))
                 for node in prepared['tree']:
                     self.assertEqual(node['uid'], identity.uid if node['path'].startswith('/work') else 0)
@@ -143,6 +151,8 @@ class NativeIsolationRootControls(unittest.TestCase):
                 states[tx] = 'retired'
                 self.assertEqual(call(inspect | {'action': retirement}), retired)
                 self.assertEqual(call(inspect), retired)
+            if self.file_io:
+                self.assertEqual(native_file_devices(), host_devices)
         finally:
             # Preserve the original transaction and lock on uncertain creation.
             # Successful prepared-but-unstarted roots may use only their guarded

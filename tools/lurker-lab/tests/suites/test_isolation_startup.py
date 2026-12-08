@@ -27,7 +27,7 @@ class IsolationStartupControls(unittest.TestCase):
         module = 'lurker_lab.suites.isolation_startup.'
         stack.enter_context(patch(module + 'root_record', side_effect=lambda path: self.records[path.name]))
         stack.enter_context(patch(module + 'root_path', side_effect=lambda path, *args: Path(path)))
-        stack.enter_context(patch(module + 'inspect_prepared', return_value={'tree': [{'path': '/'}]}))
+        stack.enter_context(patch(module + 'inspect_prepared', return_value={'tree': [{'path': '/', 'mode': (self.journal/'root').stat().st_mode}]}))
         result = {'exit': 0, 'stdout': 'original birth\n', 'stderr': ''} if live else {'exit': 1, 'stdout': '', 'stderr': ''}
         stack.enter_context(patch(module + 'startup_query', return_value=lambda _: result))
         refs = stack.enter_context(patch(module + 'root_references', return_value={
