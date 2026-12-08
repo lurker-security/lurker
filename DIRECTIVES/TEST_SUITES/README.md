@@ -58,6 +58,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Build and installation](BUILD.md) | B01–B06. Compile, test, package, install and reinstall. |
 | [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
 | [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory, and physical Mac policy. |
+| [Installed desktop window](DESKTOP_WINDOW.md) | Unix S05 window identity, readable labels, software renderer, normal close, and private display cleanup. |
 | [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
 | [File dependency isolation](FILE_ISOLATION.md) | E11 discovery paths, native runtime inputs, isolated copies, and required execution boundary. |
 | [Storage fixtures](FIXTURES.md) | Prepare the pinned payload, reader seeds and identified devices. |
