@@ -305,6 +305,45 @@ Normally unmount the original private device filesystem. Verify the ordinary tre
 Use descriptor-based removal. Keep the protected claim, native probes, observations, and retirement receipts.
 Never use unstarted or startup retirement to remove this changed tree.
 
+## Installed worker adapter
+
+`file_dependencies.py` implements both E11 variants through the native worker.
+Require B05. Verify the admitted installation before freezing its CLI runtime.
+Match the canonical CLI source digest to an executable file in that admitted inventory.
+Require administrator ownership. Recheck the installed inventory after the case.
+An inert fixture or a source build cannot supply installed-product acceptance.
+
+`isolation_runtime.py` freezes the CLI and one retained backend as the login user.
+Merge identical runtime objects. Reject conflicting records instead of replacing them.
+Keep the installed CLI entry path. Put a nonstandard OpenSSL executable at `/usr/local/bin/eopenssl` inside the isolated root.
+Require its destination to be a real discovery candidate. Do not rename a host executable.
+
+Require only Python and the basic retained tool for each VM variant.
+Missing GnuPG requires retained OpenSSL. Missing OpenSSL requires retained GnuPG.
+Do not require the absent backend, GnuPG post-quantum or passphrase capabilities, CMS providers, or external age.
+Block the physical Mac before checking installation, input bytes, or administrator Python.
+Keep both blocked Mac variants in the specified coverage.
+
+`isolation_loader.py` keeps native loader stdout and stderr separate.
+Journal each query, process identity, and bounded output under the private case work directory.
+Limit each query to the remaining round time and at most 60 seconds.
+Keep the original process or query journal when an observation is uncertain.
+Never manufacture an empty stderr field or a replacement process identity.
+
+`isolation_transaction.py` binds the root to the original plan, case key, and machine lock.
+Send only public preparation data through the administrator control pipe.
+Use the fixed file-case profile after preparation. Do not repeat a worker's preparation or execution attempt.
+Map the supervisor's metadata and facts to the 27 ordered recipe assertions.
+Require complete child, supervisor, root, terminal, prompt-count, and withheld-output proofs.
+Malformed metadata must fail its declared assertion. Late child success cannot replace a frozen timeout.
+
+Run owned cleanup in the case's `finally` block, including after a failed assertion.
+Inspect the original state before selecting unstarted, incomplete, device-preparation, or file-case retirement.
+Do not start cleanup while the case retains a process.
+Keep the same root and machine owner when inspection or retirement cannot prove cleanup.
+Publish the cleanup state and retained owner through the predefined receipt.
+The native worker registers this adapter without changing the fixed pilot or bypassing B05.
+
 ## Implementation boundary and required completion
 
 Discovery observation, runtime inputs, bounded copies, and protected unstarted-root preparation and retirement are implemented.
@@ -315,12 +354,13 @@ The shared private observer, typed supervisor, fixed command sequence, and chang
 `file_dependencies_recipe.py` defines two independent E11 variants with 27 ordered assertions each.
 Both variants require B05 and the pinned PDF. The fixed eight-case development pilot remains unchanged.
 The recipes specify the physical Mac negative-policy block.
-Complete the worker adapter, installed-source binding, independent prerequisites, and operation registration.
-Then obtain installed-product receipts. Native inert controls do not qualify the product.
+The worker adapter, installed-source binding, independent prerequisites, and operation registration are implemented.
+Obtain installed-product receipts through the complete qualification plan when B05 permits execution.
+The full qualification catalog remains incomplete. Native inert controls do not qualify the product.
 Never execute a product or a copied backend as root.
 Keep credentials out of arguments, environment values, configuration records, and public logs.
 Retain the original process and root when a timeout leaves ownership uncertain.
-Complete both E11 configurations and their predefined receipts before registering the operation.
+Require both E11 configurations and their predefined receipts for installed-product acceptance.
 Policy-block intentional dependency absence on the physical Mac before any mutation.
 
 ## Tool controls
@@ -374,6 +414,14 @@ The control starts the copied real retained backend as the login user.
 It checks both dependency configurations, the four-command sequence, direct public-byte restoration, repeat behavior, and owned cleanup.
 Require unchanged host devices and release the machine lock only after both private roots retire.
 This supplies harness and native loader evidence. It does not supply installed Lurker or cryptographic qualification evidence.
+Run `test_isolation_runtime.py`, `test_isolation_loader.py`, and `test_isolation_transaction.py` for source binding, channel separation, and cleanup ownership.
+Run `test_file_dependencies.py` for passing and failed adapter assertions, independent tools, Mac policy, timeout precedence, and retained cleanup.
+Run `test_file_dependencies_native.py` with the same three assigned native inputs.
+It uses the actual worker adapter, runtime queries, administrator programs, private prompts, and retirement.
+It replaces only the installed CLI boundary with the inert C fixture and its declared inventory.
+Only that new fixture file changes owner. No installed application path is created or changed.
+Require both variants to pass all assertions and retire their original roots before releasing the host lock.
+Keep the native control journals after completion. This control is not a B05 receipt or product qualification.
 A missing manifest gives an explicit skip. A skip supplies no native evidence.
 
 The native interface references are:
