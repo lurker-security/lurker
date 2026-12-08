@@ -9,6 +9,7 @@ from .bundles import load_json
 from .catalog import LINUX
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
+from .native_probe import NativeProbeTimeout
 from .storage_commands import storage_paths
 
 
@@ -116,6 +117,7 @@ class LinuxStoragePrompts:
                 else:
                     if supplied!=0:return 'unexpected-credential-prompt'
                     self._loop(path)
+            except NativeProbeTimeout:return 'storage-prompt-proof-unavailable'
             except (OSError,ValueError,TypeError,UnicodeError):return 'storage-prompt-source-mismatch'
             return 'prompt'
         # A long native path must not evade the generic 128-byte prompt guard.

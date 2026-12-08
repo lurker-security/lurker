@@ -15,6 +15,10 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from .bundles import load_json
 from .commands import utc_now, utc_text
 from .schema import slug, timestamp
+from .native_probe import NativeProbeTimeout
+from .storage_prompt_authority import LinuxPromptAuthority
+from .storage_prompts import LinuxStoragePrompts
+from .storage_commands import storage_cli_command
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
 
 
@@ -70,6 +74,16 @@ def serve(root, credentials):
     prompts = [value.encode("ascii") for value in intent["prompts"]]
     if len(credentials) != len(prompts):
         raise ValueError("terminal credentials differ from the declared prompt count")
+    matcher=authority=None
+    if intent.get('storage_context') is not None:
+        if not options:raise ValueError('native storage prompts require withheld output')
+        context=intent['storage_context']
+        if context.get('action')!='create':authority=LinuxPromptAuthority(context,root,intent['deadline'])
+        matcher=LinuxStoragePrompts(context,1,authority)
+        if (intent['prompts']!=matcher.prompts or len(set(credentials))!=1 or len(credentials[0])>64
+                or intent['argv']!=storage_cli_command(context['host'],intent['argv'][0],context['action'],
+                                                       context['image'],context['mountpoint'])):
+            raise ValueError('native storage prompt sequence or credential differs from the frozen policy')
     pid, master = pty.fork()
     if pid == 0:
         try:
@@ -79,6 +93,7 @@ def serve(root, credentials):
             os.write(2, b"native terminal command could not execute\n")
             os._exit(127)
     child_identity = {"pid": pid, "signature": process_identity(pid)}
+    if matcher is not None:matcher.pid=pid
     atomic_json(root / "child.json", child_identity)
     transcript, consumed, supplied = bytearray(), 0, 0
     pending, hidden_since = None, None
@@ -114,8 +129,8 @@ def serve(root, credentials):
                 if any(secret in transcript for secret in credentials):
                     failure = "credential-exposed"
                     break
-                event, consumed = terminal_prompt(transcript, consumed, prompts, supplied, pending)
-                if event in {'authorization-prompt', 'unexpected-credential-prompt'}:
+                event, consumed = terminal_prompt(transcript, consumed, prompts, supplied, pending,matcher)
+                if event not in {'prompt','waiting'}:
                     failure = event
                     break
                 if event == 'prompt':
@@ -129,7 +144,34 @@ def serve(root, credentials):
                 flags = termios.tcgetattr(master)[3]
                 event, hidden_since = terminal_echo(pending, hidden_since, now, flags)
                 if event == 'ready':
+                    if matcher is not None:
+                        try:matcher.before_submit(supplied)
+                        except NativeProbeTimeout:
+                            failure='storage-prompt-proof-unavailable'
+                            break
+                        except (OSError,ValueError,TypeError):
+                            failure='storage-prompt-source-mismatch'
+                            break
+                        if time.monotonic()>=deadline:
+                            failure='deadline'
+                            break
+                        # The proof can take time. Inspect new terminal bytes
+                        # before allowing input to the original hidden prompt.
+                        extra=read_available(0)
+                        if extra:
+                            available=MAX_TRANSCRIPT-len(transcript);transcript.extend(extra[:available])
+                            if len(extra)>available:failure='transcript-limit'
+                            elif any(secret in transcript for secret in credentials):failure='credential-exposed'
+                            else:
+                                event,consumed=terminal_prompt(transcript,consumed,prompts,supplied,None,matcher)
+                                if event!='waiting':failure=event if event!='prompt' else 'unexpected-credential-prompt'
+                            if failure:break
+                        child,status=os.waitpid(pid,os.WNOHANG)
+                        if child:
+                            child_status=status;failure='incomplete-prompt-sequence'
+                            break
                     os.write(master, credentials[supplied] + b"\n")
+                    if matcher is not None:matcher.submitted()
                     supplied += 1
                     pending, hidden_since = None, None
                 elif event == 'terminal-echo-enabled':
@@ -151,10 +193,10 @@ def serve(root, credentials):
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
                 child_status = status
-        retained = child_status is None
+        retained = child_status is None or not eof or bool(authority is not None and authority.active())
         if not failure and supplied != len(prompts):
             failure = "incomplete-prompt-sequence"
-        if child_status is not None:
+        if child_status is not None and not retained:
             os.close(master)
             master = None
         atomic_bytes(root / "terminal.log", WITHHELD_LOG if options else redact(transcript, credentials))
@@ -166,6 +208,7 @@ def serve(root, credentials):
                   "process": child_identity, "retained": retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
         if options:
             result.update(output_policy='withhold', diagnostics=terminal_diagnostics(transcript, options['diagnostics']))
+        if authority is not None:result['loop_proof_processes']=authority.active()
         atomic_json(root / "result.json", result)
         # A closed observation is immutable. Keep draining without persisting late
         # bytes so the retained child can finish without a HUP or a full PTY buffer.
@@ -174,24 +217,24 @@ def serve(root, credentials):
                 read_available(0.1)
             else:
                 time.sleep(0.1)
-            child, status = os.waitpid(pid, os.WNOHANG)
-            if child:
-                retained = False
-                child_status = status
-                atomic_json(root / "eventual.json", {"schema": 1, "exit": os.waitstatus_to_exitcode(status),
+            if child_status is None:
+                child, status = os.waitpid(pid, os.WNOHANG)
+                if child:child_status=status
+            retained=child_status is None or not eof or bool(authority is not None and authority.active())
+            if not retained:
+                atomic_json(root / "eventual.json", {"schema": 1, "exit": os.waitstatus_to_exitcode(child_status),
                             "ended": utc_text(utc_now()), "process": child_identity})
     finally:
         if master is not None:
             # An internal observer error also retains the controlling terminal.
             # Closing a live child's master would deliver HUP and change its result.
-            while child_status is None:
+            while child_status is None or not eof:
                 try:
-                    child, status = os.waitpid(pid, os.WNOHANG)
-                    if child:
-                        child_status = status
-                        break
+                    if child_status is None:
+                        child, status = os.waitpid(pid, os.WNOHANG)
+                        if child:child_status=status
                 except ChildProcessError:
-                    break
+                    if eof:break
                 try:
                     if eof:
                         time.sleep(0.1)
@@ -199,6 +242,7 @@ def serve(root, credentials):
                         read_available(0.1)
                 except OSError:
                     time.sleep(0.1)
+            if authority is not None:authority.wait()
             os.close(master)
 
 

@@ -1,6 +1,7 @@
 """Launch a private credential channel and observe a detached terminal guardian."""
 
 from datetime import timedelta
+import json
 from pathlib import Path
 import subprocess
 import time
@@ -11,6 +12,8 @@ from lurker_lab.common.source import private_directory
 from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .schema import digest, integer, sequence, text, timestamp
 from .terminal_worker import WITHHELD_LOG, output_options, redact
+from .storage_commands import storage_cli_command
+from .storage_prompts import validate_linux_prompt_context
 
 
 _guardians = {}
@@ -27,7 +30,7 @@ def retained_guardians():
 
 
 def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadline, *, prompts, credentials, python,
-                     tools_archive, tools_sha256, withhold_output=False, diagnostics=None):
+                     tools_archive, tools_sha256, withhold_output=False, diagnostics=None, storage_context=None):
     sequence(argv, text)
     sequence(prompts, text)
     integer(timeout_seconds, 1)
@@ -41,12 +44,25 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         raise ValueError("terminal credentials must be private printable bytes for each declared prompt")
     if any(not prompt.isascii() or len(prompt) > 256 for prompt in prompts):
         raise ValueError("terminal prompts must be bounded ASCII literals")
+    if storage_context is not None:
+        storage_context=validate_linux_prompt_context(storage_context)
+        expected=['linux-format','linux-verify','linux-initialize'] if storage_context['action']=='create' else ['linux-open']
+        if (not withhold_output or prompts!=expected or len(set(credentials))!=1 or len(credentials[0])>64
+                or argv!=storage_cli_command(storage_context['host'],argv[0],storage_context['action'],
+                                            storage_context['image'],storage_context['mountpoint'])):
+            raise ValueError('Linux storage terminal requires its exact frozen command, private output and prompt sequence')
+        encoded_context=json_bytes(storage_context)
+        if any(form in encoded_context for secret in credentials for form in
+               (secret,json.dumps(secret.decode('ascii'))[1:-1].encode('ascii'))):
+            raise ValueError('a terminal credential cannot occur in public storage context')
     if not isinstance(environment, dict) or set(environment) - BUILD_ENVIRONMENT:
         raise ValueError("terminal environment contains an unapproved variable")
     for value in environment.values():
         if not isinstance(value, str) or "\x00" in value:
             raise ValueError("terminal environment must contain strings without NUL")
-    if any(secret in value.encode("utf-8") for secret in credentials for value in [*argv, *environment.values(), *prompts, str(cwd), str(root)]):
+    public=[*argv,*environment.values(),*prompts,str(cwd),str(root),str(python),str(tools_archive)]
+    if any(form in value for secret in credentials for form in
+           (secret.decode('ascii'),json.dumps(secret.decode('ascii'))[1:-1]) for value in public):
         raise ValueError("a terminal credential cannot occur in public command inputs")
     if sha256_file(tools_archive) != digest(tools_sha256):
         raise ValueError("terminal guardian differs from the frozen tool archive")
@@ -60,7 +76,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     actual_env = environment | {"LC_ALL": "C", "LANG": "C", "TZ": "UTC", "TERM": "dumb"}
     intent = {"schema": 1, "argv": argv, "cwd": str(Path(cwd).resolve()), "environment": actual_env, "prompts": prompts,
               "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
-              "credentials": "none" if withhold_output else "private-control-pipe", "tools_sha256": tools_sha256, **options}
+              "credentials": "private-control-pipe" if credentials else "none", "tools_sha256": tools_sha256, **options}
+    if storage_context is not None:intent['storage_context']=storage_context
     atomic_json(root / "intent.json", intent)
     code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.terminal_worker import main;raise SystemExit(main())"
     with (root / "guardian.log").open("xb") as output:

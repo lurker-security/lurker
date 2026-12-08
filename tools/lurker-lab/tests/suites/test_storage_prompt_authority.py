@@ -24,6 +24,10 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         source={'device':2049,'inode':123,'mode':0o100600,'uid':os.getuid(),'gid':os.getgid(),'links':1,'bytes':536870912}
         self.context=linux_prompt_context('debian','open-write','/owned/image','/protected/mount',owner,source)
         self.enterContext(patch('platform.system',return_value='Linux'))
+        original_resolve=Path.resolve
+        self.enterContext(patch('pathlib.Path.resolve',autospec=True,
+                               side_effect=lambda path,*args,**kwargs:Path('/usr/bin/sudo') if str(path)=='/usr/bin/sudo'
+                               else original_resolve(path,*args,**kwargs)))
         self.python=self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.administrator_python',return_value='/usr/bin/python3.13'))
         self.enterContext(patch('lurker_lab.suites.storage_prompt_authority.root_path',side_effect=lambda p:Path(p)))
         self.query=self.enterContext(patch('lurker_lab.suites.native_probe.native_query',side_effect=self.observation))

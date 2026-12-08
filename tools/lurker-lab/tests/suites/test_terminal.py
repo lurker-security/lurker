@@ -118,3 +118,27 @@ if not pathlib.Path(sys.argv[1]).exists():pathlib.Path(sys.argv[1]).write_text('
         with self.assertRaisesRegex(ValueError, "public command inputs"):
             self.execute("raise SystemExit(0)", extra=[SECRET.decode()])
         self.assertFalse(self.root.exists())
+
+    def test_exited_parent_cannot_close_a_terminal_still_held_by_a_detached_descendant(self):
+        marker=self.base/'descendant-completion.txt'
+        code=HIDDEN+'''import pathlib
+tty.write(b'Passphrase: ');tty.readline()
+reader,writer=os.pipe()
+child=os.fork()
+if child:
+ os.close(writer);os.read(reader,1);os._exit(0)
+os.close(reader);os.setsid();os.write(writer,b'R');os.close(writer)
+signal.signal(signal.SIGHUP,lambda *_: (pathlib.Path(sys.argv[1]).write_text('hup'),os._exit(3)))
+time.sleep(1.2)
+try:tty.write(b'\\nlate output\\n')
+except OSError:pathlib.Path(sys.argv[1]).write_text('tty-closed')
+else:pathlib.Path(sys.argv[1]).write_text('completed')
+os._exit(0)
+'''
+        result=self.execute(code,extra=[marker])
+        self.assertEqual((result['exit'],result['retained']),(0,True))
+        frozen=(self.root/'result.json').read_bytes()
+        self.assertEqual(self.finish_retained(result)['exit'],0)
+        self.assertEqual(marker.read_text(),'completed')
+        self.assertEqual((self.root/'result.json').read_bytes(),frozen)
+        self.assert_private()

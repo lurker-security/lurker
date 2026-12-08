@@ -124,12 +124,13 @@ class Case:
         """Withhold key-file command output; use only the frozen diagnostic literals."""
         return self.private_terminal_operation(label, argv, cwd, environment, inputs, [], [], timeout_seconds)
 
-    def private_terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None):
+    def private_terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None, *, storage_context=None):
         """Use the private prompt channel and withhold all native command output."""
         self.guard()
         diagnostics = self.recipe.get('parameters', {}).get('private_diagnostics', {}).get(label, {})
-        return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds,
-                                        {'withhold_output': True, 'diagnostics': diagnostics})
+        options={'withhold_output': True, 'diagnostics': diagnostics}
+        if storage_context is not None:options['storage_context']=storage_context
+        return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds,options)
 
     def private_json_operation(self, label, argv, cwd, environment, inputs, request, timeout_seconds=None):
         """Send a helper request only through private pipes and publish fixed response facts."""
@@ -182,6 +183,8 @@ class Case:
                           (("terminal-guardian", result["guardian"]), ("process", result["process"]))}
             self.retained.extend({"kind": kind, **record, "operation": str(operation_root), "reason": reason}
                                  for kind, record in identities.values())
+            self.retained.extend({'kind':'native-loop-proof',**record,'operation':str(operation_root),'reason':reason}
+                                 for record in result.get('loop_proof_processes',[]))
         return result | {"published_log": log}
 
     def command(self, identifier, argv, cwd, environment, *, observe=None, collect=None, control_input=None):
