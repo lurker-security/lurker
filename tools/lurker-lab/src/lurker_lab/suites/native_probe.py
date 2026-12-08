@@ -10,7 +10,7 @@ class NativeProbeTimeout(RuntimeError):
 _probe_children = []
 
 
-def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3):
+def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3, *, on_start=None):
     # Keep this function self-contained for the fixed OS-Python administrator
     # program. The caller validates its owner, tool paths and fixed arguments.
     import hashlib
@@ -25,7 +25,8 @@ def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3):
     if (not isinstance(label, str) or re.fullmatch('[a-z0-9][a-z0-9-]{0,95}', label) is None
             or not isinstance(argv, list) or not argv or not all(isinstance(value, str) and '\x00' not in value for value in argv)
             or not Path(argv[0]).is_absolute() or type(timeout) is not int or not 1 <= timeout <= 7200
-            or type(limit) is not int or not 1 <= limit <= 8 * 1024**3):
+            or type(limit) is not int or not 1 <= limit <= 8 * 1024**3
+            or (on_start is not None and not callable(on_start))):
         raise ValueError('native inspection has an invalid label, command or observation limit')
     root = Path(journal) / label
     root.mkdir(mode=0o700)
@@ -50,6 +51,12 @@ def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3):
         process = subprocess.Popen(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
                                    env=environment, start_new_session=True, close_fds=True)
         activity = {'pid': process.pid, 'signature': None, 'signature_tz': 'UTC', 'argv': argv}
+        notified=False
+        def notify():
+            nonlocal notified
+            if on_start is not None:
+                notified=True
+                on_start(process,{name:activity[name] for name in ('pid','signature','signature_tz')})
         try:
             save('pid.json', {'pid': process.pid})
             if process.poll() is None:
@@ -61,7 +68,15 @@ def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3):
                 elif process.poll() is None:
                     raise ValueError('native inspection child has no readable process identity')
             save('process.json', activity)
+            # Give the owner the actual original handle after publication.
+            # Do not share mutable evidence or argv.
+            notify()
         except BaseException:
+            # A failed birth observation is not process termination. Still
+            # deliver the actual handle, with an explicitly unknown signature.
+            if not notified:
+                try:notify()
+                except BaseException:pass  # Preserve the original publication error.
             # The parent observer can retain this PID and journal. Do not kill
             # or orphan it solely because identity publication failed.
             try:

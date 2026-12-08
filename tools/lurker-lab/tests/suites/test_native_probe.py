@@ -62,3 +62,61 @@ class NativeInspectionControls(unittest.TestCase):
         self.assertEqual(Path(scratch['directory']),self.root.resolve()/'private-scratch')
         self.assertEqual(Path(scratch['file']).parent,Path(scratch['directory']))
         self.assertFalse(Path(scratch['file']).exists())
+
+    def test_start_hook_receives_the_actual_original_handle_after_native_birth_publication(self):
+        captured=[];release=self.root/'on-start-release'
+        def started(process,identity):
+            try:
+                self.assertIsNone(process.poll());self.assertEqual(process.pid,identity['pid'])
+                self.assertEqual(set(identity),{'pid','signature','signature_tz'})
+                self.assertTrue(live_identity(identity));captured.append((process,dict(identity)))
+                saved=json.loads((self.root/'start-hook/process.json').read_bytes())
+                self.assertEqual(saved['pid'],process.pid);identity['pid']=1
+            finally:release.touch()
+        code='import pathlib,sys,time\nwhile not pathlib.Path(sys.argv[1]).exists():time.sleep(0.005)'
+        value=native_query(self.root,'start-hook',[sys.executable,'-I','-B','-c',code,str(release)],on_start=started)
+        self.assertEqual(len(captured),1);process,identity=captured[0]
+        self.assertEqual((process.returncode,value['exit']),(0,0));self.assertEqual(value['process']['pid'],identity['pid'])
+        self.assertEqual(value['process']['signature'],identity['signature'])
+
+    def test_start_hook_failure_waits_only_the_original_child_and_preserves_its_first_error(self):
+        captured=[]
+        def broken(process,identity):captured.append(process);raise ValueError('inert original start hook failed')
+        with self.assertRaisesRegex(ValueError,'original start hook failed'):
+            native_query(self.root,'failed-hook',[sys.executable,'-I','-B','-c','import time;time.sleep(0.1)'],on_start=broken)
+        self.assertEqual(len(captured),1);self.assertEqual(captured[0].poll(),0)
+        self.assertTrue((self.root/'failed-hook/process.json').is_file());self.assertFalse((self.root/'failed-hook/result.json').exists())
+
+    def test_start_hook_failure_retains_a_still_live_original_handle_without_signaling_or_restarting(self):
+        captured=[];release=self.root/'retained-hook-release'
+        def broken(process,identity):captured.append(process);raise ValueError('inert original hook refused')
+        code='import pathlib,sys,time\nwhile not pathlib.Path(sys.argv[1]).exists():time.sleep(0.005)'
+        try:
+            with self.assertRaisesRegex(ValueError,'original hook refused'):
+                native_query(self.root,'retained-hook',[sys.executable,'-I','-B','-c',code,str(release)],timeout=1,on_start=broken)
+            process=captured[0]
+            self.assertIsNone(process.poll());self.assertIn(process,_probe_children)
+            first=(self.root/'retained-hook/process.json').read_bytes()
+        finally:
+            release.touch()
+            for process in captured:
+                process.wait(timeout=5)
+                if process in _probe_children:_probe_children.remove(process)
+        self.assertEqual((process.returncode,(self.root/'retained-hook/process.json').read_bytes()),(0,first))
+        self.assertFalse((self.root/'retained-hook/result.json').exists())
+
+    def test_noncallable_start_hook_refuses_before_any_journal_or_dispatch(self):
+        with patch('subprocess.Popen',side_effect=AssertionError('invalid hook must not dispatch')) as started:
+            for value in (True,'callback',{}):
+                with self.assertRaises(ValueError):native_query(self.root,'invalid-hook',[sys.executable],on_start=value)
+            started.assert_not_called();self.assertFalse((self.root/'invalid-hook').exists())
+
+    def test_failed_birth_publication_still_delivers_the_actual_handle_without_inventing_an_identity(self):
+        captured=[]
+        def started(process,identity):captured.append((process,identity))
+        with patch('subprocess.run',side_effect=OSError('inert ps metadata unavailable')):
+            with self.assertRaisesRegex(OSError,'metadata unavailable'):
+                native_query(self.root,'unavailable-birth',[sys.executable,'-I','-B','-c','import time;time.sleep(0.2)'],on_start=started)
+        self.assertEqual(len(captured),1);process,identity=captured[0]
+        self.assertEqual(identity,{'pid':process.pid,'signature':None,'signature_tz':'UTC'})
+        self.assertEqual(process.poll(),0);self.assertFalse((self.root/'unavailable-birth/result.json').exists())
