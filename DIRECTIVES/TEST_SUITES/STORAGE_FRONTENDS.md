@@ -245,6 +245,24 @@ Complete live observation, original handle retention, and retirement before S04 
 Do not infer a lease from expected KDF duration or infer process absence from a missed observation.
 This open observer does not establish helper-create invocation policy or staged-file ownership.
 
+Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
+Supply the original caller, image identity, package digest, and optional already-selected root workflow.
+Do not supply a loop pathname to that discovery interface.
+Admit the installed roles and ancestry before reading the root lease helper's descriptor metadata.
+Use `linux_source_loop_candidates()` to require the original live root birth and exact readable source descriptor.
+Consider only writable whole-loop block descriptors. Reject path-only descriptors, foreign source inodes, and excessive candidates.
+Repeat the original helper birth after descriptor observation.
+Descriptor candidates are supporting metadata. Require the complete installed source, backing-loop, and connected-peer proof for one unique match.
+An empty or failed discovery is not source absence or native release.
+
+Use `linux_root_observer_witness()` for a frozen root observer's own kernel process handles.
+Specify each target's credential role explicitly. Validate its original boot, birth, namespace, and repeated identity.
+Read only the observer's own pidfd metadata. Reject foreign targets, terminal handles, nested namespace targets, and repeated identity fields.
+The existing login-guardian witness interfaces retain their own admission rules.
+The short native control closes its root observer handles after live admission.
+Its original login guardian retains separate handles through ordinary release.
+Implement a persistent observer and its first-result rules before using this path for noninteractive S04 qualification.
+
 ## Installed Linux fixture authority
 
 Use `LinuxStorageFixture` for the case-owned authority channel.
@@ -312,6 +330,12 @@ Use `linux_lease_source_peer()` to join the original source, writable loop, proc
 Use `observe_cli_loop_lease()` for the fixed installed CLI and helper paths and package digests.
 Read descriptor metadata through procfs. Do not open or read another process's source descriptor.
 Do not publish unrelated descriptor names, process arguments, or file content.
+
+Use the native inspection runner's `on_start` hook to retain the actual original inspection process handle.
+The hook receives a separate PID and UTC-birth record after publication.
+If birth publication fails, retain that actual handle with an unknown signature. Do not invent a process identity.
+Preserve the first publication or hook error. Wait only for the original process or retain it until natural completion.
+Do not claim unrelated concurrent processes from the shared retained-process list.
 
 After the first lease proof, keep a kernel pidfd for the original helper.
 Use `linux_pidfd_witness()` to bind that descriptor to the same live helper birth.
@@ -428,6 +452,12 @@ Close the original control connection normally. Require both original processes 
 Remove only the owned source and socket after verified release. Keep the protected root completion records.
 Run the existing caller-client lease controls separately. Do not widen their caller UID rule.
 These controls do not format storage or execute installed Lurker. They do not prove installed helper role admission.
+Derive the native control's loop from the root child's descriptors. Reject an explicit loop selector at its observation boundary.
+Verify root-observer-owned witnesses for both root actors and the original caller.
+Refuse a different target, changed birth, and wrong credential role. Close only those observation handles after the query.
+Run `test_linux_helper_source.py` and `test_linux_observer_handles.py` for discovery and self-handle refusal controls.
+Run `test_native_probe.py` for original handle delivery, failed publication, immutable errors, and natural completion.
+Run `test_storage_prompt_authority.py` to reject ownership of an unrelated concurrent inspector.
 
 Run `test_linux_helper_launch.py` and `test_storage_helper_input.py` for the original installed input recipient and fixed proof schema.
 Run `test_private_json_admission.py` for actual private pipes with synthetic installed admission.
