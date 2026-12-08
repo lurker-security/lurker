@@ -215,8 +215,8 @@ def collect_round(root, site, *, wait):
         return _collect_round(root, site, wait=wait)
 
 
-def run_pilot(site, repo, commit, host):
-    root = prepare_pilot(site, repo, commit, host)
+def run_pilot(site, repo, commit, host, *, suite="smoke"):
+    root = prepare_pilot(site, repo, commit, host, suite=suite)
     prepare_transfer(root)
     print("qualification_round=" + root.name, flush=True)
     result = collect_round(root, site, wait=True)

@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, read_json, sha256_file
-from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer
+from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot
 from lurker_lab.suites.collection import collection_lock
 import test_worker as fixtures
 
@@ -22,6 +22,21 @@ class DurableCoordinatorTests(unittest.TestCase):
 
     def transfer(self, transport, python, path, remote_root):
         return str(Path(remote_root) / (sha256_file(path) + Path(path).suffix))
+
+    def test_file_command_freezes_once_then_waits_for_the_same_round_report(self):
+        from contextlib import redirect_stdout
+        import io
+        with patch("lurker_lab.suites.coordinator.prepare_pilot", return_value=self.root) as prepare, \
+             patch("lurker_lab.suites.coordinator.prepare_transfer") as transfer, \
+             patch("lurker_lab.suites.coordinator.collect_round", return_value={"revision": 1}) as collect, \
+             redirect_stdout(io.StringIO()) as output:
+            result = run_pilot(self.site, self.fixture.fixture.source, "candidate", "debian", suite="file")
+        prepare.assert_called_once_with(self.site, self.fixture.fixture.source, "candidate", "debian", suite="file")
+        transfer.assert_called_once_with(self.root)
+        collect.assert_called_once_with(self.root, self.site, wait=True)
+        self.assertEqual(result, {"revision": 1})
+        self.assertIn("qualification_round=" + self.root.name, output.getvalue())
+        self.assertIn(str(self.root / "reports/1/index.html"), output.getvalue())
 
     def start(self):
         def observation(*args):

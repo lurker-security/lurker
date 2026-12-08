@@ -39,9 +39,31 @@ class ReportCommandTests(unittest.TestCase):
              patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()) as output:
             code = main(["pilot", "--config", "/private/site.toml", "--repo", "/private/product", "--commit", "candidate", "--host", "debian"])
         self.assertEqual(code, 2)
-        run.assert_called_once_with(site, Path("/private/product"), "candidate", "debian")
+        run.assert_called_once_with(site, Path("/private/product"), "candidate", "debian", suite="smoke")
         self.assertIn("INCOMPLETE", output.getvalue())
         self.assertNotIn("must-remain-in-the-report", output.getvalue())
+
+    def test_file_selection_uses_the_same_end_to_end_command_and_fixed_exit_codes(self):
+        for verdict, expected_exit in (("PASS", 0), ("FAIL", 1), ("INCOMPLETE", 2)):
+            result = {"round": "pilot-file", "revision": 1, "verdict": verdict, "counts": {"planned": 23}}
+            site = object()
+            with self.subTest(verdict=verdict), \
+                 patch("lurker_lab.suites.cli.load_site", return_value=site), \
+                 patch("lurker_lab.suites.cli.run_pilot", return_value=result) as run, redirect_stdout(io.StringIO()):
+                code = main(["pilot", "--config", "/private/site.toml", "--repo", "/private/product",
+                             "--host", "debian", "--suite", "file"])
+            self.assertEqual(code, expected_exit)
+            run.assert_called_once_with(site, Path("/private/product"), "HEAD", "debian", suite="file")
+
+    def test_unknown_suite_is_rejected_before_configuration_or_dispatch(self):
+        with patch("lurker_lab.suites.cli.load_site") as load, \
+             patch("lurker_lab.suites.cli.run_pilot") as run, redirect_stderr(io.StringIO()), \
+             self.assertRaises(SystemExit) as error:
+            main(["pilot", "--config", "/private/site.toml", "--repo", "/private/product",
+                  "--host", "debian", "--suite", "unknown"])
+        self.assertEqual(error.exception.code, 64)
+        load.assert_not_called()
+        run.assert_not_called()
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
         with patch("lurker_lab.suites.cli.load_site", return_value=object()), \

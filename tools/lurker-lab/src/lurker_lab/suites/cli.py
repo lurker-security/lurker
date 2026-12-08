@@ -9,6 +9,7 @@ import sys
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
 from .catalog import qualification_catalog
+from .development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot
 from .publication import replay_snapshot
 from .snapshots import exit_code
@@ -40,6 +41,7 @@ def main(argv=None, default_repo=None):
         command.add_argument("--commit", default="HEAD")
         if name == "pilot":
             command.add_argument("--host", required=True)
+            command.add_argument("--suite", choices=DEVELOPMENT_SUITES, default="smoke")
     collect = commands.add_parser("collect")
     collect.add_argument("--config", type=Path, required=True)
     collect.add_argument("--round", required=True)
@@ -57,7 +59,7 @@ def main(argv=None, default_repo=None):
             qualification_catalog()
             raise ValueError("full qualification dispatch requires its complete native catalog")
         if args.action == "pilot":
-            result = run_pilot(site, args.repo, args.commit, args.host)
+            result = run_pilot(site, args.repo, args.commit, args.host, suite=args.suite)
         else:
             identifier = round_id(args.round)
             roots = [site.output_root / name / identifier for name in ("pilots", "rounds")]
