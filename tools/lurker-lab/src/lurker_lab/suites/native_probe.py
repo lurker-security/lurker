@@ -41,7 +41,8 @@ def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3):
         finally:
             os.close(descriptor)
 
-    environment = {'HOME': str(root.resolve()), 'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'}
+    environment = {'HOME': str(root.resolve()), 'TMPDIR': str(root.resolve()),
+                   'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'}
     started, beginning = datetime.now(timezone.utc), time.monotonic()
     save('intent.json', {'schema': 1, 'argv': argv, 'timeout_seconds': timeout, 'limit_bytes': limit,
                          'started': started.isoformat(), 'deadline': (started + timedelta(seconds=timeout)).isoformat()})

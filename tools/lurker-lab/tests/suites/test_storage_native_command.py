@@ -24,7 +24,7 @@ class StorageNativeCommandControls(unittest.TestCase):
 
     def test_private_stdin_and_native_echo_never_enter_any_journal(self):
         secret=b'Native-Private-Command-Secret-89'
-        code='import os,sys;data=sys.stdin.buffer.read();os.write(1,data);os.write(2,data);raise SystemExit(0 if len(data)==32 and not sys.stdin.isatty() else 7)'
+        code='import os,sys,tempfile;data=sys.stdin.buffer.read();os.write(1,data);os.write(2,data);raise SystemExit(0 if len(data)==32 and not sys.stdin.isatty() and tempfile.gettempdir()==os.getcwd() else 7)'
         self.assertEqual(len(secret),32)
         result=module.storage_native_command(self.root,'private',[sys.executable,'-c',code],secret)
         self.assertEqual((result['state'],result['exit'],result['input_complete']),('completed',0,True))

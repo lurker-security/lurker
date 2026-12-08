@@ -142,6 +142,7 @@ Run `test_linux_storage_native.py` on the six assigned Linux VMs with all four p
 Verify the ioctl constants, structure sizes, and path offset against that host's native headers before fixture creation.
 The frozen OS-Python controller creates one new sparse 512 MiB image with native LUKS2 and Btrfs.
 Use the fixed AES profile and private credential pipes. Withhold native command output.
+Set TMPDIR to each native command's private operation directory. Keep compiler scratch files there.
 Journal each original PID and UTC birth before its execution gate opens.
 Preserve the first deadline observation. Wait for the original command without a signal or restart.
 Run all 55 payload and namespace actions as the assigned login user across two normal reopens.

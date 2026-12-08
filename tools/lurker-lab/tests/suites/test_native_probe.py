@@ -1,10 +1,12 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.common.jobs import live_identity
 from lurker_lab.suites.native_probe import NativeProbeTimeout, _probe_children, native_query
@@ -50,3 +52,13 @@ class NativeInspectionControls(unittest.TestCase):
         self.assertTrue((self.root/'size/process.json').is_file())
         self.assertGreater((self.root/'size/stdout').stat().st_size, 8)
         self.assertFalse((self.root/'size/result.json').exists())
+
+    def test_native_scratch_uses_the_private_operation_directory_instead_of_parent_or_global_tmp(self):
+        code='import json,tempfile;f=tempfile.NamedTemporaryFile();f.write(b"public compiler scratch");f.flush();print(json.dumps({"directory":tempfile.gettempdir(),"file":f.name}));f.close()'
+        with patch.dict(os.environ,{'TMPDIR':'/unavailable-parent-scratch'}):
+            value=native_query(self.root,'private-scratch',[sys.executable,'-I','-B','-c',code])
+        self.assertEqual(value['exit'],0)
+        scratch=json.loads(Path(value['stdout']['path']).read_bytes())
+        self.assertEqual(Path(scratch['directory']),self.root.resolve()/'private-scratch')
+        self.assertEqual(Path(scratch['file']).parent,Path(scratch['directory']))
+        self.assertFalse(Path(scratch['file']).exists())

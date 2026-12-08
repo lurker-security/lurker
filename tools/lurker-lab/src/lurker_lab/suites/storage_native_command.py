@@ -43,7 +43,7 @@ except BaseException:os._exit(127)
 '''
     process=None
     try:
-        environment={'HOME':str(root),'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LC_ALL':'C','LANG':'C','TZ':'UTC'}
+        environment={'HOME':str(root),'TMPDIR':str(root),'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LC_ALL':'C','LANG':'C','TZ':'UTC'}
         process=subprocess.Popen([str(python),'-I','-S','-B','-c',bootstrap,str(gate_in),*argv],
                                   stdin=subprocess.PIPE if secret is not None else subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=environment,cwd=root,
