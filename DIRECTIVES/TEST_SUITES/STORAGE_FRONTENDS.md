@@ -254,6 +254,25 @@ Complete live observation, original handle retention, and retirement before S04 
 Do not infer a lease from expected KDF duration or infer process absence from a missed observation.
 This open observer does not establish helper-create invocation policy or staged-file ownership.
 
+Use `cryptsetup_helper_create_policy()` for the native options of a provided helper credential.
+Require the fixed AES/LUKS2 profile, Argon2id settings, urandom option, and stdin credential option.
+Require batch format without interactive confirmation. Initialization must select a writable LUKS open and a Lurker mapper name.
+Publish fixed policy facts only. Do not publish native arguments, the stage path, or the mapper argument.
+An stdin option does not prove the bytes consumed or successful formatting.
+
+Use `observe_helper_create_invocation()` for one live create candidate.
+Admit the original installed login helper, its root workflow, and the root native crypto process.
+Require the crypto ancestry to include that exact root workflow and original caller.
+Read the protected fixture journal. Require its original unbound preparation and unpublished image.
+Bind the stage name to the root workflow PID and original private parent.
+Require a root-owned 0600 regular stage with one link and 512 MiB length.
+Repeat source identity, installed executable, ancestry, and native option checks.
+Permit formatting timestamp changes while device, inode, length, ownership, mode, and link count stay fixed.
+Before initialization, require the bound source and original formatter absence. An unreaped zombie remains present.
+Keep `format_completion_proven` false. This candidate observer does not prove unique selection, complete lifetime, or completed create.
+Run `test_linux_helper_crypto_policy.py` and `test_linux_helper_create_policy.py` for component controls.
+These controls give no installed-product credit. Connect persistent discovery, original handles, and final retirement before S04 registration.
+
 Use `observe_helper_source_lease()` when the private request has no CLI loop prompt.
 Supply the original caller, image identity, package digest, and optional already-selected root workflow.
 Do not supply a loop pathname to that discovery interface.
