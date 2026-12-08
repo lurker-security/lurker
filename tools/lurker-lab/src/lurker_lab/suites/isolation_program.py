@@ -13,7 +13,7 @@ from .isolation_spec import validate_isolation_spec
 from .isolation_child import confined_child
 from .isolation_references import (bsd_file_references, linux_file_references, linux_root_users,
                                    other_bsd_file_references, root_references)
-from .isolation_startup import retire_startup_root, run_startup, startup_process, startup_query
+from .isolation_startup import retire_startup_root, run_startup, startup_identity, startup_process, startup_query
 from .linux_guard import save_record
 from .native_probe import NativeProbeTimeout, native_query
 
@@ -29,7 +29,7 @@ def administrator_source(system):
         functions += [guards.boot_identity]
     functions += [guards.guard_owner, NativeProbeTimeout, native_query, root_record, root_tree, prepare_process,
                   inspect_prepared, prepare_root, retire_unstarted_root, confined_child, linux_root_users, root_references,
-                  startup_query, startup_process, run_startup, retire_startup_root, root_operation]
+                  startup_query, startup_process, startup_identity, run_startup, retire_startup_root, root_operation]
     source = 'import fcntl,hashlib,json,os,platform,posixpath,pwd,re,shutil,stat,struct,sys\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
     for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
                         ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS)):

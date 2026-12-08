@@ -25,6 +25,39 @@ def startup_process(query, pid):
     return {'pid': pid, 'signature': signature, 'signature_tz': 'UTC'}
 
 
+def startup_identity(journal, descriptor, pid):
+    import os
+    import select
+    import time
+
+    phases = ['session', 'descriptors', 'root', 'identity', 'terminal', 'cwd']
+    buffer, observed, total = bytearray(), [], 0
+    beginning = time.monotonic()
+    while True:
+        remaining = 10 - (time.monotonic() - beginning)
+        if remaining <= 0 or not select.select([descriptor], [], [], max(0, remaining))[0]:
+            raise ValueError('isolated startup child did not publish its pre-execution identity')
+        packet = os.read(descriptor, 4097 - total)
+        total += len(packet)
+        if not packet or total > 4096:
+            raise ValueError('isolated startup child has an incomplete pre-execution identity')
+        buffer.extend(packet)
+        while b'\n' in buffer:
+            line, _, pending = buffer.partition(b'\n')
+            buffer = bytearray(pending)
+            value = load_json(bytes(line))
+            if isinstance(value, dict) and set(value) == {'schema', 'stage'}:
+                if type(value['schema']) is not int or value['schema'] != 1 or len(observed) >= len(phases) or value['stage'] != phases[len(observed)]:
+                    raise ValueError('isolated startup child transition phase is invalid')
+                observed.append(value['stage'])
+                save_record(journal / 'preexec-progress.json', {'schema': 1, 'pid': pid, 'phases': observed,
+                            'elapsed_ms': int((time.monotonic() - beginning)*1000)})
+            else:
+                if observed != phases or buffer:
+                    raise ValueError('isolated startup child identity lacks its complete ordered transition')
+                return value
+
+
 def run_startup(journal, claim):
     import errno
     import hashlib
@@ -98,12 +131,7 @@ def run_startup(journal, claim):
         os.close(gate_in)
         gate_in = None
         save_record(run / 'pid.json', {'schema': 1, 'pid': child})
-        if not select.select([incoming], [], [], 10)[0]:
-            raise ValueError('isolated startup child did not publish its pre-execution identity')
-        packet = os.read(incoming, 4097)
-        if not packet.endswith(b'\n') or len(packet) > 4096:
-            raise ValueError('isolated startup child has an incomplete pre-execution identity')
-        proof = load_json(packet)
+        proof = startup_identity(run, incoming, child)
         expected = {'schema': 1, 'pid': child, 'uid': account.pw_uid, 'gid': account.pw_gid, 'groups': [],
                     'root': identity, 'cwd': '/work', 'terminal': True, 'administrator_removed': True,
                     'exec_descriptors': [0, 1, 2]}

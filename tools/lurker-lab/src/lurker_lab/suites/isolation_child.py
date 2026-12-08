@@ -17,11 +17,17 @@ def confined_child(root, identity, account, argv, environment, terminal, proof, 
         raise ValueError('isolated child descriptor limit exceeds its native bound')
     if proof == gate or min(proof, gate) < 3 or max(terminal, proof, gate) >= maximum:
         raise ValueError('isolated child control descriptors are invalid')
+    def progress(stage):
+        packet = (json.dumps({'schema': 1, 'stage': stage}) + '\n').encode()
+        if os.write(proof, packet) != len(packet):
+            raise ValueError('isolated child could not publish its transition phase')
+    progress('session')
     os.setsid()
     fcntl.ioctl(terminal, termios.TIOCSCTTY, 0)
     for descriptor in (0, 1, 2):
         os.dup2(terminal, descriptor, inheritable=True)
     os.tcsetpgrp(0, os.getpgrp())
+    progress('descriptors')
     # Retain only the two anonymous control pipes until the parent admits exec.
     # Each other inherited descriptor, including the root journal lock, closes.
     beginning = 3
@@ -30,6 +36,7 @@ def confined_child(root, identity, account, argv, environment, terminal, proof, 
         os.set_inheritable(descriptor, False)
         beginning = descriptor + 1
     os.closerange(beginning, maximum)
+    progress('root')
     os.chdir(root)
     os.chroot('.')
     os.chdir('/work')
@@ -38,6 +45,7 @@ def confined_child(root, identity, account, argv, environment, terminal, proof, 
         raise ValueError('isolated child root differs from its sealed identity')
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
+    progress('identity')
     os.setgroups([])
     os.setgid(account['gid'])
     os.setuid(account['uid'])
@@ -54,8 +62,10 @@ def confined_child(root, identity, account, argv, environment, terminal, proof, 
         pass
     else:
         raise ValueError('isolated child can regain administrator identity')
+    progress('terminal')
     if not all(os.isatty(descriptor) for descriptor in (0, 1, 2)) or os.tcgetpgrp(0) != os.getpgrp():
         raise ValueError('isolated child has no private controlling terminal')
+    progress('cwd')
     result = {'schema': 1, 'pid': os.getpid(), 'uid': os.getuid(), 'gid': os.getgid(), 'groups': os.getgroups(),
               'root': {'device': observed.st_dev, 'inode': observed.st_ino}, 'cwd': os.getcwd(),
               'terminal': True, 'administrator_removed': True, 'exec_descriptors': [0, 1, 2]}

@@ -34,8 +34,12 @@ class IsolationChildControls(unittest.TestCase):
             state['groups'] = values
         def write(descriptor, packet):
             import json
-            state['proof'] = json.loads(packet)
-            event('proof', descriptor)
+            value = json.loads(packet)
+            if 'stage' in value:
+                event('phase', value['stage'])
+            else:
+                state['proof'] = value
+                event('proof', descriptor)
             return len(packet)
         def execute(path, argv, environment):
             event('exec', path)
