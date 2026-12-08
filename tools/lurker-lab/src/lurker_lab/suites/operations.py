@@ -38,6 +38,7 @@ from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
 from .storage_smoke import linux_storage_smoke
 from .linux_create_policy import linux_create_policy
+from .linux_device_policy import linux_device_policy
 
 
 SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}
@@ -55,7 +56,7 @@ def supported_operations(host_id):
     if host_id != "macos":
         result.add("desktop-smoke")
     if host_id in LINUX:
-        result.update({"cli-storage", "linux-create-policy"})
+        result.update({"cli-storage", "linux-create-policy", "linux-device-policy"})
     return result
 
 
@@ -70,6 +71,8 @@ def execute_case(case, context):
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == "linux-create-policy":
         return linux_create_policy(case, inputs, identity, state)
+    if operation == 'linux-device-policy':
+        return linux_device_policy(case,inputs,identity,state,context['lock'])
     if operation == 'helper-smoke':
         return helper_smoke(case, inputs, identity, state)
     if operation == 'credential-smoke':

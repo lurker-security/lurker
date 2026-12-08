@@ -7,10 +7,10 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 23)
+        self.assertEqual(len(supported_operations("debian")), 24)
         self.assertIn("credential-smoke", supported_operations("debian"))
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
-        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"cli-storage", "linux-create-policy"})
+        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"cli-storage", "linux-create-policy", "linux-device-policy"})
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("freebsd"))
         self.assertEqual(supported_operations("fedora"), supported_operations("debian"))
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
@@ -58,6 +58,19 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"])
                 self.assertEqual(required_capabilities(case.recipe), {"host.linux-filesystem"})
                 self.assertEqual(required_tools(case.recipe), {"python"})
+
+    def test_linux_device_refusal_keeps_the_original_machine_lock_and_native_filesystem_prerequisite(self):
+        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.linux_device_policy_recipe import linux_device_policy_recipe
+        from lurker_lab.suites.worker import required_capabilities,required_tools
+        for host in LINUX:
+            case=SimpleNamespace(recipe=linux_device_policy_recipe(host))
+            context={'inputs':object(),'identity':SimpleNamespace(host_id=host),'state':{},'lock':object()}
+            with patch('lurker_lab.suites.operations.linux_device_policy',return_value='refused') as native:
+                self.assertEqual(execute_case(case,context),'refused')
+            native.assert_called_once_with(case,context['inputs'],context['identity'],context['state'],context['lock'])
+            self.assertEqual(required_capabilities(case.recipe),{'host.linux-filesystem'})
+            self.assertEqual(required_tools(case.recipe),{'python'})
 
     def test_helper_smoke_dispatches_without_unrelated_file_crypto_tools_on_all_hosts(self):
         from lurker_lab.common.inventory import HOST_IDS

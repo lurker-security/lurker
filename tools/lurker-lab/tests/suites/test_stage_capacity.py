@@ -166,3 +166,12 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertTrue(result["ready"])
         self.assertEqual(result["paths"]["work"]["additional_bytes"], GIB)
         self.assertNotIn("encrypted-fixture", result["paths"])
+
+    def test_device_policy_reserves_the_protected_backing_filesystem_before_allocating_a_loop(self):
+        def native(path):
+            return observed(path,RESERVE,2) if str(path).startswith('/var/db/') else observed(path)
+        with patch('lurker_lab.suites.capacity.volume',side_effect=native):
+            result=case_capacity(self.roots,'/lab/job',self.environment,'debian',
+                                 {'operation':'linux-device-policy','phase':'exercise'})
+        self.assertFalse(result['ready']);self.assertEqual(result['paths']['policy-device']['additional_bytes'],GIB)
+        self.assertEqual(result['filesystems']['2']['paths'],['policy-device'])
