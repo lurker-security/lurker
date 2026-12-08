@@ -1,4 +1,7 @@
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Lock, Semaphore
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -7,6 +10,8 @@ from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot
 from lurker_lab.suites.collection import collection_lock
+from lurker_lab.suites.collection import ingest
+from lurker_lab.suites.evidence_transfer import pack_bundle, unpack_bundle
 import test_worker as fixtures
 
 
@@ -142,3 +147,58 @@ class DurableCoordinatorTests(unittest.TestCase):
             state = observe_host(root, self.site, self.host, self.identity, wait=False)
         self.assertEqual(state, {"status": "blocked", "reason": "apply-receipt-invalid", "lock_retained": False})
         self.assertEqual(read_json(root / "launch/debian/state.json"), state)
+
+    def test_parallel_transfers_serialize_valid_bundle_publication(self):
+        self.start()
+        native = self.fixture.check_stale_setup(self.fixture.request, 8)
+        archive = self.fixture.root / "native-transfer.tar.gz"
+        metadata = pack_bundle(native["bundle"], archive, self.frozen["plan"]["round"], "debian",
+                               self.frozen["plan_sha256"], native["manifest_sha256"])
+        raw = archive.read_bytes()
+        state = {"status": "terminal", "result": native}
+        ready, exclusive = Barrier(2), Semaphore(1)
+
+        def unpack(*args):
+            result = unpack_bundle(*args)
+            ready.wait(timeout=10)
+            return result
+
+        def publish(*args):
+            self.assertTrue(exclusive.acquire(blocking=False), "parallel transfer entered the publication section")
+            try:
+                time.sleep(0.05)
+                return ingest(*args)
+            finally:
+                exclusive.release()
+
+        def copy(argv, stdout, **kwargs):
+            stdout.write(raw)
+            return SimpleNamespace(returncode=0, stderr=b"")
+
+        guard = Lock()
+        with patch("lurker_lab.suites.coordinator.SSH") as transport, \
+             patch("lurker_lab.suites.coordinator.subprocess.run", side_effect=copy), \
+             patch("lurker_lab.suites.coordinator.unpack_bundle", side_effect=unpack), \
+             patch("lurker_lab.suites.coordinator.ingest", side_effect=publish), ThreadPoolExecutor(2) as pool:
+            transport.return_value.python.return_value = SimpleNamespace(stdout=json_bytes(metadata))
+            jobs = [pool.submit(collect_host, self.root, self.site, self.host, self.identity, state,
+                                publication_lock=guard) for _ in range(2)]
+            results = [job.result(timeout=20) for job in jobs]
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[0]["transfer"], "verified")
+        self.assertFalse((self.root / "quarantine").exists())
+
+    def test_all_host_threads_share_one_publication_guard(self):
+        root = self.fixture.fixture.prepare(identifier="pilot-publication-guard", host="all", suite="implemented")
+        guards = []
+
+        def collected(root, site, host, identity, state, *, publication_lock):
+            guards.append(publication_lock)
+            return {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
+
+        with patch("lurker_lab.suites.coordinator.inspect_hosts", return_value=(dict.fromkeys(HOST_IDS, self.identity), {})), \
+             patch("lurker_lab.suites.coordinator.observe_host", return_value={"status": "running"}), \
+             patch("lurker_lab.suites.coordinator.collect_host", side_effect=collected):
+            collect_round(root, self.site, wait=False)
+        self.assertEqual(len(guards), 11)
+        self.assertEqual(len({id(guard) for guard in guards}), 1)

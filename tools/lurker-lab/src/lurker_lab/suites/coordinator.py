@@ -1,12 +1,14 @@
 """Dispatch one durable native worker and collect fixed report inputs."""
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 import hashlib
 from pathlib import Path
 import shlex
 import subprocess
 import tarfile
 import time
+from threading import Lock
 import uuid
 
 from lurker_lab.common.jobs import remote_job
@@ -143,7 +145,7 @@ def observe_host(root, site, host, identity, *, wait):
         return state
 
 
-def collect_host(root, site, host, identity, state):
+def collect_host(root, site, host, identity, state, *, publication_lock=None):
     root = Path(root)
     frozen = frozen_for_site(root, site)
     plan, plan_sha = frozen["plan"], frozen["plan_sha256"]
@@ -177,7 +179,8 @@ def collect_host(root, site, host, identity, state):
         if copied.returncode != 0 or raw.stat().st_size != packed["bytes"]:
             raise ValueError("native bundle transfer is incomplete")
         bundle = unpack_bundle(raw, packed["sha256"], incoming / "bundle", plan["round"], host.id, plan_sha, expected_manifest)
-        accepted = ingest(root, plan, plan_sha, host.id, bundle.root)
+        with publication_lock if publication_lock is not None else nullcontext():
+            accepted = ingest(root, plan, plan_sha, host.id, bundle.root)
         atomic_json(incoming / "transfer.json", {"schema": 1, "archive": packed, "input": accepted})
         return accepted
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError, tarfile.TarError) as error:
@@ -191,13 +194,14 @@ def _collect_round(root, site, *, wait):
     frozen = frozen_for_site(root, site)
     identities, errors = inspect_hosts(site.selected())
     inputs = {}
+    publication_lock = Lock()
 
     def one(host):
         if host.id in errors:
             previous = Path(root) / "collection" / (host.id + ".json")
             return read_json(previous) if previous.exists() else {"host": host.id, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
         state = observe_host(root, site, host, identities[host.id], wait=wait)
-        return collect_host(root, site, host, identities[host.id], state)
+        return collect_host(root, site, host, identities[host.id], state, publication_lock=publication_lock)
 
     with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
         jobs = {pool.submit(one, site.hosts[name]): name for name in frozen["plan"]["hosts"]}
