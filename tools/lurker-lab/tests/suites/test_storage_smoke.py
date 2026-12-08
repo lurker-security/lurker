@@ -30,7 +30,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
         self.inputs=SimpleNamespace(environment={'PATH':'/usr/bin:/bin'},tools={},tools_archive='/inert/tools.zip',tools_sha256='1'*64)
         self.inventory={'valid':True,'schema':1,'mounts':[],'devices':[]};self.frontend_calls=[];self.native_calls=[];self.payload_calls=[]
-        self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.retained_command=None;self.fixtures=[]
+        self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.bad_created_source=False;self.retained_command=None;self.fixtures=[]
         self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_leaf_matches',return_value=True))
         self.enterContext(patch('lurker_lab.suites.storage_smoke.capture_storage',return_value=(None,self.inventory)))
         self.enterContext(patch('lurker_lab.suites.storage_smoke_cleanup.capture_storage',return_value=(None,self.inventory)))
@@ -70,6 +70,9 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                 'protocol_valid':True,'argv':argv,'duration_ms':1,'published_log':'logs/inert.txt',
                 'process':{'pid':2001,'signature':'original child','signature_tz':'UTC'},
                 'guardian':{'pid':2002,'signature':'original guardian','signature_tz':'UTC'},
+                'helper_create_lifetime':{'valid':True,'resources_unproven':False,
+                    'retirement':{'source':{'uid':0,'gid':0,'mode':0o100600,'links':1,'bytes':536870912,
+                                            'device':2049,'inode':74 if self.bad_created_source else 73}}},
                 'response':{'response_valid':True,'ok':True,'error_absent':True,'stderr_empty':True}}
 
     def fixture(self,case,inputs,identity,environment,owner):
@@ -134,6 +137,12 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(case.steps[-1]['id'],'payload-write-write-transformer-pdf')
         self.assertEqual(self.frontend_calls,['create','open-write','cleanup-close-write'])
         self.assertEqual(self.native_calls[-2:],['observe-close-write','retire']);self.assertEqual(case.cleanup,'clean')
+
+    def test_a_different_published_inode_cannot_replace_the_original_observed_helper_stage(self):
+        case=self.make_case('S04');self.bad_created_source=True
+        with self.assertRaises(CaseFailed):self.run_case(case)
+        self.assertEqual(case.steps[-1]['id'],'created-source-owned');self.assertEqual(self.frontend_calls,['create'])
+        self.assertEqual(self.payload_calls,[])
 
     def test_failed_normal_close_is_not_replayed_and_keeps_fixture_ownership(self):
         case=self.make_case('S04');self.bad_command='close-write'

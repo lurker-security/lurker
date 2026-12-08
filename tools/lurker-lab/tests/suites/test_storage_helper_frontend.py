@@ -45,6 +45,7 @@ class StorageHelperFrontendControls(unittest.TestCase):
                                               'duration_ms':1,'published_log':'published','log':str(path)})
         self.case.private_json_operation=Mock(return_value={'status':'completed','exit':0,'protocol_valid':True,
                     'argv':['/usr/lib/lurker/bin/lurker-helper','run'],'duration_ms':1,'published_log':'withheld',
+                    'helper_create_lifetime':{'valid':True},
                     'response':{'response_valid':True,'ok':True,'error_absent':True,'stderr_empty':True}})
 
     def complete_until(self,identifier):

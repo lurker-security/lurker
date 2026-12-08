@@ -90,7 +90,9 @@ class HelperStorageFrontend:
                                                **({'helper_admission':self.helper_admission} if self.helper_admission is not None else {}),
                                                **({'helper_create':{'schema':1,'image':image}}
                                                   if self.helper_admission is not None and action=='create' else {}))
-        self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained,
+        create_proven=(self.helper_admission is None or action!='create'
+                       or isinstance(result.get('helper_create_lifetime'),dict) and result['helper_create_lifetime'].get('valid') is True)
+        self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained and create_proven,
                         argv=result['argv'],exit_value=result['exit'],duration_ms=result['duration_ms'],
                         log=result['published_log'],failure_reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'assertion')
         self.case.check(action+'-private-protocol-valid',result['protocol_valid'])

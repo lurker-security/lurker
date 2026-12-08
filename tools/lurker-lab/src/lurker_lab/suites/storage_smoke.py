@@ -48,6 +48,18 @@ def storage_default_backend_matches(profile):
             and profile.get('metadata_copies')==2 and profile.get('metadata_checksums_valid') is True)
 
 
+def helper_created_source_matches(result,source,uid,gid):
+    try:
+        observed=result['helper_create_lifetime'];stage=observed['retirement']['source']
+        return (observed['valid'] is True and observed['resources_unproven'] is False
+                and isinstance(stage,dict) and set(stage)=={'device','inode','mode','uid','gid','links','bytes'}
+                and all(type(value) is int and value>=0 for value in stage.values())
+                and stage['device']>0 and stage['inode']>0 and stage['uid']==stage['gid']==0
+                and stage['mode']==0o100600 and stage['links']==1 and stage['bytes']==536870912
+                and json_bytes(source)==json_bytes(stage|{'uid':uid,'gid':gid}))
+    except (KeyError,TypeError,ValueError):return False
+
+
 def storage_open_chain_matches(chain,claim,identity):
     try:
         return (chain['system']=='Linux' and chain['boot']==identity.boot and chain['image']==claim['image']
@@ -95,10 +107,11 @@ def linux_storage_smoke(case,inputs,identity,state,archive,owner):
         case.check('mountpoint-admitted',storage_leaf_matches(claim['mountpoint'],claim['mountpoint_identity'],identity.uid,os.getgid()))
         if helper:frontend.capabilities()
         secret=secrets.token_urlsafe(32).encode('ascii')
-        frontend.command('create',claim['image'],claim['mountpoint'],secret)
+        created=frontend.command('create',claim['image'],claim['mountpoint'],secret)
         bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
-                   and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912)
+                   and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
+                   and (not helper or helper_created_source_matches(created,original,identity.uid,os.getgid())))
         case.check('created-backend-match',storage_default_backend_matches(profile))
         for phase in ('write','append','verify'):
             options={} if helper else {'source':original}
