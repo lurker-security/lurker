@@ -29,6 +29,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         return catalog, rows
     catalog["kind"] = next(kind for kind, selection in CATALOG_SUITES.items() if selection == suite)
     for host in sorted({row["host"] for row in rows}):
+        available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
@@ -41,7 +42,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for backend in ("age", "gnupg", "openssl"))
             additions.extend(file_dependencies_recipe(host, backend) for backend in ("gnupg", "openssl"))
         for recipe in additions:
-            if recipe["operation"] not in registered:
+            if recipe["operation"] not in available:
                 raise ValueError("development operation is not implemented: " + recipe["operation"])
             case_key(recipe["key"])
             for item in recipe["assertions"]:

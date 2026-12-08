@@ -11,6 +11,20 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
+    def test_each_host_must_admit_its_own_adapters_before_dispatch(self):
+        registry = {host: supported_operations(host) for host in HOST_IDS}
+        expected = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian"), suite="implemented")
+        self.assertEqual(development_catalog(list(HOST_IDS), "1" * 64, registry, suite="implemented"), expected)
+        registry["netbsd"].remove("cms-mixed")
+        with self.assertRaisesRegex(ValueError, "cms-mixed"):
+            development_catalog(list(HOST_IDS), "1" * 64, registry, suite="implemented")
+        registry["netbsd"] = supported_operations("netbsd") - {"release-build"}
+        with self.assertRaisesRegex(ValueError, "release-build"):
+            development_catalog(list(HOST_IDS), "1" * 64, registry, suite="implemented")
+        del registry["netbsd"]
+        with self.assertRaisesRegex(ValueError, "not implemented"):
+            development_catalog(list(HOST_IDS), "1" * 64, registry, suite="implemented")
+
     def test_combined_selection_runs_each_file_and_frontend_case_once_per_host(self):
         registered = supported_operations("debian")
         catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, registered, suite="implemented")

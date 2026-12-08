@@ -166,8 +166,9 @@ def pilot_catalog(hosts, lockfile_sha256, registered):
         raise ValueError("pilot requires a native host selection")
     recipes, rows = {}, []
     for host in sorted(hosts):
+        available = registered.get(host, set()) if isinstance(registered, dict) else registered
         for recipe in pilot_recipes(host, lockfile_sha256):
-            if recipe["operation"] not in registered:
+            if recipe["operation"] not in available:
                 raise ValueError("pilot operation is not implemented: " + recipe["operation"])
             case_key(recipe["key"])
             for item in recipe["assertions"]:
