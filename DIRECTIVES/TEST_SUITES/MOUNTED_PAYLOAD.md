@@ -56,18 +56,66 @@ It accepts only an observation path and lock. It has no mount, unmount, library 
 Require its mount names, access, and root inode metadata to match the unprivileged held descriptor.
 Refuse a foreign owner, unknown ABI, nonexact mount, or changed path.
 
+## Mounted file actions
+
+Use `load_payload_inputs()` to read exactly the four pinned inputs as the login user.
+Reject links, multiple links, special files, changed metadata, wrong lengths, and wrong digests.
+Use `PayloadDirectory` for descriptor-based file operations below the held mount.
+Create `Lurker test payload` exclusively. Request mode 0700 for the directory and 0600 for each file.
+Record the actual native metadata. Do not require Unix mode semantics on a non-Unix filesystem.
+Check each file descriptor against the same native mount before and after I/O.
+Reject a replaced name, foreign mount, link, special file, or changed identity.
+
+Use `run_payload_phase()` for the fixed ordered actions and durable JSON receipts.
+The write phase has 14 actions. The append phase has 18 actions. The verify phase has 9 actions.
+Before append, verify all four original files. Append the fixed page bytes and create `second.txt` exclusively.
+Sync each changed file, the payload directory, and the mount root. Read and compare all required bytes.
+Store the phase journal outside the tested mount, on a different filesystem.
+Keep the first failed action and completed prefix. Refuse a repeated journal path.
+Keep unexpected entries and failed payloads until an authorized, identity-checked retirement.
+
+## Native fixture control
+
+Run `test_payload_control_native.py` only with an assigned VM identity and all four real pinned inputs.
+Set `LURKER_LAB_ISOLATION_HOST` to the host identity file.
+Set `LURKER_LAB_STORAGE_INPUTS` to the canonical input directory.
+The control takes the common host lock and creates one bounded, private memory filesystem.
+Linux, FreeBSD, NetBSD, and DragonFly use native tmpfs. OpenBSD uses native memory FFS.
+The OpenBSD profile uses a fixed 32 MiB `mount_mfs` command.
+Bind its positive native FSID, source PID, root metadata, and original provider birth before worker admission.
+Require the same lease before normal unmount. Require the original provider to be absent after unmount.
+
+The supervisor uses protected OS Python and frozen standard-library source.
+It removes all administrator IDs and supplementary groups before it executes the SDK Python worker.
+Check saved IDs where the native Python exposes them. Always prove that root cannot be regained.
+A group-writable login-user SDK can run only after this permanent drop.
+Never execute that SDK, load its modules, or load the compiled observer as administrator.
+Keep the supplied toolkit and manifest hashes in the protected execution intent.
+The worker uses a private home and temporary directory. It executes the three real payload phases.
+It reports `native-harness-control` scope and no product qualification credit.
+These phases use one memory mount. They do not prove product create, close, reopen, or persistence.
+
+Require the original reaped worker and completed native inspection children before normal retirement.
+For an empty failed execution with exit 125 and no worker output, also require complete native absence of fixture users.
+Keep the mount and lock if completion, native observation, or ownership is uncertain.
+Do not signal a process, force unmount, or release a lock because an observation deadline expires.
+An absent transaction inspection must verify the protected parent and original host lock without creating a directory.
+Keep all native command and recovery journals outside Git.
+
 ## Controls and remaining integration
 
 Run `test_payload_spec.py`, `test_storage_fixtures.py`, and the existing fixture controls.
 Run `test_mount_paths.py`, `test_mount_probe.py`, and `test_mounted_identity.py` for path and identity refusals.
+Run `test_payload_inputs.py`, `test_payload_files.py`, and `test_mounted_payload.py` for input and file-phase controls.
+Run `test_payload_fixture.py`, `test_payload_mfs.py`, and `test_payload_control_worker.py` for supervisor protocol controls.
 Run `test_mount_probe_native.py` only on an assigned BSD VM with its setup identity in `LURKER_LAB_ISOLATION_HOST`.
 It compiles the native observer, reads an existing root mount, and refuses an ordinary directory.
 It does not write to that root or supply storage qualification evidence.
 Run `test_openbsd_mount_native.py` on the assigned OpenBSD VM for positive FSID and original-owner controls.
 Keep native command journals. Retain the original process and lock if a query times out.
 
-The fixed storage inputs, lock, read-only native probes, and mount guard are implemented.
-Mounted file I/O, namespace operations, owned fixture creation, product container commands, and S03/S04 worker integration remain required.
+The fixed inputs, lock, native probes, mount guard, file phases, and VM fixture supervisor are implemented.
+Namespace operations, product container commands, and S03/S04 worker integration remain required.
 Native Mac probe execution remains unverified. Keep the physical Mac on happy cases only.
 Do not register a complete storage operation or dispatch full qualification until its required case recipe and adapter exist.
 
@@ -80,4 +128,6 @@ Native interface references:
 - https://man.netbsd.org/statvfs.2
 - https://man.openbsd.org/statfs.2
 - https://raw.githubusercontent.com/openbsd/src/master/sys/sys/mount.h
+- https://man.openbsd.org/mount_mfs
+- https://raw.githubusercontent.com/openbsd/src/master/sbin/newfs/newfs.c
 - https://man.dragonflybsd.org/?command=getfsstat&section=2
