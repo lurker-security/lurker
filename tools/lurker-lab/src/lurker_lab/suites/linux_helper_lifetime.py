@@ -84,4 +84,3 @@ class HelperObserverHandles:
         while self.pending():
             self._close_terminal()
             if self.pending():self.poller.poll(1000)
-
