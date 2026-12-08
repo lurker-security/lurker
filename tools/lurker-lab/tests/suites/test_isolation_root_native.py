@@ -1,0 +1,137 @@
+"""Opt-in protected root preparation controls; no candidate or backend is started."""
+
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+from types import SimpleNamespace
+import unittest
+import uuid
+
+from lurker_lab.common.lock import HostLock
+from lurker_lab.common.records import atomic_json
+from lurker_lab.common.ssh import Identity
+from lurker_lab.suites.elf_runtime import runtime_manifest
+from lurker_lab.suites.isolation_authority import administrator_python
+from lurker_lab.suites.isolation_program import administrator_source
+from lurker_lab.suites.native_probe import native_query
+
+
+@unittest.skipUnless(os.environ.get('LURKER_LAB_ISOLATION_HOST') and os.environ.get('LURKER_LAB_FILE_TOOLS'),
+                     'native file isolation and machine owner were not explicitly assigned')
+class NativeIsolationRootControls(unittest.TestCase):
+    def test_both_protected_dependency_roots_are_repeatable_inspected_and_retired_without_execution(self):
+        identity = Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_text()))
+        self.assertNotEqual(identity.system, 'Darwin')
+        selected = json.loads(Path(os.environ['LURKER_LAB_FILE_TOOLS']).read_text())
+        program, python = administrator_source(identity.system), administrator_python(identity.system)
+        operation = 'isolation-control-' + uuid.uuid4().hex
+        journal = Path.cwd() / operation
+        journal.mkdir(mode=0o700)
+        counter = 0
+        def command(argv):
+            nonlocal counter
+            counter += 1
+            result = native_query(journal, 'command-' + str(counter), argv, timeout=45, limit=2*1024*1024)
+            return SimpleNamespace(returncode=result['exit'], stdout=Path(result['stdout']['path']).read_bytes(),
+                                   stderr=Path(result['stderr']['path']).read_bytes())
+        class Transport:
+            def run(self, argv):
+                result = command(argv)
+                if result.returncode:
+                    raise RuntimeError('native machine-lock control failed')
+                return result
+        lock = HostLock(Transport(), identity, uuid.uuid4().hex, operation)
+        owner = lock.acquire()
+        transactions, states = {}, {}
+        atomic_json(journal / 'owner.json', owner)
+        def call(request, expected=0):
+            nonlocal counter
+            request_path = journal / ('request-' + str(counter + 1) + '.json')
+            atomic_json(request_path, request)
+            # The login-user shell opens the request before sudo. No root
+            # file-reading option or credential-bearing argument is required.
+            script = 'request=$1; shift; exec "$@" < "$request"'
+            result = command(['/bin/sh', '-c', script, 'file-root-control', str(request_path),
+                              identity.sudo, '-n', python, '-I', '-S', '-B', '-c', program])
+            value = json.loads(result.stdout)
+            self.assertEqual(result.returncode, expected, value.get('error', 'unexpected root operation exit'))
+            self.assertEqual(result.stderr, b'')
+            return value
+        def loader(argv):
+            result = command(argv)
+            return {'exit': result.returncode, 'stdout': result.stdout.decode(), 'stderr': result.stderr.decode()}
+        try:
+            self.assertEqual(lock.inspect(), owner)
+            for missing, retained in (('gnupg', 'openssl'), ('openssl', 'gpg')):
+                entry = {'Linux': '/usr/lib/lurker/bin/lurker', 'NetBSD': '/usr/pkg/bin/lurker'}.get(identity.system, '/usr/local/bin/lurker')
+                records = {}
+                for executable, target in (('/bin/echo', entry), (selected[retained], None)):
+                    manifest = runtime_manifest(executable, identity.system, loader)
+                    for record in manifest['files']:
+                        path = record['path']
+                        if path == manifest['entry']:
+                            if target is not None:
+                                path = target
+                            elif retained == 'openssl' and Path(path).name != 'openssl':
+                                path = str(Path(path).with_name('eopenssl'))
+                        record = record | {'path': path}
+                        if path in records:
+                            self.assertEqual(records[path], record)
+                        records[path] = record
+                search = ':'.join(dict.fromkeys([str(Path(selected[retained]).parent), '/usr/local/bin', '/usr/pkg/bin', '/usr/bin', '/bin']))
+                tx = uuid.uuid4().hex
+                request = {'schema': 1, 'action': 'prepare', 'transaction': tx, 'lock': owner,
+                    'specification': {'schema': 1, 'system': identity.system, 'entry': entry,
+                                      'missing': missing, 'search_path': search, 'files': list(records.values())}}
+                transactions[tx], states[tx] = request, 'uncertain'
+                atomic_json(journal / 'transactions.json', {'states': states, 'requests': transactions})
+                initial = {key: value for key, value in request.items() if key != 'specification'} | {'action': 'inspect'}
+                self.assertEqual(call(initial)['state'], 'absent')
+                prepared = call(request)
+                states[tx] = 'prepared'
+                self.assertEqual(prepared['state'], 'prepared-unstarted')
+                self.assertTrue(prepared['missing']['absent'])
+                self.assertGreater(len(prepared['present']['present']), 0)
+                self.assertTrue(all(item['uid'] == 0 and item['mode'] == 0o755 for item in prepared['copies']))
+                for node in prepared['tree']:
+                    self.assertEqual(node['uid'], identity.uid if node['path'].startswith('/work') else 0)
+                self.assertEqual(call(request), prepared)
+                inspect = {key: value for key, value in request.items() if key != 'specification'} | {'action': 'inspect'}
+                self.assertEqual(call(inspect), prepared)
+                call(inspect | {'lock': owner | {'token': '0'*32}}, expected=1)
+                changed = copy.deepcopy(request)
+                changed['specification']['files'][0]['sha256'] = '0'*64
+                call(changed, expected=1)
+                self.assertEqual(call(inspect), prepared)
+                retired = call(inspect | {'action': 'retire-unstarted'})
+                self.assertEqual((retired['state'], retired['root_absent'], retired['execution_started']), ('retired-unstarted', True, False))
+                self.assertIn(retired['preparation_process']['state'], {'absent', 'replaced'})
+                states[tx] = 'retired'
+                self.assertEqual(call(inspect | {'action': 'retire-unstarted'}), retired)
+                self.assertEqual(call(inspect), retired)
+        finally:
+            # Preserve the original transaction and lock on uncertain creation.
+            # Successful prepared-but-unstarted roots may use only their guarded
+            # retirement operation; a failed proof keeps the ownership intact.
+            for tx, state in list(states.items()):
+                if state != 'retired':
+                    request = {key: value for key, value in transactions[tx].items() if key != 'specification'} | {'action': 'inspect'}
+                    try:
+                        value = call(request)
+                        if value['state'] == 'absent':
+                            states[tx] = 'absent'
+                        elif value['state'] == 'prepared-unstarted':
+                            retired = call(request | {'action': 'retire-unstarted'})
+                            if retired['state'] == 'retired-unstarted':
+                                states[tx] = 'retired'
+                    except BaseException:
+                        pass
+            atomic_json(journal / 'transactions.json', {'states': states, 'requests': transactions})
+            if all(value in {'retired', 'absent'} for value in states.values()):
+                lock.release()
+                self.assertIsNone(lock.inspect())
+                atomic_json(journal / 'completion.json', {'schema': 1, 'state': 'clean', 'transactions': states})
+            else:
+                atomic_json(journal / 'retained.json', {'schema': 1, 'owner': owner, 'transactions': states})
