@@ -1,0 +1,110 @@
+from dataclasses import replace
+import os
+import platform
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.source import package_tools
+from lurker_lab.suites.credential_recipe import credential_smoke_recipe
+from lurker_lab.suites.credential_smoke import credential_smoke, keyfile_snapshot
+import test_workspace as fixtures
+
+
+CLI = '''import base64,os,pathlib,sys
+if sys.argv[1]=='generate-passphrase':
+ print(base64.urlsafe_b64encode(bytes(range(32))).rstrip(b'=').decode());raise SystemExit(0)
+path=pathlib.Path(sys.argv[2])
+if path.exists():
+ # REPEAT
+ raise SystemExit(2)
+fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+os.write(fd,bytes(range(32)));os.close(fd)
+# CREATED
+'''
+
+
+class CredentialSmokeTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.WorkspaceAdapterTests()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        archive = self.fixture.root / "tools.zip"
+        packaged = package_tools(archive)
+        self.inputs = replace(self.fixture.inputs, tools={"python": sys.executable}, tools_archive=archive,
+                              tools_sha256=packaged["sha256"])
+        self.binary = self.fixture.executable("credential-cli", CLI)
+
+    def execute(self, host="debian"):
+        def configure(recipe):
+            recipe.clear()
+            recipe.update(credential_smoke_recipe(host))
+        case = self.fixture.case("S01", configure, host=host)
+        def installed(current, state):
+            current.artifact_sha256 = "3" * 64
+            current.check("installed-artifact-match", True)
+            return str(self.binary)
+        identity = SimpleNamespace(host_id=host, system="Darwin" if host == "macos" else platform.system())
+        with patch("lurker_lab.suites.credential_smoke.installed_candidate", side_effect=installed), \
+             patch("lurker_lab.suites.credential_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}):
+            result = case.run(lambda current: credential_smoke(current, self.inputs, identity, {}))
+        self.assertEqual(result["cleanup"], "clean")
+        self.assertFalse((case.work / "payload").exists())
+        for root in (case.work, case.result_root):
+            for path in root.rglob("*"):
+                if path.is_file():
+                    self.assertNotIn(bytes(range(32)), path.read_bytes())
+                    self.assertNotIn(b"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8", path.read_bytes())
+        return result, case
+
+    def test_native_script_checks_all_credential_assertions_and_removes_private_files(self):
+        result, _ = self.execute()
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(len(result["steps"]), 12)
+
+    def test_bad_passphrase_format_is_a_failed_assertion_with_clean_private_files(self):
+        self.binary.write_text(self.binary.read_text().replace("print(base64.urlsafe_b64encode(bytes(range(32))).rstrip(b'=').decode())", "print('invalid')"))
+        result, _ = self.execute()
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "passphrase-format"))
+
+    def test_nonzero_repeat_that_damages_the_keyfile_cannot_pass(self):
+        self.binary.write_text(self.binary.read_text().replace("# REPEAT", "path.write_bytes(b'x'*32)"))
+        result, _ = self.execute()
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "keyfile-original-preserved"))
+
+    def test_public_keyfile_permissions_fail_before_passphrase_generation(self):
+        self.binary.write_text(self.binary.read_text().replace("# CREATED", "path.chmod(0o644)"))
+        result, case = self.execute()
+        self.assertEqual((result["status"], result["steps"][-1]["id"]), ("FAIL", "keyfile-private-32-bytes"))
+        self.assertFalse((case.work / "passphrase").exists())
+
+    def test_mac_happy_only_policy_does_not_attempt_an_existing_keyfile(self):
+        result, case = self.execute("macos")
+        self.assertEqual(result["status"], "PASS")
+        self.assertFalse((case.work / "keyfile-repeat").exists())
+
+    def test_native_keyfile_observer_rejects_a_link_without_reading_it(self):
+        path = self.fixture.root / "private.key"
+        path.write_bytes(bytes(range(32)))
+        path.chmod(0o600)
+        self.assertIsNotNone(keyfile_snapshot(path))
+        link = path.with_name("link")
+        link.symlink_to(path)
+        self.assertIsNone(keyfile_snapshot(link))
+        link.unlink()
+        os.link(path, link)
+        self.assertIsNone(keyfile_snapshot(path))
+
+    def test_recipe_uses_installed_cli_on_every_host_and_keeps_mac_refusal_out(self):
+        for host in HOST_IDS:
+            recipe = credential_smoke_recipe(host)
+            self.assertEqual(recipe["key"].split("/")[7], "cli")
+            self.assertEqual(recipe["requires"][0].split("/")[1], "B05")
+            self.assertEqual(recipe["parameters"]["happy_only"], host == "macos")
+            self.assertEqual(len(recipe["assertions"]), 9 if host == "macos" else 12)
+
+
+if __name__ == "__main__":
+    unittest.main()

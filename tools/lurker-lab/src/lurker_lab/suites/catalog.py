@@ -38,7 +38,7 @@ def key_for(host, identifier, *, backend=None):
     values.update(privilege="login-user", variant="default")
     if identifier in {"B05", "B06"}:
         values["privilege"] = "mixed"
-    if identifier in {"S01", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08"}:
+    if identifier in {"S01", "S08", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08"}:
         values["frontend"] = "cli"
     if identifier == 'S02':
         values['frontend'] = 'helper'
@@ -62,7 +62,7 @@ def key_for(host, identifier, *, backend=None):
         values.update(backend=backend, source='file', credential='passphrase', frontend='cli')
     if identifier == 'E11':
         values.update(backend=backend, source='file', privilege='mixed', credential='passphrase', frontend='cli', variant='missing-dependency')
-    if host == "macos" and identifier in {"S01", "S02", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09"}:
+    if host == "macos" and identifier in {"S01", "S02", "S08", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09"}:
         values["variant"] = "happy-only"
     if host == 'macos' and identifier in {'E10', 'E11'}:
         values['variant'] = 'negative-policy-blocked'

@@ -1,0 +1,76 @@
+"""S08 private keyfile and passphrase checks against the installed CLI."""
+
+import os
+from pathlib import Path
+import stat
+
+from .age_passphrase import terminal_check
+from .credential_recipe import credential_smoke_recipe
+from .installed import installed_candidate, private_environment
+from .installed_helper import installed_package_unchanged
+from .private_cleanup import cleanup_private_trees
+
+
+def keyfile_snapshot(path):
+    """Keep credential bytes in memory. Do not return a public digest."""
+    descriptor = None
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        info = os.fstat(descriptor)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size != 32):
+            return None
+        data = os.read(descriptor, 33)
+        after = os.fstat(descriptor)
+        current = Path(path).lstat()
+        fields = lambda item: (item.st_dev, item.st_ino, item.st_uid, item.st_gid, item.st_mode,
+                               item.st_nlink, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+        if len(data) != 32 or fields(info) != fields(after) or fields(after) != fields(current):
+            return None
+        return fields(after), data
+    except OSError:
+        return None
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
+def credential_smoke(case, inputs, identity, state):
+    expected = credential_smoke_recipe(identity.host_id)
+    if case.recipe != expected or (identity.system == "Darwin" and not expected["parameters"]["happy_only"]):
+        raise ValueError("credential generation requires its frozen native recipe")
+    binary = installed_candidate(case, state)
+    environment = private_environment(case, inputs)
+    payload = case.work / "payload"
+    payload.mkdir(mode=0o700)
+    keyfile = payload / "generated.key"
+    case.cleanup = "unknown"
+    ready = False
+    try:
+        result = case.private_operation("keyfile-create", [binary, "generate-keyfile", str(keyfile)],
+                                        case.work, environment, inputs)
+        terminal_check(case, "keyfile-create-terminal-protocol", result)
+        case.check("keyfile-create-exit", result["exit"])
+        original = keyfile_snapshot(keyfile)
+        case.check("keyfile-private-32-bytes", original is not None)
+        result = case.private_operation("passphrase", [binary, "generate-passphrase"], case.work, environment, inputs,
+                                        output_profile="generated-passphrase")
+        terminal_check(case, "passphrase-terminal-protocol", result)
+        case.check("passphrase-exit", result["exit"])
+        case.check("passphrase-format", result["generated_passphrase_valid"])
+        if not expected["parameters"]["happy_only"]:
+            result = case.private_operation("keyfile-repeat", [binary, "generate-keyfile", str(keyfile)],
+                                            case.work, environment, inputs)
+            terminal_check(case, "keyfile-repeat-terminal-protocol", result)
+            case.check("keyfile-repeat-exit", result["exit"])
+            case.check("keyfile-original-preserved", keyfile_snapshot(keyfile) == original)
+        observed = installed_package_unchanged(state)
+        case.add_evidence("installed-source-final", observed)
+        case.check("installed-source-unchanged", observed.get("bytes_match") is True and observed.get("admin_owned") is True)
+        ready = True
+    finally:
+        cleanup = cleanup_private_trees(case)
+        case.add_evidence("credential-cleanup", cleanup)
+        case.cleanup = "clean" if cleanup["clean"] else "retained"
+        if ready and case.status == "PASS":
+            case.check("cleanup-complete", cleanup["clean"])
