@@ -99,3 +99,14 @@ class CasePrivateJsonControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             case.cleanup_private_json_operation('bad',['/installed/lurker-helper','run'],case.work,{},self.inputs,self.request)
         self.command.assert_not_called()
+
+    def test_open_context_and_original_observer_are_forwarded_and_retained(self):
+        case=self.case();opening={'synthetic':'fixed open metadata'}
+        observer={'pid':2004,'signature':'original open observer UTC birth','signature_tz':'UTC'}
+        self.native_result.update(status='protocol-error',retained=True,helper_open_processes=[observer])
+        self.call(case,helper_open=opening)
+        self.assertEqual(self.command.call_args.kwargs['helper_open'],opening)
+        self.assertEqual(self.command.call_args.kwargs['request'],self.request)
+        self.assertEqual(case.cleanup,'unknown')
+        self.assertEqual(next(v for v in case.retained if v['kind']=='native-helper-open-observer')['pid'],2004)
+        with self.assertRaises(ValueError):self.call(case,'second')
