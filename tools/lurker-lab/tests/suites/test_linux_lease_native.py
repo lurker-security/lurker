@@ -20,6 +20,7 @@ from lurker_lab.suites.encrypted_control import encrypted_control_unreferenced
 from lurker_lab.suites.linux_guard import administrator_python,root_directory,save_record
 from lurker_lab.suites.linux_lease_identity import lease_primitives_source
 from lurker_lab.suites.linux_lease_admission import trusted_process_executable
+from lurker_lab.suites.linux_lease_watch import LinuxLeaseWatch,linux_pidfd_witness
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_process_identity import linux_process_identity
 from lurker_lab.suites.native_probe import native_query
@@ -98,10 +99,10 @@ raise SystemExit(0 if result['state']=='released' else 1)
 
 
 def native_lease_observer_source():
-    return lease_primitives_source()+'\n'+inspect.getsource(trusted_process_executable)+r'''
+    return lease_primitives_source()+'\n'+inspect.getsource(trusted_process_executable)+'\n'+inspect.getsource(linux_pidfd_witness)+r'''
 try:
  raw=sys.stdin.buffer.read(32769);request=load_json(raw)
- if len(raw)>32768 or set(request)!={'schema','lock','image','expected_image','loop','client','helper','helper_executable'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native lease join request')
+ if len(raw)>32768 or set(request)!={'schema','lock','image','expected_image','loop','client','helper','helper_executable','watcher'} or type(request['schema']) is not int or request['schema']!=1:raise ValueError('invalid native lease join request')
  owner=guard_owner(request['lock'])
  if request['client']['uids']!=[owner['uid']]*4:raise ValueError('native lease control has a foreign caller')
  observation={name:request[name] for name in ('schema','lock','image','expected_image','loop')}
@@ -109,6 +110,7 @@ try:
  executable=trusted_process_executable(request['helper']['pid'],request['helper_executable']['path'],request['helper_executable']['sha256'])
  result=linux_lease_source_peer(request['client'],request['helper'],request['expected_image'],loop)
  result['helper_executable']=executable
+ result['watcher']=linux_pidfd_witness(request['watcher']['process'],request['watcher']['fd'],request['helper'])
  if observe_linux_loop(observation)!=loop:raise ValueError('native loop changed after lease join')
  guard_owner(owner)
  print(json.dumps({'schema':1,'scope':'native-lease-join-control','product_qualification':False,'proof':result},sort_keys=True))
@@ -166,7 +168,7 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
         source=storage_source_record(os.fstat(source_fd));os.close(source_fd);source_fd=os.open(image,os.O_RDONLY|os.O_NOFOLLOW)
         directory=Path('/tmp')/('lurker-lab-lease-'+str(os.getuid())+'-'+owner['token']);directory.mkdir(mode=0o700)
         endpoint=directory/'control.sock';server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);server.settimeout(30);server.bind(str(endpoint));server.listen(1)
-        process=connection=None;retired=False;claim=None
+        process=connection=watch=None;retired=False;claim=None
         def query(program,request):
             packet=journal/('request-'+str(counter+1)+'.json');atomic_json(packet,request)
             code,out,err=command(['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','native-lease-read',str(packet),
@@ -192,18 +194,22 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
                 return bytes(data)
             length=struct.unpack('>I',receive(4))[0];self.assertLessEqual(length,16384);claim=json.loads(receive(length))
             self.assertEqual((claim['process']['pid'],claim['process']['uids']),(peer[0],[0]*4));atomic_json(journal/'claim.json',claim)
+            watch=LinuxLeaseWatch(claim['process'])
             request=claim['observation']|{'client':linux_process_identity(os.getpid()),'helper':claim['process'],
-                        'helper_executable':{'path':administrator_python(),'sha256':sha256_file(administrator_python())}}
+                        'helper_executable':{'path':administrator_python(),'sha256':sha256_file(administrator_python())},'watcher':watch.request()}
             code,value=query(native_lease_observer_source(),request);self.assertEqual(code,0,value)
+            watch.bind(value['proof']['watcher']);self.assertTrue(watch.active()[0]['witness_bound'])
             self.assertFalse(value['product_qualification']);self.assertEqual(value['proof']['source'],source)
             self.assertEqual(value['proof']['control']['helper']['peer_inode'],value['proof']['control']['client']['socket_inode'])
             atomic_json(journal/'proof.json',value)
             for change in ({'client':request['client']|{'start_ticks':request['client']['start_ticks']+1}},
                            {'helper':claim['process']|{'start_ticks':claim['process']['start_ticks']+1}},
-                           {'expected_image':source|{'inode':source['inode']+1}}):
+                           {'expected_image':source|{'inode':source['inode']+1}},
+                           {'watcher':watch.request()|{'fd':source_fd}}):
                 code,refusal=query(native_lease_observer_source(),request|change);self.assertEqual((code,refusal['state']),(1,'refused'))
             connection.close();connection=None;os.close(source_fd);source_fd=None
             self.assertEqual(process.wait(timeout=30),0);out=process.stdout.read(16385);err=process.stderr.read(4097)
+            watch.wait();self.assertEqual(watch.active(),[])
             self.assertEqual(err,b'');completion=json.loads(out);self.assertEqual(completion['state'],'released');atomic_json(journal/'holder-completion.json',completion)
             uncertain=False
             code,value=query(native_lease_retirement_source(),{'schema':1,'lock':owner,'image':str(image),'source':source,'helper':claim['process']})
@@ -216,6 +222,7 @@ class NativeLinuxLeaseJoinControls(unittest.TestCase):
             if process is not None:
                 if not process.stdin.closed:process.stdin.close()
                 process.wait();process.stdout.close();process.stderr.close()
+            if watch is not None:watch.wait()
             atomic_json(journal/('completion.json' if retired and not uncertain else 'retained.json'),
                         {'schema':1,'scope':'native-loop-lease-control','state':'clean' if retired and not uncertain else 'retained',
                          'lock':owner,'claim':claim,'retired':retired,'product_qualification':False})
