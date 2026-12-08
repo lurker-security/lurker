@@ -143,11 +143,18 @@ def runtime_manifest(executable, system, query):
         loader_output_sha256 = hashlib.sha256(observed['stdout'].encode('utf-8')).hexdigest()
         paths.append(interpreter)
     records = {entry['path']: entry}
-    for path in sorted(set(paths)):
+    pending = sorted(set(paths))
+    while pending:
+        path = pending.pop(0)
         if path not in records:
             records[path] = observe_elf(path)
-    if len(records) > 256 or sum(item['identity']['bytes'] for item in records.values()) > MAX_TOTAL:
-        raise ValueError('ELF runtime closure exceeds its file or total byte bound')
+            # A shared object can also declare an interpreter. Preserve its
+            # exact path even when the loader trace reports only another alias.
+            additional = records[path]['elf']['interpreter']
+            if additional is not None and additional not in records and additional not in pending:
+                pending.append(additional)
+        if len(records) > 256 or sum(item['identity']['bytes'] for item in records.values()) > MAX_TOTAL:
+            raise ValueError('ELF runtime closure exceeds its file or total byte bound')
     for record in records.values():
         if any(record['elf'][name] != entry['elf'][name] for name in ('class', 'byte_order', 'machine')):
             raise ValueError('ELF runtime closure contains a different machine ABI')

@@ -121,6 +121,15 @@ class ELFRuntimeControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'unambiguous'):
                 runtime_manifest(str(self.executable), 'Linux', lambda argv: result)
 
+    def test_shared_object_interpreter_alias_is_included_even_when_ldd_omits_it(self):
+        loader = write_elf(self.root / 'loader', interpreter=None)
+        additional = write_elf(self.root / 'loader-alias', interpreter=None)
+        library = write_elf(self.root / 'libfixture.so.1', interpreter=os.fsencode(additional) + b'\x00')
+        write_elf(self.executable, interpreter=os.fsencode(loader) + b'\x00')
+        result = runtime_manifest(str(self.executable), 'Linux', lambda argv: {
+            'exit': 0, 'stdout': 'fixture.so.1 => ' + str(library) + ' (0x123)\n', 'stderr': ''})
+        self.assertEqual({item['path'] for item in result['files']}, set(map(str, (self.executable, loader, library, additional))))
+
     def test_loader_query_cannot_change_the_original_entry_bytes(self):
         loader = write_elf(self.root / 'loader', interpreter=None)
         write_elf(self.executable, interpreter=os.fsencode(loader) + b'\x00')
