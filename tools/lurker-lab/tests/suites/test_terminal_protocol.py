@@ -46,3 +46,12 @@ class TerminalProtocolControls(unittest.TestCase):
         self.assertEqual(result, {'substring': True, 'exact': False, 'unique': True, 'duplicate': False})
         self.assertTrue(all(type(value) is bool for value in result.values()))
         self.assertEqual(terminal_diagnostics(transcript, {}), {})
+
+    def test_large_output_advances_only_after_inspecting_every_new_byte(self):
+        transcript = b'x'*65536
+        event, consumed = terminal_prompt(transcript, 0, [b'Passphrase: '], 0, None)
+        self.assertEqual((event, consumed), ('waiting', len(transcript) - 512))
+        self.assertEqual(terminal_prompt(transcript+b'\nPass', consumed, [b'Passphrase: '], 0, None)[0], 'waiting')
+        self.assertEqual(terminal_prompt(transcript+b'\nPassphrase: ', consumed, [b'Passphrase: '], 0, None)[0], 'prompt')
+        self.assertEqual(terminal_prompt(transcript+b'\n[sudo]'+b'y'*65536, consumed, [b'Passphrase: '], 0, None)[0],
+                         'authorization-prompt')
