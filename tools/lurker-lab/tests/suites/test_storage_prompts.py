@@ -142,3 +142,28 @@ class StoragePromptControls(unittest.TestCase):
         self.assertTrue(all(call.args[:3]==(str(self.stage),matcher.bound,self.pid) for call in authority.prove_stage.call_args_list))
         self.assertEqual(authority.stage_submitted.call_args_list,[unittest.mock.call(index) for index in range(3)])
         with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid)
+
+    def test_backing_file_label_discovers_the_original_cli_lease_then_rechecks_its_fixed_loop_before_input(self):
+        context=self.context('open-write')|{'lease_tools':{'cli_sha256':'a'*64,'helper_sha256':'b'*64}}
+        authority=Mock();proof=self.observe('/dev/loop8')|{'lease':{'scope':'synthetic-control'}}
+        authority.prove_source.return_value=proof;authority.prove.return_value=proof
+        matcher=LinuxStoragePrompts(context,self.pid,authority)
+        self.assertEqual(matcher.match(self.prompt(self.image),0),'prompt')
+        authority.prove_source.assert_called_once_with(self.pid);authority.prove.assert_not_called()
+        matcher.before_submit(0);authority.prove.assert_called_once_with('/dev/loop8',self.pid)
+        self.assertEqual(matcher.loop,'/dev/loop8');authority.assert_not_called()
+
+    def test_backing_file_label_never_admits_a_foreign_path_or_incomplete_or_changed_native_loop_proof(self):
+        context=self.context('open-write')|{'lease_tools':{'cli_sha256':'a'*64,'helper_sha256':'b'*64}}
+        authority=Mock();proof=self.observe('/dev/loop8')|{'lease':{'scope':'synthetic-control'}}
+        matcher=LinuxStoragePrompts(context,self.pid,authority)
+        for path in (self.image+'-other',str(self.stage),self.image+'/../image'):
+            self.assertEqual(matcher.match(self.prompt(path),0),'storage-prompt-source-mismatch')
+        authority.prove_source.assert_not_called()
+        for value in (None,{},proof|{'loop':'/dev/loop8p1'},proof|{'inode':1},proof|{'readonly':True}):
+            authority.prove_source.return_value=value
+            self.assertEqual(matcher.match(self.prompt(self.image),0),'storage-prompt-source-mismatch')
+        authority.prove_source.return_value=proof
+        self.assertEqual(matcher.match(self.prompt(self.image),0),'prompt')
+        authority.prove.return_value=proof|{'inode':1}
+        with self.assertRaises(ValueError):matcher.before_submit(0)

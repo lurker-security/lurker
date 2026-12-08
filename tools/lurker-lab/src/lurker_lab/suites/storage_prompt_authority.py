@@ -14,6 +14,7 @@ from .commands import utc_now
 from .linux_guard import administrator_python,root_path
 from .linux_loop_identity import administrator_loop_source
 from .linux_lease_admission import administrator_cli_lease_source
+from .linux_cli_source import administrator_cli_source_lease_source
 from .linux_lease_retirement import administrator_lease_absence_source
 from .linux_lease_watch import LinuxLeaseWatch
 from .linux_process_identity import linux_process_identity
@@ -63,7 +64,8 @@ class LinuxPromptAuthority:
         return self._observe(loop)
 
     def _observe(self, loop, client=None, watcher=None):
-        if not isinstance(loop,str) or re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})',loop) is None:
+        discover=loop is None and client is not None and 'lease_tools' in self.context
+        if not discover and (not isinstance(loop,str) or re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})',loop) is None):
             raise ValueError('loop prompt authority requires an exact whole loop device')
         value={'schema':1,'lock':self.context['lock'],'image':self.context['image'],
                'expected_image':self.context['source'],'loop':loop}
@@ -71,6 +73,8 @@ class LinuxPromptAuthority:
         if client is not None:
             value.update(client=client,watcher=watcher,**self.context['lease_tools'])
             source=administrator_cli_lease_source()
+            if discover:
+                del value['loop'];source=administrator_cli_source_lease_source()
         return self._query(value,source,'loop-proof')
 
     def _query(self, value, source, prefix):
@@ -95,6 +99,9 @@ class LinuxPromptAuthority:
             raise ValueError('native installed lease changed its original helper, source or control peer')
         return lease,stable
 
+    def prove_source(self,pid):
+        return self.prove(None,pid)
+
     def prove(self,loop,pid):
         if 'lease_tools' not in self.context or type(pid) is not int or pid<=0:
             raise ValueError('installed lease proof requires its fixed tools and original CLI PID')
@@ -106,9 +113,14 @@ class LinuxPromptAuthority:
             raise ValueError('installed CLI changed its original guardian child identity')
         if self.watch is None:
             value=self._observe(loop,self.client)
+            if loop is None:
+                loop=value.get('loop') if isinstance(value,dict) else None
+                if not isinstance(loop,str) or re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})',loop) is None:
+                    raise ValueError('source discovery did not return one exact whole loop device')
             lease,self.lease=self._admit(value,loop)
             if lease['watcher'] is not None:raise ValueError('initial helper proof contains an unexpected watcher')
             self.watch=LinuxLeaseWatch(lease['helper'])
+        if loop is None:loop=self.lease['loop']['loop']
         value=self._observe(loop,self.client,self.watch.request())
         lease,_=self._admit(value,loop);self.watch.bind(lease['watcher'])
         return value

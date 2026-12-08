@@ -158,6 +158,20 @@ class StoragePromptAuthorityControls(unittest.TestCase):
         self.assertEqual(authority.active(),self.watch.active.return_value)
         authority.wait();self.watch.wait.assert_called_once()
 
+    def test_backing_file_discovery_has_no_loop_selector_and_binds_the_same_helper_before_returning(self):
+        authority=self.installed_authority();value=authority.prove_source(3001)
+        self.assertEqual(value['loop'],'/dev/loop8');self.assertEqual(self.query.call_count,2)
+        first=json.loads((self.root/'loop-proof-1-request.json').read_bytes())
+        second=json.loads((self.root/'loop-proof-2-request.json').read_bytes())
+        self.assertNotIn('loop',first);self.assertEqual(first['expected_image'],self.context['source'])
+        self.assertIsNone(first['watcher']);self.assertEqual(second['loop'],'/dev/loop8')
+        self.assertEqual(second['watcher'],self.watch.request.return_value)
+        self.assertIn('def observe_cli_source_lease(',self.query.call_args_list[0].args[2][12])
+        self.assertNotIn('def observe_cli_source_lease(',self.query.call_args_list[1].args[2][12])
+        authority.prove_source(3001)
+        third=json.loads((self.root/'loop-proof-3-request.json').read_bytes())
+        self.assertEqual(third['loop'],'/dev/loop8');self.assertEqual(self.watch.bind.call_count,2)
+
     def test_absence_is_observed_once_after_the_original_witnessed_helper_is_kernel_terminal(self):
         authority=self.installed_authority();authority.prove('/dev/loop8',3001)
         result=authority.finish();self.assertTrue(authority.retirement_complete());self.assertEqual(authority.retirement_pending(),[])

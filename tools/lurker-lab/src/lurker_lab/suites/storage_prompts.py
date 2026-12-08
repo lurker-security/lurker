@@ -88,10 +88,17 @@ class LinuxStoragePrompts:
         self.staged,self.bound=path,record
 
     def _loop(self, path):
+        leased='lease_tools' in self.context
+        value=None
+        if leased and path==self.context['image']:
+            if not callable(getattr(self.observe_loop,'prove_source',None)):
+                raise ValueError('backing-file prompt requires installed CLI source discovery')
+            value=self.observe_loop.prove_source(self.pid)
+            path=value.get('loop') if isinstance(value,dict) else None
+        if not isinstance(path,str):raise ValueError('cryptsetup source has no exact whole loop device')
         if re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})',path) is None or (self.loop is not None and self.loop!=path):
             raise ValueError('cryptsetup changed its original whole loop device')
-        leased='lease_tools' in self.context
-        value=self.observe_loop.prove(path,self.pid) if leased else self.observe_loop(path)
+        if value is None:value=self.observe_loop.prove(path,self.pid) if leased else self.observe_loop(path)
         source=self.context['source']
         required={'schema','system','boot','image','source','loop','device','inode','offset','size_limit','number',
                   'readonly','autoclear','direct_io','bytes','block_device'}
