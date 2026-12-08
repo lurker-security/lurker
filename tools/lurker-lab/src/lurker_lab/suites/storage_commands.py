@@ -16,7 +16,10 @@ def default_storage_profile(host):
         'openbsd':('softraid','ufs1','ffs'),'dragonflybsd':('luks1','ufs1','ufs'),
         'macos':('apple','apfs','apfs')}[host])
     return {'system':system,'backend':backend,'filesystem':filesystem,'native_filesystem':native,
-            'size_gb':'0.5','size_mib':512,'source_bytes':536870912,'credential':'passphrase','cipher':'aes',
+            'size_gb':'0.5','size_mib':512,'logical_image_bytes':536870912,
+            'source_bytes':None if host=='macos' else 536870912,
+            'source_size_policy':'native-udif-geometry' if host=='macos' else 'exact-file-bytes',
+            'credential':'passphrase','cipher':'aes',
             'source_kind':'file','happy_only':host=='macos',
             'cli_prompt_policy':'linux-cryptsetup-v1' if host in LINUX else 'lurker-passphrase-v1'}
 

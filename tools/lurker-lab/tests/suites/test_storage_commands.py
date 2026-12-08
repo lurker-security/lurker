@@ -14,7 +14,9 @@ class StorageCommandControls(unittest.TestCase):
         for host in HOST_IDS:
             profile=default_storage_profile(host)
             self.assertEqual((profile['backend'],profile['filesystem']),expected[host])
-            self.assertEqual((profile['size_gb'],profile['size_mib'],profile['source_bytes']),('0.5',512,536870912))
+            self.assertEqual((profile['size_gb'],profile['size_mib'],profile['logical_image_bytes']),('0.5',512,536870912))
+            self.assertEqual(profile['source_bytes'],None if host=='macos' else 536870912)
+            self.assertEqual(profile['source_size_policy'],'native-udif-geometry' if host=='macos' else 'exact-file-bytes')
             self.assertEqual(profile['happy_only'],host=='macos')
 
     def test_cli_create_exercises_implicit_defaults_and_reopen_uses_auto(self):
