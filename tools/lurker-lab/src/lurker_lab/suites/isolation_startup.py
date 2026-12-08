@@ -59,15 +59,46 @@ def startup_identity(journal, descriptor, pid):
                 return value
 
 
+def admit_confined_child(run, claim, prepared, child, incoming, gate, account, query):
+    """Open the execution gate only after all native identity and root checks."""
+    import os
+    from pathlib import Path
+    import platform
+    import stat
+
+    root = Path(prepared['root'])
+    identity = {name: prepared['tree'][0][name] for name in ('device', 'inode')}
+    save_record(run / 'pid.json', {'schema': 1, 'pid': child})
+    proof = startup_identity(run, incoming, child)
+    if not isinstance(proof, dict) or proof.get('groups') not in ([], [account.pw_gid]):
+        raise ValueError('isolated startup child retained supplementary groups')
+    expected = {'schema': 1, 'pid': child, 'uid': account.pw_uid, 'gid': account.pw_gid,
+                'groups': proof['groups'], 'supplementary_groups': [],
+                'root': identity, 'cwd': '/work', 'terminal': True, 'administrator_removed': True,
+                'exec_descriptors': [0, 1, 2]}
+    if proof != expected:
+        raise ValueError('isolated startup child differs from its required pre-execution identity')
+    process = startup_process(query, child)
+    save_record(run / 'child.json', process)
+    paths = [str(root / record['path'].lstrip('/')) for record in prepared['tree'] if not stat.S_ISCHR(record['mode'])]
+    references = root_references(root, paths, query, platform.system())
+    if child not in references['root_users']['processes']:
+        raise ValueError('native process inspection cannot verify the isolated child root')
+    save_record(run / 'preexec.json', {'identity': proof, 'process': process, 'references': references})
+    guard_owner(claim['lock'])
+    save_record(run / 'exec.intent.json', {'schema': 1, 'process': process, 'root': identity})
+    if os.write(gate, b'X') != 1:
+        raise ValueError('isolated startup execution admission was incomplete')
+    return proof, process
+
+
 def run_startup(journal, claim):
     import errno
     import hashlib
     import os
     from pathlib import Path
-    import platform
     import pwd
     import select
-    import stat
     import time
 
     prepared = inspect_prepared(journal, claim)
@@ -137,27 +168,7 @@ def run_startup(journal, claim):
         outgoing = None
         os.close(gate_in)
         gate_in = None
-        save_record(run / 'pid.json', {'schema': 1, 'pid': child})
-        proof = startup_identity(run, incoming, child)
-        if not isinstance(proof, dict) or proof.get('groups') not in ([], [account.pw_gid]):
-            raise ValueError('isolated startup child retained supplementary groups')
-        expected = {'schema': 1, 'pid': child, 'uid': account.pw_uid, 'gid': account.pw_gid,
-                    'groups': proof['groups'], 'supplementary_groups': [],
-                    'root': identity, 'cwd': '/work', 'terminal': True, 'administrator_removed': True,
-                    'exec_descriptors': [0, 1, 2]}
-        if proof != expected:
-            raise ValueError('isolated startup child differs from its required pre-execution identity')
-        process = startup_process(query, child)
-        save_record(run / 'child.json', process)
-        paths = [str(root / record['path'].lstrip('/')) for record in prepared['tree'] if not stat.S_ISCHR(record['mode'])]
-        references = root_references(root, paths, query, platform.system())
-        if child not in references['root_users']['processes']:
-            raise ValueError('native process inspection cannot verify the isolated child root')
-        save_record(run / 'preexec.json', {'identity': proof, 'process': process, 'references': references})
-        guard_owner(claim['lock'])
-        save_record(run / 'exec.intent.json', {'schema': 1, 'process': process, 'root': identity})
-        if os.write(gate_out, b'X') != 1:
-            raise ValueError('isolated startup execution admission was incomplete')
+        proof, process = admit_confined_child(run, claim, prepared, child, incoming, gate_out, account, query)
         os.close(gate_out)
         gate_out = None
         deadline = time.monotonic() + 30
