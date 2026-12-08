@@ -29,6 +29,9 @@ def key_for(host, identifier, *, backend=None):
     if identifier in {'E09', 'E10'}:
         if backend not in {'age', 'gnupg', 'openssl'}:
             raise ValueError('file case requires an independent file backend')
+    elif identifier == 'E11':
+        if backend not in {'gnupg', 'openssl'}:
+            raise ValueError('dependency isolation requires one missing optional file backend')
     elif backend is not None:
         raise ValueError('this case does not select a file backend variant')
     values = dict.fromkeys(DIMENSIONS, "none")
@@ -55,9 +58,11 @@ def key_for(host, identifier, *, backend=None):
         values.update(backend="openssl", source="file", credential="certificates-and-shared")
     if identifier in {'E09', 'E10'}:
         values.update(backend=backend, source='file', credential='passphrase', frontend='cli')
+    if identifier == 'E11':
+        values.update(backend=backend, source='file', privilege='mixed', credential='passphrase', frontend='cli', variant='missing-dependency')
     if host == "macos" and identifier in {"S01", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09"}:
         values["variant"] = "happy-only"
-    if host == 'macos' and identifier == 'E10':
+    if host == 'macos' and identifier in {'E10', 'E11'}:
         values['variant'] = 'negative-policy-blocked'
     return "/".join([host, identifier, *(values[name] for name in DIMENSIONS)])
 

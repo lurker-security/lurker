@@ -22,7 +22,7 @@ from .isolation_startup import admit_confined_child, retire_startup_root, run_st
 from .isolation_terminal import observe_private_terminal, validate_private_terminal
 from .isolation_case import FILE_CASE_COMMANDS, file_case_facts, run_file_case
 from .isolation_case_operation import file_case_operation, inspect_file_case
-from .isolation_commands import isolation_command
+from .isolation_commands import DEPENDENCY_DIAGNOSTICS, isolation_command
 from .isolation_execution import run_isolated_file_command
 from .isolation_execution_root import inspect_execution_root
 from .isolation_retirement import retire_file_case
@@ -60,7 +60,8 @@ def administrator_source(system, profile='lifecycle'):
     source = 'import base64,binascii,errno,fcntl,hashlib,json,os,platform,posixpath,pwd,re,select,shutil,stat,struct,sys,termios,time\nfrom pathlib import Path,PurePosixPath\n_probe_children=[]\n'
     for name, value in (('ROOT_BASE', ROOT_BASE), ('MAX_FILE', MAX_FILE), ('MAX_TOTAL', MAX_TOTAL),
                         ('SYSTEMS', sorted(SYSTEMS)), ('GPG_DIRECTORIES', GPG_DIRECTORIES), ('OPENSSL_FALLBACKS', OPENSSL_FALLBACKS),
-                        ('FILE_DEVICE_MODES', FILE_DEVICE_MODES), ('BITCOIN', BITCOIN), ('FILE_CASE_COMMANDS', FILE_CASE_COMMANDS)):
+                        ('FILE_DEVICE_MODES', FILE_DEVICE_MODES), ('BITCOIN', BITCOIN), ('FILE_CASE_COMMANDS', FILE_CASE_COMMANDS),
+                        ('DEPENDENCY_DIAGNOSTICS', DEPENDENCY_DIAGNOSTICS)):
         source += name + '=' + repr(value) + '\n'
     for name, pattern in (('AUTHORIZATION', AUTHORIZATION), ('CREDENTIAL', CREDENTIAL), ('OSC', OSC), ('CSI', CSI)):
         source += name + '=re.compile(' + repr(pattern.pattern) + ',' + str(pattern.flags) + ')\n'

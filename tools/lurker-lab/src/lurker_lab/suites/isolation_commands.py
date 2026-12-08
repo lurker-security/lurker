@@ -5,6 +5,12 @@ from pathlib import PurePosixPath
 from .isolation_spec import validate_isolation_spec
 
 
+DEPENDENCY_DIAGNOSTICS = {
+    'gnupg': 'GnuPG is unavailable. Install gpg and make it available on PATH.',
+    'openssl': 'OpenSSL 3 or newer is required for CMS. Install OpenSSL or add its executable to PATH.',
+}
+
+
 def isolation_command(claim, name):
     if name not in ('backend-version', 'missing-backend', 'age-encrypt', 'age-decrypt'):
         raise ValueError('unknown isolated file command')
@@ -35,7 +41,6 @@ def isolation_command(claim, name):
                 payload + source, payload + destination]
         prompts = [b'Passphrase: '] if decrypt else [b'Passphrase: ', b'Confirm passphrase: ']
         if name == 'missing-backend':
-            diagnostics = {'dependency': ('GnuPG is unavailable. Install gpg and make it available on PATH.'
-                if backend == 'gnupg' else 'OpenSSL 3 or newer is required for CMS. Install OpenSSL or add its executable to PATH.')}
+            diagnostics = {'dependency': DEPENDENCY_DIAGNOSTICS[backend]}
     return {'name': name, 'argv': argv, 'environment': environment, 'prompts': prompts,
             'diagnostics': diagnostics, 'seconds': 30 if name == 'backend-version' else 60}
