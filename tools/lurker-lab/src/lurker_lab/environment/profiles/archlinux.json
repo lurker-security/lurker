@@ -11,7 +11,7 @@
     "bc",
     "direnv",
     "base-devel", "linux-headers", "git", "python", "uv", "rustup", "go", "jdk-openjdk",
-    "maven", "cmake", "ninja", "boost", "boost-libs", "fuse2", "fuse3",
+    "maven", "cmake", "ninja", "boost", "boost-libs", "fuse2", "fuse3", "pcsclite",
     "cryptsetup", "btrfs-progs", "xfsprogs", "e2fsprogs", "ntfs-3g", "exfatprogs",
     "dosfstools", "zstd", "lzo", "util-linux", "pkgconf", "libxkbcommon", "fontconfig",
     "libx11", "libxcursor", "libxrandr", "libxi", "wayland", "ttf-dejavu", "openssl",

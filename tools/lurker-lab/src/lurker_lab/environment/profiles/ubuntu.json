@@ -35,6 +35,7 @@
     "libfuse3-dev",
     "libboost-filesystem-dev",
     "libssl-dev",
+    "libpcsclite-dev",
     "libxkbcommon-dev",
     "libxkbcommon-x11-dev",
     "libwayland-dev",

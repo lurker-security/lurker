@@ -40,6 +40,9 @@ Read root-private configuration with native administrator tools. Keep its permis
 Use the existing Unix, BSD and DMG builders with exact source and staging hashes.
 For the Mac DMG, select `--folder-backends gocryptfs cryfs cryptomator`.
 For Linux, run the two private VeraCrypt transport components against the separate host filesystem driver.
+Install the native PC/SC development headers and `libpcsclite` pkg-config metadata for these builds.
+Use `pcsclite` on Arch, `libpcsclite-dev` on Debian and Ubuntu, `pcsc-lite-devel` on Fedora and openSUSE,
+and `sys-apps/pcsc-lite` on Gentoo. Keep these packages explicit in the setup profiles.
 For DragonFly and OpenBSD, use the supported system Rust toolchain. Honor site tool paths on every target.
 After package installation, OpenBSD selects the native `eopenssl` alias or the
 available `eopenssl40` or `eopenssl35` program. An explicit site path takes priority.
