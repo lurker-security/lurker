@@ -60,6 +60,17 @@ def helper_created_source_matches(result,source,uid,gid):
     except (KeyError,TypeError,ValueError):return False
 
 
+def helper_opened_source_matches(result,chain,phase):
+    try:
+        observed=result['helper_open_lifetime'];retirement=observed['retirement'];proof=retirement['proof']
+        return (observed['valid'] is True and observed['resources_unproven'] is False
+                and type(retirement['phase']) is int and retirement['phase']==('write','append','verify').index(phase)
+                and json_bytes(retirement['source'])==json_bytes(chain['source'])
+                and retirement['source_lease_proven'] is True and retirement['mounted_source_proven'] is False
+                and json_bytes({key:value for key,value in proof.items() if key!='lease'})==json_bytes(chain['loop']))
+    except (KeyError,TypeError,ValueError,AttributeError):return False
+
+
 def storage_open_chain_matches(chain,claim,identity):
     try:
         return (chain['system']=='Linux' and chain['boot']==identity.boot and chain['image']==claim['image']
@@ -114,11 +125,11 @@ def linux_storage_smoke(case,inputs,identity,state,archive,owner):
                    and (not helper or helper_created_source_matches(created,original,identity.uid,os.getgid())))
         case.check('created-backend-match',storage_default_backend_matches(profile))
         for phase in ('write','append','verify'):
-            options={} if helper else {'source':original}
-            frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,**options)
+            opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,source=original)
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
             chain=opened['state']['current_chain']
-            case.check('open-'+phase+'-source-chain-match',storage_open_chain_matches(chain,bound,identity))
+            case.check('open-'+phase+'-source-chain-match',storage_open_chain_matches(chain,bound,identity)
+                       and (not helper or helper_opened_source_matches(opened_result,chain,phase)))
             try:
                 with fixture.mount_guard() as guard:mounted=guard.check()
             except (OSError,ValueError):mounted=None

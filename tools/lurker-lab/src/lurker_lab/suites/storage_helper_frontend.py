@@ -14,6 +14,7 @@ from .storage_commands import STORAGE_COMMANDS, storage_helper_request
 from .storage_recipe import storage_command_assertions, storage_smoke_recipe
 from .storage_cleanup import cleanup_storage_close
 from .storage_helper_input import validate_helper_admission
+from .helper_open_client import validate_helper_open_request
 
 
 class HelperStorageFrontend:
@@ -40,7 +41,7 @@ class HelperStorageFrontend:
             self.helper_admission=validate_helper_admission({'schema':1,'lock':self.owner,'helper_sha256':record.get('sha256')})
         self.state=state
         self.package_state=deepcopy({name:state.get(name) for name in ('installed','candidate','package_transaction')})
-        self.admitted=False;self.next_action=0;self.binding=None;self.last_dispatched=None
+        self.admitted=False;self.next_action=0;self.binding=None;self.last_dispatched=None;self.open_source=None
 
     def cleanup_close(self,phase):
         return cleanup_storage_close(self,phase,'helper')
@@ -70,11 +71,20 @@ class HelperStorageFrontend:
         self.admitted=True
         return value
 
-    def command(self, action, image, mountpoint, passphrase=None):
+    def command(self, action, image, mountpoint, passphrase=None, *, source=None):
         if not self.admitted or self.next_action>=len(STORAGE_COMMANDS) or action!=STORAGE_COMMANDS[self.next_action]:
             raise ValueError('helper storage command changed its admitted lifecycle order')
         self._expect(storage_command_assertions('helper',action))
         request=storage_helper_request(self.identity.host_id,action,image,mountpoint,passphrase)
+        observer={}
+        if self.helper_admission is not None:
+            if action=='create':observer={'helper_create':{'schema':1,'image':image}}
+            elif action.startswith('open-'):
+                opening=validate_helper_open_request(request,{'schema':1,'image':image,'source':source,
+                    'phase':('write','append','verify').index(action[5:])},self.helper_admission)
+                if self.open_source is not None and json_bytes(self.open_source)!=json_bytes(opening['source']):
+                    raise ValueError('helper reopen changed its original bound source')
+                self.open_source=opening['source'];observer={'helper_open':opening}
         paths=(image,mountpoint)
         if self.binding is not None and self.binding!=paths:raise ValueError('helper storage changed its original fixture paths')
         self.binding=paths
@@ -88,11 +98,12 @@ class HelperStorageFrontend:
         result=self.case.private_json_operation(action,[self.binary,'run'],self.case.work,self.environment,self.inputs,
                                                request,timeout_seconds=600,
                                                **({'helper_admission':self.helper_admission} if self.helper_admission is not None else {}),
-                                               **({'helper_create':{'schema':1,'image':image}}
-                                                  if self.helper_admission is not None and action=='create' else {}))
-        create_proven=(self.helper_admission is None or action!='create'
-                       or isinstance(result.get('helper_create_lifetime'),dict) and result['helper_create_lifetime'].get('valid') is True)
-        self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained and create_proven,
+                                               **observer)
+        lifecycle='create' if action=='create' else 'open' if action.startswith('open-') else None
+        proven=(self.helper_admission is None or lifecycle is None
+                or isinstance(result.get('helper_'+lifecycle+'_lifetime'),dict)
+                and result['helper_'+lifecycle+'_lifetime'].get('valid') is True)
+        self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained and proven,
                         argv=result['argv'],exit_value=result['exit'],duration_ms=result['duration_ms'],
                         log=result['published_log'],failure_reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'assertion')
         self.case.check(action+'-private-protocol-valid',result['protocol_valid'])

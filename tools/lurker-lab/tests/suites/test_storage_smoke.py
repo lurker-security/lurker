@@ -30,7 +30,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
         self.inputs=SimpleNamespace(environment={'PATH':'/usr/bin:/bin'},tools={},tools_archive='/inert/tools.zip',tools_sha256='1'*64)
         self.inventory={'valid':True,'schema':1,'mounts':[],'devices':[]};self.frontend_calls=[];self.native_calls=[];self.payload_calls=[]
-        self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.bad_created_source=False;self.retained_command=None;self.fixtures=[]
+        self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.bad_created_source=False;self.bad_open_loop=False;self.retained_command=None;self.fixtures=[]
         self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_leaf_matches',return_value=True))
         self.enterContext(patch('lurker_lab.suites.storage_smoke.capture_storage',return_value=(None,self.inventory)))
         self.enterContext(patch('lurker_lab.suites.storage_smoke_cleanup.capture_storage',return_value=(None,self.inventory)))
@@ -70,6 +70,11 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                 'protocol_valid':True,'argv':argv,'duration_ms':1,'published_log':'logs/inert.txt',
                 'process':{'pid':2001,'signature':'original child','signature_tz':'UTC'},
                 'guardian':{'pid':2002,'signature':'original guardian','signature_tz':'UTC'},
+                'helper_open_lifetime':{'valid':True,'resources_unproven':False,'retirement':{
+                    'source':self.fixtures[-1].claim['source'],
+                    'phase':('open-write','open-append','open-verify').index(label) if label.startswith('open-') else 0,
+                    'source_lease_proven':True,'mounted_source_proven':False,
+                    'proof':{'loop':'/dev/loop8' if self.bad_open_loop else '/dev/loop7','autoclear':True,'readonly':False,'lease':{}}}},
                 'helper_create_lifetime':{'valid':True,'resources_unproven':False,
                     'retirement':{'source':{'uid':0,'gid':0,'mode':0o100600,'links':1,'bytes':536870912,
                                             'device':2049,'inode':74 if self.bad_created_source else 73}}},
@@ -167,6 +172,12 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         case=self.make_case('S03');self.prepare.side_effect=lambda case,archive:case.block('setup',{'missing':['ethereum.pdf']})
         with self.assertRaises(CaseBlocked):self.run_case(case)
         self.assertEqual(self.fixtures,[]);self.assertEqual(self.frontend_calls,[])
+
+    def test_a_different_helper_lease_loop_cannot_satisfy_the_mounted_source_chain(self):
+        case=self.make_case('S04');self.bad_open_loop=True
+        with self.assertRaises(CaseFailed):self.run_case(case)
+        self.assertEqual(case.steps[-1]['id'],'open-write-source-chain-match');self.assertEqual(self.payload_calls,[])
+        self.assertEqual(self.frontend_calls,['create','open-write','cleanup-close-write'])
 
     def test_cli_admission_keeps_helper_unregistered_and_full_qualification_incomplete(self):
         self.assertIn('cli-storage',supported_operations('debian'));self.assertNotIn('helper-storage',supported_operations('debian'))
