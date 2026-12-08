@@ -1,0 +1,90 @@
+"""I/O protocol controls; native mount admission is checked separately."""
+
+import os
+from pathlib import Path
+import platform
+import tempfile
+import unittest
+from unittest.mock import Mock,patch
+
+from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
+
+
+class PayloadFileControls(unittest.TestCase):
+    def setUp(self):
+        directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
+        self.root=Path(directory.name).resolve();self.root.chmod(0o700)
+        expected={'system':platform.system(),'mountpoint':str(self.root),'readonly':False}
+        self.enterContext(patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=expected))
+        self.guard=MountGuard(str(self.root),expected,os.getuid());self.addCleanup(self.guard.close)
+        self.guard.check_descriptor=Mock(side_effect=lambda fd,writable=False:mount_root_metadata(os.fstat(fd)))
+
+    def test_exclusive_private_creation_read_append_and_directory_sync(self):
+        with PayloadDirectory(self.guard,create=True) as payload:
+            written=payload.create('page.txt',b'fixed public bytes\n')
+            self.assertTrue(written['file_synced'])
+            data,original=payload.read('page.txt')
+            self.assertEqual(data,b'fixed public bytes\n')
+            payload.append('page.txt',b'append\n',original)
+            self.assertEqual(payload.read('page.txt')[0],b'fixed public bytes\nappend\n')
+            payload.sync();payload.sync(root=True)
+            self.assertEqual(payload.names(),{'page.txt'})
+            self.assertEqual(os.stat(self.root/PAYLOAD_DIRECTORY).st_mode & 0o777,0o700)
+            self.assertEqual(os.stat(self.root/PAYLOAD_DIRECTORY/'page.txt').st_mode & 0o777,0o600)
+
+    def test_existing_payload_and_existing_entry_are_preserved(self):
+        with PayloadDirectory(self.guard,True) as payload:
+            payload.create('sentinel',b'original')
+            with self.assertRaises(FileExistsError):payload.create('sentinel',b'replacement')
+            self.assertEqual(payload.read('sentinel')[0],b'original')
+        with self.assertRaises(FileExistsError):PayloadDirectory(self.guard,True)
+
+    def test_short_native_reads_are_completed_without_changing_the_expected_bytes(self):
+        original=os.pread
+        with PayloadDirectory(self.guard,True) as payload:
+            payload.create('file',b'public bytes in several native reads')
+            with patch('os.pread',side_effect=lambda fd,count,offset:original(fd,min(count,3),offset)):
+                self.assertEqual(payload.read('file')[0],b'public bytes in several native reads')
+
+    def test_links_fifo_and_multiple_links_are_refused_before_the_entry_is_opened(self):
+        with PayloadDirectory(self.guard,True) as payload:
+            payload.create('original',b'original')
+            path=self.root/PAYLOAD_DIRECTORY
+            (path/'link').symlink_to(path/'original')
+            os.mkfifo(path/'fifo')
+            os.link(path/'original',path/'hard')
+            for name in ('link','fifo','hard','original'):
+                with self.subTest(name=name),self.assertRaisesRegex(ValueError,'bounded regular inode'):
+                    payload.read(name)
+
+    def test_replaced_directory_is_not_used_and_both_inodes_are_preserved(self):
+        with PayloadDirectory(self.guard,True) as payload:
+            path=self.root/PAYLOAD_DIRECTORY
+            path.rename(self.root/'original-directory');path.mkdir()
+            with self.assertRaisesRegex(ValueError,'original inode identity'):payload.create('file',b'bytes')
+            self.assertEqual(list(path.iterdir()),[])
+            self.assertEqual(list((self.root/'original-directory').iterdir()),[])
+
+    def test_append_refuses_a_replaced_verified_file_without_modifying_it(self):
+        with PayloadDirectory(self.guard,True) as payload:
+            payload.create('page.txt',b'original')
+            _,original=payload.read('page.txt')
+            path=self.root/PAYLOAD_DIRECTORY/'page.txt'
+            path.rename(path.with_name('original.txt'));path.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError,'verified original inode'):payload.append('page.txt',b'append',original)
+            self.assertEqual(path.read_bytes(),b'changed')
+
+    def test_unknown_names_and_large_bytes_do_not_create_an_entry(self):
+        with PayloadDirectory(self.guard,True) as payload:
+            for name in ('../outside','/outside','.','..','bad\0name'):
+                with self.assertRaises(ValueError):payload.create(name,b'bytes')
+            with self.assertRaises(ValueError):payload.create('large',b'x'*(4*1024*1024+1))
+            self.assertEqual(payload.names(),set())
+
+    def test_foreign_descriptor_refusal_stops_the_first_write(self):
+        with PayloadDirectory(self.guard,True) as payload:
+            self.guard.check_descriptor.side_effect=ValueError('foreign mount')
+            with self.assertRaisesRegex(ValueError,'foreign mount'):payload.create('file',b'bytes')
+            self.assertFalse((self.root/PAYLOAD_DIRECTORY/'file').exists())

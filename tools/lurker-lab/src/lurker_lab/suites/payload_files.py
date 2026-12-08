@@ -1,0 +1,158 @@
+"""Bounded public payload I/O relative to a held, rechecked mount descriptor."""
+
+import hashlib
+import os
+import stat
+
+from lurker_lab.common.records import json_bytes
+from .mount_paths import mount_root_metadata
+from .mounted_identity import MountGuard
+
+
+PAYLOAD_DIRECTORY = 'Lurker test payload'
+MAX_PAYLOAD_FILE = 4*1024*1024
+
+
+def payload_file_record(info):
+    return mount_root_metadata(info)|{'links':info.st_nlink,'bytes':info.st_size,
+                                     'mtime_ns':info.st_mtime_ns,'ctime_ns':info.st_ctime_ns}
+
+
+def payload_name(name):
+    if not isinstance(name,str) or not name or name in {'.','..'} or '/' in name or any(ord(c)<32 for c in name):
+        raise ValueError('payload entry requires one fixed filename')
+    return name
+
+
+class PayloadDirectory:
+    def __init__(self, guard, create=False):
+        if not isinstance(guard,MountGuard) or type(create) is not bool:
+            raise ValueError('payload I/O requires its native mount guard')
+        self.guard,self.descriptor = guard,None
+        guard.check(writable=create)
+        if create:
+            os.mkdir(PAYLOAD_DIRECTORY,0o700,dir_fd=guard.descriptor)
+        before=os.stat(PAYLOAD_DIRECTORY,dir_fd=guard.descriptor,follow_symlinks=False)
+        if not stat.S_ISDIR(before.st_mode):
+            raise ValueError('payload directory is not an ordinary directory')
+        self.descriptor=os.open(PAYLOAD_DIRECTORY,os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,dir_fd=guard.descriptor)
+        try:
+            self.original=mount_root_metadata(before)
+            self.check(writable=create)
+        except BaseException:
+            self.close()
+            raise
+
+    def check(self, writable=False):
+        if self.descriptor is None:
+            raise ValueError('payload directory descriptor is closed')
+        self.guard.check_descriptor(self.descriptor,writable)
+        current=mount_root_metadata(os.fstat(self.descriptor))
+        named=mount_root_metadata(os.stat(PAYLOAD_DIRECTORY,dir_fd=self.guard.descriptor,follow_symlinks=False))
+        if current != self.original or named != self.original:
+            raise ValueError('payload directory no longer has its original inode identity')
+        return current
+
+    def names(self):
+        self.check()
+        names=set()
+        with os.scandir(self.descriptor) as entries:
+            for entry in entries:
+                if len(names)>=16:
+                    raise ValueError('payload directory exceeds its fixed entry bound')
+                names.add(entry.name)
+        self.check()
+        return names
+
+    def _open_regular(self, name, flags):
+        payload_name(name)
+        before=os.stat(name,dir_fd=self.descriptor,follow_symlinks=False)
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or not 0<=before.st_size<=MAX_PAYLOAD_FILE:
+            raise ValueError('payload entry is not one bounded regular inode')
+        descriptor=os.open(name,flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,dir_fd=self.descriptor)
+        try:
+            if payload_file_record(os.fstat(descriptor)) != payload_file_record(before):
+                raise ValueError('payload entry changed while it was opened')
+            self.guard.check_descriptor(descriptor,bool(flags & os.O_RDWR))
+            return descriptor,payload_file_record(before)
+        except BaseException:
+            os.close(descriptor)
+            raise
+
+    def read(self, name):
+        self.check()
+        descriptor,before=self._open_regular(name,os.O_RDONLY)
+        try:
+            chunks,offset=[],0
+            while offset<=before['bytes']:
+                packet=os.pread(descriptor,min(65536,before['bytes']+1-offset),offset)
+                if not packet:break
+                chunks.append(packet)
+                offset+=len(packet)
+            data=b''.join(chunks)
+            named=payload_file_record(os.stat(name,dir_fd=self.descriptor,follow_symlinks=False))
+            if len(data) != before['bytes'] or payload_file_record(os.fstat(descriptor)) != before or named != before:
+                raise ValueError('payload entry changed during its byte observation')
+            self.guard.check_descriptor(descriptor)
+            self.check()
+            return data,before|{'sha256':hashlib.sha256(data).hexdigest()}
+        finally:os.close(descriptor)
+
+    def _write(self, descriptor, data):
+        pending=memoryview(data)
+        while pending:
+            count=os.write(descriptor,pending[:65536])
+            if count<=0:
+                raise ValueError('payload write did not advance')
+            pending=pending[count:]
+        os.fsync(descriptor)
+        self.guard.check_descriptor(descriptor,True)
+
+    def create(self, name, data):
+        payload_name(name)
+        if type(data) is not bytes or len(data)>MAX_PAYLOAD_FILE:
+            raise ValueError('payload creation exceeds its fixed byte bound')
+        self.check(True)
+        descriptor=os.open(name,os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,0o600,dir_fd=self.descriptor)
+        try:
+            self.guard.check_descriptor(descriptor,True)
+            self._write(descriptor,data)
+        finally:os.close(descriptor)
+        observed,record=self.read(name)
+        if observed != data:
+            raise ValueError('created payload bytes differ from the fixed input')
+        self.check(True)
+        return record|{'file_synced':True}
+
+    def append(self, name, data, original):
+        if type(data) is not bytes or len(data)>MAX_PAYLOAD_FILE:
+            raise ValueError('payload append exceeds its fixed byte bound')
+        self.check(True)
+        descriptor,before=self._open_regular(name,os.O_RDWR)
+        try:
+            expected={key:value for key,value in original.items() if key!='sha256'}
+            if json_bytes(before) != json_bytes(expected) or before['bytes']+len(data)>MAX_PAYLOAD_FILE:
+                raise ValueError('payload append no longer owns the verified original inode')
+            if os.lseek(descriptor,0,os.SEEK_END) != before['bytes']:
+                raise ValueError('payload append found a changed original length')
+            self._write(descriptor,data)
+            after=payload_file_record(os.fstat(descriptor))
+            if after['bytes'] != before['bytes']+len(data) or (after['device'],after['inode'],after['links']) != (before['device'],before['inode'],1):
+                raise ValueError('payload append changed its inode or expected length')
+        finally:os.close(descriptor)
+        self.check(True)
+        return after|{'file_synced':True}
+
+    def sync(self, root=False):
+        self.check(True)
+        os.fsync(self.guard.descriptor if root else self.descriptor)
+        self.check(True)
+
+    def close(self):
+        if self.descriptor is not None:
+            os.close(self.descriptor)
+            self.descriptor=None
+
+    def __enter__(self):return self
+
+    def __exit__(self,*args):self.close()
