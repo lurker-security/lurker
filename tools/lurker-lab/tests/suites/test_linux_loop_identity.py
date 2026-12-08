@@ -145,3 +145,16 @@ class LinuxLoopDescriptorControls(unittest.TestCase):
             return self.owner
         self.guard.side_effect=changed
         with self.assertRaises(ValueError):observe_linux_loop(self.request)
+
+    def test_only_the_explicit_mounted_policy_permits_payload_timestamp_updates(self):
+        def payload_write(_):
+            if self.guard.call_count%2==0:
+                descriptor=os.open(self.image,os.O_WRONLY)
+                try:os.pwrite(descriptor,b'payload',32*1024*1024)
+                finally:os.close(descriptor)
+                info=self.image.stat();os.utime(self.image,ns=(info.st_atime_ns,info.st_mtime_ns+1000000000))
+            return self.owner
+        self.guard.side_effect=payload_write
+        with self.assertRaises(ValueError):observe_linux_loop(self.request)
+        self.assertEqual(observe_linux_loop(self.request,live_payload=True)['source'],self.expected)
+        with self.assertRaises(ValueError):observe_linux_loop(self.request,live_payload=1)

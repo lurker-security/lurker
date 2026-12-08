@@ -28,7 +28,7 @@ def decode_loop_status(packet):
             'readonly':bool(flags&1),'autoclear':bool(flags&4),'direct_io':bool(flags&16)}
 
 
-def observe_linux_loop(request):
+def observe_linux_loop(request, *, live_payload=False):
     import fcntl
     import os
     from pathlib import Path
@@ -37,7 +37,7 @@ def observe_linux_loop(request):
     import stat
     import struct
 
-    if (os.geteuid()!=0 or platform.system()!='Linux' or struct.calcsize('P')!=8 or not isinstance(request,dict)
+    if (os.geteuid()!=0 or platform.system()!='Linux' or struct.calcsize('P')!=8 or type(live_payload) is not bool or not isinstance(request,dict)
             or set(request)!={'schema','lock','image','expected_image','loop'}
             or type(request['schema']) is not int or request['schema']!=1):
         raise ValueError('native loop observation requires its fixed administrator request')
@@ -90,7 +90,10 @@ def observe_linux_loop(request):
         guard_owner(request['lock'])
         current=os.stat(Path(image).name,dir_fd=parent,follow_symlinks=False)
         node=os.lstat(loop)
-        stable=lambda info:(storage_source_record(info),info.st_mtime_ns,info.st_ctime_ns)
+        # A mounted filesystem can update its backing file timestamps. Only
+        # the mounted-chain observer selects this policy, after native mount
+        # admission. Prompt-time observations keep timestamp stability.
+        stable=lambda info:(storage_source_record(info),None if live_payload else (info.st_mtime_ns,info.st_ctime_ns))
         if (stable(before)!=stable(os.fstat(source)) or stable(before)!=stable(current)
                 or (node.st_dev,node.st_ino,node.st_mode,node.st_rdev)!=(block.st_dev,block.st_ino,block.st_mode,block.st_rdev)
                 or observed!=inspect_loop()):
