@@ -46,6 +46,7 @@ class NativeStorageChainControls(unittest.TestCase):
                      'loop':'/dev/loop7','readonly':False,'bytes':520093696}
         self.btrfs={'device_path':'/dev/mapper/owned','device_bytes':520093696,'bytes_used':8388608,'filesystem_uuid':'btrfs-uuid'}
         self.loop={'bytes':536870912,'readonly':False}
+        self.profile={'uuid':self.header['uuid'],'payload_bytes':self.mapper['bytes']}
         self.request={'schema':1,'lock':{'uid':os.getuid(),'boot':'original-boot'},'image':str(self.image),
                       'expected_image':self.source,'loop':'/dev/loop7','mountpoint':str(self.root),'expected_mount':self.mounted}
         prefix='lurker_lab.suites.linux_storage_identity.'
@@ -57,6 +58,7 @@ class NativeStorageChainControls(unittest.TestCase):
         self.lo=self.enterContext(patch(prefix+'observe_linux_loop',return_value=self.loop))
         self.record=self.enterContext(patch(prefix+'storage_source_record',return_value=self.source))
         self.hdr=self.enterContext(patch(prefix+'luks2_header_identity',return_value=self.header))
+        self.profile_probe=self.enterContext(patch(prefix+'read_luks2_aes_profile',return_value=self.profile))
 
     def test_exact_chain_joins_native_btrfs_device_mapper_uuid_and_original_image_loop(self):
         result=observe_linux_storage(self.request)
@@ -64,6 +66,7 @@ class NativeStorageChainControls(unittest.TestCase):
                          (self.header,self.mapper,self.loop,self.btrfs))
         self.assertEqual(self.guard.call_count,2);self.assertEqual(self.mount.call_count,2)
         self.assertEqual(self.lo.call_args.kwargs,{'live_payload':True})
+        self.assertEqual(result['profile'],self.profile);self.assertEqual(self.profile_probe.call_count,2)
 
     def test_foreign_mount_mapper_loop_extent_and_luks_uuid_refuse(self):
         for mock,original,changes in ((self.mount,self.mounted,{'readonly':True}),
@@ -71,6 +74,8 @@ class NativeStorageChainControls(unittest.TestCase):
                                       (self.dm,self.mapper,{'loop':'/dev/loop8'}),
                                       (self.dm,self.mapper,{'uuid':'CRYPT-LUKS2-foreign-owned'}),
                                       (self.fs,self.btrfs,{'device_bytes':100}),
+                                      (self.profile_probe,self.profile,{'payload_bytes':100}),
+                                      (self.profile_probe,self.profile,{'uuid':'foreign-uuid'}),
                                       (self.lo,self.loop,{'readonly':True})):
             mock.return_value=original|changes
             with self.assertRaises(ValueError):observe_linux_storage(self.request)
@@ -80,6 +85,12 @@ class NativeStorageChainControls(unittest.TestCase):
         self.fs.side_effect=[self.btrfs,self.btrfs|{'bytes_used':self.btrfs['bytes_used']+4096}]
         self.assertEqual(observe_linux_storage(self.request)['btrfs'],self.btrfs)
         self.fs.side_effect=[self.btrfs,self.btrfs|{'filesystem_uuid':'different'}]
+        with self.assertRaises(ValueError):observe_linux_storage(self.request)
+
+    def test_changed_profile_and_checksum_failure_refuse_the_mounted_chain(self):
+        self.profile_probe.side_effect=[self.profile,self.profile|{'argon2_iterations':999}]
+        with self.assertRaises(ValueError):observe_linux_storage(self.request)
+        self.profile_probe.side_effect=ValueError('invalid metadata checksum')
         with self.assertRaises(ValueError):observe_linux_storage(self.request)
 
     def test_wrong_schema_or_original_lock_refuses_before_mount_open(self):

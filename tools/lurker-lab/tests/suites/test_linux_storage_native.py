@@ -88,7 +88,7 @@ int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,
             self.assertEqual((result['response']['ok'],result['response']['error_absent'],result['response']['credential_exposed']),(True,True,False))
             uncertain=False
             return inspect_control()
-        phases=[]
+        phases=[];original_profile=None
         try:
             opened=control('create');original=opened['claim'];self.assertEqual(opened['state'],'open')
             for phase in ('write','append','verify'):
@@ -99,6 +99,13 @@ int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,
                 request=opened['observation']['request'];code,chain=query(administrator_storage_source(),request)
                 self.assertEqual(code,0,chain);self.assertEqual(chain['source'],original['source'])
                 self.assertEqual(chain['btrfs']['filesystem_uuid'],original['filesystem_uuid'])
+                profile=chain['profile']
+                self.assertEqual((profile['cipher'],profile['key_bits'],profile['kdf']),('aes-xts-plain64',512,'argon2id'))
+                self.assertEqual((profile['metadata_copies'],profile['metadata_checksums_valid']),(2,True))
+                self.assertEqual(profile['payload_bytes'],chain['mapper']['bytes'])
+                self.assertFalse(profile['invocation_policy_proven'])
+                if original_profile is None:original_profile=profile
+                else:self.assertEqual(profile,original_profile)
                 if phase=='write':
                     for change in ({'lock':owner|{'token':uuid.uuid4().hex}},
                                    {'expected_image':original['source']|{'inode':original['source']['inode']+1}},
@@ -115,8 +122,10 @@ int main(void){printf("%lx %lx %zu %zu %zu\\n",(unsigned long)BTRFS_IOC_FS_INFO,
                         namespace=run_namespace_phase(guard,inputs,'write',journal/'namespace')
                         self.assertEqual(tuple(entry['id'] for entry in namespace['actions']),NAMESPACE_ACTIONS)
                         self.assertTrue(all(entry['status']=='PASS' for entry in namespace['actions']))
+                code,after_payload=query(administrator_storage_source(),request)
+                self.assertEqual(code,0,after_payload);self.assertEqual(after_payload['profile'],original_profile)
                 closed=control('unmount');self.assertEqual(closed['state'],'closed')
-                phases.append({'phase':phase,'chain':chain,'payload':receipt,'namespace':namespace})
+                phases.append({'phase':phase,'chain':chain,'after_payload':after_payload,'payload':receipt,'namespace':namespace})
                 atomic_json(journal/'phases.json',phases)
             retired=control('unmount',retire=True);self.assertEqual(retired['state'],'retired')
             self.assertFalse(Path(original['image']).exists());self.assertFalse(Path(original['mountpoint']).exists())

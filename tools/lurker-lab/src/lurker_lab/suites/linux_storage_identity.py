@@ -7,6 +7,7 @@ from .bundles import load_json
 from .linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
 from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
+from .linux_luks2_profile import decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile
 from .linux_state import mount_inventory
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity,mount_unescape
@@ -106,17 +107,22 @@ def observe_linux_storage(request):
         header=luks2_header_identity(source)
         if mapper['uuid']!='CRYPT-LUKS2-'+header['uuid'].replace('-','')+'-'+mapper['name']:
             raise ValueError('native mapper does not carry the owned LUKS2 image UUID')
+        profile=read_luks2_aes_profile(source)
+        if profile['uuid']!=header['uuid'] or profile['payload_bytes']!=mapper['bytes']:
+            raise ValueError('native mapper extent differs from the independently checked LUKS2 payload')
         stable_filesystem=lambda value:{key:item for key,item in value.items() if key!='bytes_used'}
         guard_owner(request['lock'])
         if (json_bytes(linux_mount_identity(request['mountpoint'],descriptor))!=json_bytes(mounted)
                 or stable_filesystem(linux_btrfs_identity(descriptor))!=stable_filesystem(filesystem)
                 or linux_mapper_identity(filesystem['device_path'])!=mapper
                 or observe_linux_loop(loop_request,live_payload=True)!=loop or luks2_header_identity(source)!=header
+                or read_luks2_aes_profile(source)!=profile
                 or storage_source_record(os.fstat(source))!=request['expected_image']
                 or storage_source_record(os.stat(image.name,dir_fd=parent,follow_symlinks=False))!=request['expected_image']):
             raise ValueError('native encrypted storage chain changed during admission')
         return {'schema':1,'system':'Linux','boot':owner['boot'],'image':request['image'],
-                'source':request['expected_image'],'mount':mounted,'btrfs':filesystem,'mapper':mapper,'loop':loop,'header':header}
+                'source':request['expected_image'],'mount':mounted,'btrfs':filesystem,'mapper':mapper,'loop':loop,
+                'header':header,'profile':profile}
     finally:
         if source is not None:os.close(source)
         if parent is not None:os.close(parent)
@@ -127,7 +133,8 @@ def administrator_storage_source():
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
-               luks2_header_identity,linux_mapper_identity,observe_linux_storage]
+               luks2_header_identity,decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile,
+               linux_mapper_identity,observe_linux_storage]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+'\n'.join(inspect.getsource(function) for function in functions)
     source+='''
 try:
