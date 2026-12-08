@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import platform
 import sys
 import tempfile
 import unittest
@@ -118,6 +119,7 @@ class NativeBuilderGuards(unittest.TestCase):
                 builder.preserve_build_sources(root,{'../source':'0'*64},root/'escape')
 
 
+@unittest.skipUnless(platform.system() == 'FreeBSD', 'requires the native FreeBSD ABI and source cache')
 class RetainedNativeInputs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

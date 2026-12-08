@@ -54,6 +54,11 @@ Write the retirement observation in the host evidence. Retain the machine lock i
 | B05 | Make the native distribution artifact from B04. Install it through the target profile. | Record the package identity, digest, installation prefix and file owners. Match the installed executable bytes to the candidate. |
 | B06 | Remove the candidate after product tests. Install the same artifact again. | Verify that owned package files disappear on removal. Verify the reinstalled digests. Restore the initial installation state after the check. |
 
+Run OpenBSD GNU-toolchain, memory, and timer checks on OpenBSD only.
+Run retained FreeBSD Cryptomator ABI and source checks on FreeBSD only.
+Freeze their individual skip IDs for the other hosts. Give skipped checks no execution credit.
+Keep missing inputs and failed checks on their assigned host visible as failures or blocks.
+
 Use the [environment and package specifications](../ENVIRONMENT_SETUP/README.md) to produce the native artifact. Verify the two public programs, helper, desktop integration, private engines, private Java runtime where applicable, manifests, dependencies and permissions. On macOS run the copied app after detaching the DMG. Record signing status and signer identity. Use administrator-controlled paths for elevated operations and clear build-time overrides.
 
 

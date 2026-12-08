@@ -97,6 +97,7 @@ class NativeTools(unittest.TestCase):
                 build.install_alias(root, "gcc", "/usr/local/bin/egcc")
             self.assertEqual(os.readlink(root / "gcc"), "/unexpected")
 
+    @unittest.skipUnless(platform.system() == "OpenBSD", "requires the native OpenBSD GNU toolchain")
     def test_actual_gnu_object_format_and_tool_inventory(self):
         with tempfile.TemporaryDirectory() as temp:
             directory, arguments, identity = build.gnu_toolchain(Path(temp))
@@ -232,6 +233,7 @@ class AdapterInputs(unittest.TestCase):
             subprocess.run([str(binary)], check=True, capture_output=True, timeout=10)
 
 
+@unittest.skipUnless(platform.system() == "OpenBSD", "requires native OpenBSD memory facilities")
 class NativeMemory(unittest.TestCase):
     def test_real_stack_bounds_and_collision_preserving_mmap(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -248,6 +250,7 @@ class NativeMemory(unittest.TestCase):
             self.assertIn("failed syscall does not unmap", process.stdout)
 
 
+@unittest.skipUnless(platform.system() == "OpenBSD", "requires native OpenBSD timer facilities")
 class NativeTimer(unittest.TestCase):
     def test_monotonic_refcounted_timer_and_explicit_quiescence(self):
         with tempfile.TemporaryDirectory() as temp:

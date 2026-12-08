@@ -72,11 +72,20 @@ def key_for(host, identifier, *, backend=None):
 def allowed_skips(host):
     result = []
     if host != "freebsd":
+        result.extend("test_freebsd_cryptomator_build.RetainedNativeInputs." + name for name in (
+            "test_native_profile_preserves_actual_freebsd_layout",
+            "test_native_profile_rejects_linux_mode_width",
+            "test_source_transform_has_genuine_platform_and_no_linux_abi",
+            "test_genuine_provider_is_registered_in_rebuilt_descriptor"))
         result.extend("test_build_freebsd_lkl.ExternalHostToolInputs." + name for name in (
             "test_native_host_fuse_metadata_rejects_wrong_abi_or_loader_provider",
             "test_native_channel_delegation_init_failure_and_single_descriptor_close",
             "test_native_restore_failure_poison_keeps_process_alive_and_blocks_requests"))
     if host != "openbsd":
+        result.extend((
+            "test_build_openbsd_lkl.NativeTools.test_actual_gnu_object_format_and_tool_inventory",
+            "test_build_openbsd_lkl.NativeMemory.test_real_stack_bounds_and_collision_preserving_mmap",
+            "test_build_openbsd_lkl.NativeTimer.test_monotonic_refcounted_timer_and_explicit_quiescence"))
         result.append("test_build_openbsd_lkl.NativeTools.test_declared_native_bc_is_recorded_and_only_privately_aliased")
         result.extend("test_build_openbsd_lkl.AdapterInputs." + name for name in (
             "test_real_pinned_patch_context_and_shutdown_boundary",
