@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.capacity import GIB, RESERVE, allocated_target, allocation_capacity
+from lurker_lab.suites.capacity import GIB, RESERVE, allocated_target, allocation_capacity, case_capacity, checkout_capacity
 
 
 def observed(path, free=16 * GIB, device=1):
@@ -76,3 +76,61 @@ class AllocatedTargetTests(unittest.TestCase):
         self.target.chmod(0o777)
         with self.assertRaisesRegex(ValueError, "ownership"):
             allocated_target(self.target)
+
+
+class CaseCapacityTests(unittest.TestCase):
+    roots = {name: "/lab/" + name for name in ("source_root", "work_root", "cache_root", "result_root")}
+    environment = {"HOME": "/home/test", "TMPDIR": "/lab/job/temporary", "CARGO_HOME": "/cargo-cache"}
+
+    def measure(self, operation, phase="source", free=16 * GIB, target=0, host="debian"):
+        with patch("lurker_lab.suites.capacity.volume", side_effect=lambda path: observed(path, free)), \
+             patch("lurker_lab.suites.capacity.allocated_target", return_value=target):
+            return case_capacity(self.roots, "/lab/job", self.environment, host, {"operation": operation, "phase": phase})
+
+    def test_checkout_requires_only_source_and_report_space(self):
+        with patch("lurker_lab.suites.capacity.volume", side_effect=lambda path: observed(path, 2 * GIB)):
+            result = checkout_capacity(self.roots)
+        self.assertTrue(result["ready"])
+        self.assertEqual(set(result["paths"]), {"source", "reports"})
+
+    def test_low_build_space_does_not_block_independent_python_tests(self):
+        self.assertFalse(self.measure("workspace-tests", free=2 * GIB)["ready"])
+        self.assertTrue(self.measure("script-tests", free=2 * GIB)["ready"])
+
+    def test_existing_target_is_credited_against_total_source_phase_budget(self):
+        result = self.measure("workspace-tests", free=3 * GIB, target=7 * GIB)
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["paths"]["cargo-target"]["additional_bytes"], GIB)
+        self.assertEqual(result["paths"]["cargo-cache"]["path"], "/cargo-cache")
+
+    def test_target_larger_than_the_estimate_never_creates_negative_demand(self):
+        result = self.measure("workspace-tests", target=9 * GIB)
+        self.assertEqual(result["paths"]["cargo-target"]["additional_bytes"], 0)
+
+    def test_unverified_target_blocks_only_the_cases_that_use_it(self):
+        with patch("lurker_lab.suites.capacity.allocated_target", side_effect=ValueError("unverified")):
+            result = case_capacity(self.roots, "/lab/job", self.environment, "debian",
+                                   {"operation": "workspace-check", "phase": "source"})
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["error"], "target-allocation-unavailable")
+
+    def test_release_admission_uses_private_temporary_path_and_native_cache(self):
+        result = self.measure("release-build", phase="build")
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["paths"]["temporary"]["path"], "/lab/job/temporary")
+        self.assertEqual(result["paths"]["native-cache"]["additional_bytes"], 6 * GIB)
+        self.assertEqual(result["budget_kind"], "stage-estimate")
+
+    def test_installation_measurement_uses_the_native_prefix(self):
+        for host, prefix in (("debian", "/usr/lib"), ("netbsd", "/usr/pkg"), ("freebsd", "/usr/local"),
+                             ("macos", "/usr/local/share/lurker-lab/macos-apps")):
+            with self.subTest(host=host):
+                result = self.measure("package-install", phase="install", host=host)
+                self.assertEqual(result["paths"]["installation"]["path"], prefix)
+                self.assertTrue(result["admission_enforced"])
+
+    def test_finalization_records_low_space_without_an_admission_gate(self):
+        result = self.measure("package-cycle", phase="finalize", free=0)
+        self.assertFalse(result["ready"])
+        self.assertFalse(result["admission_enforced"])
+        self.assertTrue(all(item["additional_bytes"] == 0 for item in result["paths"].values()))
