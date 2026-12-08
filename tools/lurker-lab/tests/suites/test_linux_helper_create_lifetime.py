@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites import linux_helper_create_lifetime as lifetime
+from lurker_lab.suites import linux_helper_lifetime as handles
 
 
 class HelperCreateLifetimeControls(unittest.TestCase):
@@ -26,19 +27,21 @@ class HelperCreateLifetimeControls(unittest.TestCase):
         self.terminal=set();self.registered=set();self.present=set();self.pending_phase=set()
         self.enterContext(patch('os.getuid',return_value=0));self.enterContext(patch('os.geteuid',return_value=0))
         self.enterContext(patch('os.getpid',return_value=90))
-        self.enterContext(patch.object(lifetime,'guard_owner',return_value=self.owner))
-        self.enterContext(patch.object(lifetime,'linux_process_identity',side_effect=lambda pid:self.processes[pid]))
-        self.enterContext(patch.object(lifetime,'linux_original_ancestry',return_value=[self.observer,self.guardian]))
-        self.enterContext(patch.object(lifetime,'trusted_process_executable'))
-        self.enterContext(patch.object(lifetime,'linux_helper_run_role',return_value=True))
+        self.enterContext(patch.object(handles,'guard_owner',return_value=self.owner))
+        self.enterContext(patch.object(handles,'linux_process_identity',side_effect=lambda pid:self.processes[pid]))
+        self.enterContext(patch.object(handles,'linux_original_ancestry',return_value=[self.observer,self.guardian]))
+        self.enterContext(patch.object(handles,'trusted_process_executable'))
+        self.enterContext(patch.object(handles,'linux_helper_run_role',return_value=True))
         self.pidfd=self.enterContext(patch('os.pidfd_open',side_effect=lambda pid,flags:pid+1000,create=True))
         self.close=self.enterContext(patch('os.close'))
         self.poller=self.enterContext(patch('select.poll')).return_value
         self.poller.register.side_effect=lambda fd,event:self.registered.add(fd)
         self.poller.unregister.side_effect=lambda fd:self.registered.remove(fd)
         self.poller.poll.side_effect=lambda timeout:[(fd,select.POLLIN) for fd in sorted(self.registered&self.terminal)]
-        self.witness=self.enterContext(patch.object(lifetime,'linux_root_observer_witness',side_effect=lambda fd,original,uid:
+        self.witness=self.enterContext(patch.object(handles,'linux_root_observer_witness',side_effect=lambda fd,original,uid:
              {'schema':1,'observer':self.observer,'fd':fd,'pid':original['pid'],'expected_uid':uid}))
+        self.enterContext(patch.object(lifetime,'guard_owner',return_value=self.owner))
+        self.enterContext(patch.object(lifetime,'linux_root_observer_witness',side_effect=lambda *args:self.witness(*args)))
         self.query=self.enterContext(patch.object(lifetime,'discover_helper_create_invocation',side_effect=self.candidate))
         self.absence=self.enterContext(patch.object(lifetime,'linux_original_process_absence',side_effect=lambda original:
               {'pid':original['pid'],'original_absent':original['pid'] not in self.present}))
