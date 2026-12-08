@@ -99,6 +99,9 @@ Resolve cryptsetup only from protected native system paths. Bind its executable 
 Use `linux_original_ancestry()` to join the crypto child to the original login CLI.
 Limit the chain to 16 processes. Repeat every original birth, parent, credential, boot, and namespace observation.
 Reject foreign, replaced, terminal, cyclic, or unrelated process chains.
+Permit a caller-real/root-effective UID tuple only for an intermediate system sudo process.
+Resolve the configured `/usr/bin/sudo` target. Require its protected canonical path, original executable inode, and stable metadata twice.
+This rule includes protected system alternatives. It does not relax the caller or crypto endpoint roles.
 
 Bind the publication stage to the original CLI PID, image parent, image name, and bounded suffix.
 Hold and recheck its private source identity while reading the native invocation.
@@ -115,12 +118,24 @@ The option observer can set its own `invocation_policy_proven` to true after com
 Keep its `format_completion_proven` false. Options do not prove completed formatting or random bytes consumed.
 Keep the header observer's `invocation_policy_proven` false. Preserve the option and header observations separately.
 
-The observer is implemented, but the installed create prompt authority is not yet connected.
-Before that connection is complete, require repeated checks immediately before each credential input.
-Bind format and verification to the same original crypto process.
-Require original format-process absence before admitting the initialization phase.
-Retain original native inspection handles and resource uncertainty on a deadline or invalid proof.
-Do not register S03 or S04 from these component observations.
+Use `LinuxCreatePromptAuthority` for installed Linux create contexts.
+Use `native_storage_query()` for its frozen administrator programs and original inspection handles.
+Keep the create action explicit. Do not substitute an open context to use the transport.
+Bind the original installed CLI child, stage, source identity, and package digest through all three prompts.
+Require the formatter to run as the assigned caller. Require the initializer to run as root.
+At each new crypto role, observe its original birth, keep a pidfd, and repeat admission with a root witness for that exact handle.
+Require the watcher to be the original CLI guardian. Keep the existing lease-helper witness root-only.
+Recheck complete native policy immediately before every credential input.
+Bind format and verification to the same original crypto birth and executable.
+Require both a terminal formatter pidfd and root proof of original format absence before initialization.
+Reject changed policy, ancestry, executable, stage, source, role, or prompt order before input.
+
+After all three inputs, require original CLI reaping and PTY EOF before create retirement.
+Call the fixed create-retirement observer once. Require original formatter and initializer absence independently.
+A terminal pidfd does not prove reaping. Preserve present zombies and unavailable observations as resource uncertainty.
+Keep the first failure and pending original identities. Drain original handles naturally without retrying the operation.
+These guards are connected to the private terminal path. Installed-product execution remains unverified.
+Do not register S03 or S04 from passing component controls alone.
 
 Use `linux_crypt_target()` to prove that the original mapper has one complete active writable crypt target.
 Use only DM_TABLE_STATUS with zero input flags. Require the INFO status payload to be empty.
@@ -330,10 +345,30 @@ Send the terminal's normal EOF character. Require original process completion, u
 Remove the source and release the original lock only after those checks.
 Withhold native terminal output. Publish only fixed policy fields and ownership observations.
 These controls do not format the source, test initialization opens, or execute installed Lurker.
+Run `test_linux_process_watch.py` for explicit caller/root process-handle roles.
+Run `test_linux_create_retirement.py` and `test_storage_create_authority.py` for fixed retirement and prompt-sequence controls.
+Run `test_storage_terminal.py` for actual private PTYs with synthetic installed and native admission boundaries.
+Require six policy observations before the three declared create inputs in that control.
+An unavailable repeated proof must withhold the credential and preserve the first result.
+
+Run `test_linux_create_phases_native.py` on each assigned Linux VM.
+Use a new private 512 MiB file and a passphrase generated only in memory.
+Observe the real format and verification prompts. Verify the same original formatter and witnessed caller-owned pidfd before both inputs.
+Complete native formatting and independently verify both LUKS2 metadata copies.
+Observe the elevated initialization prompt. Verify its root process, original ancestry, witnessed pidfd, and previous formatter absence.
+Supply no initializer credential. Send only normal terminal EOF, then prove both original crypto processes are absent.
+Require complete source-reference absence before deleting the fixture and releasing its original lock.
+Keep all native terminal output withheld. Record completed credential writes and format completion separately.
+
+Save the slave terminal's EOF character before child execution. Do not derive it from a wrapper's later terminal mode.
+Wait for stable hidden echo at each private prompt and again before input. A prompt can precede the final echo transition.
+Settle terminal changes before ordinary EOF. During final draining, discard late bytes without repeating a prior exposure error.
+Keep the first failed or timed-out observation immutable. A fresh control does not replace its receipt.
+These controls verify native phase admission and retirement. They do not open the initializer's mapper or run installed Lurker.
 
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, mounted worker bridge, and unregistered Linux orchestration are implemented.
 The independent native Linux encrypted fixture controller is also implemented.
-Complete invocation-policy and private-helper lease admission and retirement, other OS source chains and orchestration, and installed-product execution remain required.
+Complete private-helper lease admission and retirement, other OS source chains and orchestration, and installed-product execution remain required.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
