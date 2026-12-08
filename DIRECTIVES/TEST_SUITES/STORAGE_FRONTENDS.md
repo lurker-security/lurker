@@ -48,6 +48,8 @@ Send credentials only through `Case.private_terminal_operation()`. Withhold all 
 Normal close must carry no credential or Linux loop source claim.
 
 Use `linux_prompt_context()` for Linux create and open commands.
+For installed Linux commands, include the CLI and helper digests from the admitted package inventory.
+Require both executable records before dispatch. Bind the terminal command to the fixed installed CLI path.
 Do not use arbitrary prompt patterns or regular expressions.
 Create has three prompts: format, verification, and initialization open.
 Bind the staged filename to the exact image parent, image name, original CLI PID, and publication suffix.
@@ -59,7 +61,11 @@ Use `LinuxPromptAuthority` to read its kernel backing identity before accepting 
 Use protected OS Python with isolated startup and frozen standard-library code. Do not import the SDK as root.
 Require the original machine lock, image device and inode, complete image extent, and consistent native access flags.
 Require writable access and the native autoclear flag before input.
-Complete lifecycle admission must also verify the original lease process and session.
+For installed opens, use the original CLI PID with the installed lease observer.
+Require the original CLI and helper executable paths, inodes, and package digests.
+Join the helper's readable source descriptor and writable loop descriptor to that loop.
+Require one bidirectional control peer with the original CLI. Match both native socket cookies.
+Check the original births, credentials, sessions, and namespaces again before credential input.
 Reject a partition alias, different source, changed boot, partial extent, or missing proof.
 The observer must not change a device or publish native name buffers, legacy key fields, or image content.
 This loop proof does not establish the encrypted mapper, filesystem, or complete mounted source chain.
@@ -101,6 +107,7 @@ Check new terminal output after a kernel proof. Do not send a credential after a
 Keep the original PTY open until the original child is terminal and all original output descriptors reach EOF.
 An exited parent can leave a detached descendant with an open descriptor.
 Retain the original loop-proof process and guardian if an inspection exceeds its deadline.
+Retain the original helper's kernel process handle until its terminal event.
 Do not signal, restart, or close a live process's terminal because its observation timed out.
 Keep the first result immutable. Publish eventual completion separately.
 
@@ -186,8 +193,9 @@ It permits one declared ordinary close after an admitted open. A previous close 
 Retire the source only after native release. Require the initial inventory before declaring cleanup complete.
 
 This orchestration remains unregistered. Its passing component controls mock package, product, and native boundaries.
-They do not provide installed-product receipts or complete original lease admission.
-Keep invocation-policy and original product lease gates incomplete until their native observations are connected.
+They do not provide installed-product receipts.
+The CLI prompt path includes installed lease admission. Its installed-product execution is not yet verified.
+Keep invocation-policy and private-helper lease gates incomplete until their native observations are connected.
 Do not add these operations to the pilot or qualification catalog during this partial integration.
 
 ## Original Linux process and peer observations
@@ -203,7 +211,17 @@ Use `linux_unix_peer()` for one exact connected stream socket.
 Request only peer and UID metadata through SOCK_DIAG. Do not dump sockets or read stream bytes.
 Match the original kernel cookie when repeating an observation.
 These readers do not independently prove a Lurker lease.
-Complete lease admission must also join the original installed helper, source descriptor, loop descriptor, and original command's peer.
+Use `linux_lease_source_peer()` to join the original source, writable loop, process births, and control peer.
+Use `observe_cli_loop_lease()` for the fixed installed CLI and helper paths and package digests.
+Read descriptor metadata through procfs. Do not open or read another process's source descriptor.
+Do not publish unrelated descriptor names, process arguments, or file content.
+
+After the first lease proof, keep a kernel pidfd for the original helper.
+Use `linux_pidfd_witness()` to bind that descriptor to the same live helper birth.
+Require the watcher to be the original CLI guardian. Reject a foreign descriptor or replaced helper.
+Repeat the installed lease proof with that witness before sending the credential.
+A pidfd terminal event proves termination. It does not provide an exit code or prove that a zombie was reaped.
+Use a separate administrator observation to prove original process absence when that assertion is required.
 Observe the helper while it holds the lease. Lurker normally releases that helper after mapper open and before filesystem mount.
 Prove its original release afterward. Do not require a live helper after a successful mount.
 
@@ -242,10 +260,19 @@ Run `test_storage_case_inputs.py` and `test_storage_case_inputs_native.py` for f
 Run `test_storage_smoke.py` and `test_storage_smoke_cleanup.py` for ordered orchestration and first-failure cleanup controls.
 Run `test_linux_unix_peer.py` and `test_linux_process_identity.py` for bounded native metadata decoding.
 Run their native counterparts on the six assigned Linux VMs for real socket peers, process sessions, and natural zombie/reap observations.
+Run `test_linux_process_fds.py`, `test_linux_lease_identity.py`, and `test_linux_lease_admission.py` for descriptor and installed-process refusals.
+Run `test_linux_lease_watch.py` for original process-handle retention and normal termination.
+Run `test_linux_lease_native.py` on the six assigned Linux VMs.
+Transfer one new sparse source descriptor to a frozen OS-Python helper through SCM_RIGHTS.
+Require the real autoclear loop, original source and loop descriptors, bidirectional control peer, executable digest, and pidfd witness.
+Refuse changed births, a foreign source, and a non-pidfd descriptor.
+Close only the original control channel to request ordinary release. Do not signal the helper.
+Verify original helper absence and complete source-reference absence before removing the private source and releasing the lock.
+These controls do not execute installed Lurker or prove the installed CLI's complete lifecycle.
 
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, mounted worker bridge, and unregistered Linux orchestration are implemented.
 The independent native Linux encrypted fixture controller is also implemented.
-Complete invocation-policy and original product lease admission, other OS source chains and orchestration, and installed-product execution remain required.
+Complete invocation-policy and private-helper lease admission, required original-process absence assertions, other OS source chains and orchestration, and installed-product execution remain required.
 Do not register S03 or S04 as executable case operations until all required native adapters exist.
 Keep the fixed pilot unchanged and the full qualification catalog incomplete until coverage is complete.
 
