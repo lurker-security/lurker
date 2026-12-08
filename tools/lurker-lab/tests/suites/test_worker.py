@@ -54,6 +54,10 @@ class NativeWorkerControlTests(unittest.TestCase):
         archive = self.fixture.prepare(identifier="pilot-file-control", suite="file")
         self.check_stale_setup(self.packet(archive), 23)
 
+    def test_frontend_selection_produces_helper_and_credential_receipts_without_a_model(self):
+        archive = self.fixture.prepare(identifier="pilot-frontend-control", suite="frontend")
+        self.check_stale_setup(self.packet(archive), 10)
+
     def check_stale_setup(self, request, planned):
         observed = {"ready": False, "issues": [{"id": "setup.receipt", "problem": "controlled stale setup"}],
                     "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},

@@ -64,8 +64,9 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                 "product_commit": source["commit"], "product_tree": source["tree"], "suite_commit": version["commit"],
                 "inventory_sha256": hashlib.sha256(inventory_data).hexdigest(), "fixtures_sha256": hashlib.sha256(fixture_data).hexdigest(),
                 "hosts": [host_id], "plan": rows}
-        selection = ("build, installed CLI and age passphrase cases" if suite == "smoke" else
-                     "build, installed CLI and E01 through E11 file cases")
+        selection = {"smoke": "build, installed CLI and age passphrase cases",
+                     "file": "build, installed CLI and E01 through E11 file cases",
+                     "frontend": "build, S01, S02, S08 and age passphrase cases"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host_id: PLATFORMS[host_id]},
                         "matrix": {host_id: ["not selected"] * 10},
                         "limits": ["Development pilot: " + selection + " only.",

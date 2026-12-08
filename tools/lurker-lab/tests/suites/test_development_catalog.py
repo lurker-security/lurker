@@ -11,6 +11,17 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
+    def test_frontend_selection_registers_helper_and_credential_cases_on_all_hosts(self):
+        catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian"), suite="frontend")
+        value = plan()
+        value.update(hosts=sorted(HOST_IDS), plan=rows)
+        round_plan(value)
+        self.assertEqual(catalog["kind"], "frontend-pilot")
+        self.assertEqual(len(rows), 110)
+        for host in HOST_IDS:
+            self.assertEqual([row["id"] for row in rows if row["host"] == host],
+                             ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"])
+
     def test_file_selection_includes_every_file_case_and_backend_on_all_eleven_hosts(self):
         catalog, rows = development_catalog(list(reversed(HOST_IDS)), "1" * 64,
                                             supported_operations("debian"), suite="file")

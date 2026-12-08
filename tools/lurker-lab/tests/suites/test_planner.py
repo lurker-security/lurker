@@ -53,6 +53,12 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
 
+    def test_frontend_selection_freezes_only_the_implemented_frontend_cases(self):
+        frozen = verify_archive(self.prepare(suite="frontend"))
+        self.assertEqual(frozen["catalog"]["kind"], "frontend-pilot")
+        self.assertEqual(len(frozen["plan"]["plan"]), 10)
+        self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
+
     def test_unknown_suite_is_rejected_before_source_or_host_operations(self):
         with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("invalid selection must not read source")):
             with self.assertRaisesRegex(ValueError, "unknown development suite"):

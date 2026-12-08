@@ -5,17 +5,19 @@ import hashlib
 from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
 from .catalog import pilot_catalog
+from .credential_recipe import credential_smoke_recipe
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
                            cms_shared_recipe, gpg_mixed_recipe, gpg_passphrase_recipe,
                            gpg_recipient_recipe)
 from .file_dependencies_recipe import file_dependencies_recipe
 from .file_output_recipe import file_output_recipe
 from .file_truncated_recipe import file_truncated_recipe
+from .helper_recipe import helper_smoke_recipe
 from .schema import case_key, fields, slug
 
 
-DEVELOPMENT_SUITES = ("smoke", "file")
-CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file"}
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend")
+CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend"}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -24,15 +26,18 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
     if suite == "smoke":
         return catalog, rows
-    catalog["kind"] = "file-pilot"
+    catalog["kind"] = next(kind for kind, selection in CATALOG_SUITES.items() if selection == suite)
     for host in sorted({row["host"] for row in rows}):
-        additions = [factory(host) for factory in (
-            age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,
-            gpg_mixed_recipe, cms_shared_recipe, cms_recipient_recipe, cms_mixed_recipe)]
-        additions.extend(factory(host, backend)
-                         for factory in (file_output_recipe, file_truncated_recipe)
-                         for backend in ("age", "gnupg", "openssl"))
-        additions.extend(file_dependencies_recipe(host, backend) for backend in ("gnupg", "openssl"))
+        if suite == "frontend":
+            additions = [helper_smoke_recipe(host), credential_smoke_recipe(host)]
+        else:
+            additions = [factory(host) for factory in (
+                age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,
+                gpg_mixed_recipe, cms_shared_recipe, cms_recipient_recipe, cms_mixed_recipe)]
+            additions.extend(factory(host, backend)
+                             for factory in (file_output_recipe, file_truncated_recipe)
+                             for backend in ("age", "gnupg", "openssl"))
+            additions.extend(file_dependencies_recipe(host, backend) for backend in ("gnupg", "openssl"))
         for recipe in additions:
             if recipe["operation"] not in registered:
                 raise ValueError("development operation is not implemented: " + recipe["operation"])
