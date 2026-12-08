@@ -6,8 +6,10 @@ from lurker_lab.suites.helper_create_facts import helper_create_completed_valid,
 from test_storage_helper_input import input_context,input_identities
 
 
-def observer_facts():
-    context=input_context();guardian,launcher=input_identities();base=launcher['pid']
+def observer_facts(context=None,guardian=None,launcher=None):
+    context=input_context() if context is None else context
+    if guardian is None:guardian,launcher=input_identities()
+    base=launcher['pid']
     sudo=launcher|{'pid':base+3,'ppid':launcher['pid'],'uids':[context['lock']['uid'],0,0,0],'start_ticks':703}
     workflow=launcher|{'pid':base+4,'ppid':sudo['pid'],'uids':[0]*4,'gids':[0]*4,'start_ticks':704}
     formatter=workflow|{'pid':base+5,'ppid':workflow['pid'],'start_ticks':705}

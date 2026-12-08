@@ -22,6 +22,7 @@ from .linux_process_identity import linux_process_identity
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE
 from .schema import timestamp
 from .storage_helper_input import validate_helper_admission
+from .storage_commands import storage_helper_request
 
 
 def validate_helper_create_context(value):
@@ -30,6 +31,16 @@ def validate_helper_create_context(value):
             or re.fullmatch(re.escape(STORAGE_FIXTURE_BASE)+r'/[a-f0-9]{32}/source/image',value['image']) is None):
         raise ValueError('helper create observer requires its exact protected case image')
     return load_json(json_bytes(value))
+
+
+def validate_helper_create_request(request,create,context):
+    create=validate_helper_create_context(create);context=validate_helper_admission(context)
+    if not isinstance(request,dict) or not isinstance(request.get('passphrase'),str):
+        raise ValueError('helper create observer requires the frozen private create request')
+    expected=storage_helper_request(context['lock']['host_id'],'create',create['image'],
+                                    '/lurker-lab-observer-unused-mount',request['passphrase'].encode('ascii'))
+    if json_bytes(request)!=json_bytes(expected):raise ValueError('helper create request differs from its original observer image or profile')
+    return create
 
 
 class HelperCreateObserverClient:
@@ -51,7 +62,7 @@ class HelperCreateObserverClient:
         self.guardian,self.launcher=load_json(json_bytes(guardian)),load_json(json_bytes(launcher))
         self.process=self.identity=self.ready=self.completed=None;self.failure=None
         self.started=self.finish_sent=False;self.readers={};self.buffer=bytearray();self.captured=0;self.stderr_bytes=0
-        self.eventual=False
+        self.eventual=False;self.waited=False
 
     def _fail(self,reason):
         if self.failure is None:self.failure=reason
@@ -172,9 +183,10 @@ class HelperCreateObserverClient:
         return [self.identity] if self.process is not None and (self.process.poll() is None or self.readers) else []
 
     def wait(self):
-        if self.process is None:return
+        if self.process is None or self.waited:return
         if not self.process.stdin.closed:self.process.stdin.close()
         while self.process.poll() is None or self.readers:self.poll(0.05)
         self.process.wait()
+        self.waited=True
         atomic_json(self.root/'create-observer-eventual.json',{'schema':1,'process':self.identity,
                     'exit':self.process.returncode,'eventual_handles_terminal':self.eventual})

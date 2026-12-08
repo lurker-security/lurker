@@ -67,10 +67,12 @@ class StorageHelperFrontendControls(unittest.TestCase):
         self.assertEqual(self.case.private_json_operation.call_args.args[5]['passphrase'],secret.decode())
         self.assertEqual(self.case.private_json_operation.call_args.kwargs['helper_admission'],
                           {'schema':1,'lock':self.owner,'helper_sha256':'c'*64})
+        self.assertEqual(self.case.private_json_operation.call_args.kwargs['helper_create'],{'schema':1,'image':'/owned/image'})
         self.assertEqual(self.case.steps[-1]['id'],'create-stderr-empty')
         self.assertEqual(self.frontend.next_action,1)
         self.complete_until('open-write-installed-source-match')
         self.frontend.command('open-write','/owned/image','/protected/mount',secret)
+        self.assertNotIn('helper_create',self.case.private_json_operation.call_args.kwargs)
         self.assertEqual(self.frontend.next_action,2)
 
     def test_missing_native_assertions_changed_paths_and_out_of_order_actions_cannot_dispatch(self):

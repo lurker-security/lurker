@@ -17,6 +17,7 @@ from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .private_json_worker import PRIVATE_JSON_LOG, helper_input
 from .private_json_facts import admit_private_json_result, private_observation_record, private_process_identity
 from .storage_helper_input import validate_helper_admission
+from .helper_create_client import validate_helper_create_request
 from .schema import digest, integer, sequence, text, timestamp
 
 
@@ -32,7 +33,7 @@ def retained_json_guardians():
 
 
 def execute_private_json(argv, cwd, environment, root, timeout_seconds, round_deadline, *, request,
-                         python, tools_archive, tools_sha256, helper_admission=None):
+                         python, tools_archive, tools_sha256, helper_admission=None, helper_create=None):
     data,credentials=helper_input(request)
     sequence(argv,text);integer(timeout_seconds,1)
     if not argv or not Path(argv[0]).is_absolute() or not Path(python).is_absolute():
@@ -42,12 +43,16 @@ def execute_private_json(argv, cwd, environment, root, timeout_seconds, round_de
         if (argv!=['/usr/lib/lurker/bin/lurker-helper','run'] or platform.system()!='Linux'
                 or os.getuid()!=os.geteuid() or os.geteuid()==0 or helper_admission['lock']['uid']!=os.getuid()):
             raise ValueError('installed helper input admission requires the fixed private JSON run command')
+    if helper_create is not None:
+        if helper_admission is None:raise ValueError('helper create observation requires installed input admission')
+        helper_create=validate_helper_create_request(request,helper_create,helper_admission)
     if not isinstance(environment,dict) or set(environment)-BUILD_ENVIRONMENT:
         raise ValueError('private helper environment contains an unapproved variable')
     for value in environment.values():
         if not isinstance(value,str) or '\0' in value:raise ValueError('invalid private helper environment')
     public=[*argv,*environment.values(),str(cwd),str(root),str(python),str(tools_archive)]
     if helper_admission is not None:public.append(json_bytes(helper_admission).decode())
+    if helper_create is not None:public.append(json_bytes(helper_create).decode())
     for secret in credentials:
         forms=(secret.decode('ascii'),json.dumps(secret.decode('ascii'))[1:-1])
         if any(form in value for form in forms for value in public):
@@ -62,6 +67,7 @@ def execute_private_json(argv, cwd, environment, root, timeout_seconds, round_de
             'input_policy':'private-memory-pipe','output_policy':'withhold','projection':'operation-response-v1',
             'tools_sha256':tools_sha256}
     if helper_admission is not None:intent['helper_admission']=helper_admission
+    if helper_create is not None:intent['helper_create']=helper_create
     atomic_json(root/'intent.json',intent)
     code='import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.private_json_worker import main;raise SystemExit(main())'
     process=subprocess.Popen([python,'-I','-B','-c',code,str(tools_archive),str(root)],stdin=subprocess.PIPE,
@@ -92,7 +98,7 @@ def execute_private_json(argv, cwd, environment, root, timeout_seconds, round_de
         time.sleep(0.01)
     result=private_observation_record(path)
     child=private_observation_record(root/'child.json')
-    valid=admit_private_json_result(result,root,identity,intent['deadline'],child,helper_admission=helper_admission)
+    valid=admit_private_json_result(result,root,identity,intent['deadline'],child,helper_admission=helper_admission,helper_create=helper_create)
     if not valid:
         if not private_process_identity(child):child=identity
         result={'schema':1,'status':'observer-timeout','exit':None,'protocol_valid':False,
@@ -101,6 +107,7 @@ def execute_private_json(argv, cwd, environment, root, timeout_seconds, round_de
                 'started':intent['started'],'ended':utc_text(utc_now()),'deadline':intent['deadline'],
                 'duration_ms':timeout_seconds*1000,'captured_native_bytes':0,'output_policy':'withhold'}
         if helper_admission is not None:result.update(helper_input=None,helper_input_processes=[])
+        if helper_create is not None:result.update(helper_create_lifetime=None,helper_create_processes=[])
     if not result['retained']:
         try:
             process.wait(timeout=3)

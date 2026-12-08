@@ -9,6 +9,8 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .schema import timestamp
 from .storage_helper_input import helper_input_proof_valid
+from .helper_create_client import validate_helper_create_context
+from .helper_create_facts import helper_create_completed_valid,helper_create_ready_valid
 
 
 def private_process_identity(value):
@@ -35,9 +37,10 @@ def private_observation_record(path):
     except (OSError,ValueError,UnicodeError,RecursionError):return None
 
 
-def admit_private_json_result(value, root, guardian, deadline, child, *, helper_admission=None):
+def admit_private_json_result(value, root, guardian, deadline, child, *, helper_admission=None, helper_create=None):
     fields='schema status exit protocol_valid protocol_error response guardian process retained input_complete output_eof started ended deadline duration_ms captured_native_bytes log output_policy'.split()
     if helper_admission is not None:fields+=['helper_input','helper_input_processes']
+    if helper_create is not None:fields+=['helper_create_lifetime','helper_create_processes']
     if (not isinstance(value,dict) or set(value)!=set(fields) or type(value['schema']) is not int or value['schema']!=1
             or not private_process_identity(guardian) or not private_process_identity(child)
             or json_bytes(value['guardian'])!=json_bytes(guardian) or json_bytes(value['process'])!=json_bytes(child)
@@ -52,7 +55,8 @@ def admit_private_json_result(value, root, guardian, deadline, child, *, helper_
         if timestamp(value['started'])>timestamp(value['ended']):return False
         timestamp(deadline)
     except (ValueError,TypeError):return False
-    errors={None,'deadline','input-closed','input-incomplete','output-limit','credential-exposed','helper-response-invalid','helper-input-refused'}
+    errors={None,'deadline','input-closed','input-incomplete','output-limit','credential-exposed','helper-response-invalid',
+            'helper-input-refused','helper-create-input-refused','helper-create-unproven'}
     if not isinstance(value['protocol_error'],(str,type(None))) or value['protocol_error'] not in errors:return False
     status='timeout' if value['protocol_error']=='deadline' else 'protocol-error' if value['protocol_error'] else 'completed'
     if value['status']!=status or value['protocol_valid']!=(value['protocol_error'] is None):return False
@@ -80,4 +84,40 @@ def admit_private_json_result(value, root, guardian, deadline, child, *, helper_
                     or native_guardian.get('pid')!=guardian['pid'] or native_child.get('pid')!=child['pid']
                     or not helper_input_proof_valid(proof,helper_admission,native_guardian,native_child)):return False
     elif value['protocol_error']=='helper-input-refused':return False
+    if helper_create is not None:
+        try:validate_helper_create_context(helper_create)
+        except (TypeError,ValueError):return False
+        if helper_admission is None:return False
+        observed=value['helper_create_lifetime'];processes=value['helper_create_processes']
+        if (not isinstance(processes,list) or len(processes)>1 or any(not private_process_identity(item) for item in processes)
+                or (processes and value['retained'] is not True)):return False
+        if observed is None:
+            if (value['protocol_valid'] or value['input_complete'] or value['retained'] is not True
+                    or value['protocol_error'] not in {'helper-input-refused','helper-create-input-refused'}):return False
+        elif not helper_create_observation_valid(observed,helper_admission,root,guardian,child,deadline):return False
+        elif not observed['valid'] and (value['protocol_valid'] or value['retained'] is not True):return False
+    elif value['protocol_error'] in {'helper-create-input-refused','helper-create-unproven'}:return False
     return True
+
+
+def helper_create_observation_valid(value,context,root,guardian,child,deadline):
+    try:
+        if (not isinstance(value,dict) or set(value)!={'schema','valid','ready','retirement','process','error','resources_unproven'}
+                or type(value['schema']) is not int or value['schema']!=1 or type(value['valid']) is not bool
+                or value['resources_unproven'] is not (not value['valid'])
+                or value['process'] is not None and not private_process_identity(value['process'])):return False
+        errors={None,'observer-ready-invalid','observer-extra-frame','observer-retirement-invalid','observer-stderr',
+                'observer-output-limit','observer-frame-invalid','observer-frame-limit','observer-input-incomplete',
+                'observer-birth-unavailable','observer-ready-unavailable','observer-finish-unavailable','observer-completion-unconfirmed'}
+        if not isinstance(value['error'],(str,type(None))) or value['error'] not in errors:return False
+        native_guardian=private_observation_record(Path(root)/'native-guardian.json')
+        native_child=private_observation_record(Path(root)/'native-child.json')
+        if (not isinstance(native_guardian,dict) or not isinstance(native_child,dict)
+                or native_guardian.get('pid')!=guardian['pid'] or native_child.get('pid')!=child['pid']):return False
+        if value['ready'] is not None and not helper_create_ready_valid(value['ready'],context,native_guardian,native_child,deadline):return False
+        if value['valid']:
+            completed={'schema':1,'state':'completed','observation':value['retirement'],'retained':False,'resources_unproven':False,'pending':[]}
+            return (value['process'] is not None and value['error'] is None and value['ready'] is not None
+                    and helper_create_completed_valid(completed,context,value['ready']))
+        return value['retirement'] is None
+    except (KeyError,ValueError,TypeError,RecursionError):return False

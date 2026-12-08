@@ -87,7 +87,9 @@ class HelperStorageFrontend:
         self.last_dispatched=action
         result=self.case.private_json_operation(action,[self.binary,'run'],self.case.work,self.environment,self.inputs,
                                                request,timeout_seconds=600,
-                                               **({'helper_admission':self.helper_admission} if self.helper_admission is not None else {}))
+                                               **({'helper_admission':self.helper_admission} if self.helper_admission is not None else {}),
+                                               **({'helper_create':{'schema':1,'image':image}}
+                                                  if self.helper_admission is not None and action=='create' else {}))
         self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained,
                         argv=result['argv'],exit_value=result['exit'],duration_ms=result['duration_ms'],
                         log=result['published_log'],failure_reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'assertion')
