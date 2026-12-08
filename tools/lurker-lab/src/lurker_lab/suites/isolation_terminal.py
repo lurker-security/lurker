@@ -133,6 +133,6 @@ def observe_private_terminal(master, child, prompts, credentials, diagnostics, s
             found, observed = os.waitpid(child, os.WNOHANG)
             if found:
                 status = observed
-    terminal = {'schema': 1, 'pid': child, 'exit': os.waitstatus_to_exitcode(status), 'retained': False}
-    emit('terminal', terminal)
+        terminal = {'schema': 1, 'pid': child, 'exit': os.waitstatus_to_exitcode(status), 'retained': False}
+        emit('terminal', terminal)
     return {'observation': observation, 'terminal': terminal}

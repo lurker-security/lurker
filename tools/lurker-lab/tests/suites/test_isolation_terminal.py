@@ -118,6 +118,6 @@ tty.write(b'late\\n');pathlib.Path(""" + repr(str(marker)) + ").write_text('natu
                                              lambda *value: emitted.append(value))
         finally:
             os.close(master)
-        self.assertEqual(emitted, [])
+        self.assertEqual(emitted, [('terminal', {'schema': 1, 'pid': child, 'exit': 0, 'retained': False})])
         with self.assertRaises(ChildProcessError):
             os.waitpid(child, os.WNOHANG)
