@@ -18,7 +18,10 @@ class StorageHelperFrontendControls(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
         self.root=Path(temporary.name).resolve()
-        self.identity=SimpleNamespace(host_id='debian',system='Linux',uid=os.getuid())
+        self.identity=SimpleNamespace(host_id='debian',system='Linux',uid=os.getuid(),machine='a'*64,boot='11111111-1111-1111-1111-111111111111')
+        self.owner={'schema':1,'token':'b'*32,'operation':'helper-frontend-control','machine':self.identity.machine,
+                    'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
+        self.state={'installed':{'files':{'usr/lib/lurker/bin/lurker-helper':{'executable':True,'sha256':'c'*64}}}}
         recipe=storage_smoke_recipe('debian','S04')
         self.case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']},steps=[],status='PASS',retained=[],
                                   work=self.root,guard=Mock(),add_evidence=Mock())
@@ -30,17 +33,17 @@ class StorageHelperFrontendControls(unittest.TestCase):
         self.case.check=check
         def admitted(case,state):
             case.check('installed-artifact-match',True);case.check('installed-helper-admitted',True)
-            return '/admitted/lurker-helper'
+            return '/usr/lib/lurker/bin/lurker-helper'
         self.admission=self.enterContext(patch('lurker_lab.suites.storage_helper_frontend.installed_helper',side_effect=admitted))
         self.source=self.enterContext(patch('lurker_lab.suites.storage_helper_frontend.installed_package_unchanged',
                                            return_value={'bytes_match':True,'admin_owned':True}))
         self.enterContext(patch('platform.system',return_value='Linux'))
-        self.frontend=HelperStorageFrontend(self.case,SimpleNamespace(),self.identity,{}, {'HOME':str(self.root)})
+        self.frontend=HelperStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state, {'HOME':str(self.root)},owner=self.owner)
         path=self.root/'capabilities.json';path.write_text(json.dumps(recipe['parameters']['capabilities']))
-        self.case.operation=Mock(return_value={'status':'completed','exit':0,'argv':['/admitted/lurker-helper','capabilities'],
+        self.case.operation=Mock(return_value={'status':'completed','exit':0,'argv':['/usr/lib/lurker/bin/lurker-helper','capabilities'],
                                               'duration_ms':1,'published_log':'published','log':str(path)})
         self.case.private_json_operation=Mock(return_value={'status':'completed','exit':0,'protocol_valid':True,
-                    'argv':['/admitted/lurker-helper','run'],'duration_ms':1,'published_log':'withheld',
+                    'argv':['/usr/lib/lurker/bin/lurker-helper','run'],'duration_ms':1,'published_log':'withheld',
                     'response':{'response_valid':True,'ok':True,'error_absent':True,'stderr_empty':True}})
 
     def complete_until(self,identifier):
@@ -61,6 +64,8 @@ class StorageHelperFrontendControls(unittest.TestCase):
         self.admit();secret=b'Private-Frontend-Secret'
         self.frontend.command('create','/owned/image','/protected/mount',secret)
         self.assertEqual(self.case.private_json_operation.call_args.args[5]['passphrase'],secret.decode())
+        self.assertEqual(self.case.private_json_operation.call_args.kwargs['helper_admission'],
+                          {'schema':1,'lock':self.owner,'helper_sha256':'c'*64})
         self.assertEqual(self.case.steps[-1]['id'],'create-stderr-empty')
         self.assertEqual(self.frontend.next_action,1)
         self.complete_until('open-write-installed-source-match')
@@ -88,7 +93,7 @@ class StorageHelperFrontendControls(unittest.TestCase):
         with self.assertRaises(ValueError):self.frontend.command('create','/owned/image','/protected/mount',b'Private-Frontend-Secret')
         self.case.private_json_operation.assert_not_called()
         self.case.recipe['parameters']['profile']['backend']='foreign'
-        with self.assertRaises(ValueError):HelperStorageFrontend(self.case,SimpleNamespace(),self.identity,{}, {})
+        with self.assertRaises(ValueError):HelperStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state, {},owner=self.owner)
 
     def test_changed_installed_artifact_stops_before_any_credential_submission(self):
         self.admit();self.source.return_value={'bytes_match':False,'admin_owned':True}
@@ -99,8 +104,23 @@ class StorageHelperFrontendControls(unittest.TestCase):
     def test_foreign_login_identity_cannot_reuse_the_case(self):
         foreign=SimpleNamespace(host_id='debian',system='Linux',uid=os.getuid()+1)
         calls=self.admission.call_count
-        with self.assertRaises(ValueError):HelperStorageFrontend(self.case,SimpleNamespace(),foreign,{}, {})
+        with self.assertRaises(ValueError):HelperStorageFrontend(self.case,SimpleNamespace(),foreign,self.state, {},owner=self.owner)
         self.assertEqual(self.admission.call_count,calls)
+
+    def test_foreign_original_lock_cannot_admit_or_launch_the_installed_helper(self):
+        calls=self.admission.call_count
+        for change in ({'boot':'22222222-2222-2222-2222-222222222222'},{'machine':'d'*64},{'uid':True}):
+            with self.assertRaises(ValueError):
+                HelperStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state,{},owner=self.owner|change)
+        self.assertEqual(self.admission.call_count,calls);self.case.private_json_operation.assert_not_called()
+
+    def test_missing_or_invalid_installed_helper_digest_cannot_construct_input_authority(self):
+        with patch('lurker_lab.suites.storage_helper_frontend.installed_helper',return_value='/usr/lib/lurker/bin/lurker-helper'):
+            for record in ({},{'executable':True,'sha256':'bad'},{'executable':False,'sha256':'c'*64}):
+                state={'installed':{'files':{'usr/lib/lurker/bin/lurker-helper':record}}}
+                with self.assertRaises(ValueError):
+                    HelperStorageFrontend(self.case,SimpleNamespace(),self.identity,state,{},owner=self.owner)
+        self.case.private_json_operation.assert_not_called()
 
     def test_failed_payload_cleanup_is_one_original_credential_free_helper_close(self):
         self.admit()
@@ -115,6 +135,8 @@ class StorageHelperFrontendControls(unittest.TestCase):
         request=self.case.cleanup_private_json_operation.call_args.args[5]
         self.assertEqual(request,{'action':'unmount','privilege_mode':'privileged','target':'/protected/mount',
                                   'tag':None,'volume_type':'auto'})
+        self.assertEqual(self.case.cleanup_private_json_operation.call_args.kwargs['helper_admission'],
+                          {'schema':1,'lock':self.owner,'helper_sha256':'c'*64})
         self.assertEqual(self.case.steps,original)
 
     def test_retained_helper_or_previously_dispatched_close_cannot_be_replayed(self):

@@ -3,24 +3,40 @@
 import os
 from pathlib import Path
 import platform
+import re
 
 from lurker_lab.common.records import json_bytes
+from .bundles import load_json
 from .helper_protocol import capabilities_match, helper_json
 from .installed_helper import installed_helper, installed_package_unchanged
 from .storage_commands import STORAGE_COMMANDS, storage_helper_request
 from .storage_recipe import storage_command_assertions, storage_smoke_recipe
 from .storage_cleanup import cleanup_storage_close
+from .storage_helper_input import validate_helper_admission
 
 
 class HelperStorageFrontend:
-    def __init__(self, case, inputs, identity, state, environment):
+    def __init__(self, case, inputs, identity, state, environment, *, owner):
         expected=storage_smoke_recipe(identity.host_id,'S04')
         if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
                 or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
-                or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)):
-            raise ValueError('helper storage requires its frozen assigned login-user S04 recipe')
+                or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
+                or not isinstance(owner,dict) or set(owner)!={'schema','token','operation','machine','boot','uid','host_id'}
+                or type(owner['schema']) is not int or owner['schema']!=1 or type(owner['uid']) is not int
+                or owner['uid']!=identity.uid or owner['host_id']!=identity.host_id
+                or owner['machine']!=identity.machine or owner['boot']!=identity.boot
+                or not isinstance(owner['token'],str) or re.fullmatch('[a-f0-9]{32}',owner['token']) is None
+                or not isinstance(owner['operation'],str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}',owner['operation']) is None):
+            raise ValueError('helper storage requires its frozen assigned S04 recipe and original machine lock')
         self.case,self.inputs,self.identity,self.environment=case,inputs,identity,dict(environment)
         self.binary=installed_helper(case,state)
+        self.owner=load_json(json_bytes(owner));self.helper_admission=None
+        if identity.system=='Linux':
+            installed=state.get('installed',{});record=installed.get('files',{}).get('usr/lib/lurker/bin/lurker-helper')
+            if (self.binary!='/usr/lib/lurker/bin/lurker-helper' or installed.get('layout','linux')!='linux'
+                    or not isinstance(record,dict) or record.get('executable') is not True):
+                raise ValueError('Linux helper input differs from the fixed installed package executable')
+            self.helper_admission=validate_helper_admission({'schema':1,'lock':self.owner,'helper_sha256':record.get('sha256')})
         self.state=state
         self.package_state=json_bytes({name:state.get(name) for name in ('installed','candidate','package_transaction')})
         self.admitted=False;self.next_action=0;self.binding=None;self.last_dispatched=None
@@ -69,7 +85,8 @@ class HelperStorageFrontend:
         self.case.cleanup='unknown'
         self.last_dispatched=action
         result=self.case.private_json_operation(action,[self.binary,'run'],self.case.work,self.environment,self.inputs,
-                                               request,timeout_seconds=600)
+                                               request,timeout_seconds=600,
+                                               **({'helper_admission':self.helper_admission} if self.helper_admission is not None else {}))
         self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained,
                         argv=result['argv'],exit_value=result['exit'],duration_ms=result['duration_ms'],
                         log=result['published_log'],failure_reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'assertion')

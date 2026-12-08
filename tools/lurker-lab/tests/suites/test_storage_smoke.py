@@ -25,7 +25,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
         self.enterContext(patch('platform.system',return_value='Linux'))
-        self.identity=SimpleNamespace(host_id='debian',system='Linux',uid=os.getuid(),machine='a'*64,boot='original-boot')
+        self.identity=SimpleNamespace(host_id='debian',system='Linux',uid=os.getuid(),machine='a'*64,boot='11111111-1111-1111-1111-111111111111')
         self.owner={'schema':1,'token':'b'*32,'operation':'orchestration-control','machine':self.identity.machine,
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
         self.inputs=SimpleNamespace(environment={'PATH':'/usr/bin:/bin'},tools={},tools_archive='/inert/tools.zip',tools_sha256='1'*64)
@@ -44,7 +44,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
 
     def admit_cli(self,case,state):case.check('installed-artifact-match',True);return '/usr/lib/lurker/bin/lurker'
     def admit_helper(self,case,state):
-        self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/installed/lurker-helper'
+        self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/usr/lib/lurker/bin/lurker-helper'
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
 
     def make_case(self,identifier):
@@ -58,7 +58,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         case.cleanup_private_terminal_operation=lambda label,*args,**kwargs:self.command(case,'cleanup-'+label,args[0])
         case.cleanup_private_json_operation=lambda label,*args,**kwargs:self.command(case,'cleanup-'+label,args[0])
         capability=self.root/(identifier+'-capabilities.json');capability.write_text(json.dumps(recipe['parameters'].get('capabilities',{})))
-        case.operation=Mock(return_value={'status':'completed','exit':0,'argv':['/installed/lurker-helper','capabilities'],
+        case.operation=Mock(return_value={'status':'completed','exit':0,'argv':['/usr/lib/lurker/bin/lurker-helper','capabilities'],
                            'duration_ms':1,'published_log':'logs/inert.txt','log':str(capability)})
         return case
 

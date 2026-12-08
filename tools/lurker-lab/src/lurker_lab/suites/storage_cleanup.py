@@ -27,4 +27,5 @@ def cleanup_storage_close(frontend, phase, kind):
         return case.cleanup_private_terminal_operation('close-'+phase,argv,case.work,frontend.environment,frontend.inputs)
     request=storage_helper_request(frontend.identity.host_id,'close-'+phase,image,mountpoint)
     return case.cleanup_private_json_operation('close-'+phase,[frontend.binary,'run'],case.work,frontend.environment,
-                                               frontend.inputs,request)
+                                               frontend.inputs,request,
+                                               **({'helper_admission':frontend.helper_admission} if frontend.helper_admission is not None else {}))

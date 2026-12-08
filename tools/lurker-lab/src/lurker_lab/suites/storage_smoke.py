@@ -70,7 +70,7 @@ def linux_storage_smoke(case,inputs,identity,state,archive,owner):
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
         raise ValueError('installed storage lifecycle requires its original frozen assigned Linux recipe')
     environment=private_environment(case,inputs);helper=expected['parameters']['frontend']=='helper'
-    frontend=(HelperStorageFrontend(case,inputs,identity,state,environment) if helper else
+    frontend=(HelperStorageFrontend(case,inputs,identity,state,environment,owner=owner) if helper else
               CliStorageFrontend(case,inputs,identity,state,environment,owner=owner))
     payloads=prepare_storage_case_inputs(case,archive)
     _,before=capture_storage(case,inputs,identity,environment,'storage-before')
