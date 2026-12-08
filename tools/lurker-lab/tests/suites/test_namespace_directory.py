@@ -1,0 +1,96 @@
+"""Real local file operations under an explicitly inert native mount boundary."""
+
+import os
+from pathlib import Path
+import platform
+import tempfile
+import unittest
+from unittest.mock import Mock,patch
+
+from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.namespace_directory import NamespaceDirectory
+
+
+class NamespaceDirectoryControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
+        self.root=Path(temporary.name).resolve()
+        self.expected={'system':platform.system(),'mountpoint':str(self.root),'readonly':False}
+        self.enterContext(patch('lurker_lab.suites.mounted_identity.mounted_identity',return_value=self.expected))
+        self.guard=MountGuard(str(self.root),self.expected,os.getuid());self.addCleanup(self.guard.close)
+        self.guard.check_descriptor=Mock(side_effect=lambda fd,writable=False:mount_root_metadata(os.fstat(fd)))
+
+    def directory(self,parent=None,name='owned'):
+        value=NamespaceDirectory(self.guard if parent is None else parent,name)
+        self.addCleanup(value.close)
+        return value
+
+    def test_create_rename_cross_parent_remove_and_parent_sync_use_original_inodes(self):
+        parent=self.directory();child=self.directory(parent,'directory.before')
+        first=parent.create('before.bin',b'fixed namespace bytes\0\n')
+        second=child.create('child.bin',b'reversed fixed bytes')
+        renamed=parent.rename_file('before.bin',parent,'after.bin',first)
+        self.assertEqual((first['device'],first['inode']),(renamed['device'],renamed['inode']))
+        self.assertTrue(renamed['old_name_absent'])
+        self.assertEqual(child.rename_self('directory.after')['root'],child.original)
+        moved=parent.rename_file('after.bin',child,'moved.bin',renamed)
+        self.assertEqual(moved['sha256'],first['sha256'])
+        self.assertTrue(moved['source_parent_synced'] and moved['target_parent_synced'])
+        self.assertTrue(child.remove_file('child.bin',second)['absent'])
+        self.assertTrue(child.remove_file('moved.bin',moved)['absent'])
+        self.assertTrue(child.remove_self()['absent'])
+        self.assertTrue(parent.remove_self()['absent'])
+        self.assertEqual(list(self.root.iterdir()),[])
+
+    def test_existing_destination_is_never_replaced(self):
+        parent=self.directory();original=parent.create('before',b'fixed original')
+        sentinel=parent.create('sentinel',b'protected sentinel')
+        with self.assertRaisesRegex(ValueError,'still present'):parent.rename_file('before',parent,'sentinel',original)
+        self.assertEqual(parent.read('before')[1]['sha256'],original['sha256'])
+        self.assertEqual(parent.read('sentinel')[1]['sha256'],sentinel['sha256'])
+
+    def test_changed_bytes_and_replaced_inode_refuse_before_rename_or_delete(self):
+        parent=self.directory();original=parent.create('before',b'fixed original')
+        path=self.root/'owned/before';path.write_bytes(b'changed original')
+        with self.assertRaises(ValueError):parent.rename_file('before',parent,'after',original)
+        self.assertFalse((path.parent/'after').exists())
+        path.unlink();path.write_bytes(b'fixed original')
+        with self.assertRaises(ValueError):parent.remove_file('before',original)
+        self.assertEqual(path.read_bytes(),b'fixed original')
+
+    def test_symlink_and_multiple_links_refuse_before_mutation(self):
+        parent=self.directory();original=parent.create('before',b'fixed original')
+        path=self.root/'owned/before';os.link(path,path.parent/'alias')
+        with self.assertRaises(ValueError):parent.remove_file('before',original)
+        (path.parent/'alias').unlink();path.unlink();path.symlink_to(self.root/'unrelated')
+        with self.assertRaises(ValueError):parent.rename_file('before',parent,'after',original)
+        self.assertTrue(path.is_symlink())
+
+    def test_replaced_ancestor_refuses_file_creation_below_held_child(self):
+        parent=self.directory();child=self.directory(parent,'child')
+        (self.root/'owned').rename(self.root/'original');(self.root/'owned').mkdir()
+        with self.assertRaisesRegex(ValueError,'original named inode'):child.create('forbidden',b'new bytes')
+        self.assertFalse((self.root/'original/child/forbidden').exists())
+
+    def test_foreign_descriptor_refuses_and_preserves_created_directory_for_review(self):
+        self.guard.check_descriptor.side_effect=ValueError('declared foreign kernel mount')
+        with self.assertRaises(ValueError):self.directory()
+        self.assertEqual(list((self.root/'owned').iterdir()),[])
+
+    def test_unexpected_entry_prevents_directory_removal(self):
+        parent=self.directory();parent.create('unexpected',b'kept')
+        with self.assertRaisesRegex(ValueError,'not empty'):parent.remove_self()
+        self.assertEqual(parent.read('unexpected')[0],b'kept')
+
+    def test_sync_failure_after_rename_keeps_both_file_bytes_and_new_name(self):
+        parent=self.directory();original=parent.create('before',b'fixed original')
+        with patch('os.fsync',side_effect=OSError('declared sync failure')):
+            with self.assertRaises(OSError):parent.rename_file('before',parent,'after',original)
+        self.assertFalse((self.root/'owned/before').exists())
+        self.assertEqual((self.root/'owned/after').read_bytes(),b'fixed original')
+
+    def test_other_mount_guard_and_traversal_are_refused(self):
+        parent=self.directory();other=Mock(spec=NamespaceDirectory);other.guard=object()
+        with self.assertRaises(ValueError):parent.rename_file('before',other,'after',{})
+        with self.assertRaises(ValueError):self.directory(parent,'../foreign')
