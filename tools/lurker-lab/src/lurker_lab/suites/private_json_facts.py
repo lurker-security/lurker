@@ -8,6 +8,7 @@ import stat
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .schema import timestamp
+from .storage_helper_input import helper_input_proof_valid
 
 
 def private_process_identity(value):
@@ -34,8 +35,9 @@ def private_observation_record(path):
     except (OSError,ValueError,UnicodeError,RecursionError):return None
 
 
-def admit_private_json_result(value, root, guardian, deadline, child):
+def admit_private_json_result(value, root, guardian, deadline, child, *, helper_admission=None):
     fields='schema status exit protocol_valid protocol_error response guardian process retained input_complete output_eof started ended deadline duration_ms captured_native_bytes log output_policy'.split()
+    if helper_admission is not None:fields+=['helper_input','helper_input_processes']
     if (not isinstance(value,dict) or set(value)!=set(fields) or type(value['schema']) is not int or value['schema']!=1
             or not private_process_identity(guardian) or not private_process_identity(child)
             or json_bytes(value['guardian'])!=json_bytes(guardian) or json_bytes(value['process'])!=json_bytes(child)
@@ -50,7 +52,7 @@ def admit_private_json_result(value, root, guardian, deadline, child):
         if timestamp(value['started'])>timestamp(value['ended']):return False
         timestamp(deadline)
     except (ValueError,TypeError):return False
-    errors={None,'deadline','input-closed','input-incomplete','output-limit','credential-exposed','helper-response-invalid'}
+    errors={None,'deadline','input-closed','input-incomplete','output-limit','credential-exposed','helper-response-invalid','helper-input-refused'}
     if not isinstance(value['protocol_error'],(str,type(None))) or value['protocol_error'] not in errors:return False
     status='timeout' if value['protocol_error']=='deadline' else 'protocol-error' if value['protocol_error'] else 'completed'
     if value['status']!=status or value['protocol_valid']!=(value['protocol_error'] is None):return False
@@ -65,4 +67,17 @@ def admit_private_json_result(value, root, guardian, deadline, child):
     if value['protocol_valid'] and (not facts['response_valid'] or facts['credential_exposed'] or value['retained']
                                     or not value['input_complete'] or not value['output_eof'] or value['exit'] is None):
         return False
+    if helper_admission is not None:
+        proof=value['helper_input'];processes=value['helper_input_processes']
+        if (not isinstance(processes,list) or len(processes)>16 or any(not private_process_identity(item) for item in processes)
+                or (processes and value['retained'] is not True)):return False
+        if proof is None:
+            if value['protocol_valid'] or value['input_complete'] or value['protocol_error']!='helper-input-refused':return False
+        else:
+            native_guardian=private_observation_record(Path(root)/'native-guardian.json')
+            native_child=private_observation_record(Path(root)/'native-child.json')
+            if (not isinstance(native_guardian,dict) or not isinstance(native_child,dict)
+                    or native_guardian.get('pid')!=guardian['pid'] or native_child.get('pid')!=child['pid']
+                    or not helper_input_proof_valid(proof,helper_admission,native_guardian,native_child)):return False
+    elif value['protocol_error']=='helper-input-refused':return False
     return True

@@ -14,6 +14,8 @@ from .bundles import load_json
 from .commands import utc_now, utc_text
 from .helper_response import helper_response_facts
 from .schema import timestamp
+from .linux_process_identity import linux_process_identity
+from .storage_helper_input import LinuxHelperInputAuthority
 
 
 PRIVATE_JSON_LOG=b'Native helper request and output are withheld.\n'
@@ -53,6 +55,10 @@ def serve(root, data, credentials):
     remaining=(timestamp(intent['deadline'])-started).total_seconds()
     if remaining<=0:raise ValueError('private helper deadline passed before dispatch')
     deadline=beginning+remaining
+    authority=(LinuxHelperInputAuthority(intent['helper_admission'],root,intent['deadline'])
+               if 'helper_admission' in intent else None)
+    if authority is not None and intent['argv']!=['/usr/lib/lurker/bin/lurker-helper','run']:
+        raise ValueError('private JSON guardian changed its installed helper run command')
     gate_in,gate_out=os.pipe()
     try:
         process=subprocess.Popen([sys.executable,'-I','-S','-B','-c',CHILD_BOOTSTRAP,str(gate_in),*intent['argv']],
@@ -66,12 +72,13 @@ def serve(root, data, credentials):
     atomic_json(root/'child-launch.json',identity)
     buffers={'stdout':bytearray(),'stderr':bytearray()}
     pending=memoryview(data);input_complete=False;failure=None;captured=0
+    input_authorized=authority is None
     readers={process.stdout:'stdout',process.stderr:'stderr'}
     for stream in (*readers,process.stdin):os.set_blocking(stream.fileno(),False)
 
     def pump(wait, capture):
         nonlocal pending,input_complete,failure,captured
-        writing=[process.stdin] if not process.stdin.closed else []
+        writing=[process.stdin] if input_authorized and not process.stdin.closed else []
         if not readers and not writing:
             time.sleep(wait);return
         ready,writable,_=select.select(list(readers),writing,[],wait)
@@ -100,8 +107,19 @@ def serve(root, data, credentials):
         if not identity['signature']:raise ValueError('private helper child lacks its gated native birth')
         atomic_json(root/'child.json',identity)
         atomic_json(root/'exec-intent.json',{'schema':1,'process':identity,'input_policy':'private-memory-pipe'})
+        native_guardian=native_child=None
+        if authority is not None:
+            native_guardian=linux_process_identity(os.getpid());native_child=linux_process_identity(process.pid)
+            atomic_json(root/'native-guardian.json',native_guardian);atomic_json(root/'native-child.json',native_child)
         if os.write(gate_out,b'X')!=1:raise ValueError('private helper gate was incomplete')
         os.close(gate_out);gate_out=None
+        if authority is not None:
+            try:
+                authority.admit(native_guardian,native_child);input_authorized=True
+            except (OSError,ValueError,RuntimeError,TypeError):
+                # This request has never been authorized. In particular, the
+                # final original-pipe drain must not complete its pending input.
+                failure='helper-input-refused';pending=memoryview(b'');process.stdin.close()
         while True:
             if time.monotonic()>=deadline:
                 failure=failure or 'deadline';break
@@ -114,7 +132,8 @@ def serve(root, data, credentials):
         if facts['credential_exposed']:failure='credential-exposed'
         if not failure and not input_complete:failure='input-incomplete'
         if not failure and not facts['response_valid']:failure='helper-response-invalid'
-        retained=code is None or bool(readers) or not process.stdin.closed
+        input_processes=authority.active() if authority is not None else []
+        retained=code is None or bool(readers) or not process.stdin.closed or bool(input_processes)
         atomic_bytes(root/'private-json.log',PRIVATE_JSON_LOG)
         result={'schema':1,'status':'timeout' if failure=='deadline' else 'protocol-error' if failure else 'completed',
                 'exit':code,'protocol_valid':failure is None,'protocol_error':failure,'response':facts,
@@ -122,21 +141,26 @@ def serve(root, data, credentials):
                 'output_eof':not readers,'started':utc_text(started),'ended':utc_text(utc_now()),
                 'deadline':intent['deadline'],'duration_ms':max(0,int((time.monotonic()-beginning)*1000)),
                 'captured_native_bytes':captured,'log':str(root/'private-json.log'),'output_policy':'withhold'}
+        if authority is not None:result.update(helper_input=authority.proof,helper_input_processes=input_processes)
         atomic_json(root/'result.json',result)
         # A closed observation is immutable. Continue only the original input
         # and drain late output in memory until every original pipe is closed.
         while process.poll() is None or readers or not process.stdin.closed:pump(0.05,False)
         process.wait()
+        if authority is not None:authority.wait()
         if retained:
             atomic_json(root/'eventual.json',{'schema':1,'exit':process.returncode,'process':identity,
                                              'output_eof':True,'ended':utc_text(utc_now())})
     finally:
         if gate_out is not None:
             os.close(gate_out);gate_out=None
+        if not input_authorized and not process.stdin.closed:
+            pending=memoryview(b'');process.stdin.close()
         while process.poll() is None or readers or not process.stdin.closed:
             try:pump(0.05,False)
             except OSError:time.sleep(0.05)
         process.wait()
+        if authority is not None:authority.wait()
         atomic_json(root/'child-terminal.json',{'schema':1,'process':identity,'exit':process.returncode,'output_eof':True})
 
 
