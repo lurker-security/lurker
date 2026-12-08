@@ -1,0 +1,68 @@
+"""Admit only the fixed credential-free private helper observation schema."""
+
+from pathlib import Path
+import os
+import re
+import stat
+
+from lurker_lab.common.records import json_bytes
+from .bundles import load_json
+from .schema import timestamp
+
+
+def private_process_identity(value):
+    return (isinstance(value,dict) and set(value)=={'pid','signature','signature_tz'}
+            and type(value['pid']) is int and value['pid']>0 and value['signature_tz']=='UTC'
+            and isinstance(value['signature'],str)
+            and re.fullmatch(r'[A-Z][a-z]{2} [A-Z][a-z]{2} +[0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4}',value['signature']) is not None)
+
+
+def private_observation_record(path):
+    try:
+        descriptor=os.open(path,os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            info=os.fstat(descriptor)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink!=1 or not 1<=info.st_size<=65536:return None
+            data=bytearray()
+            while len(data)<=info.st_size:
+                chunk=os.read(descriptor,info.st_size+1-len(data))
+                if not chunk:break
+                data.extend(chunk)
+            if len(data)!=info.st_size:return None
+            return load_json(bytes(data))
+        finally:os.close(descriptor)
+    except (OSError,ValueError,UnicodeError,RecursionError):return None
+
+
+def admit_private_json_result(value, root, guardian, deadline, child):
+    fields='schema status exit protocol_valid protocol_error response guardian process retained input_complete output_eof started ended deadline duration_ms captured_native_bytes log output_policy'.split()
+    if (not isinstance(value,dict) or set(value)!=set(fields) or type(value['schema']) is not int or value['schema']!=1
+            or not private_process_identity(guardian) or not private_process_identity(child)
+            or json_bytes(value['guardian'])!=json_bytes(guardian) or json_bytes(value['process'])!=json_bytes(child)
+            or guardian['pid']==child['pid'] or value['deadline']!=deadline
+            or value['log']!=str(Path(root)/'private-json.log') or value['output_policy']!='withhold'
+            or any(type(value[name]) is not bool for name in ('protocol_valid','retained','input_complete','output_eof'))
+            or (value['exit'] is not None and (type(value['exit']) is not int or not -255<=value['exit']<=255))
+            or type(value['duration_ms']) is not int or value['duration_ms']<0
+            or type(value['captured_native_bytes']) is not int or not 0<=value['captured_native_bytes']<=2*1024*1024):
+        return False
+    try:
+        if timestamp(value['started'])>timestamp(value['ended']):return False
+        timestamp(deadline)
+    except (ValueError,TypeError):return False
+    errors={None,'deadline','input-closed','input-incomplete','output-limit','credential-exposed','helper-response-invalid'}
+    if not isinstance(value['protocol_error'],(str,type(None))) or value['protocol_error'] not in errors:return False
+    status='timeout' if value['protocol_error']=='deadline' else 'protocol-error' if value['protocol_error'] else 'completed'
+    if value['status']!=status or value['protocol_valid']!=(value['protocol_error'] is None):return False
+    facts=value['response']
+    if (not isinstance(facts,dict) or set(facts)!={'response_valid','ok','error_absent','log_entries','stderr_empty','credential_exposed'}
+            or any(type(facts[name]) is not bool for name in ('response_valid','stderr_empty','credential_exposed'))):
+        return False
+    if facts['response_valid']:
+        if (type(facts['ok']) is not bool or type(facts['error_absent']) is not bool
+                or type(facts['log_entries']) is not int or not 0<=facts['log_entries']<=4096):return False
+    elif any(facts[name] is not None for name in ('ok','error_absent','log_entries')):return False
+    if value['protocol_valid'] and (not facts['response_valid'] or facts['credential_exposed'] or value['retained']
+                                    or not value['input_complete'] or not value['output_eof'] or value['exit'] is None):
+        return False
+    return True
