@@ -55,3 +55,10 @@ class TerminalProtocolControls(unittest.TestCase):
         self.assertEqual(terminal_prompt(transcript+b'\nPassphrase: ', consumed, [b'Passphrase: '], 0, None)[0], 'prompt')
         self.assertEqual(terminal_prompt(transcript+b'\n[sudo]'+b'y'*65536, consumed, [b'Passphrase: '], 0, None)[0],
                          'authorization-prompt')
+
+    def test_split_large_display_title_does_not_hide_a_later_valid_prompt(self):
+        transcript = b'header\n' + b'\x1b]0;' + b'x'*65536
+        event, consumed = terminal_prompt(transcript, 0, [b'Passphrase: '], 0, None)
+        self.assertEqual((event, consumed), ('waiting', 0))
+        self.assertEqual(terminal_prompt(transcript+b'\x07Passphrase: ', consumed, [b'Passphrase: '], 0, None),
+                         ('prompt', len(b'header\nPassphrase: ')))

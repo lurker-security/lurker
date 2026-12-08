@@ -12,7 +12,8 @@ CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
 
 def terminal_prompt(transcript, consumed, prompts, supplied, pending):
     visible = bytes(transcript)
-    if b'\x1b' in visible:
+    plain = b'\x1b' not in visible
+    if not plain:
         visible = CSI.sub(b'', OSC.sub(b'', visible))
     tail = visible[consumed:]
     if AUTHORIZATION.search(tail):
@@ -24,7 +25,9 @@ def terminal_prompt(transcript, consumed, prompts, supplied, pending):
             return 'unexpected-credential-prompt', consumed
     # Keep enough look-behind for the bounded prompt and authorization patterns.
     # Inspect every new byte before advancing, including a large current read.
-    return 'waiting', max(consumed, len(visible) - 512)
+    # A later escape terminator can change earlier visible offsets. Preserve
+    # the original cursor whenever display escapes are present.
+    return 'waiting', max(consumed, len(visible) - 512) if plain else consumed
 
 
 def terminal_echo(pending, hidden_since, now, flags):
