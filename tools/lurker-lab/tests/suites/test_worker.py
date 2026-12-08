@@ -70,7 +70,13 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_insufficient_build_space_reports_every_case_without_cloning_or_starting_a_build(self):
         self.check_stale_setup(self.request, 8, capacity_ready=False, setup_ready=True)
 
-    def check_stale_setup(self, request, planned, *, capacity_ready=True, setup_ready=False):
+    def test_failed_build_retirement_publishes_the_report_and_retains_the_lock(self):
+        with patch("lurker_lab.suites.worker.retire_build_target", return_value={
+                "schema": 1, "clean": False, "status": "retained", "reason": "cleanup-unavailable"}):
+            result = self.check_stale_setup(self.request, 8, expected_retained=True)
+        self.assertEqual(read_json(Path(result["bundle"]) / "host.json")["retained"], ["build-target"])
+
+    def check_stale_setup(self, request, planned, *, capacity_ready=True, setup_ready=False, expected_retained=False):
         observed = {"ready": setup_ready, "issues": [] if setup_ready else [{"id": "setup.receipt", "problem": "controlled stale setup"}],
                     "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
@@ -86,13 +92,17 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.execute_case", side_effect=AssertionError("stale setup must not execute")):
             lock.return_value.acquire.return_value = {"token": "1" * 32}
             result = execute(request, self.job)
-            lock.return_value.release.assert_called_once()
-        self.assertEqual((result["status"], result["lock_retained"]), ("INCOMPLETE", False))
+            if expected_retained:
+                lock.return_value.release.assert_not_called()
+            else:
+                lock.return_value.release.assert_called_once()
+        self.assertEqual((result["status"], result["lock_retained"]), ("INCOMPLETE", expected_retained))
         bundle = Path(result["bundle"])
         results = read_json(bundle / "native" / result["round"] / "reports/1/hosts/debian/results.json")
         self.assertEqual(results["counts"], {"planned": planned, "PASS": 0, "FAIL": 0, "BLOCKED": planned, "MISSING": 0, "INVALID": 0})
         self.assertTrue(Path(result["report"]).is_file())
-        self.assertEqual(read_json(bundle / "host.json")["cleanup"], "clean")
+        self.assertEqual(read_json(bundle / "host.json")["cleanup"], "retained" if expected_retained else "clean")
+        return result
 
     def test_consistent_hash_relabeling_cannot_replace_the_native_recipe_catalog(self):
         plan, catalog = deepcopy(self.frozen["plan"]), deepcopy(self.frozen["catalog"])
@@ -118,6 +128,9 @@ class NativeWorkerControlTests(unittest.TestCase):
         from lurker_lab.suites.native_inputs import ARGUMENTS
         archive = self.fixture.prepare(identifier="pilot-all-native-failure", host="all", suite="implemented")
         request = self.packet(archive)
+        target = self.job / "cargo-target"
+        target.mkdir(mode=0o755)
+        (target / "native-build-artifact").write_bytes(b"disposable compilation output")
         provider = {'executable': '/native/openssl', 'library': {'path': '/native/libcrypto', 'sha256': '1' * 64, 'version': '3.5.4'}}
         observed = {"ready": True, "issues": [], "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
                     "selected": {"git": self.fixture.fixture.git, "python": sys.executable},
@@ -148,6 +161,9 @@ class NativeWorkerControlTests(unittest.TestCase):
         results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
         self.assertEqual((result["status"], results["counts"]["FAIL"], results["counts"]["BLOCKED"]), ("FAIL", 4, 21))
         self.assertFalse(result["lock_retained"])
+        self.assertFalse(target.exists())
+        retirement = read_json(Path(result["bundle"]) / "evidence/build-target-retirement.json")
+        self.assertEqual(retirement, {"schema": 1, "clean": True, "status": "removed"})
 
     def test_unexpected_tool_failure_publishes_a_terminal_error_without_claiming_cleanup(self):
         request = self.root / "private-request.json"

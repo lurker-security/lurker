@@ -18,6 +18,7 @@ from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
 from .cases import Case
+from .build_cleanup import retire_build_target
 from .capacity import build_capacity
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .deb_build import ASSETS as LINUX_ASSETS
@@ -204,6 +205,10 @@ def execute(request, job):
         retained.append("package-" + state["package_transaction"]["id"])
     if state["retained"]:
         retained.append("native-process-ownership")
+    retirement = retire_build_target(job, eligible=not retained)
+    atomic_json(facts / "evidence/build-target-retirement.json", retirement)
+    if not retirement["clean"] and not retained:
+        retained.append("build-target")
     tools = observed["tools"] + [{"name": "lurker-lab", "path": request["tools_path"], "version": plan["suite_commit"], "sha256": request["tools_sha256"]}]
     value = {"schema": 1, "round": plan["round"], "host": host.id, "plan_sha256": plan_sha,
              "os": identity.system, "release": identity.release, "arch": identity.arch,
