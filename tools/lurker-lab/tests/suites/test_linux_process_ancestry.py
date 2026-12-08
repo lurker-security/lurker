@@ -1,6 +1,8 @@
 """Synthetic birth-bound ancestry controls, without installed-product qualification."""
 
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from lurker_lab.suites.linux_process_ancestry import linux_original_ancestry
@@ -41,3 +43,16 @@ class OriginalAncestryControls(unittest.TestCase):
             return value|{'start_ticks':999} if pid==74 and calls>1 else value
         self.identity.side_effect=identity
         with self.assertRaises(ValueError):linux_original_ancestry(self.child,self.parent,1000)
+
+    def test_mixed_sudo_credentials_require_protected_system_inode_and_cannot_be_endpoints(self):
+        middle=self.child|{'pid':75,'start_ticks':702,'uids':[1000,0,0,0]};self.processes[75]=middle
+        child=self.child|{'ppid':75};self.processes[74]=child
+        info=SimpleNamespace(st_dev=1,st_ino=17,st_mode=0o104755,st_uid=0,st_gid=0,st_nlink=1,
+                             st_size=1234,st_mtime_ns=100,st_ctime_ns=100)
+        with patch('lurker_lab.suites.linux_process_ancestry.root_path',return_value=Path('/usr/bin/sudo')), \
+             patch('os.readlink',return_value='/usr/bin/sudo'),patch('os.stat',return_value=info):
+            self.assertEqual(linux_original_ancestry(child,self.parent,1000),[child,middle,self.parent])
+            with patch('os.readlink',return_value='/user/fake-sudo'):
+                with self.assertRaises(ValueError):linux_original_ancestry(child,self.parent,1000)
+            self.processes[74]=child|{'uids':[1000,0,0,0]}
+            with self.assertRaises(ValueError):linux_original_ancestry(self.processes[74],self.parent,1000)
