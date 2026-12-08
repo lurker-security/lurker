@@ -1,0 +1,78 @@
+"""S03 installed CLI commands with frozen ordering and private native prompt policies."""
+
+import os
+import platform
+import re
+
+from lurker_lab.common.records import json_bytes
+from .bundles import load_json
+from .installed import installed_candidate
+from .installed_helper import installed_package_unchanged
+from .storage_commands import STORAGE_COMMANDS,storage_cli_command
+from .storage_prompts import linux_prompt_context
+from .storage_recipe import storage_command_assertions,storage_smoke_recipe
+
+
+class CliStorageFrontend:
+    def __init__(self, case, inputs, identity, state, environment, *, owner):
+        expected=storage_smoke_recipe(identity.host_id,'S03')
+        if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
+                or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
+                or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
+                or not isinstance(owner,dict) or set(owner)!={'schema','token','operation','machine','boot','uid','host_id'}
+                or type(owner['schema']) is not int or owner['schema']!=1 or type(owner['uid']) is not int
+                or owner['uid']!=identity.uid or owner['host_id']!=identity.host_id
+                or owner['machine']!=identity.machine or owner['boot']!=identity.boot
+                or not isinstance(owner['token'],str) or re.fullmatch('[a-f0-9]{32}',owner['token']) is None
+                or not isinstance(owner['operation'],str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}',owner['operation']) is None):
+            raise ValueError('CLI storage requires its frozen assigned login-user S03 recipe and original lock identity')
+        self.case,self.inputs,self.identity,self.state=case,inputs,identity,state
+        self.owner=load_json(json_bytes(owner));self.environment=dict(environment)
+        self.binary=installed_candidate(case,state)
+        self.package_state=json_bytes({name:state.get(name) for name in ('installed','candidate','package_transaction')})
+        self.next_action=0;self.binding=None;self.source_binding=None
+
+    def command(self, action, image, mountpoint, passphrase=None, *, source=None):
+        self.case.guard()
+        if (self.case.status!='PASS' or self.case.retained or self.next_action>=len(STORAGE_COMMANDS)
+                or action!=STORAGE_COMMANDS[self.next_action]):
+            raise ValueError('CLI storage command changed its admitted lifecycle order')
+        assertions=storage_command_assertions('cli',action);offset=len(self.case.steps)
+        if json_bytes(self.case.recipe['assertions'][offset:offset+len(assertions)])!=json_bytes(assertions):
+            raise ValueError('CLI storage attempted a command before its required native assertions')
+        argv=storage_cli_command(self.identity.host_id,self.binary,action,image,mountpoint)
+        paths=(image,mountpoint)
+        if self.binding is not None and self.binding!=paths:raise ValueError('CLI storage changed its original fixture paths')
+        closing=action.startswith('close-');linux=self.identity.system=='Linux'
+        if closing:
+            if passphrase is not None or source is not None:raise ValueError('normal CLI close must not carry a credential or source claim')
+        elif (type(passphrase) is not bytes or not 16<=len(passphrase)<=64 or any(char<32 or char>126 for char in passphrase)):
+            raise ValueError('CLI storage requires its private printable smoke passphrase')
+        context=None
+        if linux and not closing:
+            context=linux_prompt_context(self.identity.host_id,action,image,mountpoint,self.owner,source)
+            if source is not None:
+                if self.source_binding is not None and self.source_binding!=json_bytes(source):
+                    raise ValueError('CLI storage changed its original encrypted source identity')
+                self.source_binding=json_bytes(source)
+            prompts=['linux-format','linux-verify','linux-initialize'] if action=='create' else ['linux-open']
+        else:
+            if source is not None:raise ValueError('this CLI storage action does not accept a Linux loop source claim')
+            prompts=[] if closing else ['Passphrase: ','Confirm passphrase: '] if action=='create' else ['Passphrase: ']
+        self.binding=paths
+        bound=json_bytes({name:self.state.get(name) for name in ('installed','candidate','package_transaction')})==self.package_state
+        try:observed=installed_package_unchanged(self.state) if bound else {'bytes_match':False,'admin_owned':False}
+        except (OSError,ValueError,KeyError,TypeError):observed={'bytes_match':False,'admin_owned':False}
+        self.case.add_evidence(action+'-installed-source',observed)
+        self.case.check(action+'-installed-source-match',observed.get('bytes_match') is True and observed.get('admin_owned') is True)
+        self.case.cleanup='unknown'
+        options={'storage_context':context} if context is not None else {}
+        result=self.case.private_terminal_operation(action,argv,self.case.work,self.environment,self.inputs,
+                                                    prompts,[passphrase]*len(prompts),timeout_seconds=600,**options)
+        self.case.check(action+'-completed',result['status']=='completed' and not self.case.retained,
+                        argv=result['argv'],exit_value=result['exit'],duration_ms=result['duration_ms'],
+                        log=result['published_log'],failure_reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'assertion')
+        self.case.check(action+'-private-protocol-valid',result['protocol_valid'])
+        self.case.check(action+'-exit',result['exit'])
+        self.next_action+=1
+        return result

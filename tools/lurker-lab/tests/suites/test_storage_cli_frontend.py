@@ -1,0 +1,112 @@
+"""Frozen frontend protocol controls; mocked package admission is not product qualification."""
+
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock,patch
+
+from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
+from lurker_lab.suites.storage_commands import STORAGE_COMMANDS
+from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+
+
+class StorageCliFrontendControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
+        self.system=self.enterContext(patch('platform.system',return_value='Linux'))
+        self.admission=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.installed_candidate',side_effect=self.admit))
+        self.source=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.installed_package_unchanged',
+                                           return_value={'bytes_match':True,'admin_owned':True}))
+        self.setup_host('debian','Linux')
+
+    def admit(self,case,state):
+        case.check('installed-artifact-match',True)
+        return '/admitted/lurker'
+
+    def setup_host(self,host,system):
+        self.system.return_value=system
+        self.identity=SimpleNamespace(host_id=host,system=system,uid=os.getuid(),machine='a'*64,boot='original-boot')
+        recipe=storage_smoke_recipe(host,'S03')
+        self.case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']},steps=[],status='PASS',retained=[],
+                                  work=self.root,guard=Mock(),add_evidence=Mock())
+        def check(identifier,value,**details):
+            step=recipe['assertions'][len(self.case.steps)]
+            self.assertEqual(identifier,step['id']);self.assertEqual(json_bytes(value),json_bytes(step['expected']))
+            self.case.steps.append({'id':identifier,'observed':value})
+        self.case.check=check
+        self.case.private_terminal_operation=Mock(return_value={'status':'completed','exit':0,'protocol_valid':True,
+                         'argv':['/admitted/lurker'],'duration_ms':1,'published_log':'withheld'})
+        self.owner={'schema':1,'token':'b'*32,'operation':'smoke-control','machine':self.identity.machine,
+                    'boot':self.identity.boot,'uid':os.getuid(),'host_id':host}
+        self.state={};self.frontend=CliStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state,{},owner=self.owner)
+
+    def complete_until(self,identifier):
+        while self.case.recipe['assertions'][len(self.case.steps)]['id']!=identifier:
+            step=self.case.recipe['assertions'][len(self.case.steps)];self.case.check(step['id'],step['expected'])
+
+    def source_identity(self):
+        return {'device':2049,'inode':73,'mode':0o100600,'uid':os.getuid(),'gid':os.getgid(),'links':1,'bytes':536870912}
+
+    def test_all_seven_commands_use_fixed_linux_prompts_original_source_and_credential_free_closes(self):
+        for action in STORAGE_COMMANDS:
+            self.complete_until(action+'-installed-source-match')
+            closing=action.startswith('close-')
+            self.frontend.command(action,'/owned/image','/protected/mount',None if closing else b'Private-CLI-Storage-Secret',
+                                  source=self.source_identity() if action.startswith('open-') else None)
+            call=self.case.private_terminal_operation.call_args
+            if closing:
+                self.assertEqual(call.args[5:7],([],[]));self.assertNotIn('storage_context',call.kwargs)
+                self.assertEqual(call.args[1],['/admitted/lurker','unmount','--type','auto','/protected/mount'])
+            else:
+                self.assertEqual(call.kwargs['storage_context']['lock'],self.owner)
+                self.assertEqual(call.kwargs['storage_context']['source'],None if action=='create' else self.source_identity())
+                self.assertEqual(call.args[5],['linux-format','linux-verify','linux-initialize'] if action=='create' else ['linux-open'])
+                self.assertTrue(all(value==b'Private-CLI-Storage-Secret' for value in call.args[6]))
+        self.assertEqual(self.frontend.next_action,7);self.assertEqual(self.case.cleanup,'unknown')
+
+    def test_all_bsd_and_mac_frontends_use_only_their_declared_literal_prompts(self):
+        for host,system in (('freebsd','FreeBSD'),('netbsd','NetBSD'),('openbsd','OpenBSD'),
+                            ('dragonflybsd','DragonFly'),('macos','Darwin')):
+            self.setup_host(host,system)
+            self.complete_until('create-installed-source-match')
+            self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+            call=self.case.private_terminal_operation.call_args
+            self.assertEqual(call.args[5],['Passphrase: ','Confirm passphrase: ']);self.assertNotIn('storage_context',call.kwargs)
+            self.assertEqual(call.args[1],['/admitted/lurker','create','/owned/image','0.5'])
+
+    def test_missing_native_assertions_changed_fixture_and_out_of_order_commands_refuse_dispatch(self):
+        with self.assertRaises(ValueError):self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+        self.complete_until('create-installed-source-match')
+        self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+        with self.assertRaises(ValueError):self.frontend.command('open-write','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret',source=self.source_identity())
+        self.complete_until('open-write-installed-source-match')
+        with self.assertRaises(ValueError):self.frontend.command('open-write','/foreign/image','/protected/mount',b'Private-CLI-Storage-Secret',source=self.source_identity())
+        with self.assertRaises(ValueError):self.frontend.command('close-write','/owned/image','/protected/mount')
+        self.assertEqual(self.case.private_terminal_operation.call_count,1)
+
+    def test_changed_package_or_retained_case_stops_before_any_credential_submission(self):
+        self.complete_until('create-installed-source-match');self.source.return_value={'bytes_match':False,'admin_owned':True}
+        with self.assertRaises(AssertionError):self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+        self.case.private_terminal_operation.assert_not_called();self.case.retained.append({'pid':73})
+        with self.assertRaises(ValueError):self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+
+    def test_wrong_owner_machine_or_recipe_refuses_before_package_admission(self):
+        for owner in (self.owner|{'uid':os.getuid()+1},self.owner|{'machine':'other'},self.owner|{'boot':'other'},self.owner|{'token':'bad'}):
+            calls=self.admission.call_count
+            with self.assertRaises(ValueError):CliStorageFrontend(self.case,SimpleNamespace(),self.identity,{}, {},owner=owner)
+            self.assertEqual(self.admission.call_count,calls)
+        self.case.recipe['parameters']['profile']['backend']='foreign'
+        with self.assertRaises(ValueError):CliStorageFrontend(self.case,SimpleNamespace(),self.identity,{}, {},owner=self.owner)
+
+    def test_reopen_cannot_change_original_source_identity(self):
+        for action in ('create','open-write','close-write'):
+            self.complete_until(action+'-installed-source-match')
+            self.frontend.command(action,'/owned/image','/protected/mount',None if action.startswith('close-') else b'Private-CLI-Storage-Secret',
+                                  source=self.source_identity() if action.startswith('open-') else None)
+        self.complete_until('open-append-installed-source-match')
+        with self.assertRaises(ValueError):self.frontend.command('open-append','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret',
+                                                              source=self.source_identity()|{'inode':74})
+        self.assertEqual(self.case.private_terminal_operation.call_count,3)
