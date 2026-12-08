@@ -1,0 +1,137 @@
+"""Unregistered installed Linux S03/S04 orchestration; native qualification gates remain."""
+
+import os
+import platform
+import secrets
+
+from lurker_lab.common.records import json_bytes
+from .installed import private_environment
+from .installed_helper import installed_package_unchanged
+from .mount_paths import mount_root_metadata,open_mount_directory
+from .storage_case_inputs import prepare_storage_case_inputs
+from .storage_cli_frontend import CliStorageFrontend
+from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
+from .storage_helper_frontend import HelperStorageFrontend
+from .storage_inventory import capture_storage
+from .storage_payload_case import storage_payload_case
+from .storage_recipe import storage_smoke_recipe
+from .storage_smoke_cleanup import cleanup_storage_smoke
+
+
+def storage_leaf_matches(path,expected,uid,gid):
+    descriptor=None
+    try:
+        descriptor=open_mount_directory(path)
+        observed=mount_root_metadata(os.fstat(descriptor))
+        with os.scandir(descriptor) as entries:empty=next(entries,None) is None
+        return observed==expected and observed['uid']==uid and observed['gid']==gid and observed['mode']==0o40700 and empty
+    except (OSError,ValueError):return False
+    finally:
+        if descriptor is not None:os.close(descriptor)
+
+
+def storage_original_command_terminal(result):
+    if (not isinstance(result,dict) or result.get('status')!='completed' or result.get('exit')!=0
+            or result.get('retained') is not False or result.get('protocol_valid') is not True
+            or result.get('loop_proof_processes',[])!=[]):return False
+    for role in ('process','guardian'):
+        identity=result.get(role)
+        if (not isinstance(identity,dict) or type(identity.get('pid')) is not int or identity['pid']<=0
+                or not isinstance(identity.get('signature'),str) or not identity['signature']
+                or identity.get('signature_tz')!='UTC'):return False
+    return True
+
+
+def storage_default_backend_matches(profile):
+    return (isinstance(profile,dict) and profile.get('format')=='luks2' and profile.get('cipher')=='aes-xts-plain64'
+            and profile.get('key_bits')==512 and profile.get('kdf')=='argon2id'
+            and profile.get('metadata_copies')==2 and profile.get('metadata_checksums_valid') is True)
+
+
+def storage_open_chain_matches(chain,claim,identity):
+    try:
+        return (chain['system']=='Linux' and chain['boot']==identity.boot and chain['image']==claim['image']
+                and chain['source']==claim['source'] and chain['profile']==claim['profile']
+                and storage_default_backend_matches(chain['profile']) and chain['mount']['filesystem']=='btrfs'
+                and chain['mount']['mountpoint']==claim['mountpoint'] and chain['mapper']['loop']==chain['loop']['loop']
+                and chain['loop']['autoclear'] is True and chain['loop']['readonly'] is False
+                and chain['mapper']['readonly'] is False and chain['mapper']['target']['target']=='crypt'
+                and chain['mapper']['target']['status_payload_empty'] is True
+                and chain['mapper']['target']['length_sectors']*512==chain['mapper']['bytes']==chain['profile']['payload_bytes']
+                and chain['btrfs']['device_bytes']==chain['mapper']['bytes'])
+    except (KeyError,TypeError):return False
+
+
+def linux_storage_smoke(case,inputs,identity,state,archive,owner):
+    """Connect existing adapters without registering incomplete qualification operations."""
+    case.guard();expected=storage_smoke_recipe(identity.host_id,case.recipe.get('id'))
+    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system!='Linux'
+            or platform.system()!='Linux' or case.status!='PASS' or case.retained
+            or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
+        raise ValueError('installed storage lifecycle requires its original frozen assigned Linux recipe')
+    environment=private_environment(case,inputs);helper=expected['parameters']['frontend']=='helper'
+    frontend=(HelperStorageFrontend(case,inputs,identity,state,environment) if helper else
+              CliStorageFrontend(case,inputs,identity,state,environment,owner=owner))
+    payloads=prepare_storage_case_inputs(case,archive)
+    _,before=capture_storage(case,inputs,identity,environment,'storage-before')
+    if before.get('valid') is not True:
+        case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
+    case.check('storage-inventory-readable',True)
+    try:fixture=LinuxStorageFixture(case,inputs,identity,environment,owner)
+    except (OSError,ValueError):
+        case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
+    ready=False;secret=None;cleanup=None
+    def observe(action,assertion):
+        try:return fixture.call(action)
+        except StorageFixtureFailure as error:
+            result=error.result
+            case.check(assertion,False,argv=result.get('argv',[]),exit_value=result.get('exit'),
+                       duration_ms=result.get('duration_ms',0),log=result.get('published_log'),
+                       failure_reason='timeout' if result.get('status') in {'timeout','observer-timeout'} else 'assertion')
+    try:
+        prepared=observe('prepare','source-parent-admitted');claim=prepared['claim']
+        case.check('source-parent-admitted',storage_leaf_matches(claim['source_parent'],claim['source_parent_identity'],identity.uid,os.getgid())
+                   and claim['source'] is None)
+        case.check('mountpoint-admitted',storage_leaf_matches(claim['mountpoint'],claim['mountpoint_identity'],identity.uid,os.getgid()))
+        if helper:frontend.capabilities()
+        secret=secrets.token_urlsafe(32).encode('ascii')
+        frontend.command('create',claim['image'],claim['mountpoint'],secret)
+        bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
+        case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
+                   and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912)
+        case.check('created-backend-match',storage_default_backend_matches(profile))
+        for phase in ('write','append','verify'):
+            options={} if helper else {'source':original}
+            frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,**options)
+            opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
+            chain=opened['state']['current_chain']
+            case.check('open-'+phase+'-source-chain-match',storage_open_chain_matches(chain,bound,identity))
+            try:
+                with fixture.mount_guard() as guard:mounted=guard.check()
+            except (OSError,ValueError):mounted=None
+            case.check('open-'+phase+'-mount-identity-match',mounted is not None and json_bytes(mounted)==json_bytes(chain['mount']))
+            case.check('open-'+phase+'-caller-match',os.getuid()==os.geteuid()==identity.uid
+                       and mounted['root']['uid']==identity.uid and mounted['root']['gid']==os.getgid() and mounted['root']['mode']==0o40700)
+            case.check('open-'+phase+'-writable',mounted['readonly'] is False)
+            storage_payload_case(case,inputs,fixture,payloads,phase)
+            if phase=='write':storage_payload_case(case,inputs,fixture,payloads,'namespace')
+            closed=frontend.command('close-'+phase,claim['image'],claim['mountpoint'])
+            case.check('close-'+phase+'-original-processes-terminal',storage_original_command_terminal(closed) and not case.retained)
+            released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')
+            case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
+                       and released['state']['release']['kernel_loops']==0 and released['state']['release']['process_references']==0)
+        final=observe('verify-closed','source-identity-stable')
+        case.check('source-identity-stable',final['claim']['source']==original and final['claim']['profile']==profile
+                   and final['state']['status']=='closed' and final['state']['next_phase']==3)
+        try:installed=installed_package_unchanged(state)
+        except (OSError,ValueError,KeyError,TypeError):installed={'bytes_match':False,'admin_owned':False}
+        case.add_evidence('installed-source-final',installed)
+        case.check('installed-source-unchanged',installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+        ready=True
+    finally:
+        # The generated credential stays in the private frontend calls only.
+        secret=None
+        cleanup=cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,before)
+    if ready:
+        case.check('native-inventory-restored',cleanup['inventory_restored'])
+        case.check('cleanup-complete',cleanup['clean'])

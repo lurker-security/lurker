@@ -1,0 +1,162 @@
+"""Synthetic orchestration only: package, native authority and payload boundaries are mocked."""
+
+from datetime import timedelta
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock,patch
+
+from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
+from lurker_lab.suites.catalog import pilot_recipes,qualification_catalog
+from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
+from lurker_lab.suites.mounted_payload import payload_actions
+from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage_smoke import linux_storage_smoke
+
+
+class StorageSmokeOrchestrationControls(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
+        self.enterContext(patch('platform.system',return_value='Linux'))
+        self.identity=SimpleNamespace(host_id='debian',system='Linux',uid=os.getuid(),machine='a'*64,boot='original-boot')
+        self.owner={'schema':1,'token':'b'*32,'operation':'orchestration-control','machine':self.identity.machine,
+                    'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
+        self.inputs=SimpleNamespace(environment={'PATH':'/usr/bin:/bin'},tools={},tools_archive='/inert/tools.zip',tools_sha256='1'*64)
+        self.inventory={'valid':True,'schema':1,'mounts':[],'devices':[]};self.frontend_calls=[];self.native_calls=[];self.payload_calls=[]
+        self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.retained_command=None;self.fixtures=[]
+        self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_leaf_matches',return_value=True))
+        self.enterContext(patch('lurker_lab.suites.storage_smoke.capture_storage',return_value=(None,self.inventory)))
+        self.enterContext(patch('lurker_lab.suites.storage_smoke_cleanup.capture_storage',return_value=(None,self.inventory)))
+        for module in ('storage_smoke','storage_cli_frontend','storage_helper_frontend','storage_cleanup'):
+            self.enterContext(patch('lurker_lab.suites.'+module+'.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}))
+        self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.installed_candidate',side_effect=self.admit_cli))
+        self.enterContext(patch('lurker_lab.suites.storage_helper_frontend.installed_helper',side_effect=self.admit_helper))
+        self.prepare=self.enterContext(patch('lurker_lab.suites.storage_smoke.prepare_storage_case_inputs',side_effect=self.prepare_inputs))
+        self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_payload_case',side_effect=self.payload))
+        self.enterContext(patch('lurker_lab.suites.storage_smoke.LinuxStorageFixture',side_effect=self.fixture))
+
+    def admit_cli(self,case,state):case.check('installed-artifact-match',True);return '/installed/lurker'
+    def admit_helper(self,case,state):
+        self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/installed/lurker-helper'
+    def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
+
+    def make_case(self,identifier):
+        recipe=storage_smoke_recipe('debian',identifier)
+        planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
+                 'assertions':[entry['id'] for entry in recipe['assertions']]}
+        case=Case({'deadline':utc_text(utc_now()+timedelta(minutes=10))},planned,recipe,'1'*64,
+                  self.root/identifier/'results',self.root/identifier/'work')
+        case.private_terminal_operation=lambda label,*args,**kwargs:self.command(case,label,args[0])
+        case.private_json_operation=lambda label,*args,**kwargs:self.command(case,label,args[0])
+        case.cleanup_private_terminal_operation=lambda label,*args,**kwargs:self.command(case,'cleanup-'+label,args[0])
+        case.cleanup_private_json_operation=lambda label,*args,**kwargs:self.command(case,'cleanup-'+label,args[0])
+        capability=self.root/(identifier+'-capabilities.json');capability.write_text(json.dumps(recipe['parameters'].get('capabilities',{})))
+        case.operation=Mock(return_value={'status':'completed','exit':0,'argv':['/installed/lurker-helper','capabilities'],
+                           'duration_ms':1,'published_log':'logs/inert.txt','log':str(capability)})
+        return case
+
+    def command(self,case,label,argv):
+        self.frontend_calls.append(label)
+        retained=label==self.retained_command
+        if retained:case.retained.append({'kind':'process','pid':2001,'signature':'original child','reason':'timeout'})
+        return {'status':'timeout' if retained else 'completed','retained':retained,'exit':None if retained else 1 if label==self.bad_command else 0,
+                'protocol_valid':True,'argv':argv,'duration_ms':1,'published_log':'logs/inert.txt',
+                'process':{'pid':2001,'signature':'original child','signature_tz':'UTC'},
+                'guardian':{'pid':2002,'signature':'original guardian','signature_tz':'UTC'},
+                'response':{'response_valid':True,'ok':True,'error_absent':True,'stderr_empty':True}}
+
+    def fixture(self,case,inputs,identity,environment,owner):
+        uid,gid=os.getuid(),os.getgid();source={'uid':uid,'gid':gid,'mode':0o100600,'links':1,'bytes':536870912,'device':2049,'inode':73}
+        profile={'format':'luks2','cipher':'aes-xts-plain64','key_bits':512,'kdf':'argon2id',
+                 'metadata_copies':2,'metadata_checksums_valid':True,'payload_bytes':520093696}
+        root='/var/db/lurker-lab/storage-fixtures/'+'c'*32
+        claim={'source_parent':root+'/source','source_parent_identity':{},'image':root+'/source/image',
+               'mountpoint':root+'/mnt','mountpoint_identity':{},'source':None,'profile':None}
+        native=SimpleNamespace(case=case,transaction='c'*32,uncertain=False,sequence=0,state=None,claim=claim)
+        def operation(action,**kwargs):
+            self.native_calls.append(action);native.sequence+=1
+            if action=='prepare':native.state={'status':'prepared','next_phase':0}
+            elif action=='bind-source':claim.update(source=source,profile=profile);native.state={'status':'closed','next_phase':0}
+            elif action.startswith('observe-open-'):
+                mount={'filesystem':'btrfs','mountpoint':root+'/mnt','readonly':False,'root':{'uid':uid,'gid':gid,'mode':0o40700}}
+                chain={'system':'Linux','boot':identity.boot,'image':claim['image'],'source':source,'profile':profile,'mount':mount,
+                       'loop':{'loop':'/dev/loop7','autoclear':not self.bad_chain,'readonly':False},
+                       'mapper':{'loop':'/dev/loop7','readonly':False,'bytes':520093696,
+                                 'target':{'target':'crypt','status_payload_empty':True,'length_sectors':1015808}},
+                       'btrfs':{'device_bytes':520093696}}
+                native.state.update(status='open',current_chain=chain)
+            elif action.startswith('observe-close-'):
+                native.state.update(status='closed',next_phase=native.state['next_phase']+1,
+                                    release={'kernel_loops':0,'process_references':0})
+            elif action=='verify-closed':self.assertEqual(native.state['status'],'closed')
+            elif action=='retire':native.state['status']='retired'
+            else:raise AssertionError('unexpected native action')
+            return {'claim':claim,'state':native.state}
+        native.call=Mock(side_effect=operation)
+        class Guard:
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def check(self):return native.state['current_chain']['mount']
+        native.mount_guard=Guard;self.fixtures.append(native);return native
+
+    def payload(self,case,inputs,fixture,directory,phase):
+        self.assertEqual(fixture.state['status'],'open');self.payload_calls.append(phase)
+        ids=['namespace-'+name for name in NAMESPACE_ACTIONS] if phase=='namespace' else ['payload-'+phase+'-'+name for name in payload_actions(phase)]
+        for index,identifier in enumerate(ids):case.check(identifier,not (self.bad_payload and index==4))
+        case.check(('namespace-' if phase=='namespace' else 'payload-'+phase+'-')+'source-chain-stable',True)
+
+    def run_case(self,case):return linux_storage_smoke(case,self.inputs,self.identity,{},self.root/'archive',self.owner)
+
+    def test_both_frontends_execute_the_full_frozen_order_and_all_individual_assertions(self):
+        for identifier in ('S03','S04'):
+            self.frontend_calls.clear();self.native_calls.clear();self.payload_calls.clear();case=self.make_case(identifier)
+            self.run_case(case)
+            self.assertEqual(self.frontend_calls,['create','open-write','close-write','open-append','close-append','open-verify','close-verify'])
+            self.assertEqual(self.native_calls,['prepare','bind-source','observe-open-write','observe-close-write',
+                 'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','verify-closed','retire'])
+            self.assertEqual(self.payload_calls,['write','namespace','append','verify'])
+            self.assertEqual([step['id'] for step in case.steps],[step['id'] for step in case.recipe['assertions']])
+            self.assertEqual((case.status,case.cleanup),('PASS','clean'));self.assertEqual(case.retained,[])
+
+    def test_payload_failure_keeps_its_first_assertion_and_uses_one_ordinary_close(self):
+        case=self.make_case('S03');self.bad_payload=True
+        with self.assertRaises(CaseFailed):self.run_case(case)
+        self.assertEqual(case.steps[-1]['id'],'payload-write-write-transformer-pdf')
+        self.assertEqual(self.frontend_calls,['create','open-write','cleanup-close-write'])
+        self.assertEqual(self.native_calls[-2:],['observe-close-write','retire']);self.assertEqual(case.cleanup,'clean')
+
+    def test_failed_normal_close_is_not_replayed_and_keeps_fixture_ownership(self):
+        case=self.make_case('S04');self.bad_command='close-write'
+        with self.assertRaises(CaseFailed):self.run_case(case)
+        self.assertEqual(case.steps[-1]['id'],'close-write-exit');self.assertEqual(case.cleanup,'retained')
+        self.assertEqual(self.frontend_calls,['create','open-write','close-write'])
+        self.assertNotIn('observe-close-write',self.native_calls);self.assertTrue(case.retained)
+
+    def test_timed_out_create_prevents_all_replacement_and_cleanup_commands(self):
+        case=self.make_case('S03');self.retained_command='create'
+        with self.assertRaises(CaseFailed):self.run_case(case)
+        self.assertEqual((case.status,case.reason,case.cleanup),('FAIL','timeout','retained'))
+        self.assertEqual(self.frontend_calls,['create']);self.assertEqual(self.native_calls,['prepare'])
+
+    def test_foreign_or_unowned_loop_stops_before_payload_and_preserves_the_first_source_failure(self):
+        case=self.make_case('S03');self.bad_chain=True
+        with self.assertRaises(CaseFailed):self.run_case(case)
+        self.assertEqual(case.steps[-1]['id'],'open-write-source-chain-match');self.assertEqual(self.payload_calls,[])
+        self.assertEqual(self.frontend_calls,['create','open-write','cleanup-close-write'])
+
+    def test_missing_pinned_input_blocks_before_native_preparation_or_product_dispatch(self):
+        case=self.make_case('S03');self.prepare.side_effect=lambda case,archive:case.block('setup',{'missing':['ethereum.pdf']})
+        with self.assertRaises(CaseBlocked):self.run_case(case)
+        self.assertEqual(self.fixtures,[]);self.assertEqual(self.frontend_calls,[])
+
+    def test_incomplete_native_orchestration_does_not_register_or_bypass_the_package_gate(self):
+        self.assertNotIn('cli-storage',supported_operations('debian'));self.assertNotIn('helper-storage',supported_operations('debian'))
+        self.assertEqual(len(pilot_recipes('debian','1'*64)),8)
+        with self.assertRaises(ValueError):qualification_catalog()
