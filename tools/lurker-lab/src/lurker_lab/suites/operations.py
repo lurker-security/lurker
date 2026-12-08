@@ -9,6 +9,7 @@ from .age_recipients import age_recipients
 from .gpg_passphrase import gpg_passphrase
 from .gpg_recipients import gpg_recipients
 from .gpg_mixed import gpg_mixed
+from .cms_shared import cms_shared
 from .deb_install import cycle_deb, install_deb
 from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
@@ -30,7 +31,7 @@ from .workspace import script_tests, workspace_check, workspace_tests
 
 SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}
 FILE = {"age-passphrase": age_passphrase, "age-recipients": age_recipients, "gpg-passphrase": gpg_passphrase,
-        "gpg-recipients": gpg_recipients, "gpg-mixed": gpg_mixed}
+        "gpg-recipients": gpg_recipients, "gpg-mixed": gpg_mixed, "cms-shared": cms_shared}
 
 
 def supported_operations(host_id):

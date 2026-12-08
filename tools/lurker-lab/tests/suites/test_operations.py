@@ -7,7 +7,7 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 12)
+        self.assertEqual(len(supported_operations("debian")), 13)
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"), supported_operations("debian"))
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("debian"))
@@ -34,10 +34,11 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         from lurker_lab.suites.worker import required_capabilities, required_tools
         context = {'inputs': object(), 'identity': SimpleNamespace(host_id='debian'), 'state': {}, 'archive': '/private/inputs'}
         expected_tools = {'age-passphrase': {'python'}, 'age-recipients': {'python', 'age', 'age-keygen'},
-                          'gpg-passphrase': {'python', 'gpg'}, 'gpg-recipients': {'python', 'gpg'}, 'gpg-mixed': {'python', 'gpg'}}
+                          'gpg-passphrase': {'python', 'gpg'}, 'gpg-recipients': {'python', 'gpg'}, 'gpg-mixed': {'python', 'gpg'},
+                          'cms-shared': {'python', 'openssl'}}
         expected_capabilities = {'age-passphrase': set(), 'age-recipients': {'file.age-pq'},
                                  'gpg-passphrase': {'file.gnupg-passphrase'}, 'gpg-recipients': {'file.gnupg-pq'},
-                                 'gpg-mixed': {'file.gnupg-pq', 'file.gnupg-passphrase'}}
+                                 'gpg-mixed': {'file.gnupg-pq', 'file.gnupg-passphrase'}, 'cms-shared': {'file.cms-shared'}}
         for operation in expected_tools:
             case = SimpleNamespace(recipe={'operation': operation, 'parameters': {'input': {'sha256': '1'*64}}})
             with patch.dict('lurker_lab.suites.operations.FILE', {operation: lambda *args: args}):
