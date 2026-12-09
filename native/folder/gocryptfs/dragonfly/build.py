@@ -49,6 +49,19 @@ def native_test_results(log):
     return list(results.values())
 
 
+def root_mount_evidence(mount_lines, native_rows):
+    root = [row for row in (line.split() for line in mount_lines) if len(row) >= 4 and row[1] == "/"]
+    observed = [row for row in native_rows if row["target"] == "/"]
+    if len(root) != 1 or len(observed) != 1:
+        raise RuntimeError("native control requires one observed root mount")
+    source, target, filesystem, flags = root[0][:4]
+    access = set(flags.split(",")) & {"ro", "rw"}
+    expected = {"source": source, "target": target, "filesystem": filesystem, "readonly": access == {"ro"}}
+    if len(access) != 1 or any(observed[0].get(key) != value for key, value in expected.items()):
+        raise RuntimeError("native cached root mount differs from mount -p")
+    return expected
+
+
 def main():
     if platform.system() != "DragonFly" or platform.machine() != "x86_64" or os.getuid() != os.geteuid() or os.getuid() == 0:
         raise RuntimeError("native unprivileged DragonFly build required")
@@ -151,10 +164,10 @@ def main():
             result["inputs"][header] = digest(Path(header))
         run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", native_source, "-o", native])
         run([native, "--version"])
-        run([native, "mounts"])
-        table = json.loads((work / result["commands"][-1]["log"]).read_text())
-        if not any(row["target"] == "/" and row["filesystem"] == "hammer2" for row in table):
-            raise RuntimeError("native cached mount snapshot omits the expected root")
+        root_mount = run(["/sbin/mount", "-p"])
+        native_mounts = run([native, "mounts"])
+        result["root_mount"] = root_mount_evidence((work / root_mount["log"]).read_text().splitlines(),
+                                                  json.loads((work / native_mounts["log"]).read_text()))
 
         run([native, "process", str(os.getpid())])
         observed = json.loads((work / result["commands"][-1]["log"]).read_text())

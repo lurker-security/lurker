@@ -47,6 +47,16 @@ class DragonFlyGoControls(unittest.TestCase):
             with self.subTest(events=events), self.assertRaises(ValueError):
                 controls.native_test_results(event_log(*events))
 
+    def test_cached_root_mount_matches_native_control_for_either_filesystem(self):
+        for filesystem in ("hammer2", "ufs"):
+            rows = [f"vbd0s1d / {filesystem} rw 0 0", "devfs /dev devfs rw 0 0"]
+            root = {"source": "vbd0s1d", "target": "/", "filesystem": filesystem, "readonly": False}
+            self.assertEqual(controls.root_mount_evidence(rows, [root]), root)
+            with self.assertRaisesRegex(RuntimeError, "differs"):
+                controls.root_mount_evidence(rows, [root | {"readonly": True}])
+            with self.assertRaisesRegex(RuntimeError, "one observed root"):
+                controls.root_mount_evidence(rows, [root, root])
+
 
 if __name__ == "__main__":
     unittest.main()
