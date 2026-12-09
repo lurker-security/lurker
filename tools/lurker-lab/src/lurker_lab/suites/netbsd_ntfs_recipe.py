@@ -1,6 +1,7 @@
 """Freeze the installed NetBSD N03 CGD/NTFS access case."""
 
 from .catalog import assertion, key_for
+from .payload_spec import storage_sources
 from .storage_commands import default_storage_profile
 from .storage_recipe import storage_command_assertions
 
@@ -21,3 +22,18 @@ def netbsd_ntfs_recipe():
             "timeout_seconds": 7200, "requires": [key_for("netbsd", "B05")], "fixture": "encrypted-file",
             "privilege": "mixed", "phase": "exercise", "cleanup": "release-owned-storage",
             "parameters": {"profile": profile, "frontend": "cli", "filesystem_option": "ntfs"}, "assertions": assertions}
+
+
+def netbsd_cryfs_namespace_recipe():
+    recipe = netbsd_ntfs_recipe()
+    recipe.update(id="N04", key="netbsd/N04/cryfs/ntfs/backing/file-backed-dir/mixed/cli/passphrase/none/default")
+    recipe["parameters"].update(inputs=storage_sources(), private_diagnostics={"first-backing-close": {"device-busy": "Device busy"}})
+    assertions = recipe["assertions"]
+    index = next(index for index, item in enumerate(assertions) if item["id"] == "storage-inventory-readable")
+    assertions.insert(index, assertion("pinned-inputs-match"))
+    index = next(index for index, item in enumerate(assertions) if item["id"] == "ntfs-fixed-owner-mode")
+    end = next(index for index, item in enumerate(assertions) if item["id"] == "native-resources-released")
+    assertions[index:end] = [assertion(name) for name in ("cryfs-backing-state-known", "cryfs-created-on-ntfs", "cryfs-mounted",
+                                                          "cryfs-namespace", "cryfs-closed-before-backing",
+                                                          "backing-close-installed-source", "first-normal-backing-close")]
+    return recipe

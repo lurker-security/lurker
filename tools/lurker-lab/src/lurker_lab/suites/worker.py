@@ -43,7 +43,7 @@ def required_capabilities(recipe):
     if (recipe['operation'] == 'release-build' and recipe['host'] == 'gentoo'
             and 'gocryptfs' in recipe['parameters']['backends']):
         return {'sdk.go-runtime-license'}
-    if recipe['operation'] == 'netbsd-cryfs-mapping' or recipe.get('id') == 'N03':
+    if recipe['operation'] == 'netbsd-cryfs-mapping' or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
