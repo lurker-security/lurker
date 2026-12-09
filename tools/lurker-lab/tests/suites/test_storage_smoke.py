@@ -50,8 +50,8 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/usr/lib/lurker/bin/lurker-helper'
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
 
-    def make_case(self,identifier,*,filesystem=None):
-        recipe=storage_case_recipe(self.identity.host_id,identifier,filesystem=filesystem)
+    def make_case(self,identifier,*,filesystem=None,backend=None):
+        recipe=storage_case_recipe(self.identity.host_id,identifier,filesystem=filesystem,backend=backend)
         planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
                  'assertions':[entry['id'] for entry in recipe['assertions']]}
         case=Case({'deadline':utc_text(utc_now()+timedelta(minutes=10))},planned,recipe,'1'*64,
@@ -90,6 +90,10 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         root='/var/db/lurker-lab/storage-fixtures/'+'c'*32
         claim={'source_parent':root+'/source','source_parent_identity':{},'image':root+'/source/image',
                'mountpoint':root+'/mnt','mountpoint_identity':{},'source':None,'profile':None}
+        if case.recipe['parameters']['profile']['backend']=='luks1':
+            claim['luks_format']='luks1'
+            profile={'format':'luks1','cipher':'aes-xts-plain64','key_bits':512,'kdf':'pbkdf2',
+                     'kdf_hash':'sha512','sector_bytes':512,'keyslots':1,'payload_bytes':520093696}
         if ufs2_driver_sha256 is not None:
             claim['filesystem']={'type':'ufs2','driver_sha256':ufs2_driver_sha256}
         elif case.recipe["parameters"]["profile"]["filesystem"] in ("ext4", "xfs"):
@@ -195,7 +199,13 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
 
     def test_btrfs_observations_use_the_final_reopen_before_normal_release(self):
-        case = self.make_case('V01')
+        self.check_btrfs_lifecycle('luks')
+
+    def test_luks1_creates_explicitly_and_reopens_through_auto_discovery(self):
+        self.check_btrfs_lifecycle('luks1')
+
+    def check_btrfs_lifecycle(self, backend):
+        case = self.make_case('V01', backend=backend)
         account = SimpleNamespace(pw_uid=65534)
         module = 'lurker_lab.suites.storage_smoke.'
 
@@ -217,6 +227,13 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(self.payload_calls, ['write', 'namespace', 'append', 'verify'])
         self.assertEqual([step['id'] for step in case.steps], [step['id'] for step in case.recipe['assertions']])
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
+        commands = {step['id']: step['argv'] for step in case.steps if step['id'] in {
+            'create-completed', 'open-write-completed', 'open-append-completed', 'open-verify-completed'}}
+        if backend == 'luks1':
+            self.assertEqual(commands['create-completed'][2:6], ['--type', 'luks1', '--cipher', 'aes'])
+        self.assertEqual(commands['open-write-completed'][2:4], ['--type', backend])
+        for phase in ('append', 'verify'):
+            self.assertEqual(commands[f'open-{phase}-completed'][2:4], ['--type', 'auto'])
 
     def test_wrong_luks_passphrase_case_reopens_with_its_original_passphrase(self):
         from lurker_lab.suites.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS

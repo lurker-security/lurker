@@ -55,9 +55,11 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     if filesystem is not None and filesystem not in filesystems:
         raise ValueError("unknown installed storage filesystem")
     if create_profile is not None:
-        if host not in LINUX or action != 'create' or filesystem is not None:
+        if host not in LINUX or action not in ('create', 'open-write') or filesystem is not None:
             raise ValueError('explicit Linux LUKS create profile requires the default filesystem')
         backend, cipher = linux_create_cipher(create_profile)
+        if action == 'open-write':
+            return [binary, 'mount', '--type', backend, image, mountpoint]
         return [binary, 'create', '--type', backend, '--cipher', cipher, image, profile['size_gb']]
     if action=='create':
         options = ["--type", profile["backend"], "--filesystem", filesystem] if filesystem is not None else []

@@ -103,7 +103,8 @@ class LinuxStorageFixture(StorageFixture):
         else:
             expected=(desktop_storage_recipe(identity.host_id) if identifier=='S06' else
                       storage_case_recipe(identity.host_id,identifier,
-                                          filesystem=case.recipe['parameters'].get('filesystem_option')))
+                                          filesystem=case.recipe['parameters'].get('filesystem_option'),
+                                          backend=case.recipe['parameters']['profile']['backend']))
         if (platform.system()!='Linux' or identity.system!='Linux' or os.geteuid()==0
                 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
                 or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)
@@ -113,6 +114,7 @@ class LinuxStorageFixture(StorageFixture):
             raise ValueError('installed storage fixture requires its original assigned Linux case')
         case.guard()
         self.metadata_profile = load_json(json_bytes(metadata)) if metadata is not None else None
+        self.luks_format = 'luks1' if expected['parameters'].get('create_profile', {}).get('backend') == 'luks1' else 'luks2'
         selected = 'btrfs' if self.metadata_profile is not None else expected['parameters']['profile']['filesystem']
         if selected=='btrfs':
             if ufs2_driver_sha256 is not None:
@@ -138,7 +140,8 @@ class LinuxStorageFixture(StorageFixture):
         kind = self.filesystem_route['type'] if self.filesystem_route else None
         return administrator_storage_fixture_source(allow_ufs=kind in {'ufs1','ufs2'},
                                                     native_filesystem=kind if kind in {'ext4','xfs'} else None,
-                                                    allow_metadata=self.metadata_profile is not None)
+                                                    allow_metadata=self.metadata_profile is not None,
+                                                    luks_format=self.luks_format)
 
     def request_extra(self, action):
         if self.metadata_profile is not None:
@@ -147,5 +150,6 @@ class LinuxStorageFixture(StorageFixture):
 
     def validate_response(self, action, value):
         if (value['claim'].get('filesystem') != self.filesystem_route
-                or value['claim'].get('metadata_profile') != self.metadata_profile):
-            raise ValueError('installed Linux storage fixture changed its assigned filesystem')
+                or value['claim'].get('metadata_profile') != self.metadata_profile
+                or value['claim'].get('luks_format','luks2') != self.luks_format):
+            raise ValueError('installed Linux storage fixture changed its assigned filesystem or encryption format')

@@ -12,13 +12,15 @@ from .storage_commands import default_storage_profile
 UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 
 
-def storage_case_recipe(host, identifier, *, filesystem=None):
+def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
     if identifier == 'V01':
         if filesystem is not None:
+            if backend not in (None, 'luks'):
+                raise ValueError('V01 alternate Linux filesystems require LUKS2')
             from .linux_block_file_recipe import linux_block_file_recipe
             return linux_block_file_recipe(host, filesystem)
         from .linux_btrfs_recipe import linux_btrfs_recipe
-        return linux_btrfs_recipe(host)
+        return linux_btrfs_recipe(host, backend='luks' if backend is None else backend)
     if identifier == 'V04':
         from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
         return linux_luks_refusal_recipe(host)

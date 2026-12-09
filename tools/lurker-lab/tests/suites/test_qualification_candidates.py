@@ -6,10 +6,12 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
+from lurker_lab.suites.worker import required_capabilities
 
 
 class QualificationCandidateTests(unittest.TestCase):
@@ -47,6 +49,18 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
         self.assertIn("R01–R08 procedures, starting with archlinux/R02", gaps)
         self.assertIn("platform procedures, starting with archlinux/L03", gaps)
+
+    def test_luks1_development_selection_contains_a_distinct_v01_for_each_linux_host(self):
+        catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
+        selected = {row['key']: row for row in rows if row['id'] == 'V01'}
+        expected = {f'{host}/V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX}
+        self.assertEqual(set(selected), expected)
+        for row in selected.values():
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['parameters']['create_profile'], {'backend': 'luks1', 'cipher': 'aes'})
+            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.btrfs'})
+        _, qualification = qualification_candidates('1' * 64, self.registered)
+        self.assertTrue(expected <= {row['key'] for row in qualification})
 
     def test_a_changed_recipe_for_the_same_key_refuses_the_round(self):
         def conflicting_selection(hosts, lockfile, registered, *, suite):

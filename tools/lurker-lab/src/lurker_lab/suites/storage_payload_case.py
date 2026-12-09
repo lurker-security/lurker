@@ -58,6 +58,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
     else:
         profile = 'installed-linux-sqlite-v1' if sqlite else 'installed-linux-storage-v1'
         native = {'loop': chain['loop']['loop']}
+        if fixture.claim.get('luks_format') == 'luks1':
+            profile = 'installed-linux-luks1-v1'
         if route is not None:
             if not sqlite:
                 profile = 'installed-linux-' + route['type'] + '-v1'

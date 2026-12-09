@@ -45,13 +45,14 @@ from .linux_cross_mode import cross_mode_recipe
 from .linux_tagged_mount import tagged_mount_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-ext4", "linux-xfs", "linux-create-refusal",
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen",
                       "linux-luks-metadata", "storage-options")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
+                  "luks1-pilot": "linux-luks1",
                   "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs",
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
@@ -76,6 +77,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('V08 selection requires a supported native file fixture')
     if suite == "linux-btrfs" and not set(hosts) <= LINUX:
         raise ValueError("Btrfs development selection requires Linux hosts")
+    if suite == "linux-luks1" and not set(hosts) <= LINUX:
+        raise ValueError("LUKS1/Btrfs development selection requires Linux hosts")
     if suite == "linux-ext4" and not set(hosts) <= LINUX:
         raise ValueError("ext4 development selection requires Linux hosts")
     if suite == "linux-xfs" and not set(hosts) <= LINUX:
@@ -129,6 +132,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-btrfs":
             additions.extend((linux_btrfs_recipe(host), linux_luks_refusal_recipe(host),
                               linux_duplicate_recipe(host), linux_busy_recipe(host), storage_options_recipe(host)))
+        if suite == "linux-luks1":
+            additions.append(linux_btrfs_recipe(host, backend="luks1"))
         if suite in ("linux-ext4", "linux-xfs"):
             additions.append(linux_block_file_recipe(host, suite.removeprefix("linux-")))
         if suite == "linux-create-refusal":

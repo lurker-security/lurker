@@ -56,11 +56,16 @@ def storage_original_command_terminal(result):
     return True
 
 
-def storage_default_backend_matches(profile,system='Linux'):
+def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2'):
     if system=='FreeBSD':return freebsd_backend_matches(profile)
     if system=='NetBSD':return netbsd_backend_matches(profile)
-    return (isinstance(profile,dict) and profile.get('format')=='luks2' and profile.get('cipher')=='aes-xts-plain64'
-            and profile.get('key_bits')==512 and profile.get('kdf')=='argon2id'
+    if (not isinstance(profile,dict) or profile.get('format')!=luks_format
+            or profile.get('cipher')!='aes-xts-plain64' or profile.get('key_bits')!=512):
+        return False
+    if luks_format=='luks1':
+        return (profile.get('kdf')=='pbkdf2' and profile.get('kdf_hash')=='sha512'
+                and profile.get('sector_bytes')==512 and profile.get('keyslots')==1)
+    return (luks_format=='luks2' and profile.get('kdf')=='argon2id'
             and profile.get('metadata_copies')==2 and profile.get('metadata_checksums_valid') is True)
 
 
@@ -110,7 +115,7 @@ def storage_open_chain_matches(chain,claim,identity):
             return False
         return (chain['system']=='Linux' and chain['boot']==identity.boot and chain['image']==claim['image']
                 and chain['source']==claim['source'] and chain['profile']==claim['profile']
-                and storage_default_backend_matches(chain['profile']) and matched
+                and storage_default_backend_matches(chain['profile'],luks_format=claim.get('luks_format','luks2')) and matched
                 and mount['mountpoint']==claim['mountpoint'] and mapper['loop']==chain['loop']['loop']
                 and chain['loop']['autoclear'] is True and chain['loop']['readonly'] is False
                 and chain['mapper']['readonly'] is False and chain['mapper']['target']['target']=='crypt'
@@ -122,7 +127,8 @@ def storage_open_chain_matches(chain,claim,identity):
 def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     """Run the frozen lifecycle through its installed frontend and native observations."""
     case.guard();expected=storage_case_recipe(identity.host_id,case.recipe.get('id'),
-                                             filesystem=case.recipe['parameters'].get('filesystem_option'))
+                                             filesystem=case.recipe['parameters'].get('filesystem_option'),
+                                             backend=case.recipe['parameters']['profile']['backend'])
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system not in {'Linux','FreeBSD','NetBSD'}
             or platform.system()!=identity.system or case.status!='PASS' or case.retained
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
@@ -216,7 +222,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
                    and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
                    and (not helper or d02 or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
-        case.check('created-backend-match',storage_default_backend_matches(profile,identity.system))
+        case.check('created-backend-match',storage_default_backend_matches(
+            profile,identity.system,luks_format=bound.get('luks_format','luks2')))
         for phase in ('write','append','verify'):
             opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,**({'source':original} if linux else {}))
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')

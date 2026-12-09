@@ -37,7 +37,8 @@ class CliStorageFrontend:
         if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         expected=storage_case_recipe(identity.host_id,case.recipe['id'],
-                                     filesystem=case.recipe['parameters'].get('filesystem_option'))
+                                     filesystem=case.recipe['parameters'].get('filesystem_option'),
+                                     backend=case.recipe['parameters']['profile']['backend'])
         if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
                 or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
                 or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
@@ -52,6 +53,7 @@ class CliStorageFrontend:
         self.owner=load_json(json_bytes(owner));self.environment=dict(environment)
         self.binary=installed_candidate(case,state)
         self.filesystem=expected["parameters"]["filesystem_option"]
+        self.create_profile=expected["parameters"].get("create_profile")
         self.lease_tools=linux_installed_lease_tools(state,self.binary) if identity.system=='Linux' else None
         self.package_state=deepcopy({name:state.get(name) for name in ('installed','candidate','package_transaction')})
         self.next_action=0;self.binding=None;self.source_binding=None;self.last_dispatched=None
@@ -60,7 +62,9 @@ class CliStorageFrontend:
         return cleanup_storage_close(self,phase,'cli')
 
     def command_argv(self, action, image, mountpoint):
-        argv=storage_cli_command(self.identity.host_id,self.binary,action,image,mountpoint,filesystem=self.filesystem)
+        profile=self.create_profile if action in ('create', 'open-write') else None
+        argv=storage_cli_command(self.identity.host_id,self.binary,action,image,mountpoint,
+                                 filesystem=self.filesystem,create_profile=profile)
         if self.identity.system=='FreeBSD':
             if self.identity.host_id!='freebsd' or self.identity.sudo!='/usr/local/bin/sudo':
                 raise ValueError('FreeBSD CLI storage requires its assigned native sudo')
@@ -98,7 +102,8 @@ class CliStorageFrontend:
         context=None
         if linux and not closing:
             context=linux_prompt_context(self.identity.host_id,action,image,mountpoint,self.owner,source,
-                                         lease_tools=self.lease_tools,filesystem=self.filesystem if action=="create" else None)
+                                         lease_tools=self.lease_tools,filesystem=self.filesystem if action=="create" else None,
+                                         create_profile=self.create_profile if action=="create" else None)
             if source is not None:
                 if self.source_binding is not None and self.source_binding!=json_bytes(source):
                     raise ValueError('CLI storage changed its original encrypted source identity')
