@@ -9,6 +9,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .installed import installed_candidate
 from .installed_helper import installed_package_unchanged
+from .netbsd_guard import root_path as netbsd_root_path
 from .pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
 from .storage_prompts import linux_prompt_context
@@ -62,6 +63,11 @@ class CliStorageFrontend:
                 raise ValueError('FreeBSD CLI storage requires its assigned native sudo')
             sudo,_=administrator_file(self.identity.sudo)
             return [sudo,'-n','--',*argv]
+        if self.identity.system == "NetBSD":
+            if self.identity.host_id != "netbsd" or self.identity.sudo != "/usr/pkg/bin/sudo":
+                raise ValueError("NetBSD CLI storage requires its assigned native sudo")
+            sudo = netbsd_root_path(self.identity.sudo, single=True)
+            return [str(sudo), "-n", "--", *argv]
         return argv
 
     def command(self, action, image, mountpoint, passphrase=None, *, source=None):
