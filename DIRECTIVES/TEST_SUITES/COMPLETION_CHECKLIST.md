@@ -41,7 +41,7 @@ Development pilots, collection, and offline reports already work. The combined d
 
 ### Build, install, and restore
 
-- [ ] Complete B01–B06 on stock Debian. Check and test the Rust workspace, run the source-script tests, build a full DEB, and install it. Run S01 and E01 with the installed CLI. Restore the initial package state.
+- [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
 - [ ] Repeat on FreeBSD and arm64 macOS. On FreeBSD, supply missing source-test inputs, check the GNU patch selection in the normal run, and record genuine source failures. On macOS, check the installed application after detaching the DMG. Record missing display access or approvals.
 - [ ] Complete the normal package cycle on the other eight hosts. Record the package digest, installed executable paths, case results, and final package state. Keep every result tied to its product and suite revisions.
 - [ ] Fix defects in the suite scripts. Report application defects against the tested Lurker revision. Keep a missing prerequisite, a failed product assertion, and invalid evidence distinct in the report.
