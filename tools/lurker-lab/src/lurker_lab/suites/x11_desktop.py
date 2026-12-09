@@ -238,6 +238,7 @@ def run_desktop(request, *, workflow=None):
             result["retained"] = [record for process, record, _ in children if process.poll() is None]
             if input_owner is not None:
                 result["inputs"] = deepcopy(input_owner.observations)
+                result["states"] = deepcopy(input_owner.states)
                 result["input_terminals"] = input_owner.terminals
                 for record in input_owner.retained:
                     if record["pid"] not in {item["pid"] for item in result["retained"]}:

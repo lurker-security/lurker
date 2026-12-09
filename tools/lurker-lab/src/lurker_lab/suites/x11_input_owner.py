@@ -31,6 +31,7 @@ class X11InputOwner:
         self._commands = []
         self._failed = False
         self.observations = []
+        self.states = []
 
     def _guard(self):
         if self._failed or time.monotonic() >= self._deadline:
@@ -94,6 +95,36 @@ class X11InputOwner:
             if not child.pump(wait):
                 terminal = False
         return terminal
+
+    def linux_create_state(self):
+        """Read only the fixed button and confirmation-indicator projection."""
+        if self._failed or not self.pump():
+            raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
+        window = self._guard()
+        if (window['width'], window['height']) != (1340, 860):
+            raise DesktopInputUnavailable('desktop-create-layout-unavailable')
+        code, data = self._query('create-control-state', [self._observer['path'], 'linux-create-state',
+                                                         str(self.application.pid)], timeout=5)
+        try:
+            if len(data) > 4096:
+                raise ValueError('bounded projection required')
+            value = json.loads(data)
+            if not isinstance(value, dict) or set(value) != set(window) | {'controls'}:
+                raise ValueError('fixed projection fields required')
+            if (code != 0 or time.monotonic() >= self._deadline
+                    or any(type(value[name]) is not type(expected) or value[name] != expected for name, expected in window.items())):
+                raise ValueError('original visible window required')
+            controls = value['controls']
+            if (not isinstance(controls, dict) or set(controls) != {'light_palette', 'create_enabled', 'create_disabled', 'confirmation'}
+                    or any(type(controls[name]) is not bool for name in ('light_palette', 'create_enabled', 'create_disabled'))
+                    or controls['light_palette'] is not True or controls['create_enabled'] == controls['create_disabled']
+                    or controls['confirmation'] not in {'empty', 'mismatch', 'matches'}):
+                raise ValueError('fixed native state projection required')
+        except (ValueError, TypeError, KeyError):
+            self._failed = True
+            raise DesktopInputUnavailable('desktop-create-state-unavailable') from None
+        self.states.append({'profile': 'linux-create-light-1340x860-100', 'window': deepcopy(window), 'controls': deepcopy(controls)})
+        return deepcopy(controls)
 
     @property
     def retained(self):

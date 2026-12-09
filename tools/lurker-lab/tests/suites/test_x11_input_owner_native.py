@@ -29,7 +29,7 @@ class NativeX11InputOwnerTests(unittest.TestCase):
     def birth(self, process):
         return {'pid': process.pid, 'signature': process_identity(process.pid, 'UTC'), 'signature_tz': 'UTC'}
 
-    def owner(self, app, window, *, track=None, app_birth=None):
+    def owner(self, app, window, *, track=None, app_birth=None, binary=None):
         self.tracked = []
 
         def journal(process, record):
@@ -39,13 +39,13 @@ class NativeX11InputOwnerTests(unittest.TestCase):
             atomic_json(self.directory / 'input-processes.json', {'processes': self.tracked})
 
         def query(role, argv, *, timeout):
-            self.assertEqual(role, 'input-window')
+            self.assertIn(role, {'input-window', 'create-control-state'})
             result = subprocess.run(argv, env=self.environment, capture_output=True, timeout=timeout)
             return result.returncode, result.stdout
 
         selected = {name: self.record(controls.controls.tool(name)) for name in ('xdotool', 'Xvfb', 'xauth')}
         owner = X11InputOwner(application=(app, app_birth or self.birth(app)), server=(self.server, self.birth(self.server)),
-                              window=window, tools=selected, binary=self.record(self.input_window),
+                              window=window, tools=selected, binary=self.record(binary or self.input_window),
                               observer=self.record(self.observer), cwd=self.directory,
                               environment={key: self.environment[key] for key in ('PATH', 'DISPLAY', 'XAUTHORITY')},
                               deadline=time.monotonic() + 30, query=query, track=track or journal)
@@ -108,6 +108,35 @@ class NativeX11InputOwnerTests(unittest.TestCase):
             owner.dispatch({'action': 'click', 'x': 20, 'y': 30})
         self.assertEqual(self.tracked, [])
         self.assertEqual(self.close(app)['clicks'], 0)
+
+    def test_fixed_create_projection_retains_the_original_window_binding_and_saves_no_pixels(self):
+        app = controls.controls.NativeX11ProbeTests.launch(self, 'create-matches')
+        code, window = controls.controls.NativeX11ProbeTests.observe(self, app, 'identity')
+        self.assertEqual(code, 0)
+        owner = self.owner(app, window, binary=self.fixture)
+        deadline = time.monotonic() + 3
+        while True:
+            state = owner.linux_create_state()
+            if state['confirmation'] == 'matches' or time.monotonic() >= deadline:
+                break
+            time.sleep(0.025)
+        self.assertEqual(state, {'light_palette': True, 'create_enabled': True, 'create_disabled': False,
+                                 'confirmation': 'matches'})
+        self.assertEqual(owner.states[-1]['window']['pid'], app.pid)
+        self.assertEqual(owner.states[-1]['window']['window'], window['window'])
+        self.assertEqual(self.tracked, [])
+        self.assertEqual(list(self.directory.iterdir()), [])
+        self.assertEqual(controls.controls.NativeX11ProbeTests.observe(self, app, 'close')[0], 0)
+        self.assertEqual(app.wait(timeout=5), 0)
+
+    def test_fixed_create_projection_refuses_an_incompatible_window_before_pixel_sampling(self):
+        app, window = self.launch(b'untyped-control')
+        owner = self.owner(app, window)
+        with self.assertRaisesRegex(DesktopInputUnavailable, 'create-layout-unavailable'):
+            owner.linux_create_state()
+        self.assertEqual(owner.states, [])
+        self.assertEqual(self.tracked, [])
+        self.assertEqual(self.close(app)['typed_match'], False)
 
 
 if __name__ == '__main__':
