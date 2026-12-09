@@ -98,3 +98,11 @@ class X11InputOwner:
     @property
     def retained(self):
         return [child.identity for child in self._commands if not child.pump()]
+
+    @property
+    def terminals(self):
+        facts = []
+        for child in self._commands:
+            if child.pump():
+                facts.append({'process': child.identity, 'exit': child.process.returncode, 'output_eof': True})
+        return facts

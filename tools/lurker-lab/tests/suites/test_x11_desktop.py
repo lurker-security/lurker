@@ -33,6 +33,14 @@ class DesktopPrerequisiteTests(unittest.TestCase):
             result = run_desktop(self.request)
         self.assertEqual((result["status"], result["reason"], result["processes"]), ("blocked", "desktop-tool-changed", []))
 
+    def test_missing_input_tool_blocks_a_workflow_before_application_launch(self):
+        record = {"path": "/unavailable/test-tool", "sha256": "1" * 64}
+        self.request["tools"] = dict.fromkeys(("Xvfb", "xauth"), record)
+        with patch("lurker_lab.suites.x11_desktop.platform.system", return_value="Linux"), \
+             patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=AssertionError("must not launch")):
+            result = run_desktop(self.request, workflow=lambda owner: True)
+        self.assertEqual((result["status"], result["missing"], result["processes"]), ("blocked", ["xdotool"], []))
+
     def test_exhausted_global_x11_temporary_space_blocks_before_application_launch(self):
         data = self.root / "test-tool"
         data.write_bytes(b"unused preflight control")

@@ -1,6 +1,7 @@
 """Run one scripted desktop window check on a private authenticated X display."""
 
 import argparse
+from copy import deepcopy
 import os
 from pathlib import Path
 import platform
@@ -13,6 +14,7 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .schema import digest, fields, integer, schema
+from .x11_input_owner import DesktopInputUnavailable, X11InputOwner
 
 
 UNIX = {"Linux", "FreeBSD", "NetBSD", "OpenBSD", "DragonFly"}
@@ -23,9 +25,11 @@ class QueryUnavailable(Exception):
     pass
 
 
-def run_desktop(request):
+def run_desktop(request, *, workflow=None):
     fields(request, "schema root binary binary_sha256 uid observer tools environment timeout_seconds")
     schema(request["schema"])
+    if workflow is not None and not callable(workflow):
+        raise ValueError("desktop workflow must be a fixed script function")
     if platform.system() not in UNIX or os.getuid() == 0 or request["uid"] != os.getuid():
         raise ValueError("desktop check requires its native Unix login user")
     digest(request["binary_sha256"])
@@ -41,16 +45,19 @@ def run_desktop(request):
               "observations": {"font_readability": "unverified"},
               "cleanup": "clean", "retained": [], "processes": [], "queries": []}
     observations = result["observations"]
+    if workflow is not None:
+        result.update(scope="scripted-input", inputs=[], application_output="discard")
 
     def finish():
         atomic_json(root / "result.json", result)
         return result
 
-    missing = [name for name in TOOLS if not request["tools"].get(name)]
+    tools = (*TOOLS, "xdotool") if workflow is not None else TOOLS
+    missing = [name for name in tools if not request["tools"].get(name)]
     if missing:
         result.update(status="blocked", reason="desktop-display-prerequisites", missing=missing)
         return finish()
-    for record in [request["observer"], *(request["tools"][name] for name in TOOLS)]:
+    for record in [request["observer"], *(request["tools"][name] for name in tools)]:
         fields(record, "path sha256")
         digest(record["sha256"])
         try:
@@ -88,16 +95,23 @@ def run_desktop(request):
     deadline = time.monotonic() + request["timeout_seconds"]
     children = []
     app = server = None
+    input_owner = None
+    first_result = None
     window = None
     observer = request["observer"]["path"]
 
     def spawn(role, argv, *, control=None):
         output = root / (str(len(children)) + "-" + role + ".log")
         error_path = output.with_suffix(".stderr")
-        with output.open("xb") as log, error_path.open("xb") as errors:
+        if role == "desktop" and workflow is not None:
             process = subprocess.Popen(argv, cwd=root, env=environment, close_fds=True,
-                                       stdin=subprocess.DEVNULL if control is None else subprocess.PIPE,
-                                       stdout=log, stderr=errors)
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            output = None
+        else:
+            with output.open("xb") as log, error_path.open("xb") as errors:
+                process = subprocess.Popen(argv, cwd=root, env=environment, close_fds=True,
+                                           stdin=subprocess.DEVNULL if control is None else subprocess.PIPE,
+                                           stdout=log, stderr=errors)
         record = {"role": role, "pid": process.pid, "signature": None, "signature_tz": "UTC"}
         children.append((process, record, output))
         result["processes"].append(record)
@@ -178,43 +192,77 @@ def run_desktop(request):
             result["reason"] = "desktop-window-changed"
             return result
         observations.update(frame_sha256=sha256_file(frame), frame_bytes=frame.stat().st_size)
+        if workflow is not None:
+            def track_input(process, record):
+                children.append((process, record, None))
+                result["processes"].append(record)
+                atomic_json(root / "processes.json", {"schema": 1, "processes": result["processes"]})
+
+            input_owner = X11InputOwner(application=(app, birth(app)), server=(server, birth(server)),
+                                        window=final, tools={name: request["tools"][name] for name in tools},
+                                        binary={"path": request["binary"], "sha256": request["binary_sha256"]},
+                                        observer=request["observer"], cwd=root, environment=environment,
+                                        deadline=deadline, query=query, track=track_input)
+            if workflow(input_owner) is not True:
+                raise QueryUnavailable("desktop-workflow-incomplete")
         result.update(status="passed", reason="ok")
-    except (OSError, ValueError, QueryUnavailable) as error:
-        result.update(status="failed", reason=str(error) if isinstance(error, QueryUnavailable) else "desktop-observation-invalid")
+    except (OSError, ValueError, QueryUnavailable, DesktopInputUnavailable) as error:
+        result.update(status="failed", reason=str(error) if isinstance(error, (QueryUnavailable, DesktopInputUnavailable))
+                      else "desktop-observation-invalid")
     finally:
         # A journal write may fail after Popen and before spawn returns. Recover
         # the original handles from the in-memory registry before any cleanup.
         app = next((child for child, record, _ in children if record["role"] == "desktop"), app)
         server = next((child for child, record, _ in children if record["role"] == "server"), server)
-        # No signal is sent to the application. A failed ordinary close keeps
-        # both original application and server handles for explicit reporting.
-        pending_query = any(process.poll() is None for process, record, _ in children if record["role"] not in {"desktop", "server"})
-        if app is not None and app.poll() is None and not pending_query:
-            try:
-                code, data = query("normal-close", [observer, "close", str(app.pid)], timeout=5, cleanup=True)
-                observations["normal_close_sent"] = code == 0 and read_json_bytes(data).get("completed") is True
-                app.wait(timeout=15)
-            except (OSError, ValueError, QueryUnavailable, subprocess.TimeoutExpired):
-                observations.setdefault("normal_close_sent", False)
-        if app is not None:
-            observations["desktop_exit"] = app.poll()
-        if server is not None and server.poll() is None and (app is None or app.poll() is not None) and not pending_query:
-            server.terminate()
-            try:
-                server.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                pass
-        result["retained"] = [record for process, record, _ in children if process.poll() is None]
-        if not result["retained"]:
-            Path(environment["XAUTHORITY"]).unlink(missing_ok=True)
-        clean = (not result["retained"] and not Path(environment["XAUTHORITY"]).exists()
-                 and not Path(f"/tmp/.X{number}-lock").exists() and not Path(f"/tmp/.X11-unix/X{number}").exists())
-        observations["display_clean"] = clean
-        result["cleanup"] = "clean" if clean else "retained"
-        if result["status"] == "passed" and (not clean or not observations.get("normal_close_sent") or observations.get("desktop_exit") != 0):
-            result.update(status="failed", reason="desktop-normal-close-or-cleanup")
+        def close_owned():
+            # No signal is sent to the application. Keep both original app and
+            # display while any original input pipe or query remains pending.
+            pending_input = input_owner is not None and not input_owner.pump()
+            pending_query = pending_input or any(process.poll() is None for process, record, _ in children
+                                                if record["role"] not in {"desktop", "server"})
+            if app is not None and app.poll() is None and not pending_query:
+                try:
+                    code, data = query("normal-close", [observer, "close", str(app.pid)], timeout=5, cleanup=True)
+                    observations["normal_close_sent"] = code == 0 and read_json_bytes(data).get("completed") is True
+                    app.wait(timeout=15)
+                except (OSError, ValueError, QueryUnavailable, subprocess.TimeoutExpired):
+                    observations.setdefault("normal_close_sent", False)
+            if app is not None:
+                observations["desktop_exit"] = app.poll()
+            if server is not None and server.poll() is None and (app is None or app.poll() is not None) and not pending_query:
+                server.terminate()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
+            result["retained"] = [record for process, record, _ in children if process.poll() is None]
+            if input_owner is not None:
+                result["inputs"] = deepcopy(input_owner.observations)
+                result["input_terminals"] = input_owner.terminals
+                for record in input_owner.retained:
+                    if record["pid"] not in {item["pid"] for item in result["retained"]}:
+                        result["retained"].append({"role": "desktop-input", **record})
+            if not result["retained"]:
+                Path(environment["XAUTHORITY"]).unlink(missing_ok=True)
+            clean = (not result["retained"] and not Path(environment["XAUTHORITY"]).exists()
+                     and not Path(f"/tmp/.X{number}-lock").exists() and not Path(f"/tmp/.X11-unix/X{number}").exists())
+            observations["display_clean"] = clean
+            result["cleanup"] = "clean" if clean else "retained"
+            if result["status"] == "passed" and (not clean or not observations.get("normal_close_sent") or observations.get("desktop_exit") != 0):
+                result.update(status="failed", reason="desktop-normal-close-or-cleanup")
+            return pending_input
+
+        pending_input = close_owned()
         finish()
-    return result
+        if pending_input:
+            # Publish the first failure before waiting. Keep the owner alive so
+            # late private output cannot reach a log or lose its original pipe.
+            first_result = deepcopy(result)
+            while not input_owner.pump(0.05):
+                pass
+            close_owned()
+            atomic_json(root / "eventual.json", result)
+    return first_result if first_result is not None else result
 
 
 def read_json_bytes(data):
