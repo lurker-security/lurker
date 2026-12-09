@@ -50,10 +50,11 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn("R01–R08 procedures, starting with archlinux/R02", gaps)
         self.assertIn("platform procedures, starting with archlinux/L03", gaps)
 
-    def test_luks1_development_selection_contains_a_distinct_v01_for_each_linux_host(self):
+    def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
-        selected = {row['key']: row for row in rows if row['id'] == 'V01'}
-        expected = {f'{host}/V01/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX}
+        selected = {row['key']: row for row in rows if row['id'].startswith('V')}
+        expected = {f'{host}/{identifier}/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default'
+                    for host in LINUX for identifier in ('V01', 'V04', 'V05', 'V06')}
         self.assertEqual(set(selected), expected)
         for row in selected.values():
             recipe = catalog['recipes'][row['recipe_sha256']]

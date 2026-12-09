@@ -1,7 +1,7 @@
-"""Freeze V06 normal close with a live Linux LUKS2/Btrfs mount consumer."""
+"""Freeze V06 normal close with a live Linux LUKS/Btrfs mount consumer."""
 
-from .catalog import LINUX, assertion
-from .storage_recipe import storage_smoke_recipe
+from .catalog import assertion
+from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 
 BUSY_CLOSE_ASSERTIONS = (
@@ -11,12 +11,8 @@ BUSY_CLOSE_ASSERTIONS = (
 )
 
 
-def linux_busy_recipe(host):
-    if host not in LINUX:
-        raise ValueError('V06 LUKS2 requires a native Linux host')
-    recipe = storage_smoke_recipe(host, 'S03')
-    recipe.update(key=f'{host}/V06/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default',
-                  id='V06', suite='storage')
+def linux_busy_recipe(host, *, backend='luks'):
+    recipe = linux_btrfs_lifecycle_recipe(host, 'V06', backend=backend)
     recipe['parameters']['private_diagnostics'] = {
         'busy-close': {'unmount-refused': 'Failed to unmount filesystem failed.', 'target-busy': 'target is busy'},
     }

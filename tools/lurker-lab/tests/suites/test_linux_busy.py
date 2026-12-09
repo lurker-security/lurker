@@ -80,6 +80,20 @@ class LinuxBusyControls(unittest.TestCase):
         self.assertEqual(os.getcwd(), self.cwd)
         self.assertFalse(self.fixture.uncertain)
 
+    def test_luks1_busy_case_requires_its_original_format_and_uses_normal_close(self):
+        self.fixture.claim['luks_format'] = 'luks1'
+        with self.assertRaisesRegex(ValueError, 'original open LUKS fixture'):
+            self.run_case()
+        self.case.private_operation.assert_not_called()
+
+        self.case.recipe = linux_busy_recipe('debian', backend='luks1')
+        self.case.steps = self.case.recipe['assertions'][:len(self.case.steps)]
+        self.run_case()
+        self.case.private_operation.assert_called_once()
+        self.assertEqual(self.case.private_operation.call_args.args[1], self.argv)
+        self.assertEqual(os.getcwd(), self.cwd)
+        self.assertFalse(self.fixture.uncertain)
+
     def test_changed_native_resources_prevent_cleanup_of_an_uncertain_mount(self):
         self.capture.side_effect = [(None, self.inventory), (None, self.inventory | {'mounts': []})]
         with self.assertRaisesRegex(CaseFailed, 'busy-close-native-storage-unchanged'):
