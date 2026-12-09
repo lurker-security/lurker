@@ -137,6 +137,8 @@ def parse_args(argv=None):
     parser.add_argument('--backend', choices=['gocryptfs', 'cryfs', 'cryptomator'], default='gocryptfs')
     parser.add_argument('--fixture-root', type=Path, default=Path('/tmp'),
                         help='Use an assigned plain backing filesystem for the CLI and helper fixtures')
+    parser.add_argument('--mount-root', type=Path,
+                        help='Use a separate directory for the plaintext mountpoints')
     parser.add_argument('--payload', type=Path, required=True,
                         help='Use the assigned directory of fixed payload files')
     options = parser.parse_args(argv)
@@ -146,6 +148,10 @@ def parse_args(argv=None):
     options.payload = options.payload.resolve(strict=True)
     if not options.fixture_root.is_dir() or not options.payload.is_dir():
         parser.error('Fixture root and payload must name existing directories')
+    if options.mount_root is not None:
+        options.mount_root = options.mount_root.resolve(strict=True)
+        if not options.mount_root.is_dir():
+            parser.error('Mount root must name an existing directory')
     return options
 
 
@@ -196,16 +202,23 @@ def main():
             command = [sys.executable, checkout / 'scripts/test-backends.py', '--binary', prefix / 'bin/lurker',
                        '--backend', 'gocryptfs', '--native-folder-authorization', '--commit', manifest['source'],
                        '--root', options.fixture_root, '--payload', payload, '--timeout', '120']
+            if options.mount_root is not None:
+                command.extend(['--mount-root', options.mount_root])
             if auto:
                 command.append('--auto-detect')
             run(command, timeout=600)
         fixture = options.fixture_root / ('lg-helper-' + secrets.token_hex(6))
         fixture.mkdir(mode=0o700)
-        source, target = fixture / 'vault', fixture / 'mount'
+        mounts = fixture
+        if options.mount_root is not None:
+            mounts = options.mount_root / (fixture.name + '-mounts')
+            mounts.mkdir(mode=0o700)
+        source, target = fixture / 'vault', mounts / 'mount'
         secret = secrets.token_urlsafe(32)
         with open(fixture / 'secret', 'x', opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
             f.write(secret + '\n')
         report['helper_fixture'] = str(fixture)
+        report['helper_mountpoint'] = str(target)
 
         def helper(action, **fields):
             command = dict(action=action, privilege_mode='privileged', volume_type=backend, **fields)
