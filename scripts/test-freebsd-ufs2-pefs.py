@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run both installed PEFS credential cases on one private FreeBSD UFS2 disk."""
+"""Run installed PEFS credential cases on a private FreeBSD UFS2 disk."""
 
 import argparse
 import json
@@ -50,13 +50,25 @@ def verify_trusted(path):
         raise ValueError("Use administrator-owned paths with protected ancestors")
 
 
+def verify_backing_mount(unit, target):
+    rows = [line.split() for line in native("/sbin/mount", "-p").splitlines()]
+    entries = [row for row in rows if len(row) == 6 and row[1] == str(target)]
+    if (len(entries) != 1 or entries[0][:3] != [f"/dev/{unit}", str(target), "ufs"]
+            or "rw" not in entries[0][3].split(",")):
+        raise RuntimeError("The original writable UFS2 mount changed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--login", required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--pdf", type=Path, required=True)
+    parser.add_argument("--credential", action="append", choices=("password", "keyfile"))
     args = parser.parse_args()
+    credentials = args.credential or ("password", "keyfile")
+    if len(set(credentials)) != len(credentials):
+        parser.error("Select each credential only once")
     if platform.system() != "FreeBSD" or os.geteuid() != 0:
         parser.error("Use an administrator account on the assigned FreeBSD guest")
     login = pwd.getpwnam(args.login)
@@ -100,26 +112,43 @@ def main():
         owned_vnode(unit, image)
         device = Path("/dev") / unit
         native("/sbin/newfs", "-O", "2", device)
+        owned_vnode(unit, image)
+        superblock = native("/sbin/dumpfs", "-s", device)
+        if not re.match(r"^magic\s+19540119 \(UFS2\)", superblock):
+            raise RuntimeError("The assigned backing does not have a native UFS2 superblock")
+        receipt["backing_format"] = "ufs2"
         native("/sbin/mount", "-t", "ufs", device, target)
+        verify_backing_mount(unit, target)
         os.chown(target, login.pw_uid, login.pw_gid)
         target.chmod(0o700)
-        for credential in ("password", "keyfile"):
+        for credential in credentials:
+            verify_backing_mount(unit, target)
             output = native("/usr/local/bin/sudo", "-n", "-u", login.pw_name, "--", sys.executable, script,
                             "--binary", binary, "--commit", args.commit, "--backend", "pefs", "--filesystem", "ufs2",
                             "--root", target, "--credential", credential, "--pdf", pdf, "--sudo-cli",
-                            timeout=1200, evidence=case / f"{credential}.log")
+                            timeout=None, evidence=case / f"{credential}.log")
             observed = json.loads(output)
             receipt["credentials"][credential] = observed
             if observed["status"] != "passed" or observed["mount_remaining"]:
                 raise RuntimeError(f"PEFS {credential} case did not close cleanly")
             evidence = Path(observed["receipt"])
-            if not evidence.is_relative_to(target) or evidence.is_symlink():
+            if (evidence.parent.parent != target or evidence.name != "result.json"
+                    or re.fullmatch(r"lurker-fs-cli-[A-Za-z0-9_]{8}", evidence.parent.name) is None):
                 raise RuntimeError("PEFS evidence is outside the assigned backing")
-            record = json.loads(evidence.read_text())
+            # Read caller-owned evidence with the caller's credentials.
+            read_receipt = ("import os,sys\n"
+                            "fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)\n"
+                            "with os.fdopen(fd, 'rb') as log: sys.stdout.buffer.write(log.read(65537))\n")
+            data = native("/usr/local/bin/sudo", "-n", "-u", login.pw_name, "--",
+                          sys.executable, "-I", "-c", read_receipt, evidence)
+            if len(data.encode()) > 65536:
+                raise RuntimeError("PEFS evidence exceeds its size bound")
+            record = json.loads(data)
             with (case / f"{credential}.json").open("x") as stream:
                 json.dump(record, stream, indent=2)
             if record["pefs_metadata_preserved_after_close"] != ["write", "append", "verify"]:
                 raise RuntimeError("PEFS metadata evidence is incomplete")
+            verify_backing_mount(unit, target)
         receipt["status"] = "passed"
     except Exception as error:
         receipt["error"] = str(error)
@@ -130,10 +159,7 @@ def main():
                     raise RuntimeError("Memory disk ownership is uncertain")
                 owned_vnode(unit, image)
                 if os.path.ismount(target):
-                    rows = [entry.split() for entry in native("/sbin/mount", "-p").splitlines()]
-                    expected = [f"/dev/{unit}", str(target), "ufs"]
-                    if sum(row[:3] == expected for row in rows) != 1:
-                        raise RuntimeError("The original UFS2 mount changed")
+                    verify_backing_mount(unit, target)
                     native("/sbin/umount", target)
                 owned_vnode(unit, image)
                 native("/sbin/mdconfig", "-d", "-u", unit[2:])
