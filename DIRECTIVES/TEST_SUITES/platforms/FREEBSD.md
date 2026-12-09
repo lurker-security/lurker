@@ -24,7 +24,7 @@ Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
 | F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
 
-Run the F01, F02 file, F03, F04, F05, V03, and GELI V09 development selection with the private site file and the product revision. Before the run, install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
+Run the F01–F05, V03, and GELI V09 development selection with the private site file and the product revision. Before the run, install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host freebsd --suite freebsd-profile
@@ -34,7 +34,7 @@ The selection builds and installs the native package and runs the smoke cases. F
 
 The selection uses a 4 GiB image for Btrfs and a 512 MiB image for XFS or UFS2. The larger Btrfs image supplies room for the native NTFS-to-Btrfs converter. The capacity check covers the full fixture size before the script creates it.
 
-F02 runs one file case for each GELI and VeraCrypt combination with XFS and Btrfs. Each case checks three normal closes. The suite checks the guardian, verifies native release, and removes only its assigned fixture. Full qualification also requires the F02 partition cases.
+F02 runs one file case and one partition case for each GELI and VeraCrypt combination with XFS and Btrfs. The matching file case must pass before the suite starts the partition case. Each case checks three normal closes and the restored payload. For a partition, the suite verifies the disk identity and geometry again after close. It also checks the installed VeraCrypt device-flush protocol. If the site file has no eligible partition, the suite reports the partition case as blocked.
 
 V03 uses the APFS image from the sealed bundle. It opens the container with the installed VeraCrypt reader, checks both file hashes, and verifies write refusal. It checks the native mounts and memory disks after close.
 
