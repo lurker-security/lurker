@@ -76,6 +76,33 @@ The caller must establish final cancellation, absent targets and sessions, and a
 A missed process poll does not establish action absence. Control-state evidence alone does not complete S07.
 Keep full S07 unavailable until all of its acceptance conditions have executable checks.
 
+## Linux helper execution observation
+
+Use `HelperExecClient` for the complete input and cancellation interval.
+Admit the installed helper from the native package inventory first.
+The root observer must verify the current machine lock, caller, application birth, and native namespaces.
+It must execute with the protected OS Python. Do not import the login user's suite archive as root.
+
+Use the Linux fanotify execution permission event for the exact admitted helper inode.
+Always send the allow response. Do not change an application request or deny an execution.
+Read process identity and file metadata only. Do not read arguments, credentials, or application input.
+
+1. Start the observer while the original application is alive.
+2. Record a gated control child before its execution. Execute the helper's fixed `capabilities` command.
+3. Require the kernel event for that original child and its zero exit. Start the input interval.
+4. Run the mismatch flow. Keep the observer active through normal window close and application exit.
+5. Record and execute a second control child. Require its kernel event and zero exit.
+6. Remove the exact inode mark, read all remaining events, and close the original descriptors.
+7. Require exactly the two control executions, zero other executions, unchanged helper bytes, and zero observer exit.
+
+Queue overflow, a changed inode, a changed process, a missing control, an expired deadline, or an extra execution fails the check.
+Retain the original process objects and drain their pipes until they end. Do not replace an uncertain observation with a new run.
+Keep the first failure. A later cleanup result cannot change it to a pass.
+
+Run `test_helper_exec_observer_native.py` on each assigned Linux VM.
+Its private root-owned OS executable checks both successful observation and refusal after an extra execution.
+This test checks the script mechanism only. It does not establish installed Lurker acceptance.
+
 Run `test_linux_create_mismatch.py` for flow order, refusal before input, and target preservation.
 Run the native X11 observer and owner controls for the fixed projection and process binding.
 Use installed Lurker to verify the actual state transitions. Inert color controls provide separate script evidence only.
