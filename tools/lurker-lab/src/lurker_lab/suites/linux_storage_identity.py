@@ -10,6 +10,7 @@ from .linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
 from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
+from .linux_mapper_superblock import observe_mapper_superblock
 from .linux_state import mount_inventory
 from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
 from .linux_ufs2_identity import UFS2_OBSERVERS, observe_linux_ufs2
@@ -239,7 +240,7 @@ def administrator_storage_source(*, allow_ufs=False, allow_ext4=False):
     if allow_ufs:
         functions += [decode_ufs1_superblock, check_ufs1_mount, linux_ufs1_identity, *UFS2_OBSERVERS]
     if allow_ext4:
-        functions += [decode_ext4_superblock, linux_ext4_identity]
+        functions += [observe_mapper_superblock, decode_ext4_superblock, linux_ext4_identity]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+'\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:
