@@ -32,6 +32,7 @@ from .macos_release import build_macos
 from .macos_install import cycle_macos, install_macos
 from .macos_smoke import cli_smoke as macos_cli_smoke
 from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
+from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_case
 from .macos_image_case import macos_image_case
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_device_policy, macos_guardian_case
@@ -151,6 +152,8 @@ def execute_case(case, context):
     if operation == MACOS_NATIVE_IMAGE:
         return macos_image_case(case, inputs, identity, state)
     if operation == MACOS_NATIVE_REOPEN:
+        if case.recipe['parameters']['backend'] in MACOS_FUSE_REOPEN_BACKENDS:
+            return macos_fuse_reopen_case(case, inputs, identity, state, context['archive'])
         return macos_reopen_case(case, inputs, identity, state, context['archive'])
     if operation == MACOS_NATIVE_GUARDIAN:
         return macos_guardian_case(case, inputs, identity, state)

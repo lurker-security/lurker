@@ -115,6 +115,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["cryfs-fixture"] = ("/tmp", 64 * MIB)
     elif operation in {"macos-native-guardian", "macos-ufs2-rename"} and not recipe['parameters']['negative']:
         work = 2 * recipe['parameters']['image_mib'] * MIB
+    elif operation == 'macos-native-reopen' and recipe['parameters']['backend'] == 'veracrypt':
+        work = 2 * recipe['parameters']['image_mib'] * MIB
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
