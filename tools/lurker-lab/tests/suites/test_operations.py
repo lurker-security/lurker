@@ -52,6 +52,13 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
 
+    def test_btrfs_v01_requires_both_filesystem_and_encryption_modules(self):
+        from lurker_lab.suites.linux_btrfs_recipe import linux_btrfs_recipe
+        from lurker_lab.suites.worker import required_capabilities
+
+        self.assertEqual(required_capabilities(linux_btrfs_recipe("debian")),
+                         {"kernel.module.btrfs", "kernel.module.dm_crypt"})
+
     def test_distribution_storage_dispatches_only_the_assigned_routes_and_capabilities(self):
         from lurker_lab.suites.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools

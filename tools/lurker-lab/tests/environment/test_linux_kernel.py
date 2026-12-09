@@ -61,6 +61,7 @@ class LinuxKernelTests(unittest.TestCase):
     def test_builtin_identity_requires_the_selected_cohort_inventory(self):
         for name, entries, expected in (("fuse", "kernel/fs/fuse/fuse.ko\n", "ready"),
                                         ("dm_crypt", "kernel/drivers/md/dm-crypt.ko\n", "ready"),
+                                        ("btrfs", "kernel/fs/btrfs/btrfs.ko\n", "ready"),
                                         ("ufs", "kernel/fs/fuse/fuse.ko\n", "blocked")):
             with self.subTest(name=name):
                 def query(argv, **kwargs):
