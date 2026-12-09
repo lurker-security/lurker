@@ -16,7 +16,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
         self.assertEqual(supported_operations("archlinux"), supported_operations("debian"))
         self.assertEqual(supported_operations("gentoo"), supported_operations("debian"))
-        self.assertEqual(supported_operations("netbsd"), supported_operations("dragonflybsd"))
+        self.assertEqual(supported_operations("netbsd"), supported_operations("freebsd"))
         self.assertEqual(supported_operations("openbsd"), supported_operations("dragonflybsd"))
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"), supported_operations("dragonflybsd") - {"desktop-smoke"})
@@ -59,21 +59,23 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                context["archive"], context["lock"])
                 self.assertEqual(required_capabilities(case.recipe), {"kernel.module.dm_crypt"})
 
-    def test_freebsd_storage_dispatch_uses_native_adapter_and_no_linux_module_capability(self):
+    def test_bsd_storage_dispatch_uses_native_adapter_and_no_linux_module_capability(self):
         from lurker_lab.suites.storage_recipe import storage_smoke_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
-        for identifier in ('S03', 'S04'):
-            case = SimpleNamespace(recipe=storage_smoke_recipe('freebsd', identifier))
-            context = {'inputs': object(), 'identity': SimpleNamespace(host_id='freebsd'), 'state': {},
-                       'archive': '/frozen/inputs', 'lock': object()}
-            with patch('lurker_lab.suites.operations.freebsd_storage_smoke', return_value='native') as native, \
-                    patch('lurker_lab.suites.operations.linux_storage_smoke', side_effect=AssertionError('wrong OS adapter')):
-                self.assertEqual(execute_case(case, context), 'native')
-            native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
-                                           context['archive'], context['lock'])
-            self.assertEqual(required_capabilities(case.recipe), set())
-            self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-        for host in ('netbsd', 'openbsd', 'dragonflybsd', 'macos'):
+        for host in ('freebsd', 'netbsd'):
+            for identifier in ('S03', 'S04'):
+                case = SimpleNamespace(recipe=storage_smoke_recipe(host, identifier))
+                context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {},
+                           'archive': '/frozen/inputs', 'lock': object()}
+                adapter = f'lurker_lab.suites.operations.{host}_storage_smoke'
+                with (patch(adapter, return_value='native') as native,
+                      patch('lurker_lab.suites.operations.linux_storage_smoke', side_effect=AssertionError('wrong OS adapter'))):
+                    self.assertEqual(execute_case(case, context), 'native')
+                native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
+                                               context['archive'], context['lock'])
+                self.assertEqual(required_capabilities(case.recipe), set())
+                self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
+        for host in ('openbsd', 'dragonflybsd', 'macos'):
             self.assertTrue({'cli-storage', 'helper-storage'}.isdisjoint(supported_operations(host)))
 
     def test_desktop_storage_requires_its_native_tools_capability_inputs_and_original_lock(self):
