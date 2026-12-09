@@ -38,6 +38,10 @@ These are admission estimates. They do not establish measured peaks or replace r
 
 Before B04, remove the closed worker's source-test Cargo target. This prevents debug and release output from accumulating together.
 Block B04 and retain the lock if removal cannot be verified. Do not repeat uncertain removal.
+After verified removal, a failed capacity check can wait up to ten seconds for space reclamation.
+Keep each capacity observation. Stop at the round deadline. Use the original allocation budget and reserve.
+Do not repeat removal or wait after an absent, failed, or unverified removal. Block B04 if capacity remains insufficient.
+Use `capacity_settling.py` and `test_capacity_settling.py` for this bounded observation.
 
 For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `bsd_build_prerequisites.py` before the product builder.
 Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
