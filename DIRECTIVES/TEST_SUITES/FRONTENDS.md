@@ -16,8 +16,9 @@ Use the OS default file container for the storage cases. Supply a test password 
 
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
 Use [the desktop window contract](DESKTOP_WINDOW.md) for Unix S05 window observations, normal close, and current coverage limits.
-Use [the scripted input contract](DESKTOP_INPUT.md) for native Unix input commands and private typed text. S06 and S07 remain unregistered.
-Use [the Linux mismatch control](DESKTOP_CREATE_MISMATCH.md) for fixed control-state observations and the scripted unequal-confirmation flow. Helper-action absence still requires separate evidence.
+Use [the scripted input contract](DESKTOP_INPUT.md) for native Unix input commands and private typed text.
+Linux S07 is registered in the frontend and implemented selections. S06 and non-Linux S07 remain unregistered.
+Use [the Linux mismatch control](DESKTOP_CREATE_MISMATCH.md) for fixed control states, scripted unequal confirmation, and native helper execution evidence.
 Use [the installed storage frontend contract](STORAGE_FRONTENDS.md) for S03/S04 recipes and private helper input.
 On the physical Mac, use its explicit `happy-only` S02 recipe. Exclude the invalid request and record that policy in the plan.
 Use the `happy-only` S08 recipe on that Mac. Omit the second keyfile create that must fail on a VM.
