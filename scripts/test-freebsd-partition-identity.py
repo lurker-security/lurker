@@ -59,10 +59,15 @@ def partition_record(assignment, filesystem, raw_geom, cam, mounts, swaps):
     if (root.tag != "mesh" or len(known) != len(elements)
             or any(node.get("ref") not in known for node in root.iter() if node.get("ref") is not None)):
         raise ValueError("The native GEOM topology is inconsistent")
-    disk, disk_geom = match_one(((provider, geom) for geom in root.findall("class[name='DISK']/geom")
+    disk_geoms = root.findall("class[name='DISK']/geom")
+    disk, disk_geom = match_one(((provider, geom) for geom in disk_geoms
                                  for provider in geom.findall("provider") if provider.findtext("config/ident") == assignment["serial"]),
                                 "The assigned serial does not identify exactly one native disk")
+    disk_ids = {provider.get("id") for geom in disk_geoms for provider in geom.findall("provider") if provider.get("id")}
+    # A GPT table can also appear on the native diskid alias. Count partition
+    # UUIDs on their direct DISK parents so aliases cannot supply a second match.
     part, table = match_one(((provider, geom) for geom in root.findall("class[name='PART']/geom")
+                             if any(ref.get("ref") in disk_ids for ref in geom.findall("consumer/provider"))
                              for provider in geom.findall("provider")
                              if provider.findtext("config/rawuuid", "").lower() == assignment["partition_uuid"].lower()),
                             "The assigned GPT UUID does not identify exactly one native partition")

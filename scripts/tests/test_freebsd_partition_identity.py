@@ -1,5 +1,6 @@
 """Check that the native partition observer admits only the assigned idle disk."""
 
+from copy import deepcopy
 from pathlib import Path
 import runpy
 import unittest
@@ -82,3 +83,26 @@ class FreeBSDPartitionIdentityTests(unittest.TestCase):
         rows = "scbus0 on umass-sim0 bus 0:\n<Test> at scbus0 target 0 lun 0 (pass0,da0)\n"
         self.assertEqual(NATIVE["disk_transport"]("da0", rows), "usb")
         self.assertIsNone(NATIVE["disk_transport"]("da1", rows))
+
+    def test_native_diskid_alias_is_distinct_from_a_duplicate_partition_uuid(self):
+        root = geom()
+        table = root.find("class[name='PART']/geom")
+        alias = root.find("class[name='LABEL']/geom")
+        alias.find("consumer/provider").set("ref", "disk")
+        alias.find("provider/name").text = "diskid/DISK-TEST-F02"
+
+        def add_partition(ref, suffix):
+            copy = deepcopy(table)
+            for node in copy.iter():
+                if node.get("id"):
+                    node.set("id", node.get("id") + suffix)
+            copy.find("consumer/provider").set("ref", ref)
+            root.find("class[name='PART']").append(copy)
+
+        add_partition("label", "-alias")
+        self.assertEqual(self.claim(root)["source"], "/dev/vtbd1p1")
+        other = ET.SubElement(root.find("class[name='DISK']"), "geom", id="other-disk-geom")
+        ET.SubElement(other, "provider", id="other-disk")
+        add_partition("other-disk", "-duplicate")
+        with self.assertRaisesRegex(ValueError, "exactly one native partition"):
+            self.claim(root)
