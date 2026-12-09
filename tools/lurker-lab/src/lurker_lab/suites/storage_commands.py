@@ -42,8 +42,9 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
             or str(PurePosixPath(binary))!=binary or '..' in PurePosixPath(binary).parts
             or any(ord(char)<32 for char in binary) or action not in STORAGE_COMMANDS):
         raise ValueError('unknown installed storage command or executable')
-    if filesystem is not None and (host not in LINUX or filesystem not in LINUX_STORAGE_FILESYSTEMS):
-        raise ValueError("unknown installed Linux storage filesystem")
+    filesystems = LINUX_STORAGE_FILESYSTEMS if host in LINUX else ("ntfs",) if host == "netbsd" else ()
+    if filesystem is not None and filesystem not in filesystems:
+        raise ValueError("unknown installed storage filesystem")
     if action=='create':
         options = ["--type", profile["backend"], "--filesystem", filesystem] if filesystem is not None else []
         return [binary,'create',*options,image,profile['size_gb']]

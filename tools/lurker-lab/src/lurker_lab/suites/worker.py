@@ -40,7 +40,7 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
-    if recipe['operation'] == 'netbsd-cryfs-mapping':
+    if recipe['operation'] == 'netbsd-cryfs-mapping' or recipe.get('id') == 'N03':
         return {'host.netbsd-fuse'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
