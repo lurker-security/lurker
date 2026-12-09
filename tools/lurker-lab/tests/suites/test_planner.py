@@ -117,14 +117,20 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires the macOS host'):
             self.prepare(host='freebsd', suite='macos-images')
 
-    def test_macos_reopen_selection_freezes_full_inputs_and_uses_matching_m01_dependencies(self):
+    def test_macos_reopen_selection_freezes_full_inputs_and_uses_each_matching_backend_prerequisite(self):
         root = self.prepare(host='macos', suite='macos-reopen')
         frozen = verify_archive(root)
         self.assertEqual(frozen['catalog']['kind'], 'macos-reopen-pilot')
-        self.assertEqual(len(frozen['plan']['plan']), 12)
+        self.assertEqual(len(frozen['plan']['plan']), 18)
         cases = [row for row in frozen['plan']['plan'] if row['id'] == 'M05']
-        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'apfs', 'apple'})
-        self.assertTrue(all(row['requires'] == [row['key'].replace('/M05/', '/M01/')] for row in cases))
+        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'apfs', 'apple', 'veracrypt', 'gocryptfs', 'cryfs'})
+        prerequisites = {'apfs': 'M01', 'apple': 'M01', 'veracrypt': 'M04', 'gocryptfs': 'M03', 'cryfs': 'M03'}
+        keys = {row['key'] for row in frozen['plan']['plan']}
+        for row in cases:
+            _, _, backend, filesystem, *_ = row['key'].split('/')
+            required, = row['requires']
+            self.assertIn(required, keys)
+            self.assertEqual(required.split('/')[1:4], [prerequisites[backend], backend, filesystem])
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
 
     def test_macos_platform_selection_freezes_owned_files_and_explicit_policy_exclusions(self):
