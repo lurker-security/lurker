@@ -40,6 +40,36 @@ def verify_seed(path, expected_sha256):
     return {"bytes": info.st_size, "sha256": observed_sha256}
 
 
+def reader_extent(label, image_bytes, seed_bytes):
+    def read_number(name):
+        values = re.findall(r"(?m)^" + re.escape(name) + r":[ \t]*([0-9]+)[ \t]*$", label)
+        if len(values) != 1:
+            raise ValueError("Native reader disklabel has an absent or ambiguous geometry field")
+        return int(values[0])
+
+    sector = read_number("bytes/sector")
+    total = read_number("total sectors")
+    rows = re.findall(r"(?m)^[ \t]*a:[ \t]*(.*)$", label)
+    if sector != 512 or total * sector != image_bytes or len(rows) != 1:
+        raise ValueError("Native reader disklabel and auxiliary image do not identify one common extent")
+    partition = re.fullmatch(r"([0-9]+)[ \t]+([0-9]+)[ \t]+MSDOS(?:[ \t].*)?", rows[0])
+    if partition is None:
+        raise ValueError("Native reader disklabel lacks the expected partition type")
+    length, offset = map(int, partition.groups())
+    if offset != 64 or offset + length != total or not 0 < seed_bytes <= length * sector:
+        raise ValueError("Raw seed does not fit the checked terminal native reader partition")
+    return {"offset": offset * sector, "bytes": length * sector, "image_bytes": image_bytes}
+
+
+def owned_auxiliary(observation, unit, path):
+    info = path.lstat()
+    description = re.escape(f"{unit}: covering {path} on ") + rf"\S+, inode {info.st_ino}"
+    if (info.st_uid != 0 or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
+            or re.fullmatch(description, observation) is None):
+        raise ValueError("Native vnode does not cover the case's private VeraCrypt auxiliary file")
+    return {"device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}
+
+
 def refused_write(mountpoint):
     target = mountpoint / "lurker-readonly-check"
     try:
@@ -147,15 +177,30 @@ def main():
         if not auxiliary_match:
             raise RuntimeError("Cannot identify owned VeraCrypt auxiliary directory")
         auxiliary_image = Path(auxiliary_match.group(1)) / "volume"
+
+        def observe_auxiliary():
+            return owned_auxiliary(run(["/sbin/vnconfig", "-l", name]), name, auxiliary_image)
+
+        before = observe_auxiliary()
         # Native label outside the imported filesystem, preserving partition a
         # when VeraCrypt closes and reopens its encrypted vnode.
         run(["/bin/dd", "if=/dev/zero", "of=/dev/r" + name + "c", "bs=1m", "count=1"])
         run(["/sbin/disklabel", "-wAT-", name], b"/ *\n")
         run(["/sbin/disklabel", "-E", name], b"d a\na a\n64\n*\nMSDOS\nw\nq\n")
+        extent = reader_extent(run(["/sbin/disklabel", name]), before["bytes"], seed["bytes"])
+        if observe_auxiliary() != before:
+            raise RuntimeError("VeraCrypt auxiliary fixture changed before the seed copy")
         run(["/bin/dd", "if=" + str(raw_seed), "of=" + mapped, "bs=1m"])
-        native_command = (["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
-                          if args.filesystem == "ext4" else [tool, "-X", "ro", "-o", "32768", auxiliary_image, native_mount])
-        result["native_reader_source"] = "mapped block partition" if args.filesystem == "ext4" else "existing VeraCrypt decrypted regular auxiliary image at offset 32768; libyal rejects OpenBSD block-device size"
+        if observe_auxiliary() != before:
+            raise RuntimeError("VeraCrypt auxiliary fixture changed during the seed copy")
+        result["reader_extent"] = extent
+        result["reader_auxiliary_identity"] = before
+        if args.filesystem == "ext4":
+            native_command = ["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
+            result["native_reader_source"] = "mapped block partition"
+        else:
+            native_command = [tool, "-X", "ro", "-o", str(extent["offset"]), auxiliary_image, native_mount]
+            result["native_reader_source"] = "VeraCrypt auxiliary image"
         run(native_command)
         try:
             observed = hashes(native_mount)
