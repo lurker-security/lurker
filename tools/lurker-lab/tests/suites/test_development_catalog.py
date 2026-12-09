@@ -26,7 +26,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="distribution")
 
     def test_regression_selection_freezes_r01_only_on_admitted_native_hosts(self):
-        hosts = sorted(LINUX | {'freebsd'})
+        hosts = sorted(LINUX | {'freebsd', 'netbsd'})
         registered = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(hosts, '1' * 64, registered, suite='regression')
         self.assertEqual(catalog['kind'], 'regression-pilot')
@@ -39,8 +39,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')
-        with self.assertRaisesRegex(ValueError, 'Linux or FreeBSD'):
-            development_catalog(['netbsd'], '1' * 64, registered, suite='regression')
+        with self.assertRaisesRegex(ValueError, 'Linux, FreeBSD, or NetBSD'):
+            development_catalog(['openbsd'], '1' * 64, registered, suite='regression')
 
     def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
         registry = supported_operations("archlinux")

@@ -49,8 +49,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('storage development selection currently requires Linux, FreeBSD, or NetBSD hosts')
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
-    if suite == 'regression' and not set(hosts) <= LINUX | {'freebsd'}:
-        raise ValueError('regression development selection currently requires Linux or FreeBSD hosts')
+    if suite == 'regression' and not set(hosts) <= STORAGE_HOSTS:
+        raise ValueError('regression development selection currently requires Linux, FreeBSD, or NetBSD hosts')
     if suite == 'freebsd-profile' and set(hosts) != {'freebsd'}:
         raise ValueError('FreeBSD GELI profile development requires the FreeBSD host')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:

@@ -46,6 +46,25 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "NetBSD CGD"):
                 worker.storage_payload_manifest(path)
 
+    def test_sqlite_manifest_keeps_the_same_cgd_chain_and_requires_reopen_identity(self):
+        self.manifest.pop("inputs")
+        self.manifest.update(profile="installed-netbsd-sqlite-v1", expected_profile=None)
+        path = self.directory / "manifest.json"
+        with patch("platform.system", return_value="NetBSD"):
+            path.write_text(json.dumps(self.manifest))
+            self.assertEqual(worker.storage_payload_manifest(path), self.manifest)
+            self.manifest["phase"] = "append"
+            path.write_text(json.dumps(self.manifest))
+            with self.assertRaisesRegex(ValueError, "original database identity"):
+                worker.storage_payload_manifest(path)
+            self.manifest["expected_profile"] = {"database": {"inode": 42}, "directory": {"inode": 43}}
+            path.write_text(json.dumps(self.manifest))
+            self.assertEqual(worker.storage_payload_manifest(path), self.manifest)
+            self.chain["wapbl"] = False
+            path.write_text(json.dumps(self.manifest))
+            with self.assertRaisesRegex(ValueError, "NetBSD CGD"):
+                worker.storage_payload_manifest(path)
+
     def test_worker_passes_only_fixed_mount_observation_to_netbsd_administrator(self):
         packets = []
 

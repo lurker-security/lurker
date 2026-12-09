@@ -50,9 +50,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
     route=getattr(fixture,'filesystem_route',None)
     chain = fixture.state['current_chain']
     if isinstance(fixture, NetBSDStorageFixture):
-        if sqlite:
-            raise ValueError('NetBSD encrypted workload does not implement the SQLite case')
-        profile, native = 'installed-netbsd-storage-v1', {'transaction': fixture.transaction}
+        profile = 'installed-netbsd-sqlite-v1' if sqlite else 'installed-netbsd-storage-v1'
+        native = {'transaction': fixture.transaction}
     elif isinstance(fixture, FreeBSDStorageFixture):
         profile = 'installed-freebsd-sqlite-v1' if sqlite else 'installed-freebsd-storage-v1'
         native = {'md': chain['md']['unit']}

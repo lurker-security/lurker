@@ -85,7 +85,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "openbsd": "build, installed OpenBSD O04 CryFS authorization, S01 and age passphrase cases",
                      "netbsd": "build, installed NetBSD N05 CryFS file I/O and mapping, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
-                     "regression": "build, installed Linux and FreeBSD R01, S01 and age passphrase cases",
+                     "regression": "build, installed Linux, FreeBSD and NetBSD R01, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header controls, S01 and age passphrase cases",
                      "linux-cross-mode": "build, Linux L02 VeraCrypt cross-mode case, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",

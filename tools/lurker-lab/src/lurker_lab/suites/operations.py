@@ -71,7 +71,7 @@ def supported_operations(host_id):
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE})
     if host_id == 'netbsd':
-        result.update({'cli-storage', 'helper-storage', NETBSD_CRYFS_MAPPING})
+        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING})
     if host_id == "openbsd":
         result.add(OPENBSD_CRYFS_AUTHORIZATION)
     if host_id in LINUX:

@@ -24,7 +24,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})
         self.assertEqual(supported_operations("gentoo"), linux_common | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"),
-                         supported_operations("dragonflybsd") | {"cli-storage", "helper-storage", "netbsd-cryfs-mapping"})
+                         supported_operations("dragonflybsd") | {"cli-storage", "helper-storage", "sqlite-profile",
+                                                                  "netbsd-cryfs-mapping"})
         self.assertEqual(supported_operations("openbsd"),
                          supported_operations("dragonflybsd") | {"openbsd-cryfs-authorization"})
         self.assertIn("release-build", supported_operations("macos"))

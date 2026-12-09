@@ -15,7 +15,7 @@ from lurker_lab.suites.storage_recipe import storage_case_recipe, storage_smoke_
 
 class SQLiteRecipeControls(unittest.TestCase):
     def test_each_native_case_keeps_b05_default_backend_cli_and_every_sql_assertion(self):
-        for host in sorted(LINUX | {'freebsd'}):
+        for host in sorted(LINUX | {'freebsd', 'netbsd'}):
             recipe = sqlite_profile_recipe(host)
             row = {name: recipe[name] for name in ('host', 'key', 'id', 'suite', 'requires')}
             row.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
@@ -39,7 +39,7 @@ class SQLiteRecipeControls(unittest.TestCase):
             self.assertEqual(identifiers[-2:], ['native-inventory-restored', 'cleanup-complete'])
 
     def test_canonical_smoke_recipe_is_unchanged_and_dispatch_is_exact(self):
-        for host in ('debian', 'freebsd'):
+        for host in ('debian', 'freebsd', 'netbsd'):
             original = storage_smoke_recipe(host, 'S03')
             selected = storage_case_recipe(host, 'R01')
             selected['parameters']['profile']['backend'] = 'changed'
@@ -49,5 +49,5 @@ class SQLiteRecipeControls(unittest.TestCase):
             with self.assertRaises(ValueError): storage_case_recipe(host, 'R02')
 
     def test_unimplemented_native_adapters_cannot_select_r01(self):
-        for host in set(HOST_IDS) - (LINUX | {'freebsd'}):
+        for host in set(HOST_IDS) - (LINUX | {'freebsd', 'netbsd'}):
             with self.assertRaises(ValueError): sqlite_profile_recipe(host)
