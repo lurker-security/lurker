@@ -91,6 +91,24 @@ class OpenBSDImportAssertions(unittest.TestCase):
         with self.assertRaises(ValueError):
             IMPORTS.owned_auxiliary(observation, "vnd2", path)
 
+    def test_native_reader_closes_its_mount_after_partial_startup_failure(self):
+        target = Path("/private-native-fixture/mount")
+        command = ["/usr/local/bin/fsxfsmount", target]
+        runner = mock.Mock(side_effect=[RuntimeError("Reader startup failed"), None])
+        with mock.patch.object(IMPORTS.os.path, "ismount", side_effect=[False, True, False]):
+            with self.assertRaisesRegex(RuntimeError, "startup failed"):
+                with IMPORTS.native_reader(runner, command, target):
+                    self.fail("Reader workload ran after partial startup")
+        self.assertEqual(runner.call_args_list, [mock.call(command), mock.call(["/sbin/umount", target])])
+
+    def test_native_reader_does_not_touch_existing_mount(self):
+        runner = mock.Mock()
+        with mock.patch.object(IMPORTS.os.path, "ismount", return_value=True):
+            with self.assertRaisesRegex(RuntimeError, "newly created mountpoint"):
+                with IMPORTS.native_reader(runner, ["fsxfsmount"], Path("/existing")):
+                    self.fail("Reader used an existing mount")
+        runner.assert_not_called()
+
     def test_create_rejection_requires_a_policy_diagnostic_and_no_target(self):
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
