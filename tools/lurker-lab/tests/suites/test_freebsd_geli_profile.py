@@ -15,10 +15,10 @@ from lurker_lab.suites.freebsd_geli_profile import decode_geli_smoke_profile, re
 IMAGE_BYTES = 536870912
 
 
-def sector():
+def sector(sector_bytes=4096):
     packet = bytearray(512)
     packet[:16] = b'GEOM::ELI\0\0\0\0\0\0\0'
-    struct.pack_into('<IIHHHQIBi', packet, 16, 7, 0x200, 22, 256, 0, IMAGE_BYTES, 4096, 1, 600000)
+    struct.pack_into('<IIHHHQIBi', packet, 16, 7, 0x200, 22, 256, 0, IMAGE_BYTES, sector_bytes, 1, 600000)
     packet[47:495] = bytes((index % 251) + 1 for index in range(448))
     return seal(packet)
 
@@ -29,6 +29,16 @@ def seal(packet):
 
 
 class GeliProfileControls(unittest.TestCase):
+    def test_explicit_512_byte_profile_requires_matching_native_geometry(self):
+        profile = decode_geli_smoke_profile(sector(512), IMAGE_BYTES, sector_size=512)
+        self.assertEqual(profile['sector_bytes'], 512)
+        self.assertEqual(profile['metadata_sector_bytes'], 512)
+        with self.assertRaises(ValueError):
+            decode_geli_smoke_profile(sector(), IMAGE_BYTES, sector_size=512)
+        for size in (0, 1024, '512', True):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                decode_geli_smoke_profile(sector(512), IMAGE_BYTES, sector_size=size)
+
     def test_native_layout_projects_only_fixed_public_profile_fields(self):
         packet = sector()
         profile = decode_geli_smoke_profile(packet, IMAGE_BYTES)
