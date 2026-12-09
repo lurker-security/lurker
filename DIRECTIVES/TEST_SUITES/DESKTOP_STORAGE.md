@@ -29,7 +29,7 @@ Require the Slint software renderer, C compiler, Xvfb, xauth, and xdotool.
 Require the native dm-crypt capability and capacity for both the private display and encrypted fixture.
 Use the original frozen suite archive and all four pinned storage inputs.
 If an input is unavailable, block the case before fixture preparation.
-Use STORAGE_INPUTS.md and STORAGE_FRONTENDS.md for the input and source checks.
+Use FIXTURES.md and STORAGE_FRONTENDS.md for the input and source checks.
 
 Use a private authenticated X11 display with the fixed Linux light profile at 1340 by 860 pixels and 100% scale.
 Use DESKTOP_INPUT.md and DESKTOP_MANAGE.md for the input events and control observations.
