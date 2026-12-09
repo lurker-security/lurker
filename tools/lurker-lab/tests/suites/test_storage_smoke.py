@@ -83,13 +83,15 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                                             'device':2049,'inode':74 if self.bad_created_source else 73}}},
                 'response':{'response_valid':True,'ok':True,'error_absent':True,'stderr_empty':True}}
 
-    def fixture(self,case,inputs,identity,environment,owner):
+    def fixture(self,case,inputs,identity,environment,owner,*,ufs2_driver_sha256=None):
         uid,gid=os.getuid(),os.getgid();source={'uid':uid,'gid':gid,'mode':0o100600,'links':1,'bytes':536870912,'device':2049,'inode':73}
         profile={'format':'luks2','cipher':'aes-xts-plain64','key_bits':512,'kdf':'argon2id',
                  'metadata_copies':2,'metadata_checksums_valid':True,'payload_bytes':520093696}
         root='/var/db/lurker-lab/storage-fixtures/'+'c'*32
         claim={'source_parent':root+'/source','source_parent_identity':{},'image':root+'/source/image',
                'mountpoint':root+'/mnt','mountpoint_identity':{},'source':None,'profile':None}
+        if ufs2_driver_sha256 is not None:
+            claim['filesystem']={'type':'ufs2','driver_sha256':ufs2_driver_sha256}
         native=SimpleNamespace(case=case,transaction='c'*32,uncertain=False,sequence=0,state=None,claim=claim)
         def operation(action,**kwargs):
             self.native_calls.append(action);native.sequence+=1
@@ -102,6 +104,14 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                        'mapper':{'loop':'/dev/loop7','readonly':False,'bytes':520093696,
                                  'target':{'target':'crypt','status_payload_empty':True,'length_sectors':1015808}},
                        'btrfs':{'device_bytes':520093696}}
+                if ufs2_driver_sha256 is not None:
+                    mount.update(filesystem='fuse',mount_id='101')
+                    chain['mapper']['path']='/dev/dm-7'
+                    del chain['btrfs']
+                    chain['ufs2']={
+                        'filesystem':'ufs2','mount_id':'101','mapper':'/dev/dm-7',
+                        'driver':{'executable':{'sha256':ufs2_driver_sha256}},
+                    }
                 native.state.update(status='open',current_chain=chain)
             elif action.startswith('observe-close-'):
                 native.state.update(status='closed',next_phase=native.state['next_phase']+1,
@@ -126,6 +136,8 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         else:
             ids=['namespace-'+name for name in NAMESPACE_ACTIONS] if phase=='namespace' else ['payload-'+phase+'-'+name for name in payload_actions(phase)]
         for index,identifier in enumerate(ids):case.check(identifier,not (self.bad_payload and index==4))
+        if case.recipe['id']=='D04' and phase=='namespace':
+            case.check('namespace-worker-exit',0,exit_value=0)
         case.check(('namespace-' if phase=='namespace' else 'payload-'+phase+'-')+'source-chain-stable',True)
         return {'receipt': {'profile_identity': {'database': {'inode': 17}, 'directory': {'inode': 11}}}}
 
@@ -182,6 +194,24 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                          ['installed-artifact-match','installed-rpm-match','corrected-ufs2-driver-match'])
         self.assertEqual(self.native_calls,[])
         self.assertEqual(self.frontend_calls,[])
+
+    def test_fedora_distribution_runs_namespace_and_releases_the_same_ufs2_fixture(self):
+        self.owner['host_id']=self.identity.host_id='fedora'
+        case=self.make_case('D04')
+        module='lurker_lab.suites.storage_smoke.'
+
+        def admit(current, inputs, identity, state):
+            current.check('installed-rpm-match',True)
+            current.check('corrected-ufs2-driver-match',True)
+            return 'a'*64
+
+        with patch(module+'admit_fedora_ufs2', side_effect=admit), \
+             patch(module+'read_ufs_formatter',return_value={'ready':True}):
+            self.run_case(case)
+        self.assertEqual([step['id'] for step in case.steps],[step['id'] for step in case.recipe['assertions']])
+        self.assertEqual(self.fixtures[-1].claim['filesystem'],{'type':'ufs2','driver_sha256':'a'*64})
+        self.assertEqual(self.payload_calls,['write','namespace','append','verify'])
+        self.assertEqual((case.status,case.cleanup,self.native_calls[-1]),('PASS','clean','retire'))
 
     def test_payload_failure_keeps_its_first_assertion_and_uses_one_ordinary_close(self):
         case=self.make_case('S03');self.bad_payload=True
