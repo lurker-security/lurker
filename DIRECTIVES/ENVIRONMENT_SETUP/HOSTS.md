@@ -38,6 +38,7 @@ It selects this repository for the initial pkgin installation:
 https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.0/All
 The native package supplies its repository configuration.
 Setup then runs `pkgin -y update` before installing Git, Python, and the other initial tools.
+Setup installs the pkgsrc `patch` package and selects `/usr/pkg/bin/gpatch` as `patch` for build and source tests.
 Keep the native HTTPS and package verification policy. Preserve an unresolved bootstrap and its lock.
 If the NetBSD catalog offers multiple versions, use `pkgin -n -p install PACKAGE`
 to obtain the native selection without installation. Freeze that selected version.
