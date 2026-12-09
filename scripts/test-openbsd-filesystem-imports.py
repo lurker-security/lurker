@@ -123,6 +123,7 @@ def main():
     parser.add_argument("--raw-image", required=True, type=Path)
     parser.add_argument("--seed-sha256", required=True)
     parser.add_argument("--cycles", type=int, choices=[1, 2], default=2)
+    parser.add_argument("--reader-only", action="store_true", help="run the seeded reader case without a create attempt")
     args = parser.parse_args()
     if platform.system() != "OpenBSD" or os.geteuid() != 0:
         parser.error("Run on an assigned OpenBSD host with administrator authorization")
@@ -202,8 +203,11 @@ def main():
         # Native label outside the imported filesystem, preserving partition a
         # when VeraCrypt closes and reopens its encrypted vnode.
         run(["/bin/dd", "if=/dev/zero", "of=/dev/r" + name + "c", "bs=1m", "count=1"])
-        run(["/sbin/disklabel", "-wAT-", name], b"/ *\n")
-        run(["/sbin/disklabel", "-E", name], b"d a\na a\n64\n*\nMSDOS\nw\nq\n")
+        for argv, settings in ((["/sbin/disklabel", "-wAT-", name], b"/ *\n"),
+                               (["/sbin/disklabel", "-E", name], b"d a\na a\n64\n*\nMSDOS\nw\nq\n")):
+            if observe_auxiliary() != before:
+                raise RuntimeError("VeraCrypt auxiliary fixture changed before disklabel")
+            run(argv, settings)
         extent = reader_extent(run(["/sbin/disklabel", name]), before["bytes"], seed["bytes"])
         if observe_auxiliary() != before:
             raise RuntimeError("VeraCrypt auxiliary fixture changed before the seed copy")
@@ -255,7 +259,8 @@ def main():
             if status["exit_code"] or status["timed_out"] or os.path.ismount(mountpoint):
                 raise RuntimeError("Readonly CLI close failed")
             cli_mounted = False
-        result["create_refused"] = refused_create(args.binary, args.filesystem, directory, password)
+        if not args.reader_only:
+            result["create_refused"] = refused_create(args.binary, args.filesystem, directory, password)
         result["status"] = "passed"
     except Exception as error:
         result["status"] = "failed"
