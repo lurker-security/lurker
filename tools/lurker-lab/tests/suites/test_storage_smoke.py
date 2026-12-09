@@ -32,6 +32,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.inputs=SimpleNamespace(environment={'PATH':'/usr/bin:/bin'},tools={'python': '/assigned/python'},
                                     tools_archive='/inert/tools.zip',tools_sha256='1'*64)
         self.inventory={'valid':True,'schema':1,'mounts':[],'devices':[]};self.frontend_calls=[];self.native_calls=[];self.payload_calls=[]
+        self.command_argvs = []
         self.sqlite_identities = []
         self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.bad_created_source=False;self.bad_open_loop=False;self.retained_command=None;self.fixtures=[]
         self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_leaf_matches',return_value=True))
@@ -46,8 +47,12 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.enterContext(patch('lurker_lab.suites.storage_smoke.LinuxStorageFixture',side_effect=self.fixture))
 
     def admit_cli(self,case,state):case.check('installed-artifact-match',True);return '/usr/lib/lurker/bin/lurker'
-    def admit_helper(self,case,state):
-        self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/usr/lib/lurker/bin/lurker-helper'
+    def admit_helper(self,case,state,*,installed_cli=None):
+        if installed_cli is None:
+            self.admit_cli(case,state)
+        else:
+            self.assertEqual(installed_cli, '/usr/lib/lurker/bin/lurker')
+        case.check('installed-helper-admitted',True);return '/usr/lib/lurker/bin/lurker-helper'
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
 
     def make_case(self,identifier):
@@ -67,6 +72,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
 
     def command(self,case,label,argv):
         self.frontend_calls.append(label)
+        self.command_argvs.append(argv)
         retained=label==self.retained_command
         if retained:case.retained.append({'kind':'process','pid':2001,'signature':'original child','reason':'timeout'})
         return {'status':'timeout' if retained else 'completed','retained':retained,'exit':None if retained else 1 if label==self.bad_command else 0,
@@ -83,13 +89,15 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                                             'device':2049,'inode':74 if self.bad_created_source else 73}}},
                 'response':{'response_valid':True,'ok':True,'error_absent':True,'stderr_empty':True}}
 
-    def fixture(self,case,inputs,identity,environment,owner):
+    def fixture(self,case,inputs,identity,environment,owner,*,ufs2_driver_sha256=None):
         uid,gid=os.getuid(),os.getgid();source={'uid':uid,'gid':gid,'mode':0o100600,'links':1,'bytes':536870912,'device':2049,'inode':73}
         profile={'format':'luks2','cipher':'aes-xts-plain64','key_bits':512,'kdf':'argon2id',
                  'metadata_copies':2,'metadata_checksums_valid':True,'payload_bytes':520093696}
         root='/var/db/lurker-lab/storage-fixtures/'+'c'*32
         claim={'source_parent':root+'/source','source_parent_identity':{},'image':root+'/source/image',
                'mountpoint':root+'/mnt','mountpoint_identity':{},'source':None,'profile':None}
+        if ufs2_driver_sha256 is not None:
+            claim["filesystem"] = {"type": "ufs2", "driver_sha256": ufs2_driver_sha256}
         native=SimpleNamespace(case=case,transaction='c'*32,uncertain=False,sequence=0,state=None,claim=claim)
         def operation(action,**kwargs):
             self.native_calls.append(action);native.sequence+=1
@@ -102,6 +110,12 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                        'mapper':{'loop':'/dev/loop7','readonly':False,'bytes':520093696,
                                  'target':{'target':'crypt','status_payload_empty':True,'length_sectors':1015808}},
                        'btrfs':{'device_bytes':520093696}}
+                if ufs2_driver_sha256 is not None:
+                    mount.update(filesystem="fuse.ufs", mount_id="ufs2-mount")
+                    chain["mapper"]["path"] = "/dev/dm-7"
+                    chain["ufs2"] = {"filesystem": "ufs2", "mount_id": mount["mount_id"], "mapper": "/dev/dm-7",
+                                     "driver": {"executable": {"sha256": ufs2_driver_sha256}}}
+                    del chain["btrfs"]
                 native.state.update(status='open',current_chain=chain)
             elif action.startswith('observe-close-'):
                 native.state.update(status='closed',next_phase=native.state['next_phase']+1,
@@ -200,6 +214,24 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                          ["installed-artifact-match", "installed-deb-match", "corrected-ufs2-driver-match"])
         self.assertEqual(self.native_calls, [])
         self.assertEqual(self.frontend_calls, [])
+
+    def test_debian_keeps_each_ufs2_open_on_the_installed_helper(self):
+        case = self.make_case("D02")
+        module = "lurker_lab.suites.storage_smoke."
+
+        def admit(current, inputs, identity, state):
+            current.check("installed-deb-match", True)
+            current.check("corrected-ufs2-driver-match", True)
+            return "a" * 64
+
+        with (patch(module + "admit_debian_ufs2", side_effect=admit),
+              patch(module + "read_ufs_formatter", return_value={"ready": True})):
+            self.run_case(case)
+        self.assertEqual(self.command_argvs[0][:6],
+                         ["/usr/lib/lurker/bin/lurker", "create", "--type", "luks", "--filesystem", "ufs2"])
+        self.assertEqual(self.command_argvs[1:], [["/usr/lib/lurker/bin/lurker-helper", "run"]] * 6)
+        self.assertEqual([step["id"] for step in case.steps], [step["id"] for step in case.recipe["assertions"]])
+        self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ("PASS", "clean", "retire"))
 
     def test_payload_failure_keeps_its_first_assertion_and_uses_one_ordinary_close(self):
         case=self.make_case('S03');self.bad_payload=True
