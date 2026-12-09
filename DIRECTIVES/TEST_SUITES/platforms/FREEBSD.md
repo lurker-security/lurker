@@ -54,3 +54,12 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-ufs2-pefs
 ```
 
 The script gives one private UFS2 memory disk to the assigned login. It runs the password and binary keyfile cases separately. It checks the package's PEFS kernel version, the payload hashes, and the two PEFS metadata files. It closes the original UFS2 backing and checks the native inventory. Keep the credential results and the cleanup receipt.
+
+For F03, put `scripts/test-freebsd-cryfs-backing.py` beside the F04 script and its support scripts. Use the same scratch directory, test login, product revision, and fixed PDF. Install the native NTFS and exFAT tools before you start.
+
+```sh
+sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-cryfs-backing.py \
+  --root /absolute/path/to/scratch --login "$login" --commit "$product_commit" --pdf "$bitcoin_pdf"
+```
+
+The script checks that the installed FreeBSD CryFS patch list is empty. It formats and mounts each plain backing in a separate memory disk. It runs installed CryFS as the test login. It retires the first native backing before it starts the second one. Keep the package provenance, payload results, and native cleanup evidence.
