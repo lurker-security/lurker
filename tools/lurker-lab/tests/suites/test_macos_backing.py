@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.macos_backing import IMAGE_BYTES, backing_command, backing_file, exact_transport
+from lurker_lab.suites.macos_backing import IMAGE_BYTES, backing_command, backing_file, backing_transport, exact_transport
 
 
 class MacBackingControls(unittest.TestCase):
@@ -20,6 +20,12 @@ class MacBackingControls(unittest.TestCase):
         exfat = backing_command('exfat', '/driver', '/case/source', '/case/mount', 777, 44)
         self.assertEqual(exfat[-2:], ['/case/source', '/case/mount'])
         self.assertIn('uid=777,gid=44', exfat[3])
+
+    def test_macfuse_ext2_mount_type_is_admitted_only_for_the_ext4_backing(self):
+        line = '/case/owned.cdr on /case/backing (macfuse_ext2, local, nodev, nosuid, synchronous)'
+        self.assertTrue(backing_transport(line, 'ext4'))
+        self.assertFalse(backing_transport(line, 'exfat'))
+        self.assertFalse(backing_transport('/case/owned.cdr on /case/backing (macfuse_ext2, read-only)', 'ext4'))
 
     def test_plain_exfat_requires_the_matching_regular_file_geometry(self):
         with tempfile.TemporaryDirectory() as directory:
