@@ -115,6 +115,8 @@ def required_tools(recipe):
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
         return {"git", "python", "cc"}
+    if operation == 'macos-native-reopen' and recipe['parameters']['backend'] in {'veracrypt', 'gocryptfs', 'cryfs'}:
+        return {'python', 'cc'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing",
                      "sqlite-profile", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping"}:

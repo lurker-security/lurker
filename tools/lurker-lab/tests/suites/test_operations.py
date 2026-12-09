@@ -64,6 +64,19 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
 
+    def test_macos_fuse_reopen_dispatches_with_the_native_mount_compiler(self):
+        from lurker_lab.suites.macos_fuse_reopen import BACKENDS, macos_fuse_reopen_recipe
+        from lurker_lab.suites.worker import required_tools
+
+        context = {'inputs': object(), 'identity': SimpleNamespace(host_id='macos'), 'state': {}, 'archive': object()}
+        for backend in BACKENDS:
+            with self.subTest(backend=backend):
+                case = SimpleNamespace(recipe=macos_fuse_reopen_recipe(backend))
+                self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
+                with patch('lurker_lab.suites.operations.macos_fuse_reopen_case') as worker:
+                    self.assertIs(execute_case(case, context), worker.return_value)
+                    worker.assert_called_once_with(case, context['inputs'], context['identity'], context['state'], context['archive'])
+
     def test_btrfs_v01_requires_both_filesystem_and_encryption_modules(self):
         from lurker_lab.suites.linux_btrfs_recipe import linux_btrfs_recipe
         from lurker_lab.suites.worker import required_capabilities
