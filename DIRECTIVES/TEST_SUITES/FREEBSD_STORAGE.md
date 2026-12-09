@@ -28,7 +28,18 @@ https://github.com/freebsd/freebsd-src/blob/releng/15.1/lib/geom/eli/geom_eli.c
 Run `test_freebsd_geli_profile.py` on FreeBSD for bounded reads, changed metadata, wrong profiles,
 checksum refusal, descriptor access, and private output checks.
 Its generated sectors provide parser evidence only.
-Native GELI fixture generation and installed Lurker lifecycle acceptance remain required.
+
+Run `test_freebsd_geli_profile_native.py` on an assigned FreeBSD VM with the stock `geom_eli` module loaded.
+Use the original host lock and protected OS Python. Create a private 512 MiB image and a native MD provider.
+Run the native GELI initializer with the fixed profile. Send the generated password through private stdin.
+Discard initializer output. Keep the password in memory only.
+Detach the original MD provider before the closed-image profile read.
+Require acceptance of the native metadata and refusal of a changed checksum in memory.
+Remove only the owned image. Require the initial device inventory before lock release.
+
+Run `test_freebsd_geli_control.py` for refusal, ambiguous attachment, pending command, and cleanup checks.
+Do not repeat an uncertain native action. Retain its image and lock.
+These fixture checks provide no installed product acceptance. The complete S03/S04 lifecycle remains required.
 
 ## Remaining native admission
 
