@@ -50,12 +50,28 @@ def verify_trusted(path):
         raise ValueError("Use administrator-owned paths with protected ancestors")
 
 
-def verify_backing_mount(unit, target):
+def verify_backing_mount(unit, target, filesystem="ufs"):
     rows = [line.split() for line in native("/sbin/mount", "-p").splitlines()]
     entries = [row for row in rows if len(row) == 6 and row[1] == str(target)]
-    if (len(entries) != 1 or entries[0][:3] != [f"/dev/{unit}", str(target), "ufs"]
+    if (len(entries) != 1 or entries[0][:3] != [f"/dev/{unit}", str(target), filesystem]
             or "rw" not in entries[0][3].split(",")):
-        raise RuntimeError("The original writable UFS2 mount changed")
+        raise RuntimeError("The original writable backing mount changed")
+
+
+def read_filesystem_receipt(observed, target, login):
+    evidence = Path(observed["receipt"])
+    if (evidence.parent.parent != target or evidence.name != "result.json"
+            or re.fullmatch(r"lurker-fs-cli-[A-Za-z0-9_]{8}", evidence.parent.name) is None):
+        raise RuntimeError("The filesystem evidence is outside the assigned backing")
+    # Read caller-owned evidence with the caller's credentials.
+    read_receipt = ("import os,sys\n"
+                    "fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)\n"
+                    "with os.fdopen(fd, 'rb') as log: sys.stdout.buffer.write(log.read(65537))\n")
+    data = native("/usr/local/bin/sudo", "-n", "-u", login.pw_name, "--",
+                  sys.executable, "-I", "-c", read_receipt, evidence)
+    if len(data.encode()) > 65536:
+        raise RuntimeError("The filesystem evidence exceeds its size bound")
+    return json.loads(data)
 
 
 def main():
@@ -131,19 +147,7 @@ def main():
             receipt["credentials"][credential] = observed
             if observed["status"] != "passed" or observed["mount_remaining"]:
                 raise RuntimeError(f"PEFS {credential} case did not close cleanly")
-            evidence = Path(observed["receipt"])
-            if (evidence.parent.parent != target or evidence.name != "result.json"
-                    or re.fullmatch(r"lurker-fs-cli-[A-Za-z0-9_]{8}", evidence.parent.name) is None):
-                raise RuntimeError("PEFS evidence is outside the assigned backing")
-            # Read caller-owned evidence with the caller's credentials.
-            read_receipt = ("import os,sys\n"
-                            "fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)\n"
-                            "with os.fdopen(fd, 'rb') as log: sys.stdout.buffer.write(log.read(65537))\n")
-            data = native("/usr/local/bin/sudo", "-n", "-u", login.pw_name, "--",
-                          sys.executable, "-I", "-c", read_receipt, evidence)
-            if len(data.encode()) > 65536:
-                raise RuntimeError("PEFS evidence exceeds its size bound")
-            record = json.loads(data)
+            record = read_filesystem_receipt(observed, target, login)
             with (case / f"{credential}.json").open("x") as stream:
                 json.dump(record, stream, indent=2)
             if record["pefs_metadata_preserved_after_close"] != ["write", "append", "verify"]:

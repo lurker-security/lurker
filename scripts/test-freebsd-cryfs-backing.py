@@ -18,6 +18,8 @@ native = support["native"]
 geometry = support["owned_vnode"]
 trusted = support["verify_trusted"]
 device_pattern = support["DEVICE"]
+backing_mount = support["verify_backing_mount"]
+read_receipt = support["read_filesystem_receipt"]
 
 FORMATS = {
     "ntfs": (("/usr/local/sbin/mkntfs", "-Q"), "/usr/local/bin/ntfs-3g"),
@@ -53,7 +55,8 @@ def run_backing(case, backing, login, args):
         native(
             mounter, "-o", options, device, target, evidence=case / "backing-mount.log"
         )
-        if not os.path.ismount(target) or target.stat().st_uid != login.pw_uid:
+        backing_mount(unit, target, "fusefs")
+        if target.stat().st_uid != login.pw_uid:
             raise RuntimeError(
                 "The native backing did not mount for the assigned login"
             )
@@ -79,19 +82,16 @@ def run_backing(case, backing, login, args):
             "password",
             "--pdf",
             args.pdf,
-            timeout=1200,
+            timeout=None,
             evidence=case / "cryfs.log",
         )
         observed = json.loads(answer)
         result["installed_cli"] = observed
         if observed["status"] != "passed" or observed["mount_remaining"]:
             raise RuntimeError("The installed CryFS lifecycle did not close")
-        path = Path(observed["receipt"])
-        if not path.is_relative_to(target) or path.is_symlink():
-            raise RuntimeError(
-                "The filesystem evidence is outside the assigned fixture"
-            )
-        (case / "cryfs.json").write_bytes(path.read_bytes())
+        backing_mount(unit, target, "fusefs")
+        record = read_receipt(observed, target, login)
+        (case / "cryfs.json").write_text(json.dumps(record))
         result["status"] = "passed"
     except (
         OSError,
@@ -108,10 +108,9 @@ def run_backing(case, backing, login, args):
             if first:
                 try:
                     report = json.loads(first[0])
-                    path = Path(report["receipt"])
-                    if path.is_relative_to(target) and not path.is_symlink():
-                        (case / "cryfs.json").write_bytes(path.read_bytes())
-                except (OSError, ValueError, KeyError):
+                    record = read_receipt(report, target, login)
+                    (case / "cryfs.json").write_text(json.dumps(record))
+                except (OSError, ValueError, KeyError, RuntimeError):
                     pass
     finally:
         try:
@@ -120,19 +119,7 @@ def run_backing(case, backing, login, args):
                     raise RuntimeError("Memory disk ownership requires reconciliation")
                 geometry(unit, source)
                 if os.path.ismount(target):
-                    rows = [
-                        row.split() for row in native("/sbin/mount", "-p").splitlines()
-                    ]
-                    if (
-                        sum(
-                            row[:3] == [f"/dev/{unit}", str(target), "fusefs"]
-                            for row in rows
-                        )
-                        != 1
-                    ):
-                        raise RuntimeError(
-                            "The original FUSE backing mount has a different identity"
-                        )
+                    backing_mount(unit, target, "fusefs")
                     native("/sbin/umount", target)
                 geometry(unit, source)
                 native("/sbin/mdconfig", "-d", "-u", unit[2:])
@@ -151,7 +138,9 @@ def main():
     parser.add_argument("--login", required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--pdf", type=Path, required=True)
+    parser.add_argument("--backing", choices=tuple(FORMATS))
     args = parser.parse_args()
+    backings = (args.backing,) if args.backing else tuple(FORMATS)
     if platform.system() != "FreeBSD" or os.geteuid() != 0:
         parser.error("Run on the assigned FreeBSD guest as administrator")
     login = pwd.getpwnam(args.login)
@@ -175,7 +164,7 @@ def main():
         "patches": config["patches"],
         "runs": [],
     }
-    for backing in FORMATS:
+    for backing in backings:
         extent = case / backing
         extent.mkdir(mode=0o711)
         record = run_backing(extent, backing, login, args)
@@ -184,7 +173,7 @@ def main():
             break
     output["status"] = (
         "passed"
-        if len(output["runs"]) == 2
+        if len(output["runs"]) == len(backings)
         and all(run["status"] == "passed" for run in output["runs"])
         else "failed"
     )

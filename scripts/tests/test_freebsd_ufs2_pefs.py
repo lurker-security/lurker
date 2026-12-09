@@ -21,5 +21,12 @@ class FreeBSDPEFSBackingTests(unittest.TestCase):
         for listing in ("", match.replace("/dev/md4", "/dev/md5"), match.replace("rw,", "ro,"),
                         match.replace(" ufs ", " pefs "), match + "\n" + match):
             with self.subTest(listing=listing), patch.object(pefs, "native", return_value=listing):
-                with self.assertRaisesRegex(RuntimeError, "original writable UFS2 mount"):
+                with self.assertRaisesRegex(RuntimeError, "original writable backing mount"):
                     pefs.verify_backing_mount("md4", target)
+
+    def test_fuse_backing_has_the_same_device_and_access_requirements(self):
+        target = Path("/var/db/lurker-lab/f03/mount")
+        with patch.object(pefs, "native", return_value=f"/dev/md4 {target} fusefs rw 0 0"):
+            pefs.verify_backing_mount("md4", target, "fusefs")
+            with self.assertRaisesRegex(RuntimeError, "original writable backing mount"):
+                pefs.verify_backing_mount("md4", target)
