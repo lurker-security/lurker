@@ -16,6 +16,7 @@ from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.freebsd_geli_case import freebsd_geli_profile_case
 from lurker_lab.suites.freebsd_geli_recipe import OPERATION, freebsd_geli_recipe
 from lurker_lab.suites.operations import execute_case, supported_operations
+from lurker_lab.suites.terminal_worker import output_options
 
 
 class FreeBSDGeliCaseControls(unittest.TestCase):
@@ -48,6 +49,12 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             development_catalog(['debian'], 'a'*64, {'debian': supported_operations('debian')},
                                 suite='freebsd-profile')
+
+    def test_create_failure_diagnostics_are_fixed_literals_on_withheld_output(self):
+        options = freebsd_geli_recipe('btrfs')['parameters']
+        patterns = options['private_diagnostics']['create']
+        self.assertEqual(output_options(True, patterns)['output_policy'], 'withhold')
+        self.assertEqual(patterns['btrfs-converter'], '/usr/local/sbin/ntfs2btrfs failed')
 
     def run_case(self, filesystem, observed_sector, expected_failure=None):
         with tempfile.TemporaryDirectory() as directory:

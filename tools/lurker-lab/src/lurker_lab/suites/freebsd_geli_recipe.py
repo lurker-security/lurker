@@ -7,6 +7,15 @@ from .storage_recipe import storage_command_assertions
 
 FILESYSTEMS = {'xfs': 512, 'btrfs': 512, 'ufs2': 4096}
 OPERATION = 'freebsd-geli-profile'
+CREATE_DIAGNOSTICS = {
+    'geli-command': '/sbin/geli failed',
+    'ntfs-formatter': '/usr/local/sbin/mkntfs failed',
+    'btrfs-converter': '/usr/local/sbin/ntfs2btrfs failed',
+    'xfs-formatter': '/usr/local/sbin/mkfs.xfs failed',
+    'ufs-formatter': '/sbin/newfs failed',
+    'provider-geometry': 'requires the exact decrypted provider',
+    'no-space': 'No space left on device',
+}
 
 
 def freebsd_geli_recipe(filesystem):
@@ -19,7 +28,8 @@ def freebsd_geli_recipe(filesystem):
         'artifact_kind': 'installed', 'timeout_seconds': 900, 'requires': [key_for('freebsd', 'B05')],
         'fixture': 'encrypted-file', 'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
         'parameters': {'filesystem': filesystem, 'size_gb': '0.5', 'frontend': 'cli', 'force': False,
-                       'input_channel': 'private-hidden-terminal', 'output_policy': 'withhold'},
+                       'input_channel': 'private-hidden-terminal', 'output_policy': 'withhold',
+                       'private_diagnostics': {'create': dict(CREATE_DIAGNOSTICS)}},
         'assertions': [
             assertion('installed-artifact-match'), assertion('storage-inventory-readable'),
             assertion('source-parent-admitted'), *storage_command_assertions('cli', 'create'),
