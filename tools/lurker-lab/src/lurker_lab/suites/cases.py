@@ -140,12 +140,21 @@ class Case:
         self.guard()
         if (self.status not in {'PASS','FAIL'} or self.retained or self.recipe.get('operation') not in {'cli-storage','sqlite-profile'}
                 or self.recipe.get('cleanup')!='release-owned-storage'
-                or not isinstance(argv,list) or len(argv)!=5 or argv[1:4]!=['unmount','--type','auto']
-                or any(not isinstance(value,str) for value in argv)
-                or any(not value.startswith('/') or str(PurePosixPath(value))!=value or '..' in PurePosixPath(value).parts
-                       or any(ord(char)<32 for char in value) for value in (argv[0],argv[4]))
-                or argv[4]=='/' or PurePosixPath(argv[4]).is_relative_to('/dev')):
+                or not isinstance(argv,list) or any(not isinstance(value,str) for value in argv)):
             raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
+        freebsd = self.recipe.get('host') == 'freebsd'
+        close = argv[3:] if freebsd else argv
+        if (len(close)!=5 or close[1:4]!=['unmount','--type','auto']
+                or any(not value.startswith('/') or str(PurePosixPath(value))!=value or '..' in PurePosixPath(value).parts
+                       or any(ord(char)<32 for char in value) for value in (close[0],close[4]))
+                or close[4]=='/' or PurePosixPath(close[4]).is_relative_to('/dev')):
+            raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
+        if freebsd:
+            from .pkg_inputs import administrator_file
+            if argv[:3] != ['/usr/local/bin/sudo', '-n', '--'] or close[0] != '/usr/local/bin/lurker':
+                raise ValueError('FreeBSD cleanup requires noninteractive sudo and the installed CLI')
+            if administrator_file(argv[0])[0] != argv[0]:
+                raise ValueError('FreeBSD cleanup sudo differs from its administrator path')
         self.cleanup='unknown'
         return self._terminal_operation('cleanup-'+slug(label),argv,cwd,environment,inputs,[],[],timeout_seconds,
                                         {'withhold_output':True,'diagnostics':{}},cleanup=True)

@@ -16,11 +16,7 @@ class CaseStorageCleanupControls(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
         self.inputs=SimpleNamespace(tools={'python':'/assigned/python'},tools_archive='/assigned/tools.zip',tools_sha256='1'*64)
-        recipe={'key':key_for('debian','S03'),'operation':'cli-storage','assertions':[assertion('inert-control')],
-                'timeout_seconds':600,'cleanup':'release-owned-storage'}
-        planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),'assertions':['inert-control']}
-        self.case=Case({'deadline':utc_text(utc_now()+timedelta(seconds=600))},planned,recipe,'2'*64,
-                       self.root/'results',self.root/'work')
+        self.set_case('debian')
         self.argv=['/installed/lurker','unmount','--type','auto','/owned/fixture/mnt']
         self.result={'status':'completed','retained':False,'exit':0,'protocol_valid':True,
                      'guardian':{'pid':2001,'signature':'original guardian'},'process':{'pid':2002,'signature':'original CLI'}}
@@ -28,6 +24,37 @@ class CaseStorageCleanupControls(unittest.TestCase):
             root.mkdir();path=root/'observed.log';path.write_bytes(b'Private terminal output is withheld.\n')
             return self.result|{'argv':argv,'log':str(path)}
         self.native=self.enterContext(patch('lurker_lab.suites.cases.execute_terminal',side_effect=execute))
+
+    def set_case(self, host):
+        recipe = {'key': key_for(host, 'S03'), 'host': host, 'operation': 'cli-storage',
+                  'assertions': [assertion('inert-control')], 'timeout_seconds': 600,
+                  'cleanup': 'release-owned-storage'}
+        planned = {'key': recipe['key'], 'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
+                   'assertions': ['inert-control']}
+        self.case = Case({'deadline': utc_text(utc_now() + timedelta(seconds=600))}, planned, recipe, '2'*64,
+                         self.root/'results', self.root/'work')
+
+    def test_freebsd_cleanup_preserves_the_checked_noninteractive_sudo_arguments(self):
+        self.set_case('freebsd')
+        self.case.status = 'FAIL'
+        argv = ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker', *self.argv[1:]]
+        with patch('lurker_lab.suites.pkg_inputs.administrator_file', return_value=(argv[0], 'a'*64)) as sudo:
+            self.close(argv)
+        sudo.assert_called_once_with(argv[0])
+        self.assertEqual(self.native.call_args.args[0], argv)
+        self.assertEqual(self.native.call_args.kwargs['credentials'], [])
+
+    def test_freebsd_cleanup_rejects_wrappers_interactive_sudo_and_wrong_targets(self):
+        self.set_case('freebsd')
+        argv = ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker', *self.argv[1:]]
+        for wrong in (argv[3:], ['/caller/sudo', *argv[1:]], [argv[0], '-i', *argv[2:]],
+                      argv[:3] + ['/caller/lurker'] + argv[4:], argv[:-1] + ['/dev/md0']):
+            with self.subTest(argv=wrong), self.assertRaises(ValueError):
+                self.close(wrong)
+        with patch('lurker_lab.suites.pkg_inputs.administrator_file', side_effect=ValueError('unsafe sudo')):
+            with self.assertRaisesRegex(ValueError, 'unsafe sudo'):
+                self.close(argv)
+        self.native.assert_not_called()
 
     def close(self,argv=None):
         return self.case.cleanup_private_terminal_operation('normal-close',self.argv if argv is None else argv,
