@@ -1,6 +1,5 @@
 """Verify native process and caller-scope checks without starting a mount."""
 
-import importlib.util
 import json
 from pathlib import Path
 import os
@@ -11,10 +10,7 @@ import unittest
 from unittest import mock
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "test-openbsd-cryfs-authorization.py"
-SPEC = importlib.util.spec_from_file_location("openbsd_cryfs_authorization", SOURCE)
-AUTH = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(AUTH)
+from lurker_lab.suites import openbsd_cryfs_authorization as AUTH
 
 
 class OpenBSDCryFSAuthorization(unittest.TestCase):
