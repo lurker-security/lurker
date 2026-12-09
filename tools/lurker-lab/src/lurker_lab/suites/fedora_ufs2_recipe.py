@@ -29,6 +29,7 @@ def fedora_ufs2_recipe():
         if step["id"] == "installed-artifact-match":
             steps.append(assertion("installed-rpm-match"))
             steps.append(assertion("corrected-ufs2-driver-match"))
+            steps.append(assertion("ufs-formatter-ready"))
         elif step["id"] == "namespace-phase-complete":
             steps.append(assertion("namespace-worker-exit", 0))
     recipe["assertions"] = steps

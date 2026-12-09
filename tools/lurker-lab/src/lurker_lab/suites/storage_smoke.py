@@ -5,6 +5,7 @@ import platform
 import secrets
 
 from lurker_lab.common.records import json_bytes
+from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .mount_paths import mount_root_metadata,open_mount_directory
@@ -18,6 +19,7 @@ from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import cleanup_storage_smoke
+from .linux_ufs_module import read_ufs_formatter, read_ufs_module
 
 
 def storage_leaf_matches(path,expected,uid,gid):
@@ -77,15 +79,27 @@ def helper_opened_source_matches(result,chain,phase):
 def storage_open_chain_matches(chain,claim,identity):
     if identity.system=='FreeBSD':return freebsd_chain_matches(chain,claim,identity)
     try:
+        route=claim.get('filesystem',{'type':'btrfs'})
+        kind=route['type'];filesystem=chain[kind];mount=chain['mount'];mapper=chain['mapper']
+        if kind=='btrfs':
+            matched=mount['filesystem']=='btrfs' and filesystem['device_bytes']==mapper['bytes']
+        elif kind=='ufs1':
+            matched=(mount['filesystem']=='ufs' and filesystem['filesystem']=='ufs1'
+                     and mount['filesystem_device']==mapper['device'] and filesystem['sector_bytes']==512)
+        elif kind=='ufs2':
+            matched=(mount['filesystem'] in {'fuse','fuse.ufs'} and filesystem['filesystem']=='ufs2'
+                     and filesystem['mount_id']==mount['mount_id'] and filesystem['mapper']==mapper['path']
+                     and filesystem['driver']['executable']['sha256']==route['driver_sha256'])
+        else:
+            return False
         return (chain['system']=='Linux' and chain['boot']==identity.boot and chain['image']==claim['image']
                 and chain['source']==claim['source'] and chain['profile']==claim['profile']
-                and storage_default_backend_matches(chain['profile']) and chain['mount']['filesystem']=='btrfs'
-                and chain['mount']['mountpoint']==claim['mountpoint'] and chain['mapper']['loop']==chain['loop']['loop']
+                and storage_default_backend_matches(chain['profile']) and matched
+                and mount['mountpoint']==claim['mountpoint'] and mapper['loop']==chain['loop']['loop']
                 and chain['loop']['autoclear'] is True and chain['loop']['readonly'] is False
                 and chain['mapper']['readonly'] is False and chain['mapper']['target']['target']=='crypt'
                 and chain['mapper']['target']['status_payload_empty'] is True
-                and chain['mapper']['target']['length_sectors']*512==chain['mapper']['bytes']==chain['profile']['payload_bytes']
-                and chain['btrfs']['device_bytes']==chain['mapper']['bytes'])
+                and mapper['target']['length_sectors']*512==mapper['bytes']==chain['profile']['payload_bytes'])
     except (KeyError,TypeError):return False
 
 
@@ -101,6 +115,21 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     frontend=(HelperStorageFrontend(case,inputs,identity,state,environment,owner=owner) if helper else
               CliStorageFrontend(case,inputs,identity,state,environment,owner=owner))
     sqlite = expected['operation'] == 'sqlite-profile'
+    ufs1=expected['operation']=='linux-ufs1-file'
+    d04=expected['operation']=='fedora-ufs2-namespace'
+    driver_sha256=admit_fedora_ufs2(case,inputs,identity,state) if d04 else None
+    if ufs1:
+        module=read_ufs_module(identity)
+        if not module['ready']:
+            case.block('setup',{'capability':'kernel.module.ufs','observed':module})
+        case.add_evidence('ufs-module-selection',module)
+        case.check('ufs-module-selected',True)
+    if ufs1 or d04:
+        formatter=read_ufs_formatter(environment)
+        if not formatter['ready']:
+            case.block('setup',{'capability':'tool.makefs-freebsd','observed':formatter})
+        case.add_evidence('ufs-formatter',formatter)
+        case.check('ufs-formatter-ready',True)
     profile_identity = None
     if sqlite:
         runtime = case.operation(
@@ -119,7 +148,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if before.get('valid') is not True:
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
-    try:fixture=(LinuxStorageFixture if linux else FreeBSDStorageFixture)(case,inputs,identity,environment,owner)
+    fixture_options={'ufs2_driver_sha256':driver_sha256} if d04 else {}
+    try:fixture=(LinuxStorageFixture if linux else FreeBSDStorageFixture)(case,inputs,identity,environment,owner,**fixture_options)
     except (OSError,ValueError):
         case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
     ready=False;secret=None;cleanup=None
@@ -156,6 +186,11 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.check('open-'+phase+'-caller-match',os.getuid()==os.geteuid()==identity.uid
                        and mounted['root']['uid']==identity.uid and mounted['root']['gid']==os.getgid() and mounted['root']['mode']==0o40700)
             case.check('open-'+phase+'-writable',mounted['readonly'] is False)
+            if ufs1:
+                loaded=read_ufs_module(identity,require_loaded=True)
+                case.add_evidence('open-'+phase+'-ufs-module',loaded)
+                case.check('open-'+phase+'-ufs-module-match',loaded['ready']
+                           and loaded['module'].get('sha256')==module['module'].get('sha256'))
             if sqlite:
                 receipt = storage_payload_case(case, inputs, fixture, None, phase, expected_profile=profile_identity)
                 profile_identity = receipt['receipt']['profile_identity']
