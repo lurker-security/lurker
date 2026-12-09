@@ -61,6 +61,7 @@ from .linux_create_policy import linux_create_policy
 from .linux_destination_recipe import OPERATION as LINUX_CREATE_REFUSAL
 from .linux_destination_refusal import linux_destination_refusal
 from .linux_device_policy import linux_device_policy
+from .linux_keyslot_payload import OPERATION as LINUX_KEYSLOT_PAYLOAD, keyslot_payload
 from .linux_keyslots import linux_keyslots
 from .linux_metadata import linux_metadata
 from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA
@@ -97,8 +98,9 @@ def supported_operations(host_id):
         result.update({OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
-                       "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace",
-                       "linux-tagged-mount", LINUX_CREATE_REFUSAL, LINUX_LUKS_METADATA})
+                       "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
+                       "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", LINUX_CREATE_REFUSAL,
+                       LINUX_LUKS_METADATA})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -146,6 +148,8 @@ def execute_case(case, context):
         return linux_device_policy(case,inputs,identity,state,context['lock'])
     if operation == "linux-keyslots":
         return linux_keyslots(case, inputs, identity, state)
+    if operation == LINUX_KEYSLOT_PAYLOAD:
+        return keyslot_payload(case, inputs, identity, state)
     if operation == LINUX_LUKS_METADATA:
         return linux_metadata(case, inputs, identity, state, context['lock'])
     if operation == STORAGE_OPTION_REFUSAL:

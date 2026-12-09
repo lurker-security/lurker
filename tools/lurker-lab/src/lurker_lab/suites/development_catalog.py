@@ -39,6 +39,7 @@ from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, storage_optio
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
 from .linux_destination_recipe import LINUX_DESTINATION_ROUTES, linux_destination_recipe
+from .linux_keyslot_payload import keyslot_payload_recipe
 from .linux_keyslots_recipe import linux_keyslots_recipe
 from .linux_cross_mode import cross_mode_recipe
 from .linux_tagged_mount import tagged_mount_recipe
@@ -150,6 +151,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(linux_device_policy_recipe(host))
         if suite == "linux-keyslots":
             additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
+            additions.extend(keyslot_payload_recipe(host, backend) for backend in ("luks1", "luks"))
         if suite == 'linux-luks-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
         if suite == 'storage-options':

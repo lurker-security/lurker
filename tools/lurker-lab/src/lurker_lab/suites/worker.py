@@ -70,7 +70,7 @@ def required_capabilities(recipe):
         return {'host.linux-filesystem'}
     if recipe['operation'] == 'linux-cross-mode':
         return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse', 'kernel.module.dm_crypt'}
-    if recipe['operation'] == 'linux-tagged-mount':
+    if recipe['operation'] in {'linux-tagged-mount', 'linux-keyslot-payload'}:
         return {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'file-dependencies':
         return set()
