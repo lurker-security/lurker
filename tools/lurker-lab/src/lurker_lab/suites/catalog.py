@@ -98,6 +98,8 @@ def allowed_skips(host):
             "test_only_unsupported_primitives_use_atomic_hardlink_fallback",
             "test_permission_and_io_errors_do_not_fallback_or_publish",
             "test_existing_winner_never_uses_fallback"))
+    if host == "macos":
+        result.append("test_stage_unix.PackagingPolicy.test_real_elf_dependency_audit_executes_metadata_tools_only")
     return sorted(result)
 
 

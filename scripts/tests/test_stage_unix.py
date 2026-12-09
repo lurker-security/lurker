@@ -232,6 +232,7 @@ Version needs section '.gnu.version_r' contains 2 entries:
             with self.assertRaisesRegex(ValueError, "glibc/system loader cannot be bundled"):
                 stager.audit_dependencies(self.root)
 
+    @unittest.skipIf(stager.platform.system() == "Darwin", "requires a native ELF executable")
     def test_real_elf_dependency_audit_executes_metadata_tools_only(self):
         binary = self.root / "never-execute-payload"
         # OpenBSD /bin/sh is a static PIE; the installed SSH client exercises dependencies.
