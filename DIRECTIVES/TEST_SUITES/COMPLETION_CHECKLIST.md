@@ -89,6 +89,8 @@ Standing Arch pilot `pilot-20261209T204623Z-332ab69b` passed 18 cases. GnuPG E03
 
 Use the [storage cases](STORAGE.md), [fixtures](FIXTURES.md), and [regression cases](REGRESSION.md). Assign a disposable resource before any device operation. Check its identity before each change.
 
+Stock Debian pilot `pilot-20261209T212946Z-7d8e2efc` passed all nine cases, including the V01 LUKS2/ext4 file lifecycle. It restored the initial package state and released the host lock. It used product `782f51a6` and suite `0e8f183b`. Offline replay reproduced all seven report files.
+
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
 Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
