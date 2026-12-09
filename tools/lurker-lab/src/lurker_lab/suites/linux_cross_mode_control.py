@@ -13,6 +13,7 @@ STEPS = (
     "fresh-veracrypt-file",
     "login-user-open-and-write",
     "privileged-reopen-and-read",
+    "login-user-reopen-and-read",
     "concurrent-open-single-owner",
     "concurrent-owner-read",
     "all-owned-resources-closed",
@@ -70,6 +71,7 @@ class CrossMode:
         self.claim = None
         self.retained = False
         self.observations = {}
+        self.race_outcome = {}
 
     def command(self, action, mode, *arguments):
         return [self.binary, action, "--" + mode, "--type", "veracrypt", *map(str, arguments)]
@@ -191,12 +193,14 @@ class CrossMode:
             return None
         opened = [mode for mode, path in self.mounts.items() if mount_at(path) is not None]
         winners = [mode for mode, status in statuses.items() if status == 0]
+        self.race_outcome = {"overlap_observed": simultaneous, "exits": statuses, "open_modes": opened}
         return opened[0] if simultaneous and len(opened) == 1 and opened == winners and min(statuses.values()) == 0 else None
 
     def check(self):
         yield self.initialize()
         yield self.sequential("unprivileged", write=True)
         yield self.sequential("privileged")
+        yield self.sequential("unprivileged")
         winner = self.race()
         yield winner is not None
         yield self.payload(winner)
@@ -228,7 +232,8 @@ def main():
         cleanup_allowed = case.safe_fixture_cleanup()
     except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
         cleanup_allowed = False
-    print(json.dumps({"facts": facts, "ownership": case.observations, "cleanup_allowed": cleanup_allowed}))
+    print(json.dumps({"facts": facts, "ownership": case.observations, "race": case.race_outcome,
+                      "cleanup_allowed": cleanup_allowed}))
 
 
 if __name__ == "__main__":
