@@ -33,6 +33,9 @@ Run `test_freebsd_geli_profile_native.py` on an assigned FreeBSD VM with the sto
 Use the original host lock and protected OS Python. Create a private 512 MiB image and a native MD provider.
 Run the native GELI initializer with the fixed profile. Send the generated password through private stdin.
 Discard initializer output. Keep the password in memory only.
+Use the same in-memory password for native GELI attach through private stdin.
+Bind the active decrypted provider to the original MD consumer with `freebsd_geli_identity()`.
+Detach GELI normally before MD detach. Do not use force.
 Detach the original MD provider before the closed-image profile read.
 Require acceptance of the native metadata and refusal of a changed checksum in memory.
 Remove only the owned image. Require the initial device inventory before lock release.
@@ -51,6 +54,15 @@ Require one vnode provider, exact byte length, 512-byte provider sectors, and wr
 Do not use the displayed filename as the backing identity.
 Use `freebsd_md_units()` to validate a complete native unit list. Unknown or repeated names are errors.
 Run `test_freebsd_md_identity.py` for reused units, changed geometry, duplicate metadata, and wrong source refusal.
+
+Use `freebsd_geli_identity()` with `/sbin/geom eli list UNIT.eli` for the fixed smoke profile.
+Require one active version 7 AES-XTS provider with a 256-bit native key-length field and only AUTORESIZE.
+Require its sole consumer to be the admitted MD unit, with native read, write, and exclusive access.
+Require 536870912 backing bytes with 512-byte sectors and 536866816 decrypted bytes with 4096-byte sectors.
+Do not use volatile open counts or crypto acceleration selection as persistent identity.
+Run `test_freebsd_geli_identity.py` for source replacement, wrong extents, read-only access, changed profiles,
+and ambiguous topology. The native fixture test must also admit a real unlocked GELI provider.
+Keep a refused or uncertain original attach, its source, and its host lock. Do not guess a detach target.
 
 The stock FreeBSD driver derives these identity fields from its backing vnode:
 https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/dev/md/md.c
