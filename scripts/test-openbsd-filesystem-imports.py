@@ -191,14 +191,25 @@ def main():
         result["error"] = str(error)
     finally:
         if cli_mounted or os.path.ismount(mountpoint):
-            result["cleanup"] = payload.terminal([str(args.binary), "unmount", "--type", "veracrypt", "--color=never", str(mountpoint)],
-                                                 None, 180, directory / "cleanup.log")
+            try:
+                result["cleanup"] = payload.terminal(
+                    [str(args.binary), "unmount", "--type", "veracrypt", "--color=never", str(mountpoint)],
+                    None, 180, directory / "cleanup.log",
+                )
+                if result["cleanup"]["exit_code"] != 0 or result["cleanup"]["timed_out"]:
+                    result["status"] = "failed"
+            except (OSError, RuntimeError) as error:
+                result["cleanup_error"] = str(error)
+                result["status"] = "failed"
         if attached:
             try:
                 run([args.backend, "--text", "--non-interactive", "--dismount", image])
             except Exception as error:
                 result["native_cleanup_error"] = str(error)
+                result["status"] = "failed"
         result["mount_remaining"] = os.path.ismount(mountpoint) or os.path.ismount(native_mount)
+        if result["mount_remaining"]:
+            result["status"] = "failed"
         payload.atomic_json(directory / "result.json", result)
     print(json.dumps({"filesystem": args.filesystem, "status": result["status"], "receipt": str(directory / "result.json")}))
     return 0 if result["status"] == "passed" and not result["mount_remaining"] else 1
