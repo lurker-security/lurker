@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from lurker_lab.common.ssh import Identity
+from lurker_lab.common.ssh import Identity, NATIVE_IDENTITIES, inspect_hosts
 from lurker_lab.environment.profiles import load_profile
 from lurker_lab.suites import worker
 from lurker_lab.suites.bundles import load_json, publish_manifest
@@ -30,7 +30,6 @@ from lurker_lab.suites.coordinator import PACK_REMOTE
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.evidence_transfer import pack_bundle
 from lurker_lab.suites.frozen import verify_archive
-from lurker_lab.suites.helper_recipe import helper_system
 from lurker_lab.suites.planner import prepare_pilot
 from test_handoff import setup_receipt
 import test_planner as fixtures
@@ -55,8 +54,9 @@ class ConsoleCollectionControls(unittest.TestCase):
         root = site.output_root / 'pilots' / round_id
         identities = {}
         for host in site.hosts:
-            identity = Identity(host, helper_system(host), 'arm64' if host == 'macos' else 'x86_64',
-                                'control', host, 'control', 1300, str(planner.fixture.root / ('control-' + host)),
+            system, arch, distribution = NATIVE_IDENTITIES[host]
+            identity = Identity(host, system, arch, 'control', distribution or '', 'control', 1300,
+                                str(planner.fixture.root / ('control-' + host)),
                                 hashlib.sha256(host.encode()).hexdigest(), 'control-boot-' + host, '/usr/bin/sudo')
             identities[host] = identity
             receipt = setup_receipt() | {'host_id': host, 'identity': identity.record(),
@@ -168,6 +168,40 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(len(list((root / 'hosts' / late_host).iterdir())), 1)
             self.assertEqual(main(['report', '--round', round_id, '--output-root', str(root.parent), '--revision', '1']), 2)
             self.assertEqual(main(['report', '--round', round_id, '--output-root', str(root.parent)]), 0)
+
+    def test_conflicting_host_identities_leave_the_other_hosts_eligible(self):
+        started = datetime(2026, 12, 7, tzinfo=timezone.utc)
+        refused = {'debian', 'ubuntu', 'fedora'}
+        errors = {}
+
+        with self.console_round(started, lambda: started + timedelta(days=7), lambda _host: False,
+                                self.passing_host_bundle, self.reduced_catalog) as control:
+            def transport(host):
+                assigned = control.identities[host.id]
+                facts = {'system': assigned.system, 'arch': assigned.arch, 'release': assigned.release,
+                         'ID': 'debian' if host.id == 'fedora' else assigned.distribution,
+                         'VERSION_ID': assigned.distribution_release, 'uid': assigned.uid, 'home': assigned.home,
+                         'machine': 'debian' if host.id == 'ubuntu' else host.id,
+                         'boot': assigned.boot, 'sudo': assigned.sudo, 'sudo_uid': 0}
+                output = ''.join(f'{name}\t{value}\n' for name, value in facts.items()).encode()
+                return SimpleNamespace(shell=lambda _script: SimpleNamespace(stdout=output))
+
+            def inspect(hosts):
+                identities, rejected = inspect_hosts(hosts, transport)
+                errors.update(rejected)
+                return identities, rejected
+
+            with patch('lurker_lab.suites.coordinator.inspect_hosts', inspect):
+                self.assertEqual(main(control.pilot), 2)
+            self.assertEqual(set(errors), refused)
+            for host in ('debian', 'ubuntu'):
+                self.assertIn('duplicate native machine identity: debian, ubuntu', errors[host])
+            self.assertIn('unexpected native OS, distribution, or architecture', errors['fedora'])
+            self.assertEqual(control.launches, Counter({host: 1 for host in control.identities.keys() - refused}))
+            for host in refused:
+                self.assertFalse((control.root / 'launch' / host).exists())
+            results = read_json(control.root / 'reports/1/results.json')
+            self.assertEqual(results['counts'], {'PASS': 8, 'MISSING': 3, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'planned': 11})
 
     def test_eleven_workers_run_the_fixed_fixture_and_replay_offline(self):
         program = [sys.executable, '-I', '-S', '-B', '-c', 'print("fixture ready")']
