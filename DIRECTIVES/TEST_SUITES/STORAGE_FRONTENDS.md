@@ -47,6 +47,19 @@ Refuse a command until all preceding native and payload assertions have complete
 Send credentials only through `Case.private_terminal_operation()`. Withhold all native terminal output.
 Normal close must carry no credential or Linux loop source claim.
 
+For FreeBSD S03, run the installed CLI through the assigned `/usr/local/bin/sudo` with `-n --`.
+Verify the sudo executable and its ancestors are administrator-controlled before dispatch.
+Use this invocation for create, open, normal close, and failure cleanup.
+Keep the suite worker and mounted payload actions under the login user.
+Do not send the generated storage passphrase to an authorization prompt.
+
+Before FreeBSD fixture removal, require an empty native `fstat -m` scan with no diagnostic output.
+If a scan reports only `fstat: kinfo_getfile(): No such process`, permit up to three read-only scans in total.
+Require a new complete scan with no diagnostic output. Never accept the partial scan as release proof.
+Do not retry a scan with a live reference, an unknown header, another diagnostic, or a failed exit.
+Record each scan in the original action journal. Keep the existing MD, source identity, and lock checks.
+Do not repeat a failed fixture action or clear its pending state to obtain a passing result.
+
 Use `linux_prompt_context()` for Linux create and open commands.
 For installed Linux commands, include the CLI and helper digests from the admitted package inventory.
 Require both executable records before dispatch. Bind the terminal command to the fixed installed CLI path.
