@@ -63,9 +63,9 @@ The device policy runs before helper discovery and has no filesystem-helper prer
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
 Use `--suite regression` on Linux, FreeBSD, or NetBSD for the original eight cases plus R01.
 R01 uses the installed CLI and the default native file backend. It commits one SQLite row, closes and reopens the vault, then commits a second row. After the final reopen, it checks both rows in order and verifies database integrity. The selected host Python must provide `sqlite3`.
-Use `--suite linux-keyslots` on a Linux host for the original eight cases plus the LUKS1 and LUKS2 header controls for L01.
-The controls use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
-Mounted plaintext checks remain open.
+Use `--suite linux-keyslots` on a Linux host for the original eight cases plus four L01 cases.
+The two header cases use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
+The two mounted cases use ext4 inside LUKS1 and LUKS2 files. Reopen the same payload with each key before removing the original key. Check that the removed key fails and the remaining key opens the original payload.
 Use `--suite linux-cross-mode` on a Linux host for the original eight cases plus L02.
 L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
 Provide the installed VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
