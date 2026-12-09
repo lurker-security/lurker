@@ -101,8 +101,8 @@ def storage_scope_keys(host, *, mac_usb_assigned=False):
     return tuple(sorted(keys))
 
 
-def filesystem_scope(host):
-    routes = [key.split("/") for key in storage_scope_keys(host)]
+def filesystem_scope(host, *, mac_usb_assigned=False):
+    routes = [key.split("/") for key in storage_scope_keys(host, mac_usb_assigned=mac_usb_assigned)]
     cells = []
     for filesystem in FILESYSTEMS:
         selected = [parts for parts in routes if parts[3] == filesystem and parts[4] == "inner"]

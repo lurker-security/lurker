@@ -9,14 +9,16 @@ import lurker_lab
 from lurker_lab.common.assets import ASSETS, source_path
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.suites.catalog import pilot_catalog
 from lurker_lab.suites.frozen import verify_archive
-from lurker_lab.suites.planner import prepare_pilot
+from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 from lurker_lab.suites.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites import reader_seeds
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
 from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.qualification_scope import FILESYSTEMS
 import test_workspace as fixtures
 
 
@@ -57,6 +59,39 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertIn("E01 through E11", frozen["presentation"]["limits"][0])
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
+
+    def test_current_full_scope_refuses_before_creating_an_archive(self):
+        with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("must reject before source transfer")):
+            with self.assertRaisesRegex(ValueError, "full qualification catalog is not complete"):
+                prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
+        self.assertFalse(self.site.output_root.exists())
+
+    def test_admitted_round_freezes_all_hosts_scope_and_exact_source_revision(self):
+        registered = {host: supported_operations(host) for host in HOST_IDS}
+
+        def control_catalog(lockfile_sha256, *, mac_usb_assigned):
+            self.assertFalse(mac_usb_assigned)
+            catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
+            return catalog | {"kind": "qualification"}, rows
+
+        with (patch("lurker_lab.suites.planner.qualification_catalog", side_effect=control_catalog) as admission,
+              patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture")),
+              patch("lurker_lab.common.ssh.SSH.run", side_effect=AssertionError("planning must precede SSH"))):
+            root = prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
+        lockfile_sha = sha256_file(self.source / "Cargo.lock")
+        self.assertEqual([call.args[0] for call in admission.call_args_list], ["0" * 64, lockfile_sha])
+        self.assertEqual(root.parent, self.site.output_root / "rounds")
+        self.assertTrue(root.name.startswith("round-"))
+        frozen = verify_archive(root)
+        self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
+        self.assertEqual(frozen["catalog"]["kind"], "qualification")
+        presentation = frozen["presentation"]
+        self.assertEqual(presentation["kind"], "qualification")
+        cells = presentation["matrix"]["freebsd"]
+        self.assertEqual(len(cells), 10)
+        self.assertIn("reader-only", cells[FILESYSTEMS.index("apfs")])
+        self.assertEqual(read_json(root / "fixtures.json")["kind"], "qualification")
+        self.assertIn("Mac USB sample assignment is absent.", presentation["limits"])
 
     def test_reader_recipe_freezes_available_or_missing_input_before_dispatch(self):
         def reader_catalog(*args, **kwargs):

@@ -1,7 +1,8 @@
-"""Freeze a development pilot and all expected inputs before host observation."""
+"""Freeze the selected round and all expected inputs before host observation."""
 
 from dataclasses import asdict
 from datetime import timedelta
+from functools import partial
 import hashlib
 from importlib.resources import files
 from pathlib import Path
@@ -16,16 +17,18 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
-from .development_catalog import development_catalog
 from .baseline import freeze_baseline
+from .catalog import qualification_catalog
 from .commands import utc_now, utc_text
 from .deb_build import ASSETS
+from .development_catalog import development_catalog
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
 from .handoff import planned_handoff
 from .operations import supported_operations
 from .payload_spec import storage_sources
+from .qualification_scope import filesystem_scope
 
 
 PLATFORMS = {"archlinux": "Arch Linux", "debian": "Debian", "ubuntu": "Ubuntu", "fedora": "Fedora",
@@ -47,23 +50,38 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
     else:
         raise ValueError("pilot requires a configured host ID or all")
     registered = {host: supported_operations(host) for host in hosts}
+    select = partial(development_catalog, hosts, registered=registered, suite=suite)
+    return prepare_round(site, repo, revision, hosts, select, version=version, identifier=identifier, suite=suite)
+
+
+def prepare_qualification(site, repo, revision, *, version=None, identifier=None):
+    if set(site.hosts) != set(HOST_IDS):
+        raise ValueError("full qualification requires all eleven configured host IDs")
+    usb = any(device["kind"] == "physical-sample" for device in site.hosts["macos"].devices)
+    return prepare_round(site, repo, revision, sorted(HOST_IDS), partial(qualification_catalog, mac_usb_assigned=usb),
+                         version=version, identifier=identifier, mac_usb_assigned=usb)
+
+
+def prepare_round(site, repo, revision, hosts, select, *, version=None, identifier=None, suite=None,
+                  mac_usb_assigned=False):
+    qualification = suite is None
     # Adapter coverage is checked before source transfers, downloads or SSH.
-    development_catalog(hosts, "0" * 64, registered, suite=suite)
+    select("0" * 64)
     version = version or tools_identity()
     profiles = {host: load_profile(host) for host in hosts}
     handoffs = {host: planned_handoff(site.output_root, host, profiles[host]["sha256"]) for host in hosts}
     root = private_directory(site.output_root)
-    with tempfile.TemporaryDirectory(prefix=".pilot-inputs-", dir=root) as temporary:
+    with tempfile.TemporaryDirectory(prefix=".round-inputs-", dir=root) as temporary:
         temporary = Path(temporary)
         source = bundle_source(repo, revision, temporary / "source.bundle")
         lockfile = source_bytes(repo, source["commit"], "Cargo.lock")
-        catalog, rows = development_catalog(hosts, hashlib.sha256(lockfile).hexdigest(), registered, suite=suite)
+        catalog, rows = select(hashlib.sha256(lockfile).hexdigest())
         selected_assets = sorted({name for host in hosts for name in (MACOS_ASSETS if host == "macos" else ASSETS)})
         assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in selected_assets}
         storage_inputs = storage_sources()
         needs_storage_inputs = any(recipe["parameters"].get("inputs") == storage_inputs
                                    for recipe in catalog["recipes"].values())
-        fixture_loader = qualification_fixtures if needs_storage_inputs else pilot_fixtures
+        fixture_loader = qualification_fixtures if qualification or needs_storage_inputs else pilot_fixtures
         if suite == "dragonfly-abi":
             fixtures, payloads = {"schema": 1, "kind": "pilot", "payloads": {}}, {}
         else:
@@ -75,9 +93,10 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         inventory_data, fixture_data = json_bytes(inventory), json_bytes(fixtures)
         package_tools(temporary / "tools.zip", version)
         now = utc_now()
-        identifier = identifier or "pilot-" + now.strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+        prefix = "round-" if qualification else "pilot-"
+        identifier = identifier or prefix + now.strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,127}", identifier):
-            raise ValueError("invalid pilot round identity")
+            raise ValueError("invalid round identity")
         plan = {"schema": 1, "round": identifier, "created": utc_text(now), "deadline": utc_text(now + timedelta(days=7)),
                 "product_commit": source["commit"], "product_tree": source["tree"], "suite_commit": version["commit"],
                 "inventory_sha256": hashlib.sha256(inventory_data).hexdigest(), "fixtures_sha256": hashlib.sha256(fixture_data).hexdigest(),
@@ -103,11 +122,18 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "linux-ufs2-namespace": "build, Linux L05 LUKS2 file case, S01 and age passphrase cases",
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, Linux S06/S07, E01 through E11 and Linux L08 file and device refusals"}[suite]
-        presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
-                        "matrix": {host: ["not selected"] * 10 for host in hosts},
-                        "limits": ["Development pilot: " + selection + " only.",
-                                   "Complete filesystem, device, desktop and recovery qualification remains outside this pilot scope."]}
+                     "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, Linux S06/S07, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
+        if qualification:
+            matrix = {host: filesystem_scope(host, mac_usb_assigned=mac_usb_assigned and host == "macos")
+                      for host in hosts}
+            limits = ["FAT32 exchange cases are listed separately in the case results.",
+                      "Mac USB sample assignment is " + ("present." if mac_usb_assigned else "absent.")]
+        else:
+            matrix = {host: ["not selected"] * 10 for host in hosts}
+            limits = ["Development pilot: " + selection + " only.",
+                      "Complete filesystem, device, desktop and recovery qualification remains outside this pilot scope."]
+        presentation = {"schema": 1, "kind": "qualification" if qualification else "pilot",
+                        "platforms": {host: PLATFORMS[host] for host in hosts}, "matrix": matrix, "limits": limits}
         presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
@@ -115,11 +141,11 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
             presentation["limits"].append("Linux S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release.")
             presentation["limits"].append("Linux S07 uses the installed create form, normal cancellation, and a native helper execution watch with two controls.")
             presentation["limits"].append("S05 covers window lifecycle only. Font readability remains unverified.")
-        if any(row["id"] == "S03" for row in rows):
+        if not qualification and any(row["id"] == "S03" for row in rows):
             presentation["limits"].append("S03 and S04 exercise the installed CLI and helper on Linux, FreeBSD and NetBSD.")
         if any(row["id"] == "N01" for row in rows):
             presentation["limits"].append("NetBSD N01 checks that CGD requires the original sidecar and verifies the reopened files after restoration.")
-        if any(row["id"] == "L08" for row in rows):
+        if not qualification and any(row["id"] == "L08" for row in rows):
             presentation["limits"].append("L08 covers APFS, UFS2, HAMMER2 and ZFS file refusals and one owned-loop device refusal. This gives no physical-device qualification credit.")
         if suite == "linux-keyslots":
             presentation["limits"].append("L01 checks regular-file keyslots and volume-key authentication. Mounted plaintext checks remain open.")
@@ -132,7 +158,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                   "tools.zip": (temporary / "tools.zip").read_bytes(), "tools.json": json_bytes(version),
                   **{"setup/" + host + ".json": json_bytes(handoffs[host]) for host in hosts},
                   "source-assets.json": json_bytes({"schema": 1, "commit": source["commit"], "files": assets}), **payloads}
-        destination = root / "pilots" / identifier
+        destination = root / ("rounds" if qualification else "pilots") / identifier
         if site.baseline_snapshot is not None:
             baseline_bytes = json_bytes(freeze_baseline(site.baseline_snapshot))
             plan["baseline_sha256"] = hashlib.sha256(baseline_bytes).hexdigest()
