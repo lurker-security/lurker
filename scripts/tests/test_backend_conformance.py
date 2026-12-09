@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import unittest
@@ -175,11 +176,15 @@ class HarnessTests(unittest.TestCase):
         with mock.patch.object(harness.os, "geteuid", return_value=0), \
              mock.patch.object(harness.platform, "system", return_value="DragonFly"):
             suite = harness.Suite(harness.parse_args(args))
+            with self.assertRaises(SystemExit):
+                harness.parse_args([*args, "--size-gb", "0.25"])
+        self.assertEqual(suite.options.size_gb, "0.25390625")
         self.assertEqual(suite.create_args()[-2:], ["--filesystem", "fat32"])
         self.assertNotIn("--filesystem", suite.args("mount", suite.source, suite.mountpoint))
         operations = ("no_overwrite", "mount", "write_workload", "write_lifecycle_file",
                       "duplicate", "aliased_duplicate", "busy", "close", "incorrect", "verify",
-                      "native_dismount", "verify_native_dismount", "native_inventory")
+                      "native_dismount", "verify_native_dismount", "native_inventory",
+                      "verify_fat32_exchange")
         with mock.patch.object(suite, "create"), \
              mock.patch.multiple(suite, **dict.fromkeys(operations, mock.DEFAULT)) as calls:
             calls["native_inventory"].return_value = []
@@ -189,8 +194,32 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(cases["application-io"], "skipped")
         self.assertEqual(cases["native-dismount"], "passed")
         self.assertEqual(cases["persistence-after-native-dismount"], "passed")
+        self.assertEqual(cases["fat32-geometry"], "passed")
         calls["write_workload"].assert_not_called()
         calls["write_lifecycle_file"].assert_called_once_with()
+        calls["verify_fat32_exchange"].assert_called_once_with()
+
+    def test_dragonfly_fat32_boot_sector_reports_addressable_aligned_data(self):
+        packet = bytearray(512)
+        struct.pack_into("<HBHBHH", packet, 11, 512, 8, 32, 2, 0, 0)
+        struct.pack_into("<II", packet, 32, 531968, 520)
+        struct.pack_into("<I", packet, 44, 2)
+        packet[-2:] = b"\x55\xaa"
+        evidence = harness.fat32_geometry(packet, 531968)
+        self.assertEqual(evidence["cluster_bytes"], 4096)
+        self.assertEqual(evidence["data_offset_bytes"], 548864)
+        self.assertGreaterEqual(evidence["table_entries"], evidence["clusters"] + 2)
+        with self.assertRaisesRegex(AssertionError, "capacity"):
+            harness.fat32_geometry(packet, 531967)
+        for offset, value, error in (
+            (13, 4, "cluster size"), (14, 33, "data alignment"), (36, 24, "table cannot address"),
+        ):
+            bad = bytearray(packet)
+            bad[offset] = value
+            if offset == 36:
+                bad[offset + 1] = 0
+            with self.subTest(offset=offset), self.assertRaisesRegex(AssertionError, error):
+                harness.fat32_geometry(bad, 531968)
 
     def test_full_storage_requires_a_bounded_file_container(self):
         with self.assertRaises(SystemExit):
