@@ -87,7 +87,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 342)
+        self.assertEqual(len(frozen["plan"]["plan"]), 344)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -124,7 +124,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 342)
+        self.assertEqual(len(frozen["plan"]["plan"]), 344)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item
@@ -157,7 +157,17 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['profile']['filesystem'], 'ufs2')
                 self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
-        self.assertTrue(any('Linux and FreeBSD' in limit for limit in frozen['presentation']['limits']))
+        self.assertTrue(any('Linux, FreeBSD and NetBSD' in limit for limit in frozen['presentation']['limits']))
+
+    def test_netbsd_storage_freezes_the_installed_cgd_ffs_lifecycle(self):
+        frozen = verify_archive(self.prepare(host='netbsd', suite='storage'))
+        rows = [row for row in frozen['plan']['plan'] if row['id'] in {'S03', 'S04'}]
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
+            profile = recipe['parameters']['profile']
+            self.assertEqual((profile['system'], profile['backend'], profile['native_filesystem']), ('NetBSD', 'cgd', 'ffs'))
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
 
     def test_unknown_suite_is_rejected_before_source_or_host_operations(self):
         with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("invalid selection must not read source")):

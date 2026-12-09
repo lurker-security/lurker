@@ -38,7 +38,7 @@ Linux S07 checks the shipping create form, disabled submission, normal cancellat
 Non-Linux S07 remains unimplemented. See [the Linux mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux S06 checks the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
 Non-Linux S06 remains unimplemented. See [the Linux desktop storage contract](DESKTOP_STORAGE.md).
-Use `--suite storage` on a Linux or FreeBSD host for the original eight cases plus S03 and S04.
+Use `--suite storage` on a Linux, FreeBSD, or NetBSD host for the original eight cases plus S03 and S04.
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 S04 runs the same sequence through private installed-helper JSON requests.
 Both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
@@ -53,8 +53,8 @@ The controls use a private regular file, confirm slot changes and refusals, and 
 Mounted plaintext checks remain open.
 Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
-Use `--suite implemented` to combine file, frontend, Linux and FreeBSD S03/S04, and all five Linux L08 cases.
-This gives 35 cases per Linux host, 28 on FreeBSD, and 26 on each other host.
+Use `--suite implemented` to combine file, frontend, Linux, FreeBSD and NetBSD S03/S04, and all five Linux L08 cases.
+This gives 35 cases per Linux host, 28 on FreeBSD and NetBSD, and 26 on each other host.
 Build and install once. Run each case once. Restore the initial package state after the final case.
 All selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
@@ -68,7 +68,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 342 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes all 344 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.

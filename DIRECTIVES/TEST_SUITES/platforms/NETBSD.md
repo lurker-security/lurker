@@ -3,6 +3,12 @@
 Use the native amd64 package. Test CGD with passwords and CryFS with its fixed password profile.
 Use FFSv2 for default fixtures. Record the puffs, ReFUSE and perfuse prerequisites and user-mount permissions.
 
+Select `--host netbsd --suite storage` with the [development round procedure](../ROUND.md) to run S03 and S04.
+Both cases require the installed pkgsrc candidate. The CLI uses the assigned native sudo.
+Verify the original CGD sidecar, the vnode disk's backing inode, the CGD device, the FFSv2 superblock, and active WAPBL.
+Before and after each workload, compare the same source chain. After each ordinary close, verify release of the native devices and process references.
+Use each installed-product receipt as the evidence for its case.
+
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
 | V01 | CGD on a regular file and a checked GPT wedge | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs, fat32 |
