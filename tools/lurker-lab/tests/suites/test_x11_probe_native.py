@@ -137,7 +137,7 @@ class NativeX11ProbeTests(unittest.TestCase):
     def test_wrong_pid_cannot_be_read_or_closed(self):
         process = self.launch("wrong-pid")
         time.sleep(0.1)
-        for action in ("snapshot", "identity", "close"):
+        for action in ("snapshot", "identity", "linux-create-state", "close"):
             code, value = self.observe(process, action, wait=False)
             self.assertEqual((code, value), (2, {"found": False}))
         self.assertIsNone(process.poll())
@@ -167,6 +167,51 @@ class NativeX11ProbeTests(unittest.TestCase):
     def test_identity_rejects_a_capture_destination(self):
         frame = self.directory / "unexpected.ppm"
         result = subprocess.run([self.observer, "identity", "2", str(frame)], env=self.environment,
+                                capture_output=True, timeout=3)
+        self.assertEqual((result.returncode, result.stdout), (64, b""))
+        self.assertFalse(frame.exists())
+
+    def test_fixed_create_state_reads_only_the_declared_color_signals_without_saved_pixels(self):
+        for mode, enabled, confirmation in (("create-empty", False, "empty"), ("create-mismatch", False, "mismatch"),
+                                             ("create-matches", True, "matches")):
+            with self.subTest(mode=mode):
+                self.marker = self.directory / (mode + "-closed")
+                process = self.launch(mode)
+                expected = {"light_palette": True, "create_enabled": enabled, "create_disabled": not enabled,
+                            "confirmation": confirmation}
+                deadline = time.monotonic() + 3
+                while True:
+                    code, value = self.observe(process, "linux-create-state")
+                    if value.get("controls") == expected or time.monotonic() >= deadline:
+                        break
+                    time.sleep(0.025)
+                self.assertEqual((code, value["completed"], value["controls"]), (0, True, expected))
+                self.assertFalse((self.directory / "frame.ppm").exists())
+                self.assertEqual(set(self.directory.iterdir()), set())
+                self.assertEqual(self.observe(process, "close")[0], 0)
+                self.assertEqual(process.wait(timeout=5), 0)
+                self.marker.unlink()
+
+    def test_fixed_create_state_refuses_unknown_geometry_and_palette(self):
+        process = self.launch()
+        code, value = self.observe(process, "linux-create-state")
+        self.assertEqual((code, value["completed"]), (1, False))
+        self.assertEqual(self.observe(process, "close")[0], 0)
+        self.assertEqual(process.wait(timeout=5), 0)
+        self.marker.unlink()
+        process = self.launch("create-dark")
+        deadline = time.monotonic() + 3
+        while True:
+            code, value = self.observe(process, "linux-create-state")
+            if value.get("controls", {}).get("light_palette") is False or time.monotonic() >= deadline:
+                break
+            time.sleep(0.025)
+        self.assertEqual((code, value["completed"], value["controls"]["light_palette"]), (1, False, False))
+        self.assertFalse((self.directory / "frame.ppm").exists())
+
+    def test_fixed_create_state_rejects_a_capture_destination(self):
+        frame = self.directory / "unexpected.ppm"
+        result = subprocess.run([self.observer, "linux-create-state", "2", str(frame)], env=self.environment,
                                 capture_output=True, timeout=3)
         self.assertEqual((result.returncode, result.stdout), (64, b""))
         self.assertFalse(frame.exists())

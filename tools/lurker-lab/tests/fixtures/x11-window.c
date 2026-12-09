@@ -18,7 +18,9 @@ int main(int argc, char **argv) {
     } else marker_path = argv[2];
     Display *display = XOpenDisplay(NULL);
     if (!display) return 2;
-    Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0, 640, 480, 0, 0, 0x123456);
+    int create = !strncmp(mode, "create-", 7);
+    Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0,
+                                       create ? 1340 : 640, create ? 860 : 480, 0, 0, create ? 0xffffff : 0x123456);
     XStoreName(display, window, "Lurker");
     unsigned long pid = (unsigned long)getpid() + (!strcmp(mode, "wrong-pid") ? 1 : 0);
     XChangeProperty(display, window, XInternAtom(display, "_NET_WM_PID", False), XA_CARDINAL, 32,
@@ -35,6 +37,18 @@ int main(int argc, char **argv) {
             GC context = XCreateGC(display, window, 0, NULL);
             XSetForeground(display, context, 0x002244);
             XFillRectangle(display, window, context, 20, 20, 100, 100);
+            if (create) {
+                XSetForeground(display, context, !strcmp(mode, "create-matches") ? 0xd82038 : 0xeeeeee);
+                XFillRectangle(display, window, context, 1032, 772, 128, 32);
+                if (!strcmp(mode, "create-matches") || !strcmp(mode, "create-mismatch")) {
+                    XSetForeground(display, context, !strcmp(mode, "create-matches") ? 0x159950 : 0xd82038);
+                    XFillRectangle(display, window, context, 1100, 720, 48, 10);
+                }
+                if (!strcmp(mode, "create-dark")) {
+                    XSetForeground(display, context, 0x222222);
+                    XFillRectangle(display, window, context, 1000, 10, 6, 6);
+                }
+            }
             XFreeGC(display, context);
             XFlush(display);
         }

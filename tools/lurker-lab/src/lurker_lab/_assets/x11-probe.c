@@ -57,6 +57,48 @@ static unsigned char component(unsigned long value, unsigned long mask) {
     return (unsigned char)((value & mask) * 255 / mask);
 }
 
+typedef struct { unsigned int red, green, neutral, white; } ColorCounts;
+
+static int colors(Display *display, Window window, int x, int y, unsigned int width,
+                  unsigned int height, ColorCounts *counts) {
+    memset(counts, 0, sizeof(*counts));
+    XImage *image = XGetImage(display, window, x, y, width, height, AllPlanes, ZPixmap);
+    if (!image || xerror) { if (image) XDestroyImage(image); return 0; }
+    for (unsigned int row = 0; row < height; row++) {
+        for (unsigned int column = 0; column < width; column++) {
+            unsigned long pixel = XGetPixel(image, column, row);
+            int r = component(pixel, image->red_mask), g = component(pixel, image->green_mask);
+            int b = component(pixel, image->blue_mask);
+            if (r >= 100 && r - g >= 32 && r - b >= 16) counts->red++;
+            if (g >= 65 && g - r >= 15 && g - b >= 5) counts->green++;
+            if (abs(r - g) <= 12 && abs(g - b) <= 12) counts->neutral++;
+            if (r >= 245 && g >= 245 && b >= 245) counts->white++;
+        }
+    }
+    XDestroyImage(image);
+    return !xerror;
+}
+
+typedef struct { int light, enabled, disabled; const char *confirmation; } CreateState;
+
+static int linux_create_state(Display *display, Window window, XWindowAttributes *attributes, CreateState *state) {
+    *state = (CreateState){0, 0, 0, "unrecognized"};
+    if (attributes->visual->class != TrueColor || attributes->width != 1340 || attributes->height != 860) return 0;
+    ColorCounts palette, button, indicator;
+    /* Fixed Linux, light-theme, 100% layout. These rectangles exclude editable
+       text. In particular the confirmation input reserves its rightmost 68px. */
+    if (!colors(display, window, 1000, 10, 6, 6, &palette)
+            || !colors(display, window, 1040, 780, 6, 16, &button)
+            || !colors(display, window, 1096, 716, 56, 20, &indicator)) return 0;
+    state->light = palette.white == 36;
+    state->enabled = button.red >= 90;
+    state->disabled = button.neutral >= 90;
+    if (indicator.red >= 8 && indicator.green == 0) state->confirmation = "mismatch";
+    else if (indicator.green >= 8 && indicator.red == 0) state->confirmation = "matches";
+    else if (indicator.green == 0 && indicator.red == 0) state->confirmation = "empty";
+    return state->light && (state->enabled != state->disabled) && strcmp(state->confirmation, "unrecognized");
+}
+
 static int snapshot(Display *display, Window window, XWindowAttributes *attributes, const char *path) {
     int width = attributes->width, height = attributes->height;
     if (attributes->visual->class != TrueColor || width < 300 || height < 300
@@ -109,9 +151,10 @@ int main(int argc, char **argv) {
     if (argc != 2 && argc != 3 && argc != 4) return 64;
     int ready = !strcmp(argv[1], "ready"), close_window = !strcmp(argv[1], "close");
     int identity = !strcmp(argv[1], "identity");
-    if ((!ready && !close_window && !identity && strcmp(argv[1], "snapshot"))
-            || (ready && argc != 2) || ((close_window || identity) && argc != 3)
-            || (!ready && !close_window && !identity && argc != 4)) return 64;
+    int create_state = !strcmp(argv[1], "linux-create-state");
+    if ((!ready && !close_window && !identity && !create_state && strcmp(argv[1], "snapshot"))
+            || (ready && argc != 2) || ((close_window || identity || create_state) && argc != 3)
+            || (!ready && !close_window && !identity && !create_state && argc != 4)) return 64;
     unsigned long pid = 0;
     if (!ready) {
         char *end = NULL;
@@ -130,11 +173,17 @@ int main(int argc, char **argv) {
     int valid = matches == 1 && visited <= 4096 && !xerror
         && XGetWindowAttributes(display, window, &attributes) && attributes.map_state == IsViewable;
     if (!valid) { puts("{\"found\":false}"); XCloseDisplay(display); return 2; }
-    int completed = identity ? 1 : close_window ? ordinary_close(display, window)
+    CreateState state = {0, 0, 0, "unrecognized"};
+    int completed = create_state ? linux_create_state(display, window, &attributes, &state)
+        : identity ? 1 : close_window ? ordinary_close(display, window)
         : snapshot(display, window, &attributes, argv[3]);
     printf("{\"found\":true,\"pid\":%lu,\"window\":\"0x%lx\",\"visible\":true,"
-           "\"width\":%d,\"height\":%d,\"completed\":%s}\n", pid, window, attributes.width,
+           "\"width\":%d,\"height\":%d,\"completed\":%s", pid, window, attributes.width,
            attributes.height, completed && !xerror ? "true" : "false");
+    if (create_state) printf(",\"controls\":{\"light_palette\":%s,\"create_enabled\":%s,\"create_disabled\":%s,\"confirmation\":\"%s\"}",
+                             state.light ? "true" : "false", state.enabled ? "true" : "false",
+                             state.disabled ? "true" : "false", state.confirmation);
+    puts("}");
     XCloseDisplay(display);
     return completed && !xerror ? 0 : 1;
 }
