@@ -34,6 +34,13 @@ class X11InputCommandControls(unittest.TestCase):
         for x,y in ((-1,0),(1340,0),(0,860),(True,0),(0,1.5)):
             with self.assertRaises(ValueError):self.command({'action':'click','x':x,'y':y})
 
+    def test_desktop_view_and_submit_shortcuts_are_fixed_released_key_commands(self):
+        for name, native in (('create-view', 'ctrl+1'), ('manage-view', 'ctrl+2'), ('submit-form', 'ctrl+Return')):
+            command = self.command({'action': 'key', 'key': name})
+            self.assertEqual(command.argv[-1], native)
+            self.assertNotIn('--window', command.argv)
+            self.assertIsNone(command.stdin)
+
     def test_scroll_direction_and_repetition_are_bounded(self):
         for direction,button in (('up','4'),('down','5')):
             command=self.command({'action':'scroll','x':20,'y':30,'direction':direction,'count':2})

@@ -6,7 +6,8 @@ import re
 
 
 KEYS={'tab':'Tab','reverse-tab':'shift+Tab','return':'Return','escape':'Escape',
-      'backspace':'BackSpace','select-all':'ctrl+a','up':'Up','down':'Down','home':'Home','end':'End'}
+      'backspace':'BackSpace','select-all':'ctrl+a','up':'Up','down':'Down','home':'Home','end':'End',
+      'create-view':'ctrl+1','manage-view':'ctrl+2','submit-form':'ctrl+Return'}
 
 
 @dataclass(frozen=True)
