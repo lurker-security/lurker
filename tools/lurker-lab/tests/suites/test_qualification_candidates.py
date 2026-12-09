@@ -55,11 +55,14 @@ class QualificationCandidateTests(unittest.TestCase):
         selected = {row['key']: row for row in rows if row['id'].startswith('V')}
         expected = {f'{host}/{identifier}/luks1/btrfs/inner/file/mixed/cli/passphrase/aes/default'
                     for host in LINUX for identifier in ('V01', 'V04', 'V05', 'V06')}
+        expected.update(f'{host}/V01/luks1/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'
+                        for host in LINUX for filesystem in ('ext4', 'xfs'))
         self.assertEqual(set(selected), expected)
         for row in selected.values():
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['parameters']['create_profile'], {'backend': 'luks1', 'cipher': 'aes'})
-            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.btrfs'})
+            filesystem = recipe['parameters']['profile']['filesystem']
+            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.' + filesystem})
         _, qualification = qualification_candidates('1' * 64, self.registered)
         self.assertTrue(expected <= {row['key'] for row in qualification})
 

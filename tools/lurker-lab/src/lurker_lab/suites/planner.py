@@ -113,7 +113,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "frontend": "build, S01, S02, S08, S05, Linux S06/S07 and age passphrase cases",
                      "storage": "build, installed Linux, FreeBSD and NetBSD S03/S04, S01 and age passphrase cases",
                      "linux-btrfs": "build, installed LUKS2/Btrfs V01, V04–V06 and V08 on Linux files, S01 and age passphrase cases",
-                     "linux-luks1": "build, installed LUKS1/Btrfs V01 and V04–V06 on Linux files, S01 and age passphrase cases",
+                     "linux-luks1": "build, installed LUKS1 Btrfs, ext4 and XFS V01 and Btrfs V04–V06, S01 and age passphrase cases",
                      "linux-ext4": "build, installed LUKS2/ext4 V01 on Linux files, S01 and age passphrase cases",
                      "linux-xfs": "build, installed LUKS2/XFS V01 on Linux files, S01 and age passphrase cases",
                      "linux-create-refusal": "build, Linux V07 disk-file refusals, S01 and age passphrase cases",

@@ -10,6 +10,8 @@ def storage_payload_profile(name):
     profiles = {
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-linux-luks1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
+        'installed-linux-luks1-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
+        'installed-linux-luks1-xfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'xfs', False),
         'native-linux-encrypted-control-v1': ('Linux', 'encrypted-controls', '/usr/bin/sudo', 'btrfs', True),
         'installed-freebsd-storage-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-netbsd-storage-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
@@ -26,7 +28,7 @@ def storage_payload_profile(name):
     policy = dict(zip(('system', 'directory', 'sudo', 'filesystem', 'native_control'), profiles[name]))
     if name in LINUX_UFS_PROFILES:
         policy['ufs'] = LINUX_UFS_PROFILES[name]
-    if name == 'installed-linux-luks1-v1':
+    if name.startswith('installed-linux-luks1-'):
         policy['luks_format'] = 'luks1'
     if policy['filesystem'] in ('ext4', 'xfs'):
         policy['native_filesystem'] = policy['filesystem']

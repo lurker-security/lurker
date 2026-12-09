@@ -138,6 +138,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                               linux_luks_refusal_recipe(host, backend="luks1"),
                               linux_duplicate_recipe(host, backend="luks1"),
                               linux_busy_recipe(host, backend="luks1")))
+            additions.extend(linux_block_file_recipe(host, filesystem, backend="luks1")
+                             for filesystem in ("ext4", "xfs"))
         if suite in ("linux-ext4", "linux-xfs"):
             additions.append(linux_block_file_recipe(host, suite.removeprefix("linux-")))
         if suite == "linux-create-refusal":

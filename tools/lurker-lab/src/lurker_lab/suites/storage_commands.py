@@ -65,7 +65,7 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     if open_backend is not None:
         if (host not in LINUX or action != 'open-write' or open_backend != 'luks1'
                 or filesystem is not None or create_profile is not None):
-            raise ValueError('explicit LUKS1 open requires the first Linux default filesystem mount')
+            raise ValueError('explicit LUKS1 open requires the first Linux file mount')
         return [binary, 'mount', '--type', open_backend, image, mountpoint]
     if create_profile is not None:
         if host not in LINUX or action != 'create':

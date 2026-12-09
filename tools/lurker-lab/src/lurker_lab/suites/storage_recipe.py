@@ -16,10 +16,8 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
     linux_backend = 'luks' if backend is None else backend
     if identifier == 'V01':
         if filesystem is not None:
-            if backend not in (None, 'luks'):
-                raise ValueError('V01 alternate Linux filesystems require LUKS2')
             from .linux_block_file_recipe import linux_block_file_recipe
-            return linux_block_file_recipe(host, filesystem)
+            return linux_block_file_recipe(host, filesystem, backend=linux_backend)
         from .linux_btrfs_recipe import linux_btrfs_recipe
         return linux_btrfs_recipe(host, backend=linux_backend)
     if identifier == 'V04':

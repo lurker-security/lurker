@@ -72,6 +72,25 @@ class StoragePayloadManifestControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load()
 
+    def test_luks1_ext4_and_xfs_profiles_check_both_format_and_filesystem(self):
+        original = self.value
+        for filesystem in ('ext4', 'xfs'):
+            self.value = json.loads(json.dumps(original))
+            self.value['profile'] = f'installed-linux-luks1-{filesystem}-v1'
+            request = self.value['chain_request']
+            request['lock']['host_id'] = 'debian'
+            request['filesystem'] = {'type': filesystem}
+            chain = self.value['expected_chain']
+            chain[filesystem] = {'filesystem': filesystem}
+            del chain['btrfs']
+            with self.assertRaises(ValueError):
+                self.load()
+            chain['profile']['format'] = 'luks1'
+            self.assertEqual(self.load(), self.value)
+            request['filesystem'] = {'type': 'ufs2'}
+            with self.assertRaises(ValueError):
+                self.load()
+
     def test_worker_waits_original_probe_handles_before_printing_terminal_failure(self):
         first,second=Mock(),Mock();events=[]
         first.wait.side_effect=lambda:events.append('first');second.wait.side_effect=lambda:events.append('second')

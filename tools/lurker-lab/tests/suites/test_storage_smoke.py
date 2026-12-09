@@ -293,8 +293,14 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def test_xfs_checks_payload_and_access_on_the_original_mounted_device(self):
         self.check_native_filesystem("xfs")
 
-    def check_native_filesystem(self, selected_filesystem):
-        case = self.make_case("V01", filesystem=selected_filesystem)
+    def test_luks1_ext4_checks_payload_and_access_on_the_original_mounted_device(self):
+        self.check_native_filesystem("ext4", "luks1")
+
+    def test_luks1_xfs_checks_payload_and_access_on_the_original_mounted_device(self):
+        self.check_native_filesystem("xfs", "luks1")
+
+    def check_native_filesystem(self, selected_filesystem, backend="luks"):
+        case = self.make_case("V01", filesystem=selected_filesystem, backend=backend)
         account = SimpleNamespace(pw_uid=65534)
         module = "lurker_lab.suites.storage_smoke."
 
@@ -312,6 +318,10 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(observed.call_args.args[1]["device"], "253:7")
         command = next(step["argv"] for step in case.steps if step["id"] == "create-completed")
         self.assertEqual(command[command.index("--filesystem") + 1], selected_filesystem)
+        self.assertEqual(command[command.index("--type") + 1], backend)
+        opened = next(step["argv"] for step in case.steps if step["id"] == "open-write-completed")
+        self.assertEqual(opened[opened.index("--type") + 1], backend)
+        self.assertNotIn("--filesystem", opened)
         self.assertEqual(self.payload_calls, ["write", "namespace", "append", "verify"])
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ("PASS", "clean", "retire"))
 
