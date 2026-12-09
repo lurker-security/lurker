@@ -64,7 +64,8 @@ class CliStorageFrontend:
 
     def command_argv(self, action, image, mountpoint):
         argv=storage_cli_command(self.identity.host_id,self.binary,action,image,mountpoint,
-                                 filesystem=self.filesystem,create_profile=self.create_profile if action=='create' else None,
+                                 filesystem=self.filesystem if action=='create' else None,
+                                 create_profile=self.create_profile if action=='create' else None,
                                  open_backend=self.open_backend if action=='open-write' else None)
         if self.identity.system=='FreeBSD':
             if self.identity.host_id!='freebsd' or self.identity.sudo!='/usr/local/bin/sudo':

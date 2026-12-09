@@ -10,7 +10,7 @@ from .catalog import LINUX
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
 from .native_probe import NativeProbeTimeout
-from .storage_commands import LINUX_STORAGE_FILESYSTEMS, linux_create_cipher, storage_paths
+from .storage_commands import LINUX_STORAGE_FILESYSTEMS, linux_explicit_create_profile, storage_paths
 
 
 def storage_prompt_sequence(context):
@@ -43,9 +43,9 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
             or wrong_passphrase and (action != "open-write" or lease_tools is None)):
         raise ValueError("wrong-passphrase retries require the installed explicit LUKS open")
     if create_profile is not None:
-        if action != 'create' or lease_tools is None or filesystem is not None:
-            raise ValueError('explicit Linux LUKS prompts require the installed create command and default filesystem')
-        linux_create_cipher(create_profile)
+        if action != 'create' or lease_tools is None:
+            raise ValueError('explicit Linux LUKS prompts require the installed create command and lease proof')
+        linux_explicit_create_profile(create_profile, filesystem)
     if open_backend is not None and (action != 'open-write' or open_backend != 'luks1' or lease_tools is None):
         raise ValueError('explicit LUKS1 prompts require the first installed open and its lease proof')
     return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,

@@ -45,6 +45,13 @@ def linux_create_cipher(profile):
     return profile['backend'], profile['cipher']
 
 
+def linux_explicit_create_profile(profile, filesystem):
+    backend, cipher = linux_create_cipher(profile)
+    if filesystem is not None and (filesystem not in ('ext4', 'xfs') or (backend, cipher) != ('luks1', 'aes')):
+        raise ValueError('the explicit Linux LUKS profile has no admitted filesystem combination')
+    return backend, cipher
+
+
 def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=None, create_profile=None,
                         open_backend=None):
     profile=default_storage_profile(host);storage_paths(image,mountpoint)
@@ -61,10 +68,11 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
             raise ValueError('explicit LUKS1 open requires the first Linux default filesystem mount')
         return [binary, 'mount', '--type', open_backend, image, mountpoint]
     if create_profile is not None:
-        if host not in LINUX or action != 'create' or filesystem is not None:
-            raise ValueError('explicit Linux LUKS create profile requires the default filesystem')
-        backend, cipher = linux_create_cipher(create_profile)
-        return [binary, 'create', '--type', backend, '--cipher', cipher, image, profile['size_gb']]
+        if host not in LINUX or action != 'create':
+            raise ValueError('explicit Linux LUKS profile requires its create action')
+        backend, cipher = linux_explicit_create_profile(create_profile, filesystem)
+        options = ['--filesystem', filesystem] if filesystem is not None else []
+        return [binary, 'create', '--type', backend, '--cipher', cipher, *options, image, profile['size_gb']]
     if action=='create':
         options = ["--type", profile["backend"], "--filesystem", filesystem] if filesystem is not None else []
         return [binary,'create',*options,image,profile['size_gb']]

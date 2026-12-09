@@ -55,6 +55,16 @@ class StoragePromptControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(changed)
 
+    def test_explicit_luks1_aes_create_can_select_an_admitted_block_filesystem(self):
+        lease = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
+        context = self.context() | {'lease_tools': lease, 'create_profile': {'backend': 'luks1', 'cipher': 'aes'}}
+        for filesystem in ('ext4', 'xfs'):
+            selected = context | {'filesystem': filesystem}
+            self.assertEqual(validate_linux_prompt_context(selected), selected)
+        for filesystem in ('ufs1', 'ufs2'):
+            with self.assertRaises(ValueError):
+                validate_linux_prompt_context(context | {'filesystem': filesystem})
+
     def test_luks1_first_open_is_bound_at_both_terminal_dispatch_checks(self):
         base = self.context('open-write')
         lease = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}

@@ -55,6 +55,18 @@ class StorageCommandControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             storage_cli_command("freebsd", "/installed/lurker", "create", *paths, filesystem="ufs1")
 
+    def test_luks1_block_file_create_keeps_both_cli_selections(self):
+        binary, image, target = '/installed/lurker', '/private/image', '/fixture/mount'
+        for filesystem in ('ext4', 'xfs'):
+            def command(cipher):
+                return storage_cli_command('debian', binary, 'create', image, target, filesystem=filesystem,
+                                           create_profile={'backend': 'luks1', 'cipher': cipher})
+
+            self.assertEqual(command('aes'), [binary, 'create', '--type', 'luks1', '--cipher', 'aes',
+                                              '--filesystem', filesystem, image, '0.5'])
+            with self.assertRaises(ValueError):
+                command('serpent')
+
     def test_unsafe_paths_unknown_actions_and_invalid_credentials_are_refused(self):
         for image,point in (('/dev/loop0','/mount'),('/tmp/../vault','/mount'),('/vault','/vault/mount'),
                             ('relative','/mount'),('//vault','/mount'),('/vault','/'),('/vault\n','/mount')):
