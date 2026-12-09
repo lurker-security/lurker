@@ -29,7 +29,7 @@ class BundleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_bundle(*self.arguments)
 
-    def test_unlisted_missing_and_traversal_files_are_rejected(self):
+    def test_unlisted_missing_and_unsafe_paths_are_rejected(self):
         publish_manifest(*self.arguments)
         (self.root / "unexpected.txt").write_text("extra")
         with self.assertRaisesRegex(ValueError, "every published"):
@@ -39,10 +39,22 @@ class BundleTests(unittest.TestCase):
         (self.root / "logs/output.txt").unlink()
         with self.assertRaisesRegex(ValueError, "every published"):
             verify_bundle(*self.arguments)
-        saved["files"][0]["path"] = "../outside"
-        atomic_json(self.root / "manifest.json", saved)
-        with self.assertRaisesRegex(ValueError, "unsafe"):
-            verify_bundle(*self.arguments)
+        for path in ("../outside", "/outside.log", "https://example.invalid/external.log"):
+            with self.subTest(path=path):
+                saved["files"][0]["path"] = path
+                atomic_json(self.root / "manifest.json", saved)
+                with self.assertRaisesRegex(ValueError, "unsafe evidence path"):
+                    verify_bundle(*self.arguments)
+
+    def test_manifest_entry_replaced_by_a_symlink_is_rejected(self):
+        publish_manifest(*self.arguments)
+        path = self.root / "logs/output.txt"
+        with tempfile.TemporaryDirectory() as directory:
+            outside = Path(directory) / "outside.txt"
+            path.rename(outside)
+            path.symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "link or special file"):
+                verify_bundle(*self.arguments)
 
     def test_symbolic_hard_links_and_special_files_are_rejected(self):
         for kind in ("symlink", "hardlink", "fifo"):
