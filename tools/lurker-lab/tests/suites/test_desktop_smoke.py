@@ -36,8 +36,12 @@ class DesktopRecipeTests(unittest.TestCase):
             self.assertEqual(len(recipe["assertions"]), 16)
             self.assertTrue(recipe["key"].endswith("/x11-window-only"))
             self.assertEqual(recipe["parameters"]["font_readability"], "unverified")
-        with self.assertRaisesRegex(ValueError, "Mac desktop"):
-            desktop_smoke_recipe("macos")
+        mac = desktop_smoke_recipe("macos")
+        self.assertEqual(mac["operation"], "macos-desktop-smoke")
+        self.assertTrue(mac["key"].endswith("/macos-window-only"))
+        self.assertTrue(mac["requires"][0].startswith("macos/B05/"))
+        self.assertEqual(mac["parameters"]["close_protocol"], "AXCloseButton")
+        self.assertEqual(mac["parameters"]["font_readability"], "unverified")
 
 
 class DesktopSmokeTests(unittest.TestCase):
