@@ -214,6 +214,7 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch.object(worker, 'execute_case', side_effect=fixture_case):
             first = collect_round(self.root, self.site, wait=False)
             [action] = operations
+            self.assertEqual((action['status'], action['exit'], action['retained']), ('timeout', None, True))
             identity = action['process']
             self.assertTrue(live_identity(identity))
             self.assertIn(identity, retained_children())
@@ -233,6 +234,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         [timeout] = [case for case in first['cases'] if case['status'] == 'FAIL']
         self.assertEqual(first['verdict'], 'FAIL')
         self.assertEqual((timeout['reason'], timeout['first_step']), ('timeout', 'source-clean'))
+
     def test_two_coordinators_cannot_dispatch_the_same_round_concurrently(self):
         with collection_lock(self.root / "launch"), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")):
