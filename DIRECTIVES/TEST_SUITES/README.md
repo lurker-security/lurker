@@ -74,6 +74,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory, and physical Mac policy. |
 | [Installed desktop window](DESKTOP_WINDOW.md) | Unix S05 development window identity, software renderer, normal close, and private display cleanup; font readability remains unverified. |
 | [Scripted desktop input](DESKTOP_INPUT.md) | Fixed native X11 input commands, private typed stdin, and S06/S07 acceptance boundaries. |
+| [Linux create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Fixed color-state projection, calibrated confirmation input, disabled submission, and remaining S07 acceptance. |
 | [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
 | [File dependency isolation](FILE_ISOLATION.md) | E11 discovery paths, native runtime inputs, isolated copies, and required execution boundary. |
 | [Storage fixtures](FIXTURES.md) | Prepare the pinned payload, reader seeds and identified devices. |
