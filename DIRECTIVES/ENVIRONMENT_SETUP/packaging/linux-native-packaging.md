@@ -27,6 +27,12 @@ the same source RPM build as `zlib-ng-compat`. Fedora puts the license notice in
 `zlib-ng`. The stager verifies the source RPM, license identifier, and notice
 ownership before it copies the file. The build records the notice path and digest.
 
+Fedora puts the Go runtime notices in `/usr/share/licenses/golang`. Setup
+checks that `golang` and the selected compiler's `golang-bin` package come
+from the same source RPM. It verifies the notice digests against the installed
+RPM and supplies that directory to the gocryptfs build. A complete Go SDK can
+supply its own notices.
+
 The RPM includes public CLI and desktop entries and the private helper under
 `/usr/lib/lurker`. Administrator authorization and FUSE device access follow
 the host policy. Sign release packages through the distribution's normal
