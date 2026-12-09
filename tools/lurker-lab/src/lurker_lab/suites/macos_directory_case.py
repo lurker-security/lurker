@@ -176,7 +176,7 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}
 
-    def exercise(self, passphrase):
+    def create_backed_vault(self, passphrase):
         case = self.case
         self.mount_before = sorted(self.mounts('directory-before').splitlines())
         self.compile_probe()
@@ -198,6 +198,10 @@ class MacDirectoryLifecycle(MacImageLifecycle):
                    and vault.st_dev == self.launch['device'])
         self.vault_identity = (vault.st_dev, vault.st_ino)
         Path(self.mountpoint).mkdir(mode=0o700)
+
+    def exercise(self, passphrase):
+        case = self.case
+        self.create_backed_vault(passphrase)
         for label, phase in (('open', 'write'), ('reopen', 'reopen')):
             self.terminal(label, 'mount', [str(self.vault), self.mountpoint], passphrase)
             self.volume = self.observe(label + '-mounted')
