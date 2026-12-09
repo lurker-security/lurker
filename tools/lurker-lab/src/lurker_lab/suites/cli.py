@@ -13,6 +13,7 @@ from .development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot
 from .macos_recovery import recover_macos
 from .publication import replay_snapshot
+from .reader_seeds import prepare_reader_seeds
 from .snapshots import exit_code
 
 
@@ -35,6 +36,9 @@ def main(argv=None, default_repo=None):
     report.add_argument("--output-root", type=Path, required=True)
     report.add_argument("--revision", type=int)
     report.add_argument("--host")
+    seeds = commands.add_parser("prepare-reader-seeds", help="verify and cache the sealed native reader inputs")
+    seeds.add_argument("--config", type=Path, required=True)
+    seeds.add_argument("--bundle", type=Path, required=True)
     for name in ("pilot", "run"):
         command = commands.add_parser(name)
         command.add_argument("--config", type=Path, required=True)
@@ -59,6 +63,9 @@ def main(argv=None, default_repo=None):
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
         site = load_site(args.config)
+        if args.action == "prepare-reader-seeds":
+            sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
+            return 0
         if args.action == "run":
             # Full qualification cannot borrow the smaller development catalog.
             mac = site.hosts["macos"]
