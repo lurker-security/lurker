@@ -15,6 +15,7 @@ CONFIGURE = NATIVE["configured_cohort"]
 BUDGET = NATIVE["measured_budget"]
 MEASURE = NATIVE["measure_cohort"]
 CLOSED = NATIVE["closed_fixture"]
+RETIRE = NATIVE["retire_fixture"]
 AFTER_REBOOT = NATIVE["reopened_guest"]
 
 
@@ -162,3 +163,17 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
             with self.subTest(config=current_config, backing=current_backing, guest=current_guest):
                 with self.assertRaises(ValueError):
                     AFTER_REBOOT(current_config, receipt, current_backing, current_guest)
+
+    def test_retirement_removes_only_the_exact_closed_fixture_file(self):
+        source = self.service.parent / "vault.img"
+        source.write_bytes(b"test fixture")
+        info = source.stat()
+        closed = {"status": "closed", "backing": {"device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}}
+        with self.assertRaisesRegex(ValueError, "closed shutdown image receipt"):
+            RETIRE(source, closed, closed | {"status": "mounted"})
+        wrong = closed | {"backing": closed["backing"] | {"inode": info.st_ino + 1}}
+        with self.assertRaisesRegex(ValueError, "changed before retirement"):
+            RETIRE(source, wrong, wrong)
+        self.assertEqual(source.read_bytes(), b"test fixture")
+        self.assertEqual(RETIRE(source, closed, closed)["status"], "retired")
+        self.assertFalse(source.exists())

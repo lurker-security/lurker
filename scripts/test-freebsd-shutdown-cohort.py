@@ -11,6 +11,7 @@ import pwd
 import re
 import stat
 import subprocess
+import sys
 import time
 
 
@@ -220,6 +221,33 @@ def reopened_guest(config, receipt, backing, guest):
     return config | {"status": "ready-to-reopen", "previous_boot": receipt["boot"], "guest": guest, "backing": backing}
 
 
+def input_receipt(path):
+    data = sys.stdin.buffer.read(65537) if path == Path("-") else administrator_file(path)
+    if not 0 < len(data) <= 65536:
+        raise ValueError("The shutdown receipt is outside its size bound")
+    result = json.loads(data)
+    if not isinstance(result, dict):
+        raise ValueError("The shutdown receipt must be a JSON object")
+    return result
+
+
+def retire_fixture(source, current, receipt):
+    if source.name != "vault.img" or receipt != current or current.get("status") != "closed":
+        raise ValueError("Fixture retirement requires the exact closed shutdown image receipt")
+    info = source.lstat()
+    original = current["backing"]
+    if (info.st_dev, info.st_ino, info.st_size, info.st_nlink) != (
+            original["device"], original["inode"], original["bytes"], 1):
+        raise ValueError("The closed image changed before retirement")
+    source.unlink()
+    descriptor = os.open(source.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+    return current | {"status": "retired"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--account", required=True)
@@ -231,10 +259,11 @@ def main():
     mode.add_argument("--observe-mount", action="store_true", help="Identify the assigned live GELI payload fixture")
     mode.add_argument("--closed", action="store_true", help="Verify normal release of the assigned GELI payload fixture")
     mode.add_argument("--after-reboot", type=Path, help="Administrator-owned original ready receipt from --rehearsal")
+    mode.add_argument("--retire", type=Path, help="Exact closed disposable image receipt, or - for standard input")
     args = parser.parse_args()
     if bool(args.source) != (args.measure or args.observe_mount or args.closed
-                            or args.rehearsal is not None or args.after_reboot is not None):
-        parser.error("Use --source with --measure, --observe-mount, --closed, --rehearsal, or --after-reboot")
+                            or args.rehearsal is not None or args.after_reboot is not None or args.retire is not None):
+        parser.error("Use --source with a measured, mounted, closed, reboot, or retirement operation")
     try:
         if platform.system() != "FreeBSD" or os.geteuid() != 0:
             raise ValueError("The shutdown cohort check requires a FreeBSD administrator")
@@ -243,21 +272,21 @@ def main():
         if args.observe_mount or args.rehearsal:
             provider, backing = mounted_fixture(args.account, args.source, args.mountpoint)
             if args.rehearsal:
-                receipt = json.loads(administrator_file(args.rehearsal))
-                if not isinstance(receipt, dict):
-                    raise ValueError("The original close timing must be a JSON object")
+                receipt = input_receipt(args.rehearsal)
                 result = measured_budget(result, receipt.get("rehearsal", receipt), backing)
             else:
                 result["status"] = "mounted"
             result |= {"mounted_provider": str(provider), "backing": backing, "guest": guest_identity()}
-        if args.closed or args.after_reboot:
+        if args.closed or args.after_reboot or args.retire:
             backing = closed_fixture(args.account, args.source, args.mountpoint)
             guest = guest_identity()
             if args.after_reboot:
-                receipt = json.loads(administrator_file(args.after_reboot))
+                receipt = input_receipt(args.after_reboot)
                 result = reopened_guest(result, receipt, backing, guest)
             else:
                 result |= {"status": "closed", "backing": backing, "guest": guest}
+                if args.retire:
+                    result = retire_fixture(args.source, result, input_receipt(args.retire))
         print(json.dumps(result, sort_keys=True))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
         parser.exit(2, str(error) + "\n")
