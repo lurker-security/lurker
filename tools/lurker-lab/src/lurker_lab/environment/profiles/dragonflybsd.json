@@ -13,7 +13,7 @@
     "direnv", "bash",
     "git", "python312", "py312-sqlite3", "rust", "gmake", "pkgconf", "cmake-core", "ninja", "binutils", "patch",
     "boost-libs", "range-v3", "spdlog", "libfmt", "libuuid", "go126", "openjdk25",
-    "maven", "fusefs-libs", "fusefs-libs3", "libxkbcommon", "fontconfig", "libX11",
+    "maven", "jextract", "fusefs-libs", "fusefs-libs3", "libxkbcommon", "fontconfig", "libX11",
     "libXcursor", "libXrandr", "libXi", "wayland", "dejavu", "xorg-vfbserver", "xauth",
     "xdotool", "e2fsprogs", "fusefs-ext2", "fusefs-ntfs", "fusefs-exfat", "gnupg",
     "openssl", "pinentry-curses", "curl", "zstd", "autoconf", "automake", "libtool"

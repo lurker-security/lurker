@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 
 from lurker_lab.common.inventory import load_site
+from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.probes import jdk_tool, probe_capabilities, resolve_tool, tool_environment, tool_probe
 
 
@@ -52,6 +53,18 @@ class ProbeTests(unittest.TestCase):
         self.assertNotIn("go", names)
         self.assertNotIn("java", names)
         self.assertNotIn("maven", names)
+
+    def test_dragonfly_cryptomator_setup_installs_and_probes_native_jextract(self):
+        profile = load_profile("dragonflybsd")
+        self.assertIn("jextract", profile["packages"])
+        identity = SimpleNamespace(system="DragonFly")
+        with patch("lurker_lab.environment.probes.tool_probe", return_value={}) as probe:
+            probe_capabilities(self.host, identity, profile)
+            jextract, = [call.args for call in probe.call_args_list if call.args[0] == "jextract"]
+            self.assertEqual(jextract[-1], ["--version"])
+            probe.reset_mock()
+            probe_capabilities(self.host, identity, profile | {"directory_engines": ["cryfs"]})
+            self.assertNotIn("jextract", [call.args[0] for call in probe.call_args_list])
 
     def test_linux_xkbcommon_does_not_hide_missing_x11_or_wayland_development_inputs(self):
         profile = {'manager': 'apt', 'rust': 'system', 'directory_engines': ['cryfs']}
