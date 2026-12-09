@@ -19,6 +19,7 @@ class DesktopStorageRecipeControls(unittest.TestCase):
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
             ids = [step['id'] for step in recipe['assertions']]
             self.assertEqual(len(ids), len(set(ids)))
+            self.assertEqual(ids[ids.index('helper-processes-closed') + 1], 'private-home-unchanged')
             for phase in ('write', 'append', 'verify'):
                 start, end = ids.index('open-' + phase + '-volume-list-updated'), ids.index('close-' + phase + '-input-completed')
                 expected = ['payload-' + phase + '-' + action for action in payload_actions(phase)]

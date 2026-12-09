@@ -29,7 +29,7 @@ def desktop_storage_recipe(host):
         names += ['close-' + phase + '-' + name for name in
                   ('input-completed', 'native-resources-released', 'volume-list-refreshed')]
     names += ['source-identity-stable', 'desktop-input-workflow-completed', 'original-desktop-closed',
-              'helper-executions-proven', 'helper-processes-closed', 'installed-source-unchanged',
+              'helper-executions-proven', 'helper-processes-closed', 'private-home-unchanged', 'installed-source-unchanged',
               'native-inventory-restored', 'cleanup-complete']
     return {'schema': 1, 'key': key, 'id': 'S06', 'host': host, 'suite': 'smoke', 'operation': 'desktop-storage',
             'artifact_kind': 'installed', 'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')],
