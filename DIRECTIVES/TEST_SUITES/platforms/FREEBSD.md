@@ -112,6 +112,8 @@ The script holds an open PDF in the mounted vault. It verifies the busy refusal,
 
 Use a disposable FreeBSD guest with `reboot_guest = true` in the site file. Install the verified native package. Use the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md) to set a cohort with one entry. Use the `root` account and an assigned mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. The native GELI close requires root. Give the SSH login ownership of the empty `0700` mountpoint in an administrator-owned parent. Keep `vault.img` absent from that parent. Use the product commit and installed CLI digest from the package evidence. Supply the time needed by the other shutdown services.
 
+On the coordinator, put the three verified PDFs in `fixtures/` below the configured output root. Use each file's SHA-256 as its complete file name. The suite creates `page.txt` from its fixed text. Verify PDF lengths and digests against the [storage fixture table](../FIXTURES.md) before you start F06.
+
 ```sh
 lurker-test freebsd-shutdown --config site.toml --mountpoint "$mountpoint" \
   --product-commit "$product_commit" --cli-sha256 "$cli_sha256" \
