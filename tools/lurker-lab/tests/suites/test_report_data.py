@@ -18,10 +18,13 @@ class ReportDataTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.plan, row, _, observation = observations()
+        row["key"] = row["key"].removesuffix("default") + "long-fixture-key-" + "a" * 180
+        observation["key"] = row["key"]
         self.bundle_root = self.root / "hosts/debian/bundle"
         (self.bundle_root / "logs").mkdir(parents=True)
-        data = b"a" * 4095 + "\u00e9<script>bad()</script>".encode()
-        (self.bundle_root / "logs/compile.txt").write_bytes(data)
+        prefix = "<em>literal</em>\nUnicode \u65e5\u672c\u8a9e\n[redacted]\n".encode()
+        self.log = prefix.ljust(4095, b"a") + "\u00e9\nfull log tail\n".encode()
+        (self.bundle_root / "logs/compile.txt").write_bytes(self.log)
         self.bundle = publish_manifest(self.bundle_root, self.plan["round"], "debian", "1" * 64)
         inventory = {"cleanup": "clean", "retained": [], "os": "Linux", "release": "13.8", "arch": "x86_64",
                      "started": self.plan["created"], "ended": "2026-12-07T00:00:01.123Z", "packages": []}
@@ -45,14 +48,19 @@ class ReportDataTests(unittest.TestCase):
         self.assertIn("development pilot", " ".join(context["limits"]).lower())
         step = context["cases"][0]["steps"][0]
         self.assertEqual(len(step["excerpt"].encode()), 4095)
-        self.assertGreater(step["bytes"], 4096)
+        self.assertEqual(step["bytes"], len(self.log))
         self.assertTrue(step["log_url"].startswith("../../hosts/debian/"))
+        self.assertEqual((self.root / "reports/1" / step["log_url"]).resolve(), (self.bundle_root / "logs/compile.txt").resolve())
         views = render_views(report_template(), context)
         self.assertEqual(views, render_views(report_template(), context))
         self.assertIn(b"Cases executed on debian", views["index.html"])
         self.assertIn(b"1 / 1", views["index.html"])
         self.assertIn(b"Full log", views["detail.html"])
-        self.assertNotIn(b"<script>", views["detail.html"])
+        self.assertIn(b"&lt;em&gt;literal&lt;/em&gt;", views["detail.html"])
+        self.assertNotIn(b"<em>literal</em>", views["detail.html"])
+        self.assertIn("Unicode \u65e5\u672c\u8a9e".encode(), views["detail.html"])
+        self.assertIn(b"[redacted]", views["detail.html"])
+        self.assertIn(self.plan["plan"][0]["key"].encode(), views["detail.html"])
 
     def test_exceptions_have_fixed_priority_and_a_twenty_row_limit(self):
         cases, rows = [], []
