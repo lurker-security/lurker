@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
+from lurker_lab.common.records import read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.dragonfly_smoke import cli_smoke
 import test_workspace as fixtures
@@ -41,6 +42,8 @@ class NativeDragonFlySmokeTests(unittest.TestCase):
         self.assertEqual(result["steps"][1]["id"], "storage-inventory-readable")
         self.assertEqual(result["steps"][-1]["id"], "storage-unchanged")
         self.assertTrue(result["steps"][-1]["observed"])
+        [intent] = (self.fixture.root / "work").glob("*/storage-before-native/mounts/intent.json")
+        self.assertEqual(read_json(intent)["argv"], [self.identity.sudo, "-n", "/sbin/mount", "-p"])
 
     def test_successful_unknown_command_cannot_receive_a_passing_smoke_receipt(self):
         self.binary.write_text(self.binary.read_text().replace("SystemExit(17)", "SystemExit(0)"))

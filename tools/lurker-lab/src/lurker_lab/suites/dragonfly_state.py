@@ -78,7 +78,8 @@ def observe(sudo, journal):
             raise ValueError('native DragonFly storage observation has a diagnostic')
         return result
 
-    mounts = parse_mounts(query('mounts', ['/sbin/mount', '-p'])['stdout'])
+    # DragonFly reads fstab while formatting this inventory. A stock fstab can be root-only.
+    mounts = parse_mounts(query('mounts', [sudo, '-n', '/sbin/mount', '-p'])['stdout'])
     disks = parse_disks(query('disks', ['/sbin/sysctl', '-n', 'kern.disks'])['stdout'])
     modules = parse_modules(query('modules', ['/sbin/kldstat', '-v'])['stdout'])
     # Enumerate every vnode node. Bulk vnconfig -l can stop at a missing unit.
