@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -155,6 +156,7 @@ class PrivateElfTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Unsafe/missing helper"):
             elf.bundle(self.root, [link.name], self.root / "cache")
 
+    @unittest.skipIf(sys.platform == "darwin", "requires a native ELF compiler and linker")
     @unittest.skipUnless(shutil.which("cc") and shutil.which("readelf"), "ELF build metadata tools unavailable")
     def test_real_native_elf_soname_is_read_without_executing_payload(self):
         source = self.root / "example.c"; source.write_text("int example(void) { return 42; }\n")

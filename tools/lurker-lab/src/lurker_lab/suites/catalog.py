@@ -99,7 +99,10 @@ def allowed_skips(host):
             "test_permission_and_io_errors_do_not_fallback_or_publish",
             "test_existing_winner_never_uses_fallback"))
     if host == "macos":
-        result.append("test_stage_unix.PackagingPolicy.test_real_elf_dependency_audit_executes_metadata_tools_only")
+        result.extend((
+            "test_stage_unix.PackagingPolicy.test_real_elf_dependency_audit_executes_metadata_tools_only",
+            "test_linux_private_elf.PrivateElfTests.test_real_native_elf_soname_is_read_without_executing_payload",
+        ))
     return sorted(result)
 
 
