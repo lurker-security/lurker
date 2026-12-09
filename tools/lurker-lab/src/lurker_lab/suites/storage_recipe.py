@@ -9,6 +9,13 @@ from .schema import case_key
 from .storage_commands import default_storage_profile
 
 
+def storage_case_recipe(host, identifier):
+    if identifier == 'R01':
+        from .sqlite_recipe import sqlite_profile_recipe
+        return sqlite_profile_recipe(host)
+    return storage_smoke_recipe(host, identifier)
+
+
 def storage_smoke_key(host, identifier):
     profile=default_storage_profile(host)
     if identifier not in {'S03','S04'}:raise ValueError('unknown default-container smoke case')
