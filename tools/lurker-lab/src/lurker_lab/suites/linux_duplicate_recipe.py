@@ -1,7 +1,7 @@
-"""Freeze V05 duplicate opens of one Linux LUKS2 source inode."""
+"""Freeze V05 duplicate opens of one Linux LUKS source inode."""
 
-from .catalog import LINUX, assertion
-from .storage_recipe import storage_smoke_recipe
+from .catalog import assertion
+from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 
 DUPLICATE_INPUTS = ('original', 'hardlink')
@@ -17,12 +17,8 @@ DUPLICATE_ASSERTIONS = (
 )
 
 
-def linux_duplicate_recipe(host):
-    if host not in LINUX:
-        raise ValueError('V05 LUKS2 requires a native Linux host')
-    recipe = storage_smoke_recipe(host, 'S03')
-    recipe.update(key=f'{host}/V05/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default',
-                  id='V05', suite='storage')
+def linux_duplicate_recipe(host, *, backend='luks'):
+    recipe = linux_btrfs_lifecycle_recipe(host, 'V05', backend=backend)
     recipe['parameters']['private_diagnostics'] = {
         f'duplicate-{label}': dict(DUPLICATE_DIAGNOSTICS) for label in DUPLICATE_INPUTS
     }

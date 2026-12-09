@@ -27,7 +27,7 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
         return linux_luks_refusal_recipe(host, backend=linux_backend)
     if identifier == 'V05':
         from .linux_duplicate_recipe import linux_duplicate_recipe
-        return linux_duplicate_recipe(host)
+        return linux_duplicate_recipe(host, backend=linux_backend)
     if identifier == 'V06':
         from .linux_busy_recipe import linux_busy_recipe
         return linux_busy_recipe(host)

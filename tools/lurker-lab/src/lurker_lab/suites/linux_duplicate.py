@@ -19,18 +19,19 @@ TARGET = 'duplicate-mount'
 def observe_linux_duplicate_opens(case, frontend, fixture, input_directory):
     case.guard()
     offset = len(case.steps)
-    if (case.recipe != linux_duplicate_recipe(fixture.identity.host_id)
+    claim = fixture.claim
+    backend = 'luks1' if claim.get('luks_format') == 'luks1' else 'luks'
+    if (case.recipe != linux_duplicate_recipe(fixture.identity.host_id, backend=backend)
             or case.status != 'PASS' or case.retained or fixture.case is not case or fixture.uncertain
             or [step['id'] for step in case.recipe['assertions'][offset:offset + len(DUPLICATE_ASSERTIONS)]]
             != list(DUPLICATE_ASSERTIONS)
             or fixture.state['status'] != 'open' or fixture.state['next_phase'] != 0
             or frontend.last_dispatched != 'open-write' or frontend.next_action != 2):
-        raise ValueError('Duplicate V05 requires its original open LUKS2 fixture')
+        raise ValueError('Duplicate V05 requires its original open LUKS fixture')
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('duplicate-installed-source', installed)
     case.check(DUPLICATE_ASSERTIONS[0], installed.get('bytes_match') is True and installed.get('admin_owned') is True)
     payloads = load_payload_inputs(str(input_directory))
-    claim = fixture.claim
     parent = open_mount_directory(claim['source_parent'])
     try:
         with fixture.mount_guard() as guard:

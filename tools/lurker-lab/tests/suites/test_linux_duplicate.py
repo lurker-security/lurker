@@ -90,6 +90,21 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.assertEqual(list(self.parent.iterdir()), [self.image])
         self.assertFalse(self.fixture.uncertain)
 
+    def test_luks1_fixture_requires_its_own_duplicate_case(self):
+        self.fixture.claim['luks_format'] = 'luks1'
+        with self.assertRaisesRegex(ValueError, 'original open LUKS fixture'):
+            self.run_case()
+        self.case.private_operation.assert_not_called()
+
+        self.case.recipe = linux_duplicate_recipe('debian', backend='luks1')
+        self.case.steps = self.case.recipe['assertions'][:len(self.case.steps)]
+        self.frontend.command_argv.side_effect = lambda _action, image, target: [
+            'lurker', 'mount', '--type', 'luks1', image, target]
+        self.run_case()
+        self.assertEqual([call.args[1][3] for call in self.case.private_operation.call_args_list], ['luks1', 'luks1'])
+        self.assertEqual(list(self.parent.iterdir()), [self.image])
+        self.assertFalse(self.fixture.uncertain)
+
     def test_unexpected_native_resources_preserve_the_original_and_alias(self):
         self.capture.side_effect = [(None, self.inventory), (None, self.inventory),
                                     (None, self.inventory | {'devices': ['loop0', 'loop1']})]
