@@ -131,6 +131,17 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
                                                   or (apply and compatible_retained_inputs(saved["inputs"], inputs)))
     accepted = accepted and marker(installed["path"], environment)
     changes = []
+    if accepted and Path(installed["path"]).is_symlink():
+        if apply:
+            output = Path(installed["manifest"]).parent
+            step = install(ROLE, "lklfuse", output, lock, identity, journal, retained=True)
+            if step["observed"]["changed"]:
+                changes.append(step)
+            installed = observe_installation(ROLE, "lklfuse")
+            if installed is None or Path(installed["path"]).is_symlink() or not marker(installed["path"], environment):
+                raise ValueError("FreeBSD guardian installation requires a protected regular executable")
+        else:
+            accepted = False
     record = {"schema": 1, "role": ROLE, "fingerprint": key, "inputs": inputs, "installed": installed}
     if accepted:
         record.update(fingerprint=saved["fingerprint"], inputs=saved["inputs"], requested_fingerprint=key, origin=saved,
@@ -186,7 +197,7 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
             changes.append(step)
         installed = observe_installation(ROLE, "lklfuse")
         record["installed"] = installed
-        accepted = installed is not None and marker(installed["path"], environment)
+        accepted = installed is not None and not Path(installed["path"]).is_symlink() and marker(installed["path"], environment)
     return changes, capability("host.freebsd-guardian", {"protocol": 5, "fingerprint": record["fingerprint"]},
                                {"installation": installed}, accepted,
                                "Apply setup to build and install the approved native FreeBSD guardian."), record

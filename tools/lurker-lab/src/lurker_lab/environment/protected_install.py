@@ -101,7 +101,8 @@ if target.exists() or target.is_symlink():
  assert target.is_file()
  before={'sha256':digest(target),'mode':target.stat().st_mode&0o777,
          'link':os.readlink(target) if target.is_symlink() else None}
-changed=before is None or before['sha256']!=files[binary]['sha256']
+regular_target=data['role']=='freebsd-guardian'
+changed=before is None or before['sha256']!=files[binary]['sha256'] or (regular_target and before['link'] is not None)
 backup=None
 if changed:
  if before:
@@ -120,12 +121,22 @@ if changed:
   trusted(backup)
   assert digest(backup)==before['sha256']
  stage=Path(tempfile.mkdtemp(prefix='.lurker-install-',dir=target.parent))
+ candidate=stage/target.name
  try:
-  link=stage/target.name
-  link.symlink_to(destination/binary)
-  os.replace(link,target)
- finally:stage.rmdir()
+  if regular_target:
+   with (destination/binary).open('rb') as incoming,candidate.open('xb') as outgoing:
+    shutil.copyfileobj(incoming,outgoing)
+    outgoing.flush();os.fsync(outgoing.fileno())
+   assert digest(candidate)==files[binary]['sha256']
+   candidate.chmod(0o555)
+  else:
+   candidate.symlink_to(destination/binary)
+  os.replace(candidate,target)
+ finally:
+  candidate.unlink(missing_ok=True)
+  stage.rmdir()
 trusted(target)
+assert not regular_target or (target.is_file() and not target.is_symlink() and target.stat().st_mode&0o111)
 assert digest(target)==files[binary]['sha256']
 receipt={'schema':1,'role':data['role'],'path':str(target),'artifact':key,'before':before,
          'sha256':files[binary]['sha256'],'changed':changed,'backup':str(backup) if backup else None,
@@ -201,7 +212,7 @@ def observe_installation(role, binary):
     return receipt
 
 
-def install(role, binary, output, lock, identity, journal):
+def install(role, binary, output, lock, identity, journal, *, retained=False):
     expected_system = {"linux-filesystem": "Linux", "linux-ufs2": "Linux", "freebsd-guardian": "FreeBSD"}[role]
     if identity.system != expected_system:
         raise ValueError("host artifact role differs from the native operating system")
@@ -209,8 +220,18 @@ def install(role, binary, output, lock, identity, journal):
     trusted_path(python)
     if not os.access(python, os.X_OK):
         raise ValueError("administrator-controlled native Python is unavailable")
-    request = {"schema": 1, "role": role, "binary": binary, "source": str(Path(output).resolve()),
-               "files": artifact_inventory(output), "lock": lock}
+    source = Path(output).resolve()
+    if retained:
+        manifest_path = source / ".installation.json"
+        trusted_path(manifest_path)
+        manifest = read_json(manifest_path)
+        if (role != "freebsd-guardian" or manifest["role"] != role or manifest["binary"] != binary
+                or source.name != sha256_file(manifest_path)):
+            raise ValueError("invalid retained FreeBSD guardian artifact")
+        files = manifest["files"]
+    else:
+        files = artifact_inventory(source)
+    request = {"schema": 1, "role": role, "binary": binary, "source": str(source), "files": files, "lock": lock}
     record = {"id": "install-" + role, "owner": "root", "request": request,
               "request_sha256": hashlib.sha256(json_bytes(request)).hexdigest(), "status": "started"}
     path = Path(journal) / ("install-" + role + ".json")
