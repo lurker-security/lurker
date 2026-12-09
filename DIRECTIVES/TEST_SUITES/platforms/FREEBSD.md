@@ -32,6 +32,8 @@ lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host freebs
 
 The selection builds and installs the native package, runs the smoke cases, and checks three new GELI images. It reads each original image after installed CLI create. It checks the encrypted sector size and AES-XTS password profile. It confirms native release before it removes the image. It restores the initial package state after the cases.
 
+The selection uses a 4 GiB image for Btrfs and a 512 MiB image for XFS or UFS2. The larger Btrfs image supplies room for the native NTFS-to-Btrfs converter. The capacity check covers the full fixture size before the script creates it.
+
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
 Use the [guardian setup](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS/Btrfs disk cases. Use `scripts/test-freebsd-filesystem-imports.py` for readers and `scripts/test-filesystem-cli.py` for directory cases on prepared plain mounts.
