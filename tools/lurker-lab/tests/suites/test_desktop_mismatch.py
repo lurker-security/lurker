@@ -90,7 +90,8 @@ class MismatchReceiptControls(unittest.TestCase):
                 atomic_json(case.work / 'mismatch/eventual.json', eventual)
             return {'status': 'completed', 'exit': 0 if value['status'] == 'passed' else 1,
                     'argv': argv, 'duration_ms': 1, 'published_log': None}
-        with patch('lurker_lab.suites.desktop_mismatch.installed_desktop', side_effect=admitted), \
+        with patch('lurker_lab.suites.desktop_mismatch.platform.system', return_value='Linux'), \
+             patch('lurker_lab.suites.desktop_mismatch.installed_desktop', side_effect=admitted), \
              patch('lurker_lab.suites.desktop_mismatch.desktop_prerequisites', return_value={'Xvfb': descriptor, 'xauth': descriptor}), \
              patch('lurker_lab.suites.desktop_mismatch.shutil.which', return_value=sys.executable), \
              patch('lurker_lab.suites.desktop_mismatch.prepare_linux_inventory'), \

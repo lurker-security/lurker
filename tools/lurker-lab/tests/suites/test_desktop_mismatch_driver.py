@@ -82,7 +82,8 @@ class MismatchDriverControls(unittest.TestCase):
             calls.append('input')
             target.mkdir(mode=0o700)
             return {'target_directory_unchanged': True}
-        with patch('lurker_lab.suites.desktop_mismatch_driver.HelperExecClient', Client), \
+        with patch('lurker_lab.suites.desktop_mismatch_driver.platform.system', return_value='Linux'), \
+             patch('lurker_lab.suites.desktop_mismatch_driver.HelperExecClient', Client), \
              patch('lurker_lab.suites.desktop_mismatch_driver.run_desktop', side_effect=desktop), \
              patch('lurker_lab.suites.desktop_mismatch_driver.linux_create_mismatch', side_effect=mismatch):
             result = run_mismatch(request)
