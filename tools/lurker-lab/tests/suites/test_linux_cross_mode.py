@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.linux_cross_mode_control import CrossMode, prove_kernel_backing
 from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.worker import required_capabilities
 
 
 class CrossModeTests(unittest.TestCase):
@@ -35,7 +36,10 @@ class CrossModeTests(unittest.TestCase):
         case, = [row for row in rows if row["id"] == "L02"]
         self.assertEqual(case["requires"][0].split("/")[:2], ["archlinux", "B05"])
         self.assertIn("login-user-reopen-and-read", case["assertions"])
-        self.assertEqual(catalog["recipes"][case["recipe_sha256"]]["operation"], "linux-cross-mode")
+        recipe = catalog["recipes"][case["recipe_sha256"]]
+        self.assertEqual(recipe["operation"], "linux-cross-mode")
+        self.assertEqual(required_capabilities(recipe),
+                         {"host.linux-filesystem", "fuse.device-access", "kernel.module.fuse", "kernel.module.dm_crypt"})
         with self.assertRaisesRegex(ValueError, "linux-cross-mode"):
             development_catalog(["archlinux"], "1" * 64, registry - {"linux-cross-mode"}, suite="linux-cross-mode")
 
