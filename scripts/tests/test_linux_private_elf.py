@@ -159,11 +159,13 @@ class PrivateElfTests(unittest.TestCase):
     def test_real_native_elf_soname_is_read_without_executing_payload(self):
         source = self.root / "example.c"; source.write_text("int example(void) { return 42; }\n")
         library = self.root / "libexample.so.1"
-        subprocess.run(["cc", "-shared", "-fPIC", "-nostdlib", "-Wl,-soname,libexample.so.1", str(source), "-o", str(library)], check=True, capture_output=True)
+        subprocess.run(["cc", "-shared", "-fPIC", "-nostdlib", "-Wl,-soname,libexample.so.1",
+                        "-Wl,-rpath,$ORIGIN/fixture-libs", str(source), "-o", str(library)],
+                       check=True, capture_output=True)
         info = elf.elf_info(library)
         self.assertEqual(info["soname"], [library.name])
         self.assertEqual(info["needed"], [])
-        self.assertEqual(info["search"], [])
+        self.assertIn("$ORIGIN/fixture-libs", [path for entry in info["search"] for path in entry.split(":")])
 
 
 if __name__ == "__main__":
