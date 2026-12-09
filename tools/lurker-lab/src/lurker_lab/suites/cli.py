@@ -8,9 +8,8 @@ import sys
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
-from .catalog import qualification_catalog
 from .development_catalog import DEVELOPMENT_SUITES
-from .coordinator import collect_round, run_pilot
+from .coordinator import collect_round, run_pilot, run_qualification
 from .macos_recovery import recover_macos
 from .publication import replay_snapshot
 from .reader_seeds import prepare_reader_seeds
@@ -67,11 +66,8 @@ def main(argv=None, default_repo=None):
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
             return 0
         if args.action == "run":
-            # Full qualification cannot borrow the smaller development catalog.
-            mac = site.hosts["macos"]
-            qualification_catalog(mac_usb_assigned=any(device["kind"] == "physical-sample" for device in mac.devices))
-            raise ValueError("full qualification dispatch requires its complete native catalog")
-        if args.action == "pilot":
+            result = run_qualification(site, args.repo, args.commit)
+        elif args.action == "pilot":
             result = run_pilot(site, args.repo, args.commit, args.host, suite=args.suite)
         else:
             identifier = round_id(args.round)

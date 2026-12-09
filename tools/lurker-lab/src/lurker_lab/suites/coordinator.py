@@ -23,7 +23,7 @@ from .commands import utc_now, utc_text
 from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from .inputs_transfer import pack_inputs
-from .planner import prepare_pilot
+from .planner import prepare_pilot, prepare_qualification
 from .publication import publish_snapshot
 from .schema import digest, integer, timestamp
 
@@ -220,7 +220,14 @@ def collect_round(root, site, *, wait):
 
 
 def run_pilot(site, repo, commit, host, *, suite="smoke"):
-    root = prepare_pilot(site, repo, commit, host, suite=suite)
+    return start_round(prepare_pilot(site, repo, commit, host, suite=suite), site)
+
+
+def run_qualification(site, repo, commit):
+    return start_round(prepare_qualification(site, repo, commit), site)
+
+
+def start_round(root, site):
     prepare_transfer(root)
     print("qualification_round=" + root.name, flush=True)
     result = collect_round(root, site, wait=True)

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.cli import main
 
 
@@ -99,7 +100,7 @@ class ReportCommandTests(unittest.TestCase):
         run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="storage")
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
-        site = SimpleNamespace(hosts={"macos": SimpleNamespace(devices=[])})
+        site = SimpleNamespace(hosts={host: SimpleNamespace(devices=[]) for host in HOST_IDS})
         with patch("lurker_lab.suites.cli.load_site", return_value=site), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")), \
              redirect_stderr(io.StringIO()) as output:

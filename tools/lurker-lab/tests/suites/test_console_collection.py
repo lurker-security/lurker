@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.inventory import load_site
+from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.ssh import Identity, NATIVE_IDENTITIES, inspect_hosts
@@ -33,7 +33,8 @@ from lurker_lab.suites.coordinator import PACK_REMOTE
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.evidence_transfer import pack_bundle
 from lurker_lab.suites.frozen import verify_archive
-from lurker_lab.suites.planner import prepare_pilot
+from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 from test_handoff import setup_receipt
 import test_planner as fixtures
 
@@ -47,14 +48,15 @@ class ConsoleCollectionControls(unittest.TestCase):
         return catalog | {'recipes': recipes}, selected
 
     @contextmanager
-    def console_round(self, started, now, withhold, run_host, catalog, *, configure_site=None, drop_launch_reply=None):
+    def console_round(self, started, now, withhold, run_host, catalog, *, configure_site=None, drop_launch_reply=None,
+                      qualification=False):
         planner = fixtures.FrozenPilotPlannerTests()
         planner.setUp()
         self.addCleanup(planner.doCleanups)
         site = planner.site if configure_site is None else configure_site(planner.site)
         site.output_root.mkdir(mode=0o700)
         round_id = 'eleven-host-console-control'
-        root = site.output_root / 'pilots' / round_id
+        root = site.output_root / ('rounds' if qualification else 'pilots') / round_id
         identities = {}
         for host in site.hosts:
             system, arch, distribution = NATIVE_IDENTITIES[host]
@@ -71,7 +73,8 @@ class ConsoleCollectionControls(unittest.TestCase):
         packed, prepared, lock = {}, {}, Lock()
 
         def prepare(*args, **kwargs):
-            actual = prepare_pilot(*args, **kwargs, version=fixtures.tool_identity(), identifier=round_id)
+            planner_entry = prepare_qualification if qualification else prepare_pilot
+            actual = planner_entry(*args, **kwargs, version=fixtures.tool_identity(), identifier=round_id)
             prepared.update(verify_archive(actual))
             return actual
 
@@ -124,9 +127,7 @@ class ConsoleCollectionControls(unittest.TestCase):
         with ExitStack() as context:
             patchers = {
                 'lurker_lab.suites.cli.load_site': lambda _path: site,
-                'lurker_lab.suites.planner.development_catalog': catalog,
                 'lurker_lab.suites.planner.utc_now': lambda: started,
-                'lurker_lab.suites.coordinator.prepare_pilot': prepare,
                 'lurker_lab.suites.coordinator.inspect_hosts': lambda _hosts: (identities, {}),
                 'lurker_lab.suites.coordinator.SSH': lambda host: SimpleNamespace(host=host, python=pack),
                 'lurker_lab.suites.coordinator.HostLock': lambda *_args: SimpleNamespace(acquire=lambda: None),
@@ -136,12 +137,19 @@ class ConsoleCollectionControls(unittest.TestCase):
                 'lurker_lab.suites.coordinator.utc_now': now,
                 'lurker_lab.suites.coordinator.subprocess': SimpleNamespace(run=copy, PIPE=subprocess.PIPE, SubprocessError=subprocess.SubprocessError),
             }
+            if qualification:
+                patchers.update({'lurker_lab.suites.planner.qualification_catalog': catalog,
+                                 'lurker_lab.suites.coordinator.prepare_qualification': prepare})
+            else:
+                patchers.update({'lurker_lab.suites.planner.development_catalog': catalog,
+                                 'lurker_lab.suites.coordinator.prepare_pilot': prepare})
             for target, value in patchers.items():
                 context.enter_context(patch(target, value))
             context.enter_context(patch('lurker_lab.suites.fixtures.fetch_pinned', side_effect=OSError('offline control')))
             context.enter_context(redirect_stdout(StringIO()))
             pilot = ['pilot', '--config', 'site.toml', '--repo', str(planner.source), '--host', 'all']
-            yield SimpleNamespace(pilot=pilot, root=root, identities=identities, launches=launches, downloads=downloads,
+            command = ['run', '--config', 'site.toml', '--repo', str(planner.source)] if qualification else pilot
+            yield SimpleNamespace(pilot=pilot, command=command, root=root, identities=identities, launches=launches, downloads=downloads,
                                   destinations=destinations, site=site, git=planner.fixture.git)
 
     def test_deadline_late_receipt_and_duplicate_transfer_keep_snapshot_history(self):
@@ -257,8 +265,10 @@ class ConsoleCollectionControls(unittest.TestCase):
         guard = Lock()
         popen = subprocess.Popen
 
-        def catalog(*args, **kwargs):
-            base, rows = self.reduced_catalog(*args, **kwargs)
+        def catalog(lockfile_sha256, *, mac_usb_assigned):
+            self.assertFalse(mac_usb_assigned)
+            registered = {host: supported_operations(host) for host in HOST_IDS}
+            base, rows = self.reduced_catalog(HOST_IDS, lockfile_sha256, registered)
             recipes, selected = {}, []
             for row in rows:
                 recipe = base['recipes'][row['recipe_sha256']] | {
@@ -266,7 +276,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                 digest = hashlib.sha256(json_bytes(recipe)).hexdigest()
                 recipes[digest] = recipe
                 selected.append(row | {'recipe_sha256': digest, 'assertions': [identifier]})
-            return base | {'recipes': recipes}, selected
+            return base | {'kind': 'qualification', 'recipes': recipes}, selected
 
         def run_host(_frozen, _host, _identity, job, request):
             path, digest = request
@@ -281,7 +291,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                          observe=lambda result: {'exit': result['exit'], 'output': Path(result['log']).read_text()})
 
         with self.console_round(started, lambda: started + timedelta(days=7), lambda _host: False,
-                                run_host, catalog, drop_launch_reply='debian') as control, ExitStack() as context:
+                                run_host, catalog, drop_launch_reply='debian', qualification=True) as control, ExitStack() as context:
             def observe(_handoff, _host, _profile, identity, _roots):
                 tools = {'git': control.git, 'python': sys.executable}
                 return {'ready': True, 'issues': [], 'capabilities': [], 'tools': [], 'selected': tools,
@@ -316,13 +326,14 @@ class ConsoleCollectionControls(unittest.TestCase):
             network = [context.enter_context(patch.object(socket.socket, name, side_effect=AssertionError('unexpected network call')))
                        for name in ('connect', 'connect_ex', 'sendto')]
             native = {'native_identity': lambda host: control.identities[host.id], 'HostLock': host_lock,
-                      'tools_identity': fixtures.tool_identity, 'development_catalog': catalog, 'observe_setup': observe,
+                      'tools_identity': fixtures.tool_identity, 'qualification_catalog': catalog, 'observe_setup': observe,
                       'checkout_capacity': lambda *_args: {'ready': True}, 'execute_case': run_case,
                       'case_capacity': lambda *_args: {'ready': True, 'admission_enforced': True}}
             for name, value in native.items():
                 context.enter_context(patch.object(worker, name, value))
             context.enter_context(patch.object(subprocess, 'Popen', local_process))
-            self.assertEqual(main(control.pilot), 2)
+            self.assertEqual(main(control.command), 2)
+            self.assertEqual(verify_archive(control.root)['presentation']['kind'], 'qualification')
             request = control.root / 'launch/debian/request.json'
             original_request = request.read_bytes()
             failed_observation = read_json(request.with_name('state.json'))
