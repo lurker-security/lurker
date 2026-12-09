@@ -150,7 +150,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         archive = self.fixture.prepare(identifier="pilot-all-native-failure", host="all", suite="implemented")
         request = self.packet(archive)
         target = self.job / "cargo-target"
-        target.mkdir(mode=0o755)
+        target.mkdir(mode=0o700)
         (target / "native-build-artifact").write_bytes(b"disposable compilation output")
         provider = {'executable': '/native/openssl', 'library': {'path': '/native/libcrypto', 'sha256': '1' * 64, 'version': '3.5.4'}}
         observed = {"ready": True, "issues": [], "environment": {"HOME": self.identity.home, "PATH": "/usr/bin:/bin"},
@@ -189,7 +189,7 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertFalse(result["lock_retained"])
         self.assertFalse(target.exists())
         retirement = read_json(Path(result["bundle"]) / "evidence/build-target-retirement.json")
-        self.assertEqual(retirement, {"schema": 1, "clean": True, "status": "absent"})
+        self.assertEqual(retirement, {"schema": 1, "clean": True, "status": "removed"})
         phase_retirement = read_json(Path(result["bundle"]) / "evidence/source-target-retirement.json")
         self.assertEqual(phase_retirement, {"schema": 1, "clean": True, "status": "removed"})
         temporary = read_json(Path(result["bundle"]) / "evidence/build-temporary.json")["temporary"]
@@ -276,7 +276,8 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_low_space_at_finalization_does_not_suppress_the_package_restore_case(self):
         executed = []
         target = self.job / "cargo-target"
-        target.mkdir(mode=0o755)
+        original_umask = os.umask(0o002)
+        self.addCleanup(os.umask, original_umask)
 
         def admission(roots, job, environment, host_id, recipe):
             final = recipe["phase"] == "finalize"
@@ -285,8 +286,12 @@ class NativeWorkerControlTests(unittest.TestCase):
         def scripted_control(case, context):
             # Synthetic observations test scheduling only; no product acceptance.
             executed.append(case.planned["id"])
+            if case.planned["id"] in {"B01", "B02", "B04"}:
+                self.assertEqual(target.stat().st_mode & 0o777, 0o700)
             if case.planned["id"] == "B04":
-                self.assertFalse(target.exists())
+                self.assertFalse((target / "checked").exists())
+            if case.planned["id"] == "B01":
+                (target / "checked").touch()
             case.artifact_sha256 = context["inputs"].product["sha256"]
             kind = case.recipe["artifact_kind"]
             if kind != "none" and not any(item["kind"] == kind for item in context["state"]["artifacts"]):
