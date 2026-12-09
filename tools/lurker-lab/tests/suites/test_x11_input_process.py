@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import time
 import unittest
@@ -116,6 +117,29 @@ class PrivateX11InputProcessTests(unittest.TestCase):
                 X11InputProcess({'path': str(self.tool), 'sha256': '0' * 64}, self.window,
                                 {'action': 'focus'}, cwd=self.root, environment=self.environment)
             launch.assert_not_called()
+
+    def test_birth_observer_timeout_preserves_the_original_gated_child(self):
+        with patch('lurker_lab.suites.x11_input_process.process_identity',
+                   side_effect=subprocess.TimeoutExpired('native process observer', 10)):
+            child = self.launch('from pathlib import Path\nPath("executed").touch()')
+        result = child.observe(5)
+        self.assertEqual((result['status'], result['reason'], result['exit'], result['retained'], result['input_complete']),
+                         ('failed', 'input-launch-unproven', 125, False, False))
+        self.assertEqual(result['process']['pid'], child.process.pid)
+        self.assertFalse((self.root / 'executed').exists())
+        self.assert_private(result)
+
+    def test_changed_tool_at_the_execution_gate_never_receives_private_input(self):
+        with patch('lurker_lab.suites.x11_input_process.sha256_file') as checked:
+            # The first digest is checked before launch; only the second check
+            # simulates a changed executable while the original child is gated.
+            checked.side_effect = lambda path: sha256_file(path) if checked.call_count == 1 else '0' * 64
+            child = self.launch('from pathlib import Path\nPath("executed").touch()')
+        result = child.observe(5)
+        self.assertEqual((result['status'], result['reason'], result['exit'], result['retained'], result['input_complete']),
+                         ('failed', 'input-tool-changed', 125, False, False))
+        self.assertFalse((self.root / 'executed').exists())
+        self.assert_private(result)
 
     def test_unselected_environment_is_rejected_before_launch(self):
         self.tool.write_text('native tool')

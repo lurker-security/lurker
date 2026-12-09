@@ -75,7 +75,7 @@ class X11InputProcess:
                 self._failure = 'input-tool-changed'
             elif os.write(gate_out, b'X') != 1:
                 self._failure = 'input-gate-incomplete'
-        except OSError:
+        except (OSError, subprocess.TimeoutExpired):
             self._failure = 'input-launch-unproven'
         finally:
             os.close(gate_out)
