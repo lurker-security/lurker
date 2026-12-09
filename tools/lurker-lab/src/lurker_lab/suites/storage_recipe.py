@@ -19,6 +19,9 @@ def storage_case_recipe(host, identifier):
     if identifier == 'V04':
         from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
         return linux_luks_refusal_recipe(host)
+    if identifier == 'V05':
+        from .linux_duplicate_recipe import linux_duplicate_recipe
+        return linux_duplicate_recipe(host)
     if identifier == 'L05':
         from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)

@@ -210,6 +210,24 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(self.payload_calls, ["write", "namespace", "append", "verify"])
         self.assertEqual((case.status, case.cleanup), ("PASS", "clean"))
 
+    def test_duplicate_luks_opens_run_after_writes_and_before_the_original_close(self):
+        from lurker_lab.suites.linux_duplicate_recipe import DUPLICATE_ASSERTIONS
+
+        case = self.make_case('V05')
+
+        def check_duplicates(current, frontend, fixture, _payloads):
+            self.assertEqual(frontend.last_dispatched, 'open-write')
+            self.assertEqual((fixture.state['status'], fixture.state['next_phase']), ('open', 0))
+            self.assertEqual(self.payload_calls, ['write', 'namespace'])
+            for name in DUPLICATE_ASSERTIONS:
+                current.check(name, True)
+
+        with patch('lurker_lab.suites.storage_smoke.observe_linux_duplicate_opens', side_effect=check_duplicates) as check:
+            self.run_case(case)
+        check.assert_called_once()
+        self.assertEqual(self.frontend_calls[-5:], ['close-write', 'open-append', 'close-append', 'open-verify', 'close-verify'])
+        self.assertEqual((case.status, case.cleanup), ('PASS', 'clean'))
+
     def test_sqlite_without_a_runtime_blocks_before_creating_a_fixture(self):
         case = self.make_case('R01')
         case.operation.return_value['exit'] = 1

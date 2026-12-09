@@ -1,0 +1,133 @@
+"""Request two credential-free opens against the original mounted Linux vault."""
+
+import os
+
+from .age_passphrase import terminal_check
+from .installed_helper import installed_package_unchanged
+from .linux_duplicate_recipe import DUPLICATE_ASSERTIONS, DUPLICATE_INPUTS, linux_duplicate_recipe
+from .linux_loop_identity import storage_source_record
+from .mount_paths import mount_root_metadata, open_mount_directory
+from .mounted_namespace import protected_payload_snapshot
+from .storage_inventory import capture_storage
+
+
+ALIAS = 'duplicate-source'
+TARGET = 'duplicate-mount'
+
+
+def observe_linux_duplicate_opens(case, frontend, fixture, payloads):
+    case.guard()
+    offset = len(case.steps)
+    if (case.recipe != linux_duplicate_recipe(fixture.identity.host_id)
+            or case.status != 'PASS' or case.retained or fixture.case is not case or fixture.uncertain
+            or [step['id'] for step in case.recipe['assertions'][offset:offset + len(DUPLICATE_ASSERTIONS)]]
+            != list(DUPLICATE_ASSERTIONS)
+            or fixture.state['status'] != 'open' or fixture.state['next_phase'] != 0
+            or frontend.last_dispatched != 'open-write' or frontend.next_action != 2):
+        raise ValueError('Duplicate V05 requires its original open LUKS2 fixture')
+    installed = installed_package_unchanged(frontend.state)
+    case.add_evidence('duplicate-installed-source', installed)
+    case.check(DUPLICATE_ASSERTIONS[0], installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+    claim = fixture.claim
+    parent = open_mount_directory(claim['source_parent'])
+    try:
+        with fixture.mount_guard() as guard:
+            probe_duplicate_sources(case, frontend, fixture, guard, parent, payloads)
+    finally:
+        os.close(parent)
+
+
+def probe_duplicate_sources(case, frontend, fixture, guard, parent, payloads):
+    claim = fixture.claim
+    source = claim['source']
+    source_parent = claim['source_parent']
+    alias_source = source | {'links': 2}
+    mount = guard.check(writable=True)
+    payload = protected_payload_snapshot(guard, payloads, 'write')
+    _, inventory = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, 'duplicate-before')
+    case.check('duplicate-fixture-ready', inventory.get('valid') is True
+               and mount == fixture.state['current_chain']['mount']
+               and payload.get('all_bytes_match') is True
+               and mount_root_metadata(os.fstat(parent)) == claim['source_parent_identity']
+               and source_record(parent, 'image') == source and os.listdir(parent) == ['image'])
+
+    # The second destination must be an independently owned, empty directory.
+    # Using the active mountpoint could hide a broken source-ownership check.
+    os.mkdir(TARGET, 0o700, dir_fd=parent)
+    target = source_parent + '/' + TARGET
+    descriptor = None
+    alias_created = False
+    retired = False
+    try:
+        descriptor = open_mount_directory(target)
+        target_identity = mount_root_metadata(os.fstat(descriptor))
+        if target_identity['mode'] != 0o40700 or target_identity['uid'] != fixture.identity.uid:
+            raise ValueError('Duplicate V05 destination differs from its original private directory')
+        for label in DUPLICATE_INPUTS:
+            hardlink = label == 'hardlink'
+            if hardlink:
+                os.link('image', ALIAS, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
+                alias_created = True
+                if source_record(parent, ALIAS) != alias_source:
+                    raise ValueError('Duplicate V05 alias differs from the original source inode')
+            expected = alias_source if hardlink else source
+            image = source_parent + '/' + ALIAS if hardlink else claim['image']
+            if source_record(parent, 'image') != expected or not target_unchanged(parent, descriptor):
+                raise ValueError('Duplicate V05 fixture changed before its request')
+            check_duplicate_open(case, frontend, fixture, guard, parent, descriptor, label, image, target,
+                                 expected, mount, payloads, payload, inventory)
+    finally:
+        try:
+            if not fixture.uncertain and not case.retained and descriptor is not None:
+                if alias_created and source_record(parent, ALIAS) == source_record(parent, 'image') == alias_source:
+                    os.unlink(ALIAS, dir_fd=parent)
+                if target_unchanged(parent, descriptor) and source_record(parent, 'image') == source:
+                    os.rmdir(TARGET, dir_fd=parent)
+                    retired = os.listdir(parent) == ['image']
+        finally:
+            if descriptor is not None:
+                os.close(descriptor)
+            if not retired:
+                fixture.uncertain = True
+            case.add_evidence('duplicate-leaves-cleanup', {'retired': retired})
+    case.check('duplicate-leaves-retired', retired)
+
+
+def source_record(parent, name):
+    return storage_source_record(os.stat(name, dir_fd=parent, follow_symlinks=False))
+
+
+def target_unchanged(parent, descriptor):
+    return (mount_root_metadata(os.stat(TARGET, dir_fd=parent, follow_symlinks=False))
+            == mount_root_metadata(os.fstat(descriptor)) and not os.listdir(descriptor))
+
+
+def check_duplicate_open(case, frontend, fixture, guard, parent, descriptor, label, image,
+                         target, expected, mount, payloads, payload, inventory):
+    name = 'duplicate-' + label
+    argv = frontend.command_argv('open-write', image, target)
+    stable = data_match = False
+    result = None
+    try:
+        result = case.private_operation(name, argv, case.work, fixture.environment, fixture.inputs, timeout_seconds=90)
+        if result['status'] == 'completed' and not case.retained:
+            _, current = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, name + '-after')
+            stable = (current == inventory and target_unchanged(parent, descriptor)
+                      and source_record(parent, 'image') == expected and guard.check(writable=True) == mount)
+            if stable:
+                observed = protected_payload_snapshot(guard, payloads, 'write')
+                data_match = observed == payload
+                case.add_evidence(name + '-protected-payload', observed)
+    except (OSError, ValueError) as error:
+        case.add_evidence(name + '-observation-error', {'error_type': type(error).__name__})
+    finally:
+        if not stable or not data_match:
+            fixture.uncertain = True
+        case.add_evidence(name + '-preservation', {'mount_and_source_stable': stable, 'payload_unchanged': data_match})
+    if result is None:
+        case.check(name + '-terminal-protocol', False)
+    terminal_check(case, name + '-terminal-protocol', result)
+    case.check(name + '-refused', type(result['exit']) is int and result['exit'] > 0
+               and any(value is True for value in result['diagnostics'].values()))
+    case.check(name + '-original-mount-stable', stable)
+    case.check(name + '-payload-unchanged', data_match)
