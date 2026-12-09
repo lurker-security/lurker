@@ -91,6 +91,15 @@ class NativeWorkerControlTests(unittest.TestCase):
         with patch("lurker_lab.suites.worker.prepare_temporary", side_effect=OSError("unavailable native temporary storage")):
             self.check_stale_setup(self.request, 8, setup_ready=True)
 
+    def test_native_evidence_is_private_with_a_group_writable_login_umask(self):
+        previous = os.umask(0o002)
+        self.addCleanup(os.umask, previous)
+        self.check_stale_setup(self.request, 8)
+        roots = self.fixture.site.hosts["debian"].resolved_roots(self.identity.home)
+        evidence = Path(roots["result_root"]) / self.request["round"] / "debian/facts/evidence"
+        self.assertTrue((evidence / "checkout-capacity.json").is_file())
+        self.assertEqual(evidence.stat().st_mode & 0o777, 0o700)
+
     def test_failed_build_retirement_publishes_the_report_and_retains_the_lock(self):
         with patch("lurker_lab.suites.worker.retire_build_target", return_value={
                 "schema": 1, "clean": False, "status": "retained", "reason": "cleanup-unavailable"}):
