@@ -2,8 +2,9 @@
 
 Use `linux_create_mismatch.py` with the owned workflow in DESKTOP_INPUT.md.
 Run the installed desktop as the login user. Admit its native package and software renderer first.
-This flow checks control states and a disabled submission attempt. Full S07 remains unregistered.
-Helper-action absence remains unverified by this flow.
+This flow checks control states and a disabled submission attempt.
+The Linux S07 recipe uses `desktop_mismatch.py` and `desktop_mismatch_driver.py` for the complete case.
+The lower-level input flow alone leaves helper-action absence unverified.
 
 ## Fixed display profile
 
@@ -74,7 +75,8 @@ Preserve a failed observation and retain uncertain resources.
 The flow returns `helper_action_absence=unverified` and `cancellation=normal-window-close-required`.
 The caller must establish final cancellation, absent targets and sessions, and absence of a helper create action.
 A missed process poll does not establish action absence. Control-state evidence alone does not complete S07.
-Keep full S07 unavailable until all of its acceptance conditions have executable checks.
+The Linux S07 adapter checks these conditions before it can pass.
+The non-Linux S07 adapters remain unimplemented.
 
 ## Linux helper execution observation
 
@@ -102,6 +104,17 @@ Keep the first failure. A later cleanup result cannot change it to a pass.
 Run `test_helper_exec_observer_native.py` on each assigned Linux VM.
 Its private root-owned OS executable checks both successful observation and refusal after an extra execution.
 This test checks the script mechanism only. It does not establish installed Lurker acceptance.
+
+## Console selection
+
+Select `lurker-test pilot --suite frontend` or `--suite implemented` on an assigned Linux host.
+The planner includes S07 after its B05 install dependency. Keep the native package transaction active through the case.
+The worker compiles the native display observer and runs the fixed driver from the frozen suite archive.
+The recipe requires all 18 ordered assertions, unchanged installed bytes, and unchanged complete storage inventories.
+Include empty directories when comparing the private home. A new empty session directory fails the check.
+Verify the complete private target directory. Do not check only the expected filename.
+Close the original helper observer and both control children before package restoration.
+An eventual cleanup result can release proven resources. It cannot replace the first failed observation.
 
 Run `test_linux_create_mismatch.py` for flow order, refusal before input, and target preservation.
 Run the native X11 observer and owner controls for the fixed projection and process binding.
