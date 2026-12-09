@@ -257,6 +257,7 @@ def parse_args(argv=None):
                         help="LUKS1 create cipher (default AES)")
     parser.add_argument("--commit", required=True, help="Verified exact full source Git SHA of the supplied CLI")
     parser.add_argument("--root", type=Path, default=Path("/tmp"))
+    parser.add_argument("--payload", type=Path, help="Directory containing the fixed mounted payload files")
     parser.add_argument("--size-gb", default="0.125")
     parser.add_argument("--timeout", type=float, default=180)
     parser.set_defaults(mount_root=None, native_folder_authorization=False)
@@ -277,6 +278,10 @@ def parse_args(argv=None):
     options.root = options.root.resolve(strict=True)
     if not options.root.is_dir() or not options.root.is_relative_to(Path("/tmp")):
         parser.error("--root must name an existing directory beneath /tmp")
+    if options.payload is not None:
+        options.payload = options.payload.resolve()
+        if not options.payload.is_dir():
+            parser.error("--payload must name an existing directory")
     options.binary = options.binary.resolve(strict=True)
     private_binary(options.binary)
     if options.backend in {"geli", "luks1"} and options.cipher is None:
