@@ -103,7 +103,6 @@ class NamespaceDirectory(PayloadDirectory):
             os.unlink(name,dir_fd=self.descriptor)
             os.fsync(self.descriptor)
             self.absent(name)
-            self.guard.check_descriptor(descriptor,True)
             self.check(True)
             return {'original':before,'absent':True,'parent_synced':True}
         finally:os.close(descriptor)

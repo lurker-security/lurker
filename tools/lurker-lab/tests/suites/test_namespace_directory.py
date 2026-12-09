@@ -1,5 +1,6 @@
 """Real local file operations under an explicitly inert native mount boundary."""
 
+import errno
 import os
 from pathlib import Path
 import platform
@@ -61,6 +62,28 @@ class NamespaceDirectoryControls(unittest.TestCase):
         self.assertNotEqual(path.stat().st_ino,original['inode'])
         with self.assertRaises(ValueError):parent.remove_file('before',original)
         self.assertEqual(path.read_bytes(),b'fixed original')
+
+    def test_remove_verifies_absence_and_sync_without_stat_of_the_unlinked_inode(self):
+        parent = self.directory()
+        original = parent.create('remove.bin', b'fixed original')
+        sibling = parent.create('keep.bin', b'protected sibling')
+        removed = self.root / 'owned/remove.bin'
+
+        def check_descriptor(descriptor, writable=False):
+            info = os.fstat(descriptor)
+            if info.st_ino == original['inode'] and not removed.exists():
+                raise OSError(errno.EINVAL, 'declared cleared inode')
+            return mount_root_metadata(info)
+
+        self.guard.check_descriptor.side_effect = check_descriptor
+        with patch('os.fsync', wraps=os.fsync) as sync:
+            result = parent.remove_file('remove.bin', original)
+        self.assertEqual(result['original']['inode'], original['inode'])
+        self.assertEqual(result['original']['sha256'], original['sha256'])
+        self.assertTrue(result['absent'] and result['parent_synced'])
+        sync.assert_called_once_with(parent.descriptor)
+        self.assertFalse(removed.exists())
+        self.assertEqual(parent.read('keep.bin')[1]['sha256'], sibling['sha256'])
 
     def test_symlink_and_multiple_links_refuse_before_mutation(self):
         parent=self.directory();original=parent.create('before',b'fixed original')
