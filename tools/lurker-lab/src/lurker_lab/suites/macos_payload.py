@@ -1,4 +1,4 @@
-"""Run the shared five-file workload on an identified native Mac APFS mount."""
+"""Run the shared five-file workload on an identified native Mac mount."""
 
 import json
 import os
@@ -11,6 +11,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .macos_state import disk_identity, uuid_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
+from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, run_payload_phase
 from .payload_inputs import load_payload_inputs
@@ -46,23 +47,32 @@ class MacImageMountProbe:
 
 
 def run_phase(request):
+    required = {'schema', 'phase', 'journal', 'inputs', 'mount'}
     if (platform.system() != 'Darwin' or os.getuid() != os.geteuid() or os.getuid() <= 0
-            or not isinstance(request, dict) or set(request) != {'schema', 'phase', 'journal', 'inputs', 'mount'}
+            or not isinstance(request, dict) or set(request) not in (required, required | {'compiled'})
             or type(request['schema']) is not int or request['schema'] != 1
             or request['phase'] not in {'write', 'append', 'verify'}):
         raise ValueError('Mac payload phase requires the assigned login user and fixed input schema')
     mount = request['mount']
-    if (not isinstance(mount, dict) or set(mount) != {'mountpoint', 'volume', 'uuid'}
-            or mount['mountpoint'] == '/'
-            or not Path(mount['mountpoint']).is_relative_to(Path(request['journal']).parent)):
+    if (not isinstance(mount, dict) or mount.get('mountpoint') in (None, '/')
+            or not Path(mount['mountpoint']).is_relative_to(Path(request['journal']).parent)
+            or Path(request['journal']).is_relative_to(Path(mount['mountpoint']))):
         raise ValueError('Mac payload mount must belong to the private test work directory')
-    probe = MacImageMountProbe(mount['mountpoint'], mount['volume'], mount['uuid'])
     source = load_payload_inputs(request['inputs'])
-    descriptor = open_mount_directory(mount['mountpoint'])
-    try:
-        expected = probe.identity(mount['mountpoint'], descriptor)
-    finally:
-        os.close(descriptor)
+    if 'compiled' in request:
+        if (mount.get('system') != 'Darwin' or mount.get('filesystem') not in {'fuse-t', 'macfuse'}
+                or mount.get('readonly') is not False):
+            raise ValueError('Mac FUSE payload requires a writable native mount identity')
+        probe, expected = NativeMountProbe(request['compiled']), mount
+    else:
+        if set(mount) != {'mountpoint', 'volume', 'uuid'}:
+            raise ValueError('Mac APFS payload requires the exact volume identity')
+        probe = MacImageMountProbe(mount['mountpoint'], mount['volume'], mount['uuid'])
+        descriptor = open_mount_directory(mount['mountpoint'])
+        try:
+            expected = probe.identity(mount['mountpoint'], descriptor)
+        finally:
+            os.close(descriptor)
     with MountGuard(mount['mountpoint'], expected, os.getuid(), probe=probe) as guard:
         return run_payload_phase(guard, source, request['phase'], request['journal'])
 
