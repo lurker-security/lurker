@@ -218,7 +218,7 @@ def qualification_catalog(lockfile_sha256="0" * 64, *, mac_usb_assigned=False):
 
     registered = {host: supported_operations(host) for host in HOST_IDS}
     digest(lockfile_sha256)
-    _, rows = qualification_candidates(lockfile_sha256, registered)
+    catalog, rows = qualification_candidates(lockfile_sha256, registered)
     admitted = {row["key"] for row in rows}
     required = {key for host in HOST_IDS for key in storage_scope_keys(
         host, mac_usb_assigned=mac_usb_assigned and host == "macos")}
@@ -235,5 +235,4 @@ def qualification_catalog(lockfile_sha256="0" * 64, *, mac_usb_assigned=False):
     if missing:
         raise ValueError("the full qualification catalog is not complete. It lacks "
                          + "; ".join(missing) + ". Use an explicit development pilot.")
-    raise ValueError("the full qualification catalog is not complete. Required frontend, regression "
-                     "and platform cases need executable recipes.")
+    return catalog, rows

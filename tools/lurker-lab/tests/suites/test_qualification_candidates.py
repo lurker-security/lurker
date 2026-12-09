@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.catalog import LINUX
+from lurker_lab.suites.catalog import LINUX, qualification_catalog
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_candidates import qualification_candidates
@@ -49,6 +49,26 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
         self.assertIn("R01–R08 procedures, starting with archlinux/R02", gaps)
         self.assertIn("platform procedures, starting with archlinux/L03", gaps)
+        self.assertIn("18 Linux L05 UFS2 routes, starting with archlinux/L05/cryfs/ufs2/backing/", gaps)
+
+    def test_qualification_returns_the_frozen_catalog_when_all_declared_gates_are_met(self):
+        lockfile = "1" * 64
+        expected = qualification_candidates(lockfile, self.registered)
+        _, rows = expected
+
+        def keys_for(host, identifiers):
+            return {row["key"] for row in rows if row["host"] == host and row["id"] in identifiers}
+
+        with (patch.multiple("lurker_lab.suites.qualification_scope",
+                             storage_scope_keys=lambda host, **_: keys_for(host, {"V01", "V02", "V03"}),
+                             refusal_scope_keys=lambda host: keys_for(host, {"V04", "V05", "V06", "V07", "V08"}),
+                             metadata_scope_keys=lambda host: keys_for(host, {"V09"}),
+                             reboot_scope_keys=lambda host: keys_for(host, {"V10"})),
+              patch("lurker_lab.suites.qualification_requirements.other_qualification_gaps", return_value=[]) as other):
+            self.assertEqual(qualification_catalog(lockfile), expected)
+            other.assert_called_once_with(rows)
+        with self.assertRaisesRegex(ValueError, "V10 .*recipes"):
+            qualification_catalog(lockfile)
 
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
