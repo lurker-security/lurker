@@ -26,4 +26,6 @@ Btrfs, HAMMER2 and ZFS have no qualified product route.
 | O05 | Mount each V03 fixture through the ordinary CLI. Try creation with that inner filesystem on a new file. | Read and hash the imported bytes without an access-mode prompt. Creation fails. No new formatted target remains. |
 
 Use `scripts/test-openbsd-raid1c.py` for the member and survivor controls.
+For O04, run `scripts/test-openbsd-cryfs-authorization.py` as the ordinary SSH login user on the assigned host. Supply the installed package's source commit and helper SHA-256. The script observes locked unveil in the native process state and checks plaintext access with the native `nobody` account. See https://man.openbsd.org/OpenBSD-8.0/ps.1.
+
 Record the scoped fixture identity, access flags, hashes and normal unmount for each reader.
