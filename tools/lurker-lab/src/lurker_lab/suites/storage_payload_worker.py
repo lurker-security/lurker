@@ -18,13 +18,16 @@ from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure,run_payload_phase
 from .mounted_namespace import run_namespace_phase
+from .netbsd_guard import administrator_python as netbsd_administrator_python
+from .netbsd_storage_fixture import administrator_netbsd_fixture_source
+from .netbsd_storage_smoke import netbsd_chain_matches
 from .payload_inputs import load_payload_inputs
 from .storage_payload_profile import SQLITE_PROFILES, stable_storage_chain, storage_payload_profile
 from . import native_probe
 
 
 def storage_payload_manifest(path):
-    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or os.getgid()!=os.getegid() or platform.system() not in {'Linux','FreeBSD'}):
+    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or os.getgid()!=os.getegid() or platform.system() not in {'Linux','FreeBSD','NetBSD'}):
         raise ValueError('encrypted mounted payload requires permanent native login-user credentials')
     path=Path(path)
     if not path.is_absolute() or path!=path.resolve(strict=True):
@@ -46,7 +49,7 @@ def storage_payload_manifest(path):
     sqlite = value['profile'] in SQLITE_PROFILES
     required={'schema','profile','transaction','phase','uid','gid','sudo','journal','chain_request','expected_chain',
               'expected_profile' if sqlite else 'inputs'}
-    if policy['system']=='FreeBSD':required.add('compiler')
+    if policy['system'] != 'Linux':required.add('compiler')
     if (not isinstance(value,dict) or set(value)!=required or policy['system']!=platform.system()
             or type(value['schema']) is not int or value['schema']!=1 or type(value['uid']) is not int or value['uid']!=os.getuid()
             or type(value['gid']) is not int or value['gid']!=os.getgid()
@@ -58,7 +61,7 @@ def storage_payload_manifest(path):
                    or value['phase']!='write' and not isinstance(value['expected_profile'],dict)):
         raise ValueError('encrypted SQLite phase has a different original database identity')
     request=value['chain_request'];expected=value['expected_chain']
-    native_key='md' if policy['system']=='FreeBSD' else 'loop'
+    native_key = {'Linux': 'loop', 'FreeBSD': 'md', 'NetBSD': 'transaction'}[policy['system']]
     fields={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
     if 'ufs' in policy:
         fields.add('filesystem')
@@ -78,7 +81,7 @@ def storage_payload_manifest(path):
             raise ValueError('encrypted mounted payload lacks its original Linux crypt source chain')
         if kind=='ufs2' and expected[kind].get('driver',{}).get('executable',{}).get('sha256')!=route['driver_sha256']:
             raise ValueError('encrypted UFS2 payload driver differs from the setup digest')
-    else:
+    elif policy['system'] == 'FreeBSD':
         if (not all(isinstance(expected.get(name),dict) for name in ('md','geli','ufs2','profile','mount','geli_node'))
                 or not isinstance(request['md'],str) or re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})',request['md']) is None
                 or expected['md'].get('unit')!=request['md'] or expected['geli'].get('consumer')!=request['md']
@@ -88,9 +91,15 @@ def storage_payload_manifest(path):
                 or expected['mount'].get('filesystem')!='ufs' or not isinstance(expected['mount'].get('root'),dict)
                 or expected['geli_node'].get('rdevice')!=expected['mount']['root'].get('device')
                 or expected['profile'].get('format')!='geli' or expected['profile'].get('cipher')!='aes-xts'
-                or expected['profile'].get('iterations')!=600000 or expected['profile'].get('metadata_checksum_valid') is not True
-                or not isinstance(value['compiler'],str) or not Path(value['compiler']).is_absolute()):
+                or expected['profile'].get('iterations')!=600000 or expected['profile'].get('metadata_checksum_valid') is not True):
             raise ValueError('encrypted mounted payload lacks its original FreeBSD GELI/UFS2 source chain')
+    else:
+        claim = {'source': request['expected_image'], 'profile': expected.get('profile'),
+                 'image': request['image'], 'mountpoint': request['mountpoint']}
+        if request['transaction'] != value['transaction'] or not netbsd_chain_matches(expected, claim, request['lock'].get('boot')):
+            raise ValueError('encrypted mounted payload lacks its original NetBSD CGD/FFSv2 source chain')
+    if policy['system'] != 'Linux' and (not isinstance(value['compiler'], str) or not Path(value['compiler']).is_absolute()):
+        raise ValueError('encrypted mounted payload lacks its native descriptor probe compiler')
     root='/var/db/lurker-lab/'+policy['directory']+'/'+value['transaction']
     if (request['image']!=root+'/source/image' or request['mountpoint']!=root+'/mnt'
             or (policy['native_control'] and request['lock'].get('token')!=value['transaction'])):
@@ -108,12 +117,23 @@ def run_storage_payload(manifest,result):
     sqlite = manifest['profile'] in SQLITE_PROFILES
     inputs=None if sqlite else load_payload_inputs(manifest['inputs']);sequence=0
     policy=storage_payload_profile(manifest['profile'])
-    freebsd=policy['system']=='FreeBSD'
-    python=freebsd_administrator_python() if freebsd else administrator_python()
-    program=administrator_freebsd_storage_source() if freebsd else administrator_storage_source(allow_ufs='ufs' in policy)
+    system = policy['system']
+    if system == 'Linux':
+        python = administrator_python()
+        program = administrator_storage_source(allow_ufs='ufs' in policy)
+    elif system == 'FreeBSD':
+        python = freebsd_administrator_python()
+        program = administrator_freebsd_storage_source()
+    else:
+        python = netbsd_administrator_python()
+        program = administrator_netbsd_fixture_source()
+    request = manifest['chain_request']
+    if system == 'NetBSD':
+        request = {name: request[name] for name in ('schema', 'lock', 'transaction', 'expected_mount')}
+        request['action'] = 'observe-payload'
     def chain(label):
         nonlocal sequence
-        sequence+=1;packet=journal/('request-'+str(sequence)+'.json');atomic_json(packet,manifest['chain_request'])
+        sequence+=1;packet=journal/('request-'+str(sequence)+'.json');atomic_json(packet,request)
         observed=native_probe.native_query(journal,label,
             ['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','storage-payload-read',str(packet),
              manifest['sudo'],'-n',python,'-I','-S','-B','-c',program],timeout=120,limit=65536)
@@ -126,7 +146,7 @@ def run_storage_payload(manifest,result):
         result['source_'+label]=value
         return value
     probe=None
-    if freebsd:
+    if system != 'Linux':
         def compile_query(argv):
             observed=native_probe.native_query(journal,'compile-native-probe',argv,timeout=120,limit=65536)
             return {'exit':observed['exit'],'stderr':Path(observed['stderr']['path']).read_bytes()}
@@ -139,7 +159,7 @@ def run_storage_payload(manifest,result):
     if (mount['filesystem'] not in labels or mount['readonly'] or mount['root']['uid']!=os.getuid()
             or mount['root']['gid']!=os.getgid() or mount['root']['mode']!=0o40700):
         raise ValueError('encrypted mounted payload root lacks its private writable caller identity')
-    with MountGuard(manifest['chain_request']['mountpoint'],mount,os.getuid(),**({'probe':probe} if freebsd else {})) as guard:
+    with MountGuard(manifest['chain_request']['mountpoint'], mount, os.getuid(), probe=probe) as guard:
         primary=None
         try:
             if sqlite:
