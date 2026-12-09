@@ -8,6 +8,7 @@ from .linux_duplicate_recipe import DUPLICATE_ASSERTIONS, DUPLICATE_INPUTS, linu
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import protected_payload_snapshot
+from .payload_inputs import load_payload_inputs
 from .storage_inventory import capture_storage
 
 
@@ -15,7 +16,7 @@ ALIAS = 'duplicate-source'
 TARGET = 'duplicate-mount'
 
 
-def observe_linux_duplicate_opens(case, frontend, fixture, payloads):
+def observe_linux_duplicate_opens(case, frontend, fixture, input_directory):
     case.guard()
     offset = len(case.steps)
     if (case.recipe != linux_duplicate_recipe(fixture.identity.host_id)
@@ -28,6 +29,7 @@ def observe_linux_duplicate_opens(case, frontend, fixture, payloads):
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('duplicate-installed-source', installed)
     case.check(DUPLICATE_ASSERTIONS[0], installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+    payloads = load_payload_inputs(str(input_directory))
     claim = fixture.claim
     parent = open_mount_directory(claim['source_parent'])
     try:

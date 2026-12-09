@@ -39,9 +39,11 @@ class LinuxDuplicateControls(unittest.TestCase):
             side_effect=lambda _action, image, target: ['lurker', 'mount', '--type', 'luks', image, target]))
         self.inventory = {'valid': True, 'mounts': [mount], 'devices': ['loop0']}
         self.payload = {'all_bytes_match': True, 'files': {'example': {'sha256': 'a' * 64}}}
+        self.inputs = {'example': b'pinned payload'}
         module = 'lurker_lab.suites.linux_duplicate.'
         self.capture = self.enterContext(patch(module + 'capture_storage', return_value=(None, self.inventory)))
         self.snapshot = self.enterContext(patch(module + 'protected_payload_snapshot', return_value=self.payload))
+        self.load = self.enterContext(patch(module + 'load_payload_inputs', return_value=self.inputs))
         self.enterContext(patch(module + 'installed_package_unchanged', return_value={'bytes_match': True, 'admin_owned': True}))
         self.terminal = {'status': 'completed', 'protocol_valid': True, 'exit': 1, 'argv': [], 'duration_ms': 1,
                          'published_log': 'logs/private.txt', 'diagnostics': {'loop-already-attached': True}}
@@ -73,6 +75,8 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.assertEqual(self.case.private_operation.call_count, 2)
         self.assertEqual(self.capture.call_count, 3)
         self.assertEqual(self.snapshot.call_count, 3)
+        self.load.assert_called_once_with(str(self.parent))
+        self.assertTrue(all(call.args[1] is self.inputs for call in self.snapshot.call_args_list))
         self.assertEqual(tuple(call.args[0] for call in self.case.check.call_args_list), DUPLICATE_ASSERTIONS)
         self.assertEqual(list(self.parent.iterdir()), [self.image])
         self.assertEqual(storage_source_record(self.image.stat()), self.original)
