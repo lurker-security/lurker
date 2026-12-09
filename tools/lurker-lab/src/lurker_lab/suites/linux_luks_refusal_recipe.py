@@ -1,7 +1,7 @@
-"""Freeze V04 wrong-passphrase recovery for the Linux LUKS2/Btrfs file route."""
+"""Freeze V04 wrong-passphrase recovery for the Linux LUKS/Btrfs file routes."""
 
-from .catalog import LINUX, assertion
-from .storage_recipe import storage_smoke_recipe
+from .catalog import assertion
+from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 
 
 WRONG_OPEN_ASSERTIONS = (
@@ -14,12 +14,8 @@ WRONG_OPEN_ASSERTIONS = (
 )
 
 
-def linux_luks_refusal_recipe(host):
-    if host not in LINUX:
-        raise ValueError("V04 LUKS2 requires a native Linux host")
-    recipe = storage_smoke_recipe(host, "S03")
-    recipe.update(key=f"{host}/V04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default",
-                  id="V04", suite="storage")
+def linux_luks_refusal_recipe(host, *, backend="luks"):
+    recipe = linux_btrfs_lifecycle_recipe(host, "V04", backend=backend)
     recipe["parameters"]["private_diagnostics"] = {
         "wrong-passphrase": {"no-key": "No key available with this passphrase."},
     }

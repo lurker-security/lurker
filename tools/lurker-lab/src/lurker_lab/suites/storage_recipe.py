@@ -13,6 +13,7 @@ UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 
 
 def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
+    linux_backend = 'luks' if backend is None else backend
     if identifier == 'V01':
         if filesystem is not None:
             if backend not in (None, 'luks'):
@@ -20,10 +21,10 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
             from .linux_block_file_recipe import linux_block_file_recipe
             return linux_block_file_recipe(host, filesystem)
         from .linux_btrfs_recipe import linux_btrfs_recipe
-        return linux_btrfs_recipe(host, backend='luks' if backend is None else backend)
+        return linux_btrfs_recipe(host, backend=linux_backend)
     if identifier == 'V04':
         from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
-        return linux_luks_refusal_recipe(host)
+        return linux_luks_refusal_recipe(host, backend=linux_backend)
     if identifier == 'V05':
         from .linux_duplicate_recipe import linux_duplicate_recipe
         return linux_duplicate_recipe(host)

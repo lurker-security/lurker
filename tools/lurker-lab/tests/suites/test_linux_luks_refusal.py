@@ -62,6 +62,23 @@ class LuksCredentialRefusalControls(unittest.TestCase):
         self.assertFalse(self.fixture.uncertain)
         self.assertEqual([call.args[0] for call in self.case.check.call_args_list], list(WRONG_OPEN_ASSERTIONS))
 
+    def test_explicit_luks1_wrong_passphrase_is_bound_to_the_closed_original(self):
+        self.fixture.claim["luks_format"] = "luks1"
+        with self.assertRaisesRegex(ValueError, "original closed LUKS fixture"):
+            self.run_refusal()
+        self.case.private_terminal_operation.assert_not_called()
+
+        recipe = linux_luks_refusal_recipe("debian", backend="luks1")
+        self.case.recipe = recipe
+        self.case.steps = recipe["assertions"][:len(self.case.steps)]
+        self.frontend.command_argv.return_value[3] = "luks1"
+        self.run_refusal()
+        operation = self.case.private_terminal_operation.call_args
+        self.assertEqual(operation.args[1][3], "luks1")
+        self.assertEqual(operation.kwargs["storage_context"]["open_backend"], "luks1")
+        self.assertEqual(operation.kwargs["storage_context"]["source"], self.fixture.claim["source"])
+        self.fixture.call.assert_called_once_with("verify-closed")
+
     def test_changed_ciphertext_retains_original_fixture_for_investigation(self):
         self.digest.side_effect = ["a" * 64, "b" * 64]
         with self.assertRaises(CaseFailed):
