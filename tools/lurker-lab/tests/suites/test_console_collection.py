@@ -260,6 +260,50 @@ class ConsoleCollectionControls(unittest.TestCase):
             for call in network:
                 call.assert_not_called()
 
+    def test_collection_marks_each_damaged_input_invalid(self):
+        started = datetime(2026, 12, 7, tzinfo=timezone.utc)
+        expected_errors = {'archlinux': 'evidence bytes differ from the verified manifest',
+                           'debian': 'differs from the frozen plan: host',
+                           'dragonflybsd': 'duplicate JSON key schema', 'fedora': 'differs from the frozen plan: product_commit'}
+
+        def damaged_host(frozen, host, identity, job, request):
+            state = self.passing_host_bundle(frozen, host, identity, job, request)
+            if host.id not in expected_errors:
+                return state
+            result = state['result']
+            bundle = Path(result['bundle'])
+            path = bundle / 'host.json'
+            report = read_json(path)
+            if host.id == 'archlinux':
+                original = path.read_bytes()
+                atomic_bytes(path, original[:-1] + b' ')
+                return state
+            if host.id == 'debian':
+                atomic_json(path, report | {'host': 'ubuntu'})
+            elif host.id == 'dragonflybsd':
+                atomic_bytes(path, b'{"schema":1,' + path.read_bytes()[1:])
+            else:
+                atomic_json(path, report | {'product_commit': '0' * 40})
+            manifest = publish_manifest(bundle, result['round'], host.id, frozen['plan_sha256'])
+            result['manifest_sha256'] = manifest.manifest_sha256
+            return state
+
+        with self.console_round(started, lambda: started + timedelta(days=7), lambda _host: False,
+                                damaged_host, self.reduced_catalog) as control:
+            self.assertEqual(main(control.pilot), 2)
+            results = read_json(control.root / 'reports/1/results.json')
+            self.assertEqual(results['verdict'], 'INCOMPLETE')
+            self.assertEqual(results['counts'], {'PASS': 7, 'INVALID': 4, 'FAIL': 0, 'BLOCKED': 0, 'MISSING': 0, 'planned': 11})
+            for host, error in expected_errors.items():
+                with self.subTest(host=host):
+                    result = read_json(control.root / 'reports/1/hosts' / host / 'results.json')
+                    [case] = result['cases']
+                    self.assertEqual((case['status'], case['reason']), ('INVALID', 'integrity'))
+                    self.assertFalse((control.root / 'collection' / (host + '.json')).exists())
+                    [event] = (control.root / 'quarantine' / host).iterdir()
+                    record = read_json(event / ('rejected.json' if host == 'archlinux' else 'event.json'))
+                    self.assertIn(error, record['error'] if host == 'archlinux' else record['reason'])
+
     @staticmethod
     def passing_host_bundle(frozen, host, identity, _job, _request):
         plan, plan_sha = frozen['plan'], frozen['plan_sha256']
