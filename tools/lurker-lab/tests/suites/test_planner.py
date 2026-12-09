@@ -100,6 +100,23 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(recipe["phase"], "exercise")
         self.assertIn("installed OpenBSD O04 CryFS authorization", frozen["presentation"]["limits"][0])
 
+    def test_macos_image_selection_freezes_two_file_cases_with_installed_dependency(self):
+        frozen = verify_archive(self.prepare(host='macos', suite='macos-images'))
+        rows = frozen['plan']['plan']
+        images = [row for row in rows if row['id'] == 'M01']
+        install = next(row for row in rows if row['id'] == 'B05')
+        self.assertEqual(frozen['catalog']['kind'], 'macos-images-pilot')
+        self.assertEqual(len(rows), 10)
+        self.assertEqual({row['key'].split('/')[2] for row in images}, {'apfs', 'apple'})
+        for row in images:
+            self.assertEqual(row['requires'], [install['key']])
+            self.assertEqual(row['key'].split('/')[5], 'file')
+            self.assertIn('macos-native-image', supported_operations('macos'))
+        self.assertNotIn('macos-native-image', supported_operations('freebsd'))
+        self.assertIn('M01 Apple and APFS file cases', frozen['presentation']['limits'][0])
+        with self.assertRaisesRegex(ValueError, 'requires the macOS host'):
+            self.prepare(host='freebsd', suite='macos-images')
+
     def test_distribution_plan_freezes_the_registered_recipes_storage_fixtures(self):
         root = self.prepare(host="gentoo", suite="distribution")
         frozen = verify_archive(root)
