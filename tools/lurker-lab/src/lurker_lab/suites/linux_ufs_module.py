@@ -7,7 +7,31 @@ import shutil
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.environment.linux_kernel import module
-from lurker_lab.environment.protected_install import trusted_path
+from lurker_lab.environment.protected_install import observe_installation, trusted_path
+
+from .schema import digest
+
+
+DRIVER_CAPABILITY = "host.linux-ufs2"
+
+
+def admit_corrected_ufs2_driver(case, inputs):
+    fields = ("role", "path", "manifest", "artifact", "sha256")
+    expected = (inputs.native_providers or {}).get(DRIVER_CAPABILITY, {}).get("installation")
+    try:
+        current = observe_installation("linux-ufs2", "fuse-ufs")
+        if current is None or expected is None:
+            raise ValueError("corrected driver lacks its protected setup record")
+        if any(current[name] != expected[name] for name in fields):
+            raise ValueError("corrected driver changed since setup")
+        if current["role"] != "linux-ufs2" or current["path"] != "/usr/local/bin/fuse-ufs":
+            raise ValueError("corrected driver is outside its assigned installation")
+        driver_sha256 = digest(current["sha256"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        case.block("setup", {"capability": DRIVER_CAPABILITY, "problem": str(error)})
+    case.add_evidence("corrected-ufs2-driver", {name: current[name] for name in fields})
+    case.check("corrected-ufs2-driver-match", True)
+    return driver_sha256
 
 
 def read_ufs_formatter(environment):
