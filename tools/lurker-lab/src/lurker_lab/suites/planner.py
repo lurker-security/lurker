@@ -64,7 +64,10 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         needs_storage_inputs = any(recipe["parameters"].get("inputs") == storage_inputs
                                    for recipe in catalog["recipes"].values())
         fixture_loader = qualification_fixtures if needs_storage_inputs else pilot_fixtures
-        fixtures, payloads = fixture_loader(site.fixture_cache)
+        if suite == "dragonfly-abi":
+            fixtures, payloads = {"schema": 1, "kind": "pilot", "payloads": {}}, {}
+        else:
+            fixtures, payloads = fixture_loader(site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,
                      "hosts": {name: asdict(host) for name, host in sorted(site.hosts.items())}}
         inventory_data, fixture_data = json_bytes(inventory), json_bytes(fixtures)
@@ -78,6 +81,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                 "inventory_sha256": hashlib.sha256(inventory_data).hexdigest(), "fixtures_sha256": hashlib.sha256(fixture_data).hexdigest(),
                 "hosts": hosts, "plan": rows}
         selection = {"smoke": "build, installed CLI and age passphrase cases",
+                     "dragonfly-abi": "DragonFly Y03 pinned Go and FUSE ABI controls",
                      "file": "build, installed CLI and E01 through E11 file cases",
                      "frontend": "build, S01, S02, S08, S05, Linux S06/S07 and age passphrase cases",
                      "storage": "build, installed Linux, FreeBSD and NetBSD S03/S04, S01 and age passphrase cases",

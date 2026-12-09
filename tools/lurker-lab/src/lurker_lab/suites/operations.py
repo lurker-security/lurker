@@ -26,6 +26,7 @@ from .gentoo_install import cycle_gentoo, install_gentoo
 from .gentoo_device_case import gentoo_ufs1_device
 from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
+from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
 from .linux_smoke import cli_smoke
 from .macos_release import build_macos
 from .macos_install import cycle_macos, install_macos
@@ -69,6 +70,8 @@ def supported_operations(host_id):
     if host_id not in HOST_IDS:
         raise ValueError("unknown native case host")
     result = set(SOURCE) | set(FILE) | {"release-build"}
+    if host_id == "dragonflybsd":
+        result.add(DRAGONFLY_GO_ABI)
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id == 'freebsd':
@@ -99,6 +102,8 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
+    if operation == DRAGONFLY_GO_ABI:
+        return run_dragonfly_abi(case, inputs, identity, context["roots"])
     if operation == "gentoo-ufs1-device":
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:

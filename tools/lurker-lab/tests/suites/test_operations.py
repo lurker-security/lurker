@@ -32,20 +32,20 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
                                           "linux-create-refusal"})
                          | {"freebsd-geli-profile"})
-        self.assertEqual(supported_operations("dragonflybsd"),
-                         supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile"})
+        bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
+                                                       "freebsd-geli-profile"}
+        self.assertEqual(supported_operations("dragonflybsd"), bsd_base | {"dragonfly-go-abi"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})
         self.assertEqual(supported_operations("gentoo"), linux_common | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"),
-                         supported_operations("dragonflybsd") | {"cli-storage", "helper-storage", "sqlite-profile",
-                                                                  "netbsd-cryfs-mapping"})
+                         bsd_base | {"cli-storage", "helper-storage", "sqlite-profile", "netbsd-cryfs-mapping"})
         self.assertEqual(supported_operations("openbsd"),
-                         supported_operations("dragonflybsd") | {"openbsd-cryfs-authorization"})
+                         bsd_base | {"openbsd-cryfs-authorization"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (supported_operations("dragonflybsd") - {"desktop-smoke"}) | {"macos-desktop-smoke"})
+                         (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
