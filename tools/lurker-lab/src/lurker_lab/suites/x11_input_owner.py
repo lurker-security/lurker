@@ -1,0 +1,100 @@
+"""Bind scripted input to original desktop/display children and a private journal."""
+
+from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import time
+
+from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.records import sha256_file
+from .x11_input import x11_input_command
+from .x11_input_process import X11InputProcess
+
+
+class DesktopInputUnavailable(Exception):
+    pass
+
+
+class X11InputOwner:
+    def __init__(self, *, application, server, window, tools, binary, observer,
+                 cwd, environment, deadline, query, track):
+        self.application, self.server = application[0], server[0]
+        self._births = (deepcopy(application[1]), deepcopy(server[1]))
+        self._window = deepcopy(window)
+        self._tools = deepcopy(tools)
+        self._binary, self._observer = deepcopy(binary), deepcopy(observer)
+        self._environment = environment.copy()
+        self._authority = sha256_file(environment['XAUTHORITY'])
+        self._cwd, self._deadline = Path(cwd), deadline
+        self._query, self._track = query, track
+        self._commands = []
+        self._failed = False
+        self.observations = []
+
+    def _guard(self):
+        if self._failed or time.monotonic() >= self._deadline:
+            raise DesktopInputUnavailable('desktop-input-owner-unavailable')
+        try:
+            for process, birth in zip((self.application, self.server), self._births):
+                if (process.poll() is not None or birth['pid'] != process.pid or not birth.get('signature')
+                        or process_identity(process.pid, 'UTC') != birth['signature']):
+                    raise DesktopInputUnavailable('desktop-input-original-process-changed')
+            for record in (self._binary, self._observer, *self._tools.values()):
+                if sha256_file(record['path']) != record['sha256']:
+                    raise DesktopInputUnavailable('desktop-input-installed-bytes-changed')
+            if sha256_file(self._environment['XAUTHORITY']) != self._authority:
+                raise DesktopInputUnavailable('desktop-input-display-authority-changed')
+            code, data = self._query('input-window', [self._observer['path'], 'identity', str(self.application.pid)], timeout=5)
+            if len(data) > 4096:
+                raise DesktopInputUnavailable('desktop-input-window-invalid')
+            window = json.loads(data)
+            x11_input_command(self._tools['xdotool']['path'], window, {'action': 'focus'})
+            if (code != 0 or window['pid'] != self.application.pid
+                    or any(window[name] != self._window[name] for name in ('window', 'width', 'height'))):
+                raise DesktopInputUnavailable('desktop-input-window-changed')
+            if time.monotonic() >= self._deadline:
+                raise DesktopInputUnavailable('desktop-input-deadline')
+            return window
+        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+            raise DesktopInputUnavailable('desktop-input-ownership-unproven') from None
+
+    def dispatch(self, request, *, timeout_seconds=30):
+        if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 60:
+            raise ValueError('desktop input deadline is outside its bound')
+        if self._failed or not self.pump():
+            raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
+        window = self._guard()
+        child = X11InputProcess(self._tools['xdotool'], window, request,
+                                cwd=self._cwd, environment=self._environment)
+        # Retain the original object before a journal write or repeated guard
+        # can fail. No event or private input has passed its execution gate.
+        self._commands.append(child)
+        try:
+            self._track(child.process, {'role': 'desktop-input', **child.identity})
+            self._guard()
+            remaining = min(timeout_seconds, int(self._deadline - time.monotonic()))
+            if remaining < 1:
+                raise DesktopInputUnavailable('desktop-input-deadline')
+        except BaseException:
+            child.refuse()
+            self._failed = True
+            raise
+        result = child.observe(remaining)
+        self.observations.append(deepcopy(result))
+        if result['status'] != 'passed':
+            self._failed = True
+            raise DesktopInputUnavailable('desktop-' + result['reason'])
+        return deepcopy(result)
+
+    def pump(self, wait=0):
+        """Drain every original input process; do not stop after the first one."""
+        terminal = True
+        for child in self._commands:
+            if not child.pump(wait):
+                terminal = False
+        return terminal
+
+    @property
+    def retained(self):
+        return [child.identity for child in self._commands if not child.pump()]
