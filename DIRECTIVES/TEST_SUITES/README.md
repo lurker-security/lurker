@@ -87,6 +87,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Mounted payload contract](MOUNTED_PAYLOAD.md) | Fixed storage input lock and native descriptor identity before mounted payload I/O. |
 | [Mounted namespace contract](MOUNTED_NAMESPACE.md) | Ordered namespace actions, protected payload snapshots, and unrelated-account access controls. |
 | [Installed storage frontends](STORAGE_FRONTENDS.md) | S03/S04 command recipes, private helper JSON, package admission, and lifecycle gates. |
+| [FreeBSD storage observations](FREEBSD_STORAGE.md) | GELI profile reader and remaining native S03/S04 admission work; those cases remain unregistered. |
 | [Linux create policy](LINUX_CREATE_POLICY.md) | L08 file and owned-device refusals, exact diagnostics, unchanged bytes, session absence, and cleanup. |
 | [Storage lifecycle](STORAGE.md) | V01–V10. Check inner filesystems, directory backings, readers, credentials and persistence. |
 | [Application and recovery](REGRESSION.md) | R01–R08. Check application data, close, worker loss and frontend interchange. |
