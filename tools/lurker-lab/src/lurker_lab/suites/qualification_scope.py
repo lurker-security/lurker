@@ -1,4 +1,4 @@
-"""Expand the fixed V01–V03 storage tables in the native test profiles."""
+"""Expand the fixed storage cases in the native test profiles."""
 
 from itertools import product
 
@@ -54,6 +54,22 @@ DIRECTORY_SCOPE = {
     "macos": ((DIRECTORY_ENGINES, FILE_BACKING, ("apfs", "exfat", "ext4", "ntfs", "ufs2", "zfs")),),
 }
 READER_SCOPE = {"freebsd": ("apfs",), "openbsd": ("ext4", "xfs", "apfs")}
+DEFAULT_FILE_ROUTES = {
+    "linux": (("luks", "btrfs"), ("luks1", "btrfs"), ("veracrypt", "btrfs")),
+    "freebsd": (("geli", "ufs2"), ("veracrypt", "ufs2")),
+    "netbsd": (("cgd", "ufs2"),),
+    "openbsd": (("softraid", "ufs2"), ("raid1c", "ufs2"), ("veracrypt", "ufs2")),
+    "dragonflybsd": (("luks1", "ufs1"), ("veracrypt", "hammer2")),
+    "macos": (("apple", "apfs"), ("apfs", "apfs"), ("veracrypt", "exfat")),
+}
+DEFAULT_BACKING = {
+    "linux": "btrfs",
+    "freebsd": "ufs2",
+    "netbsd": "ufs2",
+    "openbsd": "ufs2",
+    "dragonflybsd": "hammer2",
+    "macos": "apfs",
+}
 
 
 def storage_scope_keys(host, *, mac_usb_assigned=False):
@@ -96,3 +112,32 @@ def filesystem_scope(host):
         details = ", ".join(sorted({f"{parts[2]} {parts[5]} ({parts[6]})" for parts in selected}))
         cells.append(f"{availability} | {details}")
     return cells
+
+
+def default_storage_routes(family):
+    privilege = "login-user" if family == "macos" else "mixed"
+    disk = [(backend, filesystem, "inner", "file", privilege)
+            for backend, filesystem in DEFAULT_FILE_ROUTES[family]]
+    if family == "linux":
+        disk.append(("veracrypt", "btrfs", "inner", "file", "login-user"))
+    backing = [(backend, DEFAULT_BACKING[family], "backing", "file-backed-dir", "mixed")
+               for engines, sources, _ in DIRECTORY_SCOPE[family] if sources == FILE_BACKING
+               for backend in engines]
+    return disk + backing
+
+
+def refusal_scope_keys(host):
+    if host not in HOST_IDS:
+        raise ValueError("unknown qualification host")
+    family = "linux" if host in LINUX else host
+    routes = default_storage_routes(family)
+    keys = []
+    for identifier in ("V04", "V05", "V06", "V07"):
+        for route in routes:
+            cipher = "aes" if route[2] == "inner" else "none"
+            keys.append("/".join((host, identifier, *route, "cli", "passphrase", cipher, "default")))
+
+    # V08 combines a read-only refusal on the default disk fixture and an
+    # invalid inner filesystem selection on a separate directory fixture.
+    keys.append("/".join((host, "V08", *routes[0], "cli", "passphrase", "aes", "default")))
+    return tuple(sorted(keys))

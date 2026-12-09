@@ -198,17 +198,21 @@ def pilot_catalog(hosts, lockfile_sha256, registered):
 def qualification_catalog(*, mac_usb_assigned=False):
     from .development_catalog import development_catalog
     from .operations import supported_operations
-    from .qualification_scope import storage_scope_keys
+    from .qualification_scope import refusal_scope_keys, storage_scope_keys
 
     registered = {host: supported_operations(host) for host in HOST_IDS}
     _, rows = development_catalog(HOST_IDS, "0" * 64, registered, suite="implemented")
     admitted = {row["key"] for row in rows}
     required = {key for host in HOST_IDS for key in storage_scope_keys(
         host, mac_usb_assigned=mac_usb_assigned and host == "macos")}
-    missing = required - admitted
+    refusal_keys = {key for host in HOST_IDS for key in refusal_scope_keys(host)}
+    missing = []
+    for group, expected in (("V01–V03", required), ("V04–V08", refusal_keys)):
+        absent = expected - admitted
+        if absent:
+            missing.append(f"{len(absent)} {group} recipes, starting with {min(absent)}")
     if missing:
-        first = min(missing)
-        raise ValueError(f"the full qualification catalog is not complete. It lacks {len(missing)} "
-                         f"V01–V03 recipes, starting with {first}. Use an explicit development pilot.")
-    raise ValueError("the full qualification catalog is not complete. V04–V10 and all required "
+        raise ValueError("the full qualification catalog is not complete. It lacks "
+                         + "; ".join(missing) + ". Use an explicit development pilot.")
+    raise ValueError("the full qualification catalog is not complete. V09–V10 and all required "
                      "frontend, regression and platform cases need executable recipes.")

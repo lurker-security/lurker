@@ -2,7 +2,8 @@ from collections import Counter
 import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.suites.qualification_scope import FILESYSTEMS, filesystem_scope, storage_scope_keys
+from lurker_lab.suites.catalog import BACKENDS, LINUX
+from lurker_lab.suites.qualification_scope import FILESYSTEMS, filesystem_scope, refusal_scope_keys, storage_scope_keys
 from lurker_lab.suites.schema import case_key
 
 
@@ -49,3 +50,22 @@ class QualificationStorageScopeTests(unittest.TestCase):
                          {("apfs", "apfs", "physical-sample"), ("veracrypt", "exfat", "physical-sample")})
         with self.assertRaisesRegex(ValueError, "requires the macOS profile"):
             storage_scope_keys("freebsd", mac_usb_assigned=True)
+
+    def test_storage_refusals_cover_default_routes_and_both_linux_veracrypt_modes(self):
+        for host in HOST_IDS:
+            with self.subTest(host=host):
+                keys = refusal_scope_keys(host)
+                self.assertEqual(keys, tuple(sorted(set(keys))))
+                family = "linux" if host in LINUX else host
+                base_routes = {(p[2], p[3], p[4], p[5], p[6])
+                               for p in map(case_key, storage_scope_keys(host))}
+                parts = [case_key(key) for key in keys]
+                for identifier in ("V04", "V05", "V06", "V07"):
+                    cases = [p for p in parts if p[1] == identifier]
+                    self.assertEqual({p[2] for p in cases}, set(BACKENDS[family]))
+                    self.assertEqual(len(cases), len(BACKENDS[family]) + (family == "linux"))
+                    self.assertTrue(all(tuple(p[2:7]) in base_routes for p in cases))
+                    if family == "linux":
+                        self.assertEqual({p[6] for p in cases if p[2] == "veracrypt"}, {"mixed", "login-user"})
+                self.assertEqual(sum(p[1] == "V08" for p in parts), 1)
+                self.assertEqual({p[-1] for p in parts}, {"default"})
