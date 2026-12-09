@@ -6,6 +6,7 @@ from lurker_lab.common.records import json_bytes,reject_constant,unique_object
 from .bundles import load_json
 from .linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
 from .linux_crypt_target import decode_crypt_status,linux_crypt_target
+from .linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
 from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
@@ -80,15 +81,20 @@ def linux_mapper_identity(path):
     finally:os.close(descriptor)
 
 
-def linux_storage_route(request, owner, *, allow_ufs=False):
+def linux_storage_route(request, owner, *, allow_ufs=False, allow_ext4=False):
     import re
 
     if "filesystem" not in request:
         return {"type": "btrfs"}
     route = request["filesystem"]
-    if not allow_ufs or not isinstance(route, dict):
+    if not isinstance(route, dict):
         raise ValueError("native storage route is outside its frozen observer")
     kind = route.get("type")
+    if (kind == "ext4" and allow_ext4 and set(route) == {"type"}
+            and owner.get("host_id") in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}):
+        return route
+    if not allow_ufs:
+        raise ValueError("native storage route is outside its frozen observer")
     if kind == "ufs1" and set(route) == {"type"} and owner.get("host_id") in {"archlinux", "ubuntu"}:
         return route
     if (kind == "ufs2" and set(route) == {"type", "driver_sha256"}
@@ -146,6 +152,8 @@ def linux_storage_mount_chain(descriptor, mount, profile, route):
             filesystem = linux_ufs1_identity(mount, mapper)
         elif kind == "ufs2":
             filesystem = observe_linux_ufs2(mount, mapper, route["driver_sha256"])
+        elif kind == "ext4":
+            filesystem = linux_ext4_identity(mount, mapper)
         else:
             raise ValueError("unknown native storage filesystem")
     return filesystem, mapper
@@ -161,7 +169,7 @@ def stable_linux_filesystem(kind, filesystem):
     return filesystem
 
 
-def observe_linux_storage(request, *, allow_ufs=False):
+def observe_linux_storage(request, *, allow_ufs=False, allow_ext4=False):
     import os
     from pathlib import Path
     import platform
@@ -171,7 +179,7 @@ def observe_linux_storage(request, *, allow_ufs=False):
             or type(request['schema']) is not int or request['schema']!=1):
         raise ValueError('native storage admission requires its fixed administrator request')
     owner=guard_owner(request['lock'])
-    route=linux_storage_route(request,owner,allow_ufs=allow_ufs)
+    route=linux_storage_route(request,owner,allow_ufs=allow_ufs,allow_ext4=allow_ext4)
     kind=route['type']
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
     descriptor=open_mount_directory(request['mountpoint'])
@@ -219,21 +227,25 @@ def observe_linux_storage(request, *, allow_ufs=False):
         os.close(descriptor)
 
 
-def administrator_storage_source(*, allow_ufs=False):
+def administrator_storage_source(*, allow_ufs=False, allow_ext4=False):
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
                luks2_header_identity,decode_luks2_copy,project_luks2_profile,read_luks2_profile,
                decode_crypt_status,linux_crypt_target,linux_mapper_identity,
                linux_storage_route,linux_storage_mount_chain,stable_linux_filesystem,observe_linux_storage]
+    if allow_ufs or allow_ext4:
+        functions.append(linux_ufs_mapper)
     if allow_ufs:
-        functions += [linux_ufs_mapper, decode_ufs1_superblock, check_ufs1_mount, linux_ufs1_identity, *UFS2_OBSERVERS]
+        functions += [decode_ufs1_superblock, check_ufs1_mount, linux_ufs1_identity, *UFS2_OBSERVERS]
+    if allow_ext4:
+        functions += [decode_ext4_superblock, linux_ext4_identity]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+'\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('storage observation request exceeds its bound')
- print(json.dumps(observe_linux_storage(load_json(raw),allow_ufs={allow_ufs!r}),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_linux_storage(load_json(raw),allow_ufs={allow_ufs!r},allow_ext4={allow_ext4!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native storage observation refused'}},sort_keys=True))
  raise SystemExit(1)

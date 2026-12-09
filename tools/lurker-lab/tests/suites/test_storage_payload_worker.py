@@ -49,6 +49,19 @@ class StoragePayloadManifestControls(unittest.TestCase):
             self.value=json.loads(json.dumps(original));change(self.value)
             with self.assertRaises(ValueError):self.load()
 
+    def test_ext4_payload_requires_the_matching_native_chain(self):
+        self.value['profile'] = 'installed-linux-ext4-v1'
+        request = self.value['chain_request']
+        request['lock']['host_id'] = 'debian'
+        request['filesystem'] = {'type': 'ext4'}
+        chain = self.value['expected_chain']
+        chain.pop('btrfs')
+        chain['ext4'] = {'filesystem': 'ext4', 'filesystem_id': 'private'}
+        self.assertEqual(self.load(), self.value)
+        self.value['profile'] = 'installed-linux-ufs1-v1'
+        with self.assertRaises(ValueError):
+            self.load()
+
     def test_worker_waits_original_probe_handles_before_printing_terminal_failure(self):
         first,second=Mock(),Mock();events=[]
         first.wait.side_effect=lambda:events.append('first');second.wait.side_effect=lambda:events.append('second')

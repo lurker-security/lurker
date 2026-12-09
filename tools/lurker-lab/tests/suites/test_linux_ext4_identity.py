@@ -6,6 +6,8 @@ import uuid
 from unittest.mock import patch
 
 from lurker_lab.suites.linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
+from lurker_lab.suites.linux_storage_fixture import administrator_storage_fixture_source
+from lurker_lab.suites.linux_storage_identity import linux_storage_route
 
 
 class LinuxExt4IdentityTests(unittest.TestCase):
@@ -33,3 +35,16 @@ class LinuxExt4IdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "writable mapper"):
                 linux_ext4_identity(mount, mapper)
         opening.assert_not_called()
+
+    def test_ext4_is_admitted_only_by_its_assigned_observer(self):
+        request = {"filesystem": {"type": "ext4"}}
+        owner = {"host_id": "debian"}
+        self.assertEqual(linux_storage_route(request, owner, allow_ext4=True), request["filesystem"])
+        with self.assertRaises(ValueError):
+            linux_storage_route(request, owner, allow_ufs=True)
+        with self.assertRaises(ValueError):
+            linux_storage_route(request, {"host_id": "freebsd"}, allow_ext4=True)
+        self.assertNotIn("def linux_ext4_identity(", administrator_storage_fixture_source())
+        source = administrator_storage_fixture_source(allow_ext4=True)
+        compile(source, "ext4-fixture", "exec")
+        self.assertIn("def linux_ext4_identity(", source)

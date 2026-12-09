@@ -17,12 +17,15 @@ def storage_payload_profile(name):
         'installed-netbsd-sqlite-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         'installed-linux-ufs1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
         'installed-linux-ufs2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
+        'installed-linux-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
     }
     if not isinstance(name, str) or name not in profiles:
         raise ValueError('encrypted payload profile is not implemented')
     policy = dict(zip(('system', 'directory', 'sudo', 'filesystem', 'native_control'), profiles[name]))
     if name in LINUX_UFS_PROFILES:
         policy['ufs'] = LINUX_UFS_PROFILES[name]
+    if name == 'installed-linux-ext4-v1':
+        policy['ext4'] = True
     return policy
 
 
@@ -34,7 +37,7 @@ def stable_storage_chain(value):
         return value
     if value.get('system') not in (None, 'Linux'):
         return None
-    native = {'btrfs', 'ufs1', 'ufs2'} & value.keys()
+    native = {'btrfs', 'ufs1', 'ufs2', 'ext4'} & value.keys()
     if len(native) != 1:
         return None
     kind = next(iter(native))
