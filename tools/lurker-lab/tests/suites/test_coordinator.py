@@ -1,3 +1,5 @@
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier, Lock, Semaphore
@@ -8,6 +10,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.suites.cli import main
 from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.collection import ingest
@@ -28,6 +31,26 @@ class DurableCoordinatorTests(unittest.TestCase):
 
     def transfer(self, transport, python, path, remote_root):
         return str(Path(remote_root) / (sha256_file(path) + Path(path).suffix))
+
+    def test_invalid_site_exits_before_dispatch_or_preparation(self):
+        example = Path(__file__).resolve().parents[2] / 'examples/site.toml'
+        original = example.read_text()
+        path = self.fixture.root / 'invalid-site.toml'
+        cases = (
+            ('[hosts.debian]\nssh = "qa-debian"\n', '', 'hosts must contain exactly'),
+            ('qa-debian', 'qa-arch', 'duplicate SSH alias qa-arch'),
+            ('cache_root = "~/lurker-lab/cache"', 'cache_root = "~/lurker-lab/source/cache"', 'overlaps'),
+            ('build_jobs = 2', 'unknown = true\nbuild_jobs = 2', 'unknown defaults field unknown'),
+        )
+        argv = ['pilot', '--config', str(path), '--repo', str(self.fixture.fixture.source), '--host', 'all']
+        with patch('subprocess.Popen', side_effect=AssertionError('invalid inventory started a process')), \
+             patch('lurker_lab.suites.cli.run_pilot', side_effect=AssertionError('invalid inventory reached the planner')):
+            for before, after, diagnostic in cases:
+                with self.subTest(diagnostic=diagnostic), redirect_stderr(StringIO()) as errors:
+                    path.write_text(original.replace(before, after))
+                    self.assertEqual(main(argv), 64)
+                    self.assertIn(diagnostic, errors.getvalue())
+                    self.assertFalse((path.parent / 'results').exists())
 
     def test_file_command_freezes_once_then_waits_for_the_same_round_report(self):
         from contextlib import redirect_stdout
