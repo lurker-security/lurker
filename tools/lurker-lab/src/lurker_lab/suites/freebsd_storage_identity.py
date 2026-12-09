@@ -91,8 +91,11 @@ def observe_freebsd_storage(request, query):
             ufs2 = freebsd_ufs2_identity(output(['/sbin/dumpfs', '-s', mounted['source']]), geli['bytes'])
             if ufs2['mount_id'] != mounted['mount_id']:
                 raise ValueError('FreeBSD UFS2 filesystem ID differs from the held native mount')
+            md_node, geli_node = node('/dev/' + unit), node(mounted['source'])
+            if geli_node['rdevice'] != mounted['root']['device']:
+                raise ValueError('FreeBSD mounted root device differs from the original GELI provider')
             return {'md': md, 'geli': geli, 'ufs2': ufs2, 'mount_row': row,
-                    'md_node': node('/dev/' + unit), 'geli_node': node(mounted['source']),
+                    'md_node': md_node, 'geli_node': geli_node,
                     'profile': read_geli_smoke_profile(source)}
         observed = chain()
         guard_owner(owner)

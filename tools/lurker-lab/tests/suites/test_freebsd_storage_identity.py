@@ -58,7 +58,8 @@ class FreeBSDStorageChainControls(unittest.TestCase):
         original = os.lstat
         def lstat(path, **kwargs):
             if str(path) in {'/dev/md7', '/dev/md7.eli'}:
-                return SimpleNamespace(st_mode=stat.S_IFCHR | 0o660, st_uid=0, st_rdev=123 + (str(path).endswith('.eli')),
+                device = self.mounted['root']['device'] if str(path).endswith('.eli') else 123
+                return SimpleNamespace(st_mode=stat.S_IFCHR | 0o660, st_uid=0, st_rdev=device,
                                        st_dev=2, st_ino=456 + (str(path).endswith('.eli')))
             return original(path, **kwargs)
         self.nodes = self.enterContext(patch('os.lstat', side_effect=lstat))
@@ -83,6 +84,16 @@ class FreeBSDStorageChainControls(unittest.TestCase):
         self.assertEqual(value['ufs2']['mount_id'], value['mount']['mount_id'])
         self.assertEqual(len(self.calls), 8)
         self.assertEqual(self.calls[:4], self.calls[4:])
+        self.assertEqual(value['geli_node']['rdevice'], value['mount']['root']['device'])
+
+    def test_different_character_device_cannot_borrow_a_matching_mount_name_and_fsid(self):
+        original = self.nodes.side_effect
+        def changed(path, **kwargs):
+            value = original(path, **kwargs)
+            if str(path) == '/dev/md7.eli': value.st_rdev += 1
+            return value
+        self.nodes.side_effect = changed
+        with self.assertRaises(ValueError): self.observe()
 
     def test_foreign_md_backing_geli_consumer_and_ufs_id_are_refused(self):
         for key, before, after in [('md', b'-INO' + str(self.expected['inode']).encode(), b'-INO999999999'),
