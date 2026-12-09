@@ -90,6 +90,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "freebsd-profile": "build, installed FreeBSD F01 on XFS, Btrfs and UFS2, S01 and age passphrase cases",
                      "openbsd": "build, installed OpenBSD O04 CryFS authorization, S01 and age passphrase cases",
                      "netbsd": "build, installed NetBSD N03 NTFS access, N04 CryFS on NTFS, N05 CryFS mapping, S01 and age passphrase cases",
+                     "macos-images": "build, macOS M01 Apple and APFS file cases, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
                      "regression": "build, installed Linux, FreeBSD and NetBSD R01, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header controls, S01 and age passphrase cases",
