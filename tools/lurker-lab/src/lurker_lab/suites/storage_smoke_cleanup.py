@@ -3,6 +3,7 @@
 import os
 import platform
 
+from .linux_state import storage_restored as linux_storage_restored
 from .storage_inventory import capture_storage
 
 
@@ -50,7 +51,10 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
             else:facts['no_fixture_created']=True
             if not case.retained and (unused or facts['retired']):
                 _,after=capture_storage(case,inputs,identity,environment,'storage-after',cleanup=True)
-                facts['inventory_restored']=before.get('valid') is True and after.get('valid') is True and after==before
+                if identity.system == 'Linux':
+                    facts['inventory_restored'] = linux_storage_restored(before, after)
+                else:
+                    facts['inventory_restored']=before.get('valid') is True and after.get('valid') is True and after==before
                 facts['clean']=facts['inventory_restored'] and (unused or facts['retired'])
     except (OSError,ValueError,KeyError,TypeError,RuntimeError) as error:
         facts['error_type']=type(error).__name__
