@@ -92,6 +92,12 @@ Use the [environment and package specifications](../ENVIRONMENT_SETUP/README.md)
 
 Run `python -m unittest discover -s scripts/tests -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Verify FreeBSD ships the dormant shutdown materials at their expected package paths.
 
+For FreeBSD, admit `/libexec/ld-elf.so.1` as an external native dependency.
+Require that exact original and resolved path. Check administrator ownership, parent permissions, and the recorded digest.
+Do not admit a caller alias or the rest of `/libexec`. Run the native loader control in `test_unix_stage.py`.
+Use the FreeBSD runtime linker specification:
+https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.0-RELEASE&query=rtld&sektion=1
+
 ## Mac release controls
 
 Use the native Mac adapter in `tools/lurker-lab/src/lurker_lab/suites/macos_release.py` for B04.
