@@ -2,6 +2,7 @@
 
 from collections import Counter
 from contextlib import ExitStack, contextmanager, redirect_stdout
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 from io import StringIO
@@ -17,10 +18,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.ssh import Identity, NATIVE_IDENTITIES, inspect_hosts
 from lurker_lab.environment.profiles import load_profile
+from lurker_lab.environment.probes import tool_probe
 from lurker_lab.suites import worker
 from lurker_lab.suites.bundles import load_json, publish_manifest
 from lurker_lab.suites.classification import case_path
@@ -44,11 +47,11 @@ class ConsoleCollectionControls(unittest.TestCase):
         return catalog | {'recipes': recipes}, selected
 
     @contextmanager
-    def console_round(self, started, now, withhold, run_host, catalog):
+    def console_round(self, started, now, withhold, run_host, catalog, *, configure_site=None):
         planner = fixtures.FrozenPilotPlannerTests()
         planner.setUp()
         self.addCleanup(planner.doCleanups)
-        site = planner.site
+        site = planner.site if configure_site is None else configure_site(planner.site)
         site.output_root.mkdir(mode=0o700)
         round_id = 'eleven-host-console-control'
         root = site.output_root / 'pilots' / round_id
@@ -64,7 +67,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                                         'prerequisites': {'report-runtime': {'python': sys.executable}}}
             atomic_json(site.output_root / 'setup/001/hosts' / host / 'receipt.json', receipt)
 
-        launches, downloads, terminal = Counter(), Counter(), {}
+        launches, downloads, terminal, destinations = Counter(), Counter(), {}, {}
         packed, prepared, lock = {}, {}, Lock()
 
         def prepare(*args, **kwargs):
@@ -106,6 +109,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             with lock:
                 archive, record = packed[remote]
                 downloads[archive.name] += 1
+                destinations[archive.name] = argv[-2]
                 self.assertEqual(sha256_file(archive), record['sha256'])
                 stdout.write(archive.read_bytes())
             return SimpleNamespace(returncode=0, stderr=b'')
@@ -136,7 +140,7 @@ class ConsoleCollectionControls(unittest.TestCase):
             context.enter_context(redirect_stdout(StringIO()))
             pilot = ['pilot', '--config', 'site.toml', '--repo', str(planner.source), '--host', 'all']
             yield SimpleNamespace(pilot=pilot, root=root, identities=identities, launches=launches, downloads=downloads,
-                                  git=planner.fixture.git)
+                                  destinations=destinations, site=site, git=planner.fixture.git)
 
     def test_deadline_late_receipt_and_duplicate_transfer_keep_snapshot_history(self):
         late_host = 'netbsd'
@@ -202,6 +206,45 @@ class ConsoleCollectionControls(unittest.TestCase):
                 self.assertFalse((control.root / 'launch' / host).exists())
             results = read_json(control.root / 'reports/1/results.json')
             self.assertEqual(results['counts'], {'PASS': 8, 'MISSING': 3, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'planned': 11})
+
+    def test_alternate_aliases_and_mac_tools_keep_the_same_case_keys(self):
+        started = datetime(2026, 12, 7, tzinfo=timezone.utc)
+        arguments = (started, lambda: started + timedelta(days=7), lambda _host: False,
+                     self.passing_host_bundle, self.reduced_catalog)
+
+        def configure(site):
+            file = site.output_root.parent / 'alternate.toml'
+            example = Path(__file__).resolve().parents[2] / 'examples/site.toml'
+            text = example.read_text().replace('qa-', 'alternate-').split('[hosts.macos.tools]')[0]
+            bin_dir = file.parent / 'custom-tools'
+            bin_dir.mkdir(mode=0o700)
+            tools = {}
+            for name in ('uv', 'cargo', 'rustc', 'go'):
+                path = bin_dir / name
+                path.write_text(f'#!/bin/sh\nprintf "%s\\n" "custom {name} $*"\n')
+                path.chmod(0o700)
+                tools[name] = str(path)
+            file.write_text(text + '[hosts.macos.tools]\n' + ''.join(f'{key} = "{path}"\n' for key, path in tools.items()))
+            return replace(load_site(file), output_root=site.output_root, fixture_cache=site.fixture_cache)
+
+        with self.console_round(*arguments) as original:
+            self.assertEqual(main(original.pilot), 0)
+            keys = [row['key'] for row in verify_archive(original.root)['plan']['plan']]
+            aliases = {host.id: host.ssh for host in original.site.selected()}
+        with self.console_round(*arguments, configure_site=configure) as alternate:
+            self.assertEqual(main(alternate.pilot), 0)
+            self.assertEqual([row['key'] for row in verify_archive(alternate.root)['plan']['plan']], keys)
+            expected = {f'transfer-{host}.tar.gz': alias.replace('qa-', 'alternate-') for host, alias in aliases.items()}
+            self.assertEqual(alternate.destinations, expected)
+            mac = alternate.site.hosts['macos']
+            frozen = read_json(alternate.root / 'inventory.json')['hosts']['macos']
+            self.assertEqual(frozen['tools'], mac.tools)
+            for name, path in mac.tools.items():
+                with self.subTest(tool=name):
+                    argument = 'version' if name == 'go' else '--version'
+                    record = tool_probe(name, mac, {'PATH': '/usr/bin:/bin'}, [argument])
+                    self.assertEqual(record['status'], 'ready')
+                    self.assertEqual(record['observed'], {'exit': 0, 'path': path, 'version': f'custom {name} {argument}'})
 
     def test_eleven_workers_run_the_fixed_fixture_and_replay_offline(self):
         program = [sys.executable, '-I', '-S', '-B', '-c', 'print("fixture ready")']
