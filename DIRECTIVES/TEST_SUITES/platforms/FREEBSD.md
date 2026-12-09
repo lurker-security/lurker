@@ -45,3 +45,12 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-filesyste
 ```
 
 The script checks the image extent and hash before it writes the seed to the test container. It checks the hashes of `bitcoin.pdf` and `page.txt` through the installed reader. It requires a read-only mount and a refused file creation. It compares the native mounts and memory disks after close. Keep the result and command logs with the package and restore records.
+
+For F04, use the verified native package and an administrator-owned copy of `scripts/test-freebsd-ufs2-pefs.py` beside `test-filesystem-cli.py` and its support scripts. Use a protected scratch directory that the assigned SSH login can traverse.
+
+```sh
+sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-ufs2-pefs.py \
+  --root /absolute/path/to/scratch --login "$login" --commit "$product_commit" --pdf "$bitcoin_pdf"
+```
+
+The script gives one private UFS2 memory disk to the assigned login. It runs the password and binary keyfile cases separately. It checks the package's PEFS kernel version, the payload hashes, and the two PEFS metadata files. It closes the original UFS2 backing and checks the native inventory. Keep the credential results and the cleanup receipt.
