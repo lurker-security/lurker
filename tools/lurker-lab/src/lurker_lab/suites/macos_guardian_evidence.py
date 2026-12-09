@@ -75,20 +75,18 @@ def private_session(path):
         os.close(parent)
 
 
-def guardian_session(record, source, source_id, mountpoint, filesystem, driver, mounts):
+def veracrypt_session(record, source, source_id, mountpoint, kind, mounts):
     mounted = mount_record(mounts, mountpoint)
     if not isinstance(record, dict):
-        raise ValueError('guardian session record is not structured metadata')
-    lease = record.get('guardian')
-    if (not isinstance(lease, dict) or lease.get('driver') != driver['path'] or lease.get('sha256') != driver['sha256']
-            or lease.get('crypto_closed') is not False or record.get('apple') is not False
+        raise ValueError('filesystem session record is not structured metadata')
+    if (record.get('apple') is not False
             or record.get('source') != str(source) or (record.get('source_dev'), record.get('source_ino')) != source_id
-            or record.get('mountpoint') != mountpoint or record.get('kind') != GUARDIAN_KIND[filesystem][0]
+            or record.get('mountpoint') != mountpoint or record.get('kind') != kind
             or record.get('readonly') is not False or record.get('vm_protocol') is not None
             or mounted is None or mounted != record.get('mount_identity')
-            or not mounted.startswith('native-lkl-' + filesystem + ' on ' + mountpoint + ' (macfuse,')
+            or ' on ' + mountpoint + ' (macfuse,' not in mounted
             or 'read-only' in mounted):
-        raise ValueError('owned vault did not use the admitted host-native macFUSE guardian')
+        raise ValueError('owned vault did not use the admitted host-native macFUSE mount')
     pid, mount_device = record.get('pid'), record.get('mount_dev')
     if type(pid) is not int or pid <= 1 or type(mount_device) is not int or mount_device <= 0 or mount_device == source_id[0]:
         raise ValueError('guardian does not identify a distinct native process and filesystem')
@@ -107,9 +105,19 @@ def guardian_session(record, source, source_id, mountpoint, filesystem, driver, 
             raise ValueError('held descriptor differs from the writable guardian mount')
     finally:
         os.close(descriptor)
-    return {'source': str(source), 'source_identity': source_id, 'filesystem': filesystem, 'mountpoint': mountpoint,
+    return {'source': str(source), 'source_identity': source_id, 'mountpoint': mountpoint, 'mount_device': mount_device,
             'native_mount': mounted, 'provider': str(image), 'provider_identity': (image_stat.st_dev, image_stat.st_ino),
-            'provider_bytes': image_stat.st_size, 'pid': pid, 'driver': driver}
+            'provider_bytes': image_stat.st_size, 'pid': pid}
+
+
+def guardian_session(record, source, source_id, mountpoint, filesystem, driver, mounts):
+    observed = veracrypt_session(record, source, source_id, mountpoint, GUARDIAN_KIND[filesystem][0], mounts)
+    lease = record.get('guardian')
+    if (not isinstance(lease, dict) or lease.get('driver') != driver['path'] or lease.get('sha256') != driver['sha256']
+            or lease.get('crypto_closed') is not False
+            or not observed['native_mount'].startswith('native-lkl-' + filesystem + ' on ' + mountpoint + ' (macfuse,')):
+        raise ValueError('macFUSE session does not use the admitted native guardian')
+    return observed | {'filesystem': filesystem, 'driver': driver}
 
 
 def guardian_ready(frame, evidence, uid):

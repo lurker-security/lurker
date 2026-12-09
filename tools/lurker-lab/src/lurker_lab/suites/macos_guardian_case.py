@@ -36,50 +36,16 @@ def macos_guardian_recipe(filesystem, negative=False):
                            'volume_encrypted': False, 'negative': negative, 'happy_only': True}, 'assertions': checks}
 
 
-class MacGuardianLifecycle(MacImageLifecycle):
+class MacVeraCryptLifecycle(MacImageLifecycle):
     def __init__(self, case, inputs, state, identity, filesystem):
         super().__init__(case, inputs, state, 'veracrypt')
         self.identity, self.filesystem = identity, filesystem
         self.source = self.source.with_name('vault.hc')
         self.session = None
         self.baseline_mounts = None
-        try:
-            components = {name: dict(zip(('path', 'sha256'), administrator_file(GUARDIAN_PREFIX / name)))
-                          for name in GUARDIAN_TOOLS}
-        except (OSError, ValueError):
-            case.block('setup', {'capability': 'host-native-guardian-v2', 'problem': 'administrator tool unavailable'})
-        self.driver = components['lklfuse-macfuse']
-        try:
-            capabilities = load_json(self.native('native-driver-capabilities', [self.driver['path'], '--lurker-capabilities']))
-        except (OSError, ValueError):
-            if case.retained:
-                case.check('native-guardian-admitted', False)
-            case.block('setup', {'capability': 'host-native-guardian-v2', 'problem': 'capabilities unavailable'})
-        case.add_evidence('native-driver', {'components': components, 'capabilities': capabilities})
-        if not guardian_capabilities(capabilities):
-            case.block('setup', {'capability': 'host-native-guardian-v2', 'problem': 'regular-file or exit protocol unavailable'})
-        case.check('native-guardian-admitted', True)
 
     def mounts(self, label, *, cleanup=False):
         return self.native(label + '-mounts', ['/sbin/mount'], cleanup=cleanup).decode('utf-8')
-
-    def observe(self, label, *, cleanup=False):
-        if not self.source_unchanged():
-            raise ValueError('guardian vault changed its original source inode')
-        registry = private_session(self.session)
-        observed = guardian_session(registry, self.source, self.source_identity, self.mountpoint, self.filesystem,
-                                    self.driver, self.mounts(label, cleanup=cleanup))
-        administrator_file(self.driver['path'], self.driver['sha256'])
-        capture = ('import base64,subprocess,sys;'
-                   'r=subprocess.run(sys.argv[1:],stdout=subprocess.PIPE);'
-                   'print(base64.b64encode(r.stdout).decode("ascii"));raise SystemExit(r.returncode)')
-        argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', capture,
-                self.driver['path'], '--guardian-rpc-v2', str(self.session), 'query']
-        packet = self.native(label + '-native-guardian', argv, cleanup=cleanup)
-        ready = guardian_ready(base64.b64decode(packet.strip(), validate=True), observed, self.identity.uid)
-        case_evidence = observed | {'guardian': ready, 'registry': str(self.session)}
-        self.case.add_evidence(label + '-guardian', case_evidence)
-        return case_evidence
 
     def detached(self, label, *, cleanup=False):
         if not super().detached(label + '-disk-inventory', cleanup=cleanup):
@@ -110,20 +76,20 @@ class MacGuardianLifecycle(MacImageLifecycle):
                 return {'clean': False, 'problem': 'retained-command'}
             if self.baseline_mounts is None:
                 return cleanup_private_trees(self.case)
-            if not self.detached('guardian-final', cleanup=True):
+            if not self.detached('veracrypt-final', cleanup=True):
                 if self.volume is None or self.observe('reconcile', cleanup=True) != self.volume:
-                    return {'clean': False, 'problem': 'native guardian ownership unresolved'}
-                self.native('close-owned-guardian', self.close_arguments(), cleanup=True)
-                if not self.detached('guardian-released', cleanup=True):
-                    return {'clean': False, 'problem': 'native guardian release unresolved'}
+                    return {'clean': False, 'problem': 'native VeraCrypt storage ownership unresolved'}
+                self.native('close-owned-vault', self.close_arguments(), cleanup=True)
+                if not self.detached('veracrypt-released', cleanup=True):
+                    return {'clean': False, 'problem': 'native VeraCrypt storage release unresolved'}
             return cleanup_private_trees(self.case)
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}
 
-    def exercise(self, passphrase):
+    def create_vault(self, passphrase):
         case = self.case
         self.baseline_sessions = registry_sessions()
-        self.baseline_mounts = sorted(self.mounts('guardian-before').splitlines())
+        self.baseline_mounts = sorted(self.mounts('veracrypt-before').splitlines())
         self.terminal('create', 'create', ['--filesystem', self.filesystem, str(self.source),
                                          case.recipe['parameters']['size_gb']], passphrase)
         self.source_identity = image_identity(self.source, self.identity.uid)
@@ -132,8 +98,51 @@ class MacGuardianLifecycle(MacImageLifecycle):
         case.add_evidence('encrypted-file', {'device': recorded.st_dev, 'inode': recorded.st_ino, 'bytes': recorded.st_size,
                                              'uid': recorded.st_uid, 'mode': 0o600})
         case.check('private-vault-created', True)
-        case.check('create-left-no-attachment', self.detached('guardian-created'))
+        case.check('create-left-no-attachment', self.detached('veracrypt-created'))
         Path(self.mountpoint).mkdir(mode=0o700)
+
+
+class MacGuardianLifecycle(MacVeraCryptLifecycle):
+    def __init__(self, case, inputs, state, identity, filesystem):
+        super().__init__(case, inputs, state, identity, filesystem)
+        try:
+            components = {name: dict(zip(('path', 'sha256'), administrator_file(GUARDIAN_PREFIX / name)))
+                          for name in GUARDIAN_TOOLS}
+        except (OSError, ValueError):
+            case.block('setup', {'capability': 'host-native-guardian-v2', 'problem': 'administrator tool unavailable'})
+        self.driver = components['lklfuse-macfuse']
+        try:
+            capabilities = load_json(self.native('native-driver-capabilities', [self.driver['path'], '--lurker-capabilities']))
+        except (OSError, ValueError):
+            if case.retained:
+                case.check('native-guardian-admitted', False)
+            case.block('setup', {'capability': 'host-native-guardian-v2', 'problem': 'capabilities unavailable'})
+        case.add_evidence('native-driver', {'components': components, 'capabilities': capabilities})
+        if not guardian_capabilities(capabilities):
+            case.block('setup', {'capability': 'host-native-guardian-v2', 'problem': 'regular-file or exit protocol unavailable'})
+        case.check('native-guardian-admitted', True)
+
+    def observe(self, label, *, cleanup=False):
+        if not self.source_unchanged():
+            raise ValueError('guardian vault changed its original source inode')
+        registry = private_session(self.session)
+        observed = guardian_session(registry, self.source, self.source_identity, self.mountpoint, self.filesystem,
+                                    self.driver, self.mounts(label, cleanup=cleanup))
+        administrator_file(self.driver['path'], self.driver['sha256'])
+        capture = ('import base64,subprocess,sys;'
+                   'r=subprocess.run(sys.argv[1:],stdout=subprocess.PIPE);'
+                   'print(base64.b64encode(r.stdout).decode("ascii"));raise SystemExit(r.returncode)')
+        argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', capture,
+                self.driver['path'], '--guardian-rpc-v2', str(self.session), 'query']
+        packet = self.native(label + '-native-guardian', argv, cleanup=cleanup)
+        ready = guardian_ready(base64.b64decode(packet.strip(), validate=True), observed, self.identity.uid)
+        case_evidence = observed | {'guardian': ready, 'registry': str(self.session)}
+        self.case.add_evidence(label + '-guardian', case_evidence)
+        return case_evidence
+
+    def exercise(self, passphrase):
+        case = self.case
+        self.create_vault(passphrase)
         self.terminal('open', 'mount', [str(self.source), self.mountpoint], passphrase)
         self.volume = self.observe('opened')
         case.check('native-guardian-mount-identified', True)
