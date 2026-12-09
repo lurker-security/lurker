@@ -39,6 +39,7 @@ from .release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
 from .storage_smoke import linux_storage_smoke
+from .freebsd_storage_smoke import freebsd_storage_smoke
 from .linux_create_policy import linux_create_policy
 from .linux_device_policy import linux_device_policy
 
@@ -57,6 +58,8 @@ def supported_operations(host_id):
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     if host_id != "macos":
         result.add("desktop-smoke")
+    if host_id == 'freebsd':
+        result.update({'cli-storage', 'helper-storage'})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"})
     return result
@@ -70,6 +73,8 @@ def execute_case(case, context):
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
     if operation in {"cli-storage", "helper-storage"}:
+        if identity.host_id == 'freebsd':
+            return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == "linux-create-policy":
         return linux_create_policy(case, inputs, identity, state)
