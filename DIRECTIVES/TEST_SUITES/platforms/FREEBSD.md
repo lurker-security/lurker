@@ -63,3 +63,12 @@ sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-cryfs-bac
 ```
 
 The script checks that the installed FreeBSD CryFS patch list is empty. It formats and mounts each plain backing in a separate memory disk. It runs installed CryFS as the test login. It retires the first native backing before it starts the second one. Keep the package provenance, payload results, and native cleanup evidence.
+
+For F05, run `scripts/test-freebsd-cryptomator-busy.py` as the assigned login with the verified native package. Put `mount-probe.c` from `tools/lurker-lab/src/lurker_lab/_assets/` beside the script and its support scripts. Use a private scratch directory and the fixed PDF.
+
+```sh
+python3 /absolute/path/to/test-freebsd-cryptomator-busy.py \
+  --root /absolute/path/to/scratch --commit "$product_commit" --pdf "$bitcoin_pdf"
+```
+
+The script holds an open PDF in the mounted vault. It verifies the busy refusal, the native FSID, the same JVM identity, and the payload digest. It closes the file, then requires a successful managed close, the original unmounted directory, and natural JVM exit. Keep the runtime result and the cleanup proof.
