@@ -60,18 +60,34 @@ def cgd_source_chain(output, unit, source):
     return {"unit": unit, "path": "/dev/" + unit + "d", "cipher": "aes-xts", "backing": vnode}
 
 
-def observe_mounted_cgd(claim, descriptor, query):
-    """Bind caller descriptor, native mount, CGD, vnode file and FFSv2 identity."""
+def ntfs_mount_record(rows, descriptor):
+    expected_type = "puffs|perfuse|fuseblk"
+    matches = [row for row in rows if row["target"] == descriptor["mountpoint"]]
+    if (descriptor["system"] != "NetBSD" or descriptor["filesystem"] != expected_type
+            or descriptor["fsid_authority"] != "descriptor" or descriptor["readonly"] is not False
+            or len(matches) != 1):
+        raise ValueError("The held NetBSD directory does not identify a writable NTFS mount")
+    mounted = matches[0]
+    if (mounted["type"] != expected_type or mounted["source"] != descriptor["source"]
+            or "read-only" in mounted["flags"] or sum(row["source"] == mounted["source"] for row in rows) != 1):
+        raise ValueError("Native mount does not identify one writable NTFS partition")
+    return mounted
+
+
+def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
+    """Bind the caller descriptor and native mount to the original CGD vnode file."""
+    if filesystem not in {"ffs", "ntfs"}:
+        raise ValueError("NetBSD fixture requires its planned inner filesystem")
     if descriptor["mountpoint"] != claim["mountpoint"]:
         raise ValueError("NetBSD caller descriptor changed the original fixture path")
-    match = re.fullmatch(r"/dev/(cgd(?:0|[1-9][0-9]{0,4}))d", descriptor["source"])
+    partition = "d" if filesystem == "ffs" else "a"
+    match = re.fullmatch(r"/dev/(cgd(?:0|[1-9][0-9]{0,4}))" + partition, descriptor["source"])
     if match is None:
         raise ValueError("NetBSD caller descriptor does not name a native CGD file mapping")
     unit = match[1]
-    raw = "/dev/r" + unit + "d"
+    raw = "/dev/r" + unit + partition
     mount = root_path("/sbin/mount")
     cgdconfig = root_path("/sbin/cgdconfig")
-    dumpfs = root_path("/usr/sbin/dumpfs")
 
     def observe(argv):
         result = query(argv)
@@ -80,21 +96,30 @@ def observe_mounted_cgd(claim, descriptor, query):
         return result["stdout"]
 
     def mount_row():
-        return ffs_mount_record(parse_native_mounts(observe([str(mount)]), "NetBSD"), descriptor)
+        rows = parse_native_mounts(observe([str(mount)]), "NetBSD")
+        return ffs_mount_record(rows, descriptor) if filesystem == "ffs" else ntfs_mount_record(rows, descriptor)
 
     def cgd_chain():
         return cgd_source_chain(observe([str(cgdconfig), "-lv", unit]), unit, claim["source"])
 
     original_mount, original_cgd = mount_row(), cgd_chain()
-    block = Path(original_cgd["path"]).lstat()
+    block = Path(descriptor["source"]).lstat()
     raw_info = Path(raw).lstat()
     if (not stat.S_ISBLK(block.st_mode) or not stat.S_ISCHR(raw_info.st_mode)
-            or block.st_uid != 0 or raw_info.st_uid != 0 or block.st_rdev != descriptor["root"]["device"]
+            or block.st_uid != 0 or raw_info.st_uid != 0
+            or (filesystem == "ffs" and block.st_rdev != descriptor["root"]["device"])
             or os.minor(block.st_rdev) != os.minor(raw_info.st_rdev)):
         raise ValueError("Native NetBSD CGD device nodes differ from the caller descriptor")
-    filesystem = ffs_superblock_identity(observe([str(dumpfs), "-s", raw]), raw)
+    if filesystem == "ffs":
+        dumpfs = root_path("/usr/sbin/dumpfs")
+        identity = {"ffs": ffs_superblock_identity(observe([str(dumpfs), "-s", raw]), raw), "wapbl": True}
+    else:
+        fstyp = root_path("/usr/sbin/fstyp")
+        if observe([str(fstyp), "-u", raw]) != "ntfs\n":
+            raise ValueError("Native CGD data partition is not NTFS")
+        identity = {"ntfs": {"raw_partition": raw, "type": "ntfs"}}
     if mount_row() != original_mount or cgd_chain() != original_cgd:
         raise ValueError("NetBSD CGD mount or its vnode backing changed during observation")
     return {"system": "NetBSD", "boot": claim["lock"]["boot"], "image": claim["image"],
             "source": claim["source"], "profile": claim["profile"], "cgd": original_cgd,
-            "ffs": filesystem, "mount": descriptor, "wapbl": True}
+            "mount": descriptor, **identity}
