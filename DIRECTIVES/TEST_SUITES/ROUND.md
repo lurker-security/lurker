@@ -46,10 +46,12 @@ Use `--suite policy` on a Linux host for the original eight cases plus four L08 
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
+Use `--suite regression` on a Linux or FreeBSD host for the original eight cases plus R01.
+R01 uses the installed CLI and the default native file backend. It commits one SQLite row, closes and reopens the vault, then commits a second row. After the final reopen, it checks both rows in order and verifies database integrity. The selected host Python must provide `sqlite3`.
 Use `--suite implemented` to combine file, frontend, Linux and FreeBSD S03/S04, and all five Linux L08 cases.
 This gives 35 cases per Linux host, 28 on FreeBSD, 26 on each other BSD, and 25 on the Mac.
 Build and install once. Run each case once. Restore the initial package state after the final case.
-All six selections use the same scripted worker, collection, cleanup, and report procedure.
+All selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
 On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
 The Mac S08 recipe omits the second keyfile create that must fail on a VM.
