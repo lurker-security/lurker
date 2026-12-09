@@ -22,6 +22,8 @@ class StorageCliFrontendControls(unittest.TestCase):
                                            return_value={'bytes_match':True,'admin_owned':True}))
         self.sudo=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.administrator_file',
                                          return_value=('/usr/local/bin/sudo','f'*64)))
+        self.netbsd_sudo = self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.netbsd_root_path',
+                                                  return_value=Path('/usr/pkg/bin/sudo')))
         self.setup_host('debian','Linux')
 
     def admit(self,case,state):
@@ -31,7 +33,7 @@ class StorageCliFrontendControls(unittest.TestCase):
     def setup_host(self,host,system,identifier='S03'):
         self.system.return_value=system
         self.identity=SimpleNamespace(host_id=host,system=system,uid=os.getuid(),machine='a'*64,boot='original-boot',
-                                      sudo='/usr/local/bin/sudo')
+                                      sudo='/usr/pkg/bin/sudo' if system == 'NetBSD' else '/usr/local/bin/sudo')
         recipe=storage_case_recipe(host,identifier)
         self.case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']},steps=[],status='PASS',retained=[],
                                   work=self.root,guard=Mock(),add_evidence=Mock())
@@ -112,8 +114,17 @@ class StorageCliFrontendControls(unittest.TestCase):
             self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
             call=self.case.private_terminal_operation.call_args
             self.assertEqual(call.args[5],['Passphrase: ','Confirm passphrase: ']);self.assertNotIn('storage_context',call.kwargs)
-            prefix=['/usr/local/bin/sudo','-n','--'] if system=='FreeBSD' else []
+            prefix=[self.identity.sudo,'-n','--'] if system in {'FreeBSD','NetBSD'} else []
             self.assertEqual(call.args[1],prefix+['/admitted/lurker','create','/owned/image','0.5'])
+
+    def test_netbsd_refuses_an_unassigned_sudo_before_dispatch(self):
+        self.setup_host('netbsd', 'NetBSD')
+        self.complete_until('create-installed-source-match')
+        self.identity.sudo = '/caller/sudo'
+        with self.assertRaisesRegex(ValueError, 'assigned native sudo'):
+            self.frontend.command('create', '/owned/image', '/protected/mount', b'Private-CLI-Storage-Secret')
+        self.case.private_terminal_operation.assert_not_called()
+        self.netbsd_sudo.assert_not_called()
 
     def test_freebsd_commands_and_failure_cleanup_use_native_noninteractive_sudo(self):
         self.setup_host('freebsd','FreeBSD')
