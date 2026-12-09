@@ -99,6 +99,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
             presentation["limits"].append("S05 covers window lifecycle only. Font readability remains unverified.")
         if any(row["id"] == "S03" for row in rows):
             presentation["limits"].append("S03 and S04 exercise the installed CLI and helper on Linux, FreeBSD and NetBSD.")
+        if any(row["id"] == "N01" for row in rows):
+            presentation["limits"].append("NetBSD N01 checks that CGD requires the original sidecar and verifies the reopened files after restoration.")
         if any(row["id"] == "L08" for row in rows):
             presentation["limits"].append("L08 covers APFS, UFS2, HAMMER2 and ZFS file refusals and one owned-loop device refusal. This gives no physical-device qualification credit.")
         if suite == "linux-keyslots":

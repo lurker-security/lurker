@@ -44,8 +44,8 @@ Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced lo
 This selection gives no physical-device qualification credit.
 
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 28 on FreeBSD and NetBSD, and 26 on each other host.
-The coordinator writes one development round report and eleven host reports for the 344 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 29 on NetBSD, 28 on FreeBSD, and 26 on each other host.
+The coordinator writes one development round report and eleven host reports for the 345 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
