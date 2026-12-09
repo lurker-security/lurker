@@ -4,6 +4,10 @@ Use this specification for the FreeBSD S03/S04 adapter work.
 These cases remain unregistered. The metadata reader alone does not complete a storage case.
 Use STORAGE_FRONTENDS.md for the complete lifecycle and mounted payload requirements.
 
+Use `freebsd_storage_smoke()` for the implemented CLI and helper lifecycle.
+Require an installed native package and the complete fixed assertion list.
+Do not register either case until its actual installed-product flow and cleanup pass.
+
 ## GELI password profile
 
 Use `read_geli_smoke_profile()` on the original read-only descriptor for the fixed 512 MiB file.
@@ -91,6 +95,41 @@ Do not use product output as source-chain authority.
 Run `test_freebsd_storage_identity.py` for foreign backing files, wrong consumers, changed filesystem IDs,
 duplicate or read-only mounts, failed native commands, changed observations, and invalid requests.
 Keep a timed-out original native observer alive until its natural completion. Do not repeat it to replace a failed result.
+
+## Fixture ownership and retirement
+
+Use `FreeBSDStorageFixture` and `administrator_freebsd_fixture_source()` for S03/S04.
+Create private caller-owned source and mount leaves below the fixed administrator-controlled prefix.
+Let installed Lurker create, mount, and close the image. The fixture authority must not format or mount it.
+Bind the original source and GELI profile once after create. Require normal native release before binding.
+Observe the write, append, and verify opens and closes in order. Preserve the original UFS2 filesystem ID across opens.
+Save the pending action before each native observation or retirement. Clear it only after complete success.
+Permit inspection of a pending action. Do not repeat it or authorize another action from its old state.
+
+Use `freebsd_storage_unreferenced()` before source retirement.
+Inspect every native MD unit by kernel vnode device and inode. Include read-only and partial attachments.
+Use native `fstat -m` to refuse open, mapped, or current-directory references to the image and both fixture leaves.
+Require two stable MD inventories, the unchanged source, and no process references.
+Keep unbound files, unknown observations, and unreleased native nodes.
+Use only normal frontend close during cleanup. Never force a close or repeat a failed close.
+
+Run `test_freebsd_md_backing.py`, `test_freebsd_storage_release.py`, and `test_freebsd_storage_fixture.py` for refusal controls.
+Run `test_freebsd_storage_fixture_native.py` on an assigned VM for actual private preparation, schema refusal, and empty retirement.
+These controls provide no installed product credit.
+
+## Supervised mounted payload
+
+Use the `installed-freebsd-storage-v1` profile with the fixed FreeBSD fixture prefix and assigned native sudo.
+Pass the original image, MD unit, caller mount identity, and complete source chain to the payload worker.
+Compile and load the descriptor probe as the login user. Use protected OS Python only for the fixed read-only administrator observer.
+Run the existing write, namespace, append, and verify actions. Check the full native chain before and after each phase.
+Require the original worker receipt, process birth, caller identity, mount, and ordered assertion list.
+Preserve the first payload failure when the final source observation also fails.
+Reject changed UFS2 identity and mixed or malformed source chains.
+
+Run `test_freebsd_fixture_case.py`, `test_freebsd_storage_payload_worker.py`, `test_freebsd_storage_payload_case.py`,
+and `test_freebsd_storage_smoke.py` for the case protocol and lifecycle controls.
+Require a separate actual installed-product run before qualification.
 
 A profile result does not authorize attach, detach, unmount, or removal.
 Require original resource ownership and native release before fixture retirement.
