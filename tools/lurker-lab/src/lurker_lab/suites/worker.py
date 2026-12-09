@@ -28,6 +28,7 @@ from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
 from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .commands import utc_now, utc_text
+from .execution_order import execution_order
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
 from .native_report import publish_host_report
@@ -37,9 +38,6 @@ from .receipts import host_record
 from .schema import digest, fields, schema
 from .snapshots import exit_code
 from .workspace import BuildInputs
-
-
-PHASES = {name: index for index, name in enumerate(("source", "build", "install", "exercise", "finalize"))}
 
 
 def required_capabilities(recipe):
@@ -188,6 +186,7 @@ def execute(request, job):
             suite=CATALOG_SUITES[kind])
     if expected_catalog != frozen["catalog"] or expected_rows != plan["plan"]:
         raise ValueError("native executable recipes differ from the suite's predefined catalog")
+    rows = execution_order([row for row in plan["plan"] if row["host"] == host.id], frozen["catalog"]["recipes"])
     roots = host.resolved_roots(identity.home)
     facts = Path(roots["result_root"]) / plan["round"] / host.id / "facts"
     if facts.exists() or facts.is_symlink():
@@ -237,8 +236,6 @@ def execute(request, job):
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     outcomes = {}
-    rows = [row for row in plan["plan"] if row["host"] == host.id]
-    rows.sort(key=lambda row: (PHASES[frozen["catalog"]["recipes"][row["recipe_sha256"]]["phase"]], row["key"]))
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
         artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None

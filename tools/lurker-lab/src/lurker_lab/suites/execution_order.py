@@ -1,0 +1,35 @@
+"""Schedule native cases in a stable order that respects case dependencies."""
+
+from collections import defaultdict
+from heapq import heapify, heappop, heappush
+
+
+PHASES = {name: index for index, name in enumerate(("source", "build", "install", "exercise", "finalize"))}
+
+
+def execution_order(rows, recipes):
+    """Place each prerequisite before its dependent on the same native host."""
+    cases = {row["key"]: row for row in rows}
+    phases = {key: PHASES[recipes[row["recipe_sha256"]]["phase"]] for key, row in cases.items()}
+    remaining = {}
+    dependents = defaultdict(list)
+    for key, row in cases.items():
+        remaining[key] = len(row["requires"])
+        for required in row["requires"]:
+            if required not in phases or phases[required] > phases[key]:
+                raise ValueError("case prerequisite is missing on its native host or belongs to a later phase: " + key)
+            dependents[required].append(key)
+
+    ready = [(phases[key], key) for key, count in remaining.items() if count == 0]
+    heapify(ready)
+    ordered = []
+    while ready:
+        _, key = heappop(ready)
+        ordered.append(cases[key])
+        for dependent in dependents[key]:
+            remaining[dependent] -= 1
+            if remaining[dependent] == 0:
+                heappush(ready, (phases[dependent], dependent))
+    if len(ordered) != len(cases):
+        raise ValueError("native execution dependencies contain a cycle")
+    return ordered

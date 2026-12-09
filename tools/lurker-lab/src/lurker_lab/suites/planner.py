@@ -23,6 +23,7 @@ from .catalog import qualification_catalog
 from .commands import utc_now, utc_text
 from .deb_build import ASSETS
 from .development_catalog import development_catalog
+from .execution_order import execution_order
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
@@ -77,6 +78,8 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         source = bundle_source(repo, revision, temporary / "source.bundle")
         lockfile = source_bytes(repo, source["commit"], "Cargo.lock")
         catalog, rows = select(hashlib.sha256(lockfile).hexdigest())
+        for host in hosts:
+            execution_order([row for row in rows if row["host"] == host], catalog["recipes"])
         selected_assets = sorted({name for host in hosts for name in (MACOS_ASSETS if host == "macos" else ASSETS)})
         assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in selected_assets}
         storage_inputs = storage_sources()
