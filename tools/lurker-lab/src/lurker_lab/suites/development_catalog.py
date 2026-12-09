@@ -25,6 +25,7 @@ from .sqlite_recipe import sqlite_profile_recipe
 from .storage_recipe import storage_case_recipe, storage_smoke_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
+from .linux_keyslot_payload import keyslot_payload_recipe
 from .linux_keyslots_recipe import linux_keyslots_recipe
 from .linux_cross_mode import cross_mode_recipe
 from .linux_tagged_mount import tagged_mount_recipe
@@ -85,6 +86,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(linux_device_policy_recipe(host))
         if suite == "linux-keyslots":
             additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
+            additions.extend(keyslot_payload_recipe(host, backend) for backend in ("luks1", "luks"))
         if suite == "linux-cross-mode":
             additions.append(cross_mode_recipe(host))
         if suite == "linux-tagged-mount":

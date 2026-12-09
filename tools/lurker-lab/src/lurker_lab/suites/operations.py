@@ -49,6 +49,7 @@ from .freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
 from .netbsd_storage_smoke import netbsd_storage_smoke
 from .linux_create_policy import linux_create_policy
 from .linux_device_policy import linux_device_policy
+from .linux_keyslot_payload import OPERATION as LINUX_KEYSLOT_PAYLOAD, keyslot_payload
 from .linux_keyslots import linux_keyslots
 from .linux_cross_mode import cross_mode
 from .linux_tagged_mount import tagged_mount
@@ -75,7 +76,8 @@ def supported_operations(host_id):
         result.add(OPENBSD_CRYFS_AUTHORIZATION)
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
-                       "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode", "linux-tagged-mount"})
+                       "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
+                       "linux-cross-mode", "linux-tagged-mount"})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -113,6 +115,8 @@ def execute_case(case, context):
         return linux_device_policy(case,inputs,identity,state,context['lock'])
     if operation == "linux-keyslots":
         return linux_keyslots(case, inputs, identity, state)
+    if operation == LINUX_KEYSLOT_PAYLOAD:
+        return keyslot_payload(case, inputs, identity, state)
     if operation == "linux-cross-mode":
         return cross_mode(case, inputs, identity, state)
     if operation == "linux-tagged-mount":
