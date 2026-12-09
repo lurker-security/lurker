@@ -19,7 +19,7 @@ class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         expected = storage_case_recipe(identity.host_id, case.recipe.get("id"))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or case.recipe.get("id") not in {"S03", "S04", "N01", "R01"}
+                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "R01"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
                 or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
@@ -32,6 +32,7 @@ class NetBSDStorageFixture(StorageFixture):
         self.owner = load_json(json_bytes(owner))
         self.transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
         self.python = administrator_python()
+        self.filesystem = "ntfs" if expected["id"] == "N03" else "ffs"
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None
@@ -54,8 +55,9 @@ class NetBSDStorageFixture(StorageFixture):
         return administrator_netbsd_fixture_source()
 
     def request_extra(self, action):
+        request = {"filesystem": self.filesystem} if self.filesystem == "ntfs" else {}
         if not action.startswith("observe-open-"):
-            return {}
+            return request
         if self.claim is None or self.state is None or self.state["status"] != "closed":
             raise ValueError("NetBSD mounted observation requires its original closed fixture")
         try:
@@ -67,12 +69,13 @@ class NetBSDStorageFixture(StorageFixture):
         except BaseException:
             self.uncertain = True
             raise
-        return {"expected_mount": self.observed_mount}
+        return request | {"expected_mount": self.observed_mount}
 
     def validate_response(self, action, value):
         state = value["state"]
         required = {"schema", "status", "next_phase", "sequence", "pending_action", "ffs_id", "current_chain"}
-        if (not required <= set(state) <= required | {"release"} or type(state["schema"]) is not int or state["schema"] != 1
+        if (value["claim"].get("filesystem", "ffs") != self.filesystem
+                or not required <= set(state) <= required | {"release"} or type(state["schema"]) is not int or state["schema"] != 1
                 or type(state["sequence"]) is not int or not 1 <= state["sequence"] < 1000000
                 or action != "inspect" and state["pending_action"] is not None):
             raise ValueError("NetBSD response lacks its original fixture observation")
