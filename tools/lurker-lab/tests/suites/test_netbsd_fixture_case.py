@@ -1,0 +1,25 @@
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.suites.netbsd_fixture_case import NetBSDStorageFixture
+
+
+class NetBSDStorageCaseTests(unittest.TestCase):
+    def test_mount_observation_requires_original_closed_fixture(self):
+        fixture = NetBSDStorageFixture.__new__(NetBSDStorageFixture)
+        fixture.claim = {"mountpoint": "/private/mnt"}
+        fixture.state = {"status": "closed", "sequence": 2}
+        prefix = "lurker_lab.suites.netbsd_fixture_case."
+        with (patch(prefix + "open_mount_directory", return_value=33),
+              patch(prefix + "os.close") as close):
+            fixture.probe = SimpleNamespace(identity=lambda path, fd: {"mountpoint": path, "fd": fd})
+            expected = fixture.request_extra("observe-open-write")["expected_mount"]
+            self.assertEqual(expected, {"mountpoint": "/private/mnt", "fd": 33})
+            close.assert_called_once_with(33)
+        state = {"schema": 1, "status": "open", "next_phase": 0, "sequence": 3, "pending_action": None,
+                 "ffs_id": "123:456", "current_chain": {"mount": expected}}
+        fixture.validate_response("observe-open-write", {"state": state})
+        state["current_chain"]["mount"] = {"mountpoint": "/private/other"}
+        with self.assertRaisesRegex(ValueError, "held caller descriptor"):
+            fixture.validate_response("observe-open-write", {"state": state})
