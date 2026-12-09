@@ -15,13 +15,14 @@ def admit_debian_ufs2(case, inputs, identity, state):
             or installed["sha256"] != candidate["sha256"]):
         case.check("installed-deb-match", False)
 
-    command, observed, code = native_action(case, inputs, identity, state, "probe")
+    command, observed, _ = native_action(case, inputs, identity, state, "probe")
     files = observed.get("files") or {}
     registration = observed.get("registration") or {}
     expected = f'ii \t{candidate["version"]}\t{candidate["architecture"]}\n'
     case.check(
         "installed-deb-match",
-        code == 0 and command["status"] == "completed" and not case.retained
+        command["exit"] == 0 and command["status"] == "completed" and not case.retained
+        and observed.get("action") == "probe" and observed.get("transaction") == transaction["id"]
         and observed.get("candidate_processes") == []
         and files.get("bytes_match") is True and files.get("admin_owned") is True
         and registration.get("exit") == 0 and registration.get("stdout") == expected

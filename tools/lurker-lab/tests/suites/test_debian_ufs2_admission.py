@@ -14,15 +14,16 @@ class DebianUfs2AdmissionTests(unittest.TestCase):
         self.state = {
             "candidate": {"sha256": "a" * 64, "files": {}, "version": "1.0", "architecture": "amd64"},
             "installed": {"sha256": "a" * 64, "files": {}},
-            "package_transaction": {"restored": False},
+            "package_transaction": {"id": "d" * 32, "restored": False},
         }
         self.command = {"status": "completed", "argv": [], "exit": 0, "duration_ms": 1, "published_log": None}
         self.observation = {
+            "action": "probe", "transaction": "d" * 32,
             "candidate_processes": [], "files": {"bytes_match": True, "admin_owned": True},
             "registration": {"exit": 0, "stdout": "ii \t1.0\tamd64\n", "stderr": ""},
         }
         module = "lurker_lab.suites.debian_ufs2_admission."
-        self.native = self.enterContext(patch(module + "native_action", return_value=(self.command, self.observation, 0)))
+        self.native = self.enterContext(patch(module + "native_action", return_value=(self.command, self.observation, None)))
         self.driver = self.enterContext(patch(module + "admit_corrected_ufs2_driver", return_value="b" * 64))
 
     def test_observes_the_installed_deb_and_reuses_corrected_driver_admission(self):
@@ -33,6 +34,14 @@ class DebianUfs2AdmissionTests(unittest.TestCase):
 
     def test_registration_must_match_the_candidate_version_and_architecture(self):
         self.observation["registration"]["stdout"] = "ii \t2.0\tarm64\n"
+        self.case.check.side_effect = ValueError("assertion failed")
+        with self.assertRaisesRegex(ValueError, "assertion failed"):
+            admit_debian_ufs2(self.case, self.inputs, self.identity, self.state)
+        self.assertEqual(self.case.check.call_args.args, ("installed-deb-match", False))
+        self.driver.assert_not_called()
+
+    def test_probe_must_belong_to_the_current_package_transaction(self):
+        self.observation["transaction"] = "e" * 32
         self.case.check.side_effect = ValueError("assertion failed")
         with self.assertRaisesRegex(ValueError, "assertion failed"):
             admit_debian_ufs2(self.case, self.inputs, self.identity, self.state)
