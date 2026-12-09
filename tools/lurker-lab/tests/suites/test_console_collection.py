@@ -47,7 +47,7 @@ class ConsoleCollectionControls(unittest.TestCase):
         return catalog | {'recipes': recipes}, selected
 
     @contextmanager
-    def console_round(self, started, now, withhold, run_host, catalog, *, configure_site=None):
+    def console_round(self, started, now, withhold, run_host, catalog, *, configure_site=None, drop_launch_reply=None):
         planner = fixtures.FrozenPilotPlannerTests()
         planner.setUp()
         self.addCleanup(planner.doCleanups)
@@ -88,6 +88,8 @@ class ConsoleCollectionControls(unittest.TestCase):
                 current = run_host(prepared, transport.host, identity, Path(job_root), arguments[:2])
                 with lock:
                     terminal[identity.host_id] = current
+                if identity.host_id == drop_launch_reply:
+                    raise RuntimeError('controlled SSH interruption after launch acceptance')
             if current is None:
                 return {'status': 'absent'}
             return {'status': 'running'} if withhold(identity.host_id) else current
@@ -279,7 +281,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                          observe=lambda result: {'exit': result['exit'], 'output': Path(result['log']).read_text()})
 
         with self.console_round(started, lambda: started + timedelta(days=7), lambda _host: False,
-                                run_host, catalog) as control, ExitStack() as context:
+                                run_host, catalog, drop_launch_reply='debian') as control, ExitStack() as context:
             def observe(_handoff, _host, _profile, identity, _roots):
                 tools = {'git': control.git, 'python': sys.executable}
                 return {'ready': True, 'issues': [], 'capabilities': [], 'tools': [], 'selected': tools,
@@ -320,10 +322,19 @@ class ConsoleCollectionControls(unittest.TestCase):
             for name, value in native.items():
                 context.enter_context(patch.object(worker, name, value))
             context.enter_context(patch.object(subprocess, 'Popen', local_process))
-            status = main(control.pilot)
+            self.assertEqual(main(control.pilot), 2)
+            request = control.root / 'launch/debian/request.json'
+            original_request = request.read_bytes()
+            failed_observation = read_json(request.with_name('state.json'))
+            self.assertEqual(failed_observation['status'], 'unavailable')
+            self.assertTrue(failed_observation['lock_retained'])
+            first = read_json(control.root / 'reports/1/results.json')
+            self.assertEqual((first['counts']['PASS'], first['counts']['MISSING']), (10, 1))
+            status = main(['collect', '--config', 'site.toml', '--round', control.root.name, '--no-wait'])
             states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
             self.assertEqual(status, 0, states)
-            published = control.root / 'reports/1'
+            self.assertEqual(request.read_bytes(), original_request)
+            published = control.root / 'reports/2'
             results = read_json(published / 'results.json')
             self.assertEqual(results['counts'], {'PASS': 11, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'MISSING': 0, 'planned': 11})
             by_host = Counter({host: 1 for host in control.identities})
