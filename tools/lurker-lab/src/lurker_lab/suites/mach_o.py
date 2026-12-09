@@ -147,8 +147,21 @@ def inspect_macho(path, architecture="arm64"):
                         result["sha256"] = digest.hexdigest()
                     sections[key] = result
             cursor += length
-        if cursor != len(commands) or sections.get("__TEXT/__text", {}).get("bytes", 0) <= 0:
-            raise ValueError("native Mach-O has unused command bytes or no executable text")
+        if cursor != len(commands):
+            raise ValueError("native Mach-O has unused load command bytes")
+        text_section = sections.get("__TEXT/__text", {})
+        if text_section.get("bytes", 0) <= 0:
+            # OpenJDK's system-symbol lookup library provides a loader handle.
+            # The macOS runtime has one empty, file-backed __text section here.
+            lookup_path = ("backends", "cryptomator", "runtime", "lib", "libsyslookup.dylib")
+            empty_lookup = (filetype == 6 and path.parts[-len(lookup_path):] == lookup_path
+                            and identifier is not None and identifier["name"] == "@rpath/libsyslookup.dylib"
+                            and [(item["command"], item["name"]) for item in libraries] == [(0xC, "/usr/lib/libSystem.B.dylib")]
+                            and rpaths == ["@loader_path", "@loader_path/server"]
+                            and set(sections) == {"__TEXT/__text"} and text_section["type"] == 0
+                            and text_section["bytes"] == 0 and text_section["sha256"] == hashlib.sha256(b"").hexdigest())
+            if not empty_lookup:
+                raise ValueError("native Mach-O has no executable text")
         after = os.fstat(stream.fileno())
         if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
                 after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
