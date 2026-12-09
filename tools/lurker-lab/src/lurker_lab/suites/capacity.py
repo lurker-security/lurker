@@ -120,7 +120,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper"}:
         fixture = {"freebsd": "freebsd-storage-fixtures", "netbsd": "netbsd-storage-fixtures"}.get(host_id, "storage-fixtures")
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, GIB)
-    elif operation == "linux-create-policy":
+    elif operation in {"linux-create-policy", "linux-cross-mode"}:
         work = GIB
     elif operation == 'linux-device-policy':
         allocations['policy-device'] = ('/var/db/lurker-lab/policy-devices', GIB)
