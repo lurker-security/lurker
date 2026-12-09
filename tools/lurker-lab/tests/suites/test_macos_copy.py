@@ -1,6 +1,7 @@
 import ast
 import inspect
 import os
+import resource
 import unittest
 
 import lurker_lab.suites.macos_copy as copying
@@ -33,6 +34,17 @@ class ProtectedMacCopyControls(unittest.TestCase):
         self.assertTrue((self.destination / empty).is_dir())
         with self.assertRaises(FileExistsError):
             self.copy()
+
+    @unittest.skipIf(os.getuid() == 0, 'copy source must be owned by a nonroot login account')
+    def test_copy_handles_more_directories_than_available_descriptors(self):
+        self.fixture.add_empty_directories(140)
+        limits = resource.getrlimit(resource.RLIMIT_NOFILE)
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (32, limits[1]))
+            self.copy()
+        finally:
+            resource.setrlimit(resource.RLIMIT_NOFILE, limits)
+        self.assertTrue(observe_app_files(self.destination, self.fixture.expected)['bytes_match'])
 
     @unittest.skipIf(os.getuid() == 0, 'copy source must be owned by a nonroot login account')
     def test_changed_bytes_leave_the_original_partial_copy_for_reconciliation(self):

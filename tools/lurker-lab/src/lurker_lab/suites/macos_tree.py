@@ -59,6 +59,22 @@ def validate_app_files(files):
     return files
 
 
+def open_app_directory(root_descriptor, name):
+    import os
+
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptor = os.dup(root_descriptor)
+    try:
+        for leaf in name.split('/') if name else ():
+            child = os.open(leaf, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
 def observe_app_files(root, expected):
     # No package imports or file_digest(): Apple still supplies Python 3.9.
     import hashlib
