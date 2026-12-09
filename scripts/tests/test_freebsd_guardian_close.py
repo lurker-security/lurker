@@ -12,6 +12,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "test-freebsd-guardian-close.py"
 OBSERVE = runpy.run_path(str(SCRIPT))
 FRAME = OBSERVE["guardian_frame"]
 QUERY = OBSERVE["live_query"]
+RUN_PARTITION = OBSERVE["run_partition_cli"]
 
 
 def record(state):
@@ -62,3 +63,28 @@ class GuardianCloseTests(unittest.TestCase):
                 QUERY(argv[0], argv[2], lease, running)
             with self.assertRaises(ValueError):
                 QUERY(argv[0], argv[2], lease, running | {"sequence": 1})
+
+    def test_partition_create_requires_a_fresh_original_identity_and_device_flush(self):
+        identity = {"partition_uuid": "test-uuid", "serial": "test-disk", "offset_bytes": 512,
+                    "sector_bytes": 512, "length_bytes": 512 * 1024**2, "source_identity": {"rdev": 8}}
+        self.assertEqual(OBSERVE["physical_binding"](identity), {"rdev": 8, "bytes": 512 * 1024**2,
+                        "metadata_id": "gpt:test-uuid;disk:test-disk;offset:512;sector:512"})
+        assignment = {"serial": "test-disk"}
+        claim = {"identity": identity, "assignment": assignment, "filesystem": "xfs"}
+        binary, source, target = map(Path, ("/usr/local/bin/lurker", "/dev/vtbd1p1", "/owned/scratch/mount"))
+        observe = Mock(return_value=identity | {"offset_bytes": 1024})
+        flush = Mock(return_value=1)
+        with (patch.dict(RUN_PARTITION.__globals__, {"veracrypt_device_flush": flush}),
+              patch("os.execv") as execv):
+            with self.assertRaisesRegex(ValueError, "partition changed"):
+                RUN_PARTITION("create", binary, source, target, "veracrypt", "xfs", 501, claim, observe)
+            execv.assert_not_called()
+            observe.return_value = identity
+            flush.side_effect = ValueError("device-flush protocol missing")
+            with self.assertRaisesRegex(ValueError, "device-flush"):
+                RUN_PARTITION("create", binary, source, target, "veracrypt", "xfs", 501, claim, observe)
+            execv.assert_not_called()
+            flush.side_effect = None
+            RUN_PARTITION("create", binary, source, target, "veracrypt", "xfs", 501, claim, observe)
+            execv.assert_called_once_with(binary, [str(binary), "create", "--type", "veracrypt", "--color=never",
+                                                   "--filesystem", "xfs", "--force", str(source)])

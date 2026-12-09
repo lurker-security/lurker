@@ -572,7 +572,9 @@ def main():
     parser.add_argument("--freebsd-device", type=Path,
                         help="Destructive: explicit owned data partition already verified by the host controller")
     parser.add_argument("--freebsd-guardian-close", type=Path,
-                        help="Administrator-owned marker-5 observer for a FreeBSD file-vault close")
+                        help="Administrator-owned marker-5 observer for a FreeBSD vault close")
+    parser.add_argument("--freebsd-partition-claim", type=Path,
+                        help="Administrator-owned original identity for a FreeBSD guardian partition test")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--freebsd-mount-snapshot", type=Path)
     parser.add_argument("--namespace-probe", action="store_true")
@@ -582,10 +584,15 @@ def main():
     args = parser.parse_args()
     guardian_close = None
     if args.freebsd_guardian_close:
-        if (platform.system() != "FreeBSD" or not args.sudo_cli or args.freebsd_device
+        if (platform.system() != "FreeBSD" or not args.sudo_cli
                 or args.backend not in {"geli", "veracrypt"} or args.filesystem not in {"xfs", "btrfs"}):
-            parser.error("Guardian close observation requires a FreeBSD GELI or VeraCrypt XFS or Btrfs file vault")
+            parser.error("Guardian close observation requires a FreeBSD GELI or VeraCrypt XFS or Btrfs vault")
+        if bool(args.freebsd_device) != bool(args.freebsd_partition_claim):
+            parser.error("Guardian device tests require the original administrator partition claim")
         guardian_close = protected_guardian_command(args.freebsd_guardian_close)
+    if args.freebsd_partition_claim and (not guardian_close or not args.mountpoint
+                                         or args.auto_detect or args.cipher or args.credential != "password"):
+        parser.error("Guardian partition tests require a fixed password profile and an assigned mountpoint")
     if args.mountpoint and args.mount_root:
         parser.error("--mountpoint and --mount-root are mutually exclusive")
     if args.sudo_cli and args.unprivileged:
@@ -702,9 +709,11 @@ def main():
         command.extend(map(str, operands))
         log = directory / f"{len(result['cases']):02d}-{action}.log"
         observe_close = guardian_close is not None and action == "unmount"
-        if observe_close:
+        if observe_close or args.freebsd_partition_claim:
             command = [*guardian_close, "--source", str(source), "--target", str(mountpoint),
                        "--backend", args.backend, "--filesystem", args.filesystem]
+            if args.freebsd_partition_claim:
+                command.extend(["--partition-claim", str(args.freebsd_partition_claim), "--action", action])
         status = terminal(command, None if observe_close else password, args.timeout, log)
         if observe_close and status["exit_code"] == 0 and not status["timed_out"]:
             proof = json.loads(log.read_text())

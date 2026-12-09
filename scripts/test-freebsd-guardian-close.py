@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Observe one installed FreeBSD file-vault close through its original guardian."""
+"""Observe the installed FreeBSD CLI close through its original guardian."""
 
 import argparse
 import contextlib
@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import runpy
 import stat
 import struct
 import subprocess
@@ -19,6 +20,7 @@ COMPONENT = Path("/usr/local/sbin/lklfuse-host-guardian")
 REGISTRY = Path("/var/run/lurker-bsd")
 MARKER = b"freebsd-lkl-guardian-5"
 FRAME = 512
+VERACRYPT_MANIFEST = Path("/usr/local/share/lurker/provenance/veracrypt-bsd/bsd-veracrypt-source.json")
 
 
 def protected(path, directory=False):
@@ -64,7 +66,7 @@ def guardian_frame(frame, state):
             "native_fsid": list(struct.unpack_from(">2Q", frame, 216)), "component_sha256": frame[248:280].hex()}
 
 
-def active_session(registry, source, target, backend):
+def active_session(registry, source, target, backend, physical=None):
     selected = []
     for path in registry.glob("*.json"):
         with private_record(path) as stream:
@@ -72,14 +74,14 @@ def active_session(registry, source, target, backend):
         if record.get("source") == str(source):
             selected.append((path, record))
     if len(selected) != 1:
-        raise ValueError("guardian requires one session for the original file fixture")
+        raise ValueError("guardian requires one session for the original test fixture")
     path, record = selected[0]
     mounted = record.get("mounted")
     if (record.get("version") != 1 or type(record.get("id")) is not str
             or not re.fullmatch(r"[A-Za-z0-9-]{1,128}", record["id"]) or path.stem != record["id"]
-            or record.get("backend") != backend or record.get("physical") is not None
+            or record.get("backend") != backend or record.get("physical") != physical
             or not isinstance(mounted, dict) or mounted.get("target") != str(target)):
-        raise ValueError("guardian session does not identify the selected file and mount")
+        raise ValueError("guardian session does not identify the selected source and mount")
     return path, record
 
 
@@ -106,25 +108,92 @@ def live_query(component, directory, lease, running):
         raise ValueError("original live guardian did not confirm the running mount")
 
 
-def close_file(source, target, backend, filesystem, uid):
-    journal, session = active_session(protected(REGISTRY, directory=True), source, target, backend)
+def physical_binding(identity):
+    metadata = (f"gpt:{identity['partition_uuid']};disk:{identity['serial']};"
+                f"offset:{identity['offset_bytes']};sector:{identity['sector_bytes']}")
+    return {"rdev": identity["source_identity"]["rdev"], "bytes": identity["length_bytes"], "metadata_id": metadata}
+
+
+def veracrypt_device_flush():
+    with protected(VERACRYPT_MANIFEST).open("rb") as stream:
+        data = stream.read(1024**2 + 1)
+    if len(data) > 1024**2:
+        raise ValueError("VeraCrypt native manifest exceeds its size bound")
+    manifest = json.loads(data)["runtime"]
+    if any(type(manifest.get(name)) is not int or manifest[name] != 1
+           for name in ("physical_source_protocol", "freebsd_device_flush_protocol")):
+        raise ValueError("VeraCrypt requires the native physical source and device-flush protocols")
+    return 1
+
+
+def partition_claim(path, parent, source, backend, filesystem, uid):
+    if path != parent / "partition-claim.json":
+        raise ValueError("guardian partition requires the claim beside the original observer")
+    with private_record(protected(path)) as stream:
+        record = json.load(stream)
+    if (set(record) != {"uid", "backend", "filesystem", "assignment", "identity"}
+            or record["uid"] != uid or record["backend"] != backend or record["filesystem"] != filesystem
+            or record["identity"]["source"] != str(source)):
+        raise ValueError("guardian partition does not match the assigned login, source and test")
+    probe = protected(parent / "test-freebsd-partition-identity.py")
+    return record, runpy.run_path(str(probe))["observe"]
+
+
+def checked_partition(record, observe):
+    actual = observe(record["assignment"], record["filesystem"])
+    if actual != record["identity"]:
+        raise ValueError("the assigned partition changed since the test started")
+    return actual
+
+
+def run_partition_cli(action, binary, source, target, backend, filesystem, uid, record, observe):
+    if backend == "veracrypt":
+        veracrypt_device_flush()
+    if action == "create":
+        options = ["--filesystem", filesystem, "--force", str(source)]
+    elif action == "mount":
+        info = target.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or stat.S_IMODE(info.st_mode) != 0o700
+                or os.path.ismount(target) or any(target.iterdir())):
+            raise ValueError("guardian mount requires the assigned empty private mountpoint")
+        options = [str(source), str(target)]
+    else:
+        raise ValueError("guardian partition wrapper requires create or mount")
+    arguments = [str(binary), action, "--type", backend, "--color=never", *options]
+    checked_partition(record, observe)
+    os.execv(binary, arguments)
+
+
+def close_volume(source, target, backend, filesystem, uid, partition=None):
+    physical = physical_binding(partition) if partition is not None else None
+    journal, session = active_session(protected(REGISTRY, directory=True), source, target, backend, physical)
     lease = session["freebsd_guardian"]
     directory = protected(REGISTRY / ("guardian-" + session["id"]), directory=True)
     provider = Path(lease["provider"]["path"])
-    expected = r"/dev/md[0-9]+\.eli" if backend == "geli" else r"/dev/md[0-9]+"
+    if backend == "geli":
+        expected = re.escape(str(source) + ".eli") if physical else r"/dev/md[0-9]+\.eli"
+    else:
+        expected = r"/dev/md[0-9]+"
     if (lease["source"] != str(source) or lease["target"] != str(target) or lease["filesystem"] != filesystem
             or lease["payload_uid"] != uid or lease["directory"] != str(directory) or lease["component"] != str(COMPONENT)
             or not re.fullmatch(expected, str(provider)) or session["mapped"] != str(provider)):
         raise ValueError("guardian lease lost its test source, filesystem or provider")
     backing = provider.with_suffix("")
-    if backend == "geli" and (session.get("backing") != backing.name or not stat.S_ISCHR(backing.lstat().st_mode)):
-        raise ValueError("guardian test lost GELI's original memory disk")
+    if backend == "geli":
+        name = str(source) if physical else backing.name
+        if session.get("backing") != name or not stat.S_ISCHR(backing.lstat().st_mode):
+            raise ValueError("guardian test lost GELI's original backing")
     component = protected(COMPONENT.resolve(strict=True))
     with component.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     if digest != lease["component_sha256"] or native([component, "--freebsd-guardian-version"]).strip() != MARKER:
         raise ValueError("guardian differs from the live marker-5 lease")
     source_info, provider_info = source.lstat(), provider.lstat()
+    if physical:
+        identity = {"device": source_info.st_dev, "inode": source_info.st_ino, "rdev": source_info.st_rdev}
+        binding = hashlib.sha256(json.dumps(physical, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+        if identity != partition["source_identity"] or lease.get("physical_binding") != binding:
+            raise ValueError("guardian lease does not bind the original GPT partition")
     if (session["identity"] != {"dev": source_info.st_dev, "ino": source_info.st_ino}
             or not stat.S_ISCHR(provider_info.st_mode) or provider_info.st_uid != 0 or provider_info.st_mode & 0o022):
         raise ValueError("guardian close requires the exact original source and mapped provider")
@@ -147,7 +216,7 @@ def close_file(source, target, backend, filesystem, uid):
                 or any(terminal[name] != running[name] for name in ("status", "provider", "uid", "guardian_pid", "worker_pid",
                                                                     "filesystem", "native_fsid", "component_sha256"))
                 or b"Closed native BSD container." not in output or os.path.lexists(journal) or os.path.lexists(provider)
-                or (backend == "geli" and os.path.lexists(backing))
+                or (backend == "geli" and not physical and os.path.lexists(backing))
                 or os.path.ismount(target)):
             raise ValueError("normal installed close did not retire the same guardian and release its provider")
     return {"guardian_protocol": MARKER.decode(), "session": session["id"], "live_running_query": True, "terminal": terminal,
@@ -160,20 +229,33 @@ def main():
     parser.add_argument("--target", required=True, type=Path)
     parser.add_argument("--backend", required=True, choices=("geli", "veracrypt"))
     parser.add_argument("--filesystem", required=True, choices=("xfs", "btrfs"))
+    parser.add_argument("--action", choices=("create", "mount", "unmount"), default="unmount")
+    parser.add_argument("--partition-claim", type=Path)
     args = parser.parse_args()
     try:
         uid = int(os.environ["SUDO_UID"])
         if platform.system() != "FreeBSD" or os.geteuid() != 0 or uid <= 0:
             raise ValueError("guardian test requires the assigned FreeBSD login and its noninteractive sudo")
-        root = protected(Path(__file__).resolve().parent / "scratch", directory=True)
-        for path in (args.source, args.target):
-            if path.resolve(strict=True) != path or not path.is_relative_to(root):
-                raise ValueError("guardian test path is outside the administrator's test fixture")
+        parent = protected(Path(__file__).resolve().parent, directory=True)
+        root = protected(parent / "scratch", directory=True)
+        if args.target.resolve(strict=True) != args.target or not args.target.is_relative_to(root):
+            raise ValueError("guardian target is outside the administrator's test fixture")
+        if args.partition_claim:
+            claim, observe = partition_claim(args.partition_claim, parent, args.source, args.backend, args.filesystem, uid)
+            if args.action != "unmount":
+                run_partition_cli(args.action, protected(CLI), args.source, args.target, args.backend,
+                                  args.filesystem, uid, claim, observe)
+            flush = veracrypt_device_flush() if args.backend == "veracrypt" else None
+            proof = close_volume(args.source, args.target, args.backend, args.filesystem, uid, claim["identity"])
+            print(json.dumps(proof | {"partition": checked_partition(claim, observe), "device_flush_protocol": flush}))
+            return
+        if args.action != "unmount" or args.source.resolve(strict=True) != args.source or not args.source.is_relative_to(root):
+            raise ValueError("guardian file close is outside the administrator's test fixture")
         source = args.source.lstat()
         if (args.source.name != "vault.img" or not stat.S_ISREG(source.st_mode) or source.st_nlink != 1
                 or source.st_uid != uid or stat.S_IMODE(source.st_mode) != 0o600):
             raise ValueError("guardian test requires the caller's private regular file")
-        print(json.dumps(close_file(args.source, args.target, args.backend, args.filesystem, uid)))
+        print(json.dumps(close_volume(args.source, args.target, args.backend, args.filesystem, uid)))
     except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, str(error) + "\n")
 
