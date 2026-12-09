@@ -16,10 +16,18 @@ for index,value in enumerate(arguments):
  if value=='--':break
  if value=='--homedir':home=pathlib.Path(arguments[index+1])
  elif value.startswith('--homedir='):home=pathlib.Path(value.split('=',1)[1])
+def private_root(root):
+ directory=pathlib.Path(root)
+ info=directory.lstat()
+ if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or stat.S_IMODE(info.st_mode)!=0o700:
+  return False
+ return home.resolve(strict=True).is_relative_to(directory.resolve(strict=True))
 try:
  info=home.lstat()
- confined=(home.is_absolute() and stat.S_ISDIR(info.st_mode) and info.st_uid==os.getuid() and info.st_mode&0o777==0o700
-           and any(home.resolve().is_relative_to(pathlib.Path(root).resolve()) for root in roots))
+ # The installed command can create its temporary home using the login umask.
+ # The enclosing private fixture controls access to that directory.
+ confined=(home.is_absolute() and stat.S_ISDIR(info.st_mode) and info.st_uid==os.getuid() and info.st_mode&0o722==0o700
+           and any(private_root(root) for root in roots))
  with open(tool,'rb') as incoming:actual=hashlib.file_digest(incoming,'sha256').hexdigest()
 except OSError:
  confined=False;actual=None
