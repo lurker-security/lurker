@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pwd
 import re
+import tempfile
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
@@ -76,8 +77,35 @@ def netbsd_fixture_source(claim):
         os.close(parent)
 
 
+def netbsd_fixture_query(journal, label, argv):
+    observed = native_query(journal, label, argv, timeout=45, limit=16 * 1024**2)
+    return {"exit": observed["exit"], "stdout": Path(observed["stdout"]["path"]).read_text(),
+            "stderr": Path(observed["stderr"]["path"]).read_text()}
+
+
+def observe_netbsd_fixture_payload(journal, claim, state, expected_mount):
+    if (state["status"] != "open" or state["pending_action"] is not None
+            or state["current_chain"]["mount"] != expected_mount):
+        raise ValueError("NetBSD payload observation requires the original open fixture")
+    directory = Path(tempfile.mkdtemp(prefix="payload-observe-", dir=journal))
+    counter = 0
+
+    def query(argv):
+        nonlocal counter
+        counter += 1
+        return netbsd_fixture_query(directory, "read-" + str(counter), argv)
+
+    netbsd_fixture_mounts(claim, query, mounted=True)
+    netbsd_fixture_source(claim)
+    chain = observe_mounted_cgd(claim, expected_mount, query)
+    if chain != state["current_chain"]:
+        raise ValueError("NetBSD reopened a different source during the mounted payload")
+    guard_owner(claim["lock"])
+    return chain
+
+
 def netbsd_fixture_operation(request):
-    actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire"}
+    actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire", "observe-payload"}
     actions.update(prefix + phase for prefix in ("observe-open-", "observe-close-") for phase in NETBSD_FIXTURE_PHASES)
     if (not isinstance(request, dict) or type(request.get("schema")) is not int or request["schema"] != 1
             or not isinstance(request.get("action"), str) or request["action"] not in actions
@@ -85,7 +113,7 @@ def netbsd_fixture_operation(request):
         raise ValueError("Invalid NetBSD fixture request")
     action, transaction = request["action"], request["transaction"]
     expected_fields = {"schema", "action", "transaction", "lock"}
-    if action.startswith("observe-open-"):
+    if action.startswith("observe-open-") or action == "observe-payload":
         expected_fields.add("expected_mount")
     if set(request) != expected_fields:
         raise ValueError("NetBSD fixture request has unexpected fields")
@@ -126,6 +154,8 @@ def netbsd_fixture_operation(request):
             raise ValueError("NetBSD fixture has an unexpected owner, path, or state")
         if action == "inspect":
             return {"schema": 1, "claim": claim, "state": state}
+        if action == "observe-payload":
+            return observe_netbsd_fixture_payload(journal, claim, state, request["expected_mount"])
         index = state["next_phase"]
         phase = NETBSD_FIXTURE_PHASES[index] if index < len(NETBSD_FIXTURE_PHASES) else None
         if state["status"] == "prepared":
@@ -146,9 +176,7 @@ def netbsd_fixture_operation(request):
             nonlocal counter
             counter += 1
             label = "action-" + str(state["sequence"]) + "-read-" + str(counter)
-            observed = native_query(journal, label, argv, timeout=45, limit=16 * 1024**2)
-            return {"exit": observed["exit"], "stdout": Path(observed["stdout"]["path"]).read_text(),
-                    "stderr": Path(observed["stderr"]["path"]).read_text()}
+            return netbsd_fixture_query(journal, label, argv)
 
         opening = action.startswith("observe-open-")
         netbsd_fixture_mounts(claim, query, mounted=opening)
@@ -195,7 +223,7 @@ def netbsd_fixture_operation(request):
 
 
 def administrator_netbsd_fixture_source():
-    source = ("import base64,fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,time\n"
+    source = ("import base64,fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n"
               "from pathlib import Path\n_probe_children = []\n")
     for name, value in (("NETBSD_FIXTURE_BASE", NETBSD_FIXTURE_BASE), ("NETBSD_FIXTURE_SCOPE", NETBSD_FIXTURE_SCOPE),
                         ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES)):
@@ -207,7 +235,7 @@ def administrator_netbsd_fixture_source():
         parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, cgd_backing_unit,
         vnode_backing_identity, cgd_source_chain, observe_mounted_cgd, cgd_ffs_parameters, read_cgd_ffs_sidecar,
         ffs_mount_record, ffs_superblock_identity, device_units, netbsd_storage_released, netbsd_fixture_mounts,
-        netbsd_fixture_source, netbsd_fixture_operation))
+        netbsd_fixture_source, netbsd_fixture_query, observe_netbsd_fixture_payload, netbsd_fixture_operation))
     source += """
 try:
     raw = sys.stdin.buffer.read(32769)
