@@ -16,7 +16,7 @@ from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
-from .netbsd_cgd_chain import cgd_backing_unit, cgd_source_chain, observe_mounted_cgd, vnode_backing_identity
+from .netbsd_cgd_chain import cgd_backing_unit, cgd_source_chain, ntfs_mount_record, observe_mounted_cgd, vnode_backing_identity
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters, read_cgd_sidecar
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
@@ -233,7 +233,7 @@ def administrator_netbsd_fixture_source():
         unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner, save_record,
         NativeProbeTimeout, native_query, bsd_active_references,
         parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, cgd_backing_unit,
-        vnode_backing_identity, cgd_source_chain, observe_mounted_cgd, cgd_parameters, read_cgd_sidecar,
+        vnode_backing_identity, cgd_source_chain, ntfs_mount_record, observe_mounted_cgd, cgd_parameters, read_cgd_sidecar,
         ffs_mount_record, ffs_superblock_identity, device_units, netbsd_storage_released, netbsd_fixture_mounts,
         netbsd_fixture_source, netbsd_fixture_query, observe_netbsd_fixture_payload, netbsd_fixture_operation))
     source += """

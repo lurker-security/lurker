@@ -58,3 +58,38 @@ class NetBSDCgdChainTests(unittest.TestCase):
             devices["rcgd0d"].st_rdev = os.makedev(81, 4)
             with self.assertRaisesRegex(ValueError, "device nodes"):
                 observe_mounted_cgd(claim, descriptor, query)
+
+    def test_ntfs_chain_requires_the_exact_perfuse_mount_and_native_data_partition(self):
+        mountpoint = "/work/mnt"
+        descriptor = {"mountpoint": mountpoint, "source": "/dev/cgd0a", "system": "NetBSD",
+                      "filesystem": "puffs|perfuse|fuseblk", "readonly": False, "fsid_authority": "descriptor",
+                      "root": {"device": 96764}}
+        claim = {"mountpoint": mountpoint, "image": "/work/image", "lock": {"boot": "123"},
+                 "source": {"device": 25, "inode": 100}, "profile": {"verification": "disklabel"}}
+        devices = {
+            "cgd0a": SimpleNamespace(st_mode=stat.S_IFBLK, st_uid=0, st_rdev=os.makedev(20, 0)),
+            "rcgd0a": SimpleNamespace(st_mode=stat.S_IFCHR, st_uid=0, st_rdev=os.makedev(81, 0)),
+        }
+        outputs = {
+            ("/sbin/mount",): "/dev/dk1 on / type ffs (local)\n/dev/cgd0a on /work/mnt type puffs|perfuse|fuseblk (local)\n",
+            ("/sbin/cgdconfig", "-lv", "cgd0"): "cgd0: vnd1d aes-xts \n",
+            ("/usr/sbin/fstyp", "-u", "/dev/rcgd0a"): "ntfs\n",
+        }
+
+        def query(argv):
+            return {"stdout": outputs[tuple(argv)], "exit": 0, "stderr": ""}
+
+        with (patch("lurker_lab.suites.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
+              patch("lurker_lab.suites.netbsd_cgd_chain.Path.lstat", autospec=True, side_effect=lambda path: devices[path.name]),
+              patch("lurker_lab.suites.netbsd_cgd_chain.vnode_backing_identity",
+                    return_value={"unit": "vnd1", "source_device": 25, "source_inode": 100})):
+            value = observe_mounted_cgd(claim, descriptor, query, filesystem="ntfs")
+            self.assertEqual(value["ntfs"], {"raw_partition": "/dev/rcgd0a", "type": "ntfs"})
+            self.assertEqual(value["cgd"]["path"], "/dev/cgd0d")
+            with self.assertRaisesRegex(ValueError, "native CGD"):
+                observe_mounted_cgd(claim, descriptor | {"source": "/dev/cgd0d"}, query, filesystem="ntfs")
+            with self.assertRaisesRegex(ValueError, "writable NTFS"):
+                observe_mounted_cgd(claim, descriptor | {"filesystem": "puffs|cryfs@/work"}, query, filesystem="ntfs")
+            outputs[("/usr/sbin/fstyp", "-u", "/dev/rcgd0a")] = "ext2fs\n"
+            with self.assertRaisesRegex(ValueError, "partition is not NTFS"):
+                observe_mounted_cgd(claim, descriptor, query, filesystem="ntfs")
