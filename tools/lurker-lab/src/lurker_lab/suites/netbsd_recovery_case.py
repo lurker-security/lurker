@@ -45,28 +45,31 @@ def netbsd_missing_sidecar(case, frontend, fixture, passphrase):
     case.check(SIDECAR_CHECKS[0], installed.get("bytes_match") is True and installed.get("admin_owned") is True)
     claim = fixture.claim
     original = claim["profile"]["sidecar"]
-    directory = open_mount_directory(claim["source_parent"])
     result, before, after, restored, clean = None, None, None, None, False
     try:
-        if mount_root_metadata(os.fstat(directory)) != claim["source_parent_identity"]:
-            raise ValueError("CGD image directory differs from the original private identity")
-        before = storage_fixture_image_hash(directory, claim["source"])
-        argv = frontend.command_argv("open-write", claim["image"], claim["mountpoint"])
+        directory = open_mount_directory(claim["source_parent"])
+        try:
+            if mount_root_metadata(os.fstat(directory)) != claim["source_parent_identity"]:
+                raise ValueError("CGD image directory differs from the original private identity")
+            before = storage_fixture_image_hash(directory, claim["source"])
+            argv = frontend.command_argv("open-write", claim["image"], claim["mountpoint"])
 
-        def refuse():
-            return case.private_terminal_operation("missing-sidecar", argv, case.work, fixture.environment, fixture.inputs,
-                                                   ["Passphrase: "], [passphrase], timeout_seconds=600)
+            def refuse():
+                return case.private_terminal_operation("missing-sidecar", argv, case.work, fixture.environment, fixture.inputs,
+                                                       ["Passphrase: "], [passphrase], timeout_seconds=600)
 
-        result = withhold_netbsd_sidecar(directory, original, refuse)
+            result = withhold_netbsd_sidecar(directory, original, refuse)
+            if result["status"] == "completed" and not case.retained:
+                restored = read_cgd_sidecar(directory, "image", original["uid"], original["gid"])
+                after = storage_fixture_image_hash(directory, claim["source"])
+        finally:
+            os.close(directory)
         if result["status"] == "completed" and not case.retained:
-            restored = read_cgd_sidecar(directory, "image", original["uid"], original["gid"])
-            after = storage_fixture_image_hash(directory, claim["source"])
             observed = fixture.call("verify-closed")
             clean = observed["state"]["status"] == "closed" and observed["state"]["next_phase"] == 1
     except (OSError, ValueError) as error:
         case.add_evidence("missing-sidecar-observation-error", {"error_type": type(error).__name__})
     finally:
-        os.close(directory)
         if not clean or before is None or after != before or restored != original:
             fixture.uncertain = True
 
