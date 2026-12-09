@@ -221,14 +221,24 @@ class UnixBuild(unittest.TestCase):
         stages = self.recipe("Linux", {"veracrypt", "cryfs"})
         with mock.patch.object(builder.shutil, "which", return_value=None):
             with self.assertRaisesRegex(ValueError, "missing build prerequisites.*cmake.*pkg-config"):
-                builder.prerequisites(stages, self.args)
+                builder.prerequisites(stages, self.args, "Linux")
 
     def test_native_only_build_does_not_require_java_or_cxx(self):
         needed = []
         with mock.patch.object(builder.shutil, "which", side_effect=lambda name: needed.append(name) or "/bin/tool"):
-            builder.prerequisites(self.recipe("NetBSD", {"cgd"}), self.args)
+            builder.prerequisites(self.recipe("NetBSD", {"cgd"}), self.args, "NetBSD")
         self.assertNotIn("mvn", needed)
         self.assertNotIn("c++", needed)
+
+    def test_cryfs_only_requires_uv_when_the_builder_uses_conan(self):
+        for system in ("FreeBSD", "DragonFly", "NetBSD", "OpenBSD", "Linux"):
+            with self.subTest(system=system):
+                needed = []
+                with mock.patch.object(builder.shutil, "which", side_effect=lambda name: needed.append(name) or "/bin/tool"):
+                    builder.prerequisites([("build-cryfs", [])], self.args, system)
+                self.assertIn("cmake", needed)
+                self.assertIn("pkg-config", needed)
+                self.assertEqual("uv" in needed, system == "Linux")
 
 
 if __name__ == "__main__":
