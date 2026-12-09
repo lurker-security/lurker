@@ -49,6 +49,15 @@ def read_product(prefix, backend='gocryptfs'):
     return manifest
 
 
+def worker_identity_matches(record, observed, expected_uid):
+    pid = record.get('pid')
+    seconds, micros = observed.get('birth_sec'), observed.get('birth_usec')
+    return (type(pid) is int and pid > 0 and type(observed.get('pid')) is int and observed['pid'] == pid
+            and type(seconds) is int and seconds > 0 and type(micros) is int and 0 <= micros < 1000000
+            and record.get('birth') == f'{seconds}:{micros}' and observed.get('zombie') is False
+            and all(type(observed.get(key)) is int and observed[key] == expected_uid for key in ('uid', 'ruid', 'svuid')))
+
+
 def install_product():
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the product pilot as the login user')
@@ -223,7 +232,10 @@ def main():
             process = json.loads(run(['sudo', '-n', '/bin/cat', state / 'backend-process.json']))
             observed = json.loads(run(['sudo', '-n', prefix / 'libexec/lurker/backends/lurker-dragonfly-native', 'process', str(process['pid'])]))
             engine_uid = 0 if backend == 'cryfs' else os.getuid()
-            if any(observed[key] != engine_uid for key in ['uid', 'ruid', 'svuid']):
+            matched = worker_identity_matches(process, observed, engine_uid)
+            report.setdefault('workers', []).append({'phase': phase, 'record': process, 'observed': observed, 'matched': matched})
+            save()
+            if not matched:
                 raise RuntimeError('Helper backend does not have the required execution identity')
             if backend == 'gocryptfs':
                 capacity, valid = backing_capacity(source, target)
