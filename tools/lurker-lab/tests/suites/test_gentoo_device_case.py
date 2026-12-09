@@ -49,7 +49,8 @@ class GentooDeviceControls(unittest.TestCase):
                     case.check('installed-artifact-match', True) or '/usr/lib/lurker/bin/lurker')),
                 patch.object(d06, 'verify_portage_installation', side_effect=lambda *args: (
                     case.check('portage-distfile-match', True), case.check('portage-use-flags-bound', True))),
-                patch.object(d06, 'read_ufs_module', return_value={'ready': True, 'module': {'sha256': 'a'*64}}),
+                patch.object(d06, 'read_ufs_module', return_value={'ready': True, 'module': {'sha256': 'a'*64,
+                                                                                           'srcversion': 'DEADBEEF'}}),
                 patch.object(d06, 'ufs_boot_configuration', return_value={}),
                 patch.object(d06.shutil, 'which', return_value='/bin/true'),
                 patch.object(d06, 'root_path'),

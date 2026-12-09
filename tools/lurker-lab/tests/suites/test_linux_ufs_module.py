@@ -1,8 +1,11 @@
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_ufs_module import read_ufs_formatter, read_ufs_module
+from lurker_lab.suites.linux_ufs_module import loaded_build_id, module_build_id, read_ufs_formatter, read_ufs_module
 
 
 class LinuxUfsModuleTests(unittest.TestCase):
@@ -49,6 +52,48 @@ class LinuxUfsModuleTests(unittest.TestCase):
             "loaded": True, "filename": "(builtin)", "builtin_inventory_sha256": "b" * 64,
         }
         self.assertFalse(read_ufs_module(self.identity)["ready"])
+
+    def test_build_id_can_verify_a_module_without_a_source_version(self):
+        self.source.update(srcversion="", loaded=True)
+        build_id = "ab" * 20
+        with (
+            patch("lurker_lab.suites.linux_ufs_module.module_build_id", return_value=build_id),
+            patch("lurker_lab.suites.linux_ufs_module.loaded_build_id", return_value=build_id) as loaded,
+        ):
+            observation = read_ufs_module(self.identity, require_loaded=True)
+            self.assertTrue(observation["ready"])
+            self.assertTrue(observation["loaded_build_id_matches"])
+            self.assertFalse(observation["loaded_source_matches"])
+            loaded.return_value = "cd" * 20
+            self.assertFalse(read_ufs_module(self.identity, require_loaded=True)["ready"])
+            self.source.update(srcversion="DEADBEEF", loaded_srcversion="DEADC0DE")
+            loaded.return_value = build_id
+            self.assertFalse(read_ufs_module(self.identity, require_loaded=True)["ready"])
+
+    def test_readelf_build_id_is_tied_to_the_verified_file_bytes(self):
+        name = Path(self.source["filename"])
+        build_id = "ab" * 20
+        output = ("    Build ID: " + build_id + "\n").encode()
+        with (
+            patch("lurker_lab.suites.linux_ufs_module.trusted_path"),
+            patch("lurker_lab.suites.linux_ufs_module.sha256_file", return_value=self.source["sha256"]),
+            patch("lurker_lab.suites.linux_ufs_module.subprocess.check_output", return_value=output) as invoke,
+        ):
+            self.assertEqual(module_build_id(name, self.source["sha256"]), build_id)
+            self.assertIsNone(module_build_id(name, "b" * 64))
+            invoke.return_value = output * 2
+            self.assertIsNone(module_build_id(name, self.source["sha256"]))
+
+    def test_kernel_note_requires_its_exact_gnu_record(self):
+        value = bytes.fromhex("ab" * 20)
+        packet = struct.pack("=III", 4, len(value), 3) + b"GNU\0" + value
+        with TemporaryDirectory() as directory:
+            note = Path(directory) / ".note.gnu.build-id"
+            note.write_bytes(packet)
+            self.assertEqual(loaded_build_id(note), value.hex())
+            for bad in (packet[:-1], packet + b"x", packet.replace(b"GNU", b"SYS")):
+                note.write_bytes(bad)
+                self.assertIsNone(loaded_build_id(note))
 
     def test_rejects_another_kernel_before_observing_the_module(self):
         self.identity.release = "7.3.0-other"
