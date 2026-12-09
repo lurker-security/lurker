@@ -138,13 +138,19 @@ class Case:
         """Run only a declared credential-free ordinary CLI storage close after failure."""
         from pathlib import PurePosixPath
         self.guard()
+        native_sudo = {
+            'freebsd': ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker'],
+            'netbsd': ['/usr/pkg/bin/sudo', '-n', '--', '/usr/pkg/bin/lurker'],
+        }.get(self.recipe.get('host'))
+        command = argv[3:] if isinstance(argv, list) and native_sudo and argv[:4] == native_sudo else argv
         if (self.status not in {'PASS','FAIL'} or self.retained or self.recipe.get('operation')!='cli-storage'
                 or self.recipe.get('cleanup')!='release-owned-storage'
-                or not isinstance(argv,list) or len(argv)!=5 or argv[1:4]!=['unmount','--type','auto']
-                or any(not isinstance(value,str) for value in argv)
+                or not isinstance(command,list) or len(command)!=5 or command[1:4]!=['unmount','--type','auto']
+                or any(not isinstance(value,str) for value in command)
+                or native_sudo is not None and argv[:4] != native_sudo
                 or any(not value.startswith('/') or str(PurePosixPath(value))!=value or '..' in PurePosixPath(value).parts
-                       or any(ord(char)<32 for char in value) for value in (argv[0],argv[4]))
-                or argv[4]=='/' or PurePosixPath(argv[4]).is_relative_to('/dev')):
+                       or any(ord(char)<32 for char in value) for value in (command[0],command[4]))
+                or command[4]=='/' or PurePosixPath(command[4]).is_relative_to('/dev')):
             raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
         self.cleanup='unknown'
         return self._terminal_operation('cleanup-'+slug(label),argv,cwd,environment,inputs,[],[],timeout_seconds,
