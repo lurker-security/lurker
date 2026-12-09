@@ -39,6 +39,21 @@ class ConanTests(unittest.TestCase):
 
 
 class NoticeTests(unittest.TestCase):
+    def test_mac_conan_notice_copy_uses_private_app_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "conan/p/range-package/p/licenses/nested/LICENSE"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"retained upstream notice\n")
+            source.chmod(0o664)
+            destination = root / "notices"
+            copy = destination / "range-package/nested/LICENSE"
+
+            BUILD.copy_conan_notices(root, destination, "Darwin")
+            self.assertEqual(copy.read_bytes(), source.read_bytes())
+            self.assertEqual(copy.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(source.stat().st_mode & 0o777, 0o664)
+
     def test_rebuild_replaces_readonly_module_cache_notices(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
