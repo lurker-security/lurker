@@ -158,6 +158,7 @@ def execute(request, job):
     if facts.exists() or facts.is_symlink():
         raise ValueError("native host facts already exist; observe the original worker instead of restarting")
     private_directory(facts)
+    private_directory(facts / "evidence")
     observed = observe_setup(handoff, host, profile, identity, roots)
     capacity = checkout_capacity(roots)
     atomic_json(facts / "evidence/checkout-capacity.json", capacity)
