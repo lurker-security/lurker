@@ -12,14 +12,23 @@ WRAPPER = r'''import hashlib,json,os,pathlib,stat,sys,tempfile
 tool,expected,roots,events,default_home=CONFIG
 arguments=sys.argv[1:]
 home=pathlib.Path(default_home)
+def private_root(path,resolved_home):
+ root=pathlib.Path(path)
+ info=root.lstat()
+ return (root.is_absolute() and stat.S_ISDIR(info.st_mode) and info.st_uid==os.getuid()
+         and stat.S_IMODE(info.st_mode)==0o700 and resolved_home.is_relative_to(root.resolve(strict=True)))
+
 for index,value in enumerate(arguments):
  if value=='--':break
  if value=='--homedir':home=pathlib.Path(arguments[index+1])
  elif value.startswith('--homedir='):home=pathlib.Path(value.split('=',1)[1])
 try:
  info=home.lstat()
- confined=(home.is_absolute() and stat.S_ISDIR(info.st_mode) and info.st_uid==os.getuid() and info.st_mode&0o777==0o700
-           and any(home.resolve().is_relative_to(pathlib.Path(root).resolve()) for root in roots))
+ resolved=home.resolve(strict=True)
+ # GnuPG may receive a product-created directory whose mode follows the
+ # login umask. An owned 0700 fixture root limits access to that directory.
+ confined=(home.is_absolute() and stat.S_ISDIR(info.st_mode) and info.st_uid==os.getuid()
+           and (info.st_mode & 0o022)==0 and any(private_root(root,resolved) for root in roots))
  with open(tool,'rb') as incoming:actual=hashlib.file_digest(incoming,'sha256').hexdigest()
 except OSError:
  confined=False;actual=None
