@@ -11,7 +11,7 @@ Require a regular file with one link. Read the final 512-byte provider sector tw
 Require stable file identity, ownership, mode, link count, size, and metadata during observation.
 Do not change the descriptor offset or write to the image.
 
-Require the fresh version 7 GELI format, zero flags, AES-XTS, a 256-bit native key-length field,
+Require the fresh version 7 GELI format, only the native AUTORESIZE flag (`0x200`), AES-XTS, a 256-bit native key-length field,
 4096-byte encrypted sectors, one keyslot, and 600000 PBKDF2 iterations.
 Require the stored provider size to equal 536870912 bytes.
 Verify the native metadata checksum before accepting the profile.
@@ -21,6 +21,9 @@ Do not publish private fields or their digests.
 
 Use the native layout and checksum range from FreeBSD:
 https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli.h
+
+Use the native initializer default for AUTORESIZE. Do not add a product option to change it.
+https://github.com/freebsd/freebsd-src/blob/releng/15.1/lib/geom/eli/geom_eli.c
 
 Run `test_freebsd_geli_profile.py` on FreeBSD for bounded reads, changed metadata, wrong profiles,
 checksum refusal, descriptor access, and private output checks.
