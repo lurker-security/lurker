@@ -3,7 +3,9 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.catalog import BACKENDS, LINUX
-from lurker_lab.suites.qualification_scope import FILESYSTEMS, filesystem_scope, refusal_scope_keys, storage_scope_keys
+from lurker_lab.suites.qualification_scope import (
+    FILESYSTEMS, filesystem_scope, metadata_scope_keys, reboot_scope_keys, refusal_scope_keys, storage_scope_keys,
+)
 from lurker_lab.suites.schema import case_key
 
 
@@ -69,3 +71,34 @@ class QualificationStorageScopeTests(unittest.TestCase):
                         self.assertEqual({p[6] for p in cases if p[2] == "veracrypt"}, {"mixed", "login-user"})
                 self.assertEqual(sum(p[1] == "V08" for p in parts), 1)
                 self.assertEqual({p[-1] for p in parts}, {"default"})
+
+    def test_metadata_selects_only_supported_cipher_and_credential_pairs(self):
+        counts = {"linux": 27, "freebsd": 13, "netbsd": 2, "openbsd": 9, "dragonflybsd": 15, "macos": 11}
+        for host in HOST_IDS:
+            with self.subTest(host=host):
+                family = "linux" if host in LINUX else host
+                keys = metadata_scope_keys(host)
+                self.assertEqual(keys, tuple(sorted(set(keys))))
+                self.assertEqual(len(keys), counts[family])
+                cases = [case_key(key) for key in keys]
+                self.assertEqual({p[2] for p in cases}, set(BACKENDS[family]))
+                self.assertTrue(all(p[8] == "passphrase" for p in cases if p[2] in
+                                    {"apple", "apfs", "cgd", "softraid", "raid1c", "cryfs"}))
+                if family == "freebsd":
+                    self.assertEqual({(p[8], p[9]) for p in cases if p[2] == "geli"},
+                                     {("passphrase", "aes"), ("keyfile", "aes")})
+                    self.assertEqual({(p[8], p[9]) for p in cases if p[2] == "pefs"},
+                                     {("passphrase", "none"), ("keyfile", "none")})
+
+    def test_reboot_uses_one_default_fixture_per_backend_and_excludes_mac(self):
+        for host in HOST_IDS:
+            with self.subTest(host=host):
+                keys = reboot_scope_keys(host)
+                self.assertEqual(keys, tuple(sorted(set(keys))))
+                if host == "macos":
+                    self.assertEqual(keys, ())
+                    continue
+                family = "linux" if host in LINUX else host
+                cases = [case_key(key) for key in keys]
+                self.assertEqual(Counter(p[2] for p in cases), dict.fromkeys(BACKENDS[family], 1))
+                self.assertTrue(all(p[5] in {"file", "file-backed-dir"} and p[8] == "passphrase" for p in cases))

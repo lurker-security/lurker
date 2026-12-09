@@ -109,6 +109,8 @@ class ReportCommandTests(unittest.TestCase):
         self.assertIn("V01–V03 recipes", output.getvalue())
         self.assertIn("archlinux/V01/", output.getvalue())
         self.assertIn("V04–V08 recipes", output.getvalue())
+        self.assertIn("V09 recipes", output.getvalue())
+        self.assertIn("V10 recipes", output.getvalue())
 
     def test_policy_selection_reaches_the_console_runner(self):
         result = {"round": "pilot-policy", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}

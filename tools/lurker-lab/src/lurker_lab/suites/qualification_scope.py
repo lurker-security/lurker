@@ -70,6 +70,8 @@ DEFAULT_BACKING = {
     "dragonflybsd": "hammer2",
     "macos": "apfs",
 }
+SELECTABLE_CIPHERS = {"luks", "luks1", "veracrypt"}
+BINARY_KEYFILE_BACKENDS = SELECTABLE_CIPHERS | {"geli", "pefs"}
 
 
 def storage_scope_keys(host, *, mac_usb_assigned=False):
@@ -114,11 +116,11 @@ def filesystem_scope(host):
     return cells
 
 
-def default_storage_routes(family):
+def default_storage_routes(family, *, alternate_privilege=True):
     privilege = "login-user" if family == "macos" else "mixed"
     disk = [(backend, filesystem, "inner", "file", privilege)
             for backend, filesystem in DEFAULT_FILE_ROUTES[family]]
-    if family == "linux":
+    if family == "linux" and alternate_privilege:
         disk.append(("veracrypt", "btrfs", "inner", "file", "login-user"))
     backing = [(backend, DEFAULT_BACKING[family], "backing", "file-backed-dir", "mixed")
                for engines, sources, _ in DIRECTORY_SCOPE[family] if sources == FILE_BACKING
@@ -140,4 +142,33 @@ def refusal_scope_keys(host):
     # V08 combines a read-only refusal on the default disk fixture and an
     # invalid inner filesystem selection on a separate directory fixture.
     keys.append("/".join((host, "V08", *routes[0], "cli", "passphrase", "aes", "default")))
+    return tuple(sorted(keys))
+
+
+def metadata_scope_keys(host):
+    if host not in HOST_IDS:
+        raise ValueError("unknown qualification host")
+    family = "linux" if host in LINUX else host
+    keys = []
+    for route in default_storage_routes(family):
+        backend, _, role, _, _ = route
+        ciphers = ("aes" if role == "inner" else "none",)
+        if backend in SELECTABLE_CIPHERS:
+            ciphers = ("aes", "serpent", "twofish")
+        credentials = ("passphrase", "keyfile") if backend in BINARY_KEYFILE_BACKENDS else ("passphrase",)
+        for cipher, credential in product(ciphers, credentials):
+            keys.append("/".join((host, "V09", *route, "cli", credential, cipher, "default")))
+    return tuple(sorted(keys))
+
+
+def reboot_scope_keys(host):
+    if host not in HOST_IDS:
+        raise ValueError("unknown qualification host")
+    if host == "macos":
+        return ()
+    family = "linux" if host in LINUX else host
+    keys = []
+    for route in default_storage_routes(family, alternate_privilege=False):
+        cipher = "aes" if route[2] == "inner" else "none"
+        keys.append("/".join((host, "V10", *route, "cli", "passphrase", cipher, "default")))
     return tuple(sorted(keys))
