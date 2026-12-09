@@ -19,7 +19,7 @@ class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         expected = storage_case_recipe(identity.host_id, case.recipe.get("id"))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03"}
+                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
                 or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
@@ -32,7 +32,7 @@ class NetBSDStorageFixture(StorageFixture):
         self.owner = load_json(json_bytes(owner))
         self.transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
         self.python = administrator_python()
-        self.filesystem = "ntfs" if expected["id"] == "N03" else "ffs"
+        self.filesystem = expected["parameters"]["filesystem_option"] or "ffs"
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None

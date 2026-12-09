@@ -43,7 +43,7 @@ def netbsd_storage_smoke(case, inputs, identity, state, archive, owner):
     from .storage_smoke import installed_storage_smoke
     if identity.system != "NetBSD":
         raise ValueError("NetBSD installed storage requires its assigned native host")
-    if case.recipe["id"] == "N03":
+    if case.recipe["id"] in {"N03", "N04"}:
         from .netbsd_ntfs_case import netbsd_ntfs_case
-        return netbsd_ntfs_case(case, inputs, identity, state, owner)
+        return netbsd_ntfs_case(case, inputs, identity, state, archive, owner)
     return installed_storage_smoke(case, inputs, identity, state, archive, owner)
