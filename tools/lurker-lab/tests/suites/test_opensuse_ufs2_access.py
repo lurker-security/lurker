@@ -97,3 +97,11 @@ class OpenSuseUfs2AccessTests(unittest.TestCase):
                     verify_reopened_access(case, fixture, self.account)
                 self.assertEqual(case.check.call_args.args, ("reopened-ufs2-owner-access", False))
                 case.operation.assert_not_called()
+
+                case.reset_mock()
+                payload.read.side_effect = FileNotFoundError("lost original page")
+                with self.assertRaisesRegex(RuntimeError, "owner mismatch"):
+                    verify_reopened_access(case, fixture, self.account)
+                self.assertEqual(case.check.call_args.args, ("reopened-ufs2-owner-access", False))
+                case.add_evidence.assert_called_once_with("reopened-owner-access", {"error": "lost original page"})
+                case.operation.assert_not_called()

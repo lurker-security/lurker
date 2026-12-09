@@ -1,5 +1,6 @@
 """Check owner and unrelated-account access on a reopened D05 UFS2 mount."""
 
+from contextlib import ExitStack
 import errno
 import os
 from pathlib import Path
@@ -89,15 +90,19 @@ def verify_reopened_access(case, fixture, account):
         raise ValueError("D05 access requires the original verification reopen")
 
     owner_uid, owner_gid = fixture.identity.uid, fixture.claim["gid"]
-    with fixture.mount_guard() as guard:
-        mount = guard.check(writable=True)
-        root_path(Path(guard.path).parent, directory=True)
-        payload = PayloadDirectory(guard)
+    with ExitStack() as descriptors:
         try:
+            guard = descriptors.enter_context(fixture.mount_guard())
+            mount = guard.check(writable=True)
+            root_path(Path(guard.path).parent, directory=True)
+            payload = PayloadDirectory(guard)
+            descriptors.callback(payload.close)
             _, page = payload.read("page.txt")
             meta = payload.check(writable=True)
-        finally:
-            payload.close()
+        except (OSError, ValueError) as error:
+            case.add_evidence("reopened-owner-access", {"error": str(error)})
+            case.check("reopened-ufs2-owner-access", False)
+            return
         case.add_evidence("reopened-owner-access", {"mount": mount, "directory": meta, "page": page})
         expected = payload_expectations("verify")["page.txt"]
         case.check(
@@ -115,7 +120,12 @@ def verify_reopened_access(case, fixture, account):
             "--regid", str(account.pw_gid), "--clear-groups", "--no-new-privs", "--",
             fixture.python, "-I", "-S", "-B", "-c", UNRELATED_ACCESS, guard.path, PAYLOAD_DIRECTORY,
         ]
-        operation = case.operation("unrelated-ufs2-access", argv, case.work, fixture.environment, timeout_seconds=30)
+        try:
+            operation = case.operation("unrelated-ufs2-access", argv, case.work, fixture.environment, timeout_seconds=30)
+        except OSError as error:
+            case.add_evidence("reopened-unrelated-access", {"error": str(error)})
+            case.check("reopened-ufs2-unrelated-access-denied", False)
+            return
         observed = None
         if operation["status"] == "completed" and operation["exit"] == 0 and not case.retained:
             try:
