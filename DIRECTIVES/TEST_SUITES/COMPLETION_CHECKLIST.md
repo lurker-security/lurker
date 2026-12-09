@@ -44,8 +44,18 @@ Development pilots, collection, and offline reports already work. The combined d
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
 - [x] Complete B01–B06, S01, and E01 on stock FreeBSD. Pilot `pilot-20261209T181808Z-394ca1c4` passed these cases and restored the initial package state. It used product `ff6bfb9f` and suite `b2361d88`. Its two F01 failures remain in the storage record.
 - [x] Complete B01–B06, S01, and E01 on the standing arm64 Mac. Pilot `pilot-20261209T173440Z-bdbb9edc` passed all eight cases. It detached the DMG, checked the installed copy, and restored the initial package state. It used product `ff6bfb9f` and suite `d32aa923`.
-- [ ] Complete the normal package cycle on the other eight hosts. Record the package digest, installed executable paths, case results, and final package state. Keep every result tied to its product and suite revisions.
+- [ ] Complete the normal package cycle on Gentoo, NetBSD, and OpenBSD. Record the package digest, installed executable paths, case results, and final package state. Keep every result tied to its product and suite revisions.
 - [ ] Fix defects in the suite scripts. Report application defects against the tested Lurker revision. Keep a missing prerequisite, a failed product assertion, and invalid evidence distinct in the report.
+
+The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
+
+| Host | Pilot | Product | Suite |
+| --- | --- | --- | --- |
+| Arch Linux | `pilot-20261209T192516Z-de50906d` | `37e41152` | `8fc049f9` |
+| Ubuntu | `pilot-20261209T183756Z-0b84b582` | `1eed894b` | `f867e38f` |
+| Fedora | `pilot-20261209T190538Z-729b0666` | `63b6c378` | `8a3e9ddd` |
+| openSUSE | `pilot-20261209T183951Z-edd1ec28` | `a9086a00` | `f4bab041` |
+| DragonFly BSD | `pilot-20261209T183914Z-2d681928` | `223bfa40` | `f867e38f` |
 
 ### Installed application cases
 
