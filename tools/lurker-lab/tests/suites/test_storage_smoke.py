@@ -193,6 +193,23 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual([step['id'] for step in case.steps], [step['id'] for step in case.recipe['assertions']])
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
 
+    def test_wrong_luks_passphrase_case_reopens_with_its_original_passphrase(self):
+        from lurker_lab.suites.linux_luks_refusal_recipe import WRONG_OPEN_ASSERTIONS
+
+        case = self.make_case("V04")
+        with patch("lurker_lab.suites.storage_smoke.observe_wrong_luks_passphrase") as wrong:
+            def check_refusal(current, frontend, fixture, _passphrase):
+                self.assertEqual(frontend.last_dispatched, "close-write")
+                self.assertEqual((fixture.state["status"], fixture.state["next_phase"]), ("closed", 1))
+                for name in WRONG_OPEN_ASSERTIONS:
+                    current.check(name, True)
+            wrong.side_effect = check_refusal
+            self.run_case(case)
+        wrong.assert_called_once()
+        self.assertEqual(self.frontend_calls[-4:], ["open-append", "close-append", "open-verify", "close-verify"])
+        self.assertEqual(self.payload_calls, ["write", "namespace", "append", "verify"])
+        self.assertEqual((case.status, case.cleanup), ("PASS", "clean"))
+
     def test_sqlite_without_a_runtime_blocks_before_creating_a_fixture(self):
         case = self.make_case('R01')
         case.operation.return_value['exit'] = 1

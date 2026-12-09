@@ -17,6 +17,7 @@ from .file_output_recipe import file_output_recipe
 from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from .linux_btrfs_recipe import linux_btrfs_recipe
+from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
@@ -90,7 +91,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "regression":
             additions.append(sqlite_profile_recipe(host))
         if suite == "linux-btrfs":
-            additions.append(linux_btrfs_recipe(host))
+            additions.extend((linux_btrfs_recipe(host), linux_luks_refusal_recipe(host)))
         if suite == "linux-create-refusal":
             additions.extend(linux_destination_recipe(host, backend, privilege)
                              for backend, privilege in LINUX_DESTINATION_ROUTES)

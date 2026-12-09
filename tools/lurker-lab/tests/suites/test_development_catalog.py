@@ -12,7 +12,7 @@ from test_schema import plan
 
 class DevelopmentCatalogTests(unittest.TestCase):
     def test_linux_btrfs_selection_implements_one_frozen_v01_row_per_linux_host(self):
-        from lurker_lab.suites.qualification_scope import storage_scope_keys
+        from lurker_lab.suites.qualification_scope import refusal_scope_keys, storage_scope_keys
 
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-btrfs")
@@ -26,6 +26,14 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(row["assertions"][observations:observations + 3],
                              ["reopened-btrfs-owner-access", "reopened-btrfs-unrelated-access-denied",
                               "btrfs-feature-observations-recorded"])
+        refused = [row for row in rows if row["id"] == "V04"]
+        self.assertEqual({row["host"] for row in refused}, LINUX)
+        self.assertEqual(len(refused), len(LINUX))
+        for row in refused:
+            self.assertIn(row["key"], refusal_scope_keys(row["host"]))
+            checkpoint = row["assertions"].index("close-write-native-resources-released")
+            self.assertEqual(row["assertions"][checkpoint + 1], "wrong-open-installed-source-match")
+            self.assertEqual(row["assertions"][checkpoint + 7], "open-append-installed-source-match")
         with self.assertRaisesRegex(ValueError, "requires Linux"):
             development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="linux-btrfs")
 

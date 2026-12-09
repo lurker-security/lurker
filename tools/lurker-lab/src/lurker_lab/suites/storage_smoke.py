@@ -10,6 +10,7 @@ from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_btrfs_features import observe_btrfs_features
+from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
@@ -251,6 +252,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                 case.check('close-'+phase+'-ufs2-driver-terminal',release.get('ufs2_driver_terminal') is True)
             if phase == 'write' and expected['id'] == 'N01':
                 netbsd_missing_sidecar(case, frontend, fixture, secret)
+            if phase == 'write' and expected['id'] == 'V04':
+                observe_wrong_luks_passphrase(case, frontend, fixture, secret)
         final=observe('verify-closed','source-identity-stable')
         case.check('source-identity-stable',final['claim']['source']==original and final['claim']['profile']==profile
                    and final['state']['status']=='closed' and final['state']['next_phase']==3)

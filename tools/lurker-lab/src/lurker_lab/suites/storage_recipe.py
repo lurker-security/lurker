@@ -16,6 +16,9 @@ def storage_case_recipe(host, identifier):
     if identifier == 'V01':
         from .linux_btrfs_recipe import linux_btrfs_recipe
         return linux_btrfs_recipe(host)
+    if identifier == 'V04':
+        from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
+        return linux_luks_refusal_recipe(host)
     if identifier == 'L05':
         from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)
