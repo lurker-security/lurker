@@ -3,7 +3,8 @@
 from pathlib import Path
 
 
-ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2"}
+ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
+          "_assets/reader-seeds.json": "DIRECTIVES/TEST_SUITES/recipes/reader-seeds.json"}
 
 
 def source_path(package, name):

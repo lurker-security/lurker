@@ -21,7 +21,7 @@ class CustomBuildHook(BuildHookInterface):
             sys.path.pop(0)
         for name in ASSETS:
             if name not in identity["files"]:
-                raise ValueError("tool distribution lacks its canonical report asset")
+                raise ValueError(f"tool distribution lacks its canonical asset: {name}")
             target = "lurker_lab/" + name if self.target_name == "wheel" else "src/lurker_lab/" + name
             build_data["force_include"][str(source_path(root / "src/lurker_lab", name))] = target
         self.scratch = Path(tempfile.mkdtemp(prefix="lurker-lab-build-"))

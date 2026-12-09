@@ -44,22 +44,24 @@ class AssetTests(unittest.TestCase):
             asset.write_text("packaged template")
             self.assertEqual(source_path(package, "_assets/report.html.j2"), asset)
 
-    def test_source_identity_binds_template_and_checks_its_git_status(self):
+    def test_source_identity_binds_each_asset_and_checks_its_git_status(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             package = root / "tools/lurker-lab/src/lurker_lab"
             package.mkdir(parents=True)
-            name, canonical = next(iter(ASSETS.items()))
-            template = root / canonical
-            template.parent.mkdir(parents=True)
-            template.write_text("frozen report")
+            expected = {}
+            for name, canonical in ASSETS.items():
+                asset = root / canonical
+                asset.parent.mkdir(parents=True, exist_ok=True)
+                asset.write_text(canonical)
+                expected[name] = hashlib.sha256(asset.read_bytes()).hexdigest()
             responses = [str(root), "", "a" * 40, "b" * 40, b""]
             with patch("lurker_lab.common.version.files", return_value=package), \
                  patch("lurker_lab.common.version.__file__", str(package / "common/version.py")), \
                  patch("lurker_lab.common.version.subprocess.check_output", side_effect=responses) as git:
                 identity = tools_identity()
-                self.assertEqual(identity["files"][name], hashlib.sha256(template.read_bytes()).hexdigest())
-                self.assertIn(canonical, git.call_args_list[1].args[0])
+                self.assertEqual(identity["files"], expected)
+                self.assertTrue(set(ASSETS.values()) <= set(git.call_args_list[1].args[0]))
 
 
 if __name__ == "__main__":

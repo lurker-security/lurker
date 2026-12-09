@@ -39,7 +39,7 @@ def tools_identity():
                 sources[str(source.relative_to(package))] = hashlib.sha256(source.read_bytes()).hexdigest()
         for name in ASSETS:
             if name in sources:
-                raise ValueError("canonical report assets must not have tracked package copies")
+                raise ValueError(f"canonical asset has a tracked package copy: {name}")
             sources[name] = hashlib.sha256(source_path(package, name).read_bytes()).hexdigest()
         return {"schema": 1, "commit": commit, "tree": tree, "files": sources}
     except subprocess.CalledProcessError as error:
