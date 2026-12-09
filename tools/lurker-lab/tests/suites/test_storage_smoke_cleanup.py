@@ -79,3 +79,19 @@ class StorageSmokeCleanupControls(unittest.TestCase):
         self.fixture.state={'status':'closed','next_phase':3};self.inventory.return_value=(None,self.before|{'devices':[{'unexpected':True}]})
         result=self.cleanup();self.assertTrue(result['retired']);self.assertFalse(result['inventory_restored'])
         self.assertEqual(self.case.cleanup,'retained');self.assertTrue(self.case.retained)
+
+    def test_freebsd_uses_the_same_single_normal_close_and_original_retirement(self):
+        self.identity.system='FreeBSD'
+        self.failed_payload()
+        with patch('platform.system',return_value='FreeBSD'):
+            result=self.cleanup()
+        self.assertTrue(result['clean'])
+        self.assertEqual(self.case.status,'FAIL')
+        self.frontend.cleanup_close.assert_called_once_with('write')
+        self.assertEqual(self.fixture.call.call_args_list,[call('observe-close-write',cleanup=True),call('retire',cleanup=True)])
+
+    def test_a_different_native_system_cannot_use_the_fixture_cleanup(self):
+        self.identity.system='FreeBSD'
+        with self.assertRaises(ValueError):self.cleanup()
+        self.frontend.cleanup_close.assert_not_called()
+        self.fixture.call.assert_not_called()

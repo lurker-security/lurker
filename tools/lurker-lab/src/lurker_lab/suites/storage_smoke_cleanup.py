@@ -1,4 +1,4 @@
-"""Retire only the original observed Linux smoke fixture; never extend its assertions."""
+"""Retire only the original observed native smoke fixture; never extend its assertions."""
 
 import os
 import platform
@@ -8,11 +8,11 @@ from .storage_inventory import capture_storage
 
 def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,before):
     case.guard()
-    if (platform.system()!='Linux' or identity.system!='Linux' or identity.uid!=os.getuid() or os.geteuid()!=os.getuid()
+    if (identity.system not in {'Linux','FreeBSD'} or platform.system()!=identity.system or identity.uid!=os.getuid() or os.geteuid()!=os.getuid()
             or os.geteuid()==0 or case.status not in {'PASS','FAIL'}
             or case.recipe.get('operation') not in {'cli-storage','helper-storage'}
             or case.recipe.get('cleanup')!='release-owned-storage' or getattr(case,'_storage_cleanup_started',False)):
-        raise ValueError('storage cleanup requires one original assigned Linux smoke case')
+        raise ValueError('storage cleanup requires one original assigned native smoke case')
     case._storage_cleanup_started=True
     transaction=None if fixture is None else fixture.transaction
     case.add_evidence('storage-cleanup-intent',{'schema':1,'transaction':transaction,'ordinary_close_only':True})
