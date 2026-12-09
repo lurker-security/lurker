@@ -11,7 +11,7 @@
     "gcc14", "coreutils", "gsed", "gnubc",
     "age",
     "direnv", "bash",
-    "git", "python315", "uv", "rustup-init", "gmake", "pkgconf", "cmake-core", "ninja",
+    "git", "python315", "py315-sqlite3", "uv", "rustup-init", "gmake", "pkgconf", "cmake-core", "ninja",
     "binutils", "bison", "patch", "yasm", "pcsc-lite", "boost-libs", "range-v3", "spdlog", "jsoncpp", "libuuid",
     "go", "openjdk25", "maven39", "fusefs-libs", "fusefs-libs3", "libxkbcommon",
     "fontconfig", "libX11", "libXcursor", "libXrandr", "libXi", "wayland", "dejavu",
