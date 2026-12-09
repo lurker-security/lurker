@@ -25,11 +25,12 @@ class InstalledProductTests(unittest.TestCase):
     def test_cli_and_helper_receive_the_assigned_fixture_paths(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
-            fixture, payload = root / "plain-backing", root / "payload"
+            fixture, payload, mounts = root / "plain-backing", root / "payload", root / "plain-mounts"
             fixture.mkdir()
             payload.mkdir()
+            mounts.mkdir()
             prefix = root / "program"
-            argv = ["product.py", "--fixture-root", str(fixture), "--payload", str(payload)]
+            argv = ["product.py", "--fixture-root", str(fixture), "--payload", str(payload), "--mount-root", str(mounts)]
             children = [Mock(pid=123, returncode=0, **{"communicate.return_value": (output, b"")})
                         for output in (b"", b"", b'{"ok":false}')]
             with patch.object(product.sys, "argv", argv), \
@@ -43,11 +44,13 @@ class InstalledProductTests(unittest.TestCase):
             for command in (first, reopen):
                 self.assertEqual(command[command.index("--root") + 1], str(fixture))
                 self.assertEqual(command[command.index("--payload") + 1], str(payload))
+                self.assertEqual(command[command.index("--mount-root") + 1], str(mounts))
             self.assertNotIn("--auto-detect", first)
             self.assertIn("--auto-detect", reopen)
             self.assertEqual(helper, [str(prefix / "bin/lurker-helper"), "run"])
             report = json.loads((root / "go-product-result.json").read_text())
             self.assertEqual(Path(report["helper_fixture"]).parent, fixture)
+            self.assertEqual(Path(report["helper_mountpoint"]).parent.parent, mounts)
 
     def test_helper_close_requires_the_native_target_to_be_absent(self):
         with tempfile.TemporaryDirectory() as temporary:
