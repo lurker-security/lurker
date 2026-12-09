@@ -77,6 +77,7 @@ def storage_payload_manifest(path):
         kind=route['type']
         if (kind!=policy.get('ufs',policy['filesystem']) or expected.get('loop',{}).get('loop')!=request['loop']
                 or expected.get(kind,{}).get('filesystem')!=kind
+                or expected.get('profile',{}).get('format')!=policy.get('luks_format','luks2')
                 or expected.get('profile',{}).get('cipher')!='aes-xts-plain64'
                 or expected.get('mapper',{}).get('target',{}).get('target')!='crypt'):
             raise ValueError('encrypted mounted payload lacks its original Linux crypt source chain')
@@ -121,7 +122,8 @@ def run_storage_payload(manifest,result):
     system = policy['system']
     if system == 'Linux':
         python = administrator_python()
-        program = administrator_storage_source(allow_ufs='ufs' in policy,native_filesystem=policy.get('native_filesystem'))
+        program = administrator_storage_source(allow_ufs='ufs' in policy,native_filesystem=policy.get('native_filesystem'),
+                                               luks_format=policy.get('luks_format','luks2'))
     elif system == 'FreeBSD':
         python = freebsd_administrator_python()
         program = administrator_freebsd_storage_source()

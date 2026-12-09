@@ -53,6 +53,14 @@ class StorageFixtureControls(unittest.TestCase):
         self.assertFalse(Path(claim['source_parent']).exists());self.assertFalse(Path(claim['mountpoint']).exists())
         self.release.assert_not_called()
 
+    def test_luks1_fixture_cannot_be_reopened_with_the_default_observer(self):
+        prepared = storage_fixture_operation(self.request, luks_format='luks1')
+        self.assertEqual(prepared['claim']['luks_format'], 'luks1')
+        with self.assertRaisesRegex(ValueError, 'original LUKS format'):
+            self.action('inspect')
+        retired = storage_fixture_operation(self.request | {'action': 'retire'}, luks_format='luks1')
+        self.assertEqual(retired['state']['status'], 'retired')
+
     def test_existing_preparation_and_unbound_files_cannot_be_overwritten_or_removed(self):
         claim=self.action('prepare')['claim'];image=Path(claim['image']);image.write_bytes(b'preserve')
         with self.assertRaises(ValueError):self.action('prepare')
@@ -162,6 +170,11 @@ class StorageFixtureControls(unittest.TestCase):
 
 
 class FrozenStorageFixtureControls(unittest.TestCase):
+    def test_luks1_program_includes_one_header_reader(self):
+        program = administrator_storage_fixture_source(luks_format='luks1')
+        compile(program, '<installed-luks1-fixture>', 'exec')
+        self.assertEqual(program.count('def read_luks1_profile('), 1)
+
     def test_frozen_stdlib_program_has_no_formatter_mount_dispatch_or_sdk_import(self):
         source=administrator_storage_fixture_source();compile(source,'<installed-storage-fixture>','exec')
         self.assertLess(len(source.encode()),128*1024)

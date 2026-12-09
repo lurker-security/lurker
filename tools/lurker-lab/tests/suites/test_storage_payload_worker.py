@@ -20,7 +20,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
                     'journal':str(self.root/'new-journal'),'chain_request':request,
                     'expected_chain':{'system':'Linux','source':request['expected_image'],'image':request['image'],
                                       'mount':request['expected_mount'],'loop':{'loop':'/dev/loop7'},
-                                      'btrfs':{'filesystem':'btrfs'},'profile':{'cipher':'aes-xts-plain64'},
+                                      'btrfs':{'filesystem':'btrfs'},'profile':{'format':'luks2','cipher':'aes-xts-plain64'},
                                       'mapper':{'target':{'target':'crypt'}}}}
         self.path=self.root/'manifest.json';self.enterContext(patch('platform.system',return_value='Linux'))
 
@@ -59,6 +59,16 @@ class StoragePayloadManifestControls(unittest.TestCase):
         chain['ext4'] = {'filesystem': 'ext4', 'filesystem_id': 'private'}
         self.assertEqual(self.load(), self.value)
         self.value['profile'] = 'installed-linux-ufs1-v1'
+        with self.assertRaises(ValueError):
+            self.load()
+
+    def test_luks1_mounted_payload_refuses_the_other_header_format(self):
+        self.value['profile'] = 'installed-linux-luks1-v1'
+        with self.assertRaises(ValueError):
+            self.load()
+        self.value['expected_chain']['profile']['format'] = 'luks1'
+        self.assertEqual(self.load(), self.value)
+        self.value['profile'] = 'installed-linux-storage-v1'
         with self.assertRaises(ValueError):
             self.load()
 
