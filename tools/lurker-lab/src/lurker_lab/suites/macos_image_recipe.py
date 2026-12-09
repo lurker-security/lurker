@@ -21,20 +21,24 @@ def macos_image_recipe(backend):
                   assertion('image-level-encryption', not volume_encrypted)]
     if volume_encrypted:
         assertions.append(assertion('new-apfs-volume-locked'))
+    initial_contents = 'mounted-root-permissions-recorded' if volume_encrypted else 'native-payload-written'
+    reopened_contents = 'reopened-root-permissions-match' if volume_encrypted else 'reopened-payload-digest'
     assertions.extend((assertion('open-terminal-protocol'), assertion('open-exit', 0),
-                       assertion('mounted-volume-identified'), assertion('native-payload-written'),
+                       assertion('mounted-volume-identified'), assertion(initial_contents),
                        assertion('volume-identity-before-close'), assertion('close-exit', 0),
                        assertion('first-close-detached')))
     if volume_encrypted:
         assertions.append(assertion('closed-apfs-volume-locked'))
     assertions.extend((assertion('reopen-terminal-protocol'), assertion('reopen-exit', 0),
-                       assertion('reopened-volume-identified'), assertion('reopened-payload-digest'),
+                       assertion('reopened-volume-identified'), assertion(reopened_contents),
                        assertion('volume-identity-before-final-close'), assertion('final-close-exit', 0),
                        assertion('final-close-detached'), assertion('cleanup-complete')))
+    parameters = {'backend': backend, 'filesystem': 'apfs', 'happy_only': True, 'size_gb': SIZE_GB,
+                  'image_encrypted': not volume_encrypted, 'volume_encrypted': volume_encrypted}
+    if not volume_encrypted:
+        parameters['payload_sha256'] = hashlib.sha256(PAYLOAD).hexdigest()
     return {'schema': 1, 'key': f'macos/M01/{backend}/apfs/inner/file/login-user/cli/passphrase/aes/default',
             'host': 'macos', 'id': 'M01', 'suite': 'storage', 'operation': OPERATION,
             'artifact_kind': 'installed', 'timeout_seconds': 600, 'requires': [key_for('macos', 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-            'parameters': {'backend': backend, 'filesystem': 'apfs', 'happy_only': True, 'size_gb': SIZE_GB,
-                           'image_encrypted': not volume_encrypted, 'volume_encrypted': volume_encrypted,
-                           'payload_sha256': hashlib.sha256(PAYLOAD).hexdigest()}, 'assertions': assertions}
+            'parameters': parameters, 'assertions': assertions}
