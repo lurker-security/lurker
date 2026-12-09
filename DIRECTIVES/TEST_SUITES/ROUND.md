@@ -48,6 +48,8 @@ V01 verifies the native source chain and the final payload. It tests access as a
 V04 sends a wrong passphrase only after the first normal close. It verifies that ciphertext is unchanged and no new session remains. It then uses the correct passphrase and verifies the reopened payload.
 V05 holds the first vault open. It requests a second open on the original path and on a hard link to the same file. It verifies that each request refuses duplicate ownership and that the first mount and its files remain unchanged.
 V06 holds the test worker's current directory inside the vault. It verifies that normal close returns a busy error and preserves the mount and files. It moves the worker out of the vault, releases the directory descriptor, and closes the vault normally.
+Use `--suite linux-luks-metadata` for Linux V09. Each host runs twelve regular-file cases. The cases cover LUKS1 and LUKS2, AES, Serpent and Twofish, and passphrase and binary keyfile credentials.
+The installed CLI creates each file with its default Btrfs selection. The suite reads the closed native header, authenticates the original credential with the native tool, and verifies release of the fixture. The passphrase cases also record the verified native format options separately from the stored metadata.
 Use `--suite linux-create-refusal` for the Linux V07 disk-file cases. It checks LUKS1, LUKS2, and both VeraCrypt privilege modes.
 The cases verify that create without replacement permission preserves an existing file and leaves no live lease.
 Use `--suite policy` on a Linux host for the original eight cases plus four L08 file refusals and one device refusal.
