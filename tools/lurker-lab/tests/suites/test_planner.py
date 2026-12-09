@@ -56,13 +56,24 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
 
     def test_frontend_selection_freezes_only_the_implemented_frontend_cases(self):
-        frozen = verify_archive(self.prepare(suite="frontend"))
+        root = self.prepare(suite="frontend")
+        frozen = verify_archive(root)
         self.assertEqual(frozen["catalog"]["kind"], "frontend-pilot")
         self.assertEqual(len(frozen["plan"]["plan"]), 13)
         self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
         self.assertIn("Linux S06/S07", frozen["presentation"]["limits"][0])
         self.assertTrue(any("Linux S06 uses the installed desktop" in item for item in frozen["presentation"]["limits"]))
         self.assertTrue(any("non-Linux S03/S04/S06/S07 remain unimplemented" in item for item in frozen["presentation"]["limits"]))
+        from lurker_lab.suites.payload_spec import storage_sources
+        fixtures = read_json(root / "fixtures.json")
+        self.assertEqual(fixtures['kind'], 'qualification')
+        self.assertEqual(set(fixtures['payloads']), set(storage_sources()))
+        self.assertTrue(fixtures['payloads']['page.txt']['available'])
+
+    def test_non_linux_frontend_selection_does_not_fetch_unused_storage_inputs(self):
+        with patch('lurker_lab.suites.planner.qualification_fixtures', side_effect=AssertionError('unused storage inputs')):
+            root = self.prepare(host='freebsd', suite='frontend')
+        self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'pilot')
 
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))

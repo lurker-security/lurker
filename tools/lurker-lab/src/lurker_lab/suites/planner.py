@@ -58,7 +58,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         catalog, rows = development_catalog(hosts, hashlib.sha256(lockfile).hexdigest(), registered, suite=suite)
         selected_assets = sorted({name for host in hosts for name in (MACOS_ASSETS if host == "macos" else ASSETS)})
         assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in selected_assets}
-        fixture_loader = qualification_fixtures if any(row["id"] == "S03" for row in rows) else pilot_fixtures
+        fixture_loader = qualification_fixtures if any(row["id"] in {"S03", "S04", "S06"} for row in rows) else pilot_fixtures
         fixtures, payloads = fixture_loader(site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,
                      "hosts": {name: asdict(host) for name, host in sorted(site.hosts.items())}}
