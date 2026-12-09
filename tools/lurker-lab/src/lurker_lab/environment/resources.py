@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import resource
 import shutil
 import subprocess
 
@@ -36,6 +37,15 @@ def processor_memory(system):
             record.update(physical_memory_bytes=int(result.stdout), memory_source=program + ":" + key)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         record["error"] = str(error)
+    if system == "OpenBSD":
+        try:
+            soft, hard = resource.getrlimit(resource.RLIMIT_DATA)
+            record["process_data_limit"] = {
+                "soft_bytes": None if soft == resource.RLIM_INFINITY else soft,
+                "hard_bytes": None if hard == resource.RLIM_INFINITY else hard,
+            }
+        except (OSError, ValueError) as error:
+            record["process_data_limit_error"] = str(error)
     return record
 
 
