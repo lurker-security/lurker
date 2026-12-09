@@ -53,7 +53,7 @@ def contents_records(data):
     return records
 
 
-def inspect_database(records, files, directories, version, commit, architecture, glibc_floor):
+def inspect_database(records, files, directories, version, commit, architecture, glibc_floor, *, native_glibc=None):
     validate_files(files)
     repository, _ = repository_files(version, commit, architecture, glibc_floor)
     ebuild = 'lurker-' + version + '.ebuild'
@@ -70,7 +70,13 @@ def inspect_database(records, files, directories, version, commit, architecture,
             or records[ebuild] != repository['repository/app-crypt/lurker/' + ebuild]):
         raise ValueError('Portage installed identity, ebuild or executable phase set differs from the audited recipe')
     requirements = {'>=sys-libs/glibc-' + glibc_floor, *DEPENDENCIES}
-    if (set(metadata['RDEPEND'].split()) != requirements or len(metadata['RDEPEND'].split()) != len(requirements)
+    dependencies = metadata['RDEPEND'].split()
+    injected = None
+    if (re.fullmatch(r'>=sys-libs/glibc-[0-9][A-Za-z0-9_.+-]*', native_glibc or '')
+            and len(dependencies) == len(requirements) + 1
+            and dependencies[-1] == native_glibc):
+        injected = dependencies.pop()
+    if (set(dependencies) != requirements or len(dependencies) != len(requirements)
             or sorted(metadata['RESTRICT'].split()) != ['fetch', 'mirror', 'strip']):
         raise ValueError('Portage installed runtime dependencies or restrictions differ from the audited recipe')
     effective, selected = metadata['IUSE_EFFECTIVE'].split(), metadata['USE'].split()
@@ -94,5 +100,8 @@ def inspect_database(records, files, directories, version, commit, architecture,
             valid = actual['kind'] == 'obj'
         if not valid:
             raise ValueError('Portage removal object type or symlink target differs from the audited payload')
-    return {'name': 'app-crypt/lurker', 'version': version, 'repository': 'lurker-local',
-            'files': sorted(files), 'directories': directories, 'contents': contents, 'removal_scope_valid': True}
+    scope = {'name': 'app-crypt/lurker', 'version': version, 'repository': 'lurker-local',
+             'files': sorted(files), 'directories': directories, 'contents': contents, 'removal_scope_valid': True}
+    if injected is not None:
+        scope['injected_glibc_dependency'] = injected
+    return scope
