@@ -74,9 +74,13 @@ def tagged_mount(case, inputs, identity, state):
             except (OSError, ValueError):
                 pass
         facts = result.get("facts") if isinstance(result, dict) else None
+        timeouts = result.get("timeouts", {}) if isinstance(result, dict) else {}
         for identifier in STEPS:
-            case.check(identifier, isinstance(facts, dict) and facts.get(identifier) is True,
-                       log=operation["published_log"])
+            passed = isinstance(facts, dict) and facts.get(identifier) is True
+            if not passed and timeouts:
+                case.add_evidence("tagged-mount-timeouts", timeouts)
+            case.check(identifier, passed, log=operation["published_log"],
+                       failure_reason="timeout" if timeouts else "assertion")
         match = installed_package_unchanged(state)
         case.add_evidence("installed-source-final", match)
         case.check("installed-source-unchanged", match.get("bytes_match") is True and match.get("admin_owned") is True)

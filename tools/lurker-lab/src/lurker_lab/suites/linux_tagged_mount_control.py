@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 from .linux_cross_mode_control import CrossMode, mount_at
+from .linux_process_identity import linux_process_identity
 
 
 STEPS = (
@@ -32,6 +33,7 @@ class TaggedSource(CrossMode):
         self.mounts = {"privileged": directory / "mnt"}
         self.mapper = Path("/dev/mapper") / ("lurker_" + tag)
         self.content = ("Lurker L06 payload for " + tag + "\n").encode("ascii")
+        self.timeout_process = None
 
     def command(self, action, mode, *arguments):
         if mode != "privileged" or action not in {"create", "mount", "unmount"}:
@@ -45,6 +47,10 @@ class TaggedSource(CrossMode):
             return process.wait(timeout=120)
         except subprocess.TimeoutExpired:
             self.retained = True
+            try:
+                self.timeout_process = linux_process_identity(process.pid)
+            except (OSError, ValueError):
+                self.timeout_process = {"pid": process.pid, "identity_unavailable": True}
             raise
 
     def initialize(self):
@@ -136,4 +142,5 @@ def main():
         except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
             released[fixture.tag] = False
     print(json.dumps({"facts": facts, "ownership": {fixture.tag: fixture.observations for fixture in fixtures},
+                      "timeouts": {fixture.tag: fixture.timeout_process for fixture in fixtures if fixture.timeout_process},
                       "cleanup_allowed": all(released.values())}))
