@@ -17,3 +17,12 @@ class BsdMountInventoryControls(unittest.TestCase):
                         '/dev/sd0a on / type ffs (local)\n/dev/sd1a on / type ffs (local)\n'):
             with self.subTest(content=content), self.assertRaises(ValueError):
                 parse_native_mounts(content, 'OpenBSD')
+
+    def test_netbsd_inventory_keeps_native_puffs_subtypes(self):
+        root = '/dev/dk1 on / type ffs (local)\n'
+        content = root + '/dev/puffs on /private/cry type puffs|cryfs@/private/vault (nosuid)\n'
+        content += '/dev/cgd0a on /private/nt type puffs|perfuse|fuseblk (local)\n'
+        mounts = parse_native_mounts(content, 'NetBSD')
+        self.assertEqual([row['type'] for row in mounts], ['ffs', 'puffs|cryfs@/private/vault', 'puffs|perfuse|fuseblk'])
+        with self.assertRaises(ValueError):
+            parse_native_mounts(content, 'OpenBSD')
