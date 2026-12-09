@@ -6,6 +6,17 @@ FUSE='2d50fff207d78c197869fa492eff3a79bc1d8408'
 VERSION='v2.12.1-0.20261018182834-2d50fff207d7'
 ARCHIVE='6969e36aad99027ba87a1113eb9aff995af7457eb99b59f84ebd93ff42f84175'
 def digest(p):return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+
+
+def wire_header(base, expected, native_include=pathlib.Path('/usr/include')):
+ rel=pathlib.Path('vfs/fuse/fuse_abi.h')
+ installed=native_include/rel
+ header=installed if installed.is_file() else base/'base-source/sys'/rel
+ if digest(header)!=expected:
+  raise RuntimeError('DragonFly stock wire header differs from the pinned input')
+ return header, header==installed
+
+
 def durable(path,data):
  path=pathlib.Path(path);data=data.encode() if isinstance(data,str) else data
  with path.open('xb') as f:f.write(data);f.flush();os.fsync(f.fileno())
@@ -62,13 +73,14 @@ def main():
   if r['go_version']!='go version go1.26.11 dragonfly/amd64':
    raise RuntimeError('select the pinned native Go 1.26.11 toolchain')
   r['compiler']=run(['cc','--version'])
-  headers=[pathlib.Path(x) for x in ['/usr/include/sys/dirent.h','/usr/include/sys/stat.h','/usr/include/sys/mount.h','/usr/include/sys/fcntl.h','/usr/include/sys/syscall.h','/usr/include/sys/syslimits.h']]+[a.base/'base-source/sys/vfs/fuse/fuse_abi.h']
-  assert digest(headers[-1])=='0f74fd0c9e3b84c454029777b75cf7b5aac207bef5d10dff2a5af16043fb9936'
+  recipe=json.loads(source.with_name('recipe.json').read_text())
+  wire,installed=wire_header(a.base,recipe['stock_wire_header_sha256'])
+  headers=[pathlib.Path(x) for x in ['/usr/include/sys/dirent.h','/usr/include/sys/stat.h','/usr/include/sys/mount.h','/usr/include/sys/fcntl.h','/usr/include/sys/syscall.h','/usr/include/sys/syslimits.h']]+[wire]
   snapshots=a.evidence/'headers';snapshots.mkdir()
   for f in headers:durable(snapshots/f.name,f.read_bytes())
   for f in [pathlib.Path(go),pathlib.Path(shutil.which('cc')),pathlib.Path(__file__),source,archive,zpath,zpath.with_suffix('.ziphash'),engine/'go.mod',engine/'go.sum',fuse/'go.mod',*headers]:r['inputs'].append({'path':str(f),'sha256':digest(f)})
-  r['go_fuse_go_sum_h1']=h1;r['stock_wire_source']='e17b9176356e3afb3427d71c21108a8a849cd4d5/sys/vfs/fuse/fuse_abi.h';r['wire_header_is_installed']=False
-  binary=a.workspace/'abi-probe';run(['cc','-Wall','-Wextra','-Werror','-I'+str(a.base/'base-source/sys'),source,'-o',binary]);abi=json.loads(run([binary]));assert abi['sizeof.struct fuse_init_out']==64 and abi['FUSE_KERNEL_VERSION']==7 and abi['FUSE_KERNEL_MINOR_VERSION']==28
+  r['go_fuse_go_sum_h1']=h1;r['stock_wire_source']=recipe['stock_wire_header_revision']+'/'+recipe['stock_wire_header'];r['wire_header_is_installed']=installed
+  binary=a.workspace/'abi-probe';run(['cc','-Wall','-Wextra','-Werror','-I'+str(wire.parents[2]),source,'-o',binary]);abi=json.loads(run([binary]));assert abi['sizeof.struct fuse_init_out']==64 and abi['FUSE_KERNEL_VERSION']==7 and abi['FUSE_KERNEL_MINOR_VERSION']==28
   durable(a.evidence/'native-abi.json',json.dumps(abi,indent=2)+'\n');sync_tree(a.workspace);r['probe_source_sha256']=digest(source);r['probe_binary_sha256']=digest(binary);r['status']='frozen-native-ABI-passed-no-transport'
  except Exception as x:r.update(status='failed',error=str(x))
  r['finished']=time.time();r['durability']='Every created source/manifest/probe file and directories fsynced before terminal output';durable(a.evidence/'inputs.json',json.dumps(r,indent=2)+'\n');syncdir(a.evidence.parent);syncdir(a.workspace.parent);print(json.dumps({'status':r['status'],'evidence':str(a.evidence),'workspace':str(a.workspace),'error':r.get('error')}));return r['status']=='failed'

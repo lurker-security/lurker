@@ -137,7 +137,16 @@ def main():
         result["binary_sha256"] = digest(work / "gocryptfs")
         run([work / "gocryptfs", "-version"])
         probe = Path(__file__).with_name("abi-probe.c").resolve()
-        run(["cc", "-Wall", "-Wextra", "-Werror", "-I" + str(base / "base-source/sys"),
+        recipe = json.loads(probe.with_name("recipe.json").read_text())
+        header = original / "headers/fuse_abi.h"
+        include = work / "include"
+        frozen_header = include / "vfs/fuse/fuse_abi.h"
+        frozen_header.parent.mkdir(parents=True)
+        shutil.copyfile(header, frozen_header)
+        result["inputs"]["fuse_abi.h"] = digest(frozen_header)
+        if result["inputs"]["fuse_abi.h"] != recipe["stock_wire_header_sha256"]:
+            raise RuntimeError("frozen DragonFly wire header differs from the pinned input")
+        run(["cc", "-Wall", "-Wextra", "-Werror", "-I" + str(include),
              probe, "-o", work / "abi-probe"])
         run([work / "abi-probe"])
         abi = json.loads((work / result["commands"][-1]["log"]).read_text())
