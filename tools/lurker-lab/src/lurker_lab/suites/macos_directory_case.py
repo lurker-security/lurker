@@ -23,32 +23,41 @@ from .storage_case_inputs import prepare_storage_case_inputs
 
 OPERATION = 'macos-directory-backing'
 ROUTES = {'gocryptfs': 'ext4', 'cryfs': 'exfat'}
+BACKINGS = ROUTES | {'cryptomator': 'exfat'}
 FUSE_T_HELPER = '/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9'
 
 
-def macos_directory_recipe(backend):
-    filesystem = ROUTES[backend]
+def macos_directory_fixture(backend, identifier, operation):
+    filesystem = BACKINGS[backend]
     checks = [assertion(name) for name in ('installed-artifact-match', 'pinned-inputs-match', 'directory-drivers-ready',
                                          'native-inventory-readable', 'raw-backing-identified', 'local-macfuse-backing')]
     checks.extend((assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
-    for label in ('open', 'reopen'):
-        checks.extend((assertion(label + '-terminal-protocol'), assertion(label + '-exit', 0),
-                       assertion(label + '-local-fskit'), assertion(label + '-payload-matches'),
-                       assertion(label + '-volume-before-close'), assertion(label + '-close-exit', 0),
-                       assertion(label + '-plain-mount-released')))
-    checks.extend((assertion('backing-driver-retired'), assertion('cleanup-complete')))
-    return {'schema': 1, 'key': f'macos/M03/{backend}/{filesystem}/backing/file-backed-dir/login-user/cli/passphrase/none/default',
-            'host': 'macos', 'id': 'M03', 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
+    return {'schema': 1, 'key': f'macos/{identifier}/{backend}/{filesystem}/backing/file-backed-dir/login-user/cli/passphrase/none/default',
+            'host': 'macos', 'id': identifier, 'suite': 'storage', 'operation': operation, 'artifact_kind': 'installed',
             'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')], 'fixture': 'private-files',
             'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': backend, 'filesystem': filesystem, 'volume_encrypted': False, 'happy_only': True,
                            'inputs': storage_sources()}, 'assertions': checks}
 
 
+def macos_directory_recipe(backend):
+    if backend not in ROUTES:
+        raise ValueError('M03 requires its gocryptfs or CryFS backing route')
+    recipe = macos_directory_fixture(backend, 'M03', OPERATION)
+    checks = recipe['assertions']
+    for label in ('open', 'reopen'):
+        checks.extend((assertion(label + '-terminal-protocol'), assertion(label + '-exit', 0),
+                       assertion(label + '-local-fskit'), assertion(label + '-payload-matches'),
+                       assertion(label + '-volume-before-close'), assertion(label + '-close-exit', 0),
+                       assertion(label + '-plain-mount-released')))
+    checks.extend((assertion('backing-driver-retired'), assertion('cleanup-complete')))
+    return recipe
+
+
 class MacDirectoryLifecycle(MacImageLifecycle):
     def __init__(self, case, inputs, state, backend, archive):
         super().__init__(case, inputs, state, backend)
-        self.filesystem = ROUTES[backend]
+        self.filesystem = BACKINGS[backend]
         self.source = self.source.with_name('backing.cdr')
         self.backing = self.source.with_name('backing')
         self.vault = self.backing / 'vault'
