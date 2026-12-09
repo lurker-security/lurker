@@ -16,6 +16,13 @@ from .private_cleanup import cleanup_private_trees
 
 OPERATION = 'macos-native-guardian'
 ROUTES = {'btrfs': ('2.125', 2176), 'xfs': ('0.625', 640)}
+GUARDIAN_QUERY = (
+    'import base64,json,subprocess,sys\n'
+    'result=subprocess.run(sys.argv[1:],capture_output=True)\n'
+    'print(json.dumps({"frame":base64.b64encode(result.stdout).decode("ascii"),'
+    '"diagnostic":result.stderr[:4096].decode("utf-8","replace")}))\n'
+    'raise SystemExit(result.returncode)\n'
+)
 
 
 def macos_guardian_recipe(filesystem, negative=False):
@@ -129,14 +136,11 @@ class MacGuardianLifecycle(MacVeraCryptLifecycle):
         observed = guardian_session(registry, self.source, self.source_identity, self.mountpoint, self.filesystem,
                                     self.driver, self.mounts(label, cleanup=cleanup))
         administrator_file(self.driver['path'], self.driver['sha256'])
-        capture = ('import base64,subprocess,sys;'
-                   'r=subprocess.run(sys.argv[1:],stdout=subprocess.PIPE);'
-                   'print(base64.b64encode(r.stdout).decode("ascii"));raise SystemExit(r.returncode)')
-        argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', capture,
+        argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', GUARDIAN_QUERY,
                 self.driver['path'], '--guardian-rpc-v2', str(self.session), 'query']
-        packet = self.native(label + '-native-guardian', argv, cleanup=cleanup)
-        ready = guardian_ready(base64.b64decode(packet.strip(), validate=True), observed, self.identity.uid)
-        case_evidence = observed | {'guardian': ready, 'registry': str(self.session)}
+        packet = load_json(self.native(label + '-native-guardian', argv, cleanup=cleanup))
+        ready = guardian_ready(base64.b64decode(packet['frame'], validate=True), observed, self.identity.uid)
+        case_evidence = observed | {'guardian': ready, 'registry': str(self.session), 'diagnostic': packet['diagnostic']}
         self.case.add_evidence(label + '-guardian', case_evidence)
         return case_evidence
 

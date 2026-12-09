@@ -1,12 +1,26 @@
+import base64
+import json
 from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.suites.macos_guardian_case import MacGuardianLifecycle, macos_guardian_recipe
+from lurker_lab.suites.macos_guardian_case import GUARDIAN_QUERY, MacGuardianLifecycle, macos_guardian_recipe
 
 
 class MacGuardianCaseControls(unittest.TestCase):
+    def test_live_guardian_diagnostics_do_not_enter_its_binary_frame(self):
+        child = ('import sys;sys.stderr.write("GUARDIAN_CLIENT live_reply state=2 error=0\\n");'
+                 'sys.stdout.buffer.write(bytes(range(256))*2)')
+        result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', GUARDIAN_QUERY,
+                                 sys.executable, '-I', '-S', '-B', '-c', child], capture_output=True, check=True)
+        record = json.loads(result.stdout)
+        self.assertEqual(result.stderr, b'')
+        self.assertEqual(base64.b64decode(record['frame'], validate=True), bytes(range(256)) * 2)
+        self.assertEqual(record['diagnostic'], 'GUARDIAN_CLIENT live_reply state=2 error=0\n')
+
     def test_m02_routes_require_fresh_regular_files_and_keep_negative_scope_visible(self):
         for filesystem, minimum in (('btrfs', 2049), ('xfs', 513)):
             with self.subTest(filesystem=filesystem):
