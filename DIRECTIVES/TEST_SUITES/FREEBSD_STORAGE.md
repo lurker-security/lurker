@@ -35,6 +35,7 @@ Run the native GELI initializer with the fixed profile. Send the generated passw
 Discard initializer output. Keep the password in memory only.
 Use the same in-memory password for native GELI attach through private stdin.
 Bind the active decrypted provider to the original MD consumer with `freebsd_geli_identity()`.
+Create UFS2 on that owned provider. Read its native superblock with `freebsd_ufs2_identity()`.
 Detach GELI normally before MD detach. Do not use force.
 Detach the original MD provider before the closed-image profile read.
 Require acceptance of the native metadata and refusal of a changed checksum in memory.
@@ -70,6 +71,26 @@ https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/dev/md/md.c
 Use the native descriptor probe for the mount identity and caller checks.
 Use the installed CLI or helper for every product storage action.
 Keep generated credentials out of arguments, logs, requests saved to disk, and reports.
+
+## Mounted UFS2 source chain
+
+Use `freebsd_ufs2_identity()` with `/sbin/dumpfs -s PROVIDER` for the fixed smoke filesystem.
+Require UFS2, the 65536-byte superblock offset, positive filesystem ID words, and the complete GELI extent.
+Check fragment size, block size, shifts, and masks. Keep mutable times, free space, and mount names out of persistent identity.
+Run `test_freebsd_ufs2_identity.py` for wrong formats, zero IDs, incomplete extents, and inconsistent geometry.
+
+Use `administrator_freebsd_storage_source()` for the administrator's read-only chain observation.
+Supply the original host lock, image identity, MD unit, and caller descriptor mount identity.
+Use protected OS Python. Do not load the caller's compiled probe into the administrator process.
+Require a private caller-owned image and mounted root, native writable UFS mount flags, one MD backing vnode,
+one GELI provider and consumer, the fixed GELI profile, and stable native character-device nodes.
+Match the UFS2 superblock ID to the caller's positive descriptor FSID.
+Observe the full chain twice. Reopen both paths and compare their held objects before accepting it.
+Do not use product output as source-chain authority.
+
+Run `test_freebsd_storage_identity.py` for foreign backing files, wrong consumers, changed filesystem IDs,
+duplicate or read-only mounts, failed native commands, changed observations, and invalid requests.
+Keep a timed-out original native observer alive until its natural completion. Do not repeat it to replace a failed result.
 
 A profile result does not authorize attach, detach, unmount, or removal.
 Require original resource ownership and native release before fixture retirement.
