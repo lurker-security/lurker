@@ -1,4 +1,4 @@
-"""Observe native default-create arguments without credentials or raw argument reports."""
+"""Observe native LUKS create arguments without publishing raw arguments."""
 
 import inspect
 
@@ -12,23 +12,66 @@ from .linux_process_identity import linux_process_identity
 from .linux_process_identity import linux_original_process_absence
 from .linux_process_watch import linux_process_pidfd_witness
 from .mount_paths import open_mount_directory
+from .storage_commands import linux_create_cipher
 
 
-def cryptsetup_create_policy(arguments,stage,phase,*,sector_bytes=None):
+def expected_cryptsetup_create(phase, *, profile=None, sector_bytes=None, mapper=None):
+    backend, cipher = linux_create_cipher(profile)
+    if sector_bytes is not None and (profile is not None or type(sector_bytes) is not int or sector_bytes != 512
+                                     or phase == 'initialize'):
+        raise ValueError('native create sector override requires the default UFS1 profile')
+    policy = 'linux-default-aes-cli-create-v1' if profile is None else 'linux-explicit-luks-cli-create-v1'
+    proof = {'policy': policy, 'phase': phase}
+    if phase == 'initialize':
+        performance = ({b'--perf-no_read_workqueue', b'--perf-no_write_workqueue', b'--perf-submit_from_crypt_cpus'}
+                       if (backend, cipher) == ('luks', 'twofish') else set())
+        return {'type': b'luks'}, performance, proof | {'type': 'luks', 'readonly': False,
+                    'credential_transport': 'native-tty', 'mapper': mapper,
+                    **({'twofish_performance_flags': True} if performance else {})}
+    if phase not in ('format', 'verify'):
+        raise ValueError('unknown native create phase')
+    version = 'luks1' if backend == 'luks1' else 'luks2'
+    encryption = cipher + '-xts-plain64'
+    time = 10000 if cipher == 'serpent' else 5000
+    kdf = 'pbkdf2' if version == 'luks1' else 'argon2id'
+    extra = {}
+    if version == 'luks1':
+        values = {'hash': 'sha512'}
+        extra['kdf_hash'] = values['hash']
+    else:
+        memory = 2097152 if cipher == 'serpent' else 1048576
+        values = {'memory': str(memory)}
+        extra['memory_limit_kib'] = memory
+        if cipher in ('serpent', 'twofish'):
+            values['parallel'] = '4'
+            extra['parallel_limit'] = 4
+        if cipher == 'twofish':
+            sector_bytes = 4096
+    if sector_bytes is not None:
+        values['sector_bytes'] = str(sector_bytes)
+        extra['sector_bytes'] = sector_bytes
+    values.update(type=version, cipher=encryption, key_bits='512', kdf=kdf, time=str(time))
+    switches = {b'-v', b'--use-urandom', b'--batch-mode', b'--verify-passphrase'}
+    return ({name: value.encode('ascii') for name, value in values.items()}, switches,
+            proof | {'type': version, 'cipher': encryption, 'key_bits': 512, 'kdf': kdf,
+                     'calibration_target_ms': time, 'random_source_option': 'urandom',
+                     'interactive_verification': True, **extra})
+
+
+def cryptsetup_create_policy(arguments,stage,phase,*,sector_bytes=None,profile=None):
     import os
     import re
     if (not isinstance(arguments,list) or not 1<=len(arguments)<=128 or any(type(value) is not bytes or b'\0' in value for value in arguments)
             or sum(len(value)+1 for value in arguments)>16384
-            or not isinstance(stage,str) or len(os.fsencode(stage))>4096 or phase not in {'format','verify','initialize'}
-            or (sector_bytes is not None and (type(sector_bytes) is not int or sector_bytes != 512
-                                              or phase == "initialize"))):
+            or not isinstance(stage,str) or len(os.fsencode(stage))>4096 or phase not in {'format','verify','initialize'}):
         raise ValueError('native create policy requires bounded arguments and one declared phase')
     if arguments[0] not in (b'cryptsetup',b'/usr/sbin/cryptsetup',b'/usr/bin/cryptsetup',b'/sbin/cryptsetup',b'/bin/cryptsetup'):
         raise ValueError('native create policy has a different tool invocation name')
     aliases={b'--type':'type',b'-c':'cipher',b'--cipher':'cipher',b'-s':'key_bits',b'--key-size':'key_bits',
              b'--pbkdf':'kdf',b'--pbkdf-memory':'memory',b'-i':'time',b'--iter-time':'time',
-             b"--sector-size": "sector_bytes"}
-    switches={b'-v',b'--use-urandom',b'--batch-mode',b'--verify-passphrase'}
+             b'--sector-size':'sector_bytes',b'--pbkdf-parallel':'parallel',b'--hash':'hash'}
+    expected, required_switches, proof = expected_cryptsetup_create(phase, profile=profile, sector_bytes=sector_bytes)
+    switches=required_switches
     values={};selected=set();positional=[];index=1
     while index<len(arguments):
         token=arguments[index]
@@ -40,22 +83,16 @@ def cryptsetup_create_policy(arguments,stage,phase,*,sector_bytes=None):
             if token in selected:raise ValueError('native crypto options repeat a switch')
             selected.add(token);index+=1
         else:positional.append(token);index+=1
+    if values != expected or selected != required_switches:
+        raise ValueError(f'native {phase} options differ from the frozen interactive LUKS create policy')
     if phase in {'format','verify'}:
-        expected = {'type':b'luks2','cipher':b'aes-xts-plain64','key_bits':b'512','kdf':b'argon2id','memory':b'1048576','time':b'5000'}
-        if sector_bytes is not None:
-            expected["sector_bytes"] = str(sector_bytes).encode("ascii")
-        if (values!=expected
-                or selected!=switches or positional!=[b'luksFormat',os.fsencode(stage)]):
-            raise ValueError('native format options differ from the frozen interactive AES policy')
-        return {'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks2','cipher':'aes-xts-plain64',
-                'key_bits':512,'kdf':'argon2id','memory_limit_kib':1048576,'calibration_target_ms':5000,
-                'random_source_option':'urandom','interactive_verification':True,
-                **({"sector_bytes": sector_bytes} if sector_bytes is not None else {})}
-    if (values!={'type':b'luks'} or selected or len(positional)!=3 or positional[:2]!=[b'open',os.fsencode(stage)]
+        if positional!=[b'luksFormat',os.fsencode(stage)]:
+            raise ValueError('native format does not name its original staged file')
+        return proof
+    if (len(positional)!=3 or positional[:2]!=[b'open',os.fsencode(stage)]
             or re.fullmatch(rb'lurker_[A-Za-z0-9_-]{1,120}',positional[2]) is None):
         raise ValueError('native initialization options differ from the frozen writable interactive open')
-    return {'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks','readonly':False,
-            'credential_transport':'native-tty','mapper':positional[2].decode('ascii')}
+    return proof | {'mapper': positional[2].decode('ascii')}
 
 
 def native_cryptsetup_tool():
@@ -83,7 +120,7 @@ def native_cryptsetup_tool():
     finally:os.close(fd)
 
 
-def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,sector_bytes=None):
+def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,sector_bytes=None,profile=None):
     import os
     from pathlib import Path
     if (os.geteuid()!=0 or not isinstance(source,dict) or set(source)!={'device','inode','mode','uid','gid','links','bytes'}
@@ -106,13 +143,13 @@ def linux_cryptsetup_invocation(client,crypto,stage,source,phase,*,sector_bytes=
             finally:os.close(descriptor)
             if len(raw)>16384 or not raw.endswith(b'\0'):raise ValueError('native crypto argument metadata is incomplete or oversized')
             return raw[:-1].split(b'\0')
-        policy=cryptsetup_create_policy(arguments(),stage,phase,sector_bytes=sector_bytes)
+        policy=cryptsetup_create_policy(arguments(),stage,phase,sector_bytes=sector_bytes,profile=profile)
         descriptors=linux_process_descriptors(crypto['pid'])
         source_fds=[entry['fd'] for entry in descriptors if entry['kind']=='regular'
                     and {key:entry[key] for key in source}==source and not entry['flags']&0x200000]
         stable=lambda value:(storage_source_record(value),value.st_mtime_ns,value.st_ctime_ns)
         identity=lambda value:{key:item for key,item in value.items() if key!='state'}
-        if (cryptsetup_create_policy(arguments(),stage,phase,sector_bytes=sector_bytes)!=policy
+        if (cryptsetup_create_policy(arguments(),stage,phase,sector_bytes=sector_bytes,profile=profile)!=policy
                 or [identity(p) for p in linux_original_ancestry(crypto,client,source['uid'])]!=[identity(p) for p in ancestry]
                 or trusted_process_executable(crypto['pid'],tool['path'],tool['sha256'])!=executable
                 or stable(original)!=stable(os.fstat(fd))
@@ -131,11 +168,12 @@ def observe_cli_create_invocation(request):
     from pathlib import Path
     import re
     required = {'schema','lock','image','stage','source','client','cli_sha256','phase','watcher','previous_format'}
-    if (not isinstance(request,dict) or not required <= set(request) <= required | {"sector_bytes"}
+    if (not isinstance(request,dict) or not required <= set(request) <= required | {'sector_bytes', 'profile'}
             or type(request['schema']) is not int or request['schema']!=1 or request['phase'] not in {'format','verify','initialize'}
-            or ("sector_bytes" in request and (type(request["sector_bytes"]) is not int
-                                              or request["sector_bytes"] != 512 or request["phase"] == "initialize"))):
+            or any(request[key] is None for key in ('profile', 'sector_bytes') if key in request)):
         raise ValueError('CLI create invocation differs from its fixed request')
+    options = {key: request[key] for key in ('sector_bytes', 'profile') if key in request}
+    expected_cryptsetup_create(request['phase'], **options)
     owner=guard_owner(request['lock']);client=request['client'];image=Path(request['image']);stage=Path(request['stage'])
     if (client.get('uids')!=[owner['uid']]*4 or client.get('boot')!=owner['boot'] or stage.parent!=image.parent
             or re.fullmatch(re.escape('.'+image.name+'.lurker-tmp-'+str(client['pid'])+'-')+r'[1-9][0-9]{0,29}-(?:0|[1-9][0-9]{0,3})',stage.name) is None
@@ -153,7 +191,6 @@ def observe_cli_create_invocation(request):
     tool=native_cryptsetup_tool();entries=[p for p in Path('/proc').iterdir() if p.name.isascii() and p.name.isdecimal()]
     if len(entries)>100000:raise ValueError('native create process inventory exceeds its bound')
     matches=[]
-    sector = {"sector_bytes": request["sector_bytes"]} if "sector_bytes" in request else {}
     for entry in entries:
         try:
             if os.readlink(entry/'exe')!=tool['path']:continue
@@ -161,7 +198,7 @@ def observe_cli_create_invocation(request):
             if crypto['uids']!=[0 if request['phase']=='initialize' else owner['uid']]*4:continue
             try:linux_original_ancestry(crypto,client,owner['uid'])
             except ValueError:continue
-            try:value=linux_cryptsetup_invocation(client,crypto,str(stage),request['source'],request['phase'],**sector)
+            try:value=linux_cryptsetup_invocation(client,crypto,str(stage),request['source'],request['phase'],**options)
             except ValueError:continue
             matches.append((value,crypto))
         except (FileNotFoundError,ProcessLookupError):continue
@@ -180,7 +217,8 @@ def observe_cli_create_invocation(request):
 
 def cryptsetup_policy_primitives_source():
     source=lease_primitives_source()+'\n'+'\n'.join(inspect.getsource(function) for function in
-              (trusted_process_executable,linux_original_ancestry,linux_process_pidfd_witness,cryptsetup_create_policy,native_cryptsetup_tool,
+              (trusted_process_executable,linux_original_ancestry,linux_process_pidfd_witness,linux_create_cipher,
+               expected_cryptsetup_create,cryptsetup_create_policy,native_cryptsetup_tool,
                linux_cryptsetup_invocation,observe_cli_create_invocation))
     if len(source.encode())>=128*1024:raise ValueError('native invocation library exceeds its bound')
     return source

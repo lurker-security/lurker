@@ -62,6 +62,32 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
         for extra in ([b'--iter-time',b'5000'],[b'--cipher',b'twofish-xts-plain64'],[b'--use-urandom'],[b'--pbkdf-memory']):
             with self.assertRaises(ValueError):cryptsetup_create_policy(self.arguments+extra,self.stage,'format')
 
+    def test_explicit_profiles_preserve_the_exact_required_format_options(self):
+        switches = [b'-v', b'--use-urandom', b'--batch-mode', b'--verify-passphrase']
+        for backend, cipher, version, options in (
+                ('luks1', 'serpent', b'luks1', [b'--pbkdf', b'pbkdf2', b'--hash', b'sha512', b'-i', b'10000']),
+                ('luks', 'serpent', b'luks2', [b'--pbkdf', b'argon2id', b'--pbkdf-memory', b'2097152',
+                                             b'--pbkdf-parallel', b'4', b'-i', b'10000']),
+                ('luks', 'twofish', b'luks2', [b'--pbkdf', b'argon2id', b'--pbkdf-memory', b'1048576',
+                                             b'--pbkdf-parallel', b'4', b'-i', b'5000', b'--sector-size', b'4096'])):
+            profile = {'backend': backend, 'cipher': cipher}
+            argv = [self.arguments[0], *switches, b'--type', version, b'-c', (cipher + '-xts-plain64').encode(),
+                    b'-s', b'512', *options, b'luksFormat', self.stage.encode()]
+            self.assertEqual(cryptsetup_create_policy(argv, self.stage, 'format', profile=profile)['type'], version.decode())
+            with self.assertRaises(ValueError):
+                cryptsetup_create_policy(argv, self.stage, 'format', profile=profile | {'cipher': 'aes'})
+            with self.assertRaises(ValueError):
+                cryptsetup_create_policy(argv, self.stage, 'format', profile=profile, sector_bytes=512)
+
+    def test_initialize_performance_flags_are_exactly_the_luks2_twofish_flags(self):
+        profile = {'backend': 'luks', 'cipher': 'twofish'}
+        argv = [self.arguments[0], b'open', b'--type', b'luks', b'--perf-no_read_workqueue',
+                b'--perf-no_write_workqueue', b'--perf-submit_from_crypt_cpus', self.stage.encode(), b'lurker_image']
+        self.assertTrue(cryptsetup_create_policy(argv, self.stage, 'initialize', profile=profile)['twofish_performance_flags'])
+        for command, selected in ((argv[:5] + argv[6:], profile), (argv, profile | {'backend': 'luks1'})):
+            with self.assertRaises(ValueError):
+                cryptsetup_create_policy(command, self.stage, 'initialize', profile=selected)
+
 
 class InstalledCreateSelectionControls(unittest.TestCase):
     def setUp(self):

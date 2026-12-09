@@ -9,7 +9,7 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import private_directory
 from .linux_create_retirement import administrator_create_absence_source
-from .linux_cryptsetup_policy import administrator_create_policy_source
+from .linux_cryptsetup_policy import administrator_create_policy_source, expected_cryptsetup_create
 from .linux_process_identity import linux_process_identity
 from .linux_process_watch import LinuxProcessWatch
 from .schema import timestamp
@@ -44,9 +44,16 @@ class LinuxCreatePromptAuthority:
         request={'schema':1,'lock':self.context['lock'],'image':self.context['image'],'stage':self.stage,'source':self.source,
                  'client':self.client,'cli_sha256':self.context['lease_tools']['cli_sha256'],'phase':phase,
                  'watcher':watcher,'previous_format':previous}
-        if phase != "initialize" and self.context.get("filesystem") == "ufs1":
-            request["sector_bytes"] = 512
+        request.update(self.policy_options(phase))
         return native_storage_query(self,request,administrator_create_policy_source(),'create-proof')
+
+    def policy_options(self, phase):
+        profile = self.context.get('create_profile')
+        if profile is not None:
+            return {'profile': profile}
+        if phase != 'initialize' and self.context.get('filesystem') == 'ufs1':
+            return {'sector_bytes': 512}
+        return {}
 
     def _admit(self,value,phase):
         required={'schema','system','boot','scope','client','crypto','ancestry','executable','stage','source','source_fds',
@@ -77,21 +84,16 @@ class LinuxCreatePromptAuthority:
         if (json_bytes(identity(value['ancestry'][0]))!=json_bytes(identity(value['crypto']))
                 or json_bytes(identity(value['ancestry'][-1]))!=json_bytes(identity(self.client))):
             raise ValueError('create ancestry has different original endpoints')
+        mapper = None
         if phase=='initialize':
-            mapper=value['policy'].get('mapper')
+            mapper = value['policy'].get('mapper')
             if not isinstance(mapper,str) or re.fullmatch(r'lurker_[A-Za-z0-9_-]{1,120}',mapper) is None:
                 raise ValueError('create initialization has a different native mapper role')
-            expected={'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks','readonly':False,
-                      'credential_transport':'native-tty','mapper':mapper}
             if not create_absence_matches(value['previous_format_absence'],self.watches['format'].original):
                 raise ValueError('create initialization lacks original format-process absence')
-        else:
-            expected={'policy':'linux-default-aes-cli-create-v1','phase':phase,'type':'luks2','cipher':'aes-xts-plain64',
-                      'key_bits':512,'kdf':'argon2id','memory_limit_kib':1048576,'calibration_target_ms':5000,
-                      'random_source_option':'urandom','interactive_verification':True}
-            if self.context.get("filesystem") == "ufs1":
-                expected["sector_bytes"] = 512
-            if value['previous_format_absence'] is not None:raise ValueError('format proof has an unexpected previous process')
+        elif value['previous_format_absence'] is not None:
+            raise ValueError('format proof has an unexpected previous process')
+        _, _, expected = expected_cryptsetup_create(phase, mapper=mapper, **self.policy_options(phase))
         if json_bytes(value['policy'])!=json_bytes(expected):raise ValueError('create proof changed its native option policy')
         stable={key:item for key,item in value.items() if key not in {'watcher','previous_format_absence','source_fds'}}
         stable['crypto']={key:item for key,item in value['crypto'].items() if key!='state'}

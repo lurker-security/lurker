@@ -93,7 +93,8 @@ def serve(root, credentials):
                 or ('lease_tools' in context and intent['argv'][0]!='/usr/lib/lurker/bin/lurker')
                 or intent['argv']!=storage_cli_command(context['host'],intent['argv'][0],context['action'],
                                                        context['image'],context['mountpoint'],
-                                                       filesystem=context.get("filesystem"))):
+                                                       filesystem=context.get("filesystem"),
+                                                       create_profile=context.get('create_profile'))):
             raise ValueError('native storage prompt sequence or credential differs from the frozen policy')
     pid, master = pty.fork()
     if pid == 0:

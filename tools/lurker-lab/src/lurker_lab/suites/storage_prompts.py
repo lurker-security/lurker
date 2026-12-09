@@ -10,7 +10,7 @@ from .catalog import LINUX
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
 from .native_probe import NativeProbeTimeout
-from .storage_commands import LINUX_STORAGE_FILESYSTEMS, storage_paths
+from .storage_commands import LINUX_STORAGE_FILESYSTEMS, linux_create_cipher, storage_paths
 
 
 def storage_prompt_sequence(context):
@@ -20,7 +20,7 @@ def storage_prompt_sequence(context):
 
 
 def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None, filesystem=None,
-                         wrong_passphrase=False):
+                         wrong_passphrase=False, create_profile=None):
     storage_paths(image,mountpoint)
     if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
             or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
@@ -42,15 +42,20 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
     if (type(wrong_passphrase) is not bool
             or wrong_passphrase and (action != "open-write" or lease_tools is None)):
         raise ValueError("wrong-passphrase retries require the installed explicit LUKS open")
+    if create_profile is not None:
+        if action != 'create' or lease_tools is None or filesystem is not None:
+            raise ValueError('explicit Linux LUKS prompts require the installed create command and default filesystem')
+        linux_create_cipher(create_profile)
     return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,
                                  'lock':owner,'source':source,**({'lease_tools':lease_tools} if lease_tools is not None else {}),
                                  **({"filesystem": filesystem} if filesystem is not None else {}),
+                                 **({'create_profile': create_profile} if create_profile is not None else {}),
                                  **({"wrong_passphrase": True} if wrong_passphrase else {})}))
 
 
 def validate_linux_prompt_context(context):
     required={'schema','host','action','image','mountpoint','lock','source'}
-    optional = {"lease_tools", "filesystem", "wrong_passphrase"}
+    optional = {"lease_tools", "filesystem", "wrong_passphrase", 'create_profile'}
     if (not isinstance(context,dict) or not required <= set(context) <= required | optional
             or any(key in context and context[key] is None for key in optional)
             or ("wrong_passphrase" in context and context["wrong_passphrase"] is not True)
@@ -58,7 +63,8 @@ def validate_linux_prompt_context(context):
         raise ValueError('unknown Linux storage prompt context schema')
     return linux_prompt_context(context['host'],context['action'],context['image'],context['mountpoint'],
                                 context['lock'],context['source'],lease_tools=context.get('lease_tools'),
-                                filesystem=context.get("filesystem"), wrong_passphrase=context.get("wrong_passphrase", False))
+                                filesystem=context.get("filesystem"), wrong_passphrase=context.get("wrong_passphrase", False),
+                                create_profile=context.get('create_profile'))
 
 
 class LinuxStoragePrompts:

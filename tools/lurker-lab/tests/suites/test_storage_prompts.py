@@ -38,6 +38,18 @@ class StoragePromptControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(malformed)
 
+    def test_explicit_native_cipher_is_only_valid_for_protected_default_filesystem_create(self):
+        profile = {'backend': 'luks1', 'cipher': 'serpent'}
+        base = self.context()
+        lease = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
+        bound = base | {'lease_tools': lease, 'create_profile': profile}
+        self.assertEqual(validate_linux_prompt_context(bound), bound)
+        for changed in (base | {'create_profile': profile}, bound | {'filesystem': 'ufs1'},
+                        bound | {'create_profile': profile | {'backend': 'veracrypt'}},
+                        self.context('open-write') | {'lease_tools': lease, 'create_profile': profile}):
+            with self.assertRaises(ValueError):
+                validate_linux_prompt_context(changed)
+
     def prompt(self,path):return b'Enter passphrase for '+os.fsencode(path)+b': '
 
     def observe(self,path):
