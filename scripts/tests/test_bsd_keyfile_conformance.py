@@ -226,6 +226,17 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
         self.assertEqual(suite.mountpoint.parent, suite.root)
         self.assertFalse(suite.options.native_folder_authorization)
 
+    def test_dragonfly_keyfile_parser_allows_the_assigned_payload_directory(self):
+        payload = self.parent / "payload"
+        payload.mkdir()
+        args = ["--binary", sys.executable, "--backend", "luks1", "--commit", "a" * 40, "--root", str(self.parent)]
+        with patch.object(HARNESS.platform, "system", return_value="DragonFly"), patch.object(
+                HARNESS.os, "geteuid", return_value=0), patch.object(HARNESS, "private_binary"):
+            options = HARNESS.parse_args(args + ["--payload", str(payload)])
+            self.assertEqual(options.payload, payload.resolve())
+            with self.assertRaises(SystemExit):
+                HARNESS.parse_args(args + ["--payload", str(self.parent / "absent")])
+
     def test_failure_retains_evidence_and_does_not_try_future_storage_steps(self):
         suite = self.suite("pefs")
         with patch.object(suite, "create", side_effect=RuntimeError("missing module")), patch.object(suite, "mount") as mount:
