@@ -115,6 +115,8 @@ def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
     case.add_evidence('ufs-selected-driver', driver)
     if not driver['ready']:
         case.block('setup', {'capability': 'boot-kernel-ufs-driver', 'kernel': identity.release})
+    if not driver['module'].get('srcversion') and not driver['selected_build_id']:
+        case.block('setup', {'capability': 'verify-loaded-ufs-driver', 'kernel': identity.release})
     case.check('ufs-driver-selected', True)
     formatter = shutil.which('makefs-freebsd', path='/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin')
     try:
