@@ -58,13 +58,16 @@ go = "/opt/homebrew/bin/go"
 | `source_root`, `cache_root`, `work_root`, `result_root` | Require four distinct, disjoint directories on each host. Expand only a leading `~/` for the SSH account. Otherwise require absolute remote paths. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. |
 | `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
-| `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, and `cmake`. Verify each configured path. |
+| `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, and `gpg`. Verify each configured path. |
 | `fixture_cache` | Optional local directory. Resolve from the site file. Load inputs by their frozen digest. The default is `output_root/fixtures`. |
 | `baseline_snapshot` | Optional local path to a verified comparison snapshot. Resolve from the site file. |
 | `hosts.ID.devices` | Optional array of assigned disposable devices. Omit to use only new image-backed devices. Use the identity fields below. |
 | `reboot_guest` | Optional Boolean. Default to false. Permit true only for an assigned disposable Linux or BSD guest. |
 
 Use host values in preference to defaults. Merge tool paths by tool name.
+To select a GnuPG installation for a host, set `hosts.ID.tools.gpg` to its executable.
+Supply `gpg-agent`, `gpgconf`, and `gpg-connect-agent` in the same installation directory.
+Setup verifies the configured GnuPG with isolated encryption and decryption probes.
 Reject unknown keys, missing hosts, invalid types, and unresolved paths before dispatch.
 Never accept commands, credentials, test expectations, or case exclusions from the site file.
 
