@@ -1,6 +1,8 @@
 """Check FreeBSD B03 input identity without native libraries or downloads."""
 
+from datetime import timedelta
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -10,6 +12,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, sha256_file
+from lurker_lab.suites.commands import execute, utc_now, utc_text
 from lurker_lab.suites.freebsd_script_inputs import CRYPTOMATOR_ARCHIVES, DOWNLOAD_ARCHIVES, freebsd_script_inputs, guardian_inputs
 
 
@@ -118,3 +121,11 @@ class FreeBSDSourceInputControls(unittest.TestCase):
                          archives['jfuse-api']['sha256'])
         self.assertTrue(Path(result['LURKER_FREEBSD_ABI_PROFILE']).is_file())
         case.block.assert_not_called()
+
+        child = execute([sys.executable, '-c', 'import json, os; print(json.dumps(dict(os.environ)))'],
+                        self.source, result, self.root / 'unittest-exit', 10,
+                        utc_text(utc_now() + timedelta(minutes=1)))
+        self.assertEqual(child['exit'], 0)
+        child_environment = json.loads(Path(child['log']).read_text())
+        for name, value in result.items():
+            self.assertEqual(child_environment.get(name), value)
