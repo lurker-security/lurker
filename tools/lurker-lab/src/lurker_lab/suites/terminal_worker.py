@@ -204,7 +204,10 @@ def serve(root, credentials):
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
                 child_status = status
-        if not failure and supplied != len(prompts):
+        attempts_complete = supplied == len(prompts)
+        if matcher is not None and matcher.context.get("wrong_passphrase") and child_status is not None:
+            attempts_complete = 1 <= supplied <= len(prompts)
+        if not failure and not attempts_complete:
             failure = "incomplete-prompt-sequence"
         if lease_required and child_status is not None and eof and not failure:
             try:authority.finish()

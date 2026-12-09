@@ -13,7 +13,7 @@ from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .schema import digest, integer, sequence, text, timestamp
 from .terminal_worker import WITHHELD_LOG, output_options, redact
 from .storage_commands import storage_cli_command
-from .storage_prompts import validate_linux_prompt_context
+from .storage_prompts import storage_prompt_sequence, validate_linux_prompt_context
 
 
 _guardians = {}
@@ -47,7 +47,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         raise ValueError("terminal prompts must be bounded ASCII literals")
     if storage_context is not None:
         storage_context=validate_linux_prompt_context(storage_context)
-        expected=['linux-format','linux-verify','linux-initialize'] if storage_context['action']=='create' else ['linux-open']
+        expected=storage_prompt_sequence(storage_context)
         if (not withhold_output or prompts!=expected or len(set(credentials))!=1 or len(credentials[0])>64
                 or ('lease_tools' in storage_context and argv[0]!='/usr/lib/lurker/bin/lurker')
                 or argv!=storage_cli_command(storage_context['host'],argv[0],storage_context['action'],

@@ -108,6 +108,23 @@ class StoragePromptControls(unittest.TestCase):
         matcher.before_submit(0);self.assertEqual(observer.call_count,2);matcher.submitted()
         self.assertEqual(matcher.match(self.prompt('/dev/loop8'),1),'unexpected-credential-prompt')
 
+    def test_wrong_passphrase_retries_stay_on_the_same_installed_cli_loop(self):
+        tools = {"cli_sha256": "a" * 64, "helper_sha256": "b" * 64}
+        context = self.context("open-write") | {"lease_tools": tools, "wrong_passphrase": True}
+        authority = Mock()
+        authority.prove.return_value = self.observe("/dev/loop8") | {"lease": {"scope": "synthetic-control"}}
+        matcher = LinuxStoragePrompts(context, self.pid, authority)
+        self.assertEqual(matcher.prompts, ["linux-open"] * 3)
+        for supplied in range(3):
+            self.assertEqual(matcher.match(self.prompt("/dev/loop9"), supplied), "storage-prompt-source-mismatch")
+            self.assertEqual(matcher.match(self.prompt("/dev/loop8"), supplied), "prompt")
+            matcher.before_submit(supplied)
+            matcher.submitted()
+        self.assertEqual(matcher.match(self.prompt("/dev/loop8"), 3), "unexpected-credential-prompt")
+        for changed in (self.context("open-write"), self.context(), self.context("open-append")):
+            with self.assertRaisesRegex(ValueError, "installed explicit LUKS open"):
+                validate_linux_prompt_context(changed | {"wrong_passphrase": True})
+
     def test_open_rejects_foreign_boot_source_extent_node_access_and_extra_native_text(self):
         valid=self.observe('/dev/loop8')
         for change in ({'boot':'other'},{'source':valid['source']|{'inode':1}},{'inode':1},

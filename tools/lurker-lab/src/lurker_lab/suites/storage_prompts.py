@@ -13,7 +13,14 @@ from .native_probe import NativeProbeTimeout
 from .storage_commands import LINUX_STORAGE_FILESYSTEMS, storage_paths
 
 
-def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None, filesystem=None):
+def storage_prompt_sequence(context):
+    if context["action"] == "create":
+        return ["linux-format", "linux-verify", "linux-initialize"]
+    return ["linux-open"] * (3 if context.get("wrong_passphrase") else 1)
+
+
+def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None, filesystem=None,
+                         wrong_passphrase=False):
     storage_paths(image,mountpoint)
     if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
             or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
@@ -32,21 +39,26 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
     if filesystem is not None and (action != "create" or filesystem not in LINUX_STORAGE_FILESYSTEMS
                                    or lease_tools is None):
         raise ValueError("Linux filesystem selection requires the installed create command and proof")
+    if (type(wrong_passphrase) is not bool
+            or wrong_passphrase and (action != "open-write" or lease_tools is None)):
+        raise ValueError("wrong-passphrase retries require the installed explicit LUKS open")
     return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,
                                  'lock':owner,'source':source,**({'lease_tools':lease_tools} if lease_tools is not None else {}),
-                                 **({"filesystem": filesystem} if filesystem is not None else {})}))
+                                 **({"filesystem": filesystem} if filesystem is not None else {}),
+                                 **({"wrong_passphrase": True} if wrong_passphrase else {})}))
 
 
 def validate_linux_prompt_context(context):
     required={'schema','host','action','image','mountpoint','lock','source'}
-    optional = {"lease_tools", "filesystem"}
+    optional = {"lease_tools", "filesystem", "wrong_passphrase"}
     if (not isinstance(context,dict) or not required <= set(context) <= required | optional
             or any(key in context and context[key] is None for key in optional)
+            or ("wrong_passphrase" in context and context["wrong_passphrase"] is not True)
             or type(context['schema']) is not int or context['schema']!=1):
         raise ValueError('unknown Linux storage prompt context schema')
     return linux_prompt_context(context['host'],context['action'],context['image'],context['mountpoint'],
                                 context['lock'],context['source'],lease_tools=context.get('lease_tools'),
-                                filesystem=context.get("filesystem"))
+                                filesystem=context.get("filesystem"), wrong_passphrase=context.get("wrong_passphrase", False))
 
 
 class LinuxStoragePrompts:
@@ -63,7 +75,7 @@ class LinuxStoragePrompts:
             raise ValueError('Linux storage prompts require their original native login-user command')
         self.pid,self.observe_loop=pid,observe_loop
         self.staged=None;self.bound=None;self.loop=None;self.next_prompt=0
-        self.prompts=['linux-format','linux-verify','linux-initialize'] if self.context['action']=='create' else ['linux-open']
+        self.prompts=storage_prompt_sequence(self.context)
 
     def _stage(self, path):
         if self.staged is None:
@@ -143,7 +155,7 @@ class LinuxStoragePrompts:
                     self._stage(path)
                     self._create_proof(supplied)
                 else:
-                    if supplied!=0:return 'unexpected-credential-prompt'
+                    if supplied>=len(self.prompts):return 'unexpected-credential-prompt'
                     self._loop(path)
             except NativeProbeTimeout:return 'storage-prompt-proof-unavailable'
             except (OSError,ValueError,TypeError,UnicodeError):return 'storage-prompt-source-mismatch'
