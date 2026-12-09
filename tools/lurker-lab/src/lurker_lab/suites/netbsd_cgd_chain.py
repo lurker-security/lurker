@@ -8,6 +8,10 @@ import re
 import stat
 import struct
 
+from .bsd_mounts import parse_native_mounts
+from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
+from .netbsd_guard import root_path
+
 
 def cgd_backing_unit(output, unit):
     if not isinstance(unit, str) or not re.fullmatch(r"cgd(?:0|[1-9][0-9]{0,4})", unit):
@@ -54,3 +58,43 @@ def cgd_source_chain(output, unit, source):
     if (vnode["source_device"], vnode["source_inode"]) != (source["device"], source["inode"]):
         raise ValueError("CGD vnode is bound to a different source image")
     return {"unit": unit, "path": "/dev/" + unit + "d", "cipher": "aes-xts", "backing": vnode}
+
+
+def observe_mounted_cgd(claim, descriptor, query):
+    """Bind caller descriptor, native mount, CGD, vnode file and FFSv2 identity."""
+    if descriptor["mountpoint"] != claim["mountpoint"]:
+        raise ValueError("NetBSD caller descriptor changed the original fixture path")
+    match = re.fullmatch(r"/dev/(cgd(?:0|[1-9][0-9]{0,4}))d", descriptor["source"])
+    if match is None:
+        raise ValueError("NetBSD caller descriptor does not name a native CGD file mapping")
+    unit = match[1]
+    raw = "/dev/r" + unit + "d"
+    mount = root_path("/sbin/mount")
+    cgdconfig = root_path("/sbin/cgdconfig")
+    dumpfs = root_path("/usr/sbin/dumpfs")
+
+    def observe(argv):
+        result = query(argv)
+        if result["exit"] != 0 or result["stderr"]:
+            raise ValueError("Native NetBSD source observation did not complete successfully")
+        return result["stdout"]
+
+    def mount_row():
+        return ffs_mount_record(parse_native_mounts(observe([str(mount)]), "NetBSD"), descriptor)
+
+    def cgd_chain():
+        return cgd_source_chain(observe([str(cgdconfig), "-lv", unit]), unit, claim["source"])
+
+    original_mount, original_cgd = mount_row(), cgd_chain()
+    block = Path(original_cgd["path"]).lstat()
+    raw_info = Path(raw).lstat()
+    if (not stat.S_ISBLK(block.st_mode) or not stat.S_ISCHR(raw_info.st_mode)
+            or block.st_uid != 0 or raw_info.st_uid != 0 or block.st_rdev != descriptor["root"]["device"]
+            or os.minor(block.st_rdev) != os.minor(raw_info.st_rdev)):
+        raise ValueError("Native NetBSD CGD device nodes differ from the caller descriptor")
+    filesystem = ffs_superblock_identity(observe([str(dumpfs), "-s", raw]), raw)
+    if mount_row() != original_mount or cgd_chain() != original_cgd:
+        raise ValueError("NetBSD CGD mount or its vnode backing changed during observation")
+    return {"system": "NetBSD", "boot": claim["lock"]["boot"], "image": claim["image"],
+            "source": claim["source"], "profile": claim["profile"], "cgd": original_cgd,
+            "ffs": filesystem, "mount": descriptor, "wapbl": True}
