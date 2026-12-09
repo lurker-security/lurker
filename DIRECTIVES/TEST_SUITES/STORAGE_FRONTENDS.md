@@ -609,7 +609,8 @@ Run the real Linux process-metadata controls only on Linux. Keep synthetic proof
 These component controls do not qualify an installed helper.
 
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, and mounted worker bridge are implemented.
-Both Linux frontend orchestrations are selectable in development runs. Their installed-product receipts establish each native result.
+Linux and FreeBSD CLI and helper orchestrations are selectable in development runs.
+Their installed-product receipts establish each native result. Use FREEBSD_STORAGE.md for the GELI/UFS2 source chain.
 The independent native Linux encrypted fixture controller is also implemented.
 The private-helper create policy, source-lease admission, and root retirement are connected to private JSON.
 Require complete installed-product execution on each assigned Linux host.
