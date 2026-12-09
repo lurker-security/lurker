@@ -5,6 +5,7 @@ Run an administrator-owned copy beside test-filesystem-cli.py. All fixture
 passwords remain in memory; receipts retain command names and content hashes.
 """
 import argparse
+import errno
 import hashlib
 import importlib.util
 import json
@@ -18,6 +19,32 @@ import tempfile
 spec = importlib.util.spec_from_file_location("payload", Path(__file__).with_name("test-filesystem-cli.py"))
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
+
+
+def refused_write(mountpoint):
+    target = mountpoint / "lurker-readonly-check"
+    try:
+        descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except OSError as error:
+        if error.errno not in {errno.EROFS, errno.EACCES, errno.EPERM} or os.path.lexists(target):
+            raise
+        return errno.errorcode[error.errno]
+    os.close(descriptor)
+    raise RuntimeError("Read-only import accepted a new file")
+
+
+def refused_create(binary, filesystem, directory, password):
+    target = directory / "rejected-create.img"
+    if os.path.lexists(target):
+        raise RuntimeError("Import create rejection needs a fresh target path")
+    log = directory / "cli-create-rejected.log"
+    argv = [str(binary), "create", "--type", "veracrypt", "--filesystem", filesystem,
+            "--color=never", str(target), "0.5"]
+    status = payload.terminal(argv, password, 180, log)
+    if (status["timed_out"] or status["exit_code"] in (None, 0)
+            or "imports are read-only" not in log.read_text() or os.path.lexists(target)):
+        raise RuntimeError("CLI did not refuse the unsupported filesystem without publishing a target")
+    return {"exit": status["exit_code"], "target_absent": True, "log": str(log)}
 
 
 def main():
@@ -144,6 +171,7 @@ def main():
                 len(rows) == 1 and "read-only" in rows[0].split(", "))
             if not result[f"readonly_observed_{cycle}"]:
                 raise RuntimeError("Native reader did not enforce read-only filesystem access")
+            result[f"write_refused_{cycle}"] = refused_write(mountpoint)
             actual = hashes(mountpoint)
             if actual != result["expected_sha256"]:
                 raise RuntimeError("Imported PDF/text hashes changed")
@@ -154,8 +182,8 @@ def main():
             if status["exit_code"] or status["timed_out"]:
                 raise RuntimeError("Readonly CLI close failed")
             cli_mounted = False
-        if result["status"] == "running":
-            result["status"] = "passed"
+        result["create_refused"] = refused_create(args.binary, args.filesystem, directory, password)
+        result["status"] = "passed"
     except Exception as error:
         result["status"] = "failed"
         result["error"] = str(error)
