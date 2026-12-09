@@ -28,9 +28,30 @@ def mount_record(table, mountpoint):
     return rows[0] if rows else None
 
 
+def registry_path():
+    return Path('/private/tmp') / ('lurker-macos-filesystems-' + str(os.getuid()))
+
+
 def session_path(source_identity):
     device, inode = source_identity
-    return Path('/private/tmp') / ('lurker-macos-filesystems-' + str(os.getuid())) / f'session-{device}-{inode}'
+    return registry_path() / f'session-{device}-{inode}'
+
+
+def registry_sessions():
+    try:
+        descriptor = open_mount_directory(str(registry_path()))
+    except FileNotFoundError:
+        return []
+    try:
+        info = os.fstat(descriptor)
+        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+            raise ValueError('guardian registry is not private to the assigned login user')
+        names = sorted(name for name in os.listdir(descriptor) if name.startswith('session-'))
+        if len(names) > 1024:
+            raise ValueError('guardian registry exceeds its session inventory bound')
+        return names
+    finally:
+        os.close(descriptor)
 
 
 def private_session(path):
