@@ -108,7 +108,21 @@ python3 /absolute/path/to/test-freebsd-cryptomator-busy.py \
 
 The script holds an open PDF in the mounted vault. It verifies the busy refusal, the native FSID, both process identities, and the payload digest. It closes the file, then requires a successful managed close, the original unmounted directory, and natural exit of the JVM and supervisor. Keep the runtime result and the cleanup proof.
 
-For the F06 preflight, use a disposable guest that the site administrator assigned for reboot. Use the verified native package and the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md). Configure the cohort with one account and one test mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. Put an administrator-owned copy of `scripts/test-freebsd-shutdown-cohort.py` on the guest.
+## F06 console run
+
+Use a disposable FreeBSD guest with `reboot_guest = true` in the site file. Install the verified native package. Use the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md) to set a cohort with just the SSH login and one assigned mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. Give the login an empty `0700` mountpoint in an administrator-owned parent. Keep `vault.img` absent from that parent. Use the product commit and installed CLI digest from the package evidence. Supply the time needed by the other shutdown services.
+
+```sh
+lurker-test freebsd-shutdown --config site.toml --mountpoint "$mountpoint" \
+  --product-commit "$product_commit" --cli-sha256 "$cli_sha256" \
+  --shutdown-reserve "$other_services_seconds"
+```
+
+The command creates a private test image, writes and appends the fixed payload, and measures the close. It mounts the image again and requests a normal reboot. It verifies the new boot on the original guest, reopens the image, checks all five files, and removes the image after a verified normal close. It saves the results under `freebsd-shutdown/` in the configured output root. If a step fails after image creation starts, the command preserves the image, the original lock, and the evidence for recovery.
+
+### Individual F06 checks
+
+For the individual preflight, put an administrator-owned copy of `scripts/test-freebsd-shutdown-cohort.py` on the guest.
 
 ```sh
 sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-shutdown-cohort.py \

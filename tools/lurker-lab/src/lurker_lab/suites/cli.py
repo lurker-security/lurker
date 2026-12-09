@@ -10,6 +10,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
 from .development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot, run_qualification
+from .freebsd_shutdown import run_shutdown
 from .macos_recovery import recover_macos
 from .publication import replay_snapshot
 from .reader_seeds import prepare_reader_seeds
@@ -38,6 +39,12 @@ def main(argv=None, default_repo=None):
     seeds = commands.add_parser("prepare-reader-seeds", help="verify and cache the sealed native reader inputs")
     seeds.add_argument("--config", type=Path, required=True)
     seeds.add_argument("--bundle", type=Path, required=True)
+    shutdown = commands.add_parser("freebsd-shutdown", help="run F06 on the assigned disposable FreeBSD guest")
+    shutdown.add_argument("--config", type=Path, required=True)
+    shutdown.add_argument("--mountpoint", type=Path, required=True)
+    shutdown.add_argument("--product-commit", required=True)
+    shutdown.add_argument("--cli-sha256", required=True)
+    shutdown.add_argument("--shutdown-reserve", type=int, required=True, help="seconds needed by other shutdown services")
     for name in ("pilot", "run"):
         command = commands.add_parser(name)
         command.add_argument("--config", type=Path, required=True)
@@ -65,6 +72,10 @@ def main(argv=None, default_repo=None):
         if args.action == "prepare-reader-seeds":
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
             return 0
+        if args.action == "freebsd-shutdown":
+            result = run_shutdown(site, args.mountpoint, args.cli_sha256, args.product_commit, args.shutdown_reserve)
+            sys.stdout.buffer.write(json_bytes(result))
+            return exit_code("INCOMPLETE" if result["status"] == "BLOCKED" else result["status"])
         if args.action == "run":
             result = run_qualification(site, args.repo, args.commit)
         elif args.action == "pilot":
