@@ -66,6 +66,8 @@ class Raid1cHarnessTests(unittest.TestCase):
         self.assertEqual(argv[2:], ["mount", "--type", "raid1c", "--member", str(suite.source),
                                     str(suite.source), str(suite.other_mount)])
         self.assertEqual(suite.guarded_rejection.call_args.kwargs["password"], suite.password)
+        self.assertEqual(suite.guarded_rejection.call_args.kwargs["diagnostic"],
+                         "members must have distinct, non-empty paths")
 
     def test_o01_binds_online_members_to_the_owned_native_array(self):
         listing = ("Volume Status Size Device\n"

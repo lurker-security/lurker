@@ -253,7 +253,7 @@ class MirrorSuite(BASE.Suite):
     def duplicate_member(self):
         self.guarded_rejection(
             self.command("mount", peer=self.source, kind="raid1c", mountpoint=self.other_mount),
-            password=self.password, diagnostic="aliases and repeated paths are refused",
+            password=self.password, diagnostic="members must have distinct, non-empty paths",
         )
 
     def crypto_keyfile(self):
