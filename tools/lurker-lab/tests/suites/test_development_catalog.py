@@ -42,6 +42,17 @@ class DevelopmentCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Linux, FreeBSD, or NetBSD'):
             development_catalog(['openbsd'], '1' * 64, registered, suite='regression')
 
+    def test_l05_selection_freezes_one_luks2_file_route_per_linux_host(self):
+        registry = {host: supported_operations(host) for host in HOST_IDS}
+        catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-ufs2-namespace")
+        self.assertEqual(catalog["kind"], "ufs2-namespace-pilot")
+        self.assertEqual(len(rows), 9 * len(LINUX))
+        namespace = [row for row in rows if row["id"] == "L05"]
+        self.assertEqual({row["host"] for row in namespace}, LINUX)
+        self.assertTrue(all(row["key"].split("/")[2:6] == ["luks", "ufs2", "inner", "file"] for row in namespace))
+        with self.assertRaisesRegex(ValueError, "requires Linux hosts"):
+            development_catalog(["openbsd"], "1" * 64, registry, suite="linux-ufs2-namespace")
+
     def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
         registry = supported_operations("archlinux")
         catalog, rows = development_catalog(["archlinux"], "1" * 64, registry, suite="linux-keyslots")

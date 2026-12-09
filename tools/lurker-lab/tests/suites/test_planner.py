@@ -170,6 +170,16 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
         self.assertTrue(any('Linux, FreeBSD and NetBSD' in limit for limit in frozen['presentation']['limits']))
 
+    def test_l05_freezes_input_lock_for_the_installed_luks2_file_route(self):
+        from lurker_lab.suites.payload_spec import storage_sources
+        root = self.prepare(host="fedora", suite="linux-ufs2-namespace")
+        frozen = verify_archive(root)
+        lock = read_json(root / "fixtures.json")
+        self.assertEqual((lock["kind"], set(lock["payloads"])), ("qualification", set(storage_sources())))
+        row = next(row for row in frozen["plan"]["plan"] if row["id"] == "L05")
+        self.assertEqual(row["requires"][0].split("/")[:2], ["fedora", "B05"])
+        self.assertEqual(len(frozen["plan"]["plan"]), 9)
+
     def test_netbsd_storage_freezes_the_installed_cgd_ffs_lifecycle(self):
         frozen = verify_archive(self.prepare(host='netbsd', suite='storage'))
         rows = [row for row in frozen['plan']['plan'] if row['id'] in {'S03', 'S04', 'N01'}]
