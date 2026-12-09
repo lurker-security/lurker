@@ -28,6 +28,18 @@ class StoragePayloadProfileControls(unittest.TestCase):
         for changed in (original | {'ufs2': {'filesystem_id': 'foreign'}}, original | {'geli': {'provider': 'md8.eli'}}):
             self.assertNotEqual(stable_storage_chain(original), stable_storage_chain(changed))
 
+    def test_linux_ufs2_remembers_driver_birth_and_digest_across_payload_actions(self):
+        driver = {'process': {'pid': 24, 'start_ticks': 4321, 'state': 'S'},
+                  'executable': {'sha256': 'b'*64}}
+        filesystem = {'filesystem_id': ['00000001', '00000002'], 'driver': driver}
+        original = {'system': 'Linux', 'ufs2': filesystem, 'source': {'inode': 73}}
+        dormant = filesystem | {'driver': driver | {'process': driver['process'] | {'state': 'R'}}}
+        self.assertEqual(stable_storage_chain(original), stable_storage_chain(original | {'ufs2': dormant}))
+        for replaced in (driver | {'process': driver['process'] | {'start_ticks': 9876}},
+                         driver | {'executable': {'sha256': 'c'*64}}):
+            self.assertNotEqual(stable_storage_chain(original),
+                                stable_storage_chain(original | {'ufs2': filesystem | {'driver': replaced}}))
+
     def test_unknown_mixed_or_missing_native_filesystem_never_has_a_stable_chain(self):
         for value in (None, {}, {'system': 'FreeBSD', 'btrfs': {}}, {'system': 'Linux', 'ufs2': {}},
                       {'system': 'FreeBSD', 'ufs2': {}, 'btrfs': {}}, {'system': 'Darwin', 'btrfs': {}}):
