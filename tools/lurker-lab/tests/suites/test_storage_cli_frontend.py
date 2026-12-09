@@ -10,7 +10,7 @@ from unittest.mock import Mock,patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend,linux_installed_lease_tools
 from lurker_lab.suites.storage_commands import STORAGE_COMMANDS
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage_recipe import storage_smoke_recipe,storage_case_recipe
 
 
 class StorageCliFrontendControls(unittest.TestCase):
@@ -28,11 +28,11 @@ class StorageCliFrontendControls(unittest.TestCase):
         case.check('installed-artifact-match',True)
         return '/usr/lib/lurker/bin/lurker' if self.identity.system=='Linux' else '/admitted/lurker'
 
-    def setup_host(self,host,system):
+    def setup_host(self,host,system,identifier='S03'):
         self.system.return_value=system
         self.identity=SimpleNamespace(host_id=host,system=system,uid=os.getuid(),machine='a'*64,boot='original-boot',
                                       sudo='/usr/local/bin/sudo')
-        recipe=storage_smoke_recipe(host,'S03')
+        recipe=storage_case_recipe(host,identifier)
         self.case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']},steps=[],status='PASS',retained=[],
                                   work=self.root,guard=Mock(),add_evidence=Mock())
         def check(identifier,value,**details):
@@ -55,6 +55,18 @@ class StorageCliFrontendControls(unittest.TestCase):
 
     def source_identity(self):
         return {'device':2049,'inode':73,'mode':0o100600,'uid':os.getuid(),'gid':os.getgid(),'links':1,'bytes':536870912}
+
+    def test_sqlite_uses_the_same_real_cli_protocol_and_helper_recipe_is_refused(self):
+        for host,system in (('debian','Linux'),('freebsd','FreeBSD')):
+            self.setup_host(host,system,'R01')
+            self.complete_until('create-installed-source-match')
+            self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+            self.assertIn('create',self.case.private_terminal_operation.call_args.args[1])
+            self.case.recipe=storage_smoke_recipe(host,'S04')
+            calls=self.admission.call_count
+            with self.assertRaises(ValueError):
+                CliStorageFrontend(self.case,SimpleNamespace(),self.identity,self.state,{},owner=self.owner)
+            self.assertEqual(self.admission.call_count,calls)
 
     def test_all_seven_commands_use_fixed_linux_prompts_original_source_and_credential_free_closes(self):
         for action in STORAGE_COMMANDS:

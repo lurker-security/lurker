@@ -1,4 +1,4 @@
-"""S03 installed CLI commands with frozen ordering and private native prompt policies."""
+"""Installed CLI storage commands with frozen ordering and private native prompts."""
 
 from copy import deepcopy
 import os
@@ -12,7 +12,7 @@ from .installed_helper import installed_package_unchanged
 from .pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
 from .storage_prompts import linux_prompt_context
-from .storage_recipe import storage_command_assertions,storage_smoke_recipe
+from .storage_recipe import storage_command_assertions,storage_case_recipe
 from .storage_cleanup import cleanup_storage_close
 
 
@@ -32,7 +32,9 @@ def linux_installed_lease_tools(state,binary):
 
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
-        expected=storage_smoke_recipe(identity.host_id,'S03')
+        if case.recipe.get('id') not in {'S03','R01'}:
+            raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
+        expected=storage_case_recipe(identity.host_id,case.recipe['id'])
         if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
                 or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
                 or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
@@ -42,7 +44,7 @@ class CliStorageFrontend:
                 or owner['machine']!=identity.machine or owner['boot']!=identity.boot
                 or not isinstance(owner['token'],str) or re.fullmatch('[a-f0-9]{32}',owner['token']) is None
                 or not isinstance(owner['operation'],str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}',owner['operation']) is None):
-            raise ValueError('CLI storage requires its frozen assigned login-user S03 recipe and original lock identity')
+            raise ValueError('CLI storage requires its frozen assigned login-user recipe and original lock identity')
         self.case,self.inputs,self.identity,self.state=case,inputs,identity,state
         self.owner=load_json(json_bytes(owner));self.environment=dict(environment)
         self.binary=installed_candidate(case,state)
