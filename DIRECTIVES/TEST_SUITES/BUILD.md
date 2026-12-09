@@ -246,6 +246,8 @@ Retain ownership when a native child or preparation intent remains unresolved.
 
 Use `gentoo_database.py` to inspect registration data and its exact removal scope.
 Check the saved ebuild, phase set, dependencies, file types, and link targets before native removal.
+Portage can append a dependency on the installed glibc provider to the registration.
+Verify that this dependency matches the native glibc registration. Keep all declared dependencies.
 Accept absent unset metadata fields. Keep the declared IUSE empty and require selected USE flags to belong to the native effective set.
 Compare native MD5 removal metadata with installed files. Use SHA-256 to bind the complete installed payload independently.
 Record the complete protected registration, including its saved environment, before later removal can use it.
