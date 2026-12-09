@@ -8,6 +8,7 @@ from lurker_lab.suites.macos_backing import IMAGE_BYTES, backing_command, backin
 class MacBackingControls(unittest.TestCase):
     def test_transport_requires_local_macos_driver_and_writable_flags(self):
         self.assertTrue(exact_transport('driver on /case/mount (macfuse, local, nodev)', 'macfuse', 'local'))
+        self.assertTrue(exact_transport('raw.cdr on /case/mount (macfuse, nodev, nosuid, synchronous)', 'macfuse'))
         self.assertTrue(exact_transport('file:///session on /case/mount (fuse-t, local, fskit)', 'fuse-t', 'local', 'fskit'))
         for line in ('root on /case/mount (nfs, local, fskit)', 'root on /case/mount (fuse-t, local, nofskit)',
                      'root on /case/mount (fuse-t, local, fskit, read-only)'):
