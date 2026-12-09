@@ -1,34 +1,16 @@
 """Check that an installed NetBSD CLI requires its original CGD sidecar."""
 
-import hashlib
 import os
 
 from .installed_helper import installed_package_unchanged
-from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .netbsd_cgd_parameters import read_cgd_sidecar
 from .netbsd_recovery_recipe import SIDECAR_CHECKS, netbsd_recovery_recipe
+from .storage_source_digest import storage_fixture_image_hash
 
 
 SIDECAR = "image.cgdparams"
 TEMPORARY_SIDECAR = "image-withheld.cgdparams"
-
-
-def netbsd_fixture_image_hash(directory, expected):
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-    descriptor = os.open("image", flags, dir_fd=directory)
-    with os.fdopen(descriptor, "rb") as image:
-        before = os.fstat(descriptor)
-        if storage_source_record(before) != expected:
-            raise ValueError("CGD original image identity changed before the refusal check")
-        digest = hashlib.file_digest(image, "sha256").hexdigest()
-        after = os.fstat(descriptor)
-        current = os.stat("image", dir_fd=directory, follow_symlinks=False)
-        if any(storage_source_record(info) != expected or
-               (info.st_mtime_ns, info.st_ctime_ns) != (before.st_mtime_ns, before.st_ctime_ns)
-               for info in (after, current)):
-            raise ValueError("CGD original image changed while its bytes were verified")
-    return digest
 
 
 def withhold_netbsd_sidecar(directory, expected, action):
@@ -68,7 +50,7 @@ def netbsd_missing_sidecar(case, frontend, fixture, passphrase):
     try:
         if mount_root_metadata(os.fstat(directory)) != claim["source_parent_identity"]:
             raise ValueError("CGD image directory differs from the original private identity")
-        before = netbsd_fixture_image_hash(directory, claim["source"])
+        before = storage_fixture_image_hash(directory, claim["source"])
         argv = frontend.command_argv("open-write", claim["image"], claim["mountpoint"])
 
         def refuse():
@@ -78,7 +60,7 @@ def netbsd_missing_sidecar(case, frontend, fixture, passphrase):
         result = withhold_netbsd_sidecar(directory, original, refuse)
         if result["status"] == "completed" and not case.retained:
             restored = read_cgd_sidecar(directory, "image", original["uid"], original["gid"])
-            after = netbsd_fixture_image_hash(directory, claim["source"])
+            after = storage_fixture_image_hash(directory, claim["source"])
             observed = fixture.call("verify-closed")
             clean = observed["state"]["status"] == "closed" and observed["state"]["next_phase"] == 1
     except (OSError, ValueError) as error:

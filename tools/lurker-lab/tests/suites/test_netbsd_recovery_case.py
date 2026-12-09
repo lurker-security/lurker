@@ -6,7 +6,8 @@ import unittest
 
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.netbsd_cgd_parameters import read_cgd_sidecar
-from lurker_lab.suites.netbsd_recovery_case import netbsd_fixture_image_hash, withhold_netbsd_sidecar
+from lurker_lab.suites.netbsd_recovery_case import withhold_netbsd_sidecar
+from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
 from lurker_lab.suites.netbsd_recovery_recipe import SIDECAR_CHECKS, netbsd_recovery_recipe
 from test_netbsd_cgd_parameters import SIDE_CAR
 
@@ -43,7 +44,7 @@ class NetBSDRecoveryCaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "interruption"):
                     withhold_netbsd_sidecar(directory, selected, refuse)
                 self.assertEqual(read_cgd_sidecar(directory, "image", os.getuid(), os.getgid()), selected)
-                self.assertEqual(netbsd_fixture_image_hash(directory, storage_source_record(image.stat())),
+                self.assertEqual(storage_fixture_image_hash(directory, storage_source_record(image.stat())),
                                  hashlib.sha256(b"fixture bytes").hexdigest())
             finally:
                 os.close(directory)
