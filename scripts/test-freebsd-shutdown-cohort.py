@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import pwd
 import re
 import stat
 import subprocess
@@ -86,14 +87,15 @@ def configured_cohort(account, mountpoint, query=native):
             "watchdog_seconds": int(watchdog), "shutdown_order_index": order[::-1].index(str(SERVICE))}
 
 
-def measured_budget(config, rehearsal):
+def measured_budget(config, rehearsal, backing):
     if not isinstance(rehearsal, dict):
         raise ValueError("The original close timing must be a JSON object")
     elapsed = rehearsal.get("elapsed_ms")
     if (rehearsal.get("status") != "completed" or type(rehearsal.get("exit")) is not int or rehearsal["exit"] != 0
             or rehearsal.get("cohort_sha256") != config["cohort_sha256"] or rehearsal.get("boot") != config["boot"]
+            or rehearsal.get("backing") != backing
             or type(elapsed) is not int or elapsed < 0):
-        raise ValueError("The measured close is not from this shutdown cohort on the current boot")
+        raise ValueError("The measured close must match this shutdown cohort, boot, and backing file")
     remaining = config["watchdog_seconds"] * 1000 - elapsed
     if remaining <= 0:
         raise ValueError(f"The cohort close took {elapsed} ms with a {config['watchdog_seconds']} s shutdown watchdog")
@@ -113,17 +115,39 @@ def mount_rows(text, target):
     return [row for row in rows if decode(row[1]) == str(target)]
 
 
-def measure_cohort(account, mountpoint, query=native):
-    if (not mountpoint.is_relative_to(FIXTURE) or mountpoint == FIXTURE
-            or mountpoint.resolve(strict=True) != mountpoint):
-        raise ValueError("The close rehearsal requires a mountpoint inside the assigned shutdown fixture")
-    administrator_path(mountpoint.parent)
-    config = configured_cohort(account, mountpoint, query)
+def fixture_path(path):
+    if not path.is_relative_to(FIXTURE) or path == FIXTURE or path.resolve(strict=True) != path:
+        raise ValueError("The close rehearsal requires paths inside the assigned shutdown fixture")
+    administrator_path(path.parent)
+
+
+def mounted_fixture(account, source, mountpoint, query=native):
+    fixture_path(mountpoint)
+    fixture_path(source)
+    if source.is_relative_to(mountpoint):
+        raise ValueError("The encrypted source must be outside the test mount")
+    info = source.lstat()
+    if (info.st_mode != stat.S_IFREG | 0o600 or info.st_uid != pwd.getpwnam(account).pw_uid
+            or info.st_nlink != 1 or info.st_size != 512 * 1024**2):
+        raise ValueError("The rehearsal requires the original private 512 MiB source file")
     mounts = mount_rows(query(["/sbin/mount", "-p"]), mountpoint)
     if (len(mounts) != 1 or re.fullmatch(r"/dev/md(?:0|[1-9][0-9]*)\.eli", mounts[0][0]) is None
-            or mounts[0][2] != "fusefs" or "rw" not in mounts[0][3].split(",")):
+            or mounts[0][2] != "fusefs" or set(mounts[0][3].split(",")) & {"ro", "rw"} != {"rw"}):
         raise ValueError("The rehearsal requires the original writable GELI test mount")
     provider = Path(mounts[0][0])
+    unit = provider.stem
+    geom = [line.strip() for line in query(["/sbin/geom", "md", "list", unit]).splitlines() if line.strip()]
+    expected = ("type: vnode", "access: read-write", f"length: {info.st_size}",
+                f"ident: MD-DEV{info.st_dev}-INO{info.st_ino}")
+    if (geom[:3] != [f"Geom name: {unit}", "Providers:", f"1. Name: {unit}"]
+            or not all(geom.count(line) == 1 for line in expected) or not os.path.samestat(info, source.lstat())):
+        raise ValueError("The FreeBSD memory disk differs from the assigned backing file")
+    return provider, {"path": str(source), "device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}
+
+
+def measure_cohort(account, source, mountpoint, query=native):
+    provider, backing = mounted_fixture(account, source, mountpoint, query)
+    config = configured_cohort(account, mountpoint, query)
     start = time.monotonic_ns()
     query(["/usr/sbin/service", "lurker_shutdown", "onestop"], timeout=config["watchdog_seconds"])
     elapsed = (time.monotonic_ns() - start + 999999) // 1000000
@@ -133,28 +157,33 @@ def measure_cohort(account, mountpoint, query=native):
     if configured_cohort(account, mountpoint, query) != config:
         raise ValueError("The configured shutdown cohort changed during the measured close")
     record = {"status": "completed", "exit": 0, "boot": config["boot"], "cohort_sha256": config["cohort_sha256"],
-              "elapsed_ms": elapsed, "closed_provider": str(provider)}
-    return measured_budget(config, record) | {"rehearsal": record}
+              "elapsed_ms": elapsed, "closed_provider": str(provider), "backing": backing}
+    return measured_budget(config, record, backing) | {"rehearsal": record}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--account", required=True)
     parser.add_argument("--mountpoint", required=True, type=Path)
+    parser.add_argument("--source", type=Path, help="Original private GELI file for the measured close")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--rehearsal", type=Path, help="Administrator-owned timing receipt from the original cohort close")
     mode.add_argument("--measure", action="store_true", help="Close the assigned test fixture normally and measure the cohort")
     args = parser.parse_args()
+    if bool(args.source) != (args.measure or args.rehearsal is not None):
+        parser.error("Use --source with --measure or --rehearsal")
     try:
         if platform.system() != "FreeBSD" or os.geteuid() != 0:
             raise ValueError("The shutdown cohort check requires a FreeBSD administrator")
-        result = (measure_cohort(args.account, args.mountpoint) if args.measure
+        result = (measure_cohort(args.account, args.source, args.mountpoint) if args.measure
                   else configured_cohort(args.account, args.mountpoint))
         if args.rehearsal:
             receipt = json.loads(administrator_file(args.rehearsal))
             if not isinstance(receipt, dict):
                 raise ValueError("The original close timing must be a JSON object")
-            result = measured_budget(result, receipt.get("rehearsal", receipt))
+            provider, backing = mounted_fixture(args.account, args.source, args.mountpoint)
+            result = (measured_budget(result, receipt.get("rehearsal", receipt), backing)
+                      | {"mounted_provider": str(provider), "backing": backing})
         print(json.dumps(result, sort_keys=True))
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(2, str(error) + "\n")

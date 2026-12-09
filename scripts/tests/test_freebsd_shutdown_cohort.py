@@ -1,8 +1,10 @@
 """Verify FreeBSD shutdown admission and watchdog evidence."""
 
+import os
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -61,44 +63,61 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
 
     def test_budget_requires_a_matching_successful_close_and_positive_time_left(self):
         config = CONFIGURE("root", self.target, self.query)
+        backing = {"path": "/fixture/image", "device": 10, "inode": 20, "bytes": 512 * 1024**2}
         result = {"boot": config["boot"], "cohort_sha256": config["cohort_sha256"],
-                  "status": "completed", "exit": 0, "elapsed_ms": 12900}
-        self.assertEqual(BUDGET(config, result)["watchdog_remaining_ms"], 77100)
-        for change in ({"elapsed_ms": 90000}, {"exit": 1}, {"boot": "another"}, {"cohort_sha256": "0" * 64}):
+                  "status": "completed", "exit": 0, "elapsed_ms": 12900, "backing": backing}
+        self.assertEqual(BUDGET(config, result, backing)["watchdog_remaining_ms"], 77100)
+        for change in ({"elapsed_ms": 90000}, {"exit": 1}, {"boot": "another"}, {"cohort_sha256": "0" * 64},
+                       {"backing": backing | {"inode": 21}}):
             with self.subTest(change=change), self.assertRaises(ValueError):
-                BUDGET(config, result | change)
+                BUDGET(config, result | change, backing)
         with self.assertRaisesRegex(ValueError, "JSON object"):
-            BUDGET(config, [])
+            BUDGET(config, [], backing)
 
     def test_rehearsal_accepts_only_the_owned_geli_mount_and_released_provider(self):
         root = self.service.parent
         target = root / "mount point"
         target.mkdir(mode=0o700)
+        source = root / "original.img"
+        with source.open("xb") as image:
+            image.truncate(512 * 1024**2)
+        source.chmod(0o600)
+        info = source.stat()
         provider = "/dev/md9999.eli"
         escaped_target = str(target).replace(" ", "\\040")
         mounted = root_table() + f"{provider} {escaped_target} fusefs rw 0 0\n"
+        geom = ("Geom name: md9999\nProviders:\n1. Name: md9999\n"
+                f"type: vnode\naccess: read-write\nlength: {info.st_size}\nident: MD-DEV{info.st_dev}-INO{info.st_ino}\n")
+        command = ("/usr/sbin/service", "lurker_shutdown", "oneplan")
+        onestop = ["/usr/sbin/service", "lurker_shutdown", "onestop"]
         calls = []
 
         def query(argv, *, diagnostics=False, timeout=30):
             calls.append(argv)
             if argv == ["/sbin/mount", "-p"]:
-                return root_table() if ["/usr/sbin/service", "lurker_shutdown", "onestop"] in calls else mounted
-            if argv == ["/usr/sbin/service", "lurker_shutdown", "onestop"]:
+                return root_table() if onestop in calls else mounted
+            if argv == onestop:
                 self.assertEqual(timeout, 90)
                 return "Closed native BSD container.\n"
             return self.query(argv, diagnostics=diagnostics)
 
-        command = ("/usr/sbin/service", "lurker_shutdown", "oneplan")
+        md_query = ("/sbin/geom", "md", "list", "md9999")
         with (patch.dict(MEASURE.__globals__, {"FIXTURE": root, "administrator_path": Mock()}),
               patch.dict(self.commands, {command: "root\t" + str(target) + "\n"}),
-              patch("time.monotonic_ns", side_effect=(0, 12345000000)), patch("os.path.lexists", return_value=False)):
-            result = MEASURE("root", target, query)
+              patch("pwd.getpwnam", return_value=SimpleNamespace(pw_uid=os.getuid()))):
+            with patch.dict(self.commands, {md_query: geom.replace(f"-INO{info.st_ino}", "-INO0")}):
+                with self.assertRaisesRegex(ValueError, "differs from the assigned backing file"):
+                    MEASURE("root", source, target, query)
+                self.assertNotIn(onestop, calls)
+            with (patch.dict(self.commands, {md_query: geom}), patch("os.path.lexists", return_value=False),
+                  patch("time.monotonic_ns", side_effect=(0, 12345000000))):
+                result = MEASURE("root", source, target, query)
         self.assertEqual(result["rehearsal"]["closed_provider"], provider)
         self.assertEqual(result["measured_close_ms"], 12345)
-        self.assertEqual(calls.count(["/usr/sbin/service", "lurker_shutdown", "onestop"]), 1)
+        self.assertEqual(calls.count(onestop), 1)
 
     def test_rehearsal_refuses_an_unassigned_mountpoint_before_query(self):
         query = Mock()
         with self.assertRaisesRegex(ValueError, "assigned shutdown fixture"):
-            MEASURE("root", Path("/another/mountpoint"), query)
+            MEASURE("root", Path("/another/image"), Path("/another/mountpoint"), query)
         query.assert_not_called()
