@@ -23,7 +23,8 @@ def active_references(paths, query):
                 processes.add(pid)
     if observations == 0:
         raise ValueError("native BSD process inventory is empty")
-    if platform.system() == "DragonFly":
+    system = platform.system()
+    if system == "DragonFly":
         # DragonFly's filename filter can omit a live mapped vnode. Its wide
         # native PATH inventory includes that vnode without the broken filter.
         result = query(["/usr/bin/fstat", "-m", "-w"])
@@ -49,15 +50,26 @@ def active_references(paths, query):
 
     def inspect(batch):
         nonlocal probes
-        result = query(["/usr/bin/fstat", "-m", *batch])
-        probes += 1
-        lines = result["stdout"].splitlines()
-        if result["exit"] != 0 or result["stderr"] or not lines:
-            raise ValueError("native BSD mapped-file inventory is unavailable")
-        header = lines.pop(0).split()
-        if header[:4] != ["USER", "CMD", "PID", "FD"] or header[-1] != "NAME":
-            raise ValueError("native BSD mapped-file inventory has an unknown format")
-        for line in lines:
+        for _ in range(3):
+            result = query(["/usr/bin/fstat", "-m", *batch])
+            probes += 1
+            lines = result["stdout"].splitlines()
+            if result["exit"] != 0 or not lines:
+                raise ValueError("native BSD mapped-file inventory is unavailable")
+            header = lines[0].split()
+            if header[:4] != ["USER", "CMD", "PID", "FD"] or header[-1] != "NAME":
+                raise ValueError("native BSD mapped-file inventory has an unknown format")
+            if not result["stderr"]:
+                break
+            warnings = result["stderr"].splitlines(keepends=True)
+            # A process exited during enumeration. An empty noisy scan is
+            # incomplete and must be followed by a quiet native scan.
+            if (system != "FreeBSD" or any(line.strip() for line in lines[1:]) or not warnings
+                    or any(line != "fstat: kinfo_getfile(): No such process\n" for line in warnings)):
+                raise ValueError("native BSD mapped-file inventory is unavailable")
+        else:
+            raise ValueError("native FreeBSD mapped-file inventory did not settle")
+        for line in lines[1:]:
             if not line.strip():
                 continue
             row = line.split()

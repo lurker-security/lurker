@@ -43,6 +43,26 @@ class BsdReferenceProtocolTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     active_references([payload.name], query)
 
+    def test_empty_freebsd_inventory_with_exited_process_warning_requires_a_quiet_rescan(self):
+        with tempfile.NamedTemporaryFile() as payload:
+            header = "USER CMD PID FD MOUNT INUM MODE SZ|DV R/W NAME\n"
+            quiet = {"exit": 0, "stdout": header, "stderr": ""}
+            churn = quiet | {"stderr": "fstat: kinfo_getfile(): No such process\n"}
+            busy = quiet | {"stdout": header + f"user process 42 mmap / 12 -r-- 64 r {payload.name}\n"}
+            initial = quiet | {"stdout": "21 /bin/sh\n"}
+
+            def observations(*after_ps):
+                replies = iter((initial, *after_ps))
+                return active_references([payload.name], lambda argv: next(replies))
+
+            self.assertEqual(observations(churn, quiet)["file_probes"], 2)
+            self.assertEqual(observations(churn, busy)["processes"], [42])
+            with self.assertRaisesRegex(ValueError, "did not settle"):
+                observations(churn, churn, churn)
+            for diagnostic in (quiet | {"stderr": "unrelated warning\n"}, churn | {"stdout": busy["stdout"]}):
+                with self.assertRaisesRegex(ValueError, "inventory is unavailable"):
+                    observations(diagnostic)
+
     def test_dragonfly_uses_the_wide_path_inventory_without_its_filename_filter(self):
         calls = []
         def query(argv):
