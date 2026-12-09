@@ -9,13 +9,13 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")
         linux_common = debian - {"debian-ufs2-helper"}
-        self.assertEqual(len(debian), 31)
+        self.assertEqual(len(debian), 32)
         self.assertIn("debian-ufs2-helper", debian)
         self.assertIn("credential-smoke", linux_common)
         self.assertEqual(supported_operations("ubuntu"), linux_common | {"linux-ufs1-file"})
         self.assertEqual(supported_operations("freebsd"),
                          (linux_common - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage",
-                                          "linux-keyslots", "linux-cross-mode"})
+                                          "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace"})
                          | {"freebsd-geli-profile"})
         self.assertEqual(supported_operations("dragonflybsd"),
                          supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile"})
@@ -73,6 +73,23 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
         for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'):
             self.assertNotIn('desktop-mismatch', supported_operations(host))
+
+    def test_l05_uses_the_bound_luks2_storage_adapter_and_fuse_capabilities(self):
+        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.storage_recipe import storage_case_recipe
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+
+        for host in LINUX:
+            case = SimpleNamespace(recipe=storage_case_recipe(host, "L05"))
+            context = {"inputs": object(), "identity": SimpleNamespace(host_id=host),
+                       "state": {}, "archive": object(), "lock": object()}
+            self.assertEqual(required_capabilities(case.recipe),
+                             {"kernel.module.dm_crypt", "kernel.module.fuse", "host.linux-ufs2"})
+            self.assertEqual(required_tools(case.recipe), {"python", "cc"})
+            with patch("lurker_lab.suites.operations.linux_storage_smoke") as native:
+                execute_case(case, context)
+                native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"],
+                                               context["archive"], context["lock"])
 
     def test_linux_storage_frontends_dispatch_keeps_its_frozen_inputs_and_original_lock(self):
         from lurker_lab.suites.catalog import LINUX

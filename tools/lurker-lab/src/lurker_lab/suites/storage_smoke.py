@@ -25,7 +25,7 @@ from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import cleanup_storage_smoke
-from .linux_ufs_module import read_ufs_formatter, read_ufs_module
+from .linux_ufs_module import admit_corrected_ufs2_driver, read_ufs_formatter, read_ufs_module
 
 
 def storage_leaf_matches(path,expected,uid,gid):
@@ -125,6 +125,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     d02=expected['operation']=='debian-ufs2-helper'
     d04=expected['operation']=='fedora-ufs2-namespace'
     d05 = expected['id'] == 'D05'
+    l05 = expected['id'] == 'L05'
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
     driver_sha256 = None
     if d02:
@@ -138,13 +139,15 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.block('setup',{'capability':'unrelated-account','problem':str(error)})
         verify_leap_rpm(case,inputs,identity,state)
         driver_sha256=verify_ufs_drivers(case,identity,inputs.native_providers or {})
+    elif l05:
+        driver_sha256=admit_corrected_ufs2_driver(case,inputs)
     if ufs1:
         module=read_ufs_module(identity)
         if not module['ready']:
             case.block('setup',{'capability':'kernel.module.ufs','observed':module})
         case.add_evidence('ufs-module-selection',module)
         case.check('ufs-module-selected',True)
-    if ufs1 or d02 or d04 or d05:
+    if ufs1 or d02 or d04 or d05 or l05:
         formatter=read_ufs_formatter(environment)
         if not formatter['ready']:
             case.block('setup',{'capability':'tool.makefs-freebsd','observed':formatter})
@@ -170,7 +173,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if before.get('valid') is not True:
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
-    fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 else {}
+    fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 or l05 else {}
     fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture}
     try:fixture=fixtures[identity.system](case,inputs,identity,environment,owner,**fixture_options)
     except (OSError,ValueError):
@@ -231,6 +234,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                          'NetBSD': ('kernel_vnodes', 'kernel_cgd')}[identity.system]
             case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
                        and all(release[name] == 0 for name in (*resources, 'process_references')))
+            if l05:
+                case.check('close-'+phase+'-ufs2-driver-terminal',release.get('ufs2_driver_terminal') is True)
             if phase == 'write' and expected['id'] == 'N01':
                 netbsd_missing_sidecar(case, frontend, fixture, secret)
         final=observe('verify-closed','source-identity-stable')

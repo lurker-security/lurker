@@ -117,6 +117,38 @@ class StorageFixtureControls(unittest.TestCase):
         self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, allow_ufs=True)['state']['status'],
                          'retired')
 
+    def test_ufs2_close_proves_the_original_driver_is_terminal_before_release(self):
+        self.owner['host_id'] = 'fedora'
+        request = self.request | {'filesystem': {'type': 'ufs2', 'driver_sha256': 'a' * 64}}
+
+        def action(name):
+            return storage_fixture_operation(request | {'action': name}, allow_ufs=True)
+
+        claim = action('prepare')['claim']
+        Path(claim['image']).write_bytes(b'inert')
+        profile = {'uuid': 'original', 'payload_bytes': 520093696}
+        self.probe.return_value = ({'device': 1, 'inode': 2}, profile)
+        action('bind-source')
+        mount = {'root': {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}}
+        mapper = {'name': 'inert-fixture-mapper-' + uuid.uuid4().hex, 'path': str(self.base/'absent'),
+                  'loop': '/dev/loop7'}
+        process = {'pid': 27, 'start_ticks': 100}
+        chain = {'mapper': mapper, 'mount': mount, 'profile': profile,
+                 'ufs2': {'driver': {'process': process}, 'filesystem_id': ['00000001', '00000002']}}
+        prefix = 'lurker_lab.suites.linux_storage_fixture.'
+        with (patch(prefix+'linux_mount_identity', return_value=mount),
+              patch(prefix+'linux_ufs_mapper', return_value=mapper),
+              patch(prefix+'observe_linux_storage', return_value=chain),
+              patch(prefix+'linux_process_stat', return_value=process | {'state': 'S'}) as driver):
+            action('observe-open-write')
+            with self.assertRaisesRegex(ValueError, 'driver remains'):
+                action('observe-close-write')
+            self.assertEqual(action('inspect')['state']['status'], 'open')
+            driver.side_effect = ProcessLookupError()
+            released = action('observe-close-write')['state']
+        self.assertIs(released['release']['ufs2_driver_terminal'], True)
+        self.assertEqual(released['status'], 'closed')
+
 
 class FrozenStorageFixtureControls(unittest.TestCase):
     def test_frozen_stdlib_program_has_no_formatter_mount_dispatch_or_sdk_import(self):

@@ -175,6 +175,8 @@ def storage_fixture_operation(request, *, allow_ufs=False):
                         and current['state'] not in {'Z','X','x'}):
                     raise ValueError('installed UFS2 driver remains after normal close')
             released=encrypted_control_unreferenced(claim)
+            if kind=='ufs2':
+                released['ufs2_driver_terminal']=True
             state.update(status='closed',next_phase=index+1,current_chain=None,release=released)
         elif action=='retire':
             if state['status'] not in {'prepared','closed'}:raise ValueError('installed storage cannot retire an open or uncertain fixture')

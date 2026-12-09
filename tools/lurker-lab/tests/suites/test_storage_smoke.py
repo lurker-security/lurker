@@ -116,6 +116,8 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             elif action.startswith('observe-close-'):
                 native.state.update(status='closed',next_phase=native.state['next_phase']+1,
                                     release={'kernel_loops':0,'process_references':0})
+                if ufs2_driver_sha256 is not None:
+                    native.state['release']['ufs2_driver_terminal']=True
             elif action=='verify-closed':self.assertEqual(native.state['status'],'closed')
             elif action=='retire':native.state['status']='retired'
             else:raise AssertionError('unexpected native action')
@@ -136,7 +138,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         else:
             ids=['namespace-'+name for name in NAMESPACE_ACTIONS] if phase=='namespace' else ['payload-'+phase+'-'+name for name in payload_actions(phase)]
         for index,identifier in enumerate(ids):case.check(identifier,not (self.bad_payload and index==4))
-        if case.recipe['id']=='D04' and phase=='namespace':
+        if case.recipe['id'] in {'D04','L05'} and phase=='namespace':
             case.check('namespace-worker-exit',0,exit_value=0)
         case.check(('namespace-' if phase=='namespace' else 'payload-'+phase+'-')+'source-chain-stable',True)
         return {'receipt': {'profile_identity': {'database': {'inode': 17}, 'directory': {'inode': 11}}}}
@@ -229,6 +231,23 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(self.fixtures[-1].claim['filesystem'],{'type':'ufs2','driver_sha256':'a'*64})
         self.assertEqual(self.payload_calls,['write','namespace','append','verify'])
         self.assertEqual((case.status,case.cleanup,self.native_calls[-1]),('PASS','clean','retire'))
+
+    def test_l05_records_each_released_driver_after_the_ufs2_namespace_and_payload(self):
+        case = self.make_case("L05")
+        module = "lurker_lab.suites.storage_smoke."
+
+        def admit(current, inputs):
+            current.check("corrected-ufs2-driver-match", True)
+            return "a" * 64
+
+        with (patch(module+"admit_corrected_ufs2_driver", side_effect=admit),
+              patch(module+"read_ufs_formatter", return_value={"ready": True})):
+            self.run_case(case)
+        self.assertEqual([step["id"] for step in case.steps], case.planned["assertions"])
+        self.assertEqual(self.payload_calls, ["write", "namespace", "append", "verify"])
+        terminal = [step["id"] for step in case.steps if step["id"].endswith("-ufs2-driver-terminal")]
+        self.assertEqual(terminal, [f"close-{phase}-ufs2-driver-terminal" for phase in ("write", "append", "verify")])
+        self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ("PASS", "clean", "retire"))
 
     def test_payload_failure_keeps_its_first_assertion_and_uses_one_ordinary_close(self):
         case=self.make_case('S03');self.bad_payload=True

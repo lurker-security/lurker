@@ -92,7 +92,7 @@ def linux_storage_route(request, owner, *, allow_ufs=False):
     if kind == "ufs1" and set(route) == {"type"} and owner.get("host_id") in {"archlinux", "ubuntu"}:
         return route
     if (kind == "ufs2" and set(route) == {"type", "driver_sha256"}
-            and owner.get("host_id") in {"debian", "fedora", "opensuse"}
+            and owner.get("host_id") in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}
             and isinstance(route["driver_sha256"], str)
             and re.fullmatch("[a-f0-9]{64}", route["driver_sha256"])):
         return route
