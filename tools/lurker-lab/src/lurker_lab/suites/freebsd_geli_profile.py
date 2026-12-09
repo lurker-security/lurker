@@ -7,7 +7,7 @@ def decode_geli_smoke_profile(packet, source_bytes, *, sector_size=4096):
     import struct
     # FreeBSD's packed version7 layout and native checksum range:
     # https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli.h
-    if type(sector_size) is not int or sector_size not in (512, 4096):
+    if sector_size is not None and (type(sector_size) is not int or sector_size not in (512, 4096)):
         raise ValueError('GELI profile requires an expected encrypted sector size of 512 or 4096 bytes')
     if type(packet) is not bytes or len(packet) != 512 or type(source_bytes) is not int or source_bytes != 536870912:
         raise ValueError('GELI profile requires the fixed smoke image and final 512-byte provider sector')
@@ -15,10 +15,11 @@ def decode_geli_smoke_profile(packet, source_bytes, *, sector_size=4096):
         raise ValueError('GELI profile has a different native format or metadata version')
     flags, algorithm, key_bits, authentication = struct.unpack_from('<IHHH', packet, 20)
     provider_bytes, sector_bytes, keys, iterations = struct.unpack_from('<QIBi', packet, 30)
+    matching_sector = sector_bytes in (512, 4096) if sector_size is None else sector_bytes == sector_size
     # Native eli_init enables AUTORESIZE unless its caller supplies -R.
     # https://github.com/freebsd/freebsd-src/blob/releng/15.1/lib/geom/eli/geom_eli.c
     if (flags != 0x200 or algorithm != 22 or key_bits != 256 or authentication != 0
-            or provider_bytes != source_bytes or sector_bytes != sector_size or keys != 1 or iterations != 600000):
+            or provider_bytes != source_bytes or not matching_sector or keys != 1 or iterations != 600000):
         raise ValueError('GELI profile differs from the fresh password AES-XTS smoke policy')
     if not any(packet[47:111]) or not any(packet[111:303]) or packet[511] != 0:
         raise ValueError('GELI private metadata or provider-sector padding is invalid')

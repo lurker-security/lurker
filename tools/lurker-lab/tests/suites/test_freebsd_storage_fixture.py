@@ -95,6 +95,22 @@ class FreeBSDFixtureControls(unittest.TestCase):
         self.assertEqual(self.action('retire')['state']['status'], 'retired')
         self.assertFalse(Path(claim['image']).exists())
 
+    def test_profile_only_fixture_binds_filesystem_and_refuses_mount_observations(self):
+        profile = {'profile_filesystem': 'xfs'}
+        claim = self.action('prepare', **profile)['claim']
+        self.assertEqual(claim['profile_filesystem'], 'xfs')
+        Path(claim['image']).write_bytes(b'fixture bytes only; not a product image')
+        self.source.return_value = {'device': 1, 'inode': 2}, {'format': 'geli', 'sector_bytes': 512}
+        bound = self.action('bind-source', **profile)
+        self.assertEqual(bound['state']['status'], 'closed')
+        self.assertEqual(bound['claim']['profile']['sector_bytes'], 512)
+        for extra in ({}, {'profile_filesystem': 'btrfs'}, {'profile_filesystem': None}):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.action('inspect', **extra)
+        with self.assertRaises(ValueError):
+            self.action('observe-open-write', **profile, expected_mount={'source': '/dev/md1.eli'})
+        self.assertEqual(self.action('retire', **profile)['state']['status'], 'retired')
+
     def test_original_three_phases_are_ordered_and_caller_mount_is_forwarded(self):
         claim = self.bind()
         chain = self.chain(claim)
