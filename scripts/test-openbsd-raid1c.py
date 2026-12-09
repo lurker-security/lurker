@@ -24,12 +24,14 @@ SPEC.loader.exec_module(BASE)
 
 
 def arguments(binary, action, source, *, mountpoint=None, peer=None, kind=None,
-              degraded=False, size_gb="0.125"):
+              degraded=False, size_gb="0.125", keyfile=None):
     command = [str(binary), "--color=never", action, "--type", kind or ("raid1c" if action == "create" else "auto")]
     if peer is not None:
         command.extend(["--member", str(peer)])
     if degraded:
         command.append("--degraded")
+    if keyfile is not None:
+        command.extend(["--key-file", str(keyfile)])
     command.append(str(source))
     if action == "create":
         command.append(size_gb)
@@ -88,6 +90,25 @@ def native_headers(paths):
     return result
 
 
+def healthy_mirror(listing, disk, expected):
+    volume = None
+    members = {}
+    for line in listing.splitlines():
+        fields = line.split()
+        if not fields or fields[0] == "Volume":
+            continue
+        if fields[0] == "softraid0":
+            if volume is not None or len(fields) != 6 or fields[4:] != [disk, "RAID1C"]:
+                return False
+            volume = fields[2]
+        elif (len(fields) < 6 or fields[0] not in {"0", "1"} or fields[0] in members
+              or fields[1] != "Online" or not re.fullmatch(r"<vnd[0-9]+a>", fields[-1])):
+            return False
+        else:
+            members[fields[0]] = fields[-1][1:-1]
+    return volume == "Online" and len(members) == 2 and members == expected
+
+
 def private_binary(binary):
     """An explicit root-controlled executable; permit the sticky /tmp ancestor."""
     for path in [binary, *binary.parents]:
@@ -109,6 +130,7 @@ class MirrorSuite(BASE.Suite):
         self.peer = self.member_parent / "peer 密碼 with spaces.img"
         self.descriptor = Path(str(self.source) + ".raid1c.json")
         self.held = None
+        self.held_member = None
         self.result.update(suite="openbsd-raid1c-cli", harness_sha256=BASE.file_hash(Path(__file__)), profile="two members; native AES-XTS/bcrypt_pbkdf; FFS2",
                            size_gb_per_member=options.size_gb,
                            long_parent=options.long_parent, member_parent=str(self.member_parent),
@@ -146,19 +168,19 @@ class MirrorSuite(BASE.Suite):
         return {"vnconfig": self.native(["/sbin/vnconfig", "-l"]),
                 "bioctl": self.native(["/sbin/bioctl", "softraid0"]), "sessions": self.records()}
 
-    def member_snapshot(self):
-        paths = [self.source, self.peer, self.descriptor]
+    def member_snapshot(self, extra_paths=()):
+        paths = [self.source, self.peer, self.descriptor, *extra_paths]
         if self.held is not None:
             paths.append(self.held)
-        return {str(path): BASE.snapshot(path) for path in paths if path.exists()}
+        return {str(path): BASE.snapshot(path) for path in paths if os.path.lexists(path)}
 
-    def guarded_rejection(self, argv, *, password=None, unchanged_hash=True, diagnostic=None):
+    def guarded_rejection(self, argv, *, password=None, unchanged_hash=True, diagnostic=None, extra_paths=()):
         before_state = self.footprint()
-        before_files = self.member_snapshot() if unchanged_hash else None
+        before_files = self.member_snapshot(extra_paths) if unchanged_hash else None
         self.cli(argv, expected=False, password=password)
         if self.footprint() != before_state:
             raise AssertionError("Rejected command changed native resources or the ownership journal; retained")
-        if before_files is not None and self.member_snapshot() != before_files:
+        if before_files is not None and self.member_snapshot(extra_paths) != before_files:
             raise AssertionError("Rejected command changed member/descriptor bytes or identity; retained")
         if os.path.ismount(self.other_mount):
             raise AssertionError("Rejected command mounted the duplicate target; retained")
@@ -177,6 +199,13 @@ class MirrorSuite(BASE.Suite):
         members = [(self.descriptor.parent / p).resolve() for p in value.get("member_paths", [])]
         if members != [self.source, self.peer]:
             raise AssertionError("Descriptor does not identify both newly published member files")
+        if os.path.samefile(self.source, self.peer):
+            raise AssertionError("The two published member files have the same identity")
+        headers = native_headers(members)
+        if ({entry["array_uuid"] for entry in headers.values()} != {value["array_uuid"]}
+                or {entry["member_index"] for entry in headers.values()} != {0, 1}):
+            raise AssertionError("The published files and descriptor do not identify one two-member array")
+        self.result["created_member_headers"] = headers
         require_idle(self.footprint())
 
     def mount(self, password=None, target=None, expected=True,
@@ -221,11 +250,53 @@ class MirrorSuite(BASE.Suite):
                                    password=self.password, unchanged_hash=False)
             self.verify()
 
+    def duplicate_member(self):
+        self.guarded_rejection(
+            self.command("mount", peer=self.source, kind="raid1c", mountpoint=self.other_mount),
+            password=self.password, diagnostic="members must have distinct, non-empty paths",
+        )
+
+    def crypto_keyfile(self):
+        keyfile = self.root / "regular keyfile.bin"
+        descriptor = os.open(keyfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(bytes(range(32)))
+        target = self.root / "rejected CRYPTO.img"
+        argv = self.command("create", target, kind="softraid", keyfile=keyfile)
+        self.guarded_rejection(
+            argv, diagnostic="native keydisk is not a regular keyfile", extra_paths=(keyfile, target),
+        )
+
     def busy_session(self):
         before = self.footprint()
         super().busy()
         if self.footprint() != before or not self.records():
             raise AssertionError("Busy close changed the live mirror ownership/session")
+
+    def healthy_status(self):
+        records = list(self.records().values())
+        if len(records) != 1 or not re.fullmatch(r"/dev/sd\d+a", records[0].get("mapped") or ""):
+            raise AssertionError("Cannot identify the owned healthy array in its journal")
+        record = records[0]
+        disk = record["mapped"].removeprefix("/dev/")[:-1]
+        members = record["mirror"]["members"]
+        headers = native_headers((self.source, self.peer))
+        if {entry["array_uuid"] for entry in headers.values()} != {record["mirror"]["uuid"]}:
+            raise AssertionError("The mounted array differs from the published member headers")
+        expected = {}
+        for member in members:
+            target = Path(member["target"])
+            backing = member["backing"]
+            if target not in {self.source, self.peer} or not re.fullmatch(r"/dev/vnd\d+c", backing or ""):
+                raise AssertionError("Healthy array journal has an unexpected member or backing")
+            expected[str(headers[target.name]["member_index"])] = backing.removeprefix("/dev/")[:-1] + "a"
+        if set(expected) != {"0", "1"} or len(set(expected.values())) != 2 or len(members) != 2:
+            raise AssertionError("Healthy array journal does not identify two distinct member devices")
+        listing = self.native(["/sbin/bioctl", disk])
+        self.result["native_healthy_status"] = listing
+        self.save()
+        if not healthy_mirror(listing, disk, expected):
+            raise AssertionError("The native RAID1C array and both identified members must be online")
 
     def degraded_status(self, case):
         values = list(self.records().values())
@@ -240,6 +311,7 @@ class MirrorSuite(BASE.Suite):
 
     def degraded_survivor(self):
         self.held = self.root / "held missing primary.img"
+        self.held_member = self.source
         self.source.rename(self.held)
         self.guarded_rejection(self.command("mount", mountpoint=self.mountpoint), password=self.password)
         self.guarded_rejection(self.command("mount", kind="raid1c", peer=self.peer, degraded=True, mountpoint=self.mountpoint),
@@ -252,7 +324,7 @@ class MirrorSuite(BASE.Suite):
         # The documented survivor-only recovery route also remains usable.
         self.mount(source=self.peer, kind="raid1c", degraded=True)
         self.verify(); self.degraded_status("secondary-survives-primary-missing"); self.close()
-        self.held.rename(self.source); self.held = None
+        self.restore_held_member()
         # Qualified OpenBSD8 behavior: recovering lone secondary1 renumbers it
         # to index0. Returning stale primary0 conflicts (observed generations
         # 12 versus8); reject it without writes, never normalize native headers.
@@ -266,6 +338,13 @@ class MirrorSuite(BASE.Suite):
         self.mount(source=self.peer, kind="raid1c", degraded=True)
         self.verify(); self.degraded_status("survivor-still-readable-after-conflicting-return-refused"); self.close()
         self.result["native_member_headers"] = native_headers([self.source, self.peer]); self.save()
+
+    def restore_held_member(self):
+        if self.held is None or self.held_member not in {self.source, self.peer} or os.path.lexists(self.held_member):
+            raise AssertionError("Held member has no vacant original pathname; preserve it for inspection")
+        self.held.rename(self.held_member)
+        self.held = None
+        self.held_member = None
 
     def normal_cleanup(self):
         errors = []
@@ -284,12 +363,12 @@ class MirrorSuite(BASE.Suite):
                     self.cli(self.command("unmount", Path(source)))
                 except Exception as error:
                     errors.append(str(error))
-        if self.held is not None and self.held.exists() and not self.source.exists():
-            self.held.rename(self.source); self.held = None
         self.result["cleanup_errors"] = errors
         if errors or self.records() or any(os.path.ismount(p) for p in [self.mountpoint, self.other_mount]):
             raise AssertionError("Normal CLI cleanup incomplete; owned artifacts/journals preserved")
         require_idle(self.footprint())
+        if self.held is not None and self.held.exists():
+            self.restore_held_member()
 
     def run(self):
         try:
@@ -302,9 +381,12 @@ class MirrorSuite(BASE.Suite):
             self.case("active-members-and-hardlink-aliases-refused", self.active_aliases)
             self.case("busy-close-preserves-array-and-journal", self.busy_session)
             self.case("normal-close", self.close)
+            self.case("o03-duplicate-member-refused", self.duplicate_member)
+            self.case("o03-crypto-keyfile-refused", self.crypto_keyfile)
             self.case("wrong-password-no-resources-or-byte-mutation", lambda: self.guarded_rejection(
                 self.command("mount", mountpoint=self.mountpoint), password=self.wrong))
             self.case("explicit-peer-mount", lambda: self.mount(kind="raid1c", peer=self.peer))
+            self.case("o01-explicit-peer-native-healthy", self.healthy_status)
             self.case("explicit-peer-persistence", self.verify)
             self.case("explicit-peer-close", self.close)
             self.case("auto-reopen", self.mount)
@@ -431,15 +513,18 @@ class InvokingOwnerSuite(MirrorSuite):
         records.append({"argv": argv, "log": str(log), "proof": value})
 
     def degraded_primary(self):
-        held = self.root / "held missing secondary.img"
-        self.peer.rename(held)
+        self.held = self.root / "held missing secondary.img"
+        self.held_member = self.peer
+        self.peer.rename(self.held)
+        self.guarded_rejection(self.command("mount", mountpoint=self.mountpoint), password=self.password)
         # Primary0 survives, so the missing secondary1 can later be identified
         # as offline without the secondary-only role conflict tested separately.
         self.mount(kind="raid1c", degraded=True)
+        self.user("read", "initial")
         self.user("write", "degraded-primary-newest")
         self.user("read", "degraded-primary-newest")
         self.degraded_status("primary-online-secondary-missing"); self.close()
-        held.rename(self.peer)
+        self.restore_held_member()
         self.mount(kind="raid1c", peer=self.peer, degraded=True)
         self.user("read", "degraded-primary-newest")
         self.degraded_status("stale-secondary-returned-offline")

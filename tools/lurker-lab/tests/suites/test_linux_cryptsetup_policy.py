@@ -34,6 +34,16 @@ class CryptsetupOptionPolicyControls(unittest.TestCase):
                           [b'/untrusted/cryptsetup',*self.arguments[1:]],self.arguments[:-1]+[b'private\0value']):
             with self.assertRaises(ValueError):cryptsetup_create_policy(arguments,self.stage,'format')
 
+    def test_ufs1_requires_the_explicit_native_sector_geometry(self):
+        valid = self.arguments + [b"--sector-size", b"512"]
+        for phase in ("format", "verify"):
+            self.assertEqual(cryptsetup_create_policy(valid, self.stage, phase, sector_bytes=512)["sector_bytes"], 512)
+        for changed in (self.arguments, valid[:-1] + [b"4096"], valid + [b"--sector-size", b"512"]):
+            with self.assertRaisesRegex(ValueError, "native .* options"):
+                cryptsetup_create_policy(changed, self.stage, "format", sector_bytes=512)
+        with self.assertRaises(ValueError):
+            cryptsetup_create_policy(valid, self.stage, "format")
+
     def test_initialization_accepts_only_writable_interactive_open_of_the_original_stage(self):
         arguments=[b'/usr/bin/cryptsetup',b'open',b'--type',b'luks',self.stage.encode(),b'lurker_image_123']
         value=cryptsetup_create_policy(arguments,self.stage,'initialize')

@@ -40,7 +40,11 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
-    if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage'}:
+    if recipe['operation'] == 'linux-ufs1-file':
+        return {'kernel.module.dm_crypt', 'kernel.module.ufs'}
+    if recipe['operation'] == 'fedora-ufs2-namespace':
+        return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'}
+    if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage','sqlite-profile'}:
         return set() if recipe['host']=='freebsd' else {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'linux-create-policy':
         return {'host.linux-filesystem'}
@@ -68,11 +72,14 @@ def required_tools(recipe):
         if recipe['host'] == 'macos':
             return {'python'}
         return {'python', 'gpg' if recipe['parameters']['retained_backend'] == 'gnupg' else 'openssl'}
+    if operation == "workspace-tests" and recipe["host"] == "dragonflybsd":
+        return {"git", "cargo", "rustc", "cc"}
     if operation in {"workspace-check", "workspace-tests"}:
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
         return {"git", "python", "cc"}
-    if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage"}:
+    if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage",
+                     "sqlite-profile", "linux-ufs1-file", "fedora-ufs2-namespace"}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}
@@ -174,7 +181,7 @@ def execute(request, job):
     inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
                          Path(request["tools_path"]), request["tools_sha256"],
                          native_providers={item['id']: item.get('observed', {}) for item in observed.get('capabilities', [])
-                                           if item['id'] == 'file.cms-shared' and item['status'] == 'ready'})
+                                           if item['id'] in {'file.cms-shared', 'host.linux-ufs2'} and item['status'] == 'ready'})
     state = {"artifacts": [{"name": "product-source", "kind": "source", "sha256": source["sha256"], "bytes": source["bytes"]}],
              "retained": [], "resources": [], "pending_cleanup": []}
     assets = load_json(frozen["files"]["source-assets.json"])

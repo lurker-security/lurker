@@ -1,0 +1,74 @@
+"""Find relocated Go notices owned by the selected openSUSE compiler RPM."""
+
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+from lurker_lab.common.records import sha256_file
+from lurker_lab.environment.protected_install import trusted_path
+
+from .rpm_program import RPM, RPM_DB, RPM_MACROS, RPM_RC
+
+
+def query(argv, environment, source):
+    command = subprocess.run(
+        argv, cwd=source, env=environment | {"LC_ALL": "C"}, stdin=subprocess.DEVNULL,
+        capture_output=True, text=True, timeout=30, check=True,
+    )
+    if command.stderr or len(command.stdout) > 4096 or len(command.stdout.splitlines()) != 1:
+        raise ValueError("Go notice discovery requires exactly one native result")
+    return command.stdout.strip()
+
+
+def opensuse_go_notices(inputs):
+    selected = Path(inputs.tools["go"])
+    active = shutil.which("go", path=inputs.environment["PATH"])
+    if not selected.is_absolute() or not active or not selected.samefile(active):
+        raise ValueError("Release PATH does not select the setup Go executable")
+
+    output = query([str(selected), "env", "GOROOT"], inputs.environment, inputs.source)
+    goroot = Path(output)
+    if not goroot.is_absolute() or str(goroot) != output or ".." in goroot.parts:
+        raise ValueError("Selected Go reported an invalid GOROOT")
+    if (goroot / "LICENSE").is_file():
+        # The release builder already uses the notices in a complete Go distribution.
+        return None
+
+    if goroot.parent != Path("/usr/lib64/go") or re.fullmatch(r"[0-9]+\.[0-9]+", goroot.name) is None:
+        raise ValueError("Selected Go has no runtime license in its SDK or expected Leap RPM layout")
+
+    compiler = goroot / "bin/go"
+    directory = Path("/usr/share/doc/packages/go") / goroot.name
+    package_command = [
+        RPM, "--rcfile", RPM_RC, "--macros", RPM_MACROS, "--dbpath", RPM_DB,
+        "-qf", "--qf", "%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\n",
+    ]
+    for path in (RPM, RPM_RC, RPM_MACROS, RPM_DB, compiler, directory):
+        trusted_path(path)
+    if not selected.samefile(compiler):
+        launcher, alternatives = Path("/usr/bin/go"), Path("/usr/bin/alts")
+        trusted_path(launcher)
+        trusted_path(alternatives)
+        if (not selected.samefile(launcher) or not launcher.samefile(alternatives)
+                or query([str(alternatives), "-t", "go"], inputs.environment, inputs.source) != str(compiler)):
+            raise ValueError("Selected Go does not resolve to the recorded native compiler")
+
+    def owner(path):
+        return query([*package_command, str(path)], inputs.environment, inputs.source)
+
+    package = owner(compiler)
+    fields = package.split("\t")
+    if len(fields) != 4 or fields[0] != "go" + goroot.name or fields[3] != "x86_64":
+        raise ValueError("Selected GOROOT does not belong to its native Go RPM")
+
+    files = {}
+    for name in ("LICENSE", "PATENTS", "NOTICE", "COPYRIGHT"):
+        path = directory / name
+        if name != "LICENSE" and not path.exists():
+            continue
+        trusted_path(path)
+        if path.is_symlink() or not path.is_file() or owner(path) != package:
+            raise ValueError("Go runtime notice is outside the selected compiler RPM")
+        files[name] = sha256_file(path)
+    return {"directory": str(directory), "goroot": output, "package": fields, "files": files}

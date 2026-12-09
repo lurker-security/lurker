@@ -49,7 +49,7 @@ class UnixStageTests(unittest.TestCase):
         with tarfile.open(path, "w:gz") as archive:
             for name, data in {**files, MANIFEST: json_bytes(manifest)}.items():
                 entry = tarfile.TarInfo("lurker/" + name)
-                entry.mode = 0o755 if name.startswith("bin/") else 0o644
+                entry.mode = 0o755 if manifest["files"].get(name, {}).get("executable") else 0o644
                 entry.size = len(data)
                 archive.addfile(entry, io.BytesIO(data))
             for entry in extra:
@@ -170,6 +170,28 @@ class UnixStageTests(unittest.TestCase):
                 manifest["native_dependencies"] = [{"file": "unrelated", "bundled": True, "dependencies": []}]
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
                 self.inspect(files, manifest)
+
+    def test_freebsd_cryfs_provenance_requires_empty_patches_and_matching_engine(self):
+        files, manifest = payload()
+        manifest.update(os="FreeBSD", architecture="amd64", selected_backends=["cryfs"])
+        engine = "libexec/lurker/backends/cryfs"
+        evidence = "share/lurker/provenance/cryfs.json"
+        files[engine] = b"inert engine bytes"
+        engine_sha = hashlib.sha256(files[engine]).hexdigest()
+        manifest["files"][engine] = {"sha256": engine_sha, "executable": True}
+        original = {"backend": "cryfs", "patches": {}, "sha256": engine_sha}
+
+        def observe(provenance):
+            files[evidence] = json_bytes(provenance)
+            manifest["files"][evidence] = {"sha256": hashlib.sha256(files[evidence]).hexdigest(), "executable": False}
+            archive = self.archive(files, manifest)
+            return inspect_archive(archive, sha256_file(archive), COMMIT, "FreeBSD", "amd64")
+
+        self.assertEqual(observe(original)["backend_evidence"], {"cryfs": {"patches": {}, "sha256": engine_sha}})
+        for changes in ({"patches": {"altered.patch": "0"*64}}, {"patches": None}, {"sha256": "0"*64},
+                        {"backend": "gocryptfs"}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "FreeBSD CryFS provenance"):
+                observe(original | changes)
 
     def test_invalid_stage_is_a_fixed_failed_observation_from_the_cli(self):
         files, manifest = payload()

@@ -1,0 +1,133 @@
+"""Check owner and unrelated-account access on a reopened D05 UFS2 mount."""
+
+import errno
+import os
+from pathlib import Path
+import pwd
+import stat
+
+from .bundles import load_json
+from .linux_guard import root_path
+from .payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
+from .payload_spec import payload_expectations
+
+
+# Run under the native 'nobody' account. A successful parent traversal makes
+# the subsequent permission results observations of the mounted filesystem.
+UNRELATED_ACCESS = r"""
+import json
+import os
+from pathlib import Path
+import sys
+
+mount = Path(sys.argv[1])
+os.chdir(mount.parent)
+payload_directory = mount.name + '/' + sys.argv[2]
+page = payload_directory + '/page.txt'
+common = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+observations = {}
+for label, target, flags in (
+    ('open-root', mount.name, os.O_RDONLY | os.O_DIRECTORY),
+    ('open-payload-directory', payload_directory, os.O_RDONLY | os.O_DIRECTORY),
+    ('open-page-read', page, os.O_RDONLY),
+    ('open-page-write', page, os.O_WRONLY),
+):
+    try:
+        descriptor = os.open(target, flags | common)
+    except OSError as error:
+        observations[label] = error.errno
+    else:
+        os.close(descriptor)
+        observations[label] = 0
+print(json.dumps({
+    'parent': os.getcwd(), 'namespace': os.readlink('/proc/self/ns/mnt'),
+    'uid': os.getuid(), 'euid': os.geteuid(), 'gid': os.getgid(), 'egid': os.getegid(),
+    'groups': os.getgroups(), 'observations': observations,
+}, sort_keys=True))
+"""
+
+ACTIONS = {"open-root", "open-payload-directory", "open-page-read", "open-page-write"}
+
+
+def unrelated_access_denied(value, account, mount, owner_uid, owner_gid):
+    if not isinstance(value, dict) or set(value) != {
+        "parent", "namespace", "uid", "euid", "gid", "egid", "groups", "observations",
+    }:
+        return False
+    actions = value["observations"]
+    return (
+        value["parent"] == str(Path(mount["mountpoint"]).parent)
+        and value["namespace"] == mount["namespace"]
+        and account.pw_uid not in {0, owner_uid}
+        and account.pw_gid not in {0, owner_gid}
+        and type(value["uid"]) is int and type(value["euid"]) is int
+        and value["uid"] == value["euid"] == account.pw_uid
+        and type(value["gid"]) is int and type(value["egid"]) is int
+        and value["gid"] == value["egid"] == account.pw_gid
+        and isinstance(value["groups"], list)
+        and all(type(group) is int for group in value["groups"])
+        and value["groups"] in ([], [account.pw_gid])
+        and isinstance(actions, dict) and actions.keys() == ACTIONS
+        and all(type(error) is int and error in {errno.EACCES, errno.EPERM}
+                for error in actions.values())
+    )
+
+
+def unrelated_account():
+    account = pwd.getpwnam("nobody")
+    if (account.pw_uid in {0, os.getuid()} or account.pw_gid in {0, os.getgid(), *os.getgroups()}):
+        raise ValueError("D05 requires an unprivileged account with distinct UID and GID")
+    return account
+
+
+def verify_reopened_access(case, fixture):
+    if (fixture.identity.host_id != "opensuse" or fixture.state["status"] != "open"
+            or fixture.state["next_phase"] != 2):
+        raise ValueError("D05 access requires the original verification reopen")
+
+    account = unrelated_account()
+    owner_uid, owner_gid = fixture.identity.uid, fixture.claim["gid"]
+    with fixture.mount_guard() as guard:
+        mount = guard.check(writable=True)
+        root_path(Path(guard.path).parent, directory=True)
+        payload = PayloadDirectory(guard)
+        try:
+            _, page = payload.read("page.txt")
+            meta = payload.check(writable=True)
+        finally:
+            payload.close()
+        case.add_evidence("reopened-owner-access", {"mount": mount, "directory": meta, "page": page})
+        expected = payload_expectations("verify")["page.txt"]
+        case.check(
+            "reopened-ufs2-owner-access",
+            os.getuid() == os.geteuid() == owner_uid
+            and os.getgid() == os.getegid() == owner_gid
+            and all(item["uid"] == owner_uid and item["gid"] == owner_gid
+                    for item in (mount["root"], meta, page))
+            and stat.S_IMODE(mount["root"]["mode"]) == stat.S_IMODE(meta["mode"]) == 0o700
+            and stat.S_IMODE(page["mode"]) == 0o600
+            and all(page[key] == expected[key] for key in ("bytes", "sha256")),
+        )
+        argv = [
+            fixture.identity.sudo, "-n", "-u", "#" + str(account.pw_uid), "-g", "#" + str(account.pw_gid),
+            fixture.python, "-I", "-S", "-B", "-c", UNRELATED_ACCESS, guard.path, PAYLOAD_DIRECTORY,
+        ]
+        operation = case.operation("unrelated-ufs2-access", argv, case.work, fixture.environment, timeout_seconds=30)
+        observed = None
+        if operation["status"] == "completed" and operation["exit"] == 0 and not case.retained:
+            try:
+                with Path(operation["log"]).open("rb") as stream:
+                    packet = stream.read(4097)
+                if len(packet) <= 4096:
+                    observed = load_json(packet)
+                    guard.check(writable=True)
+            except (OSError, ValueError):
+                observed = None
+        case.add_evidence("reopened-unrelated-access", {"observed": observed})
+        case.check(
+            "reopened-ufs2-unrelated-access-denied",
+            unrelated_access_denied(observed, account, mount, owner_uid, owner_gid),
+            argv=operation["argv"], exit_value=operation["exit"],
+            duration_ms=operation["duration_ms"], log=operation["published_log"],
+            failure_reason="timeout" if case.retained else "assertion",
+        )

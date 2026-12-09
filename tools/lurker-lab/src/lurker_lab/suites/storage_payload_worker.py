@@ -11,7 +11,7 @@ import sys
 from lurker_lab.common.records import atomic_json,json_bytes
 from .bundles import load_json
 from .linux_guard import administrator_python
-from .linux_storage_identity import administrator_storage_source
+from .linux_storage_identity import administrator_storage_source, linux_storage_route
 from .freebsd_storage_identity import administrator_freebsd_storage_source
 from .pkg_program import administrator_python as freebsd_administrator_python
 from .mount_probe import NativeMountProbe, compile_mount_probe
@@ -59,17 +59,25 @@ def storage_payload_manifest(path):
         raise ValueError('encrypted SQLite phase has a different original database identity')
     request=value['chain_request'];expected=value['expected_chain']
     native_key='md' if policy['system']=='FreeBSD' else 'loop'
-    if (not isinstance(request,dict) or set(request)!={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
+    fields={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
+    if 'ufs' in policy:
+        fields.add('filesystem')
+    if (not isinstance(request,dict) or set(request)!=fields
             or type(request['schema']) is not int or request['schema']!=1 or not isinstance(request['lock'],dict)
             or request['lock'].get('uid')!=os.getuid() or not isinstance(expected,dict)
             or expected.get('system')!=policy['system'] or expected.get('source')!=request['expected_image']
             or expected.get('mount')!=request['expected_mount'] or expected.get('image')!=request['image']):
         raise ValueError('encrypted mounted payload lacks its complete original native source chain')
     if policy['system']=='Linux':
-        if (expected.get('loop',{}).get('loop')!=request['loop'] or expected.get('btrfs',{}).get('filesystem')!='btrfs'
+        route=linux_storage_route(request,request['lock'],allow_ufs='ufs' in policy)
+        kind=route['type']
+        if (kind!=policy.get('ufs','btrfs') or expected.get('loop',{}).get('loop')!=request['loop']
+                or expected.get(kind,{}).get('filesystem')!=kind
                 or expected.get('profile',{}).get('cipher')!='aes-xts-plain64'
                 or expected.get('mapper',{}).get('target',{}).get('target')!='crypt'):
             raise ValueError('encrypted mounted payload lacks its original Linux crypt source chain')
+        if kind=='ufs2' and expected[kind].get('driver',{}).get('executable',{}).get('sha256')!=route['driver_sha256']:
+            raise ValueError('encrypted UFS2 payload driver differs from the setup digest')
     else:
         if (not all(isinstance(expected.get(name),dict) for name in ('md','geli','ufs2','profile','mount','geli_node'))
                 or not isinstance(request['md'],str) or re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})',request['md']) is None
@@ -102,7 +110,7 @@ def run_storage_payload(manifest,result):
     policy=storage_payload_profile(manifest['profile'])
     freebsd=policy['system']=='FreeBSD'
     python=freebsd_administrator_python() if freebsd else administrator_python()
-    program=administrator_freebsd_storage_source() if freebsd else administrator_storage_source()
+    program=administrator_freebsd_storage_source() if freebsd else administrator_storage_source(allow_ufs='ufs' in policy)
     def chain(label):
         nonlocal sequence
         sequence+=1;packet=journal/('request-'+str(sequence)+'.json');atomic_json(packet,manifest['chain_request'])
@@ -127,7 +135,8 @@ def run_storage_payload(manifest,result):
         probe=NativeMountProbe(compiled)
     observed=chain('before')
     mount=observed['mount']
-    if (mount['filesystem']!=policy['filesystem'] or mount['readonly'] or mount['root']['uid']!=os.getuid()
+    labels={'fuse','fuse.ufs'} if policy.get('ufs')=='ufs2' else {policy['filesystem']}
+    if (mount['filesystem'] not in labels or mount['readonly'] or mount['root']['uid']!=os.getuid()
             or mount['root']['gid']!=os.getgid() or mount['root']['mode']!=0o40700):
         raise ValueError('encrypted mounted payload root lacks its private writable caller identity')
     with MountGuard(manifest['chain_request']['mountpoint'],mount,os.getuid(),**({'probe':probe} if freebsd else {})) as guard:

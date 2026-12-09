@@ -12,7 +12,7 @@ The CLI embeds age. Install GnuPG and a compatible OpenSSL executable and libcry
 | FreeBSD | Install `gnupg` with pkg. Use a compatible native OpenSSL and matching library. |
 | NetBSD | Install pkgsrc `gnupg2`. Check `/usr/pkg/bin` and the native OpenSSL and library selection. |
 | OpenBSD | Install `gnupg` and native `openssl-4.0.3v0` for CMS ML-KEM. Select `/usr/local/bin/eopenssl40` and its matching libcrypto. Preserve compatible 3.5 packages required by other native tools. |
-| DragonFly BSD | Select packaged GnuPG and OpenSSL under `/usr/local`. Verify the selected cryptographic features. |
+| DragonFly BSD | Use the native GnuPG and OpenSSL packages. If setup reports either CMS ML-KEM capability as blocked, provide a compatible OpenSSL 3.6 or later with its matching libcrypto in a separate installation directory. Set `hosts.dragonflybsd.tools.openssl` to its absolute executable path in the site file and run setup again. |
 | macOS | Use Homebrew GnuPG and OpenSSL. Select the executable in the installed openssl@3 or openssl@4 prefix and matching libcrypto. |
 
 Verify the actual GnuPG recipient and passphrase modes and CMS provider operations with an isolated keyring and generated credentials. The [file cases](../TEST_SUITES/FILE_CRYPTO.md) define the expected results and per-backend prerequisite handling.

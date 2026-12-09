@@ -54,6 +54,80 @@ class Raid1cHarnessTests(unittest.TestCase):
         self.assertEqual(suite.cli.call_args.args[0][-1], str(missing))
         self.assertFalse(suite.mounted)
 
+    def test_o03_observes_duplicate_member_refusal_with_same_source(self):
+        suite = object.__new__(SUITE.MirrorSuite)
+        suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")
+        suite.source = Path("/tmp/lurker-owned/primary.img")
+        suite.other_mount = Path("/tmp/lurker-owned/other")
+        suite.password = b"private test password"
+        suite.guarded_rejection = mock.Mock()
+        suite.duplicate_member()
+        argv = suite.guarded_rejection.call_args.args[0]
+        self.assertEqual(argv[2:], ["mount", "--type", "raid1c", "--member", str(suite.source),
+                                    str(suite.source), str(suite.other_mount)])
+        self.assertEqual(suite.guarded_rejection.call_args.kwargs["password"], suite.password)
+        self.assertEqual(suite.guarded_rejection.call_args.kwargs["diagnostic"],
+                         "members must have distinct, non-empty paths")
+
+    def test_o01_binds_online_members_to_the_owned_native_array(self):
+        listing = ("Volume Status Size Device\n"
+                   "softraid0 0 Online 1000 sd1 RAID1C\n"
+                   " 0 Online 1000 0:0.0 noencl <vnd0a>\n"
+                   " 1 Online 1000 0:1.0 noencl <vnd1a>\n")
+        members = {"0": "vnd0a", "1": "vnd1a"}
+        self.assertTrue(SUITE.healthy_mirror(listing, "sd1", members))
+        for wrong in (listing.replace("sd1", "sd2"), listing.replace("softraid0 0 Online", "softraid0 0 Degraded"),
+                      listing.replace("1 Online", "1 Offline"), listing.replace("1 Online", "0 Online"),
+                      listing.replace("vnd1a", "vnd0a"), listing.replace("RAID1C", "CRYPTO")):
+            with self.subTest(wrong=wrong):
+                self.assertFalse(SUITE.healthy_mirror(wrong, "sd1", members))
+
+    def test_o03_detects_publication_by_rejected_crypto_create(self):
+        with tempfile.TemporaryDirectory() as root:
+            suite = object.__new__(SUITE.MirrorSuite)
+            suite.root = Path(root)
+            suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")
+            suite.source = suite.root / "primary"
+            suite.peer = suite.root / "peer"
+            suite.descriptor = suite.root / "descriptor"
+            suite.other_mount = suite.root / "other"
+            suite.held = None
+            suite.footprint = lambda: {}
+
+            def refuse_after_publication(argv, *, expected, password):
+                self.assertFalse(expected)
+                self.assertIsNone(password)
+                self.assertEqual(argv[2:5], ["create", "--type", "softraid"])
+                keyfile = Path(argv[argv.index("--key-file") + 1])
+                self.assertEqual(keyfile.read_bytes(), bytes(range(32)))
+                self.assertEqual(keyfile.stat().st_mode & 0o777, 0o600)
+                # Detect even a dangling link published at the new target.
+                Path(argv[-2]).symlink_to(suite.root / "absent")
+
+            suite.cli = refuse_after_publication
+            with self.assertRaisesRegex(AssertionError, "changed member/descriptor bytes or identity"):
+                suite.crypto_keyfile()
+
+    def test_o02_restores_either_held_member_only_at_its_vacant_path(self):
+        with tempfile.TemporaryDirectory() as root:
+            suite = object.__new__(SUITE.MirrorSuite)
+            suite.source = Path(root) / "primary"
+            suite.peer = Path(root) / "secondary"
+            for member in (suite.source, suite.peer):
+                with self.subTest(member=member):
+                    suite.held = Path(root) / "held"
+                    suite.held.write_bytes(b"member")
+                    suite.held_member = member
+                    member.symlink_to(Path(root) / "absent")
+                    with self.assertRaisesRegex(AssertionError, "no vacant original pathname"):
+                        suite.restore_held_member()
+                    self.assertEqual(suite.held.read_bytes(), b"member")
+                    member.unlink()
+                    suite.restore_held_member()
+                    self.assertIsNone(suite.held)
+                    self.assertIsNone(suite.held_member)
+                    self.assertEqual(member.read_bytes(), b"member")
+
     def test_failure_preservation_does_not_launch_cleanup_commands(self):
         suite = object.__new__(SUITE.MirrorSuite)
         suite.options = SimpleNamespace(preserve_failure=True)

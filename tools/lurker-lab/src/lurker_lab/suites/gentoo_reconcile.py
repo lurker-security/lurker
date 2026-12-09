@@ -3,7 +3,7 @@
 import inspect
 
 from .gentoo_program import AUDITOR_SOURCE
-from .gentoo_state import registration_snapshot
+from .gentoo_state import installation_evidence, registration_snapshot
 from .installed_files import observe_files
 from .linux_processes import active_references
 
@@ -69,7 +69,7 @@ def reconcile_installation(data):
         atom = '=app-crypt/lurker-' + candidate['version'] + '::lurker-local'
         flags = ['--ignore-default-opts', '--ask=n', '--color=n', '--nospinner', '--oneshot', '--nodeps',
                  '--usepkg=n', '--getbinpkg=n', '--buildpkg=n', '--autounmask=n', '--noreplace', '--jobs=1']
-        if process.get('argv') != portage_command(root, reference, 'emerge', [*flags, atom]):
+        if process.get('argv') != portage_command(root, reference, 'emerge', [*flags, atom], master=prepared.get('gentoo_repository')):
             raise ValueError('Gentoo terminal installer differs from the declared native command')
         for name in ('stdout', 'stderr'):
             path = root_path(previous/'install'/name)
@@ -100,6 +100,7 @@ def reconcile_installation(data):
                     'stage': 'installed' if pending['action'] == 'install' else 'reinstalled', 'sha256': candidate['sha256'],
                     'path': '/usr/lib/lurker/bin/lurker', 'files': observed, 'candidate_processes': references['processes'],
                     'initial_restored': False, 'native_log': 'Native completion verified by operational reconciliation. Original observer failure is preserved.',
+                    'portage': installation_evidence(registration, database, audit),
                     'reconciliation': data['reconciliation']}
         save_record(previous/'result.json', terminal)
         result = {'schema': 1, 'status': 'PASS', 'transaction': transaction, 'reconciliation': data['reconciliation'],
@@ -110,7 +111,7 @@ def reconcile_installation(data):
 
 
 ROOT_RECONCILE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in (
-    registration_snapshot, observe_files, active_references, reconcile_installation)) + '''
+    registration_snapshot, installation_evidence, observe_files, active_references, reconcile_installation)) + '''
 import sys
 try:
  raw=sys.stdin.buffer.read(2*1024**2+1)

@@ -11,9 +11,42 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
+    def test_regression_selection_freezes_r01_only_on_admitted_native_hosts(self):
+        hosts = sorted(LINUX | {'freebsd'})
+        registered = {host: supported_operations(host) for host in HOST_IDS}
+        catalog, rows = development_catalog(hosts, '1' * 64, registered, suite='regression')
+        self.assertEqual(catalog['kind'], 'regression-pilot')
+        sqlite = [row for row in rows if row['id'] == 'R01']
+        self.assertEqual([row['host'] for row in sqlite], hosts)
+        for row in sqlite:
+            self.assertEqual(len(row['requires']), 1)
+            self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
+        self.assertEqual(len(rows), 9 * len(hosts))
+        registered['freebsd'].remove('sqlite-profile')
+        with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
+            development_catalog(hosts, '1' * 64, registered, suite='regression')
+        with self.assertRaisesRegex(ValueError, 'Linux or FreeBSD'):
+            development_catalog(['netbsd'], '1' * 64, registered, suite='regression')
+
+    def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
+        registry = supported_operations("archlinux")
+        catalog, rows = development_catalog(["archlinux"], "1" * 64, registry, suite="linux-keyslots")
+        value = plan()
+        value.update(hosts=["archlinux"], plan=rows)
+        round_plan(value)
+        self.assertEqual(catalog["kind"], "keyslots-pilot")
+        self.assertEqual(len(rows), 10)
+        variants = [row for row in rows if row["id"] == "L01"]
+        self.assertEqual({row["key"].split("/")[2] for row in variants}, {"luks1", "luks"})
+        self.assertTrue(all(row["requires"][0].split("/")[:2] == ["archlinux", "B05"] for row in variants))
+        with self.assertRaisesRegex(ValueError, "linux-keyslots"):
+            development_catalog(["archlinux"], "1" * 64, registry - {"linux-keyslots"}, suite="linux-keyslots")
+        with self.assertRaisesRegex(ValueError, "requires Linux"):
+            development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="linux-keyslots")
+
     def test_each_host_must_admit_its_own_adapters_before_dispatch(self):
         registry = {host: supported_operations(host) for host in HOST_IDS}
-        expected = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian"), suite="implemented")
+        expected = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian") | supported_operations("macos"), suite="implemented")
         self.assertEqual(development_catalog(list(HOST_IDS), "1" * 64, registry, suite="implemented"), expected)
         registry["netbsd"].remove("cms-mixed")
         with self.assertRaisesRegex(ValueError, "cms-mixed"):
@@ -26,13 +59,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(list(HOST_IDS), "1" * 64, registry, suite="implemented")
 
     def test_combined_selection_runs_each_file_and_frontend_case_once_per_host(self):
-        registered = supported_operations("debian")
+        registered = supported_operations("debian") | supported_operations("macos")
         catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, registered, suite="implemented")
         value = plan()
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 341)
+        self.assertEqual(len(rows), 342)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -45,21 +78,20 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             35 if host in LINUX else 28 if host == 'freebsd' else 25 if host == "macos" else 26)
+                             35 if host in LINUX else 28 if host == 'freebsd' else 26)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
     def test_frontend_selection_registers_helper_and_credential_cases_on_all_hosts(self):
-        catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian"), suite="frontend")
+        catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian") | supported_operations("macos"), suite="frontend")
         value = plan()
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "frontend-pilot")
-        self.assertEqual(len(rows), 132)
+        self.assertEqual(len(rows), 133)
         for host in HOST_IDS:
             expected = ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"]
-            if host != "macos":
-                expected.insert(-1, "S05")
+            expected.insert(-1, "S05")
             if host in LINUX:
                 expected.insert(-1, "S06")
                 expected.insert(-1, "S07")

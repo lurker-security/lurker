@@ -6,7 +6,6 @@ import unittest
 
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.freebsd_storage_smoke import freebsd_backend_matches, freebsd_storage_smoke
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 
 
 class FreeBSDStorageSmokeControls(unittest.TestCase):
@@ -38,12 +37,11 @@ class FreeBSDStorageSmokeControls(unittest.TestCase):
         return '/usr/local/libexec/lurker/lurker-helper'
 
     def prepare_inputs(self, *args): return self.base('prepare_inputs', *args)
-    def payload(self, *args): return self.base('payload', *args)
+    def payload(self, *args, **kwargs): return self.base('payload', *args, **kwargs)
     def command(self, *args): return self.base('command', *args)
 
     def make_case(self, identifier):
-        with patch('test_storage_smoke.storage_smoke_recipe', side_effect=lambda host, name: storage_smoke_recipe('freebsd', name)):
-            return self.base('make_case', identifier)
+        return self.base('make_case', identifier)
 
     def fixture(self, case, inputs, identity, environment, owner):
         native = self.base('fixture', case, inputs, identity, environment, owner)

@@ -8,11 +8,41 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
+from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import read_json
 from lurker_lab.environment.gnupg_probe import close_agent, probe, socket_absent
 
 
 class GnuPGProbeTests(unittest.TestCase):
+    def test_probe_uses_configured_gpg_instead_of_path_fallback(self):
+        example = Path(__file__).resolve().parents[2] / "examples/site.toml"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            native, override = root / "native", root / "alternate"
+            native.mkdir()
+            override.mkdir()
+            for binary in (native / "gpg", override / "gpg", override / "gpgconf"):
+                binary.touch(mode=0o700)
+            site_file = root / "site.toml"
+            site_file.write_text(example.read_text() + f'\n[hosts.archlinux.tools]\ngpg = "{override / "gpg"}"\n')
+            host = load_site(site_file).hosts["archlinux"]
+
+            trace = MagicMock()
+            trace.records = []
+            trace.agent_identity = None
+            trace.succeeds.return_value = False
+            trace.run.return_value = CompletedProcess([], 0, b"--require-pqc-encryption\n", b"")
+            with patch("lurker_lab.environment.gnupg_probe.ProbeCommands", return_value=trace), \
+                 patch("lurker_lab.environment.gnupg_probe.close_agent", return_value=True) as close:
+                result = probe(host, {"PATH": str(native)}, root)
+            self.assertEqual(result[1]["observed"]["path"], str(override / "gpg"))
+            self.assertTrue(result[1]["observed"]["pqc_option"])
+            self.assertEqual(result[1]["status"], "blocked")
+            self.assertEqual(trace.run.call_args.args[1][0], str(override / "gpg"))
+            self.assertEqual(trace.succeeds.call_args.args[0], "pq-identity")
+            self.assertEqual(trace.succeeds.call_args.args[1][0], str(override / "gpg"))
+            self.assertEqual(close.call_args.args[0], override / "gpgconf")
+
     def test_long_socket_paths_do_not_hide_a_live_private_peer(self):
         previous = os.getcwd()
         with tempfile.TemporaryDirectory() as directory:

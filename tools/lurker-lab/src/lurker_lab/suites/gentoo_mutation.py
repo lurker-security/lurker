@@ -5,7 +5,7 @@ import inspect
 from .installed_files import observe_files
 from .linux_processes import active_references
 from .gentoo_program import AUDITOR_SOURCE
-from .gentoo_state import registration_snapshot
+from .gentoo_state import installation_evidence, registration_snapshot
 
 
 def mutate_gentoo(data):
@@ -43,6 +43,7 @@ def mutate_gentoo(data):
         audit = load_json(root_path(root/'package-audit.json').read_bytes())
         if audit.get('valid') is not True or audit.get('sha256') != candidate['sha256'] or audit.get('files') != candidate['files']:
             raise ValueError('native Gentoo transaction lost its protected full package audit')
+        master = prepared.get('gentoo_repository')
         public = ['/usr/lib/lurker', *sorted('/' + name for name in PUBLIC)]
         category = Path('/var/db/pkg/app-crypt')
         expected_path = category/('lurker-' + candidate['version'])
@@ -52,7 +53,7 @@ def mutate_gentoo(data):
             guard_owner(owner)
             if selected_packages() != selected:
                 raise ValueError('Portage selected-package state differs from its initial snapshot')
-            query = native_query(journal, label + '-registration', portage_command(root, reference, 'portageq', ['match', '/', 'app-crypt/lurker']), timeout=30, limit=1024**2)
+            query = native_query(journal, label + '-registration', portage_command(root, reference, 'portageq', ['match', '/', 'app-crypt/lurker'], master=master), timeout=30, limit=1024**2)
             registered = {'exit': query['exit'], 'stdout': Path(query['stdout']['path']).read_text(),
                           'stderr': Path(query['stderr']['path']).read_text()}
             registrations = sorted(str(path) for path in category.glob('lurker-*'))
@@ -63,6 +64,7 @@ def mutate_gentoo(data):
             observed = observe_files(candidate['files'])
             absent = absent_registration and len(observed['missing']) == observed['expected_files'] and not any(os.path.lexists(path) for path in public)
             installed = same_registration and observed['bytes_match'] and observed['admin_owned']
+            portage = None
             if installed:
                 database = registration_snapshot(expected_path, candidate, audit)
                 save_record(journal/(label + '-database.json'), database)
@@ -71,9 +73,10 @@ def mutate_gentoo(data):
                     save_record(recorded, database)
                 elif not recorded.exists() or load_json(root_path(recorded).read_bytes()) != database:
                     raise ValueError('Portage candidate registration changed after its admitted installation')
+                portage = installation_evidence(expected_path, database, audit)
             if not (absent or installed):
                 raise ValueError('native Gentoo registration and installed namespace have an unresolved partial state')
-            return {'registration': registered, 'files': observed, 'installed': installed, 'absent': absent}
+            return {'registration': registered, 'files': observed, 'installed': installed, 'absent': absent, 'portage': portage}
 
         def verify_stage(stage, observation):
             if (stage in {'installed', 'reinstalled'}) != observation['installed']:
@@ -143,7 +146,7 @@ def mutate_gentoo(data):
                 raise ValueError('Gentoo sealed repository changed before native installation')
             for index, atom in enumerate(audit['metadata']['dependencies']):
                 guard_owner(owner)
-                dependency = native_query(action_root, 'dependency-' + str(index), portage_command(root, reference, 'portageq', ['has_version', '/', atom]), timeout=30, limit=1024**2)
+                dependency = native_query(action_root, 'dependency-' + str(index), portage_command(root, reference, 'portageq', ['has_version', '/', atom], master=master), timeout=30, limit=1024**2)
                 code = dependency['exit']
                 native_log += Path(dependency['stdout']['path']).read_text() + Path(dependency['stderr']['path']).read_text()
                 if code != 0:
@@ -153,12 +156,12 @@ def mutate_gentoo(data):
                 atom = '=app-crypt/lurker-' + candidate['version'] + '::lurker-local'
                 flags = ['--ignore-default-opts', '--ask=n', '--color=n', '--nospinner', '--oneshot', '--nodeps',
                          '--usepkg=n', '--getbinpkg=n', '--buildpkg=n', '--autounmask=n', '--noreplace', '--jobs=1']
-                test = native_query(action_root, 'install-test', portage_command(root, reference, 'emerge', [*flags, '--pretend', atom]), timeout=120, limit=1024**2)
+                test = native_query(action_root, 'install-test', portage_command(root, reference, 'emerge', [*flags, '--pretend', atom], master=master), timeout=120, limit=1024**2)
                 code = test['exit']
                 native_log += Path(test['stdout']['path']).read_text() + Path(test['stderr']['path']).read_text()
                 if code == 0:
                     guard_owner(owner)
-                    installed = native_query(action_root, 'install', portage_command(root, reference, 'emerge', [*flags, atom]), timeout=3600, limit=1024**2)
+                    installed = native_query(action_root, 'install', portage_command(root, reference, 'emerge', [*flags, atom], master=master), timeout=3600, limit=1024**2)
                     code = installed['exit']
                     native_log += Path(installed['stdout']['path']).read_text() + Path(installed['stderr']['path']).read_text()
             after = snapshot(action_root, 'after', admit=True)
@@ -170,7 +173,7 @@ def mutate_gentoo(data):
             if before['installed']:
                 guard_owner(owner)
                 atom = '=app-crypt/lurker-' + candidate['version'] + '::lurker-local'
-                removed = native_query(action_root, 'erase', portage_command(root, reference, 'emerge', ['--ignore-default-opts', '--ask=n', '--color=n', '--nospinner', '--deselect=n', '--unmerge', atom]), timeout=3600, limit=1024**2)
+                removed = native_query(action_root, 'erase', portage_command(root, reference, 'emerge', ['--ignore-default-opts', '--ask=n', '--color=n', '--nospinner', '--deselect=n', '--unmerge', atom], master=master), timeout=3600, limit=1024**2)
                 code = removed['exit']
                 native_log = Path(removed['stdout']['path']).read_text() + Path(removed['stderr']['path']).read_text()
             after = snapshot(action_root, 'after')
@@ -182,13 +185,15 @@ def mutate_gentoo(data):
         verify_stage(next_stage, after)
         result = {'schema': 1, 'transaction': transaction, 'action': action, 'attempt': attempt, 'exit': code, 'stage': next_stage,
                   'sha256': candidate['sha256'], 'path': '/usr/lib/lurker/bin/lurker', 'files': after['files'],
-                  'candidate_processes': processes, 'initial_restored': after['absent'], 'native_log': native_log[:65536]}
+                  'candidate_processes': processes, 'initial_restored': after['absent'], 'native_log': native_log[:65536],
+                  'portage': after['portage']}
         save_record(action_root/'result.json', result)
         save_record(state_path, {'schema': 1, 'stage': next_stage, 'pending': None})
         return result
 
 
-ROOT_MUTATE = AUDITOR_SOURCE + '\n' + inspect.getsource(observe_files) + '\n' + inspect.getsource(active_references) + '\n' + inspect.getsource(registration_snapshot) + '\n' + inspect.getsource(mutate_gentoo) + '''
+ROOT_MUTATE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in (
+    observe_files, active_references, registration_snapshot, installation_evidence, mutate_gentoo)) + '''
 import sys
 try:
  raw=sys.stdin.buffer.read(2*1024**2+1)
