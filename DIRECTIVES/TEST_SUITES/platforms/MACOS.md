@@ -38,3 +38,24 @@ For M02, allocate at least 2049 MiB for Btrfs and 513 MiB for XFS.
 Use `scripts/test-macos-package.py`, `scripts/test-macos-gocryptfs-fuse-t.py` and the native guardian controls in `scripts/remote-test/`.
 Keep app launch, helper/callback coverage and actual UI storage interaction distinct.
 Exclude OS reboot and cross-host Linux/macOS interchange from this profile.
+
+## M01 console pilot
+
+Run Environment Setup with `apply` for the product revision before you start this pilot.
+Use the installed suite and the site's macOS SSH configuration.
+
+```sh
+lurker-test pilot --config "$SITE" --repo "$PRODUCT" --commit "$PRODUCT_COMMIT" --host macos --suite macos-images
+```
+
+The pilot builds the DMG, verifies the installed app, runs two M01 cases, and restores the initial package state.
+Each M01 case uses a new 256 MiB image file in its private work directory.
+Use the installed CLI as the login user.
+Send the test passphrase through the private console channel.
+
+- For the Apple route, verify that `hdiutil` reports an encrypted image. Verify that the inner APFS volume has no separate encryption.
+- For the APFS route, verify that `hdiutil` reports a plain image. Attach it read-only without mounting the volume. Verify the locked volume with `diskutil` before the first open and after the first close.
+- For both routes, identify the APFS store and volume from the case's image path. Record the volume UUID before each close. Verify the same UUID and payload digest after reopen.
+- Close only the verified case image. Check the initial disk and attachment inventories before removing the private files. Keep the original evidence and the machine lock if ownership is unresolved.
+
+This selection covers the two file cases. The shared Mac policy excludes physical disks and deliberate failure cases.
