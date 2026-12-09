@@ -6,7 +6,7 @@ product revision can be different.
 
 ## Prepare the coordinator
 
-1. Install Git, OpenSSH, Python 3.11 or later, and uv on the coordinator.
+1. Have the site administrator prepare the operator account, tools, SSH access, and storage in the [coordinator requirements](COMMON.md#coordinator-requirements).
 2. Commit all changes in the tool project before you build or dispatch the tool.
 3. Build the wheel on a selected native build host.
 4. Install the verified wheel on the coordinator with uv.

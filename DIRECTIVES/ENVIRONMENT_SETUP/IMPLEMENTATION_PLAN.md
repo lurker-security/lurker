@@ -5,7 +5,7 @@
 Implement `lurker-env` to prepare the eleven hosts in the [site inventory](INVENTORY.md).
 A stock host has a supported OS, a POSIX shell, verified SSH access, and a login account with passwordless sudo.
 The operator supplies the SSH aliases. A host needs access to the specified package sources or a verified local mirror.
-The coordinator has Git, OpenSSH, and Python.
+The site administrator supplies the [coordinator requirements](COMMON.md#coordinator-requirements). If a setup operation needs a new capability on the coordinator, add it to that list. Name the operation and state what the administrator must provide. If the capability is missing, stop the affected operation and tell the administrator what it needs.
 
 Setup gives the developer an editable Lurker clone. It also records which build and test operations the host can perform.
 A capability is one such operation. Examples include the creation of a DEB package and access to FUSE.
