@@ -32,6 +32,8 @@ import threading
 import time
 
 SCHEMA = 1
+HAMMER2_APPEND_FILE = "hammer2-reopen.bin"
+HAMMER2_APPEND_BYTES = b"DragonFly HAMMER2 second write\n"
 DIRECTORIES = {"gocryptfs", "cryfs", "cryptomator", "pefs"}
 BACKENDS = {"luks", "luks1", "veracrypt", "apple", "geli", "cgd", "softraid", *DIRECTORIES}
 PRIVILEGED_FIREFOX_BACKENDS = {
@@ -825,6 +827,26 @@ class Suite:
         self.result["hammer2_volume"] = {"native_filesystem": "hammer2", "label": "DATA",
                                          "mapper": mapper, "mapper_bytes": sectors * 512, **owner}
 
+    def write_hammer2_fixture(self):
+        self.write_lifecycle_file(HAMMER2_APPEND_FILE)
+        self.sync_dir(self.mountpoint)
+
+    def append_hammer2_fixture(self):
+        path = self.mountpoint / HAMMER2_APPEND_FILE
+        if path.read_bytes() != self.payload:
+            raise AssertionError("HAMMER2 changed the synced file across the first reopen")
+        with path.open("ab") as stream:
+            stream.write(HAMMER2_APPEND_BYTES)
+            stream.flush()
+            os.fsync(stream.fileno())
+        self.sync_dir(self.mountpoint)
+
+    def verify_hammer2_append(self):
+        path = self.mountpoint / HAMMER2_APPEND_FILE
+        if path.read_bytes() != self.payload + HAMMER2_APPEND_BYTES:
+            raise AssertionError("The appended HAMMER2 bytes did not survive a normal reopen")
+        self.result["hammer2_volume"]["reopened_sha256"] = file_hash(path)
+
     def incorrect(self):
         original_mode = self.mountpoint.stat().st_mode & 0o7777
         self.mount(password=self.wrong, expected=False)
@@ -987,6 +1009,8 @@ class Suite:
                 self.case("file-io", self.write_lifecycle_file)
             else:
                 self.case("application-io", self.write_workload)
+                if hammer2:
+                    self.case("hammer2-first-write", self.write_hammer2_fixture)
                 if browser:
                     self.case("firefox-profile-write", lambda: browser.exercise("write"))
                 if payload:
@@ -1001,6 +1025,7 @@ class Suite:
                     self.case("fat32-geometry", self.verify_fat32_exchange)
                 if hammer2 and name == "reopen":
                     self.case("hammer2-volume", self.verify_hammer2_volume)
+                    self.case("hammer2-append", self.append_hammer2_fixture)
                 if hook and name == "busy" and self.options.backend in DIRECTORIES:
                     self.case("mountpoint-is-not-source", self.reject_mountpoint_as_source)
                 if (hook and name == "busy" and platform.system() == "Linux"
@@ -1010,6 +1035,10 @@ class Suite:
                     self.case("firefox-profile-read", lambda: browser.exercise("read"))
                 if payload and name == "persistence":
                     self.case("payload-append", lambda: self.payload_phase("append"))
+            if hammer2:
+                self.case("hammer2-final-reopen", self.mount)
+                self.case("hammer2-appended-bytes", self.verify_hammer2_append)
+                self.case("hammer2-final-close", self.close)
             if payload:
                 for label in ("payload", "payload-repeat"):
                     self.case(f"{label}-reopen", self.mount)
