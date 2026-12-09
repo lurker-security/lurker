@@ -33,7 +33,7 @@ class MacInstalledLifecycleProtocolControls(unittest.TestCase):
         self.transaction = 'c' * 32
         self.prefix = '/usr/local/share/lurker-lab/macos-apps/' + self.transaction
         self.identity = SimpleNamespace(system='Darwin', host_id='macos', arch='arm64', sudo='/usr/bin/sudo')
-        self.ready, self.uncertain_install, self.busy_remove = True, False, False
+        self.ready, self.uncertain_prepare, self.uncertain_install, self.busy_remove = True, False, False, False
         self.calls = []
 
     def operation(self, case, original, label, argv, cwd, environment, timeout_seconds=None, control_input=None):
@@ -45,7 +45,10 @@ class MacInstalledLifecycleProtocolControls(unittest.TestCase):
         value, code = {'schema': 1}, 0
         if control_input is not None:
             message = json.loads(control_input)
-            if message['action'] == 'prepare':
+            if message['action'] == 'prepare' and self.uncertain_prepare:
+                value.update(uncertain=True)
+                code = 2
+            elif message['action'] == 'prepare':
                 value.update(ready=self.ready, transaction=self.transaction, sha256=self.state['staged']['sha256'],
                              prefix=self.prefix, files={'bytes_match': True, 'admin_owned': True},
                              initial={'prefix_absent': True}, initial_restored=True)
@@ -71,6 +74,8 @@ class MacInstalledLifecycleProtocolControls(unittest.TestCase):
 
     def run_case(self, identifier):
         case = self.fixture.case(identifier, host='macos')
+        # The native worker starts package cases without an artifact binding.
+        case.artifact_sha256 = None
         original = case._operation
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
              patch('lurker_lab.suites.macos_install.administrator_python', return_value='/protected/apple/python3'):
@@ -94,13 +99,25 @@ class MacInstalledLifecycleProtocolControls(unittest.TestCase):
         self.ready = False
         _, result = self.run_case('B05')
         self.assertEqual(result['status'], 'BLOCKED')
+        self.assertIsNone(result['artifact_sha256'])
         self.assertNotIn('package-install', self.calls)
         self.assertNotIn('package_transaction', self.state)
+
+    def test_failed_preparation_does_not_claim_a_native_package_artifact(self):
+        self.uncertain_prepare = True
+        case, result = self.run_case('B05')
+        self.assertEqual(result['status'], 'FAIL')
+        self.assertEqual(result['steps'][-1]['id'], 'initial-installation-restorable')
+        self.assertIsNone(result['artifact_sha256'])
+        self.assertTrue(case.retained)
+        self.assertNotIn('artifacts', self.state)
+        self.assertNotIn('package-install', self.calls)
 
     def test_uncertain_installation_retains_ownership_without_automatic_restoration(self):
         self.uncertain_install = True
         case, result = self.run_case('B05')
         self.assertEqual(result['status'], 'FAIL')
+        self.assertEqual(result['artifact_sha256'], self.state['artifacts'][0]['sha256'])
         self.assertEqual(result['cleanup'], 'unknown')
         self.assertTrue(case.retained)
         self.assertNotIn('cleanup-package-restore', self.calls)

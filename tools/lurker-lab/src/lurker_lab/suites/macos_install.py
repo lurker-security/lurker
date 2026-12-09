@@ -57,7 +57,6 @@ def install_macos(case, inputs, identity, state, transaction_id, lock):
             or staged['observation'].get('sha256') != staged['sha256']
             or staged['version'] != case.recipe['parameters']['version']):
         raise ValueError('Mac installation lacks its verified detached B04 distribution')
-    case.artifact_sha256 = staged['sha256']
     try:
         python = administrator_python()
     except (OSError, ValueError) as error:
@@ -88,6 +87,7 @@ def install_macos(case, inputs, identity, state, transaction_id, lock):
     case.check('native-package-valid', matching)
     state['candidate'] = candidate | {'path': package}
     state.setdefault('artifacts', []).append({'name': 'B05-native-dmg', 'kind': 'package', 'sha256': candidate['sha256'], 'bytes': candidate['bytes']})
+    case.artifact_sha256 = candidate['sha256']
     state['package_transaction'] = {'id': transaction_id, 'lock': lock, 'python': python, 'restored': False}
     case.cleanup = 'unknown'
     try:
