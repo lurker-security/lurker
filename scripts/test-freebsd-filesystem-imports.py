@@ -169,6 +169,8 @@ def main():
                 if fs == "apfs" and args.apfs_seed:
                     sealed, result["raw_sha256"], expected = open_sealed_apfs(args.apfs_seed, args.apfs_receipt)
                     raw = args.apfs_seed
+                    result["seed"] = {"sha256": result["raw_sha256"], "bytes": os.fstat(sealed.fileno()).st_size}
+                    result["backend_sha256"] = payload.file_hash(engine)
                     initial_units = native(["/sbin/mdconfig", "-l"]).split()
                     initial_mounts = native(["/sbin/mount", "-p"])
                 else:
@@ -185,6 +187,7 @@ def main():
                     listing = native([engine, "--text", "--list", "--verbose", image])
                     if sealed is not None:
                         mapped = verified_apfs_target(native, listing, image, initial_units, os.fstat(sealed.fileno()).st_size)
+                        result["reader_provider"] = mapped
                     else:
                         mapped = next(line.split(":", 1)[1].strip() for line in listing.splitlines() if line.startswith("Virtual Device:"))
                 copy = ["/bin/dd", "of=" + mapped, "bs=64k"]
