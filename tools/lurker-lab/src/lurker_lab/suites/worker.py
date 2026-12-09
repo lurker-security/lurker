@@ -44,7 +44,7 @@ def required_capabilities(recipe):
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe['operation'] == 'linux-ufs1-file':
         return {'kernel.module.dm_crypt', 'kernel.module.ufs'}
-    if recipe['operation'] == 'fedora-ufs2-namespace':
+    if recipe['operation'] in {'debian-ufs2-helper', 'fedora-ufs2-namespace'}:
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'}
     if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage','sqlite-profile'}:
         return set() if recipe['host']=='freebsd' else {'kernel.module.dm_crypt'}
@@ -81,7 +81,7 @@ def required_tools(recipe):
     if operation == "script-tests":
         return {"git", "python", "cc"}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage",
-                     "sqlite-profile", "linux-ufs1-file", "fedora-ufs2-namespace"}:
+                     "sqlite-profile", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace"}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}

@@ -5,6 +5,7 @@ import platform
 import secrets
 
 from lurker_lab.common.records import json_bytes
+from .debian_ufs2_admission import admit_debian_ufs2
 from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
@@ -114,16 +115,18 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         raise ValueError('installed storage lifecycle requires its original frozen assigned native recipe')
     linux=identity.system=='Linux'
     environment=private_environment(case,inputs);helper=expected['parameters']['frontend']=='helper'
-    frontend=(HelperStorageFrontend(case,inputs,identity,state,environment,owner=owner) if helper else
-              CliStorageFrontend(case,inputs,identity,state,environment,owner=owner))
     sqlite = expected['operation'] == 'sqlite-profile'
     ufs1=expected['operation']=='linux-ufs1-file'
-    d04=expected['id']=='D04'
-    d05=expected['id']=='D05'
-    driver_sha256=None
-    if d04:
-        driver_sha256=admit_fedora_ufs2(case,inputs,identity,state)
-    if d05:
+    d02=expected['operation']=='debian-ufs2-helper'
+    d04=expected['operation']=='fedora-ufs2-namespace'
+    d05 = expected['id'] == 'D05'
+    cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
+    driver_sha256 = None
+    if d02:
+        driver_sha256 = admit_debian_ufs2(case,inputs,identity,state)
+    elif d04:
+        driver_sha256 = admit_fedora_ufs2(case,inputs,identity,state)
+    elif d05:
         try:
             unrelated=unrelated_account()
         except (KeyError,OSError,ValueError) as error:
@@ -136,12 +139,14 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.block('setup',{'capability':'kernel.module.ufs','observed':module})
         case.add_evidence('ufs-module-selection',module)
         case.check('ufs-module-selected',True)
-    if ufs1 or d04 or d05:
+    if ufs1 or d02 or d04 or d05:
         formatter=read_ufs_formatter(environment)
         if not formatter['ready']:
             case.block('setup',{'capability':'tool.makefs-freebsd','observed':formatter})
         case.add_evidence('ufs-formatter',formatter)
         case.check('ufs-formatter-ready',True)
+    frontend = (HelperStorageFrontend(case,inputs,identity,state,environment,owner=owner,
+                                      **({'creator': cli} if d02 else {})) if helper else cli)
     profile_identity = None
     if sqlite:
         runtime = case.operation(
@@ -160,7 +165,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if before.get('valid') is not True:
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
-    fixture_options={'ufs2_driver_sha256':driver_sha256} if d04 or d05 else {}
+    fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 else {}
     try:fixture=(LinuxStorageFixture if linux else FreeBSDStorageFixture)(case,inputs,identity,environment,owner,**fixture_options)
     except (OSError,ValueError):
         case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
@@ -183,7 +188,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
                    and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
-                   and (not helper or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
+                   and (not helper or d02 or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
         case.check('created-backend-match',storage_default_backend_matches(profile,identity.system))
         for phase in ('write','append','verify'):
             opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,**({'source':original} if linux else {}))

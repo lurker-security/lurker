@@ -73,6 +73,8 @@ def supported_operations(host_id):
         result.add("fedora-ufs2-namespace")
     if host_id == "gentoo":
         result.add("gentoo-ufs1-device")
+    if host_id == "debian":
+        result.add("debian-ufs2-helper")
     return result
 
 
@@ -87,7 +89,8 @@ def execute_case(case, context):
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
-    if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file", "fedora-ufs2-namespace"}:
+    if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
+                     "debian-ufs2-helper", "fedora-ufs2-namespace"}:
         if identity.host_id == 'freebsd':
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
