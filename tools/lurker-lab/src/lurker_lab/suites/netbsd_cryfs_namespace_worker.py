@@ -30,6 +30,7 @@ def cryfs_namespace(request, observation):
     payloads = load_payload_inputs(request["inputs"])
     probe = NativeMountProbe(request["compiled"])
     with MountGuard(mount["mountpoint"], mount, os.getuid(), probe=probe) as guard:
+        journal.mkdir(mode=0o700)
         observation["seed"] = run_payload_phase(guard, payloads, "write", journal / "seed")
         namespace = run_namespace_phase(guard, payloads, "write", journal / "namespace")
         observation["namespace"] = namespace
