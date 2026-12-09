@@ -39,6 +39,8 @@ class InspectionTests(unittest.TestCase):
                             if native[:2] == (system, arch) and (not distribution or native[2] == distribution)), None)
             if host_id is None:
                 self.skipTest("the tool test requires one supported native build host")
+            if fields.get("uid") == "0" or fields.get("sudo_uid") != "0":
+                self.skipTest("native inspection requires an ordinary build-host account with passwordless sudo")
             host = site.hosts[host_id]
             host = replace(host, roots=host.roots | {"result_root": str(root / "results")})
             identity = parse_identity(host, raw)
