@@ -95,6 +95,8 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         definitions.pop("go")
     if "cryptomator" not in engines:
         definitions.pop("maven")
+    elif identity.system == "DragonFly":
+        definitions["jextract"] = ["--version"]
     if profile["rust"] == "rustup":
         definitions["rustup"] = ["--version"]
     if identity.system == "FreeBSD":
