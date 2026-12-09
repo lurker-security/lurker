@@ -1,4 +1,5 @@
 from pathlib import Path
+import resource
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -24,6 +25,25 @@ class ResourceTests(unittest.TestCase):
                  patch("lurker_lab.environment.resources.volume", return_value={"path": "/tmp", "free_bytes": 100}):
                 _, capabilities = measure({}, "Linux", jobs, 10)
             self.assertEqual(capabilities[0]["status"], "blocked")
+
+    def test_openbsd_records_finite_and_unlimited_process_data_limits(self):
+        data_limit = 1536 * 1024**2
+        with patch("lurker_lab.environment.resources.subprocess.run",
+                   return_value=SimpleNamespace(stdout="4294967296\n")), \
+             patch("lurker_lab.environment.resources.resource.getrlimit",
+                   return_value=(data_limit, resource.RLIM_INFINITY)) as limit:
+            record = processor_memory("OpenBSD")
+        limit.assert_called_once_with(resource.RLIMIT_DATA)
+        self.assertEqual(record["physical_memory_bytes"], 4294967296)
+        self.assertEqual(record["process_data_limit"], {"soft_bytes": data_limit, "hard_bytes": None})
+
+    def test_unavailable_openbsd_limit_keeps_the_native_hardware_observation(self):
+        with patch("lurker_lab.environment.resources.subprocess.run",
+                   return_value=SimpleNamespace(stdout="4294967296\n")), \
+             patch("lurker_lab.environment.resources.resource.getrlimit", side_effect=OSError("unavailable")):
+            record = processor_memory("OpenBSD")
+        self.assertEqual(record["physical_memory_bytes"], 4294967296)
+        self.assertEqual(record["process_data_limit_error"], "unavailable")
 
     def test_measure_installation_space_even_when_workspace_has_space(self):
         def observed(path):
