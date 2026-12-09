@@ -64,3 +64,14 @@ Use a narrowly scoped group rather than world-writable device permissions.
 Lurker does not silently change either prerequisite. These access corrections do
 not add shared-memory mapping to ReFUSE; the separately recorded SQLite WAL
 limitation remains.
+
+## CGD with NTFS
+
+Install the pkgsrc NTFS tools. Verify that `/usr/pkg/bin/ntfs-3g` and
+`/usr/pkg/sbin/mkntfs` are available. The libperfuse socket queues for this
+filesystem need a `kern.sbmax` value of at least `4194304` bytes.
+
+Read the current value with `/sbin/sysctl -n kern.sbmax`. If the value is too
+small, have the host administrator set it and make the setting persistent in
+`/etc/sysctl.conf`. Keep a larger value if the host already uses one. Check the
+value again before you run the NTFS cases.
