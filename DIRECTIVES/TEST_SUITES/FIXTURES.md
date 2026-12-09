@@ -36,6 +36,9 @@ Supply versioned raw seed images with the suite fixture bundle.
 Use one APFS seed for FreeBSD and OpenBSD, one XFS seed for OpenBSD and one compatible ext4 seed for OpenBSD.
 Create the seeds on native writable filesystems before qualification. Include `bitcoin.pdf` and `page.txt` from the table above.
 Close each seed normally. Publish its formatter options, partition layout, file length and SHA-256 in the fixture lock.
+Use the [reader seed lock](recipes/reader-seeds.json) for the three verified image identities and formatter records.
+Keep the sealed APFS and XFS images for repeat runs. Their formatter can produce different image bytes on a later run.
+The recorded ext4 procedure reproduced the locked bytes.
 For OpenBSD ext4, disable 64bit, metadata_csum_seed and orphan_file during fixture preparation.
 Require the XFS and APFS partition extent to end at the verified auxiliary image boundary on OpenBSD.
 
