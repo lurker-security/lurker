@@ -27,6 +27,7 @@ from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_re
 from .macos_reopen import macos_reopen_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from .freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_recipe
+from .freebsd_cryptomator_case import freebsd_cryptomator_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
@@ -152,6 +153,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(freebsd_geli_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
             additions.extend(freebsd_cryfs_recipe(filesystem) for filesystem in ('ntfs', 'exfat'))
             additions.extend(freebsd_pefs_recipe(credential) for credential in ('passphrase', 'keyfile'))
+            additions.append(freebsd_cryptomator_recipe())
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
             additions.extend(openbsd_reader_recipe(filesystem, identifier)

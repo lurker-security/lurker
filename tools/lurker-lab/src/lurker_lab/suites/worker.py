@@ -25,6 +25,7 @@ from .capacity_settling import capacity_after_retirement
 from .catalog import LINUX, qualification_catalog
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
+from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
 from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .commands import utc_now, utc_text
@@ -53,6 +54,8 @@ def required_capabilities(recipe):
         return {'host.netbsd-fuse'}
     if recipe['operation'] in {'freebsd-pefs-ufs2', 'freebsd-cryfs-backing'}:
         return set()
+    if recipe['operation'] == FREEBSD_CRYPTOMATOR:
+        return {'fuse.device-access'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
