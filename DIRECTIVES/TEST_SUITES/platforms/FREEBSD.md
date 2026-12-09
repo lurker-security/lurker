@@ -24,7 +24,7 @@ Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
 | F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
 
-Run the F01, F03, F04, V03, and GELI V09 development selection with the private site file and the product revision. Before the run, install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
+Run the F01, F03, F04, F05, V03, and GELI V09 development selection with the private site file and the product revision. Before the run, install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host freebsd --suite freebsd-profile
@@ -41,6 +41,8 @@ V09 creates one UFS2 image with a password and a second image with a private bin
 F03 verifies that the installed CryFS package has an empty patch list. It runs separate cases on plain NTFS and exFAT memory disks. It checks the native backing type, the restored payload, and normal close. It verifies native release before it removes either fixture.
 
 F04 uses a separate plain UFS2 memory disk for each PEFS credential. It verifies the native superblock and the matching PEFS kernel module. It checks the restored payload and both metadata files after each normal close. It compares the native inventory before it removes the fixture.
+
+F05 uses a writable UFS2 work root and FUSE access for the assigned login. It holds a PDF open while the CLI tries to close the vault. It checks the refused close, the original JVM and supervisor, the native FSID, and the PDF digest. It then closes the file and checks that the managed close succeeded and both original processes exited. The suite compares the native inventory before it removes the fixture.
 
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
@@ -81,4 +83,4 @@ python3 /absolute/path/to/test-freebsd-cryptomator-busy.py \
   --root /absolute/path/to/scratch --commit "$product_commit" --pdf "$bitcoin_pdf"
 ```
 
-The script holds an open PDF in the mounted vault. It verifies the busy refusal, the native FSID, the same JVM identity, and the payload digest. It closes the file, then requires a successful managed close, the original unmounted directory, and natural JVM exit. Keep the runtime result and the cleanup proof.
+The script holds an open PDF in the mounted vault. It verifies the busy refusal, the native FSID, both process identities, and the payload digest. It closes the file, then requires a successful managed close, the original unmounted directory, and natural exit of the JVM and supervisor. Keep the runtime result and the cleanup proof.
