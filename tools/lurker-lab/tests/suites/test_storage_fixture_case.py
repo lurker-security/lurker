@@ -10,6 +10,7 @@ from unittest.mock import Mock,patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe
 
 
 class StorageFixtureCaseControls(unittest.TestCase):
@@ -33,6 +34,13 @@ class StorageFixtureCaseControls(unittest.TestCase):
             self.sequence+=1;path=self.root/('result-'+str(self.sequence));path.write_bytes(json_bytes({'schema':1,'claim':self.claim,'state':self.state}))
             return {'status':self.process_status,'exit':self.exit,'log':str(path)}
         self.case.operation=Mock(side_effect=execute);self.case.cleanup_operation=Mock(side_effect=execute)
+
+    def test_sqlite_case_has_a_separate_transaction_and_cannot_mutate_its_backend(self):
+        recipe=sqlite_profile_recipe('debian');self.case.recipe=recipe;self.case.planned={'key':recipe['key']}
+        fixture=LinuxStorageFixture(self.case,SimpleNamespace(),self.identity,{},self.owner)
+        self.assertNotEqual(fixture.transaction,self.fixture.transaction)
+        recipe['parameters']['profile']['backend']='foreign'
+        with self.assertRaises(ValueError):LinuxStorageFixture(self.case,SimpleNamespace(),self.identity,{},self.owner)
 
     def test_request_uses_only_frozen_os_python_and_original_lock_in_nonsecret_control_pipe(self):
         self.fixture.call('prepare');call=self.case.operation.call_args

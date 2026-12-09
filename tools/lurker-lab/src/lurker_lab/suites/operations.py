@@ -59,9 +59,9 @@ def supported_operations(host_id):
     if host_id != "macos":
         result.add("desktop-smoke")
     if host_id == 'freebsd':
-        result.update({'cli-storage', 'helper-storage'})
+        result.update({'cli-storage', 'helper-storage', 'sqlite-profile'})
     if host_id in LINUX:
-        result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"})
+        result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage", "sqlite-profile"})
     return result
 
 
@@ -72,7 +72,7 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
-    if operation in {"cli-storage", "helper-storage"}:
+    if operation in {"cli-storage", "helper-storage", "sqlite-profile"}:
         if identity.host_id == 'freebsd':
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])

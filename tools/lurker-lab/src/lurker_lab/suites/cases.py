@@ -138,7 +138,7 @@ class Case:
         """Run only a declared credential-free ordinary CLI storage close after failure."""
         from pathlib import PurePosixPath
         self.guard()
-        if (self.status not in {'PASS','FAIL'} or self.retained or self.recipe.get('operation')!='cli-storage'
+        if (self.status not in {'PASS','FAIL'} or self.retained or self.recipe.get('operation') not in {'cli-storage','sqlite-profile'}
                 or self.recipe.get('cleanup')!='release-owned-storage'
                 or not isinstance(argv,list) or len(argv)!=5 or argv[1:4]!=['unmount','--type','auto']
                 or any(not isinstance(value,str) for value in argv)

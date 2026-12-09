@@ -10,7 +10,7 @@ from .bundles import load_json
 from .linux_guard import administrator_python
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE,administrator_storage_fixture_source
 from .mounted_identity import MountGuard
-from .storage_recipe import storage_smoke_recipe
+from .storage_recipe import storage_case_recipe
 from .desktop_storage_recipe import desktop_storage_recipe
 
 
@@ -93,7 +93,7 @@ class StorageFixture:
 class LinuxStorageFixture(StorageFixture):
     def __init__(self,case,inputs,identity,environment,owner):
         identifier=case.recipe.get('id')
-        expected=desktop_storage_recipe(identity.host_id) if identifier=='S06' else storage_smoke_recipe(identity.host_id,identifier)
+        expected=desktop_storage_recipe(identity.host_id) if identifier=='S06' else storage_case_recipe(identity.host_id,identifier)
         if (platform.system()!='Linux' or identity.system!='Linux' or os.geteuid()==0
                 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
                 or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)
