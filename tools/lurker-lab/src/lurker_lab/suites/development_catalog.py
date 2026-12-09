@@ -21,11 +21,13 @@ from .storage_recipe import storage_smoke_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
 from .linux_keyslots_recipe import linux_keyslots_recipe
+from .linux_cross_mode import cross_mode_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "linux-keyslots", "implemented")
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "linux-keyslots", "linux-cross-mode", "implemented")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "policy-pilot": "policy", "keyslots-pilot": "linux-keyslots",
+                  "cross-mode-pilot": "linux-cross-mode",
                   "implemented-pilot": "implemented"}
 
 
@@ -38,6 +40,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('policy development selection currently requires Linux hosts')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:
         raise ValueError("keyslot development selection requires Linux hosts")
+    if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
+        raise ValueError("cross-mode development selection requires Linux hosts")
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
     if suite == "smoke":
         return catalog, rows
@@ -52,6 +56,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(linux_device_policy_recipe(host))
         if suite == "linux-keyslots":
             additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
+        if suite == "linux-cross-mode":
+            additions.append(cross_mode_recipe(host))
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
             if host != "macos":
