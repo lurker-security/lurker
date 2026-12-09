@@ -62,7 +62,7 @@ def freebsd_geli_metadata_recipe(credential='passphrase'):
         checks.append(assertion('geli-iterations', -1) if keyfile and label == 'geli-iterations' else check)
         if keyfile and label == 'create-installed-source-match':
             checks.append(assertion('create-keyfile-private'))
-        if keyfile and label == 'create-exit':
+        if keyfile and label == 'created-source-owned':
             checks.append(assertion('create-keyfile-unchanged'))
         if label == 'geli-metadata-checksum-valid':
             checks.extend(metadata)

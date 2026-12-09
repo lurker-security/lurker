@@ -127,8 +127,7 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                     freebsd_geli_profile_case(*args)
                     self.assertEqual([step['id'] for step in case.steps], planned['assertions'])
                 cleanup.assert_called_once_with(case, inputs, identity, {}, None, fixture, before)
-                calls = [('prepare',)] if change_key else [('prepare',), ('bind-source',)]
-                self.assertEqual([call.args for call in fixture.call.call_args_list], calls)
+                self.assertEqual([call.args for call in fixture.call.call_args_list], [('prepare',), ('bind-source',)])
                 self.assertFalse((case.work / 'payload').exists())
 
     def test_installed_profile_runs_the_frozen_create_and_cleanup_for_each_filesystem(self):

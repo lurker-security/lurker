@@ -112,14 +112,14 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
                    failure_reason='timeout' if result['status'] in {'timeout', 'observer-timeout'} else 'assertion')
         case.check('create-private-protocol-valid', result['protocol_valid'])
         case.check('create-exit', result['exit'])
-        if keyfile:
-            case.check('create-keyfile-unchanged', keyfile_snapshot(key_path) == key)
-            del key
         bound = observe_fixture(case, fixture, 'bind-source', 'created-source-owned')
         source, profile = bound['claim']['source'], bound['claim']['profile']
         case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
                    and source['mode'] == 0o100600 and source['links'] == 1
                    and source['bytes'] == freebsd_geli_image_bytes(fixture.filesystem))
+        if keyfile:
+            case.check('create-keyfile-unchanged', keyfile_snapshot(key_path) == key)
+            del key
         case.check('geli-sector-bytes', profile['sector_bytes'])
         case.check('geli-cipher', profile['cipher'])
         case.check('geli-key-bits', profile['key_bits'])
