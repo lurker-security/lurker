@@ -1,0 +1,226 @@
+"""Own the private NetBSD storage fixture and observe its native lifecycle."""
+
+import fcntl
+import inspect
+import os
+from pathlib import Path
+import pwd
+import re
+
+from lurker_lab.common.records import reject_constant, unique_object
+from .bsd_mounts import parse_native_mounts
+from .bsd_vnodes import bsd_active_references
+from .bundles import load_json
+from .linux_guard import save_record
+from .linux_loop_identity import storage_source_record
+from .mount_paths import mount_root_metadata, open_mount_directory
+from .native_probe import NativeProbeTimeout, native_query
+from .netbsd_cgd_chain import cgd_backing_unit, cgd_source_chain, observe_mounted_cgd, vnode_backing_identity
+from .netbsd_cgd_parameters import FFS_PARAMETERS, cgd_ffs_parameters, read_cgd_ffs_sidecar
+from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
+from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
+from .netbsd_storage import device_units
+from .netbsd_storage_release import netbsd_storage_released
+
+
+NETBSD_FIXTURE_BASE = "/var/db/lurker-lab/netbsd-storage-fixtures"
+NETBSD_FIXTURE_SCOPE = "installed-netbsd-storage-fixture"
+NETBSD_FIXTURE_PHASES = ("write", "append", "verify")
+
+
+def netbsd_fixture_mounts(claim, query, *, mounted=False):
+    result = query([str(root_path("/sbin/mount"))])
+    if result["exit"] != 0 or result["stderr"]:
+        raise ValueError("NetBSD fixture mount inventory is unavailable")
+    rows = parse_native_mounts(result["stdout"], "NetBSD")
+    for name in ("source_parent", "mountpoint"):
+        path = claim[name]
+        if any(row["target"].startswith(path + "/") for row in rows):
+            raise ValueError("NetBSD fixture has an unexpected nested mount")
+        if name == "mountpoint" and mounted:
+            continue
+        if any(row["target"] == path for row in rows):
+            raise ValueError("NetBSD fixture leaf still has a native mount")
+        descriptor = open_mount_directory(path)
+        try:
+            info = os.fstat(descriptor)
+            if mount_root_metadata(info) != claim[name + "_identity"] or info.st_dev != Path(path).parent.stat().st_dev:
+                raise ValueError("NetBSD fixture leaf differs from its original identity")
+            if name == "mountpoint" and os.listdir(descriptor):
+                raise ValueError("NetBSD fixture mountpoint is not empty after normal close")
+        finally:
+            os.close(descriptor)
+
+
+def netbsd_fixture_source(claim):
+    parent = open_mount_directory(claim["source_parent"])
+    try:
+        if set(os.listdir(parent)) != {"image", "image.cgdparams"}:
+            raise ValueError("NetBSD fixture must contain the original image and CGD sidecar")
+        descriptor = os.open("image", os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
+        try:
+            image = storage_source_record(os.fstat(descriptor))
+            uid, gid = claim["lock"]["uid"], claim["gid"]
+            if (image["uid"], image["gid"], image["mode"], image["links"], image["bytes"]) != (uid, gid, 0o100600, 1, 536870912):
+                raise ValueError("NetBSD fixture image is not the expected private caller-owned file")
+            sidecar = read_cgd_ffs_sidecar(parent, "image", uid, gid)
+            if image != storage_source_record(os.stat("image", dir_fd=parent, follow_symlinks=False)):
+                raise ValueError("NetBSD fixture image pathname changed during observation")
+            profile = {"sidecar": sidecar}
+            if claim["source"] is not None and (claim["source"] != image or claim["profile"] != profile):
+                raise ValueError("NetBSD original CGD image or sidecar changed")
+            return image, profile
+        finally:
+            os.close(descriptor)
+    finally:
+        os.close(parent)
+
+
+def netbsd_fixture_operation(request):
+    actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire"}
+    actions.update(prefix + phase for prefix in ("observe-open-", "observe-close-") for phase in NETBSD_FIXTURE_PHASES)
+    if (not isinstance(request, dict) or type(request.get("schema")) is not int or request["schema"] != 1
+            or not isinstance(request.get("action"), str) or request["action"] not in actions
+            or not isinstance(request.get("transaction"), str) or not re.fullmatch("[a-f0-9]{32}", request["transaction"])):
+        raise ValueError("Invalid NetBSD fixture request")
+    action, transaction = request["action"], request["transaction"]
+    expected_fields = {"schema", "action", "transaction", "lock"}
+    if action.startswith("observe-open-"):
+        expected_fields.add("expected_mount")
+    if set(request) != expected_fields:
+        raise ValueError("NetBSD fixture request has unexpected fields")
+    owner = guard_owner(request["lock"])
+    prefix = Path(NETBSD_FIXTURE_BASE) / transaction
+    if action == "prepare":
+        root_directory(prefix.parent, 0o755)
+        prefix.mkdir(mode=0o755)
+        prefix.chmod(0o755)
+        journal = root_directory(prefix / "journal")
+        group = pwd.getpwuid(owner["uid"]).pw_gid
+        source, mountpoint = prefix / "source", prefix / "mnt"
+        for leaf in (source, mountpoint):
+            leaf.mkdir(mode=0o700)
+            os.chown(leaf, owner["uid"], group)
+            leaf.chmod(0o700)
+        claim = {"schema": 1, "scope": NETBSD_FIXTURE_SCOPE, "lock": owner, "transaction": transaction, "gid": group,
+                 "source_parent": str(source), "image": str(source / "image"), "mountpoint": str(mountpoint),
+                 "source_parent_identity": mount_root_metadata(source.lstat()), "mountpoint_identity": mount_root_metadata(mountpoint.lstat()),
+                 "source": None, "profile": None}
+        state = {"schema": 1, "status": "prepared", "next_phase": 0, "sequence": 0, "pending_action": None,
+                 "ffs_id": None, "current_chain": None}
+        save_record(journal / "claim.json", claim)
+        save_record(journal / "state.json", state)
+    else:
+        journal = root_path(prefix / "journal", True)
+    descriptor = os.open(journal / "guard", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        root_path(journal / "guard", single=True)
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        claim = load_json(root_path(journal / "claim.json", single=True).read_bytes())
+        state = load_json(root_path(journal / "state.json", single=True).read_bytes())
+        if (claim["lock"] != owner or claim["transaction"] != transaction or claim["scope"] != NETBSD_FIXTURE_SCOPE
+                or claim["image"] != str(prefix / "source/image") or claim["source_parent"] != str(prefix / "source")
+                or claim["mountpoint"] != str(prefix / "mnt") or state["status"] not in {"prepared", "closed", "open", "retired"}
+                or type(state["next_phase"]) is not int or not 0 <= state["next_phase"] <= 3
+                or type(state["sequence"]) is not int or not 0 <= state["sequence"] < 1000000):
+            raise ValueError("NetBSD fixture has an unexpected owner, path, or state")
+        if action == "inspect":
+            return {"schema": 1, "claim": claim, "state": state}
+        index = state["next_phase"]
+        phase = NETBSD_FIXTURE_PHASES[index] if index < len(NETBSD_FIXTURE_PHASES) else None
+        if state["status"] == "prepared":
+            allowed = {"prepare", "bind-source", "retire"}
+        elif state["status"] == "closed":
+            allowed = {"verify-closed", "retire"} | ({"observe-open-" + phase} if phase else set())
+        elif state["status"] == "open" and phase:
+            allowed = {"observe-close-" + phase}
+        else:
+            allowed = set()
+        if action not in allowed or state["pending_action"] is not None:
+            raise ValueError("NetBSD fixture action changed order or has an uncertain earlier observation")
+        state.update(sequence=state["sequence"] + 1, pending_action=action)
+        save_record(journal / "state.json", state)
+        counter = 0
+
+        def query(argv):
+            nonlocal counter
+            counter += 1
+            label = "action-" + str(state["sequence"]) + "-read-" + str(counter)
+            observed = native_query(journal, label, argv, timeout=45, limit=16 * 1024**2)
+            return {"exit": observed["exit"], "stdout": Path(observed["stdout"]["path"]).read_text(),
+                    "stderr": Path(observed["stderr"]["path"]).read_text()}
+
+        opening = action.startswith("observe-open-")
+        netbsd_fixture_mounts(claim, query, mounted=opening)
+        if action == "prepare":
+            if os.listdir(claim["source_parent"]):
+                raise ValueError("NetBSD fixture source directory is not empty")
+        elif action == "bind-source":
+            claim["source"], claim["profile"] = netbsd_fixture_source(claim)
+            state.update(status="closed", release=netbsd_storage_released(claim, None, query))
+            save_record(journal / "claim.json", claim)
+        elif opening:
+            netbsd_fixture_source(claim)
+            chain = observe_mounted_cgd(claim, request["expected_mount"], query)
+            fs_id = chain["ffs"]["filesystem_id"]
+            if state["ffs_id"] is not None and state["ffs_id"] != fs_id:
+                raise ValueError("NetBSD reopened a different FFSv2 filesystem")
+            state.update(status="open", ffs_id=fs_id, current_chain=chain)
+        elif action.startswith("observe-close-"):
+            netbsd_fixture_source(claim)
+            release = netbsd_storage_released(claim, state["current_chain"], query)
+            state.update(status="closed", current_chain=None, next_phase=index + 1, release=release)
+        elif action == "verify-closed":
+            netbsd_fixture_source(claim)
+            state["release"] = netbsd_storage_released(claim, None, query)
+        elif action == "retire":
+            if claim["source"] is not None:
+                netbsd_fixture_source(claim)
+            elif os.listdir(claim["source_parent"]):
+                raise ValueError("Retain unbound NetBSD product resources")
+            state["release"] = netbsd_storage_released(claim, None, query)
+            if claim["source"] is not None:
+                netbsd_fixture_source(claim)
+                os.unlink(claim["image"] + ".cgdparams")
+                os.unlink(claim["image"])
+            os.rmdir(claim["source_parent"])
+            os.rmdir(claim["mountpoint"])
+            state["status"] = "retired"
+        guard_owner(owner)
+        state["pending_action"] = None
+        save_record(journal / "state.json", state)
+        return {"schema": 1, "claim": claim, "state": state}
+    finally:
+        os.close(descriptor)
+
+
+def administrator_netbsd_fixture_source():
+    source = ("import base64,fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,time\n"
+              "from pathlib import Path\n_probe_children = []\n")
+    for name, value in (("NETBSD_FIXTURE_BASE", NETBSD_FIXTURE_BASE), ("NETBSD_FIXTURE_SCOPE", NETBSD_FIXTURE_SCOPE),
+                        ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES)):
+        source += name + " = " + repr(value) + "\n"
+    source += "FFS_PARAMETERS = re.compile(" + repr(FFS_PARAMETERS.pattern) + ")\n"
+    source += "\n".join(inspect.getsource(function) for function in (
+        unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner, save_record,
+        NativeProbeTimeout, native_query, bsd_active_references,
+        parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, cgd_backing_unit,
+        vnode_backing_identity, cgd_source_chain, observe_mounted_cgd, cgd_ffs_parameters, read_cgd_ffs_sidecar,
+        ffs_mount_record, ffs_superblock_identity, device_units, netbsd_storage_released, netbsd_fixture_mounts,
+        netbsd_fixture_source, netbsd_fixture_operation))
+    source += """
+try:
+    raw = sys.stdin.buffer.read(32769)
+    if len(raw) > 32768:
+        raise ValueError("NetBSD fixture request exceeds its bound")
+    print(json.dumps(netbsd_fixture_operation(load_json(raw)), sort_keys=True, allow_nan=False), flush=True)
+except Exception as error:
+    print(json.dumps({"schema": 1, "state": "refused", "error_type": type(error).__name__}), flush=True)
+    raise SystemExit(1)
+finally:
+    while any(child.poll() is None for child in _probe_children):
+        time.sleep(0.05)
+"""
+    if len(source.encode()) >= 64 * 1024:
+        raise ValueError("NetBSD fixture authority source exceeds its bound")
+    return source
