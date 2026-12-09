@@ -2,6 +2,7 @@ import importlib.util
 import os
 from pathlib import Path
 import stat
+import struct
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -89,6 +90,39 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
         suite.source.chmod(0o644)
         with self.assertRaisesRegex(AssertionError, "private storage"):
             suite.private_owned(suite.source, 0o600)
+
+    def test_dragonfly_luks1_profile_reads_the_owned_image(self):
+        source = self.parent / "luks1.img"
+        packet = bytearray(592)
+        packet[:8] = b"LUKS\xba\xbe\x00\x01"
+        packet[8:11] = b"aes"
+        packet[40:51] = b"xts-plain64"
+        packet[72:78] = b"sha256"
+        struct.pack_into(">II", packet, 104, 4096, 64)
+        packet[168:204] = b"ff2216f3-77e2-432f-92d7-ffe13709d625"
+        for index in range(8):
+            struct.pack_into(">I", packet, 208 + 48 * index, 0x0000DEAD)
+        struct.pack_into(">II", packet, 208, 0x00AC71F3, 750000)
+        with source.open("wb") as stream:
+            stream.write(packet)
+            stream.truncate(128 * 1024**2)
+        source.chmod(0o600)
+        profile = HARNESS.dragonfly_luks1_profile(source, "aes")
+        self.assertEqual((profile["cipher"], profile["kdf"], profile["digest"], profile["active_slots"]),
+                         ("aes", "pbkdf2", "sha256", [0]))
+        self.assertEqual(profile["payload_offset_bytes"], 2 * 1024**2)
+        self.assertEqual(profile["payload_bytes"], 126 * 1024**2)
+        with self.assertRaisesRegex(AssertionError, "cipher"):
+            HARNESS.dragonfly_luks1_profile(source, "serpent")
+        alias = self.parent / "foreign-link"
+        alias.symlink_to(source)
+        with self.assertRaises(OSError):
+            HARNESS.dragonfly_luks1_profile(alias, "aes")
+        with source.open("r+b") as stream:
+            stream.seek(208)
+            stream.write(struct.pack(">I", 0x0000DEAD))
+        with self.assertRaisesRegex(AssertionError, "one active keyslot"):
+            HARNESS.dragonfly_luks1_profile(source, "aes")
 
     def test_binary_and_ancestors_require_root_control_except_sticky_tmp(self):
         binary = Path("/tmp/owned-runtime/bin/lurker")
