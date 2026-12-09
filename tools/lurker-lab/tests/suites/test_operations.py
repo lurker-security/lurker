@@ -46,7 +46,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
                          (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
-                                                           "macos-native-guardian", "macos-ufs2-rename", "macos-device-policy"})
+                                                           "macos-native-guardian", "macos-ufs2-rename", "macos-device-policy",
+                                                           "macos-directory-backing"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 

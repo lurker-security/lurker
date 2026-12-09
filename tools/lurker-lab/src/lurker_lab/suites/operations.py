@@ -35,6 +35,7 @@ from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
 from .macos_image_case import macos_image_case
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_device_policy, macos_guardian_case
+from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
 from .netbsd_install import cycle_netbsd, install_netbsd
@@ -80,7 +81,8 @@ def supported_operations(host_id):
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id == "macos":
-        result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME, 'macos-device-policy'})
+        result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
+                       MACOS_DIRECTORY_BACKING, 'macos-device-policy'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE})
     if host_id == 'netbsd':
@@ -154,6 +156,8 @@ def execute_case(case, context):
         return macos_guardian_case(case, inputs, identity, state)
     if operation == MACOS_UFS_RENAME:
         return macos_ufs_rename_case(case, inputs, identity, state)
+    if operation == MACOS_DIRECTORY_BACKING:
+        return macos_directory_case(case, inputs, identity, state, context['archive'])
     if operation == 'macos-device-policy':
         return macos_device_policy(case, identity)
     if operation == 'desktop-mismatch':
