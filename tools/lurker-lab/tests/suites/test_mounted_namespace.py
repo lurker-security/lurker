@@ -1,5 +1,6 @@
 """Namespace receipt controls with public protocol bytes and an inert mount guard."""
 
+import errno
 import hashlib
 import json
 import os
@@ -55,10 +56,14 @@ class MountedNamespaceControls(unittest.TestCase):
         self.assertEqual(json.loads((self.root/'namespace/result.json').read_bytes()),value)
 
     def test_rename_failure_keeps_first_failed_prefix_and_unexpected_fixture(self):
-        with patch.object(NamespaceDirectory,'rename_file',side_effect=OSError('declared rename failure')):
+        failure=OSError(errno.EIO,'private native error text','/private/error-path')
+        with patch.object(NamespaceDirectory,'rename_file',side_effect=failure):
             with self.assertRaises(NamespaceFailure) as caught:self.run_phase()
         value=caught.exception.receipt
         self.assertEqual((value['first_failure'],len(value['actions'])),('rename-file',6))
+        self.assertEqual(value['actions'][-1]['errno'],errno.EIO)
+        self.assertNotIn('private native error text',json.dumps(value))
+        self.assertNotIn('/private/error-path',json.dumps(value))
         self.assertTrue(value['preserve_fixture'])
         namespace=self.mount/value['directory']
         self.assertEqual((namespace/'before.bin').read_bytes(),namespace_bytes())
