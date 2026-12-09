@@ -2,7 +2,7 @@ import platform
 import shutil
 import unittest
 
-from lurker_lab.suites.freebsd_state import observe, parse_geom, parse_mounts, storage_restored
+from lurker_lab.suites.freebsd_state import assigned_partition_restored, observe, parse_geom, parse_mounts, storage_restored
 
 
 MESH = b'<mesh><class id="class"><name>DISK</name><geom id="geom"><class ref="class"/><provider id="provider"><geom ref="geom"/><name>disk0</name><mediasize>1048576</mediasize></provider></geom></class></mesh>'
@@ -43,6 +43,30 @@ class FreeBsdInventoryParserTests(unittest.TestCase):
                        after_xml.replace(b'<name>ELI</name>', b'<name>UNRELATED</name>')):
             with self.subTest(change=change):
                 self.assertFalse(storage_restored(before, after | {'geom': parse_geom(change)}))
+
+    def test_assigned_partition_allows_only_alias_object_id_changes(self):
+        uuid = 'a1fe5126-fc7d-4e14-a8e6-6cf8b7283e38'
+        partition = {'disk_id': 'vtbd1', 'source': '/dev/vtbd1p1', 'serial': 'ASSIGNED', 'partition_uuid': uuid}
+        alias_mesh = MESH.replace(b'</mesh>', f'''
+          <class id="label-class"><name>LABEL</name><geom id="label-geom"><name>vtbd1p1</name>
+          <consumer id="label-consumer"><provider ref="provider"/></consumer>
+          <provider id="label-provider"><name>gptid/{uuid}</name><mode>r0w0e0</mode></provider>
+          </geom></class>
+          <class id="dev-class"><name>DEV</name><geom id="dev-geom"><name>gptid/{uuid}</name>
+          <consumer id="dev-consumer"><provider ref="label-provider"/></consumer></geom></class>
+          </mesh>'''.encode())
+        changed = alias_mesh.replace(b'"label-geom"', b'"new-label-geom"').replace(b'"label-provider"', b'"new-label-provider"')
+        before = {'schema': 1, 'valid': True, 'mounts': parse_mounts('/dev/disk0 / ufs rw 1 1'),
+                  'geom': parse_geom(alias_mesh)}
+        after = before | {'geom': parse_geom(changed)}
+        self.assertTrue(assigned_partition_restored(before, after, partition))
+        self.assertFalse(assigned_partition_restored(before, after | {'mounts': []}, partition))
+        for unequal in (changed.replace(b'"provider"', b'"changed-disk-provider"'),
+                        changed.replace(b'ref="new-label-provider"', b'ref="provider"'),
+                        changed.replace(b'r0w0e0', b'r1w0e0'),
+                        changed.replace(b'gptid/', b'other/', 1)):
+            with self.subTest(unequal=unequal):
+                self.assertFalse(assigned_partition_restored(before, before | {'geom': parse_geom(unequal)}, partition))
 
     @unittest.skipUnless(platform.system() == 'FreeBSD', 'native FreeBSD mount and GEOM observations are required')
     def test_native_readonly_observation_is_complete_and_repeatable(self):

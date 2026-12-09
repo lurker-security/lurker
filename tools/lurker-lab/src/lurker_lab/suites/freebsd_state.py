@@ -74,6 +74,49 @@ def storage_restored(before, after):
         return False
 
 
+def _assigned_alias_topology(observation, partition):
+    record = observation["geom"]
+    if parse_geom(record["xml"].encode("utf-8")) != record:
+        raise ValueError("native GEOM evidence does not match its XML")
+    root = ET.fromstring(record["xml"])
+    disk = partition["disk_id"]
+    part = Path(partition["source"]).name
+    if not part.startswith(disk) or re.fullmatch(r"p[1-9][0-9]*", part[len(disk):]) is None:
+        raise ValueError("the assigned GEOM source is not a partition of its disk")
+    disk_alias = "diskid/DISK-" + partition["serial"]
+    part_alias = disk_alias + part[len(disk):]
+    uuid_alias = "gptid/" + partition["partition_uuid"]
+    aliases = {"PART": {disk_alias}, "LABEL": {disk, part}, "DEV": {disk_alias, part_alias, uuid_alias}}
+    identifiers = {}
+    for category in root.findall("class"):
+        names = aliases.get(category.findtext("name"), ())
+        for geom in category.findall("geom"):
+            if geom.findtext("name") in names:
+                for item in geom.iter():
+                    if "id" in item.attrib:
+                        identifiers[item.attrib["id"]] = f"assigned-alias-{len(identifiers)}"
+    if set(identifiers.values()) & {item.get("id") for item in root.iter()}:
+        raise ValueError("native GEOM object identity conflicts with an assigned alias")
+    for item in root.iter():
+        for attr in ("id", "ref"):
+            if item.get(attr) in identifiers:
+                item.set(attr, identifiers[item.get(attr)])
+    return ET.tostring(root)
+
+
+def assigned_partition_restored(before, after, partition):
+    """Compare the storage graph after FreeBSD recreates the assigned disk's aliases."""
+    if before.get("valid") is not True or after.get("valid") is not True:
+        return False
+    if {name: value for name, value in before.items() if name != "geom"} != {
+            name: value for name, value in after.items() if name != "geom"}:
+        return False
+    try:
+        return _assigned_alias_topology(before, partition) == _assigned_alias_topology(after, partition)
+    except (KeyError, TypeError, ValueError, ET.ParseError):
+        return False
+
+
 def observe(sudo):
     if platform.system() != "FreeBSD" or not Path(sudo).is_absolute():
         raise ValueError("this storage observer requires native FreeBSD and its resolved sudo")

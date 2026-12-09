@@ -12,6 +12,7 @@ from .bundles import load_json
 from .catalog import BITCOIN, assertion, key_for
 from .freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
 from .freebsd_guardian_file_admin import CLI, FILE_SIZES, GUARDIAN, administrator_guardian_file_source
+from .freebsd_state import assigned_partition_restored
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .pkg_inputs import administrator_file
@@ -181,7 +182,8 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner, as
     finally:
         if reported.get("resources_restored") is True and not case.retained:
             _, after = capture_storage(case, inputs, identity, environment, "guardian-storage-after", cleanup=True)
-            stable = after == before and not case.retained
+            restored = assigned_partition_restored(before, after, reported.get("partition")) if device else after == before
+            stable = restored and not case.retained
             if stable:
                 result, removal = admin("retire")
                 retired = result["exit"] == 0 and removal == {"status": "removed", "removed": True} and not case.retained
