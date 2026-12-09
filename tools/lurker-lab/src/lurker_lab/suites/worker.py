@@ -21,6 +21,7 @@ from .cases import Case
 from .build_cleanup import retire_build_target
 from .build_temporary import prepare_temporary, retire_temporary
 from .capacity import case_capacity, checkout_capacity
+from .capacity_settling import capacity_after_retirement
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
@@ -208,13 +209,15 @@ def execute(request, job):
                                if capabilities.get(name) != 'ready'}
                 if unavailable:
                     current.block('setup', {'capability': 'native-case-capabilities', 'unavailable': unavailable})
+            retirement = None
             if recipe["operation"] == "release-build":
                 retirement = retire_build_target(job, eligible=not (state["retained"] or state["pending_cleanup"]))
                 atomic_json(facts / "evidence/source-target-retirement.json", retirement)
                 if not retirement["clean"]:
                     state["pending_cleanup"].append("source-build-target")
                     current.block("setup", {"capability": "closed-source-build-target", "observed": retirement})
-            capacity = case_capacity(roots, job, environment, host.id, recipe)
+            capacity = capacity_after_retirement(lambda: case_capacity(roots, job, environment, host.id, recipe),
+                                                 retirement, plan['deadline'])
             current.add_evidence("capacity", capacity)
             if not capacity["ready"] and capacity["admission_enforced"]:
                 current.block("setup", {"capability": "case-storage-capacity"})
