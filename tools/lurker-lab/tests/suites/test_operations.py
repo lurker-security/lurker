@@ -7,10 +7,10 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 26)
+        self.assertEqual(len(supported_operations("debian")), 27)
         self.assertIn("credential-smoke", supported_operations("debian"))
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
-        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch"})
+        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"})
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("freebsd"))
         self.assertEqual(supported_operations("fedora"), supported_operations("debian"))
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
@@ -58,6 +58,23 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"],
                                                context["archive"], context["lock"])
                 self.assertEqual(required_capabilities(case.recipe), {"kernel.module.dm_crypt"})
+
+    def test_desktop_storage_requires_its_native_tools_capability_inputs_and_original_lock(self):
+        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+        for host in LINUX:
+            case = SimpleNamespace(recipe=desktop_storage_recipe(host))
+            context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {},
+                       'archive': '/frozen/inputs', 'lock': object()}
+            with patch('lurker_lab.suites.operations.desktop_storage', return_value='desktop') as native:
+                self.assertEqual(execute_case(case, context), 'desktop')
+                native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
+                                               context['archive'], context['lock'])
+            self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
+            self.assertEqual(required_capabilities(case.recipe), {'kernel.module.dm_crypt'})
+        for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'):
+            self.assertNotIn('desktop-storage', supported_operations(host))
 
     def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):
         from lurker_lab.suites.worker import required_capabilities

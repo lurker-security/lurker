@@ -39,7 +39,7 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
-    if recipe['operation'] in {'cli-storage','helper-storage'}:
+    if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage'}:
         return {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'linux-create-policy':
         return {'host.linux-filesystem'}
@@ -71,7 +71,7 @@ def required_tools(recipe):
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
         return {"git", "python", "cc"}
-    if operation in {"desktop-smoke", "desktop-mismatch"}:
+    if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage"}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}
