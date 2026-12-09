@@ -1,0 +1,55 @@
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.macos_preferences import OPERATION, PHASES, containing_mount, preferences_expected, run_phase
+from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.worker import required_capabilities, required_tools
+
+
+class MacPreferencesTests(unittest.TestCase):
+    def test_mac_pilot_selects_every_directory_engine_on_default_apfs_backing(self):
+        catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='macos-preferences')
+        cases = [row for row in rows if row['id'] == 'R02']
+        self.assertEqual(len(cases), 3)
+        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'gocryptfs', 'cryfs', 'cryptomator'})
+        for row in cases:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['operation'], OPERATION)
+            self.assertEqual(recipe['parameters']['filesystem'], 'apfs')
+            self.assertEqual(required_tools(recipe), {'python', 'cc'})
+            self.assertEqual(required_capabilities(recipe), {'macos.fuse-t-installation'})
+            self.assertTrue(all(phase + '-preferences-match' in row['assertions'] for phase in PHASES))
+
+    def test_df_selects_one_native_mount_and_preserves_spaces(self):
+        header = 'Filesystem 512-blocks Used Available Capacity Mounted on\n'
+        native = '/dev/disk1s1 10000 100 9900 1% /Volumes/Fast Data\n'
+        self.assertEqual(containing_mount(header + native), '/Volumes/Fast Data')
+        for malformed in (header, header + native + native, header + 'disk 4 2 2 50% relative\n'):
+            with self.subTest(malformed=malformed), self.assertRaises(ValueError):
+                containing_mount(malformed)
+
+    def test_worker_requires_the_exact_owned_local_mount_and_reuses_fixed_workload(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        mount = {'mountpoint': str(work / 'payload/mount'), 'system': 'Darwin', 'filesystem': 'fuse-t', 'readonly': False}
+        request = {'schema': 1, 'phase': 'verify', 'mount': mount, 'work': str(work), 'compiled': {'system': 'Darwin'}}
+        before = preferences_expected('first')
+        after = preferences_expected('second')
+        verified = preferences_expected('verify')
+        self.assertNotEqual(before['preferences_sha256'], after['preferences_sha256'])
+        self.assertEqual(after['preferences_sha256'], verified['preferences_sha256'])
+        self.assertEqual(before['sentinel_sha256'], verified['sentinel_sha256'])
+        with (patch('platform.system', return_value='Darwin'), patch('os.getuid', return_value=501),
+              patch('os.geteuid', return_value=501), patch('lurker_lab.suites.macos_preferences.NativeMountProbe') as probe,
+              patch('lurker_lab.suites.macos_preferences.MountGuard') as guard,
+              patch('lurker_lab.suites.macos_preferences.run_preferences_phase', return_value=verified) as workload):
+            for modified in ({'readonly': True}, {'mountpoint': '/elsewhere/mount'}, {'filesystem': 'apfs'}):
+                with self.assertRaisesRegex(ValueError, 'exact writable FSKit mount'):
+                    run_phase(request | {'mount': mount | modified})
+            workload.assert_not_called()
+            probe.return_value = Mock()
+            self.assertEqual(run_phase(request)['records'], verified)
+            guard.assert_called_once_with(mount['mountpoint'], mount, 501, probe=probe.return_value)
+            workload.assert_called_once_with(guard.return_value.__enter__.return_value, 'verify')

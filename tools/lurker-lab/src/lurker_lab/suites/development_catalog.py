@@ -27,6 +27,7 @@ from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_re
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
 from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
 from .macos_directory_case import ROUTES as MACOS_DIRECTORY_ROUTES, macos_directory_recipe
+from .macos_preferences import macos_preferences_recipe
 from .macos_reopen import macos_reopen_recipe
 from .macos_ufs_rename import macos_ufs_rename_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
@@ -41,6 +42,7 @@ from .netbsd_mapping_recipe import netbsd_mapping_recipe
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
+from .qualification_scope import DIRECTORY_ENGINES
 from .schema import case_key, fields, slug
 from .sqlite_recipe import sqlite_profile_recipe
 from .storage_recipe import storage_case_recipe, storage_smoke_recipe
@@ -58,7 +60,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
-                      "macos-directory", "linux-luks-metadata", "storage-options")
+                      "macos-directory", "macos-preferences", "linux-luks-metadata", "storage-options")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
@@ -71,7 +73,8 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "tagged-mount-pilot": "linux-tagged-mount", "netbsd-pilot": "netbsd",
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform",
-                  "macos-directory-pilot": "macos-directory", "luks-metadata-pilot": "linux-luks-metadata",
+                  "macos-directory-pilot": "macos-directory", "macos-preferences-pilot": "macos-preferences",
+                  "luks-metadata-pilot": "linux-luks-metadata",
                   "storage-options-pilot": "storage-options"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
@@ -117,8 +120,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("OpenBSD development selection requires the OpenBSD host")
     if suite == "netbsd" and set(hosts) != {"netbsd"}:
         raise ValueError("NetBSD development selection requires the NetBSD host")
-    if suite in {"macos-images", "macos-reopen", "macos-platform", "macos-directory"} and set(hosts) != {"macos"}:
-        raise ValueError("Mac image development selection requires the macOS host")
+    if suite in {"macos-images", "macos-reopen", "macos-platform", "macos-directory", "macos-preferences"} and set(hosts) != {"macos"}:
+        raise ValueError("Mac development selection requires the macOS host")
     if suite == "dragonfly-abi":
         if list(hosts) != ["dragonflybsd"]:
             raise ValueError("DragonFly Go ABI selection requires the DragonFly host")
@@ -183,6 +186,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend((macos_ufs_rename_recipe(), macos_ufs_rename_recipe(negative=True), macos_device_policy_recipe()))
         if suite in {"macos-platform", "macos-directory"}:
             additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)
+        if suite == "macos-preferences":
+            additions.extend(macos_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
         if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":

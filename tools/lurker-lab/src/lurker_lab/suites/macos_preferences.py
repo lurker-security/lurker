@@ -1,0 +1,190 @@
+"""Run the R02 preferences lifecycle on the installed Mac directory engines."""
+
+import hashlib
+import os
+from pathlib import Path
+import platform
+import stat
+import sys
+
+from lurker_lab.common.records import json_bytes, sha256_file
+from .bundles import load_json
+from .catalog import assertion, key_for
+from .macos_backing import exact_transport
+from .macos_guardian_evidence import mount_record
+from .macos_image_case import MacImageLifecycle, admit_image_case
+from .mount_probe import NativeMountProbe, case_mount_probe
+from .mounted_identity import MountGuard
+from .mounted_preferences import CONTENTS, SENTINEL_BYTES, run_preferences_phase
+from .private_cleanup import cleanup_private_trees
+from .qualification_scope import DIRECTORY_ENGINES
+
+
+OPERATION = 'macos-preferences'
+PHASES = ('first', 'second', 'verify')
+
+
+def macos_preferences_recipe(backend):
+    if backend not in DIRECTORY_ENGINES:
+        raise ValueError('Mac R02 requires a default directory encryption engine')
+    checks = [assertion('installed-artifact-match'), assertion('native-inventory-readable'),
+              assertion('plain-apfs-backing'), assertion('create-terminal-protocol'), assertion('create-exit', 0),
+              assertion('ciphertext-directory-owned')]
+    for phase in PHASES:
+        checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
+                       assertion(phase + '-mount-identified'), assertion(phase + '-preferences-match'),
+                       assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
+                       assertion(phase + '-detached')))
+    checks.append(assertion('cleanup-complete'))
+    return {'schema': 1, 'key': f'macos/R02/{backend}/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/default',
+            'id': 'R02', 'host': 'macos', 'suite': 'regression', 'operation': OPERATION, 'artifact_kind': 'installed',
+            'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')], 'fixture': 'private-files',
+            'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
+            'parameters': {'backend': backend, 'filesystem': 'apfs', 'volume_encrypted': False}, 'assertions': checks}
+
+
+def containing_mount(output):
+    rows = output.splitlines()
+    if len(rows) != 2 or not rows[0].endswith('Mounted on'):
+        raise ValueError('the Mac APFS backing has no unambiguous native mount')
+    fields = rows[1].split(maxsplit=5)
+    if len(fields) != 6 or not fields[5].startswith('/'):
+        raise ValueError('the Mac APFS backing mount path is unavailable')
+    return fields[5]
+
+
+def preferences_expected(phase):
+    value = CONTENTS['first' if phase == 'first' else 'second']
+    expected = {'entries': 2, 'temporary_absent': True, 'preferences_sha256': hashlib.sha256(value).hexdigest(),
+                'sentinel_sha256': hashlib.sha256(SENTINEL_BYTES).hexdigest()}
+    return expected if phase == 'verify' else expected | {'file_synced': True, 'parent_synced': True}
+
+
+def run_phase(request):
+    required = {'schema', 'phase', 'mount', 'work', 'compiled'}
+    if (platform.system() != 'Darwin' or os.getuid() != os.geteuid() or os.getuid() <= 0
+            or not isinstance(request, dict) or set(request) != required or type(request['schema']) is not int
+            or request['schema'] != 1 or request['phase'] not in PHASES):
+        raise ValueError('Mac preferences require the assigned login and fixed phase request')
+    mount, work = request['mount'], Path(request['work'])
+    target = mount['mountpoint']
+    if (not work.is_absolute() or work != work.resolve(strict=True) or target != str(work / 'payload/mount')
+            or mount['system'] != 'Darwin' or mount['filesystem'] != 'fuse-t' or mount['readonly'] is not False):
+        raise ValueError('Mac preferences require the exact writable FSKit mount in the case directory')
+    probe = NativeMountProbe(request['compiled'])
+    with MountGuard(target, mount, os.getuid(), probe=probe) as guard:
+        records = run_preferences_phase(guard, request['phase'])
+    return {'schema': 1, 'status': 'PASS', 'uid': os.getuid(), 'phase': request['phase'], 'mount': mount, 'records': records}
+
+
+class MacPreferencesLifecycle(MacImageLifecycle):
+    def __init__(self, case, inputs, identity, state, backend):
+        super().__init__(case, inputs, state, backend)
+        self.source = self.source.with_name('vault')
+        self.identity = identity
+        self.initial_mounts = None
+
+    def mounts(self, label, *, cleanup=False):
+        return self.native(label, ['/sbin/mount'], cleanup=cleanup).decode('utf-8')
+
+    def backing_identity(self):
+        info = self.source.parent.stat()
+        return {'device': info.st_dev, 'inode': info.st_ino, 'uid': info.st_uid}
+
+    def observe(self, label, *, cleanup=False):
+        table = self.mounts(label + '-mount-table', cleanup=cleanup)
+        cipher = self.source.lstat()
+        observed = self.probe.read_mount(self.mountpoint)
+        if (self.backing_identity() != self.backing or (cipher.st_dev, cipher.st_ino) != self.source_identity
+                or not exact_transport(mount_record(table, self.mountpoint), 'fuse-t', 'local', 'fskit')
+                or observed['filesystem'] != 'fuse-t' or observed['readonly'] is not False
+                or observed['root']['device'] == self.backing['device']):
+            raise ValueError('the Mac directory vault changed its original ciphertext or FSKit mount')
+        self.case.add_evidence(label + '-identity', observed)
+        return observed
+
+    def closed(self, label, *, cleanup=False):
+        table = self.mounts(label + '-mount-table', cleanup=cleanup)
+        return (mount_record(table, self.mountpoint) is None and not os.path.ismount(self.mountpoint)
+                and sorted(table.splitlines()) == self.initial_mounts and self.detached(label + '-disks', cleanup=cleanup))
+
+    def cleanup(self):
+        try:
+            if self.case.retained:
+                return {'clean': False, 'problem': 'retained-command'}
+            if self.initial_mounts is not None and not self.closed('preferences-cleanup-before', cleanup=True):
+                table = self.mounts('preferences-cleanup-owned', cleanup=True)
+                if mount_record(table, self.mountpoint) is not None:
+                    if self.volume is None or self.observe('preferences-reconcile', cleanup=True) != self.volume:
+                        return {'clean': False, 'problem': 'preferences mount ownership is unresolved'}
+                    self.native('preferences-close-owned', self.close_arguments(), cleanup=True)
+                if not self.closed('preferences-cleanup-after', cleanup=True):
+                    return {'clean': False, 'problem': 'preferences mount release is unresolved'}
+            return cleanup_private_trees(self.case)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            return {'clean': False, 'problem': str(error)}
+
+    def payload(self, phase):
+        inputs, case = self.inputs, self.case
+        if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
+            raise ValueError('Mac preferences worker differs from the frozen suite archive')
+        program = ('import sys;sys.path.insert(0,sys.argv.pop(1));'
+                   'from lurker_lab.suites.macos_preferences import main;raise SystemExit(main())')
+        argv = [inputs.tools['python'], '-I', '-S', '-B', '-c', program, str(inputs.tools_archive)]
+        request = {'schema': 1, 'phase': phase, 'mount': self.volume, 'work': str(case.work), 'compiled': self.compiled}
+        result = case.operation(phase + '-preferences', argv, case.work, self.environment, timeout_seconds=120,
+                                control_input=json_bytes(request))
+        try:
+            with Path(result['log']).open('rb') as stream:
+                observation = load_json(stream.read(65537))
+        except (ValueError, OSError):
+            observation = {}
+        case.add_evidence(phase + '-preferences-observation', observation)
+        expected = {'schema': 1, 'status': 'PASS', 'uid': self.identity.uid, 'phase': phase,
+                    'mount': self.volume, 'records': preferences_expected(phase)}
+        case.check(phase + '-preferences-match', result['exit'] == 0 and not case.retained and observation == expected,
+                   argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'], log=result['published_log'])
+
+    def exercise(self, passphrase):
+        case = self.case
+        self.initial_mounts = sorted(self.mounts('preferences-before-mounts').splitlines())
+        self.compiled, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
+        partition = self.native('preferences-backing-df', ['/bin/df', '-P', str(self.source.parent)]).decode('utf-8')
+        backing_mount = self.probe.read_mount(containing_mount(partition))
+        self.backing = self.backing_identity()
+        case.add_evidence('preferences-backing', backing_mount | {'directory': self.backing})
+        case.check('plain-apfs-backing', backing_mount['filesystem'] == 'apfs' and backing_mount['readonly'] is False
+                   and backing_mount['root']['device'] == self.backing['device'] and self.backing['uid'] == self.identity.uid)
+        self.terminal('create', 'create', [str(self.source)], passphrase)
+        cipher = self.source.lstat()
+        case.check('ciphertext-directory-owned', stat.S_ISDIR(cipher.st_mode) and cipher.st_uid == self.identity.uid
+                   and cipher.st_dev == self.backing['device'])
+        self.source_identity = (cipher.st_dev, cipher.st_ino)
+        Path(self.mountpoint).mkdir(mode=0o700)
+        for phase in PHASES:
+            self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase)
+            self.volume = self.observe(phase + '-mounted')
+            case.check(phase + '-mount-identified', True)
+            self.payload(phase)
+            self.close(phase + '-close', phase + '-volume-before-close')
+            case.check(phase + '-detached', self.closed(phase + '-released'))
+            self.volume = None
+
+
+def macos_preferences_case(case, inputs, identity, state):
+    backend = case.recipe['parameters']['backend']
+    admit_image_case(case, identity, macos_preferences_recipe(backend))
+    MacPreferencesLifecycle(case, inputs, identity, state, backend).run()
+
+
+def main():
+    try:
+        data = sys.stdin.buffer.read(65537)
+        if len(data) > 65536:
+            raise ValueError('Mac preferences request exceeds its size limit')
+        result = run_phase(load_json(data))
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        sys.stdout.buffer.write(json_bytes({'status': 'FAIL', 'error': str(error)}))
+        return 1
+    sys.stdout.buffer.write(json_bytes(result))
+    return 0

@@ -60,6 +60,8 @@ def required_capabilities(recipe):
         return {'fuse.device-access'}
     if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE}:
         return {'host.freebsd-guardian', 'fuse.device-access'}
+    if recipe['operation'] == 'macos-preferences':
+        return {'macos.fuse-t-installation'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
@@ -118,7 +120,7 @@ def required_tools(recipe):
         return {"git", "python", "cc"}
     if operation == 'macos-native-reopen' and recipe['parameters']['backend'] in {'veracrypt', 'gocryptfs', 'cryfs', 'cryptomator'}:
         return {'python', 'cc'}
-    if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing",
+    if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",
                      "sqlite-profile", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping"}:
         return {"python", "cc"}

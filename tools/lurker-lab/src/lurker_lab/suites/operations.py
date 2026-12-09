@@ -41,6 +41,7 @@ from .macos_image_case import macos_image_case
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_device_policy, macos_guardian_case
 from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
+from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
 from .netbsd_install import cycle_netbsd, install_netbsd
@@ -98,7 +99,7 @@ def supported_operations(host_id):
         result.add(STORAGE_OPTION_REFUSAL)
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
-                       MACOS_DIRECTORY_BACKING, 'macos-device-policy'})
+                       MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, 'macos-device-policy'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE})
@@ -200,6 +201,8 @@ def execute_case(case, context):
         return macos_ufs_rename_case(case, inputs, identity, state)
     if operation == MACOS_DIRECTORY_BACKING:
         return macos_directory_case(case, inputs, identity, state, context['archive'])
+    if operation == MACOS_PREFERENCES:
+        return macos_preferences_case(case, inputs, identity, state)
     if operation == 'macos-device-policy':
         return macos_device_policy(case, identity)
     if operation == 'desktop-mismatch':

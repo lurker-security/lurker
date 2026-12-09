@@ -57,7 +57,7 @@ SQLite synchronous reference: https://www.sqlite.org/pragma.html#pragma_synchron
 Use `run_preferences_phase()` in `tools/lurker-lab/src/lurker_lab/suites/mounted_preferences.py`.
 Supply a held native descriptor for the assigned plaintext mount. Run `first`, close and reopen the vault, then run `second`. Close and reopen again for `verify`.
 The write phases sync the temporary file, replace the preferences file by rename, then sync its parent. The second phase first verifies the original bytes and the sentinel. The last phase checks that exactly two files remain and verifies both digests.
-Use `test_mounted_preferences.py` for the file-operation and ordering controls. The installed vault lifecycle and native release evidence remain required for R02.
+Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase. The installed vault lifecycle for the other host routes remains open.
 
 ## R05 bounded close control
 
