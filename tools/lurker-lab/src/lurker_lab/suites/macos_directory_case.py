@@ -10,7 +10,7 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import json_bytes, sha256_file
 from .bundles import load_json
 from .catalog import assertion, key_for
-from .macos_backing import DRIVERS, IMAGE_BYTES, backing_file, exact_transport
+from .macos_backing import DRIVERS, IMAGE_BYTES, MOUNT_TYPES, backing_file, exact_transport
 from .macos_directory_payload import APPLEDOUBLE
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
 from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
@@ -122,7 +122,8 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         mount = self.read_mount(self.backing)
         if (self.launch is None or backing_file(self.source, self.filesystem) != self.launch['source']
                 or mount_record(table, str(self.backing)) != self.launch['mount'] or mount['root']['device'] != self.launch['device']
-                or mount != self.backing_mount or mount['filesystem'] != 'macfuse' or mount['readonly'] is not False
+                or mount != self.backing_mount or mount['filesystem'] not in MOUNT_TYPES[self.filesystem]
+                or mount['readonly'] is not False
                 or process_identity(self.launch['child']['pid'], 'UTC') != self.launch['child']['signature']):
             raise ValueError('private macFUSE backing no longer matches its original native ownership')
         return mount

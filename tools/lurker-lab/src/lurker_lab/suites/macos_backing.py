@@ -15,6 +15,7 @@ from .pkg_inputs import administrator_file
 
 
 DRIVERS = {'ext4': 'fuse-ext2-macfuse', 'exfat': 'fuse-exfat-macfuse'}
+MOUNT_TYPES = {'ext4': ('macfuse_ext2', 'macfuse'), 'exfat': ('macfuse',)}
 IMAGE_BYTES = 64 * 1024**2
 
 
@@ -58,6 +59,10 @@ def exact_transport(line, filesystem, *options):
     return bool(flags) and flags[0] == filesystem and all(option in flags for option in options) and 'read-only' not in flags
 
 
+def backing_transport(line, filesystem):
+    return any(exact_transport(line, native) for native in MOUNT_TYPES[filesystem])
+
+
 def launch_backing(request):
     if (not isinstance(request, dict) or set(request) != {'filesystem', 'image', 'mount', 'journal', 'driver_sha256'}
             or os.uname().sysname != 'Darwin' or os.getuid() <= 0 or os.geteuid() != os.getuid()):
@@ -86,7 +91,7 @@ def launch_backing(request):
     while birth['signature'] and time.monotonic() < until and child.poll() is None:
         table = subprocess.check_output(['/sbin/mount'], text=True, timeout=5)
         row = mount_record(table, str(mount))
-        if exact_transport(row, 'macfuse') and mount.stat().st_dev != mount_info.st_dev:
+        if backing_transport(row, filesystem) and mount.stat().st_dev != mount_info.st_dev:
             observed = {'ready': True, 'child': birth, 'mount': row, 'source': original,
                         'device': mount.stat().st_dev, 'driver': driver}
             atomic_json(journal / 'result.json', observed)
