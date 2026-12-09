@@ -60,6 +60,9 @@ class NativeGeliProfileControls(unittest.TestCase):
             self.assertEqual(value['status'], 'PASS', value)
             self.assertEqual((value['init']['exit'], value['init']['stdin_closed'], value['init']['output']), (0, True, 'discard'))
             self.assertEqual((value['profile']['flags'], value['profile']['iterations']), (0x200, 600000))
+            self.assertEqual(value['md_identity']['identity_authority'], 'geom-md-vnode-ident')
+            self.assertEqual(value['md_identity']['bytes'], 536870912)
+            self.assertGreater(value['md_identity']['source_inode'], 0)
             self.assertTrue(all(value.get(name) is True for name in
                                 ('changed_checksum_refused', 'md_detached', 'image_removed', 'inventory_restored', 'clean')))
         finally:

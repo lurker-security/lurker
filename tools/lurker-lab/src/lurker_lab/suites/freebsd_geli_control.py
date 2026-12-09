@@ -5,6 +5,7 @@ import inspect
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
 from .freebsd_geli_profile import decode_geli_smoke_profile, read_geli_smoke_profile
+from .freebsd_md_identity import freebsd_md_identity
 from .linux_guard import save_record
 from .native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
@@ -50,7 +51,7 @@ def geli_profile_control(request):
     root = base / owner['token']
     root.mkdir(mode=0o700)
     root_path(root, True)
-    for name in ('/sbin/mdconfig', '/sbin/geli', '/sbin/sysctl', '/sbin/kldstat'):
+    for name in ('/sbin/mdconfig', '/sbin/geli', '/sbin/sysctl', '/sbin/kldstat', '/sbin/geom'):
         root_path(Path(name).resolve(strict=True))
         root_path(Path(name).parent, True)
     image = root / 'image'
@@ -71,10 +72,10 @@ def geli_profile_control(request):
             raise ValueError('fixed native GELI control command refused')
         return Path(result['stdout']['path']).read_bytes()
     def md_owned():
-        raw = query('md-owner', ['/sbin/mdconfig', '-l', '-v', '-u', device]).decode('utf-8', 'strict')
-        rows = [line.split() for line in raw.splitlines()]
-        if (len(rows) != 1 or len(rows[0]) < 4 or rows[0][0] != device or rows[0][1] != 'vnode'
-                or rows[0].count(str(image)) != 1 or stable(image.lstat()) != source_identity):
+        raw = query('md-owner', ['/sbin/geom', 'md', 'list', device]).decode('utf-8', 'strict')
+        expected = dict(zip(('device', 'inode', 'mode', 'uid', 'gid', 'links', 'bytes'), source_identity))
+        value['md_identity'] = freebsd_md_identity(raw, device, expected)
+        if stable(image.lstat()) != source_identity:
             raise ValueError('native GELI control MD does not bind its original private image')
     try:
         query('geli-module', ['/sbin/kldstat', '-q', '-m', 'g_eli'])
@@ -151,7 +152,7 @@ def administrator_geli_profile_control_source():
     source += '\n'.join(inspect.getsource(function) for function in
         (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
          save_record, NativeProbeTimeout, native_query, decode_geli_smoke_profile, read_geli_smoke_profile,
-         private_geli_init, geli_profile_control))
+         freebsd_md_identity, private_geli_init, geli_profile_control))
     source += '''
 try:
  raw=sys.stdin.buffer.read(16385)

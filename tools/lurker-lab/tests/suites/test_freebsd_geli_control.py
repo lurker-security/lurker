@@ -29,7 +29,11 @@ class GeliControlFailureChecks(unittest.TestCase):
                 if fault == 'attachment-refused':
                     code = 1
             elif label.endswith('md-owner'):
-                out = ('md7 vnode 512M ' + str(root / 'image') + '\n').encode()
+                info = (root / 'image').stat()
+                inode = info.st_ino + (1 if fault == 'kernel-source-mismatch' else 0)
+                out = ('Geom name: md7\nProviders:\n1. Name: md7\nMediasize: 536870912 (512M)\n'
+                       'Sectorsize: 512\nMode: r0w0e0\ntype: vnode\naccess: read-write\nlength: 536870912\n'
+                       'ident: MD-DEV' + str(info.st_dev) + '-INO' + str(inode) + '\nunit: 7\n').encode()
             directory = journal / label
             directory.mkdir()
             stdout, stderr = directory / 'stdout', directory / 'stderr'
@@ -38,6 +42,7 @@ class GeliControlFailureChecks(unittest.TestCase):
             return {'exit': code, 'stdout': {'path': str(stdout)}, 'stderr': {'path': str(stderr)}}
         children = []
         def initialize(*args):
+            calls.append(['private-geli-init'])
             if fault == 'pending-init':
                 children.append(Mock(poll=Mock(return_value=None)))
                 raise RuntimeError('fixed simulated pending native initializer')
@@ -81,6 +86,13 @@ class GeliControlFailureChecks(unittest.TestCase):
         value, calls, root = self.execute('pending-init')
         self.assertEqual((value['status'], value['clean']), ('FAIL', False))
         self.assertTrue((root / 'image').exists())
+        self.assertFalse(any('-d' in argv for argv in calls))
+
+    def test_kernel_source_mismatch_withholds_initialization_and_device_removal(self):
+        value, calls, root = self.execute('kernel-source-mismatch')
+        self.assertEqual((value['status'], value['clean']), ('FAIL', False))
+        self.assertTrue((root / 'image').exists())
+        self.assertNotIn(['private-geli-init'], calls)
         self.assertFalse(any('-d' in argv for argv in calls))
 
     def test_changed_inventory_never_claims_clean_even_after_known_device_release(self):
