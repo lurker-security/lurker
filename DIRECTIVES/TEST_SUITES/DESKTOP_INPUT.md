@@ -91,6 +91,39 @@ For S06, verify the actual control states, refreshed volume list, installed help
 For S07, verify the unequal confirmation state, cancellation, absent target, and unchanged native storage inventory.
 Use fixed scripts. Do not require OCR, a model service, or an AI agent during execution.
 
+## S06 helper execution observation
+
+Use `DesktopExecClient` for the Linux storage workflow.
+It uses the same exact-inode fanotify mark and two control executions as the S07 observer.
+Send the allow response for every permission event. Read process and file metadata only.
+Do not inspect helper arguments or application input.
+
+Start the observer while the original desktop is alive. Complete the first control before input.
+Use these acknowledged phases in this order:
+
+1. `create`.
+2. `open-write`.
+3. `close-write`.
+4. `open-append`.
+5. `close-append`.
+6. `open-verify`.
+7. `close-verify`.
+
+Start each phase before its desktop action. Require at least one helper execution in each phase.
+Bind each kernel event to the original desktop's live process ancestry and native namespaces.
+Admit only the assigned login UID or root. Retain each original process descriptor until final observation.
+Refuse a missing phase, changed order, execution outside that ancestry, overflow, or expired deadline.
+Limit each phase to 16 executions and the complete observation to 64 distinct helper processes.
+
+Keep observation active through normal desktop close. Complete the second control after desktop exit.
+Require all original helper processes to be absent. Remove the exact mark and read the remaining queue.
+Require event and allow counts to equal the seven phase counts plus the two controls.
+Close the original observer before package restoration. Preserve the first failure after cleanup.
+
+Run `test_desktop_exec_native.py` on each assigned Linux VM.
+Its private OS executable checks a complete sequence, an execution from another parent, and an empty phase.
+These controls do not provide S06 product acceptance. S06 remains unregistered until its complete installed workflow is implemented.
+
 Upstream input implementation:
 https://github.com/jordansissel/xdotool/blob/master/cmd_type.c
 
