@@ -34,6 +34,7 @@ class CrossModeTests(unittest.TestCase):
         self.assertEqual(catalog["kind"], "cross-mode-pilot")
         case, = [row for row in rows if row["id"] == "L02"]
         self.assertEqual(case["requires"][0].split("/")[:2], ["archlinux", "B05"])
+        self.assertIn("login-user-reopen-and-read", case["assertions"])
         self.assertEqual(catalog["recipes"][case["recipe_sha256"]]["operation"], "linux-cross-mode")
         with self.assertRaisesRegex(ValueError, "linux-cross-mode"):
             development_catalog(["archlinux"], "1" * 64, registry - {"linux-cross-mode"}, suite="linux-cross-mode")
@@ -51,6 +52,7 @@ class CrossModeTests(unittest.TestCase):
                                side_effect=lambda path: (9, "253:1", "ext4", "/dev/mapper/lurker-test", ["rw"])
                                if path == case.mounts["privileged"] else None):
                         self.assertEqual(case.race(), expected)
+                        self.assertEqual(case.race_outcome["exits"], {"privileged": 0, "unprivileged": losing_status})
                     self.assertEqual([call.args[0][1:3] for call in start.call_args_list],
                                      [["mount", "--privileged"], ["mount", "--unprivileged"]])
 
