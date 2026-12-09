@@ -6,6 +6,7 @@
   "candidate_format": "dmg",
   "rust": "rustup",
   "bootstrap": ["git", "python@3.15", "uv"],
+  "tools": {"patch": "/opt/homebrew/bin/gpatch"},
   "tool_search": [
     "/opt/homebrew/opt/openjdk/bin",
     "/opt/homebrew/opt/llvm@19/bin",
@@ -17,6 +18,6 @@
     "direnv",
     "git", "uv", "rustup", "go", "cmake", "ninja", "pkgconf", "maven", "openjdk",
     "autoconf", "automake", "libtool", "gettext", "llvm@19", "gnupg", "openssl@4",
-    "pinentry", "e2fsprogs", "fontconfig", "xz", "zstd", "curl"
+    "pinentry", "e2fsprogs", "fontconfig", "xz", "zstd", "curl", "gpatch"
   ]
 }
