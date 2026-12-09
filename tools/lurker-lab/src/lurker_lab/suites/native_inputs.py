@@ -15,7 +15,8 @@ from .handoff import validate_handoff
 
 ARGUMENTS = {"python": ["--version"], "git": ["--version"], "cargo": ["--version"], "rustc": ["--version"],
              "go": ["version"], "java": ["-version"], "cc": ["--version"], "c++": ["--version"],
-             "cmake": ["--version"], "maven": ["--version"], "make": ["--version"], "patch": ["--version"],
+             "cmake": ["--version"], "maven": ["--version"], "jextract": ["--version"],
+             "make": ["--version"], "patch": ["--version"],
              "gpg": ["--version"], "openssl": ["version", "-a"], "age": ["--version"], "age-keygen": ["--version"],
              "readelf": ["--version"], "pkg-config": ["--version"], "uv": ["--version"]}
 EXTERNAL = {"Linux": {"external-linux-filesystem": "/usr/local/libexec/lurker-fs", "external-linux-ufs2": "/usr/local/bin/fuse-ufs"},

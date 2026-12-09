@@ -337,6 +337,13 @@ class NativeWorkerControlTests(unittest.TestCase):
 
 
 class NativeToolScopeTests(unittest.TestCase):
+    def test_release_build_requires_jextract_only_for_dragonfly_cryptomator(self):
+        recipe = {"host": "dragonflybsd", "operation": "release-build", "parameters": {"backends": ["cryptomator"]}}
+        self.assertIn("jextract", required_tools(recipe))
+        self.assertNotIn("jextract", required_tools(recipe | {"host": "freebsd"}))
+        recipe["parameters"]["backends"] = ["cryfs"]
+        self.assertNotIn("jextract", required_tools(recipe))
+
     def test_cpp_only_release_does_not_depend_on_go_or_java(self):
         recipe = {"host": "netbsd", "operation": "release-build", "parameters": {"backends": ["cgd", "cryfs"]}}
         self.assertNotIn("go", required_tools(recipe))
