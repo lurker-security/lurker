@@ -97,6 +97,8 @@ Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, in
 
 Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
 
+Three stock Fedora pilots passed all nine planned cases per run with product `63b6c378` and suite `8a3e9ddd`. D04 passed the 14 UFS2 namespace actions in `pilot-20261209T190538Z-729b0666`. The L05 file case verified five reopened hashes and three driver shutdowns in `pilot-20261209T193836Z-5127b9eb`. SQLite R01 verified both committed rows after reopen in `pilot-20261209T204911Z-9036cca7`. Each run restored the package state, released the host lock, and reproduced the report files offline. The L05 directory cases remain open.
+
 Standing NetBSD pilot `pilot-20261209T202036Z-773d2b68` passed the V09 CGD metadata case and nine other cases. N03 and N04 remained blocked. The host socket buffer limit was 262144 bytes. Both cases require 4194304 bytes. The pilot restored the initial package state and released the host lock. It used product `29af1edf` and suite `64f3faaf`. Offline replay reproduced all seven report files.
 
 ### Platform cases
