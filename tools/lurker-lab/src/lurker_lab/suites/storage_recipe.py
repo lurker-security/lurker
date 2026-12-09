@@ -29,6 +29,9 @@ def storage_case_recipe(host, identifier):
     if identifier == 'R01':
         from .sqlite_recipe import sqlite_profile_recipe
         return sqlite_profile_recipe(host)
+    if identifier == 'N01':
+        from .netbsd_recovery_recipe import netbsd_recovery_recipe
+        return netbsd_recovery_recipe(host)
     if identifier in UFS1_FILE_CASES:
         return ufs1_distribution_recipe(host, identifier)
     return storage_smoke_recipe(host, identifier)

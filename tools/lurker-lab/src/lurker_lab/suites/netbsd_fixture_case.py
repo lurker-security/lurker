@@ -12,19 +12,20 @@ from .mount_probe import NativeMountProbe, compile_mount_probe
 from .netbsd_guard import administrator_python
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE, administrator_netbsd_fixture_source
 from .storage_fixture_case import StorageFixture, StorageFixtureFailure
-from .storage_recipe import storage_smoke_recipe
+from .storage_recipe import storage_case_recipe
 
 
 class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
-        expected = storage_smoke_recipe(identity.host_id, case.recipe.get("id"))
+        expected = storage_case_recipe(identity.host_id, case.recipe.get("id"))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
+                or case.recipe.get("id") not in {"S03", "S04", "N01"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
                 or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
                 or owner.get("uid") != identity.uid or owner.get("host_id") != identity.host_id
                 or owner.get("machine") != identity.machine or owner.get("boot") != identity.boot):
-            raise ValueError("NetBSD fixture requires its original assigned login-user S03 or S04 case")
+            raise ValueError("NetBSD fixture requires its original assigned login-user storage case")
         case.guard()
         self.case, self.inputs, self.identity = case, inputs, identity
         self.environment = dict(environment)

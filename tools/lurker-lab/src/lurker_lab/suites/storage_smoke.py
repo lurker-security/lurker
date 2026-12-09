@@ -18,6 +18,7 @@ from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .freebsd_storage_smoke import freebsd_backend_matches, freebsd_chain_matches
 from .netbsd_fixture_case import NetBSDStorageFixture
+from .netbsd_recovery_case import netbsd_missing_sidecar
 from .netbsd_storage_smoke import netbsd_backend_matches, netbsd_chain_matches
 from .storage_helper_frontend import HelperStorageFrontend
 from .storage_inventory import capture_storage
@@ -230,6 +231,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                          'NetBSD': ('kernel_vnodes', 'kernel_cgd')}[identity.system]
             case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
                        and all(release[name] == 0 for name in (*resources, 'process_references')))
+            if phase == 'write' and expected['id'] == 'N01':
+                netbsd_missing_sidecar(case, frontend, fixture, secret)
         final=observe('verify-closed','source-identity-stable')
         case.check('source-identity-stable',final['claim']['source']==original and final['claim']['profile']==profile
                    and final['state']['status']=='closed' and final['state']['next_phase']==3)
