@@ -80,7 +80,8 @@ def main():
                         "GOPROXY": "off", "GOSUMDB": "off", "CGO_ENABLED": "0",
                         "GOMAXPROCS": "1", "GOCACHE": str(base / "go-native-cache/build"),
                         "GOMODCACHE": str(base / "go-native-cache/mod"), "TMPDIR": str(work)}
-    go = "/usr/local/go126/bin/go"
+    go = Path(shutil.which("go") or "/usr/local/go126/bin/go").resolve()
+    gofmt = go.with_name("gofmt")
 
     def run(argv, cwd=work, timeout=300, expected=0):
         name = "command-%02d.log" % len(result["commands"])
@@ -95,6 +96,10 @@ def main():
         return record
 
     try:
+        version = run([go, "version"])
+        result["go_version"] = (work / version["log"]).read_text().strip()
+        if result["go_version"] != "go version go1.26.11 dragonfly/amd64":
+            raise RuntimeError("select the pinned native Go 1.26.11 toolchain")
         run(["/sbin/sysctl", "-n", "kern.boottime"])
         result["boot"] = (work / result["commands"][-1]["log"]).read_text().strip()
         result["kernel_sha256"] = digest(Path("/boot/kernel/kernel"))
@@ -120,12 +125,11 @@ def main():
             result["inputs"][patch.name] = digest(patch)
             run(["patch", "--batch", "--fuzz=0", "-p1", "-i", patch], work / component)
             changed = [line[6:] for line in patch.read_text().splitlines() if line.startswith("+++ b/")]
-            run(["/usr/local/go126/bin/gofmt", "-w", *changed], work / component)
+            run([gofmt, "-w", *changed], work / component)
         mod = work / "engine.mod"
         mod.write_text((work / "engine/go.mod").read_text() +
                        "\nreplace github.com/hanwen/go-fuse/v2 => " + str(work / "go-fuse") + "\n")
         (work / "engine.sum").write_bytes((work / "engine/go.sum").read_bytes())
-        run([go, "version"])
         run([go, "build", "-p", "1", "-mod=readonly", "-modfile=" + str(mod),
              "-tags=without_openssl", "-trimpath",
              "-ldflags=-X main.GitVersion=v2.7.0 -X main.BuildDate=2026-11-11",

@@ -57,7 +57,11 @@ def main():
    rows=[{'path':str(f.relative_to(directory)),'sha256':digest(f)} for f in sorted(directory.rglob('*')) if f.is_file()]
    durable(a.evidence/(name+'-original-files.json'),json.dumps(rows,indent=2)+'\n');sync_tree(directory)
   original_mod=(engine/'go.mod').read_text();durable(a.workspace/'engine.mod',original_mod+'\nreplace github.com/hanwen/go-fuse/v2 => '+str(fuse)+'\n');durable(a.workspace/'engine.sum',(engine/'go.sum').read_bytes())
-  go='/usr/local/go126/bin/go';r['go_version']=run([go,'version']).strip();assert r['go_version']=='go version go1.26.11 dragonfly/amd64';r['compiler']=run(['cc','--version'])
+  go=pathlib.Path(shutil.which('go') or '/usr/local/go126/bin/go').resolve()
+  r['go_version']=run([go,'version']).strip()
+  if r['go_version']!='go version go1.26.11 dragonfly/amd64':
+   raise RuntimeError('select the pinned native Go 1.26.11 toolchain')
+  r['compiler']=run(['cc','--version'])
   headers=[pathlib.Path(x) for x in ['/usr/include/sys/dirent.h','/usr/include/sys/stat.h','/usr/include/sys/mount.h','/usr/include/sys/fcntl.h','/usr/include/sys/syscall.h','/usr/include/sys/syslimits.h']]+[a.base/'base-source/sys/vfs/fuse/fuse_abi.h']
   assert digest(headers[-1])=='0f74fd0c9e3b84c454029777b75cf7b5aac207bef5d10dff2a5af16043fb9936'
   snapshots=a.evidence/'headers';snapshots.mkdir()
