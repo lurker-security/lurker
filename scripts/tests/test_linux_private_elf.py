@@ -135,6 +135,44 @@ class PrivateElfTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "notices are missing"):
             elf.library_notices(package, self.root)
 
+    def test_fedora_zlib_notice_requires_matching_source_rpm_license_and_owner(self):
+        package = {"manager": "rpm", "name": "zlib-ng-compat", "version": "2.3.3-6.fc45", "licenses": "Zlib"}
+        source = "zlib-ng-2.3.3-6.fc45.src.rpm"
+        donor = "\t".join(("zlib-ng", package["version"], source, "Zlib"))
+        producer = donor.replace("zlib-ng\t", "zlib-ng-compat\t", 1)
+        path = Path("/usr/share/licenses/zlib-ng/LICENSE.md")
+        payloads = (
+            (producer, donor, donor, True),
+            (producer, donor.replace(source, "foreign.src.rpm"), donor, False),
+            (producer, donor.replace("Zlib", "MIT"), donor, False),
+            (producer, donor, producer, False),
+        )
+        for owner, sibling, file_owner, accepted in payloads:
+            with self.subTest(sibling=sibling, file_owner=file_owner), \
+                 mock.patch.object(elf, "output", side_effect=[owner, sibling, str(path) + "\n", file_owner]), \
+                 mock.patch.object(Path, "is_file", return_value=True), \
+                 mock.patch.object(Path, "is_symlink", return_value=False), \
+                 mock.patch.object(Path, "resolve", autospec=True, side_effect=lambda path, strict: path):
+                notices = elf.rpm_zlib_notices(package)
+                self.assertEqual(bool(notices), accepted)
+                if accepted:
+                    self.assertEqual(notices[path]["source_rpm"], source)
+                    self.assertEqual(notices[path]["name"], "zlib-ng")
+
+    def test_rpm_family_notice_records_its_actual_package_and_unchanged_text(self):
+        package = {"manager": "rpm", "name": "zlib-ng-compat", "version": "2.3.3-6.fc45",
+                   "licenses": "TestZlibLicense"}
+        notice = self.root / "LICENSE.md"
+        notice.write_bytes(b"Original RPM copyright\n")
+        donor = {"name": "zlib-ng", "version": "2.3.3-6.fc45", "source_rpm": "zlib-ng-2.3.3-6.fc45.src.rpm",
+                 "licenses": "TestZlibLicense"}
+        with mock.patch.object(elf, "rpm_zlib_notices", return_value={notice: donor}):
+            files = elf.library_notices(package, self.root)
+        self.assertEqual((self.root / files[0]).read_bytes(), notice.read_bytes())
+        recorded = json.loads((self.root / files[1]).read_text())
+        self.assertEqual(recorded["package"], package)
+        self.assertEqual(recorded["notice_sources"][0]["notice_package"], donor)
+
     def test_mutated_bootstrap_archive_is_rejected(self):
         cache = self.root / "patchelf-0.18.0"; cache.mkdir()
         (cache / "source.tar.bz2").write_bytes(b"invalid archive")
