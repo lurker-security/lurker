@@ -10,8 +10,9 @@ import unittest
 from unittest.mock import Mock,patch
 
 from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.debian_ufs2_recipe import debian_ufs2_recipe
 from lurker_lab.suites.storage_helper_frontend import HelperStorageFrontend
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage_recipe import storage_command_assertions, storage_smoke_recipe
 
 
 class StorageHelperFrontendControls(unittest.TestCase):
@@ -79,6 +80,41 @@ class StorageHelperFrontendControls(unittest.TestCase):
         self.assertEqual(self.case.private_json_operation.call_args.kwargs['helper_open'],
             {'schema':1,'image':self.image,'source':self.original_source,'phase':0})
         self.assertEqual(self.frontend.next_action,2)
+
+    def test_debian_ufs2_creates_with_the_cli_and_opens_with_the_installed_helper(self):
+        recipe = debian_ufs2_recipe()
+        self.case.recipe = recipe
+        self.case.planned = {"key": recipe["key"]}
+        self.case.steps.clear()
+        self.complete_until("installed-helper-admitted")
+        path = Path(self.case.operation.return_value["log"])
+        path.write_text(json.dumps(recipe["parameters"]["capabilities"]))
+
+        def create(action, image, mountpoint, passphrase):
+            self.assertEqual((action, image, mountpoint), ("create", self.image, self.mountpoint))
+            self.assertEqual(passphrase, secret)
+            for assertion in storage_command_assertions("cli", "create"):
+                self.case.check(assertion["id"], assertion["expected"])
+            return {"status": "completed"}
+
+        def admit_helper(case, state, *, installed_cli):
+            self.assertEqual(installed_cli, "/usr/lib/lurker/bin/lurker")
+            case.check("installed-helper-admitted", True)
+            return "/usr/lib/lurker/bin/lurker-helper"
+
+        creator = SimpleNamespace(case=self.case, identity=self.identity, owner=self.owner,
+                                  binary="/usr/lib/lurker/bin/lurker", command=Mock(side_effect=create))
+        self.admission.side_effect = admit_helper
+        self.frontend = HelperStorageFrontend(self.case, SimpleNamespace(), self.identity, self.state,
+                                              {"HOME": str(self.root)}, owner=self.owner, creator=creator)
+        self.admit()
+        secret = b"Private-Frontend-Secret"
+        self.frontend.command("create", self.image, self.mountpoint, secret)
+        self.case.private_json_operation.assert_not_called()
+        self.complete_until("open-write-installed-source-match")
+        self.frontend.command("open-write", self.image, self.mountpoint, secret, source=self.original_source)
+        self.assertEqual(self.case.private_json_operation.call_args.kwargs["helper_open"]["source"], self.original_source)
+        self.assertEqual(self.case.private_json_operation.call_args.args[5]["action"], "mount")
 
     def test_missing_native_assertions_changed_paths_and_out_of_order_actions_cannot_dispatch(self):
         self.admit();secret=b'Private-Frontend-Secret'

@@ -7,9 +7,18 @@ from .installed import installed_candidate, macos_candidate
 from .installed_files import observe_files
 
 
-def installed_helper(case, state):
-    cli = installed_candidate(case, state)
+def installed_helper(case, state, *, installed_cli=None):
     installed = state['installed']
+    if installed_cli is None:
+        cli = installed_candidate(case, state)
+    else:
+        first = case.steps[0] if case.steps else {}
+        if (case.recipe['id'] != 'D02' or installed_cli != installed['path']
+                or installed_cli != '/usr/lib/lurker/bin/lurker'
+                or case.artifact_sha256 != installed['sha256']
+                or first.get('id') != 'installed-artifact-match' or first.get('status') != 'PASS'):
+            raise ValueError('D02 helper requires the previously verified installed DEB candidate')
+        cli = installed_cli
     mac = installed.get('layout') == 'macos'
     path = str(Path(cli).with_name('lurker-helper'))
     name = 'Contents/MacOS/lurker-helper' if mac else path.lstrip('/')

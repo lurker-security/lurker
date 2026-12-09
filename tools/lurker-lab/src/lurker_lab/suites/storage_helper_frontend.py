@@ -8,6 +8,7 @@ import re
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
+from .debian_ufs2_recipe import debian_ufs2_recipe
 from .helper_protocol import capabilities_match, helper_json
 from .installed_helper import installed_helper, installed_package_unchanged
 from .storage_commands import STORAGE_COMMANDS, storage_helper_request
@@ -18,8 +19,9 @@ from .helper_open_client import validate_helper_open_request
 
 
 class HelperStorageFrontend:
-    def __init__(self, case, inputs, identity, state, environment, *, owner):
-        expected=storage_smoke_recipe(identity.host_id,'S04')
+    def __init__(self, case, inputs, identity, state, environment, *, owner, creator=None):
+        debian_ufs2 = case.recipe.get('id') == 'D02'
+        expected=debian_ufs2_recipe() if debian_ufs2 else storage_smoke_recipe(identity.host_id,'S04')
         if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
                 or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
                 or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
@@ -28,10 +30,14 @@ class HelperStorageFrontend:
                 or owner['uid']!=identity.uid or owner['host_id']!=identity.host_id
                 or owner['machine']!=identity.machine or owner['boot']!=identity.boot
                 or not isinstance(owner['token'],str) or re.fullmatch('[a-f0-9]{32}',owner['token']) is None
-                or not isinstance(owner['operation'],str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}',owner['operation']) is None):
-            raise ValueError('helper storage requires its frozen assigned S04 recipe and original machine lock')
+                or not isinstance(owner['operation'],str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9-]{0,127}',owner['operation']) is None
+                or debian_ufs2 != (creator is not None)
+                or (creator is not None and (creator.case is not case or creator.identity != identity or creator.owner != owner))):
+            raise ValueError('helper storage requires its frozen assigned recipe and original machine lock')
         self.case,self.inputs,self.identity,self.environment=case,inputs,identity,dict(environment)
-        self.binary=installed_helper(case,state)
+        self.creator = creator
+        self.binary = (installed_helper(case, state, installed_cli=creator.binary) if creator is not None
+                       else installed_helper(case, state))
         self.owner=load_json(json_bytes(owner));self.helper_admission=None
         if identity.system=='Linux':
             installed=state.get('installed',{});record=installed.get('files',{}).get('usr/lib/lurker/bin/lurker-helper')
@@ -74,6 +80,14 @@ class HelperStorageFrontend:
     def command(self, action, image, mountpoint, passphrase=None, *, source=None):
         if not self.admitted or self.next_action>=len(STORAGE_COMMANDS) or action!=STORAGE_COMMANDS[self.next_action]:
             raise ValueError('helper storage command changed its admitted lifecycle order')
+        if action == 'create' and self.creator is not None:
+            if source is not None:
+                raise ValueError('D02 creation requires its new storage source')
+            self.binding = (image, mountpoint)
+            self.last_dispatched = action
+            result = self.creator.command(action, image, mountpoint, passphrase)
+            self.next_action += 1
+            return result
         self._expect(storage_command_assertions('helper',action))
         request=storage_helper_request(self.identity.host_id,action,image,mountpoint,passphrase)
         observer={}
