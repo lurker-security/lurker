@@ -5,6 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
 from .bundles import load_json
+from .elf_libraries import elf_library_names
 from .pkg_inputs import administrator_file
 from .pkg_package import CONTROL, MANIFEST_FIELDS, PREFIX, PRODUCTS, inspect_pkg, native_checksums, validate_dependencies, validate_files
 from .schema import digest, evidence_path, fields, text
@@ -12,7 +13,7 @@ from .unix_stage import link_target, resolve_link
 
 
 FUNCTIONS = (unique_object, reject_constant, load_json, sha256_file, fields, text, digest, evidence_path,
-             link_target, resolve_link, native_checksums, validate_files, validate_dependencies, inspect_pkg)
+             link_target, resolve_link, native_checksums, validate_files, validate_dependencies, elf_library_names, inspect_pkg)
 AUDITOR_SOURCE = "import hashlib,io,json,re,stat,tarfile\nfrom pathlib import Path,PurePosixPath\n"
 AUDITOR_SOURCE += "\n".join(name + "=" + ("set(" + repr(sorted(value)) + ")" if isinstance(value, set) else repr(value)) for name, value in (
     ("PREFIX", PREFIX), ("PRODUCTS", PRODUCTS), ("CONTROL", CONTROL), ("MANIFEST_FIELDS", MANIFEST_FIELDS))) + "\n"

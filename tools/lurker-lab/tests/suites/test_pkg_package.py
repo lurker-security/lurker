@@ -12,6 +12,7 @@ import unittest
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.pkg_package import inspect_pkg, native_checksums
+from test_elf_libraries import elf_fixture
 
 
 def expected_payload():
@@ -80,6 +81,48 @@ class PkgInspectionTests(unittest.TestCase):
         for mode, size in ((0o644, 0), (0o775, 0), (0o700, 1)):
             with self.subTest(mode=mode, size=size), self.assertRaisesRegex(ValueError, 'invalid mode or size'):
                 self.inspect(symlink_mode=mode, symlink_size=size)
+
+    def add_elf_library(self):
+        name = 'usr/local/libexec/lurker/runtime/libprivate.so.2'
+        self.data[name] = elf_fixture()
+        sha = hashlib.sha256(self.data[name]).hexdigest()
+        self.files[name] = {'sha256': sha, 'executable': False}
+        self.full['files']['/' + name] = {'sum': '1$' + sha, 'uname': 'root', 'gname': 'wheel', 'perm': '0644'}
+        for record in (self.compact, self.full):
+            record.update(shlibs_required=['libbase.so.1'], shlibs_provided=['libprivate.so.2'])
+        return name
+
+    def test_native_library_metadata_is_verified_against_the_admitted_elf_bytes(self):
+        self.add_elf_library()
+        self.assertTrue(self.inspect()['valid'])
+
+    def test_missing_extra_or_duplicate_library_declarations_cannot_pass(self):
+        self.add_elf_library()
+        for mutation in ('missing', 'extra', 'duplicate', 'wrong-type'):
+            for record in (self.compact, self.full):
+                record.update(shlibs_required=['libbase.so.1'], shlibs_provided=['libprivate.so.2'])
+                if mutation == 'missing': record.pop('shlibs_provided')
+                elif mutation == 'extra': record['shlibs_required'].append('libforeign.so')
+                elif mutation == 'duplicate': record['shlibs_provided'].append('libprivate.so.2')
+                else: record['shlibs_required'] = [False]
+            with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, 'shared-library metadata'):
+                self.inspect()
+
+    def test_library_names_do_not_override_the_independent_payload_digests(self):
+        name = self.add_elf_library()
+        self.data[name] = elf_fixture(('libchanged.so',))
+        with self.assertRaisesRegex(ValueError, 'payload differs'):
+            self.inspect()
+
+    def test_administrator_auditor_embeds_the_same_library_reader(self):
+        from lurker_lab.suites.pkg_program import AUDITOR_SOURCE
+        self.add_elf_library()
+        self.inspect()
+        namespace = {};exec(compile(AUDITOR_SOURCE, '<fixed-native-pkg-auditor>', 'exec'), namespace)
+        package = self.root / 'candidate.pkg'
+        value = namespace['inspect_pkg'](package, sha256_file(package), self.files, '0.1.0',
+                                         'FreeBSD:15:amd64', 'freebsd:15:x86:64', 'FreeBSD', '1501000', {})
+        self.assertTrue(value['valid'])
 
     def test_install_script_cannot_hide_in_an_otherwise_matching_manifest(self):
         self.compact["scripts"] = self.full["scripts"] = {"post-install": "exit 0"}

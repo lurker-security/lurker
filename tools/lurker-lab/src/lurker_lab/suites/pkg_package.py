@@ -10,6 +10,7 @@ import tarfile
 
 from lurker_lab.common.records import atomic_json, sha256_file
 from .bundles import load_json
+from .elf_libraries import elf_library_names
 from .schema import digest, evidence_path, fields
 from .unix_stage import resolve_link
 
@@ -18,7 +19,8 @@ PREFIX = "usr/local/"
 PRODUCTS = {PREFIX + "bin/" + name for name in ("lurker", "lurker-helper", "lurker-desktop")}
 CONTROL = {"+MANIFEST", "+COMPACT_MANIFEST"}
 MANIFEST_FIELDS = {"name", "origin", "version", "comment", "maintainer", "www", "abi", "arch", "prefix", "flatsize",
-                   "licenses", "licenselogic", "desc", "categories", "annotations", "deps"}
+                   "licenses", "licenselogic", "desc", "categories", "annotations", "deps",
+                   "shlibs_required", "shlibs_provided"}
 
 
 def native_checksums(stream):
@@ -80,6 +82,7 @@ def inspect_pkg(package, expected_sha256, files, version, abi, altabi, system, o
             or not re.fullmatch(r"[0-9]+", osreldate)):
         raise ValueError("invalid native PKG platform expectation")
     controls, members, observed, checksums, total = {}, {}, {}, {}, 0
+    needed, provided = set(), set()
     # The product wrapper selects txz explicitly. No untrusted executable is run.
     with tarfile.open(package, "r:xz") as archive:
         for member in archive:
@@ -115,7 +118,21 @@ def inspect_pkg(package, expected_sha256, files, version, abi, altabi, system, o
                 if member.mode != (0o755 if executable else 0o644):
                     raise ValueError("native PKG payload has a nonstandard file mode")
                 with archive.extractfile(member) as stream:
-                    actual, checksums[name] = native_checksums(stream)
+                    is_elf = stream.read(4) == b'\x7fELF'
+                    stream.seek(0)
+                    if is_elf:
+                        if member.size > 512 * 1024**2:
+                            raise ValueError('native PKG ELF input exceeds its bounded size')
+                        data = stream.read(member.size + 1)
+                        if len(data) != member.size:
+                            raise ValueError('native PKG ELF payload is incomplete')
+                        libraries = elf_library_names(data)
+                        needed.update(libraries['needed'])
+                        if libraries['soname'] is not None:
+                            provided.add(libraries['soname'])
+                        actual, checksums[name] = native_checksums(io.BytesIO(data))
+                    else:
+                        actual, checksums[name] = native_checksums(stream)
                     observed[name] = {"sha256": actual, "executable": executable}
     if set(controls) != CONTROL or observed != files:
         raise ValueError("native PKG payload differs from the verified staged files")
@@ -129,6 +146,11 @@ def inspect_pkg(package, expected_sha256, files, version, abi, altabi, system, o
         raise ValueError("native PKG contains unapproved control fields or executable scripts")
     if {name: value for name, value in full.items() if name != "files"} != compact:
         raise ValueError("native PKG compact and full manifests disagree")
+    for name, expected_names in (('shlibs_required', needed - provided), ('shlibs_provided', provided)):
+        names = full.get(name, [])
+        if (not isinstance(names, list) or any(not isinstance(value, str) for value in names)
+                or len(names) != len(set(names)) or set(names) != expected_names):
+            raise ValueError('native PKG shared-library metadata differs from its verified ELF payload')
     expected = {"name": "lurker", "origin": "security/lurker", "version": version, "prefix": "/usr/local", "abi": abi, "arch": altabi,
                 "licenses": ["GPLv3"], "categories": ["security"], "annotations": {system + "_version": osreldate}}
     if any(full.get(name) != value for name, value in expected.items()) or full.get("deps", {}) != dependencies:
