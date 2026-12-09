@@ -48,6 +48,18 @@ For F02, use an empty caller-owned 0700 mountpoint below protected traversable a
 On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
 Use the [guardian setup](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for the XFS/Btrfs disk cases. Use `scripts/test-freebsd-filesystem-imports.py` for readers and `scripts/test-filesystem-cli.py` for directory cases on prepared plain mounts.
 
+For the F02 file cases, put `scripts/test-freebsd-guardian-close.py` in an administrator-owned directory with a protected `scratch` subdirectory. Give the test login separate private work and mount directories below `scratch`. Use the verified native package and the fixed PDF. Run this command as the assigned login.
+
+```sh
+python3 /absolute/path/to/test-filesystem-cli.py \
+  --binary /usr/local/bin/lurker --commit "$product_commit" --sudo-cli \
+  --backend "$backend" --filesystem "$filesystem" --size-gb "$size_gb" \
+  --root "$work" --mountpoint "$mountpoint" --pdf "$bitcoin_pdf" \
+  --freebsd-guardian-close /absolute/path/to/test-freebsd-guardian-close.py
+```
+
+Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal. Keep all three close results and the reopened payload hashes.
+
 For the independent V03 reader, use an assigned FreeBSD guest with the verified native package and FUSE access. Put an administrator-owned copy of the import script beside its support scripts. Supply the raw APFS image and its receipt from the native formatter. Use a private scratch directory on the assigned host.
 
 ```sh
