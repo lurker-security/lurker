@@ -133,6 +133,24 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
             argv = suite.args("mount", suite.source, suite.mountpoint)
             self.assertEqual(argv[argv.index("--type") + 1], expected)
 
+    def test_dragonfly_mapper_inventory_accepts_cold_or_loaded_empty_state(self):
+        missing = SimpleNamespace(returncode=1, stdout=b"stat failed\n",
+                                  stderr=(b"/dev/mapper/control: open failed: No such file or directory\n"
+                                          b"Failure to communicate with kernel device-mapper driver.\nCommand failed\n"))
+        empty = SimpleNamespace(returncode=0, stdout=b"No devices found\n", stderr=b"")
+        active = SimpleNamespace(returncode=0, stdout=b"lurker-owned\t(127, 0)\n", stderr=b"")
+        unknown = SimpleNamespace(returncode=1, stdout=b"", stderr=b"Permission denied\n")
+        with patch.object(Path, "exists", return_value=False), patch.object(
+                HARNESS.subprocess, "run", side_effect=[missing, empty, active, unknown]):
+            self.assertEqual(HARNESS.dragonfly_mapper_inventory(), "")
+            self.assertEqual(HARNESS.dragonfly_mapper_inventory(), "")
+            self.assertEqual(HARNESS.dragonfly_mapper_inventory(), active.stdout.decode())
+            with self.assertRaisesRegex(AssertionError, "mapper inventory is unavailable"):
+                HARNESS.dragonfly_mapper_inventory()
+        with patch.object(Path, "exists", return_value=True), patch.object(HARNESS.subprocess, "run", return_value=missing):
+            with self.assertRaisesRegex(AssertionError, "mapper inventory is unavailable"):
+                HARNESS.dragonfly_mapper_inventory()
+
     def test_binary_and_ancestors_require_root_control_except_sticky_tmp(self):
         binary = Path("/tmp/owned-runtime/bin/lurker")
         def trusted(path, **_kwargs):
