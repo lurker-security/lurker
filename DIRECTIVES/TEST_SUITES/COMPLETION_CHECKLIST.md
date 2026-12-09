@@ -91,6 +91,8 @@ Use the [storage cases](STORAGE.md), [fixtures](FIXTURES.md), and [regression ca
 
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
+Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
+
 Standing NetBSD pilot `pilot-20261209T202036Z-773d2b68` passed the V09 CGD metadata case and nine other cases. N03 and N04 remained blocked. The host socket buffer limit was 262144 bytes. Both cases require 4194304 bytes. The pilot restored the initial package state and released the host lock. It used product `29af1edf` and suite `64f3faaf`. Offline replay reproduced all seven report files.
 
 ### Platform cases
