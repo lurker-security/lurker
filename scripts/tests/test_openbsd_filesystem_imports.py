@@ -3,6 +3,7 @@
 import errno
 import hashlib
 import importlib.util
+import io
 from pathlib import Path
 import sys
 import tempfile
@@ -18,6 +19,19 @@ SPEC.loader.exec_module(IMPORTS)
 
 
 class OpenBSDImportAssertions(unittest.TestCase):
+    def test_missing_native_reader_blocks_before_any_fixture_allocation(self):
+        args = ["imports", "--binary", "/binary", "--backend", "/backend", "--root", "/test",
+                "--commit", "a" * 40, "--filesystem", "apfs", "--raw-image", "/seed.img",
+                "--seed-sha256", "a" * 64]
+        with mock.patch.object(sys, "argv", args), mock.patch.object(sys, "stdout", new_callable=io.StringIO) as out, \
+             mock.patch.object(IMPORTS.platform, "system", return_value="OpenBSD"), \
+             mock.patch.object(IMPORTS.os, "geteuid", return_value=0), \
+             mock.patch.object(IMPORTS.Path, "is_file", return_value=False), \
+             mock.patch.object(IMPORTS.tempfile, "mkdtemp") as allocate:
+            self.assertEqual(IMPORTS.main(), 2)
+            self.assertIn('"missing_native_reader": "/usr/local/bin/fsapfsmount"', out.getvalue())
+            allocate.assert_not_called()
+
     def test_seed_rejects_changed_or_symlinked_input(self):
         with tempfile.TemporaryDirectory() as root:
             seed = Path(root) / "seed.img"

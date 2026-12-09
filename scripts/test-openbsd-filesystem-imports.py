@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import secrets
 import shutil
@@ -25,6 +26,8 @@ EXPECTED_PAYLOAD = {
     "bitcoin.pdf": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
     "page.txt": "3dd28fcbabe78fd1a6e5e0a2d5a71761328ad9680cd07eaddfce4167b07db861",
 }
+NATIVE_READERS = {"ext4": "/sbin/mount_ext2fs", "apfs": "/usr/local/bin/fsapfsmount",
+                  "xfs": "/usr/local/bin/fsxfsmount"}
 
 
 def verify_seed(path, expected_sha256):
@@ -69,11 +72,17 @@ def main():
     parser.add_argument("--backend", required=True, type=Path)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--commit", required=True)
-    parser.add_argument("--filesystem", choices=["ext4", "apfs", "xfs"], required=True)
+    parser.add_argument("--filesystem", choices=NATIVE_READERS, required=True)
     parser.add_argument("--raw-image", required=True, type=Path)
     parser.add_argument("--seed-sha256", required=True)
     parser.add_argument("--cycles", type=int, choices=[1, 2], default=2)
     args = parser.parse_args()
+    if platform.system() != "OpenBSD" or os.geteuid() != 0:
+        parser.error("Run on an assigned OpenBSD host with administrator authorization")
+    tool = NATIVE_READERS[args.filesystem]
+    if not (Path(tool).is_file() and os.access(tool, os.X_OK)):
+        print(json.dumps({"filesystem": args.filesystem, "status": "blocked", "missing_native_reader": tool}))
+        return 2
     directory = Path(tempfile.mkdtemp(prefix="import-" + args.filesystem + "-", dir=args.root))
     directory.chmod(0o700)
     raw_seed = directory / "seed.img"
@@ -144,7 +153,6 @@ def main():
         run(["/sbin/disklabel", "-wAT-", name], b"/ *\n")
         run(["/sbin/disklabel", "-E", name], b"d a\na a\n64\n*\nMSDOS\nw\nq\n")
         run(["/bin/dd", "if=" + str(raw_seed), "of=" + mapped, "bs=1m"])
-        tool = "/usr/local/bin/fsapfsmount" if args.filesystem == "apfs" else "/usr/local/bin/fsxfsmount"
         native_command = (["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
                           if args.filesystem == "ext4" else [tool, "-X", "ro", "-o", "32768", auxiliary_image, native_mount])
         result["native_reader_source"] = "mapped block partition" if args.filesystem == "ext4" else "existing VeraCrypt decrypted regular auxiliary image at offset 32768; libyal rejects OpenBSD block-device size"
