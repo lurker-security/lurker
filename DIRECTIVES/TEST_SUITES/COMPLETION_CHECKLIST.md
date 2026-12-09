@@ -42,7 +42,7 @@ Development pilots, collection, and offline reports already work. The combined d
 ### Build, install, and restore
 
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
-- [x] Complete B01–B06, S01, and E01 on stock FreeBSD. Pilot `pilot-20261209T181808Z-394ca1c4` passed these cases and restored the initial package state. It used product `ff6bfb9f` and suite `b2361d88`. Its two F01 failures remain in the storage record.
+- [x] Complete B01–B06, S01, and E01 on stock FreeBSD. Pilot `pilot-20261209T200317Z-a789c455` passed all twelve cases, including the three F01 profiles and the sealed APFS V03 reader. It restored the initial package state. It used product `ff6bfb9f` and suite `247db819`.
 - [x] Complete B01–B06, S01, and E01 on the standing arm64 Mac. Pilot `pilot-20261209T173440Z-bdbb9edc` passed all eight cases. It detached the DMG, checked the installed copy, and restored the initial package state. It used product `ff6bfb9f` and suite `d32aa923`.
 - [ ] Complete the normal package cycle on OpenBSD. Record the package digest, installed executable paths, case results, and final package state. Keep every result tied to its product and suite revisions.
 - [ ] Fix defects in the suite scripts. Report application defects against the tested Lurker revision. Keep a missing prerequisite, a failed product assertion, and invalid evidence distinct in the report.
