@@ -5,8 +5,11 @@ from contextlib import ExitStack, contextmanager, redirect_stdout
 from datetime import datetime, timedelta, timezone
 import hashlib
 from io import StringIO
+import os
 from pathlib import Path
+import platform
 import shlex
+import socket
 import subprocess
 import sys
 from threading import Lock
@@ -14,12 +17,15 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
+from lurker_lab.common.source import private_directory
 from lurker_lab.common.ssh import Identity
 from lurker_lab.environment.profiles import load_profile
+from lurker_lab.suites import worker
 from lurker_lab.suites.bundles import load_json, publish_manifest
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.cli import main
+from lurker_lab.suites.commands import OPENBSD_COMMAND_START
 from lurker_lab.suites.coordinator import PACK_REMOTE
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.evidence_transfer import pack_bundle
@@ -104,6 +110,11 @@ class ConsoleCollectionControls(unittest.TestCase):
                 stdout.write(archive.read_bytes())
             return SimpleNamespace(returncode=0, stderr=b'')
 
+        def transfer(_transport, _python, path, target):
+            remote = Path(target) / (sha256_file(path) + Path(path).suffix)
+            atomic_bytes(remote, Path(path).read_bytes())
+            return str(remote)
+
         with ExitStack() as context:
             patchers = {
                 'lurker_lab.suites.cli.load_site': lambda _path: site,
@@ -114,8 +125,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                 'lurker_lab.suites.coordinator.SSH': lambda host: SimpleNamespace(host=host, python=pack),
                 'lurker_lab.suites.coordinator.HostLock': lambda *_args: SimpleNamespace(acquire=lambda: None),
                 'lurker_lab.suites.coordinator.resolve': lambda _transport: {'python': sys.executable},
-                'lurker_lab.suites.coordinator.transfer_file': lambda _transport, _python, path, target:
-                    str(Path(target) / (sha256_file(path) + Path(path).suffix)),
+                'lurker_lab.suites.coordinator.transfer_file': transfer,
                 'lurker_lab.suites.coordinator.remote_job': job,
                 'lurker_lab.suites.coordinator.utc_now': now,
                 'lurker_lab.suites.coordinator.subprocess': SimpleNamespace(run=copy, PIPE=subprocess.PIPE, SubprocessError=subprocess.SubprocessError),
@@ -158,6 +168,97 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(len(list((root / 'hosts' / late_host).iterdir())), 1)
             self.assertEqual(main(['report', '--round', round_id, '--output-root', str(root.parent), '--revision', '1']), 2)
             self.assertEqual(main(['report', '--round', round_id, '--output-root', str(root.parent)]), 0)
+
+    def test_eleven_workers_run_the_fixed_fixture_and_replay_offline(self):
+        program = [sys.executable, '-I', '-S', '-B', '-c', 'print("fixture ready")']
+        identifier = 'fixture-output'
+        expected = {'exit': 0, 'output': 'fixture ready\n'}
+        started = datetime.now(timezone.utc)
+        trace, released = Counter(), Counter()
+        guard = Lock()
+        popen = subprocess.Popen
+
+        def catalog(*args, **kwargs):
+            base, rows = self.reduced_catalog(*args, **kwargs)
+            recipes, selected = {}, []
+            for row in rows:
+                recipe = base['recipes'][row['recipe_sha256']] | {
+                    'assertions': [{'id': identifier, 'comparison': 'exact', 'expected': expected}]}
+                digest = hashlib.sha256(json_bytes(recipe)).hexdigest()
+                recipes[digest] = recipe
+                selected.append(row | {'recipe_sha256': digest, 'assertions': [identifier]})
+            return base | {'recipes': recipes}, selected
+
+        def run_host(_frozen, _host, _identity, job, request):
+            path, digest = request
+            self.assertEqual(sha256_file(path), digest)
+            result = worker.execute(read_json(path), private_directory(job))
+            self.assertFalse(result['lock_retained'])
+            return {'status': 'terminal', 'result': result}
+
+        def run_case(case, context):
+            inputs = context['inputs']
+            case.command(identifier, program, inputs.source, inputs.environment,
+                         observe=lambda result: {'exit': result['exit'], 'output': Path(result['log']).read_text()})
+
+        with self.console_round(started, lambda: started + timedelta(days=7), lambda _host: False,
+                                run_host, catalog) as control, ExitStack() as context:
+            def observe(_handoff, _host, _profile, identity, _roots):
+                tools = {'git': control.git, 'python': sys.executable}
+                return {'ready': True, 'issues': [], 'capabilities': [], 'tools': [], 'selected': tools,
+                        'environment': {'HOME': identity.home, 'PATH': '/usr/bin:/bin'},
+                        'tool_ready': dict.fromkeys((*tools, 'cargo', 'rustc'), True)}
+
+            def release(host):
+                with guard:
+                    released[host] += 1
+
+            def host_lock(_transport, identity, token, _round):
+                return SimpleNamespace(acquire=lambda: {'token': token}, release=lambda: release(identity.host_id))
+
+            command = program if platform.system() != 'OpenBSD' else [*program[:5], OPENBSD_COMMAND_START, *program]
+            home_to_host = {identity.home: host for host, identity in control.identities.items()}
+
+            def local_process(argv, *args, **kwargs):
+                if argv == command:
+                    env = kwargs['env']
+                    host = home_to_host[env['HOME']]
+                    self.assertEqual(set(env), {'HOME', 'PATH', 'CARGO_TARGET_DIR', 'TMPDIR', 'LC_ALL', 'LANG', 'TZ', 'TERM'})
+                    self.assertEqual(kwargs['stdin'], subprocess.DEVNULL)
+                    with guard:
+                        trace[(host, tuple(argv))] += 1
+                else:
+                    self.assertIn(argv[0], {'git', control.git, '/bin/ps'}, argv)
+                return popen(argv, *args, **kwargs)
+
+            context.enter_context(patch.dict(os.environ, {'PATH': '/usr/bin:/bin', 'HOME': str(control.root.parents[2]),
+                                                          'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null',
+                                                          'GIT_ALLOW_PROTOCOL': 'file'}, clear=True))
+            network = [context.enter_context(patch.object(socket.socket, name, side_effect=AssertionError('unexpected network call')))
+                       for name in ('connect', 'connect_ex', 'sendto')]
+            native = {'native_identity': lambda host: control.identities[host.id], 'HostLock': host_lock,
+                      'tools_identity': fixtures.tool_identity, 'development_catalog': catalog, 'observe_setup': observe,
+                      'checkout_capacity': lambda *_args: {'ready': True}, 'execute_case': run_case,
+                      'case_capacity': lambda *_args: {'ready': True, 'admission_enforced': True}}
+            for name, value in native.items():
+                context.enter_context(patch.object(worker, name, value))
+            context.enter_context(patch.object(subprocess, 'Popen', local_process))
+            status = main(control.pilot)
+            states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
+            self.assertEqual(status, 0, states)
+            published = control.root / 'reports/1'
+            results = read_json(published / 'results.json')
+            self.assertEqual(results['counts'], {'PASS': 11, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'MISSING': 0, 'planned': 11})
+            by_host = Counter({host: 1 for host in control.identities})
+            self.assertEqual(control.launches, by_host)
+            self.assertEqual(released, by_host)
+            self.assertEqual(trace, Counter({(host, tuple(command)): 1 for host in control.identities}))
+            before = {path: path.read_bytes() for path in published.rglob('*') if path.is_file()}
+            with patch.object(subprocess, 'Popen', side_effect=AssertionError('replay launched a process')):
+                self.assertEqual(main(['report', '--round', control.root.name, '--output-root', str(control.root.parent)]), 0)
+            self.assertEqual({path: path.read_bytes() for path in published.rglob('*') if path.is_file()}, before)
+            for call in network:
+                call.assert_not_called()
 
     @staticmethod
     def passing_host_bundle(frozen, host, identity, _job, _request):
