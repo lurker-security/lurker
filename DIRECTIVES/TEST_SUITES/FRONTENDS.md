@@ -16,6 +16,7 @@ Use the OS default file container for the storage cases. Supply a test password 
 
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
 Use [the desktop window contract](DESKTOP_WINDOW.md) for Unix S05 window observations, normal close, and current coverage limits.
+Use [the scripted input contract](DESKTOP_INPUT.md) for native Unix input commands and private typed text. S06 and S07 remain unregistered.
 Use [the installed storage frontend contract](STORAGE_FRONTENDS.md) for S03/S04 recipes and private helper input.
 On the physical Mac, use its explicit `happy-only` S02 recipe. Exclude the invalid request and record that policy in the plan.
 Use the `happy-only` S08 recipe on that Mac. Omit the second keyfile create that must fail on a VM.
