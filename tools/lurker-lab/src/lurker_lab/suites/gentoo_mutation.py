@@ -5,7 +5,7 @@ import inspect
 from .installed_files import observe_files
 from .linux_processes import active_references
 from .gentoo_program import AUDITOR_SOURCE
-from .gentoo_state import registration_snapshot
+from .gentoo_state import installation_evidence, registration_snapshot
 
 
 def mutate_gentoo(data):
@@ -64,6 +64,7 @@ def mutate_gentoo(data):
             observed = observe_files(candidate['files'])
             absent = absent_registration and len(observed['missing']) == observed['expected_files'] and not any(os.path.lexists(path) for path in public)
             installed = same_registration and observed['bytes_match'] and observed['admin_owned']
+            portage = None
             if installed:
                 database = registration_snapshot(expected_path, candidate, audit)
                 save_record(journal/(label + '-database.json'), database)
@@ -72,9 +73,10 @@ def mutate_gentoo(data):
                     save_record(recorded, database)
                 elif not recorded.exists() or load_json(root_path(recorded).read_bytes()) != database:
                     raise ValueError('Portage candidate registration changed after its admitted installation')
+                portage = installation_evidence(expected_path, database, audit)
             if not (absent or installed):
                 raise ValueError('native Gentoo registration and installed namespace have an unresolved partial state')
-            return {'registration': registered, 'files': observed, 'installed': installed, 'absent': absent}
+            return {'registration': registered, 'files': observed, 'installed': installed, 'absent': absent, 'portage': portage}
 
         def verify_stage(stage, observation):
             if (stage in {'installed', 'reinstalled'}) != observation['installed']:
@@ -183,13 +185,15 @@ def mutate_gentoo(data):
         verify_stage(next_stage, after)
         result = {'schema': 1, 'transaction': transaction, 'action': action, 'attempt': attempt, 'exit': code, 'stage': next_stage,
                   'sha256': candidate['sha256'], 'path': '/usr/lib/lurker/bin/lurker', 'files': after['files'],
-                  'candidate_processes': processes, 'initial_restored': after['absent'], 'native_log': native_log[:65536]}
+                  'candidate_processes': processes, 'initial_restored': after['absent'], 'native_log': native_log[:65536],
+                  'portage': after['portage']}
         save_record(action_root/'result.json', result)
         save_record(state_path, {'schema': 1, 'stage': next_stage, 'pending': None})
         return result
 
 
-ROOT_MUTATE = AUDITOR_SOURCE + '\n' + inspect.getsource(observe_files) + '\n' + inspect.getsource(active_references) + '\n' + inspect.getsource(registration_snapshot) + '\n' + inspect.getsource(mutate_gentoo) + '''
+ROOT_MUTATE = AUDITOR_SOURCE + '\n' + '\n'.join(inspect.getsource(function) for function in (
+    observe_files, active_references, registration_snapshot, installation_evidence, mutate_gentoo)) + '''
 import sys
 try:
  raw=sys.stdin.buffer.read(2*1024**2+1)
