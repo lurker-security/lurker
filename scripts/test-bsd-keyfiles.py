@@ -103,6 +103,21 @@ def dragonfly_luks1_profile(source, expected_cipher):
             "payload_offset_bytes": payload_offset, "payload_bytes": before.st_size - payload_offset}
 
 
+def dragonfly_mapper_inventory():
+    result = subprocess.run(["/sbin/dmsetup", "ls"], stdin=subprocess.DEVNULL, capture_output=True, timeout=15,
+                            env=os.environ | {"LC_ALL": "C"})
+    absent = (b"/dev/mapper/control: open failed: No such file or directory\n"
+              b"Failure to communicate with kernel device-mapper driver.\nCommand failed\n")
+    if (result.returncode == 1 and result.stdout == b"stat failed\n" and result.stderr == absent
+            and not Path("/dev/mapper/control").exists()):
+        return ""
+    if result.returncode == 0 and not result.stderr and 0 < len(result.stdout) <= 65536:
+        if result.stdout == b"No devices found\n":
+            return ""
+        return result.stdout.decode("utf-8", "strict")
+    raise AssertionError("Native DragonFly mapper inventory is unavailable")
+
+
 class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
     def __init__(self, options):
         super().__init__(options)
@@ -156,7 +171,7 @@ class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
         footprint = {"mounts": self.native(["/sbin/mount", "-p"]), "sessions": self.records()}
         if self.options.backend == "luks1":
             footprint.update(vnodes=self.native(["/usr/sbin/vnconfig", "-l"]),
-                             mappings=self.native(["/sbin/dmsetup", "ls"]))
+                             mappings=dragonfly_mapper_inventory())
         else:
             footprint.update(md=self.native(["/sbin/mdconfig", "-l"]),
                              geli=self.native(["/sbin/geli", "status"]))
