@@ -40,6 +40,8 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
+    if recipe['operation'] == 'netbsd-cryfs-mapping':
+        return {'host.netbsd-fuse'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe['operation'] == 'linux-ufs1-file':
@@ -81,7 +83,7 @@ def required_tools(recipe):
     if operation == "script-tests":
         return {"git", "python", "cc"}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage",
-                     "sqlite-profile", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace"}:
+                     "sqlite-profile", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace", "netbsd-cryfs-mapping"}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}

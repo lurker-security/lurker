@@ -47,6 +47,8 @@ from .freebsd_storage_smoke import freebsd_storage_smoke
 from .freebsd_geli_case import freebsd_geli_profile_case
 from .freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
 from .netbsd_storage_smoke import netbsd_storage_smoke
+from .netbsd_mapping_case import netbsd_mapping_case
+from .netbsd_mapping_recipe import OPERATION as NETBSD_CRYFS_MAPPING
 from .linux_create_policy import linux_create_policy
 from .linux_device_policy import linux_device_policy
 from .linux_keyslots import linux_keyslots
@@ -68,7 +70,7 @@ def supported_operations(host_id):
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE})
     if host_id == 'netbsd':
-        result.update({'cli-storage', 'helper-storage'})
+        result.update({'cli-storage', 'helper-storage', NETBSD_CRYFS_MAPPING})
     if host_id == "openbsd":
         result.add(OPENBSD_CRYFS_AUTHORIZATION)
     if host_id in LINUX:
@@ -98,6 +100,8 @@ def execute_case(case, context):
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
     if operation == OPENBSD_CRYFS_AUTHORIZATION:
         return openbsd_cryfs_case(case, inputs, identity, state)
+    if operation == NETBSD_CRYFS_MAPPING:
+        return netbsd_mapping_case(case, inputs, identity, state)
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
                      "debian-ufs2-helper", "fedora-ufs2-namespace"}:
         if identity.host_id == 'freebsd':

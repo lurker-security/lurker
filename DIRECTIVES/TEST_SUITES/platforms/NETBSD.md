@@ -9,6 +9,11 @@ Verify the original CGD sidecar, the vnode disk's backing inode, the CGD device,
 Before and after each workload, compare the same source chain. After each ordinary close, verify release of the native devices and process references.
 Use each installed-product receipt as the evidence for its case.
 
+Select `--host netbsd --suite netbsd` to run N05 with the installed pkgsrc candidate.
+On the disposable CryFS mount, verify an ordinary write, a read and an append.
+Record the result of a shared writable mapping request separately from ordinary I/O.
+Require clean ordinary close and verify that the host process and mount inventories return to their initial state.
+
 | Case | Backend and source | Filesystems |
 | --- | --- | --- |
 | V01 | CGD on a regular file and a checked GPT wedge | ext4, ufs1, ufs2, hammer2, ntfs, exfat, zfs, fat32 |
