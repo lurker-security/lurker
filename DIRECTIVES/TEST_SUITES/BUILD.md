@@ -78,6 +78,12 @@ For B03, record each test affected by a `setUpClass` or `setUpModule` error or s
 Keep the setup identifier and reason with each affected test. Do not count an unstarted test as executed.
 Check each skipped test ID against the frozen skip list. Continue independent classes after a setup error.
 The `complete` field describes the test records. An error still fails B03. Require at least one executed test.
+
+On FreeBSD, use `script_test_environment()` to give B03 a private `patch` command.
+Require the protected `/usr/local/bin/gpatch` executable and a completed GNU version probe.
+Verify its digest again before creating the case-local alias. Record the path and digest in case evidence.
+Prepend only that private alias directory to the source-test PATH. Keep the host configuration unchanged.
+Block B03 if this prerequisite is missing, unsafe, changed, or incomplete. Do not substitute BSD patch for GNU-only options.
 Keep unknown setup and teardown errors visible. Do not replace earlier test results with them.
 
 Run OpenBSD GNU-toolchain, memory, and timer checks on OpenBSD only.
