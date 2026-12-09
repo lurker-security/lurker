@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_luks2_profile import decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile
+from lurker_lab.suites.linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
 
 
 def fixture_metadata():
@@ -51,7 +51,7 @@ class Luks2ProfileControls(unittest.TestCase):
 
     def test_both_native_checksum_algorithms_project_only_public_profile_facts(self):
         for algorithm in ('sha256','sha512'):
-            self.write(algorithm=algorithm);result=read_luks2_aes_profile(self.descriptor)
+            self.write(algorithm=algorithm);result=read_luks2_profile(self.descriptor)
             self.assertEqual((result['cipher'],result['key_bits'],result['kdf']),('aes-xts-plain64',512,'argon2id'))
             self.assertEqual((result['metadata_copies'],result['metadata_checksums_valid']),(2,True))
             self.assertFalse(result['invocation_policy_proven'])
@@ -63,22 +63,49 @@ class Luks2ProfileControls(unittest.TestCase):
         for memory,cpus,sector in ((65536,1,512),(1048576,4,4096),(32,4,512)):
             self.metadata['keyslots']['0']['kdf'].update(memory=memory,cpus=cpus)
             self.metadata['segments']['0']['sector_size']=sector;self.write()
-            result=read_luks2_aes_profile(self.descriptor)
+            result=read_luks2_profile(self.descriptor)
             self.assertEqual((result['argon2_memory_kib'],result['argon2_cpus'],result['sector_bytes']),(memory,cpus,sector))
+
+    def test_explicit_serpent_and_twofish_require_their_native_cipher_and_geometry(self):
+        for cipher, memory, sector in (('serpent', 2097152, 512), ('twofish', 1048576, 4096)):
+            metadata = fixture_metadata()
+            slot, segment = metadata['keyslots']['0'], metadata['segments']['0']
+            encryption = cipher + '-xts-plain64'
+            slot['area']['encryption'] = segment['encryption'] = encryption
+            slot['kdf']['memory'], segment['sector_size'] = memory, sector
+            self.write(metadata)
+            result = read_luks2_profile(self.descriptor, cipher=cipher)
+            self.assertEqual((result['cipher'], result['argon2_memory_kib'], result['sector_bytes']), (encryption, memory, sector))
+            with self.assertRaises(ValueError):
+                read_luks2_profile(self.descriptor)
+            slot['kdf']['memory'] += 1
+            self.write(metadata)
+            with self.assertRaises(ValueError):
+                read_luks2_profile(self.descriptor, cipher=cipher)
+            slot['kdf']['memory'] = memory
+            slot['area']['encryption'] = 'aes-xts-plain64'
+            self.write(metadata)
+            with self.assertRaises(ValueError):
+                read_luks2_profile(self.descriptor, cipher=cipher)
+        slot['area']['encryption'] = encryption
+        segment['sector_size'] = 512
+        self.write(metadata)
+        with self.assertRaises(ValueError):
+            read_luks2_profile(self.descriptor, cipher='twofish')
 
     def test_corruption_in_either_copy_and_header_padding_refuse(self):
         for offset in (0,72,104,256,264,448,500,512,4096,16383,16384,16384+448,16384+4096):
             self.write();original=os.pread(self.descriptor,1,offset);os.pwrite(self.descriptor,bytes([original[0]^1]),offset)
-            with self.assertRaises(ValueError):read_luks2_aes_profile(self.descriptor)
+            with self.assertRaises(ValueError):read_luks2_profile(self.descriptor)
 
     def test_valid_but_different_redundant_profile_sequence_and_reused_salt_refuse(self):
         self.write();changed=copy.deepcopy(self.metadata);changed['keyslots']['0']['kdf']['time']+=1
         for secondary in (fixture_copy(changed,16384),fixture_copy(self.metadata,16384,sequence=4)):
             os.pwrite(self.descriptor,secondary,16384)
-            with self.assertRaises(ValueError):read_luks2_aes_profile(self.descriptor)
+            with self.assertRaises(ValueError):read_luks2_profile(self.descriptor)
         packet=bytearray(fixture_copy(self.metadata,16384));packet[104:168]=b'P'*64;packet[448:512]=b'\0'*64
         packet[448:480]=hashlib.sha256(packet).digest();os.pwrite(self.descriptor,packet,16384)
-        with self.assertRaises(ValueError):read_luks2_aes_profile(self.descriptor)
+        with self.assertRaises(ValueError):read_luks2_profile(self.descriptor)
 
     def test_nondefault_cipher_kdf_keysize_or_unbound_digest_refuse(self):
         for section,name,value in (('segment','encryption','twofish-xts-plain64'),('segment','type','linear'),
@@ -90,7 +117,7 @@ class Luks2ProfileControls(unittest.TestCase):
             targets={'segment':value_['segments']['0'],'slot':value_['keyslots']['0'],
                      'kdf':value_['keyslots']['0']['kdf'],'digest':value_['digests']['0']}
             targets[section][name]=value;self.write(value_)
-            with self.assertRaises(ValueError):read_luks2_aes_profile(self.descriptor)
+            with self.assertRaises(ValueError):read_luks2_profile(self.descriptor)
 
     def test_extra_slots_tokens_flags_reencryption_and_out_of_bounds_extents_refuse(self):
         changes=[lambda v:v['keyslots'].update({'1':copy.deepcopy(v['keyslots']['0'])}),
@@ -104,7 +131,7 @@ class Luks2ProfileControls(unittest.TestCase):
                  lambda v:v['config'].update(json_size='4096')]
         for change in changes:
             value=copy.deepcopy(self.metadata);change(value);self.write(value)
-            with self.assertRaises(ValueError):read_luks2_aes_profile(self.descriptor)
+            with self.assertRaises(ValueError):read_luks2_profile(self.descriptor)
 
     def test_json_duplicate_names_constants_and_deep_objects_have_fixed_private_errors(self):
         for raw in (b'{"private-key":1,"private-key":2}',b'{"private-key":NaN}',b'['*1500+b']'*1500):
@@ -119,10 +146,10 @@ class Luks2ProfileControls(unittest.TestCase):
             value=real(fd,size,offset)
             return value[:-1]+b'X' if calls==4 else value
         with patch('os.pread',side_effect=changing):
-            with self.assertRaises(ValueError):read_luks2_aes_profile(self.descriptor)
+            with self.assertRaises(ValueError):read_luks2_profile(self.descriptor)
         os.ftruncate(self.descriptor,536870911)
-        with self.assertRaises(ValueError):read_luks2_aes_profile(self.descriptor)
+        with self.assertRaises(ValueError):read_luks2_profile(self.descriptor)
 
     def test_malformed_metadata_types_are_refused_before_projection(self):
         for value in (None,[],{'keyslots':True},self.metadata|{'config':True}):
-            with self.assertRaises(ValueError):project_luks2_aes_profile(value,16384,536870912)
+            with self.assertRaises(ValueError):project_luks2_profile(value,16384,536870912)

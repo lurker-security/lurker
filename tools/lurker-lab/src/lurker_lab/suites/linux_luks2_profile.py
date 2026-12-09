@@ -1,4 +1,4 @@
-"""Read-only fresh AES LUKS2 metadata checks; never return salts or verifiers."""
+"""Read fresh LUKS2 profile metadata without exposing salts or verifiers."""
 
 from .bundles import load_json
 
@@ -43,10 +43,11 @@ def decode_luks2_copy(packet, offset):
             'checksum':algorithm,'metadata':metadata}
 
 
-def project_luks2_aes_profile(metadata, header_bytes, source_bytes):
+def project_luks2_profile(metadata, header_bytes, source_bytes, *, cipher='aes'):
     import base64
     import binascii
-    if (not isinstance(metadata,dict) or set(metadata)!={'keyslots','tokens','segments','digests','config'}
+    if (cipher not in ('aes', 'serpent', 'twofish')
+            or not isinstance(metadata,dict) or set(metadata)!={'keyslots','tokens','segments','digests','config'}
             or type(header_bytes) is not int or not 16384<=header_bytes<=4194304 or header_bytes&(header_bytes-1)
             or type(source_bytes) is not int or source_bytes!=536870912):
         raise ValueError('fresh LUKS2 metadata does not have the fixed smoke structure')
@@ -77,10 +78,13 @@ def project_luks2_aes_profile(metadata, header_bytes, source_bytes):
     keyslots_bytes=decimal(config['keyslots_size'])
     if decimal(config['json_size'])!=header_bytes-4096 or keyslots_bytes<=0 or keyslots_bytes%4096:
         raise ValueError('LUKS2 declared metadata and keyslot extent are inconsistent')
+    expected_encryption = cipher + '-xts-plain64'
+    sectors = (4096,) if cipher == 'twofish' else (512, 4096)
+    memory_limit = 2097152 if cipher == 'serpent' else 1048576
     segment=object_(metadata['segments']['0'],('type','offset','iv_tweak','size','encryption','sector_size'))
     sector=integer(segment['sector_size'],512,4096);payload_offset=decimal(segment['offset'])
-    if (segment['type']!='crypt' or segment['encryption']!='aes-xts-plain64' or segment['iv_tweak']!='0'
-            or segment['size']!='dynamic' or sector not in {512,4096} or payload_offset%4096
+    if (segment['type']!='crypt' or segment['encryption']!=expected_encryption or segment['iv_tweak']!='0'
+            or segment['size']!='dynamic' or sector not in sectors or payload_offset%4096
             or payload_offset<2*header_bytes+keyslots_bytes or payload_offset>=source_bytes
             or (source_bytes-payload_offset)%sector):
         raise ValueError('LUKS2 payload cipher or complete dynamic geometry differs from policy')
@@ -89,7 +93,7 @@ def project_luks2_aes_profile(metadata, header_bytes, source_bytes):
         raise ValueError('fresh LUKS2 keyslot type or key size differs from policy')
     area=object_(slot['area'],('type','offset','size','encryption','key_size'))
     start,size=decimal(area['offset']),decimal(area['size'])
-    if (area['type']!='raw' or area['encryption']!='aes-xts-plain64' or integer(area['key_size'],64,64)!=64
+    if (area['type']!='raw' or area['encryption']!=expected_encryption or integer(area['key_size'],64,64)!=64
             or start<2*header_bytes or start%4096 or size%4096 or size<64*4000
             or start+size>2*header_bytes+keyslots_bytes):
         raise ValueError('LUKS2 keyslot area is outside its declared reserved extent')
@@ -99,7 +103,7 @@ def project_luks2_aes_profile(metadata, header_bytes, source_bytes):
     kdf=object_(slot['kdf'],('type','time','memory','cpus','salt'))
     if kdf['type']!='argon2id':raise ValueError('LUKS2 password KDF differs from policy')
     iterations=integer(kdf['time'],4,4294967295);cpus=integer(kdf['cpus'],1,4)
-    memory=integer(kdf['memory'],32,1048576)
+    memory=integer(kdf['memory'],32,memory_limit)
     if memory<8*cpus:raise ValueError('LUKS2 Argon2 memory is insufficient for its lanes')
     encoded(kdf['salt'],32)
     digest=object_(metadata['digests']['0'],('type','keyslots','segments','hash','iterations','salt','digest'))
@@ -110,14 +114,14 @@ def project_luks2_aes_profile(metadata, header_bytes, source_bytes):
     encoded(digest['digest'],32 if digest['hash']=='sha256' else 64)
     # --pbkdf-memory is a maximum. --iter-time is a calibration target, not a
     # stored millisecond value. The header cannot establish invocation policy.
-    return {'format':'luks2','cipher':'aes-xts-plain64','key_bits':512,'sector_bytes':sector,
+    return {'format':'luks2','cipher':expected_encryption,'key_bits':512,'sector_bytes':sector,
             'payload_offset':payload_offset,'payload_bytes':source_bytes-payload_offset,
             'keyslots':1,'bound_segments':1,'tokens':0,'kdf':'argon2id',
             'argon2_iterations':iterations,'argon2_memory_kib':memory,'argon2_cpus':cpus,
             'invocation_policy_proven':False}
 
 
-def read_luks2_aes_profile(descriptor):
+def read_luks2_profile(descriptor, *, cipher='aes'):
     import os
     import stat
     import struct
@@ -132,7 +136,7 @@ def read_luks2_aes_profile(descriptor):
     first=decode_luks2_copy(primary,0);second=decode_luks2_copy(secondary,size)
     if (first!=second or primary[104:168]==secondary[104:168]):
         raise ValueError('fresh LUKS2 redundant metadata copies differ or reuse their header salt')
-    profile=project_luks2_aes_profile(first['metadata'],size,before.st_size)
+    profile=project_luks2_profile(first['metadata'],size,before.st_size,cipher=cipher)
     if os.pread(descriptor,size,0)!=primary or os.pread(descriptor,size,size)!=secondary:
         raise ValueError('LUKS2 metadata changed during read-only profile observation')
     after=os.fstat(descriptor)

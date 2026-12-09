@@ -58,7 +58,7 @@ class NativeStorageChainControls(unittest.TestCase):
         self.lo=self.enterContext(patch(prefix+'observe_linux_loop',return_value=self.loop))
         self.record=self.enterContext(patch(prefix+'storage_source_record',return_value=self.source))
         self.hdr=self.enterContext(patch(prefix+'luks2_header_identity',return_value=self.header))
-        self.profile_probe=self.enterContext(patch(prefix+'read_luks2_aes_profile',return_value=self.profile))
+        self.profile_probe=self.enterContext(patch(prefix+'read_luks2_profile',return_value=self.profile))
 
     def test_exact_chain_joins_native_btrfs_device_mapper_uuid_and_original_image_loop(self):
         result=observe_linux_storage(self.request)

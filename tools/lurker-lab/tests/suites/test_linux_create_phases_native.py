@@ -23,7 +23,7 @@ from lurker_lab.suites.linux_create_retirement import administrator_create_absen
 from lurker_lab.suites.linux_cryptsetup_policy import cryptsetup_policy_primitives_source,native_cryptsetup_tool
 from lurker_lab.suites.linux_guard import administrator_python
 from lurker_lab.suites.linux_loop_identity import storage_source_record
-from lurker_lab.suites.linux_luks2_profile import read_luks2_aes_profile
+from lurker_lab.suites.linux_luks2_profile import read_luks2_profile
 from lurker_lab.suites.linux_process_identity import linux_process_identity
 from lurker_lab.suites.linux_process_watch import LinuxProcessWatch
 from lurker_lab.suites.native_probe import native_query
@@ -266,7 +266,7 @@ class NativeCreatePhaseControl(unittest.TestCase):
             self.assertEqual((first['crypto']['pid'],first['crypto']['start_ticks']),(second['crypto']['pid'],second['crypto']['start_ticks']))
             self.assertEqual(formatting.wait(),0);watches['format'].wait();self.assertEqual(watches['format'].active(),[])
             fd=os.open(stage,os.O_RDONLY|os.O_NOFOLLOW)
-            try:profile=read_luks2_aes_profile(fd)
+            try:profile=read_luks2_profile(fd)
             finally:os.close(fd)
             self.assertEqual((profile['format'],profile['cipher'],profile['key_bits']),('luks2','aes-xts-plain64',512))
             atomic_json(journal/'profile.json',profile);format_completed=True

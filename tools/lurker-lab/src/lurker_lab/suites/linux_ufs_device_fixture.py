@@ -11,7 +11,7 @@ from .encrypted_control import (encrypted_control_attach, encrypted_control_rele
                                 encrypted_control_source_check, encrypted_control_unreferenced)
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import observe_linux_loop, storage_source_record
-from .linux_luks2_profile import read_luks2_aes_profile
+from .linux_luks2_profile import read_luks2_profile
 from .linux_policy_device import policy_device_node, policy_loop_units, remove_new_policy_loop
 from .linux_state import mount_inventory
 from .linux_storage_identity import administrator_storage_source, linux_mapper_identity
@@ -39,7 +39,7 @@ def ufs_device_profile(claim):
     try:
         if storage_source_record(os.fstat(descriptor)) != claim['source']:
             raise ValueError('UFS1 device changed its original source before metadata verification')
-        return read_luks2_aes_profile(descriptor)
+        return read_luks2_profile(descriptor)
     finally:
         os.close(descriptor)
 

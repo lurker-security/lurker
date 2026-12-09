@@ -8,7 +8,7 @@ from .linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
 from .linux_crypt_target import decode_crypt_status,linux_crypt_target
 from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
-from .linux_luks2_profile import decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile
+from .linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
 from .linux_state import mount_inventory
 from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
 from .linux_ufs2_identity import UFS2_OBSERVERS, observe_linux_ufs2
@@ -186,7 +186,7 @@ def observe_linux_storage(request, *, allow_ufs=False):
         if storage_source_record(os.fstat(source))!=request['expected_image']:
             raise ValueError('native storage source changed before mapper admission')
         header=luks2_header_identity(source)
-        profile=read_luks2_aes_profile(source)
+        profile=read_luks2_profile(source)
         filesystem,mapper=linux_storage_mount_chain(descriptor,mounted,profile,route)
         if mapper['readonly'] or mapper['loop']!=request['loop']:
             raise ValueError('native filesystem backing does not match the complete writable mapper extent')
@@ -206,7 +206,7 @@ def observe_linux_storage(request, *, allow_ufs=False):
                 or stable_linux_filesystem(kind,current_filesystem)!=stable_linux_filesystem(kind,filesystem)
                 or current_mapper!=mapper
                 or observe_linux_loop(loop_request,live_payload=True)!=loop or luks2_header_identity(source)!=header
-                or read_luks2_aes_profile(source)!=profile
+                or read_luks2_profile(source)!=profile
                 or storage_source_record(os.fstat(source))!=request['expected_image']
                 or storage_source_record(os.stat(image.name,dir_fd=parent,follow_symlinks=False))!=request['expected_image']):
             raise ValueError('native encrypted storage chain changed during admission')
@@ -223,7 +223,7 @@ def administrator_storage_source(*, allow_ufs=False):
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
-               luks2_header_identity,decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile,
+               luks2_header_identity,decode_luks2_copy,project_luks2_profile,read_luks2_profile,
                decode_crypt_status,linux_crypt_target,linux_mapper_identity,
                linux_storage_route,linux_storage_mount_chain,stable_linux_filesystem,observe_linux_storage]
     if allow_ufs:

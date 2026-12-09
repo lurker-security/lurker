@@ -12,7 +12,7 @@ from .linux_storage_identity import (administrator_storage_source, linux_mapper_
 from .linux_process_identity import linux_process_stat
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity
-from .linux_luks2_profile import read_luks2_aes_profile
+from .linux_luks2_profile import read_luks2_profile
 
 
 STORAGE_FIXTURE_BASE='/var/db/lurker-lab/storage-fixtures'
@@ -51,7 +51,7 @@ def storage_fixture_source(claim):
                 or record['links']!=1 or record['bytes']!=536870912
                 or (claim['source'] is not None and record!=claim['source'])):
             raise ValueError('installed storage image differs from its private original source')
-        profile=read_luks2_aes_profile(descriptor)
+        profile=read_luks2_profile(descriptor)
         if claim['profile'] is not None and profile!=claim['profile']:
             raise ValueError('installed storage metadata differs from its original created profile')
         if storage_source_record(os.lstat(claim['image']))!=record:
