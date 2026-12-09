@@ -8,10 +8,25 @@ from lurker_lab.suites.mounted_payload import payload_actions
 from lurker_lab.suites.payload_spec import storage_sources
 from lurker_lab.suites.schema import case_key
 from lurker_lab.suites.storage_commands import default_storage_profile
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe, storage_smoke_key
+from lurker_lab.suites.storage_recipe import storage_case_recipe, storage_smoke_recipe, storage_smoke_key
 
 
 class StorageRecipeControls(unittest.TestCase):
+    def test_native_ufs1_cases_bind_distribution_package_and_each_kernel_mount(self):
+        for host, identifier, package in (("archlinux", "D01", "arch"), ("ubuntu", "D03", "deb")):
+            recipe = storage_case_recipe(host, identifier)
+            self.assertEqual(case_key(recipe["key"])[:6], [host, identifier, "luks", "ufs1", "container", "file"])
+            self.assertEqual(recipe["requires"], [key_for(host, "B05")])
+            self.assertEqual(recipe["parameters"]["package_format"], package)
+            self.assertEqual(recipe["parameters"]["profile"]["sector_bytes"], 512)
+            ids = [step["id"] for step in recipe["assertions"]]
+            self.assertEqual(ids[:2], ["installed-artifact-match", "ufs-module-selected"])
+            for phase in ("write", "append", "verify"):
+                expect = "open-" + phase
+                self.assertEqual(ids[ids.index(expect + "-writable") + 1], expect + "-ufs-module-match")
+        with self.assertRaises(ValueError):
+            storage_case_recipe("debian", "D03")
+
     def test_all_22_cases_require_the_admitted_installed_package_and_native_defaults(self):
         for host in HOST_IDS:
             for identifier in ('S03','S04'):

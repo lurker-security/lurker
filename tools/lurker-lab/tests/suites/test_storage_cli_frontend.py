@@ -86,6 +86,24 @@ class StorageCliFrontendControls(unittest.TestCase):
                 self.assertTrue(all(value==b'Private-CLI-Storage-Secret' for value in call.args[6]))
         self.assertEqual(self.frontend.next_action,7);self.assertEqual(self.case.cleanup,'unknown')
 
+    def test_ubuntu_distribution_case_requires_its_explicit_ufs1_create_and_original_reopens(self):
+        self.setup_host("ubuntu", "Linux", "D03")
+        image, point = "/owned/image", "/protected/mount"
+        for action in STORAGE_COMMANDS:
+            self.complete_until(action + "-installed-source-match")
+            closing = action.startswith("close-")
+            self.frontend.command(action, image, point, None if closing else b"Private-CLI-Storage-Secret",
+                                  source=self.source_identity() if action.startswith("open-") else None)
+            call = self.case.private_terminal_operation.call_args
+            if action == "create":
+                self.assertEqual(call.args[1], [self.frontend.binary, "create", "--type", "luks",
+                                                "--filesystem", "ufs1", image, "0.5"])
+                self.assertEqual(call.kwargs["storage_context"]["filesystem"], "ufs1")
+            else:
+                self.assertNotIn("--filesystem", call.args[1])
+                self.assertNotIn("filesystem", call.kwargs.get("storage_context", {}))
+        self.assertEqual(self.frontend.next_action, len(STORAGE_COMMANDS))
+
     def test_all_bsd_and_mac_frontends_use_only_their_declared_literal_prompts(self):
         for host,system in (('freebsd','FreeBSD'),('netbsd','NetBSD'),('openbsd','OpenBSD'),
                             ('dragonflybsd','DragonFly'),('macos','Darwin')):

@@ -9,11 +9,46 @@ from .schema import case_key
 from .storage_commands import default_storage_profile
 
 
+UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
+
+
 def storage_case_recipe(host, identifier):
     if identifier == 'R01':
         from .sqlite_recipe import sqlite_profile_recipe
         return sqlite_profile_recipe(host)
+    if identifier in UFS1_FILE_CASES:
+        return ufs1_distribution_recipe(host, identifier)
     return storage_smoke_recipe(host, identifier)
+
+
+def ufs1_distribution_recipe(host, identifier):
+    if identifier not in UFS1_FILE_CASES or host != UFS1_FILE_CASES[identifier][0]:
+        raise ValueError("UFS1 distribution case requires its assigned native host")
+    recipe = storage_smoke_recipe(host, "S03")
+    recipe.update(
+        key=f"{host}/{identifier}/luks/ufs1/container/file/mixed/cli/passphrase/aes/default",
+        id=identifier,
+        suite="platform",
+        operation="linux-ufs1-file",
+    )
+    case_key(recipe["key"])
+    parameters = recipe["parameters"]
+    parameters.update(
+        create_selection="explicit-native-cli",
+        filesystem_option="ufs1",
+        package_format=UFS1_FILE_CASES[identifier][1],
+    )
+    parameters["profile"].update(filesystem="ufs1", native_filesystem="ufs", sector_bytes=512)
+    assertions = []
+    for item in recipe["assertions"]:
+        assertions.append(item)
+        label = item["id"]
+        if label == "installed-artifact-match":
+            assertions.append(assertion("ufs-module-selected"))
+        elif label.startswith("open-") and label.endswith("-writable"):
+            assertions.append(assertion(label.removesuffix("-writable") + "-ufs-module-match"))
+    recipe["assertions"] = assertions
+    return recipe
 
 
 def storage_smoke_key(host, identifier):
