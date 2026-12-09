@@ -223,6 +223,12 @@ def execute(request, job):
             current.add_evidence("capacity", capacity)
             if not capacity["ready"] and capacity["admission_enforced"]:
                 current.block("setup", {"capability": "case-storage-capacity"})
+            if recipe["operation"] in {"workspace-check", "workspace-tests", "release-build"}:
+                target = job / "cargo-target"
+                try:
+                    private_directory(target)
+                except (OSError, ValueError):
+                    current.block("setup", {"capability": "private-cargo-target", "path": str(target)})
             execute_case(current, context)
 
         outcome = case.run(run)
