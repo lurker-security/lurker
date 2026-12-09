@@ -50,4 +50,12 @@ file-form `package.use` requires reconciliation before setup can continue.
 The native administrator checks the current machine lock before publication.
 The setup receipt retains this change across a package-stage interpreter restart.
 
+For Gentoo D06, provide the FreeBSD formatter as `makefs-freebsd` in an
+administrator-controlled directory. Supply the UFS module for the running
+Gentoo kernel. Build the module with `CONFIG_UFS_FS_WRITE` and follow the
+site's module signature policy. The boot kernel configuration and selected
+module can differ when the site supplies a replacement. The case records
+both and verifies writes after reopening its assigned loop device.
+See [distribution check D06](../TEST_SUITES/platforms/LINUX.md#distribution-checks).
+
 Use `uname -r` and the module's vermagic to match each kernel cohort. Check FUSE device access as the login user. Install [the external userspace filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) and [the UFS2 driver](native/linux-ufs2/README.md) when their cases are selected. Stage encryption engines privately. Supply filesystem formatters/drivers on the host, including compatible HAMMER2 and OpenZFS modules where required. The native package builder defines the target's complete runtime dependency list in `scripts/build-linux-package.py`.
