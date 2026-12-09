@@ -205,22 +205,26 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--rehearsal", type=Path, help="Administrator-owned timing receipt from the original cohort close")
     mode.add_argument("--measure", action="store_true", help="Close the assigned test fixture normally and measure the cohort")
+    mode.add_argument("--observe-mount", action="store_true", help="Identify the assigned live GELI payload fixture")
     mode.add_argument("--after-reboot", type=Path, help="Administrator-owned original ready receipt from --rehearsal")
     args = parser.parse_args()
-    if bool(args.source) != (args.measure or args.rehearsal is not None or args.after_reboot is not None):
-        parser.error("Use --source with --measure, --rehearsal, or --after-reboot")
+    if bool(args.source) != (args.measure or args.observe_mount or args.rehearsal is not None or args.after_reboot is not None):
+        parser.error("Use --source with --measure, --observe-mount, --rehearsal, or --after-reboot")
     try:
         if platform.system() != "FreeBSD" or os.geteuid() != 0:
             raise ValueError("The shutdown cohort check requires a FreeBSD administrator")
         result = (measure_cohort(args.account, args.source, args.mountpoint) if args.measure
                   else configured_cohort(args.account, args.mountpoint))
-        if args.rehearsal:
-            receipt = json.loads(administrator_file(args.rehearsal))
-            if not isinstance(receipt, dict):
-                raise ValueError("The original close timing must be a JSON object")
+        if args.observe_mount or args.rehearsal:
             provider, backing = mounted_fixture(args.account, args.source, args.mountpoint)
-            result = (measured_budget(result, receipt.get("rehearsal", receipt), backing)
-                      | {"mounted_provider": str(provider), "backing": backing, "guest": guest_identity()})
+            if args.rehearsal:
+                receipt = json.loads(administrator_file(args.rehearsal))
+                if not isinstance(receipt, dict):
+                    raise ValueError("The original close timing must be a JSON object")
+                result = measured_budget(result, receipt.get("rehearsal", receipt), backing)
+            else:
+                result["status"] = "mounted"
+            result |= {"mounted_provider": str(provider), "backing": backing, "guest": guest_identity()}
         if args.after_reboot:
             receipt = json.loads(administrator_file(args.after_reboot))
             backing = backing_file(args.account, args.source, args.mountpoint)

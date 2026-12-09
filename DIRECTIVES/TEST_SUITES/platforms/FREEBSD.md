@@ -120,3 +120,17 @@ The check verifies the enabled service, its position in the native shutdown orde
 With the assigned writable GELI/XFS file mounted, add `--measure --source "$image"` to the command. Use a 512 MiB private image below the same fixture directory. The script verifies that the mounted memory disk uses the assigned image. It runs the normal service stop and checks that the mount and its memory disk are released. Save the output in an administrator-owned file. Before a reboot, reopen the same image. Use `--rehearsal "$receipt" --source "$image"` to check the boot, cohort, and backing file against the saved result. Check that the remaining watchdog time also covers other shutdown services. If the measured close fails, preserve the fixture and stop. Complete F06 only after a normal reboot, a new boot identity, and a reopen with all five matching hashes.
 
 Save the output of `--rehearsal` in a second administrator-owned file. After the assigned reboot and before you reopen the image, use `--after-reboot "$ready_receipt" --source "$image"`. The check requires a new boot on the original guest with the same kernel and installed Lurker CLI. It checks the original image and requires the mountpoint to be empty and unmounted. Keep this result with the five payload hashes and cleanup evidence.
+
+Use the four fixed files from [the storage fixture specification](../FIXTURES.md). After each mount, run the cohort script with `--observe-mount --source "$image"` to record the native GELI provider. Use the installed suite's Python as the assigned login. Give each phase a new private work directory outside the mounted fixture.
+
+```sh
+"$suite_python" -m lurker_lab.suites.freebsd_shutdown_payload write \
+  --inputs "$payload" --work "$write_work" < "$write_mount_receipt" > "$write_result"
+"$suite_python" -m lurker_lab.suites.freebsd_shutdown_payload append \
+  --inputs "$payload" --work "$append_work" < "$append_mount_receipt" > "$append_result"
+"$suite_python" -m lurker_lab.suites.freebsd_shutdown_payload verify \
+  --inputs "$payload" --work "$verify_work" --before "$append_result" \
+  < "$reopened_mount_receipt" > "$verify_result"
+```
+
+Close normally after the write phase. Reopen before append. Use the service rehearsal and reopen before the assigned reboot. After the reboot check, mount the same image normally and run the verify phase. Require the five fixed lengths and hashes before and after reboot. Verify normal close and resource release at the end.
