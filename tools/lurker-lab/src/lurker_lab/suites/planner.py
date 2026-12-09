@@ -122,6 +122,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "netbsd": "build, installed NetBSD N03 NTFS access, N04 CryFS on NTFS, N05 CryFS mapping, V09 CGD metadata, S01 and age passphrase cases",
                      "macos-images": "build, macOS M01 Apple and APFS file cases, S01 and age passphrase cases",
                      "macos-reopen": "build, macOS M01 and M05 Apple and APFS file cases, S01 and age passphrase cases",
+                     "macos-platform": "build, macOS M02 and M04 regular-file cases, M06 policy blocks, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
                      "regression": "build, Linux and BSD R05, installed Linux, FreeBSD and NetBSD R01, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header and mounted payload checks, S01 and age passphrase cases",

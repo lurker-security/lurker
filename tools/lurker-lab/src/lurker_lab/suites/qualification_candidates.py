@@ -29,6 +29,7 @@ SELECTION_HOSTS = {
     "dragonfly-abi": {"dragonflybsd"},
     "macos-images": {"macos"},
     "macos-reopen": {"macos"},
+    "macos-platform": {"macos"},
     "linux-luks-metadata": LINUX,
     "storage-options": STORAGE_OPTION_HOSTS,
 }

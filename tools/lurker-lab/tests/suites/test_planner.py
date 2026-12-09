@@ -225,6 +225,15 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertTrue(all(row['requires'] == [row['key'].replace('/M05/', '/M01/')] for row in cases))
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
 
+    def test_macos_platform_selection_freezes_owned_files_and_explicit_policy_exclusions(self):
+        frozen = verify_archive(self.prepare(host='macos', suite='macos-platform'))
+        cases = [row for row in frozen['plan']['plan'] if row['id'] in {'M02', 'M04', 'M06'}]
+        included = [row for row in cases if not row['key'].endswith('/negative-policy-blocked')]
+        self.assertEqual(frozen['catalog']['kind'], 'macos-platform-pilot')
+        self.assertEqual({row['key'].split('/')[3] for row in included}, {'btrfs', 'xfs', 'ufs2'})
+        self.assertEqual({row['key'].split('/')[5] for row in included}, {'file'})
+        self.assertEqual(len(cases) - len(included), 4)
+
     def test_distribution_plan_freezes_the_registered_recipes_storage_fixtures(self):
         root = self.prepare(host="gentoo", suite="distribution")
         frozen = verify_archive(root)
