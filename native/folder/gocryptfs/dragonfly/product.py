@@ -121,30 +121,42 @@ def install_product():
     return prefix, manifest
 
 
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--helper-only', type=Path)
+    parser.add_argument('--backend', choices=['gocryptfs', 'cryfs', 'cryptomator'], default='gocryptfs')
+    parser.add_argument('--fixture-root', type=Path, default=Path('/tmp'),
+                        help='Use an assigned plain backing filesystem for the CLI and helper fixtures')
+    parser.add_argument('--payload', type=Path, required=True,
+                        help='Use the assigned directory of fixed payload files')
+    options = parser.parse_args(argv)
+    if options.backend != 'gocryptfs' and options.helper_only is None:
+        parser.error('Additional backends require --helper-only VERIFIED_PREFIX')
+    options.fixture_root = options.fixture_root.resolve(strict=True)
+    options.payload = options.payload.resolve(strict=True)
+    if not options.fixture_root.is_dir() or not options.payload.is_dir():
+        parser.error('Fixture root and payload must name existing directories')
+    return options
+
+
 def main():
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the product pilot as the login user')
     checkout = Path(__file__).resolve().parents[4]
     job = Path(os.environ['LURKER_TEST_JOB_DIR'])
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--helper-only', type=Path)
-    parser.add_argument('--backend', choices=['gocryptfs', 'cryfs', 'cryptomator'], default='gocryptfs')
-    parser.add_argument('--fixture-root', type=Path, default=Path('/tmp'),
-                        help='Use an already mounted plain backing filesystem for helper fixtures')
-    args = parser.parse_args()
-    backend = args.backend
-    helper_only = args.helper_only is not None
+    options = parse_args()
+    backend = options.backend
+    helper_only = options.helper_only is not None
     if helper_only:
-        prefix = args.helper_only
+        prefix = options.helper_only
         manifest = read_product(prefix, backend)
-    elif backend == 'gocryptfs':
-        prefix, manifest = install_product()
     else:
-        parser.error('Additional backends require --helper-only VERIFIED_PREFIX')
-    payload = Path.home() / '.cache/lurker/native-fresh-20261127-dragonflybsd/evidence'
+        prefix, manifest = install_product()
+    payload = options.payload
     report = {'status': 'running', 'manifest': manifest, 'prefix': str(prefix), 'commands': [],
               'harness_source': os.environ['LURKER_TEST_SOURCE_COMMIT'], 'helper_only': helper_only,
-              'backend': backend, 'harness_sha256': sha(Path(__file__)),
+              'backend': backend, 'fixture_root': str(options.fixture_root), 'payload': str(payload),
+              'harness_sha256': sha(Path(__file__)),
               'payload_harness_sha256': sha(checkout / 'scripts/test-mounted-payload.py')}
 
     def save():
@@ -171,13 +183,13 @@ def main():
     save()
     try:
         for auto in ([] if helper_only else [False, True]):
-            args = [sys.executable, checkout / 'scripts/test-backends.py', '--binary', prefix / 'bin/lurker',
-                    '--backend', 'gocryptfs', '--native-folder-authorization', '--commit', manifest['source'],
-                    '--root', '/tmp', '--payload', payload, '--timeout', '120']
+            command = [sys.executable, checkout / 'scripts/test-backends.py', '--binary', prefix / 'bin/lurker',
+                       '--backend', 'gocryptfs', '--native-folder-authorization', '--commit', manifest['source'],
+                       '--root', options.fixture_root, '--payload', payload, '--timeout', '120']
             if auto:
-                args.append('--auto-detect')
-            run(args, timeout=600)
-        fixture = args.fixture_root / ('lg-helper-' + secrets.token_hex(6))
+                command.append('--auto-detect')
+            run(command, timeout=600)
+        fixture = options.fixture_root / ('lg-helper-' + secrets.token_hex(6))
         fixture.mkdir(mode=0o700)
         source, target = fixture / 'vault', fixture / 'mount'
         secret = secrets.token_urlsafe(32)
