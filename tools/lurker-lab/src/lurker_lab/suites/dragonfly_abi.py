@@ -26,6 +26,16 @@ NATIVE_TESTS = (
 )
 ABI = {'sizeof.struct fuse_init_out': 64, 'FUSE_KERNEL_VERSION': 7, 'FUSE_KERNEL_MINOR_VERSION': 28}
 HELPER_CONTROLS = {'caller': True, 'unreaped_child': True, 'reaped_child': True, 'unprivileged_mutations_refused': True}
+RUN_BUILD_COMPONENT = """\
+import os
+import runpy
+import sys
+
+script, cache, job, commit = sys.argv[1:]
+os.environ.update(LURKER_NATIVE_CACHE_DIR=cache, LURKER_TEST_JOB_DIR=job, LURKER_TEST_SOURCE_COMMIT=commit)
+sys.argv = [script]
+runpy.run_path(script, run_name='__main__')
+"""
 
 
 def dragonfly_abi_recipe(lockfile_sha256):
@@ -113,8 +123,7 @@ def run_dragonfly_abi(case, inputs, identity, roots):
         raise ValueError('native Go ABI case requires the assigned DragonFly host')
     source_clean(case, inputs)
     cache, base = component_cache(case, roots['cache_root'])
-    env = inputs.environment | {'LURKER_NATIVE_CACHE_DIR': str(cache), 'LURKER_TEST_JOB_DIR': str(case.work),
-                                'LURKER_TEST_SOURCE_COMMIT': inputs.product['commit']}
+    env = inputs.environment
     version = case.operation('native-go-version', [inputs.tools['go'], 'version'], inputs.source, env, timeout_seconds=30)
     running_version = Path(version['log']).read_text().strip() if version['exit'] == 0 else None
     if not case.retained and running_version != GO_VERSION:
@@ -147,7 +156,9 @@ def run_dragonfly_abi(case, inputs, identity, roots):
         if logs['test'] is not None:
             case.add_evidence('native-go-test-log', {'path': logs['test']})
 
-    case.command('native-build-exit', [*python, str(component / 'build.py')], inputs.source, env, collect=collect_build)
+    build = [*python, '-c', RUN_BUILD_COMPONENT, str(component / 'build.py'), str(cache), str(case.work),
+             inputs.product['commit']]
+    case.command('native-build-exit', build, inputs.source, env, collect=collect_build)
     log = logs['test']
     case.check('native-tests', native.get('native_tests') if log is not None else None, log=log)
     observed = (native.get('native_helper_controls') if native.get('status') == 'compiled-native-controls-passed-no-live-mount'
