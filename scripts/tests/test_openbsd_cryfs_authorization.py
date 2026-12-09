@@ -3,6 +3,10 @@
 import importlib.util
 import json
 from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -14,6 +18,17 @@ SPEC.loader.exec_module(AUTH)
 
 
 class OpenBSDCryFSAuthorization(unittest.TestCase):
+    def test_foreign_reader_does_not_accept_an_absent_or_readable_target(self):
+        with tempfile.TemporaryDirectory() as root:
+            public = Path(root) / "public"
+            public.write_bytes(AUTH.PAYLOAD)
+            for target in (public, Path(root) / "missing"):
+                with self.subTest(target=target):
+                    result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", AUTH.FOREIGN_READ,
+                                             str(os.getuid()), str(public), str(target)], capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, b"")
+
     def test_requires_live_caller_owned_accounting_name_and_locked_unveil(self):
         self.assertTrue(AUTH.confined_engine(b"53 1000 SU cryfs\n", 53, 1000)["unveil_locked"])
         for row in (b"54 1000 SU cryfs", b"53 0 SU cryfs", b"53 1000 Su cryfs", b"53 1000 ZU cryfs",
