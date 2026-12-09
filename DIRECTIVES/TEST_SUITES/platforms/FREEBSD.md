@@ -24,7 +24,7 @@ Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
 | F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
 
-Run the F01 development selection with the private site file and the product revision:
+Run the F01 and V03 development selection with the private site file and the product revision. Before the run, install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host freebsd --suite freebsd-profile
@@ -33,6 +33,8 @@ lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host freebs
 The selection builds and installs the native package, runs the smoke cases, and checks three new GELI images. It reads each original image after installed CLI create. It checks the encrypted sector size and AES-XTS password profile. It confirms native release before it removes the image. It restores the initial package state after the cases.
 
 The selection uses a 4 GiB image for Btrfs and a 512 MiB image for XFS or UFS2. The larger Btrfs image supplies room for the native NTFS-to-Btrfs converter. The capacity check covers the full fixture size before the script creates it.
+
+V03 uses the APFS image from the sealed bundle. It opens the container with the installed VeraCrypt reader, checks both file hashes, and verifies write refusal. It checks the native mounts and memory disks after close.
 
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence. Never detach a physical provider as a vnode.
