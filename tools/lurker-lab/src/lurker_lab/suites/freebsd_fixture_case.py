@@ -12,12 +12,12 @@ from .mount_paths import open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .pkg_program import administrator_python
 from .storage_fixture_case import StorageFixture, StorageFixtureFailure
-from .storage_recipe import storage_smoke_recipe
+from .storage_recipe import storage_case_recipe
 
 
 class FreeBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
-        expected = storage_smoke_recipe(identity.host_id, case.recipe.get('id'))
+        expected = storage_case_recipe(identity.host_id, case.recipe.get('id'))
         if (platform.system() != 'FreeBSD' or identity.system != 'FreeBSD' or os.geteuid() == 0
                 or os.getuid() != os.geteuid() or identity.uid != os.getuid() or case.status != 'PASS' or case.retained
                 or json_bytes(case.recipe) != json_bytes(expected) or case.planned['key'] != expected['key']
