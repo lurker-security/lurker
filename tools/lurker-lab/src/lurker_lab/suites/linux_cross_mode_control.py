@@ -144,7 +144,7 @@ class CrossMode:
     def mount_argv(self, mode):
         return self.command("mount", mode, "--key-file", self.key, self.source, self.mounts[mode])
 
-    def payload(self, mode, *, write=False):
+    def payload(self, mode, *, write=False, content=PAYLOAD):
         reference = self.identify(mode)
         flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
         descriptor = os.open(self.mounts[mode], flags)
@@ -156,12 +156,12 @@ class CrossMode:
             file = os.open("payload.txt", flags, 0o600, dir_fd=descriptor)
             with os.fdopen(file, "wb" if write else "rb") as stream:
                 if write:
-                    stream.write(PAYLOAD)
+                    stream.write(content)
                     stream.flush()
                     os.fsync(stream.fileno())
                     matched = True
                 else:
-                    matched = stream.read(len(PAYLOAD) + 1) == PAYLOAD
+                    matched = stream.read(len(content) + 1) == content
             verified = matched and self.identify(mode) == reference
             if verified:
                 self.observations["payload-" + str(len(self.observations) + 1)] = {"mode": mode, "identity": reference}

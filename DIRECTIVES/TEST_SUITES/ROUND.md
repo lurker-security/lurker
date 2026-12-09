@@ -61,6 +61,9 @@ The running kernel must support FUSE and dm-crypt. The login user needs access t
 Use `--suite linux-ufs2-namespace` on a Linux host for the original eight cases plus the L05 LUKS2 file case.
 The case uses the installed CLI and the corrected UFS2 driver. It checks namespace changes, preserved payloads, five hashes after the last reopen, and driver exit after normal close.
 The directory-engine procedures on plain UFS2 remain open.
+Use `--suite linux-tagged-mount` on a Linux host for the original eight cases plus L06.
+L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
+Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
 Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 Use `--suite implemented` to combine file, frontend, Linux, FreeBSD and NetBSD S03/S04, and all five Linux L08 cases.

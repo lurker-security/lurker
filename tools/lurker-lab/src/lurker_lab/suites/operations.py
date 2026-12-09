@@ -53,6 +53,7 @@ from .linux_create_policy import linux_create_policy
 from .linux_device_policy import linux_device_policy
 from .linux_keyslots import linux_keyslots
 from .linux_cross_mode import cross_mode
+from .linux_tagged_mount import tagged_mount
 
 
 SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}
@@ -76,7 +77,7 @@ def supported_operations(host_id):
         result.add(OPENBSD_CRYFS_AUTHORIZATION)
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
-                       "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace"})
+                       "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount"})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -118,6 +119,8 @@ def execute_case(case, context):
         return linux_keyslots(case, inputs, identity, state)
     if operation == "linux-cross-mode":
         return cross_mode(case, inputs, identity, state)
+    if operation == "linux-tagged-mount":
+        return tagged_mount(case, inputs, identity, state)
     if operation == 'helper-smoke':
         return helper_smoke(case, inputs, identity, state)
     if operation == 'credential-smoke':
