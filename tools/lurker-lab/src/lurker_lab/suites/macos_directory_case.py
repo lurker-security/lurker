@@ -122,7 +122,7 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         mount = self.read_mount(self.backing)
         if (self.launch is None or backing_file(self.source, self.filesystem) != self.launch['source']
                 or mount_record(table, str(self.backing)) != self.launch['mount'] or mount['root']['device'] != self.launch['device']
-                or mount != self.backing_mount or mount['readonly'] is not False
+                or mount != self.backing_mount or mount['filesystem'] != 'macfuse' or mount['readonly'] is not False
                 or process_identity(self.launch['child']['pid'], 'UTC') != self.launch['child']['signature']):
             raise ValueError('private macFUSE backing no longer matches its original native ownership')
         return mount

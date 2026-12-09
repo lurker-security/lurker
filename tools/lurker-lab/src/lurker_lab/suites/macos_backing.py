@@ -86,7 +86,7 @@ def launch_backing(request):
     while birth['signature'] and time.monotonic() < until and child.poll() is None:
         table = subprocess.check_output(['/sbin/mount'], text=True, timeout=5)
         row = mount_record(table, str(mount))
-        if exact_transport(row, 'macfuse', 'local') and mount.stat().st_dev != mount_info.st_dev:
+        if exact_transport(row, 'macfuse') and mount.stat().st_dev != mount_info.st_dev:
             observed = {'ready': True, 'child': birth, 'mount': row, 'source': original,
                         'device': mount.stat().st_dev, 'driver': driver}
             atomic_json(journal / 'result.json', observed)
