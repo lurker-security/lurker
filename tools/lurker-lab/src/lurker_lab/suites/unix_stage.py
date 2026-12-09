@@ -200,6 +200,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
             raise ValueError("native dependency inventory omits a shipped product")
         library_roots = [Path(name).resolve() for name in ("/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/pkg/lib",
                                                           "/usr/local/share/lurker-lab/netbsd-fuse")]
+        system_loader = {"FreeBSD": "/libexec/ld-elf.so.1", "NetBSD": "/libexec/ld.elf_so"}.get(system)
         directories = {str(parent) for name in members for parent in PurePosixPath(name).parents}
         directories.update(name for name, member in members.items() if member.isdir())
         for item in manifest["native_dependencies"]:
@@ -214,8 +215,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
                     actual = inventory[name].get("sha256")
                 elif dependency["bundled"] is False:
                     path = Path(dependency["path"]).resolve(strict=True)
-                    native_loader = (system == 'FreeBSD' and dependency['path'] == '/libexec/ld-elf.so.1'
-                                     and str(path) == dependency['path'])
+                    native_loader = dependency["path"] == system_loader and str(path) == system_loader
                     if not (native_loader or any(path.is_relative_to(root) for root in library_roots)) or any(
                             item.stat().st_uid != 0 or item.stat().st_mode & 0o022 for item in [path, *path.parents]):
                         raise ValueError("external dependency is not an administrator-controlled native library")
