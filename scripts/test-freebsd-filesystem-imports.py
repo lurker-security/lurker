@@ -89,7 +89,9 @@ def verified_apfs_target(native, listing, image, original_units, size):
     directory, volume = path.lstat(), (path / "volume").lstat()
     if (not stat.S_ISDIR(directory.st_mode) or not stat.S_ISREG(volume.st_mode)
             or directory.st_uid != 0 or volume.st_uid != 0 or directory.st_mode & 0o077 or volume.st_mode & 0o077):
-        raise RuntimeError("The VeraCrypt auxiliary mount is not private and root owned")
+        raise RuntimeError(f"The VeraCrypt auxiliary mount lacks private root ownership "
+                           f"(directory uid {directory.st_uid} mode {directory.st_mode:#o}, "
+                           f"volume uid {volume.st_uid} mode {volume.st_mode:#o})")
     mounts = [line.split() for line in native(["/sbin/mount", "-p"]).splitlines() if line.strip()]
     if sum(len(row) >= 4 and row[1] == str(path) and row[2] in {"fuse", "fusefs"} for row in mounts) != 1:
         raise RuntimeError("The original VeraCrypt auxiliary FUSE mount is missing")
@@ -120,6 +122,7 @@ def main():
         parser.error("supply --apfs-seed and --apfs-receipt together")
     if args.apfs_seed and ("apfs" not in args.filesystems.split(',') or "veracrypt" not in args.backends.split(',')):
         parser.error("the sealed APFS seed requires the VeraCrypt APFS reader case")
+    os.umask(0o077)
     args.root = args.root.resolve(strict=True)
     engine = args.binary.parent.parent / "libexec/lurker/backends/lurker-veracrypt-bsd"
     statuses = []
