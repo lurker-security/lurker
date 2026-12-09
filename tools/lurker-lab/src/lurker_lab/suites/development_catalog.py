@@ -21,7 +21,9 @@ from .linux_btrfs_recipe import linux_btrfs_recipe
 from .linux_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
+from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
 from .macos_reopen import macos_reopen_recipe
+from .macos_ufs_rename import macos_ufs_rename_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
@@ -42,7 +44,7 @@ from .linux_tagged_mount import tagged_mount_recipe
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
-                      "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen")
+                      "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "create-refusal-pilot": "linux-create-refusal",
@@ -52,7 +54,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "cross-mode-pilot": "linux-cross-mode", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "netbsd-pilot": "netbsd",
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
-                  "macos-reopen-pilot": "macos-reopen"}
+                  "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd'}
@@ -87,7 +89,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("OpenBSD development selection requires the OpenBSD host")
     if suite == "netbsd" and set(hosts) != {"netbsd"}:
         raise ValueError("NetBSD development selection requires the NetBSD host")
-    if suite in {"macos-images", "macos-reopen"} and set(hosts) != {"macos"}:
+    if suite in {"macos-images", "macos-reopen", "macos-platform"} and set(hosts) != {"macos"}:
         raise ValueError("Mac image development selection requires the macOS host")
     if suite == "dragonfly-abi":
         if list(hosts) != ["dragonflybsd"]:
@@ -122,6 +124,10 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
         if suite == "macos-reopen":
             additions.extend(macos_reopen_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
+        if suite == "macos-platform":
+            additions.extend(macos_guardian_recipe(filesystem, negative) for filesystem in MACOS_GUARDIAN_ROUTES
+                             for negative in (False, True))
+            additions.extend((macos_ufs_rename_recipe(), macos_ufs_rename_recipe(negative=True), macos_device_policy_recipe()))
         if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":

@@ -92,6 +92,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "netbsd": "build, installed NetBSD N03 NTFS access, N04 CryFS on NTFS, N05 CryFS mapping, S01 and age passphrase cases",
                      "macos-images": "build, macOS M01 Apple and APFS file cases, S01 and age passphrase cases",
                      "macos-reopen": "build, macOS M01 and M05 Apple and APFS file cases, S01 and age passphrase cases",
+                     "macos-platform": "build, macOS M02 and M04 regular-file cases, M06 policy blocks, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
                      "regression": "build, installed Linux, FreeBSD and NetBSD R01, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header controls, S01 and age passphrase cases",
