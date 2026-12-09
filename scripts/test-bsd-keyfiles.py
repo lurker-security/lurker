@@ -119,8 +119,17 @@ class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
                            credential_harness_sha256=BASE.file_hash(Path(KEYFILES.__file__)),
                            keyfile_prefix="NUL/FF/LF/CR; 256 bytes", no_password_prompts=True,
                            limits="No VM shutdown, forced detach, repair, desktop or external dependency qualification")
+        if options.backend == "luks1":
+            self.result["detection_mode"] = "explicit-then-auto"
         self.baseline = None
         self.save()
+
+    def args(self, action, *operands):
+        argv = super().args(action, *operands)
+        if (self.options.backend == "luks1" and action == "mount" and self.result["cases"]
+                and self.result["cases"][-1]["name"] == "unlock"):
+            argv[argv.index("--type") + 1] = "luks1"
+        return argv
 
     @staticmethod
     def native(argv):
