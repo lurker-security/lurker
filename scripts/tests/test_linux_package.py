@@ -21,6 +21,14 @@ class ReclaimPolicy(unittest.TestCase):
         self.image = self.root / "vault 密碼 with spaces.img"
         self.image.write_bytes(b"closed encrypted fixture")
         self.result = {"root": str(self.root), "status": "passed", "mount_present": False}
+        read_text = Path.read_text
+
+        def fixture_mount_table(path, *args, **kwargs):
+            if path == Path("/proc/self/mountinfo"):
+                return ""
+            return read_text(path, *args, **kwargs)
+
+        self.enterContext(mock.patch.object(Path, "read_text", fixture_mount_table))
 
     def test_closed_image_and_hardlink_are_hashed_before_removal(self):
         alias = self.root / "source alias"
