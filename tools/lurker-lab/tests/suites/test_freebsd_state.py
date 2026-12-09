@@ -2,7 +2,7 @@ import platform
 import shutil
 import unittest
 
-from lurker_lab.suites.freebsd_state import observe, parse_geom, parse_mounts
+from lurker_lab.suites.freebsd_state import observe, parse_geom, parse_mounts, storage_restored
 
 
 MESH = b'<mesh><class id="class"><name>DISK</name><geom id="geom"><class ref="class"/><provider id="provider"><geom ref="geom"/><name>disk0</name><mediasize>1048576</mediasize></provider></geom></class></mesh>'
@@ -26,6 +26,23 @@ class FreeBsdInventoryParserTests(unittest.TestCase):
         for invalid in (MESH.replace(b'ref="geom"', b'ref="absent"'), MESH.replace(b'id="provider"', b'id="geom"')):
             with self.assertRaises(ValueError):
                 parse_geom(invalid)
+
+    def test_storage_restoration_permits_only_the_new_empty_eli_class(self):
+        before_xml = MESH.replace(b'<mesh>', b'<mesh>\n  ')
+        empty_eli = b'<class id="eli"><name>ELI</name></class>\n  '
+        before = {'schema': 1, 'valid': True, 'mounts': parse_mounts('/dev/disk0 / ufs rw 1 1'),
+                  'geom': parse_geom(before_xml)}
+        after_xml = before_xml.replace(b'<mesh>\n  ', b'<mesh>\n  ' + empty_eli)
+        after = before | {'geom': parse_geom(after_xml)}
+        self.assertTrue(storage_restored(before, after))
+        self.assertFalse(storage_restored(after, before))
+        self.assertFalse(storage_restored(before, after | {'mounts': []}))
+        for change in (after_xml.replace(b'<name>ELI</name>', b'<name>ELI</name><geom id="active"/>'),
+                       after_xml.replace(b'<geom ref="geom"/>', b'<geom ref="eli"/>'),
+                       after_xml.replace(b'1048576', b'2097152'),
+                       after_xml.replace(b'<name>ELI</name>', b'<name>UNRELATED</name>')):
+            with self.subTest(change=change):
+                self.assertFalse(storage_restored(before, after | {'geom': parse_geom(change)}))
 
     @unittest.skipUnless(platform.system() == 'FreeBSD', 'native FreeBSD mount and GEOM observations are required')
     def test_native_readonly_observation_is_complete_and_repeatable(self):
