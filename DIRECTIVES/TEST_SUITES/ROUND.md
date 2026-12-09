@@ -47,7 +47,7 @@ Use `--suite policy` on a Linux host for the original eight cases plus four L08 
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
-Use `--suite regression` on a Linux or FreeBSD host for the original eight cases plus R01.
+Use `--suite regression` on Linux, FreeBSD, or NetBSD for the original eight cases plus R01.
 R01 uses the installed CLI and the default native file backend. It commits one SQLite row, closes and reopens the vault, then commits a second row. After the final reopen, it checks both rows in order and verifies database integrity. The selected host Python must provide `sqlite3`.
 Use `--suite linux-keyslots` on a Linux host for the original eight cases plus the LUKS1 and LUKS2 header controls for L01.
 The controls use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.

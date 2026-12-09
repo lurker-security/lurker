@@ -44,8 +44,9 @@ Check integrity in every phase. Refuse an attached database, changed schema, une
 Keep the first failed action when normal connection close succeeds later.
 
 Run `test_sqlite_profile.py` for real SQLite controls, including three separate native processes.
-These controls do not qualify an encrypted mount. Keep R01 unregistered until its mounted-file admission,
-installed create/reopen/close lifecycle, native release, and case receipts are connected and verified.
+Run the installed lifecycle with `--suite regression` on Linux, FreeBSD, or NetBSD.
+On NetBSD, use CGD and journaled FFSv2. Record the original vnode and CGD identities, the FFSv2 identity, and active WAPBL in each mounted phase.
+Use the native case receipt to verify lifecycle and cleanup. Keep the other host routes open until their installed lifecycles can run.
 
 SQLite WAL reference: https://www.sqlite.org/wal.html
 
