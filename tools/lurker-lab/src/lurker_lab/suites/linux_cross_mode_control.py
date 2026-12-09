@@ -128,12 +128,13 @@ class CrossMode:
             raise ValueError("login-user mount does not have one private session")
         with sessions[0].open("rb") as stream:
             session = json.loads(stream.read(65536))
-        raw = mount_at(sessions[0].parent / "raw")
+        raw_directory = sessions[0].parent / "raw"
+        raw = [native for target, native in mounts() if target.is_relative_to(raw_directory)]
         if (session["mountpoint"] != str(mount) or (session["source_device"], session["source_inode"]) != self.claim
                 or session["source"] != str(self.source) or session["filesystem_mount_id"] != row[0]
-                or raw is None or session["raw_mount_id"] != raw[0]):
+                or len(raw) != 1 or session["raw_mount_id"] != raw[0][0]):
             raise ValueError("login-user mount and raw session do not identify the original source")
-        return row[0], raw[0], *self.claim
+        return row[0], raw[0][0], *self.claim
 
     def closed(self):
         return (not any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
