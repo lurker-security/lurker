@@ -111,6 +111,9 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work = 2 * GIB
     elif operation in {"desktop-smoke", "desktop-mismatch"}:
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
+    elif operation == "desktop-storage":
+        allocations["x11-temporary"] = ("/tmp", 64 * MIB)
+        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
     elif operation in {"cli-storage", "helper-storage"}:
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
     elif operation == "linux-create-policy":
