@@ -18,20 +18,9 @@ from .storage_recipe import storage_smoke_recipe
 class FreeBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         expected = storage_smoke_recipe(identity.host_id, case.recipe.get('id'))
-        if (platform.system() != 'FreeBSD' or identity.system != 'FreeBSD' or os.geteuid() == 0
-                or os.getuid() != os.geteuid() or identity.uid != os.getuid() or case.status != 'PASS' or case.retained
-                or json_bytes(case.recipe) != json_bytes(expected) or case.planned['key'] != expected['key']
-                or not isinstance(owner, dict) or owner.get('uid') != identity.uid or owner.get('host_id') != identity.host_id
-                or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
-            raise ValueError('FreeBSD fixture requires its original assigned login-user S03/S04 case')
-        case.guard()
-        self.case, self.inputs, self.identity = case, inputs, identity
-        self.environment, self.owner = dict(environment), load_json(json_bytes(owner))
-        self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
-        self.python = administrator_python()
-        self.base, self.scope = FREEBSD_STORAGE_FIXTURE_BASE, 'installed-freebsd-storage-fixture'
-        self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
+        self._initialize(case, inputs, identity, environment, owner, expected)
         self.observed_mount = None
+
         def query(argv):
             result = case.operation('compile-storage-mount-probe', argv, case.work, self.environment, timeout_seconds=120)
             if result['status'] != 'completed' or case.retained:
@@ -40,9 +29,26 @@ class FreeBSDStorageFixture(StorageFixture):
             if len(output) > 65536:
                 raise ValueError('FreeBSD mount probe compiler output exceeds its bound')
             return {'exit': result['exit'], 'stderr': output}
+
         self.compiled_probe = compile_mount_probe(case.work / 'storage-mount-probe', inputs.tools['cc'], query)
         self.probe = NativeMountProbe(self.compiled_probe)
         case.add_evidence('compiled-storage-mount-probe', self.compiled_probe)
+
+    def _initialize(self, case, inputs, identity, environment, owner, expected):
+        if (platform.system() != 'FreeBSD' or identity.system != 'FreeBSD' or os.geteuid() == 0
+                or os.getuid() != os.geteuid() or identity.uid != os.getuid() or case.status != 'PASS' or case.retained
+                or identity.host_id != expected['host'] or json_bytes(case.recipe) != json_bytes(expected)
+                or case.planned['key'] != expected['key']
+                or not isinstance(owner, dict) or owner.get('uid') != identity.uid or owner.get('host_id') != identity.host_id
+                or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
+            raise ValueError('FreeBSD fixture requires its original assigned login-user case')
+        case.guard()
+        self.case, self.inputs, self.identity = case, inputs, identity
+        self.environment, self.owner = dict(environment), load_json(json_bytes(owner))
+        self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
+        self.python = administrator_python()
+        self.base, self.scope = FREEBSD_STORAGE_FIXTURE_BASE, 'installed-freebsd-storage-fixture'
+        self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
 
     def source_program(self):
         return administrator_freebsd_fixture_source()

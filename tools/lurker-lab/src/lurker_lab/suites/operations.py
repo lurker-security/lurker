@@ -40,6 +40,8 @@ from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
 from .storage_smoke import linux_storage_smoke
 from .freebsd_storage_smoke import freebsd_storage_smoke
+from .freebsd_geli_case import freebsd_geli_profile_case
+from .freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
 from .linux_create_policy import linux_create_policy
 from .linux_device_policy import linux_device_policy
 
@@ -59,7 +61,7 @@ def supported_operations(host_id):
     if host_id != "macos":
         result.add("desktop-smoke")
     if host_id == 'freebsd':
-        result.update({'cli-storage', 'helper-storage'})
+        result.update({'cli-storage', 'helper-storage', FREEBSD_GELI_PROFILE})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"})
     return result
@@ -72,6 +74,8 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
+    if operation == FREEBSD_GELI_PROFILE:
+        return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
     if operation in {"cli-storage", "helper-storage"}:
         if identity.host_id == 'freebsd':
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
