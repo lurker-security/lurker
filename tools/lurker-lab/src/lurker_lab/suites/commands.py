@@ -3,7 +3,9 @@
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
+import platform
 import subprocess
+import sys
 import time
 
 from lurker_lab.common.jobs import process_identity
@@ -21,6 +23,14 @@ BUILD_ENVIRONMENT = {
     "TMPDIR", "PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX", "LURKER_GO_LICENSE_DIR",
 }
 _retained = {}
+OPENBSD_COMMAND_START = """\
+import os
+import resource
+import sys
+
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+os.execv(sys.argv[1], sys.argv[1:])
+"""
 
 
 def retained_children():
@@ -43,7 +53,7 @@ def utc_text(value):
 
 
 def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None):
-    """Launch argv directly, with no implicit elevation or timed-out child termination."""
+    """Launch argv without implicit elevation or timed-out child termination."""
     sequence(argv, text)
     if not argv or not Path(argv[0]).is_absolute():
         raise ValueError("native command requires an explicitly resolved executable")
@@ -68,9 +78,14 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
               "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
               "stdin": "closed" if control_input is None else "private-control-pipe"}
     atomic_json(root / "intent.json", intent)
+    launch = argv
+    if platform.system() == "OpenBSD":
+        # A compiler core file can make the shared checkout appear dirty to
+        # later independent cases. Limit only this command and its descendants.
+        launch = [sys.executable, "-I", "-S", "-B", "-c", OPENBSD_COMMAND_START, *argv]
     beginning = time.monotonic()
     with (root / "native.log").open("xb") as output:
-        process = subprocess.Popen(argv, cwd=cwd, env=actual_env, stdin=subprocess.DEVNULL if control_input is None else subprocess.PIPE, stdout=output,
+        process = subprocess.Popen(launch, cwd=cwd, env=actual_env, stdin=subprocess.DEVNULL if control_input is None else subprocess.PIPE, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
         identity = {"pid": process.pid, "signature": process_identity(process.pid, "UTC"), "signature_tz": "UTC"}
         atomic_json(root / "process.json", identity)

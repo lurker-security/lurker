@@ -1,7 +1,10 @@
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
+import resource
+import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -58,6 +61,32 @@ class NativeCommandTests(unittest.TestCase):
             while identity in retained_children() and time.monotonic() < deadline:
                 time.sleep(0.01)
             self.assertNotIn(identity, retained_children())
+
+    def test_openbsd_memory_failure_preserves_a_clean_checkout_for_the_next_case(self):
+        git = shutil.which("git")
+        checkout = self.root / "checkout"
+        checkout.mkdir()
+        subprocess.run([git, "init", "-q", str(checkout)], check=True)
+        previous_limits = resource.getrlimit(resource.RLIMIT_CORE)
+        simulated_compiler = """\
+from pathlib import Path
+import resource
+
+if resource.getrlimit(resource.RLIMIT_CORE) != (0, 0):
+    Path("rustc.core").touch()
+print("rustc-LLVM ERROR: out of memory", flush=True)
+raise SystemExit(101)
+"""
+        argv = [sys.executable, "-c", simulated_compiler]
+        with patch("lurker_lab.suites.commands.platform.system", return_value="OpenBSD"):
+            failure = execute(argv, checkout, self.environment, self.root / "cargo-test", 10, self.deadline)
+            next_case = execute([git, "status", "--porcelain", "--untracked-files=all"], checkout,
+                                self.environment, self.root / "source-check", 10, self.deadline)
+        self.assertEqual((failure["exit"], failure["retained"], failure["argv"]), (101, False, argv))
+        self.assertIn("out of memory", Path(failure["log"]).read_text())
+        self.assertEqual(next_case["exit"], 0)
+        self.assertEqual(Path(next_case["log"]).read_bytes(), b"")
+        self.assertEqual(resource.getrlimit(resource.RLIMIT_CORE), previous_limits)
 
     def test_expired_round_does_not_launch(self):
         self.deadline = "2000-01-01T00:00:00Z"
