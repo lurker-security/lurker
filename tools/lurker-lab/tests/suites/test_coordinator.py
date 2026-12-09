@@ -1,4 +1,4 @@
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +17,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.suites import worker
 from lurker_lab.suites.commands import retained_children
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot
+from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot, start_round
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.evidence_transfer import pack_bundle, unpack_bundle
@@ -61,12 +61,10 @@ class DurableCoordinatorTests(unittest.TestCase):
                     self.assertFalse((path.parent / 'results').exists())
 
     def test_file_command_freezes_once_then_waits_for_the_same_round_report(self):
-        from contextlib import redirect_stdout
-        import io
         with patch("lurker_lab.suites.coordinator.prepare_pilot", return_value=self.root) as prepare, \
              patch("lurker_lab.suites.coordinator.prepare_transfer") as transfer, \
              patch("lurker_lab.suites.coordinator.collect_round", return_value={"revision": 1}) as collect, \
-             redirect_stdout(io.StringIO()) as output:
+             redirect_stdout(StringIO()) as output:
             result = run_pilot(self.site, self.fixture.fixture.source, "candidate", "debian", suite="file")
         prepare.assert_called_once_with(self.site, self.fixture.fixture.source, "candidate", "debian", suite="file")
         transfer.assert_called_once_with(self.root)
@@ -74,6 +72,14 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertEqual(result, {"revision": 1})
         self.assertIn("qualification_round=" + self.root.name, output.getvalue())
         self.assertIn(str(self.root / "reports/1/index.html"), output.getvalue())
+
+    def test_console_reports_the_frozen_round_even_if_input_packing_stops(self):
+        with (patch('lurker_lab.suites.coordinator.prepare_transfer', side_effect=OSError('archive creation interrupted')),
+              patch('lurker_lab.suites.coordinator.collect_round') as collect, redirect_stdout(StringIO()) as output):
+            with self.assertRaisesRegex(OSError, 'archive creation interrupted'):
+                start_round(self.root, self.site)
+            collect.assert_not_called()
+        self.assertEqual(output.getvalue(), f'qualification_round={self.root.name}\n')
 
     def start(self):
         def observation(*args):

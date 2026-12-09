@@ -253,8 +253,8 @@ def run_qualification(site, repo, commit):
 
 
 def start_round(root, site):
-    prepare_transfer(root)
     print("qualification_round=" + root.name, flush=True)
+    prepare_transfer(root)
     result = collect_round(root, site, wait=True)
     print("qualification_report=" + str(root / "reports" / str(result["revision"]) / "index.html"), flush=True)
     return result
