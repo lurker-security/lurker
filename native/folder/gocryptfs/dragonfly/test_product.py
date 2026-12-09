@@ -13,6 +13,15 @@ import product
 
 
 class InstalledProductTests(unittest.TestCase):
+    def test_worker_observation_requires_the_registered_pid_and_birth(self):
+        process = {"pid": 51, "birth": "123456:20"}
+        native = {"pid": 51, "birth_sec": 123456, "birth_usec": 20, "zombie": False,
+                  "uid": 1401, "ruid": 1401, "svuid": 1401}
+        self.assertTrue(product.worker_identity_matches(process, native, 1401))
+        for mismatch in ({"pid": 52}, {"birth_usec": 21}, {"svuid": 0}, {"zombie": True}, {"zombie": None}):
+            with self.subTest(mismatch=mismatch):
+                self.assertFalse(product.worker_identity_matches(process, native | mismatch, 1401))
+
     def test_cli_and_helper_receive_the_assigned_fixture_paths(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
