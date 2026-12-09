@@ -54,6 +54,45 @@ class Raid1cHarnessTests(unittest.TestCase):
         self.assertEqual(suite.cli.call_args.args[0][-1], str(missing))
         self.assertFalse(suite.mounted)
 
+    def test_o03_observes_duplicate_member_refusal_with_same_source(self):
+        suite = object.__new__(SUITE.MirrorSuite)
+        suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")
+        suite.source = Path("/tmp/lurker-owned/primary.img")
+        suite.other_mount = Path("/tmp/lurker-owned/other")
+        suite.password = b"private test password"
+        suite.guarded_rejection = mock.Mock()
+        suite.duplicate_member()
+        argv = suite.guarded_rejection.call_args.args[0]
+        self.assertEqual(argv[2:], ["mount", "--type", "raid1c", "--member", str(suite.source),
+                                    str(suite.source), str(suite.other_mount)])
+        self.assertEqual(suite.guarded_rejection.call_args.kwargs["password"], suite.password)
+
+    def test_o03_detects_publication_by_rejected_crypto_create(self):
+        with tempfile.TemporaryDirectory() as root:
+            suite = object.__new__(SUITE.MirrorSuite)
+            suite.root = Path(root)
+            suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")
+            suite.source = suite.root / "primary"
+            suite.peer = suite.root / "peer"
+            suite.descriptor = suite.root / "descriptor"
+            suite.other_mount = suite.root / "other"
+            suite.held = None
+            suite.footprint = lambda: {}
+
+            def refuse_after_publication(argv, *, expected, password):
+                self.assertFalse(expected)
+                self.assertIsNone(password)
+                self.assertEqual(argv[2:5], ["create", "--type", "softraid"])
+                keyfile = Path(argv[argv.index("--key-file") + 1])
+                self.assertEqual(keyfile.read_bytes(), bytes(range(32)))
+                self.assertEqual(keyfile.stat().st_mode & 0o777, 0o600)
+                # Detect even a dangling link published at the new target.
+                Path(argv[-2]).symlink_to(suite.root / "absent")
+
+            suite.cli = refuse_after_publication
+            with self.assertRaisesRegex(AssertionError, "changed member/descriptor bytes or identity"):
+                suite.crypto_keyfile()
+
     def test_failure_preservation_does_not_launch_cleanup_commands(self):
         suite = object.__new__(SUITE.MirrorSuite)
         suite.options = SimpleNamespace(preserve_failure=True)

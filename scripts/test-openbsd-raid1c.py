@@ -24,12 +24,14 @@ SPEC.loader.exec_module(BASE)
 
 
 def arguments(binary, action, source, *, mountpoint=None, peer=None, kind=None,
-              degraded=False, size_gb="0.125"):
+              degraded=False, size_gb="0.125", keyfile=None):
     command = [str(binary), "--color=never", action, "--type", kind or ("raid1c" if action == "create" else "auto")]
     if peer is not None:
         command.extend(["--member", str(peer)])
     if degraded:
         command.append("--degraded")
+    if keyfile is not None:
+        command.extend(["--key-file", str(keyfile)])
     command.append(str(source))
     if action == "create":
         command.append(size_gb)
@@ -146,19 +148,19 @@ class MirrorSuite(BASE.Suite):
         return {"vnconfig": self.native(["/sbin/vnconfig", "-l"]),
                 "bioctl": self.native(["/sbin/bioctl", "softraid0"]), "sessions": self.records()}
 
-    def member_snapshot(self):
-        paths = [self.source, self.peer, self.descriptor]
+    def member_snapshot(self, extra_paths=()):
+        paths = [self.source, self.peer, self.descriptor, *extra_paths]
         if self.held is not None:
             paths.append(self.held)
-        return {str(path): BASE.snapshot(path) for path in paths if path.exists()}
+        return {str(path): BASE.snapshot(path) for path in paths if os.path.lexists(path)}
 
-    def guarded_rejection(self, argv, *, password=None, unchanged_hash=True, diagnostic=None):
+    def guarded_rejection(self, argv, *, password=None, unchanged_hash=True, diagnostic=None, extra_paths=()):
         before_state = self.footprint()
-        before_files = self.member_snapshot() if unchanged_hash else None
+        before_files = self.member_snapshot(extra_paths) if unchanged_hash else None
         self.cli(argv, expected=False, password=password)
         if self.footprint() != before_state:
             raise AssertionError("Rejected command changed native resources or the ownership journal; retained")
-        if before_files is not None and self.member_snapshot() != before_files:
+        if before_files is not None and self.member_snapshot(extra_paths) != before_files:
             raise AssertionError("Rejected command changed member/descriptor bytes or identity; retained")
         if os.path.ismount(self.other_mount):
             raise AssertionError("Rejected command mounted the duplicate target; retained")
@@ -220,6 +222,23 @@ class MirrorSuite(BASE.Suite):
             self.guarded_rejection(self.command("mount", primary, peer=peer, kind="raid1c", mountpoint=self.other_mount),
                                    password=self.password, unchanged_hash=False)
             self.verify()
+
+    def duplicate_member(self):
+        self.guarded_rejection(
+            self.command("mount", peer=self.source, kind="raid1c", mountpoint=self.other_mount),
+            password=self.password, diagnostic="aliases and repeated paths are refused",
+        )
+
+    def crypto_keyfile(self):
+        keyfile = self.root / "regular keyfile.bin"
+        descriptor = os.open(keyfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(bytes(range(32)))
+        target = self.root / "rejected CRYPTO.img"
+        argv = self.command("create", target, kind="softraid", keyfile=keyfile)
+        self.guarded_rejection(
+            argv, diagnostic="native keydisk is not a regular keyfile", extra_paths=(keyfile, target),
+        )
 
     def busy_session(self):
         before = self.footprint()
@@ -302,6 +321,8 @@ class MirrorSuite(BASE.Suite):
             self.case("active-members-and-hardlink-aliases-refused", self.active_aliases)
             self.case("busy-close-preserves-array-and-journal", self.busy_session)
             self.case("normal-close", self.close)
+            self.case("o03-duplicate-member-refused", self.duplicate_member)
+            self.case("o03-crypto-keyfile-refused", self.crypto_keyfile)
             self.case("wrong-password-no-resources-or-byte-mutation", lambda: self.guarded_rejection(
                 self.command("mount", mountpoint=self.mountpoint), password=self.wrong))
             self.case("explicit-peer-mount", lambda: self.mount(kind="raid1c", peer=self.peer))
