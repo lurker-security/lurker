@@ -1,6 +1,7 @@
 # Linux desktop Manage controls
 
-Use this profile for the S06 input implementation. S06 remains unregistered.
+Use this profile for the Linux S06 input implementation.
+Use [the installed S06 contract](DESKTOP_STORAGE.md) for full acceptance in the frontend and implemented selections.
 Control observations alone do not prove create, unlock, lock, payload, or reopen acceptance.
 
 Require the original visible Linux desktop window at 1340 by 860 pixels, light theme, and 100% scale.
