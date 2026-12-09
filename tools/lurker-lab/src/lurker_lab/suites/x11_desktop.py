@@ -98,11 +98,19 @@ def run_desktop(request):
             process = subprocess.Popen(argv, cwd=root, env=environment, close_fds=True,
                                        stdin=subprocess.DEVNULL if control is None else subprocess.PIPE,
                                        stdout=log, stderr=errors)
-        record = {"role": role, "pid": process.pid, "signature": process_identity(process.pid, "UTC"), "signature_tz": "UTC"}
+        record = {"role": role, "pid": process.pid, "signature": None, "signature_tz": "UTC"}
         children.append((process, record, output))
         result["processes"].append(record)
         atomic_json(root / "processes.json", {"schema": 1, "processes": result["processes"]})
+        try:
+            record["signature"] = process_identity(process.pid, "UTC")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        atomic_json(root / "processes.json", {"schema": 1, "processes": result["processes"]})
         return process, output
+
+    def birth(process):
+        return next(record for child, record, _ in children if child is process)
 
     def query(role, argv, *, control=None, timeout=10, cleanup=False):
         remaining = timeout if cleanup else min(timeout, deadline - time.monotonic())
@@ -130,6 +138,8 @@ def run_desktop(request):
         Path(environment["XAUTHORITY"]).chmod(0o600)
         server, _ = spawn("server", [request["tools"]["Xvfb"]["path"], environment["DISPLAY"], "-screen", "0", "1600x1000x24",
                                      "-nolisten", "tcp", "-auth", environment["XAUTHORITY"], "-noreset"])
+        if not birth(server)["signature"]:
+            raise QueryUnavailable("desktop-server-birth-unavailable")
         ready_deadline = min(deadline, time.monotonic() + 20)
         while time.monotonic() < ready_deadline and server.poll() is None:
             code, _ = query("display-ready", [observer, "ready"], timeout=3)
@@ -141,6 +151,8 @@ def run_desktop(request):
             result.update(status="blocked", reason="private-x11-startup")
             return result
         app, _ = spawn("desktop", [request["binary"]])
+        if not birth(app)["signature"]:
+            raise QueryUnavailable("desktop-application-birth-unavailable")
         window_deadline = min(deadline, time.monotonic() + 30)
         attempt = 0
         while time.monotonic() < window_deadline and app.poll() is None:
@@ -170,6 +182,10 @@ def run_desktop(request):
     except (OSError, ValueError, QueryUnavailable) as error:
         result.update(status="failed", reason=str(error) if isinstance(error, QueryUnavailable) else "desktop-observation-invalid")
     finally:
+        # A journal write may fail after Popen and before spawn returns. Recover
+        # the original handles from the in-memory registry before any cleanup.
+        app = next((child for child, record, _ in children if record["role"] == "desktop"), app)
+        server = next((child for child, record, _ in children if record["role"] == "server"), server)
         # No signal is sent to the application. A failed ordinary close keeps
         # both original application and server handles for explicit reporting.
         pending_query = any(process.poll() is None for process, record, _ in children if record["role"] not in {"desktop", "server"})

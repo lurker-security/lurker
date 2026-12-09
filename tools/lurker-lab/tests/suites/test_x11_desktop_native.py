@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import sha256_file
+from lurker_lab.common.jobs import process_identity
 from lurker_lab.suites.x11_desktop import run_desktop
 import test_x11_probe_native as fixture
 
@@ -34,14 +35,25 @@ class NativeDesktopScriptTests(unittest.TestCase):
     def record(self, path):
         return {"path": str(path), "sha256": sha256_file(path)}
 
-    def execute(self):
+    def execute(self, *, refuse_app_birth=False):
         native_popen = subprocess.Popen
         owned = []
 
         def launch(*args, **kwargs):
             process = native_popen(*args, **kwargs)
             owned.append(process)
+            if args[0][0] == self.request["binary"]:
+                self.app_pid = process.pid
             return process
+
+        def birth(pid, timezone):
+            if refuse_app_birth and pid == getattr(self, "app_pid", None):
+                # Allow this inert fixture to map its native window before the
+                # simulated observer deadline. Never signal the application.
+                import time
+                time.sleep(0.2)
+                raise subprocess.TimeoutExpired("native birth observer", 10)
+            return process_identity(pid, timezone)
 
         def cleanup():
             for process in reversed(owned):
@@ -49,8 +61,16 @@ class NativeDesktopScriptTests(unittest.TestCase):
                     process.terminate()  # Inert test application or private test X server only.
                 process.wait(timeout=10)
         self.addCleanup(cleanup)
-        with patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=launch):
+        with patch("lurker_lab.suites.x11_desktop.subprocess.Popen", side_effect=launch), \
+             patch("lurker_lab.suites.x11_desktop.process_identity", side_effect=birth):
             return run_desktop(self.request)
+
+    def test_unavailable_app_birth_keeps_its_original_handle_for_normal_close(self):
+        result = self.execute(refuse_app_birth=True)
+        self.assertEqual((result["status"], result["reason"], result["cleanup"], result["retained"]),
+                         ("failed", "desktop-application-birth-unavailable", "clean", []), result)
+        self.assertTrue(result["observations"]["normal_close_sent"])
+        self.assertEqual(result["observations"]["desktop_exit"], 0)
 
     def test_script_captures_pixels_closes_normally_and_reaps_children(self):
         result = self.execute()
