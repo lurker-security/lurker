@@ -2,7 +2,7 @@
 
 from .catalog import assertion
 from .schema import case_key
-from .storage_recipe import storage_smoke_recipe
+from .storage_recipe import storage_command_assertions, storage_smoke_recipe
 
 
 def debian_ufs2_recipe():
@@ -16,8 +16,15 @@ def debian_ufs2_recipe():
         package_format="deb",
         driver_capability="host.linux-ufs2",
         formatter="makefs-freebsd",
+        create_selection="explicit-native-cli",
+        create_input_channel="private-hidden-terminal",
     )
     parameters["profile"].update(filesystem="ufs2", native_filesystem="fuse-ufs")
     steps = recipe["assertions"]
-    steps[1:1] = [assertion("installed-deb-match"), assertion("corrected-ufs2-driver-match")]
+    create = storage_command_assertions("helper", "create")
+    start = steps.index(create[0])
+    steps[start:start + len(create)] = storage_command_assertions("cli", "create")
+    steps[1:1] = [
+        assertion("installed-deb-match"), assertion("corrected-ufs2-driver-match"), assertion("ufs-formatter-ready"),
+    ]
     return recipe
