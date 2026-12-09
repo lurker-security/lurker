@@ -25,7 +25,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")
         linux_common = debian - {"debian-ufs2-helper"}
-        self.assertEqual(len(debian), 35)
+        self.assertEqual(len(debian), 36)
         self.assertIn("debian-ufs2-helper", debian)
         self.assertIn("credential-smoke", linux_common)
         self.assertEqual(supported_operations("ubuntu"), linux_common | {"linux-ufs1-file"})
@@ -35,19 +35,21 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-create-refusal", "linux-luks-metadata"})
                          | {"freebsd-geli-profile"})
         bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
-                                                       "freebsd-geli-profile"}
+                                                       "freebsd-geli-profile", "storage-option-refusal"}
         self.assertEqual(supported_operations("dragonflybsd"), bsd_base | {"dragonfly-go-abi"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})
         self.assertEqual(supported_operations("gentoo"), linux_common | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"),
-                         bsd_base | {"cli-storage", "helper-storage", "sqlite-profile", "netbsd-cryfs-mapping"})
+                         bsd_base | {"cli-storage", "helper-storage", "sqlite-profile", "netbsd-cryfs-mapping",
+                                     "storage-option-refusal"})
         self.assertEqual(supported_operations("openbsd"),
                          bsd_base | {"openbsd-cryfs-authorization"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen"})
+                         (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
+                                                            "storage-option-refusal"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 

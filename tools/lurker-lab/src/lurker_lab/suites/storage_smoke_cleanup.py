@@ -14,7 +14,8 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
             or os.geteuid()==0 or case.status not in {'PASS','FAIL'}
             or case.recipe.get('operation') not in {'cli-storage','helper-storage','sqlite-profile',
                                                       'linux-ufs1-file','fedora-ufs2-namespace','freebsd-geli-profile',
-                                                      'debian-ufs2-helper','linux-ufs2-namespace','linux-luks-metadata'}
+                                                      'debian-ufs2-helper','linux-ufs2-namespace','linux-luks-metadata',
+                                                      'storage-option-refusal'}
             or case.recipe.get('cleanup')!='release-owned-storage' or getattr(case,'_storage_cleanup_started',False)):
         raise ValueError('storage cleanup requires one original assigned native smoke case')
     case._storage_cleanup_started=True
@@ -33,7 +34,7 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
                 if state is None:raise ValueError('storage fixture has no certain original state')
                 if state['status']=='open':
                     if frontend is None:
-                        raise ValueError('closed metadata cleanup cannot own an open mount')
+                        raise ValueError('closed-file cleanup cannot own an open mount')
                     index=state['next_phase']
                     if type(index) is not int or not 0<=index<3:raise ValueError('storage fixture has an unknown open phase')
                     phase=('write','append','verify')[index]

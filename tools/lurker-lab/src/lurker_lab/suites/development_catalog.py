@@ -33,6 +33,7 @@ from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .schema import case_key, fields, slug
 from .sqlite_recipe import sqlite_profile_recipe
 from .storage_recipe import storage_case_recipe, storage_smoke_recipe
+from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, storage_options_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
 from .linux_destination_recipe import LINUX_DESTINATION_ROUTES, linux_destination_recipe
@@ -45,7 +46,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen",
-                      "linux-luks-metadata")
+                      "linux-luks-metadata", "storage-options")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "create-refusal-pilot": "linux-create-refusal",
@@ -55,7 +56,8 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "cross-mode-pilot": "linux-cross-mode", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "netbsd-pilot": "netbsd",
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
-                  "macos-reopen-pilot": "macos-reopen", "luks-metadata-pilot": "linux-luks-metadata"}
+                  "macos-reopen-pilot": "macos-reopen", "luks-metadata-pilot": "linux-luks-metadata",
+                  "storage-options-pilot": "storage-options"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd'}
@@ -66,6 +68,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("unknown development suite")
     if suite == 'storage' and not set(hosts) <= STORAGE_HOSTS:
         raise ValueError('storage development selection currently requires Linux, FreeBSD, or NetBSD hosts')
+    if suite == 'storage-options' and not set(hosts) <= STORAGE_OPTION_HOSTS:
+        raise ValueError('V08 selection requires a supported native file fixture')
     if suite == "linux-btrfs" and not set(hosts) <= LINUX:
         raise ValueError("Btrfs development selection requires Linux hosts")
     if suite == "linux-create-refusal" and not set(hosts) <= LINUX:
@@ -139,6 +143,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
         if suite == 'linux-luks-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
+        if suite == 'storage-options':
+            additions.append(storage_options_recipe(host))
         if suite == "linux-cross-mode":
             additions.append(cross_mode_recipe(host))
         if suite == "linux-ufs2-namespace":

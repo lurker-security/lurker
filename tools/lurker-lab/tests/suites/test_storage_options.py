@@ -1,0 +1,116 @@
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+from lurker_lab.suites.cases import CaseBlocked, CaseFailed
+from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.qualification_scope import refusal_scope_keys
+from lurker_lab.suites.storage_options import exercise_options, storage_option_refusal
+from lurker_lab.suites.storage_options_recipe import HOSTS, storage_options_recipe
+
+
+class StorageOptionControls(unittest.TestCase):
+    def test_selection_admits_one_exact_v08_key_per_supported_host(self):
+        registry = {host: supported_operations(host) for host in HOSTS}
+        catalog, rows = development_catalog(sorted(HOSTS), '1' * 64, registry, suite='storage-options')
+        self.assertEqual(catalog['kind'], 'storage-options-pilot')
+        options = [row for row in rows if row['id'] == 'V08']
+        self.assertEqual(len(options), len(HOSTS))
+        for row in options:
+            self.assertIn(row['key'], refusal_scope_keys(row['host']))
+            self.assertEqual(row['requires'], [] if row['host'] == 'macos' else [
+                next(build['key'] for build in rows if build['host'] == row['host'] and build['id'] == 'B05')])
+
+    @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')
+    def test_shared_mac_records_policy_before_creating_or_opening_a_fixture(self):
+        recipe = storage_options_recipe('macos')
+        case = Mock(recipe=recipe, planned={'key': recipe['key']}, status='PASS', retained=[])
+        case.block.side_effect = CaseBlocked()
+        identity = SimpleNamespace(host_id='macos', system='Darwin', uid=os.getuid())
+        with (patch('platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.storage_options.private_environment') as private,
+              self.assertRaises(CaseBlocked)):
+            storage_option_refusal(case, object(), identity, {}, {})
+        private.assert_not_called()
+        case.block.assert_called_once_with('setup', {'capability': 'intentional-negative-storage-tests',
+                                                     'policy': 'physical-mac-happy-only'})
+
+    def fixture(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        source, mount = root / 'source', root / 'mount'
+        source.mkdir(mode=0o700)
+        mount.mkdir(mode=0o700)
+        home, tmp = root / 'home', root / 'tmp'
+        home.mkdir(mode=0o700)
+        tmp.mkdir(mode=0o700)
+        image = source / 'image'
+        recipe = storage_options_recipe('debian')
+        case = Mock(recipe=recipe, work=root, retained=[])
+
+        def check(name, value, **_details):
+            expected = next(item['expected'] for item in recipe['assertions'] if item['id'] == name)
+            if value != expected:
+                raise CaseFailed(name)
+
+        case.check.side_effect = check
+        claim = {'image': str(image), 'source': None, 'mountpoint': str(mount), 'source_parent': str(source),
+                 'source_parent_identity': mount_root_metadata(source.stat()),
+                 'mountpoint_identity': mount_root_metadata(mount.stat())}
+
+        def observe(action):
+            if action == 'prepare':
+                return {'claim': claim}
+            return {'claim': claim | {'source': storage_source_record(image.stat())},
+                    'state': {'status': 'closed', 'next_phase': 0}}
+
+        fixture = SimpleNamespace(call=Mock(side_effect=observe), inputs=object(), identity=object(), uncertain=False,
+                                  environment={'HOME': str(home), 'TMPDIR': str(tmp)})
+
+        def create(action, image_arg, mount_arg, credential):
+            self.assertEqual((action, image_arg, mount_arg), ('create', str(image), str(mount)))
+            self.assertGreaterEqual(len(credential), 16)
+            image.write_bytes(b'test image bytes')
+            image.chmod(0o600)
+
+        frontend = SimpleNamespace(binary='/usr/lib/lurker/bin/lurker', command=Mock(side_effect=create))
+        inventory = {'valid': True, 'mounts': [], 'devices': []}
+        capture = self.enterContext(patch('lurker_lab.suites.storage_options.capture_storage', return_value=(None, inventory)))
+        terminal = {'status': 'completed', 'exit': 1, 'protocol_valid': True, 'argv': [], 'duration_ms': 1,
+                    'published_log': 'logs/refusal.log', 'diagnostics': {'removed-option': True, 'invalid-selection': True}}
+        case.private_operation.return_value = terminal
+        return case, frontend, fixture, image, capture, inventory, terminal
+
+    def test_native_requests_use_independent_owned_inputs_and_send_no_credentials(self):
+        case, frontend, fixture, image, capture, _, _ = self.fixture()
+        exercise_options(case, frontend, fixture)
+        readonly, filesystem = case.private_operation.call_args_list
+        self.assertEqual(readonly.args[:2], ('readonly', [frontend.binary, 'mount', '--type', 'luks', '--readonly',
+                                                        str(image), str(case.work / 'mount')]))
+        self.assertEqual(filesystem.args[:2], ('directory-filesystem', [frontend.binary, 'create', '--type', 'gocryptfs',
+            '--filesystem', 'ext4', str(case.work / 'payload' / 'invalid-directory')]))
+        case.private_terminal_operation.assert_not_called()
+        self.assertEqual([call.args[0] for call in fixture.call.call_args_list],
+                         ['prepare', 'bind-source', 'verify-closed', 'verify-closed'])
+        self.assertEqual(capture.call_count, 4)
+        self.assertFalse(fixture.uncertain)
+
+    def test_a_valid_refusal_still_fails_if_the_native_state_changed(self):
+        case, frontend, fixture, _, capture, inventory, _ = self.fixture()
+        capture.side_effect = [(None, inventory), (None, inventory | {'mounts': ['foreign']})]
+        with self.assertRaisesRegex(CaseFailed, 'readonly-native-state-preserved'):
+            exercise_options(case, frontend, fixture)
+        self.assertTrue(fixture.uncertain)
+        case.private_operation.assert_called_once()
+
+    def test_a_generic_error_fails_without_making_the_original_fixture_uncertain(self):
+        case, frontend, fixture, _, _, _, terminal = self.fixture()
+        case.private_operation.return_value = terminal | {'diagnostics': {}}
+        with self.assertRaisesRegex(CaseFailed, 'readonly-diagnostic'):
+            exercise_options(case, frontend, fixture)
+        self.assertFalse(fixture.uncertain)

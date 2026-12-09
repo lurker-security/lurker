@@ -1,0 +1,139 @@
+"""Use an installed CLI and owned fixtures for the V08 option refusals."""
+
+import os
+import platform
+import secrets
+
+from .age_passphrase import terminal_check
+from .freebsd_fixture_case import FreeBSDStorageFixture
+from .installed import private_environment
+from .installed_helper import installed_package_unchanged
+from .mount_paths import mount_root_metadata, open_mount_directory
+from .netbsd_fixture_case import NetBSDStorageFixture
+from .private_cleanup import cleanup_private_trees, observe_tree
+from .storage_cli_frontend import CliStorageFrontend
+from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
+from .storage_inventory import capture_storage
+from .storage_options_recipe import storage_options_recipe
+from .storage_smoke import storage_leaf_matches
+from .storage_smoke_cleanup import cleanup_storage_smoke
+from .storage_source_digest import storage_fixture_image_hash
+
+
+def storage_option_refusal(case, inputs, identity, state, owner):
+    case.guard()
+    recipe = storage_options_recipe(identity.host_id)
+    if (case.recipe != recipe or case.planned['key'] != recipe['key'] or case.status != 'PASS' or case.retained
+            or identity.system != recipe['parameters']['profile']['system'] or platform.system() != identity.system
+            or os.getuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()):
+        raise ValueError('V08 requires its assigned native login user and original recipe')
+    if not recipe['parameters']['negative_tests_permitted']:
+        case.block('setup', {'capability': 'intentional-negative-storage-tests', 'policy': 'physical-mac-happy-only'})
+
+    environment = private_environment(case, inputs)
+    frontend = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner)
+    _, original_storage = capture_storage(case, inputs, identity, environment, 'storage-before')
+    if original_storage.get('valid') is not True:
+        case.block('setup', {'capability': 'native-storage-inventory'})
+    case.check('storage-inventory-readable', True)
+    fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture}
+    try:
+        fixture = fixtures[identity.system](case, inputs, identity, environment, owner)
+    except (OSError, ValueError):
+        case.block('setup', {'capability': 'protected-os-python', 'problem': 'native-storage-authority-unavailable'})
+    ready = False
+    try:
+        exercise_options(case, frontend, fixture)
+        installed = installed_package_unchanged(state)
+        case.add_evidence('options-installed-source-final', installed)
+        case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+        ready = True
+    finally:
+        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, original_storage)
+        private = cleanup_private_trees(case) if cleanup['clean'] else {'clean': False}
+        case.add_evidence('options-private-cleanup', private)
+        if cleanup['clean'] and not private['clean']:
+            case.cleanup = 'retained'
+            case.retained.append({'kind': 'storage-options-private-files', 'operation': str(case.work), 'reason': 'protocol'})
+    if ready:
+        case.check('native-inventory-restored', cleanup['inventory_restored'] and not case.retained)
+        case.check('cleanup-complete', cleanup['clean'] and private['clean'])
+
+
+def exercise_options(case, frontend, fixture):
+    claim = observe_options_fixture(case, fixture, 'prepare', 'options-file-fixture-ready')['claim']
+    image, mountpoint = claim['image'], claim['mountpoint']
+    case.check('options-file-fixture-ready', claim['source'] is None and all(
+        storage_leaf_matches(claim[name], claim[name + '_identity'], os.getuid(), os.getgid())
+        for name in ('source_parent', 'mountpoint')))
+    frontend.command('create', image, mountpoint, secrets.token_urlsafe(32).encode('ascii'))
+    original = observe_options_fixture(case, fixture, 'bind-source', 'options-original-file-closed')
+    case.check('options-original-file-closed', original['state']['status'] == 'closed'
+               and original['state']['next_phase'] == 0 and original['claim']['source'] is not None)
+
+    directory = case.work / 'payload' / 'invalid-directory'
+    directory.parent.mkdir(mode=0o700)
+    directory.mkdir(mode=0o700)
+    leaf = mount_root_metadata(directory.lstat())
+    case.check('options-directory-fixture-ready', storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid()))
+    profile = case.recipe['parameters']
+    commands = (
+        ('readonly', 'removed-option', [frontend.binary, 'mount', '--type', profile['profile']['backend'], '--readonly', image, mountpoint]),
+        ('directory-filesystem', 'invalid-selection', [frontend.binary, 'create', '--type', profile['directory_backend'],
+                                                       '--filesystem', 'ext4', str(directory)]),
+    )
+    source_directory = open_mount_directory(claim['source_parent'])
+    try:
+        for label, diagnostic, argv in commands:
+            check_option_refusal(case, fixture, original['claim'], source_directory, directory, leaf, label, diagnostic, argv)
+    finally:
+        os.close(source_directory)
+
+
+def check_option_refusal(case, fixture, claim, source_directory, directory, leaf, label, diagnostic, argv):
+    if mount_root_metadata(os.fstat(source_directory)) != claim['source_parent_identity']:
+        raise ValueError('V08 lost its original file fixture directory')
+    digest = storage_fixture_image_hash(source_directory, claim['source'])
+    runtime_paths = [fixture.environment[name] for name in ('HOME', 'TMPDIR')]
+    runtime = [observe_tree(path) for path in runtime_paths]
+    _, before = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, label + '-before')
+    result = None
+    dispatched = False
+    state_preserved = fixtures_preserved = False
+    try:
+        if before.get('valid') is True and all(tree['private'] and not tree['errors'] for tree in runtime):
+            dispatched = True
+            result = case.private_operation(label, argv, case.work, fixture.environment, fixture.inputs, timeout_seconds=90)
+        if result is not None and result['status'] == 'completed' and not case.retained:
+            _, after = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, label + '-after')
+            state_preserved = after == before and runtime == [observe_tree(path) for path in runtime_paths]
+            if state_preserved:
+                observed = fixture.call('verify-closed')
+                fixtures_preserved = (observed['claim'] == claim and observed['state']['status'] == 'closed'
+                                      and storage_fixture_image_hash(source_directory, claim['source']) == digest
+                                      and storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid())
+                                      and list(directory.parent.iterdir()) == [directory])
+    except (OSError, ValueError) as error:
+        case.add_evidence(label + '-observation-error', {'error_type': type(error).__name__})
+    finally:
+        if dispatched and (not state_preserved or not fixtures_preserved):
+            fixture.uncertain = True
+        case.add_evidence(label + '-preservation', {'native_state_unchanged': state_preserved,
+                                                   'owned_fixtures_unchanged': fixtures_preserved})
+    if result is None:
+        case.check(label + '-terminal-protocol', False)
+    terminal_check(case, label + '-terminal-protocol', result)
+    case.check(label + '-exit', result['exit'])
+    case.check(label + '-diagnostic', result['diagnostics'].get(diagnostic) is True)
+    case.check(label + '-native-state-preserved', state_preserved)
+    case.check(label + '-owned-fixtures-preserved', fixtures_preserved)
+
+
+def observe_options_fixture(case, fixture, action, assertion):
+    try:
+        return fixture.call(action)
+    except StorageFixtureFailure as failure:
+        result = failure.result
+        case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
+                   duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
+                   failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')

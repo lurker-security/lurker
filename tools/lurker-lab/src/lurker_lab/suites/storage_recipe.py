@@ -25,6 +25,9 @@ def storage_case_recipe(host, identifier):
     if identifier == 'V06':
         from .linux_busy_recipe import linux_busy_recipe
         return linux_busy_recipe(host)
+    if identifier == 'V08':
+        from .storage_options_recipe import storage_options_recipe
+        return storage_options_recipe(host)
     if identifier == 'L05':
         from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)
