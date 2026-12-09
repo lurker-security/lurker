@@ -6,14 +6,17 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 
 class NativeOperationAdmissionTests(unittest.TestCase):
-    def test_gentoo_release_checks_the_go_license_for_gocryptfs_only(self):
+    def test_fedora_and_gentoo_release_check_the_go_license_for_gocryptfs_only(self):
         from lurker_lab.suites.catalog import pilot_recipes
         from lurker_lab.suites.worker import required_capabilities
 
-        gentoo = next(recipe for recipe in pilot_recipes('gentoo', 'a'*64) if recipe['id'] == 'B04')
-        self.assertEqual(required_capabilities(gentoo), {'sdk.go-runtime-license'})
-        no_gocryptfs = gentoo | {'parameters': {'backends': ['cryfs', 'cryptomator']}}
-        self.assertEqual(required_capabilities(no_gocryptfs), set())
+        for host in ('fedora', 'gentoo'):
+            with self.subTest(host=host):
+                recipes = {recipe['id']: recipe for recipe in pilot_recipes(host, 'a'*64)}
+                self.assertEqual(required_capabilities(recipes['B04']), {'sdk.go-runtime-license'})
+                no_gocryptfs = recipes['B04'] | {'parameters': {'backends': ['cryfs', 'cryptomator']}}
+                self.assertEqual(required_capabilities(no_gocryptfs), set())
+                self.assertEqual(required_capabilities(recipes['B01']), set())
         debian = next(recipe for recipe in pilot_recipes('debian', 'a'*64) if recipe['id'] == 'B04')
         self.assertNotIn('sdk.go-runtime-license', required_capabilities(debian))
 
