@@ -67,20 +67,21 @@ class UnixStageTests(unittest.TestCase):
         self.assertEqual(result["products"], sorted(PRODUCTS))
         self.assertEqual(result["manifest"]["files"], manifest["files"])
 
-    @unittest.skipUnless(platform.system() == 'FreeBSD', 'requires the stock FreeBSD dynamic loader')
-    def test_freebsd_loader_exception_preserves_platform_path_ownership_and_digest_checks(self):
-        loader = Path('/libexec/ld-elf.so.1')
+    @unittest.skipUnless(platform.system() in {'FreeBSD', 'NetBSD'}, 'requires the native BSD dynamic loader')
+    def test_bsd_loader_exception_preserves_platform_path_ownership_and_digest_checks(self):
+        system = platform.system()
+        loader = Path('/libexec/ld.elf_so' if system == 'NetBSD' else '/libexec/ld-elf.so.1')
         files, manifest = payload()
-        manifest.update(os='FreeBSD', architecture='amd64')
+        manifest.update(os=system, architecture='amd64')
         dependency = {'name': loader.name, 'path': str(loader), 'bundled': False,
                       'sha256': sha256_file(loader), 'required_versions': []}
         manifest['native_dependencies'][0]['dependencies'] = [dependency]
         archive = self.archive(files, manifest)
-        self.assertTrue(inspect_archive(archive, sha256_file(archive), COMMIT, 'FreeBSD', 'amd64')['valid'])
+        self.assertTrue(inspect_archive(archive, sha256_file(archive), COMMIT, system, 'amd64')['valid'])
         original_stat = Path.stat
         for kind in ('foreign-os', 'caller-alias', 'writable-loader', 'caller-owned-loader', 'changed-digest'):
             with self.subTest(kind=kind):
-                manifest.update(os='Linux' if kind == 'foreign-os' else 'FreeBSD')
+                manifest.update(os='Linux' if kind == 'foreign-os' else system)
                 alias = self.root / 'loader-alias'
                 if kind == 'caller-alias': alias.symlink_to(loader)
                 dependency.update(path=str(alias) if kind == 'caller-alias' else str(loader),
