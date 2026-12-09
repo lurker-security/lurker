@@ -246,10 +246,14 @@ class NativeWorkerControlTests(unittest.TestCase):
                 "tool_ready": dict.fromkeys(ARGUMENTS, True), "tools": [], "capabilities": []}
 
     def test_build_capacity_blocks_only_large_cases_and_keeps_independent_script_tests(self):
+        from lurker_lab.suites.capacity import GIB
+        from lurker_lab.suites.classification import case_path
+
         executed = []
 
-        def admission(roots, job, environment, host_id, recipe):
-            return {"ready": recipe["operation"] == "script-tests", "admission_enforced": True}
+        def volume(path):
+            return {"path": str(path), "measured_at": str(path), "filesystem_device": 1,
+                    "total_bytes": 16 * GIB, "used_bytes": 14 * GIB, "free_bytes": 2 * GIB}
 
         def script_failure(case, context):
             executed.append(case.planned["id"])
@@ -264,13 +268,25 @@ class NativeWorkerControlTests(unittest.TestCase):
              patch("lurker_lab.suites.worker.HostLock"), \
              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()), \
              patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()), \
-             patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}), \
-             patch("lurker_lab.suites.worker.case_capacity", side_effect=admission), \
+             patch("lurker_lab.suites.capacity.volume", side_effect=volume), \
              patch("lurker_lab.suites.worker.execute_case", side_effect=script_failure):
             result = execute(self.request, self.job)
         self.assertEqual(executed, ["B03"])
-        results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
+        bundle = Path(result["bundle"])
+        results = read_json(bundle / "native" / result["round"] / "reports/1/hosts/debian/results.json")
         self.assertEqual((results["counts"]["FAIL"], results["counts"]["BLOCKED"], results["counts"]["INVALID"]), (1, 7, 0))
+        self.assertTrue(read_json(bundle / "evidence/checkout-capacity.json")["ready"])
+        for identifier in ("B01", "B02", "B04"):
+            row = next(row for row in self.frozen["plan"]["plan"] if row["id"] == identifier)
+            receipt = read_json(bundle / case_path(row["key"]))
+            self.assertEqual((receipt["status"], receipt["reason"]), ("BLOCKED", "setup"))
+            [capacity_path] = (name for name in receipt["evidence"] if name.endswith("-capacity.json"))
+            capacity = read_json(bundle / capacity_path)
+            filesystem = capacity["filesystems"]["1"]
+            self.assertFalse(capacity["ready"])
+            self.assertEqual(filesystem["free_bytes"], 2 * GIB)
+            self.assertGreater(filesystem["required_bytes"], filesystem["free_bytes"])
+            self.assertIn("work", filesystem["paths"])
         self.assertFalse(result["lock_retained"])
 
     def test_low_space_at_finalization_does_not_suppress_the_package_restore_case(self):

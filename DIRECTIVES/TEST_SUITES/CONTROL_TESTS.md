@@ -47,6 +47,6 @@ Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/) and [set
 | T13–T14 | `test_report_data.py`, `test_rendering.py`, `test_bundles.py` | Check the specified long key, both viewport widths, and all four invalid manifest inputs. |
 | T15 | `test_report_data.py` renders 1,111 case rows and verifies the totals, 20 exceptions, and remaining 788. | Check both viewport widths. |
 | T16 | `test_publication.py` verifies that a changed recipe is incomparable and offline replay uses the frozen baseline. | Verify compatible regression and recovery counts and host-scoped comparisons. |
-| T17 | `test_stage_capacity.py` checks space admission. | Verify both hosts and the measured shortfall in one round. |
+| T17 | `test_stage_capacity.py` checks space admission. `test_worker.py` verifies the available and required bytes in the blocked case receipts and runs the independent script case. | Verify both hosts in one round. |
 | T18 | `test_report_data.py` checks the empty scope, missing log, and blocked result link. | Check both viewport widths. |
 | T19 | `test_coordinator.py` plans eleven hosts. `test_publication.py` replays with network and process calls disabled. | Run the passing fixture with eleven scripted workers, verify the event trace, and compare replay bytes. |
