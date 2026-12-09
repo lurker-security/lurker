@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json
 from lurker_lab.suites.bundles import publish_manifest
 from lurker_lab.suites.classification import case_path
@@ -10,40 +11,51 @@ from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.frozen import freeze_archive
 from lurker_lab.suites.publication import publish_snapshot, replay_snapshot
 from lurker_lab.suites.rendering import report_template
+from lurker_lab.suites.snapshots import exit_code
 from test_frozen import frozen_inputs
 from test_receipts import observations
+from test_schema import key
 
 
 class PublicationTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name) / "round"
-        self.plan, inputs = frozen_inputs(report_template())
-        inputs["presentation.json"] = json_bytes(
-            {"schema": 1, "kind": "pilot", "platforms": {"debian": "Linux x86_64"},
-             "matrix": {"debian": ["outside the profile"] * 10}, "limits": []})
-        self.frozen = freeze_archive(self.root, self.plan, inputs)
+        self.freeze_hosts(["debian"], "round")
         self.missing = {"host": "debian", "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
 
-    def native_input(self):
-        incoming = self.root.parent / "incoming"
+    def freeze_hosts(self, hosts, name):
+        self.root = Path(self.temporary.name) / name
+        self.plan, inputs = frozen_inputs(report_template())
+        row = self.plan["plan"][0]
+        self.plan.update(hosts=hosts, plan=[dict(row, host=host, key=key(host=host)) for host in hosts])
+        inputs["presentation.json"] = json_bytes(
+            {"schema": 1, "kind": "pilot", "platforms": {host: host for host in hosts},
+             "matrix": {host: ["outside the profile"] * 10 for host in hosts}, "limits": []})
+        self.frozen = freeze_archive(self.root, self.plan, inputs)
+
+    def native_input(self, host_id='debian'):
+        incoming = self.root.parent / ("incoming-" + host_id)
+        if incoming.exists():
+            return ingest(self.root, self.plan, self.frozen["plan_sha256"], host_id, incoming)
         incoming.mkdir(mode=0o700)
-        host = {"schema": 1, "round": self.plan["round"], "host": "debian", "plan_sha256": self.frozen["plan_sha256"],
+        host = {"schema": 1, "round": self.plan["round"], "host": host_id, "plan_sha256": self.frozen["plan_sha256"],
                 "os": "Linux", "release": "13.8", "arch": "x86_64", "kernel": "6.12",
                 "boot_ids": ["boot-id"], "login_uid": 1300, "started": self.plan["created"],
                 "ended": self.plan["created"], "profile_sha256": "2" * 64, "setup_sha256": "3" * 64,
                 "product_commit": self.plan["product_commit"], "suite_commit": self.plan["suite_commit"],
                 "tools": [], "packages": [], "cleanup": "clean", "retained": []}
         value = observations()[3]
-        value.update(plan_sha256=self.frozen["plan_sha256"], recipe_sha256=self.plan["plan"][0]["recipe_sha256"])
+        planned = next(row for row in self.plan["plan"] if row["host"] == host_id)
+        value.update(host=host_id, key=planned["key"], plan_sha256=self.frozen["plan_sha256"],
+                     recipe_sha256=planned["recipe_sha256"])
         value["steps"][0].update(expected=0, observed=0)
         atomic_json(incoming / "host.json", host)
         atomic_json(incoming / case_path(value["key"]), value)
         (incoming / "logs").mkdir()
         (incoming / "logs/compile.txt").write_text("native observation")
-        publish_manifest(incoming, self.plan["round"], "debian", self.frozen["plan_sha256"])
-        return ingest(self.root, self.plan, self.frozen["plan_sha256"], "debian", incoming)
+        publish_manifest(incoming, self.plan["round"], host_id, self.frozen["plan_sha256"])
+        return ingest(self.root, self.plan, self.frozen["plan_sha256"], host_id, incoming)
 
     def test_late_evidence_creates_a_new_snapshot_without_rewriting_the_first(self):
         first = publish_snapshot(self.root, [self.missing], self.plan["created"])
@@ -85,6 +97,29 @@ class PublicationTests(unittest.TestCase):
         (self.root / "reports/1/unplanned.html").write_text("extra")
         with self.assertRaisesRegex(ValueError, "snapshot outputs"):
             replay_snapshot(self.root)
+
+    def test_eleven_host_round_keeps_missing_receipt_then_counts_late_transfer_once(self):
+        hosts = sorted(HOST_IDS)
+        self.freeze_hosts(hosts, "eleven")
+        late_host = "netbsd"
+        received = {host: self.native_input(host) for host in hosts if host != late_host}
+        received[late_host] = dict(self.missing, host=late_host)
+        first = publish_snapshot(self.root, [received[host] for host in hosts], self.plan["deadline"])
+        self.assertEqual((first["counts"]["PASS"], first["counts"]["MISSING"], exit_code(first["verdict"])), (10, 1, 2))
+        for host in hosts:
+            counts = replay_snapshot(self.root, 1, scope=host)["counts"]
+            self.assertEqual((counts["planned"], counts["PASS"], counts["MISSING"]),
+                             (1, int(host != late_host), int(host == late_host)))
+        first_report = (self.root / "reports/1/index.html").read_bytes()
+        received[late_host] = self.native_input(late_host)
+        self.assertEqual(received[late_host], self.native_input(late_host))
+        second = publish_snapshot(self.root, [received[host] for host in hosts], self.plan["deadline"])
+        self.assertEqual((second["counts"]["PASS"], second["counts"]["MISSING"], exit_code(second["verdict"])), (11, 0, 0))
+        self.assertEqual(list((self.root / "hosts" / late_host).iterdir()),
+                         [self.root / "hosts" / late_host / received[late_host]["manifest_sha256"]])
+        self.assertEqual(replay_snapshot(self.root, 1), first)
+        self.assertEqual(replay_snapshot(self.root, 2), second)
+        self.assertEqual((self.root / "reports/1/index.html").read_bytes(), first_report)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.bundles import publish_manifest
 from lurker_lab.suites.classification import CaseResult, HostEvidence
 from lurker_lab.suites.rendering import render_views, report_template
@@ -80,6 +81,36 @@ class ReportDataTests(unittest.TestCase):
             local_link(bundle, name, self.root / "reports/1", self.root / "elsewhere")
         with self.assertRaises(ValueError):
             local_link(bundle, "logs/missing", self.root / "reports/1", self.root)
+
+    def test_large_round_renders_every_detail_and_caps_summary_exceptions(self):
+        hosts = sorted(HOST_IDS)
+        outcomes = ["PASS"] * 3 + ["FAIL", "BLOCKED", "MISSING", "INVALID"] * 2
+        reasons = {"PASS": "ok", "FAIL": "assertion", "BLOCKED": "setup",
+                   "MISSING": "no-host", "INVALID": "integrity"}
+        rows, evidence, inputs = [], [], []
+        for host, outcome in zip(hosts, outcomes, strict=True):
+            cases = []
+            for index in range(101):
+                case_key = key(host=host).removesuffix("default") + f"sample-{index:03}"
+                rows.append(dict(self.plan["plan"][0], host=host, key=case_key))
+                cases.append(CaseResult(case_key, outcome, reasons[outcome]))
+            transfer = {"MISSING": "missing", "INVALID": "invalid"}.get(outcome, "verified")
+            manifest = "2" * 64 if transfer == "verified" else None
+            evidence.append(HostEvidence(host, None, tuple(cases), manifest))
+            inputs.append(dict(host=host, transfer=transfer, manifest_sha256=manifest, reason=reasons[outcome]))
+        plan = dict(self.plan, hosts=hosts, plan=rows)
+        snapshot = dict(self.snapshot, inputs=inputs)
+        presentation = dict(self.presentation, platforms={host: host for host in hosts},
+                            matrix={host: ["outside the profile"] * 10 for host in hosts})
+        results, context = report_data(plan, "1" * 64, snapshot, evidence, {}, presentation,
+                                       self.root / "reports/1", self.root)
+        self.assertEqual(results["counts"], {"planned": 1111, "PASS": 303, "FAIL": 202,
+                                             "BLOCKED": 202, "MISSING": 202, "INVALID": 202})
+        self.assertEqual((len(context["exceptions"]), context["omitted"]), (20, 788))
+        views = render_views(report_template(), context)
+        self.assertIn(b"788 additional exceptions", views["index.html"])
+        self.assertEqual(views["detail.html"].count(b'<article id="case-'), 1111)
+        self.assertTrue(all(case.key.encode() in views["detail.html"] for host in evidence for case in host.cases))
 
 
 if __name__ == "__main__":

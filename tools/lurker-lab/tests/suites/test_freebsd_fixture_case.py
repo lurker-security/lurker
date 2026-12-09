@@ -12,6 +12,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites import freebsd_fixture_case as control
 from lurker_lab.suites.storage_fixture_case import StorageFixtureFailure
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.sqlite_recipe import sqlite_profile_recipe
 
 
 class FreeBSDFixtureCaseControls(unittest.TestCase):
@@ -48,6 +49,13 @@ class FreeBSDFixtureCaseControls(unittest.TestCase):
             return {'status': 'completed', 'exit': self.exit, 'log': str(path)}
         self.case.operation = Mock(side_effect=execute)
         self.case.cleanup_operation = Mock(side_effect=execute)
+
+    def test_sqlite_keeps_native_authority_and_a_separate_transaction(self):
+        recipe=sqlite_profile_recipe('freebsd');self.case.recipe=recipe;self.case.planned={'key':recipe['key']}
+        fixture=control.FreeBSDStorageFixture(self.case,self.inputs,self.identity,{},self.owner)
+        self.assertNotEqual(fixture.transaction,self.fixture.transaction)
+        recipe['parameters']['profile']['backend']='foreign'
+        with self.assertRaises(ValueError):control.FreeBSDStorageFixture(self.case,self.inputs,self.identity,{},self.owner)
 
     def prepare_closed(self):
         self.fixture.call('prepare')

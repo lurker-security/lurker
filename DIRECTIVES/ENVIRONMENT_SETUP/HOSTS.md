@@ -29,6 +29,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
 - **NetBSD.** Install the X11 sets and pkgsrc tools. Use the [pinned puffs, perfuse and ReFUSE libraries](native/netbsd/README.md), permit user mounts and grant the intended group access to puffs. Provide CGD, FFS with WAPBL, and the drivers for each selected filesystem. For the assigned N06 guest configure a root-owned shutdown hook to export the identified single-device pool normally before CGD teardown. Verify the pool GUID, all children exited and clean export before shutdown completes. Preserve existing shutdown hooks.
 - **OpenBSD.** Install the matching X sets, sudo, package tools and FUSE. Verify bioctl, vnconfig and softraid, administrator-owned CryFS and its helper. Assign two distinct scratch members for RAID1C. Package removal tests use native `procmap` to find mapped files, including files with no open descriptor. Setup preserves `/etc/sysctl.conf` and sets `kern.allowkmem=1` for startup. Setup reports a blocked capability until this value is active. Assign the VM with `reboot_guest=true`, use the managed reboot command, then verify setup. Do not lower the securelevel. See https://man.openbsd.org/procmap and https://man.openbsd.org/sysctl.conf and https://man.openbsd.org/securelevel.
 - **DragonFly BSD.** Install repository Rust, Python, cryptsetup, dmsetup, HAMMER2 tools and stock libfuse2. Build the private tcplay wrapper, patched gocryptfs/Go-FUSE, CryFS and private Cryptomator runtime with the project builders. Keep normal kernel storage settings.
+  Install `py312-sqlite3` for the source and SQLite tests. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.
   Setup creates this standard directory or corrects its ownership and mode. Preserve its contents. Reject a symlink or another file type.
 - **macOS.** Install the Xcode CLI tools, arm64 Homebrew build dependencies, rustup and uv. Set up macFUSE and local FUSE-T according to the [DMG guide](packaging/macos-backends.md). Provide a graphical login for desktop controls. Never reboot or shut down the shared Mac. Assign scratch images and only explicitly identified USB resources.
@@ -38,6 +39,7 @@ It selects this repository for the initial pkgin installation:
 https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/11.0/All
 The native package supplies its repository configuration.
 Setup then runs `pkgin -y update` before installing Git, Python, and the other initial tools.
+Setup installs the pkgsrc `patch` package and selects `/usr/pkg/bin/gpatch` as `patch` for build and source tests.
 Keep the native HTTPS and package verification policy. Preserve an unresolved bootstrap and its lock.
 If the NetBSD catalog offers multiple versions, use `pkgin -n -p install PACKAGE`
 to obtain the native selection without installation. Freeze that selected version.

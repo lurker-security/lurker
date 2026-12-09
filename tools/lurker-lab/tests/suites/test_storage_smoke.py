@@ -14,10 +14,11 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.suites.catalog import pilot_recipes,qualification_catalog
 from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage_recipe import storage_case_recipe
 from lurker_lab.suites.storage_smoke import linux_storage_smoke
 
 
@@ -28,8 +29,10 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.identity=SimpleNamespace(host_id='debian',system='Linux',uid=os.getuid(),machine='a'*64,boot='11111111-1111-1111-1111-111111111111')
         self.owner={'schema':1,'token':'b'*32,'operation':'orchestration-control','machine':self.identity.machine,
                     'boot':self.identity.boot,'uid':os.getuid(),'host_id':'debian'}
-        self.inputs=SimpleNamespace(environment={'PATH':'/usr/bin:/bin'},tools={},tools_archive='/inert/tools.zip',tools_sha256='1'*64)
+        self.inputs=SimpleNamespace(environment={'PATH':'/usr/bin:/bin'},tools={'python': '/assigned/python'},
+                                    tools_archive='/inert/tools.zip',tools_sha256='1'*64)
         self.inventory={'valid':True,'schema':1,'mounts':[],'devices':[]};self.frontend_calls=[];self.native_calls=[];self.payload_calls=[]
+        self.sqlite_identities = []
         self.bad_command=None;self.bad_chain=False;self.bad_payload=False;self.bad_created_source=False;self.bad_open_loop=False;self.retained_command=None;self.fixtures=[]
         self.enterContext(patch('lurker_lab.suites.storage_smoke.storage_leaf_matches',return_value=True))
         self.enterContext(patch('lurker_lab.suites.storage_smoke.capture_storage',return_value=(None,self.inventory)))
@@ -48,7 +51,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
 
     def make_case(self,identifier):
-        recipe=storage_smoke_recipe('debian',identifier)
+        recipe=storage_case_recipe(self.identity.host_id,identifier)
         planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
                  'assertions':[entry['id'] for entry in recipe['assertions']]}
         case=Case({'deadline':utc_text(utc_now()+timedelta(minutes=10))},planned,recipe,'1'*64,
@@ -114,11 +117,17 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             def check(self):return native.state['current_chain']['mount']
         native.mount_guard=Guard;self.fixtures.append(native);return native
 
-    def payload(self,case,inputs,fixture,directory,phase):
+    def payload(self,case,inputs,fixture,directory,phase,*,expected_profile=None):
         self.assertEqual(fixture.state['status'],'open');self.payload_calls.append(phase)
-        ids=['namespace-'+name for name in NAMESPACE_ACTIONS] if phase=='namespace' else ['payload-'+phase+'-'+name for name in payload_actions(phase)]
+        if case.recipe['id'] == 'R01':
+            self.assertIsNone(directory)
+            self.sqlite_identities.append(expected_profile)
+            ids = ['payload-' + phase + '-' + name for name in sqlite_mount_actions(phase)]
+        else:
+            ids=['namespace-'+name for name in NAMESPACE_ACTIONS] if phase=='namespace' else ['payload-'+phase+'-'+name for name in payload_actions(phase)]
         for index,identifier in enumerate(ids):case.check(identifier,not (self.bad_payload and index==4))
         case.check(('namespace-' if phase=='namespace' else 'payload-'+phase+'-')+'source-chain-stable',True)
+        return {'receipt': {'profile_identity': {'database': {'inode': 17}, 'directory': {'inode': 11}}}}
 
     def run_case(self,case):
         state={'installed':{'files':{'usr/lib/lurker/bin/lurker':{'executable':True,'sha256':'c'*64},
@@ -135,6 +144,44 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             self.assertEqual(self.payload_calls,['write','namespace','append','verify'])
             self.assertEqual([step['id'] for step in case.steps],[step['id'] for step in case.recipe['assertions']])
             self.assertEqual((case.status,case.cleanup),('PASS','clean'));self.assertEqual(case.retained,[])
+
+    def test_sqlite_carries_profile_identity_across_reopens_and_releases_the_fixture(self):
+        case = self.make_case('R01')
+        self.run_case(case)
+        self.prepare.assert_not_called()
+        self.assertEqual(self.payload_calls, ['write', 'append', 'verify'])
+        profile = {'database': {'inode': 17}, 'directory': {'inode': 11}}
+        self.assertEqual(self.sqlite_identities, [None, profile, profile])
+        self.assertEqual([step['id'] for step in case.steps], [step['id'] for step in case.recipe['assertions']])
+        self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
+
+    def test_sqlite_without_a_runtime_blocks_before_creating_a_fixture(self):
+        case = self.make_case('R01')
+        case.operation.return_value['exit'] = 1
+        with self.assertRaises(CaseBlocked):
+            self.run_case(case)
+        self.assertEqual(self.frontend_calls, [])
+        self.assertEqual(self.native_calls, [])
+        self.assertEqual(case.status, 'BLOCKED')
+
+    def test_fedora_requires_the_verified_rpm_driver_and_formatter_before_creating_storage(self):
+        self.owner['host_id']=self.identity.host_id='fedora'
+        case=self.make_case('D04')
+        module='lurker_lab.suites.storage_smoke.'
+
+        def admit(current, inputs, identity, state):
+            current.check('installed-rpm-match',True)
+            current.check('corrected-ufs2-driver-match',True)
+            return 'a'*64
+
+        with patch(module+'admit_fedora_ufs2', side_effect=admit), \
+             patch(module+'read_ufs_formatter',return_value={'ready':False,'problem':'makefs not installed'}):
+            with self.assertRaises(CaseBlocked):
+                self.run_case(case)
+        self.assertEqual([step['id'] for step in case.steps],
+                         ['installed-artifact-match','installed-rpm-match','corrected-ufs2-driver-match'])
+        self.assertEqual(self.native_calls,[])
+        self.assertEqual(self.frontend_calls,[])
 
     def test_payload_failure_keeps_its_first_assertion_and_uses_one_ordinary_close(self):
         case=self.make_case('S03');self.bad_payload=True

@@ -7,7 +7,9 @@ from .encrypted_control import encrypted_control_unreferenced
 from .linux_guard import guard_owner,root_directory,root_path,save_record
 from .linux_loop_identity import storage_source_record
 from .linux_btrfs_identity import linux_btrfs_identity
-from .linux_storage_identity import administrator_storage_source,linux_mapper_identity,observe_linux_storage
+from .linux_storage_identity import (administrator_storage_source, linux_mapper_identity, linux_storage_route,
+                                     linux_ufs_mapper, observe_linux_storage)
+from .linux_process_identity import linux_process_stat
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity
 from .linux_luks2_profile import read_luks2_aes_profile
@@ -58,19 +60,23 @@ def storage_fixture_source(claim):
     finally:os.close(descriptor)
 
 
-def storage_fixture_operation(request):
+def storage_fixture_operation(request, *, allow_ufs=False):
     import fcntl
     import os
     from pathlib import Path
     import pwd
     import re
-    if (not isinstance(request,dict) or set(request)!={'schema','lock','transaction','action'}
+    fields = {'schema','lock','transaction','action'}
+    if (not isinstance(request,dict) or set(request) not in (fields, fields | {'filesystem'})
             or type(request['schema']) is not int or request['schema']!=1
             or not isinstance(request['transaction'],str) or re.fullmatch('[a-f0-9]{32}',request['transaction']) is None
             or request['action'] not in {'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write',
                 'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','retire'}):
         raise ValueError('installed storage fixture request differs from its fixed contract')
     owner=guard_owner(request['lock']);action=request['action'];transaction=request['transaction']
+    route=linux_storage_route(request,owner,allow_ufs=allow_ufs)
+    kind=route['type']
+    route_field={'filesystem':route} if kind!='btrfs' else {}
     base=Path(STORAGE_FIXTURE_BASE);prefix=base/transaction
     if action=='prepare':
         root_directory(base,0o755)
@@ -83,12 +89,15 @@ def storage_fixture_operation(request):
         claim={'schema':1,'scope':'installed-storage-fixture','lock':owner,'transaction':transaction,'gid':user.pw_gid,
                'source_parent':leaves['source'],'image':str(prefix/'source/image'),'mountpoint':leaves['mnt'],
                'source_parent_identity':mount_root_metadata(os.lstat(leaves['source'])),
-               'mountpoint_identity':mount_root_metadata(os.lstat(leaves['mnt'])),'source':None,'profile':None}
+               'mountpoint_identity':mount_root_metadata(os.lstat(leaves['mnt'])),'source':None,'profile':None,
+               **route_field}
         state={'schema':1,'status':'prepared','next_phase':0,'original_chain':None,'current_chain':None}
         save_record(journal/'claim.json',claim);save_record(journal/'state.json',state)
     else:
         root_path(prefix,True);journal=root_path(prefix/'journal',True)
         claim=load_json(root_path(journal/'claim.json').read_bytes());state=load_json(root_path(journal/'state.json').read_bytes())
+        if claim.get('filesystem') != route_field.get('filesystem'):
+            raise ValueError('installed storage fixture changed its frozen filesystem')
         if (claim['scope']!='installed-storage-fixture' or claim['lock']!=owner or claim['transaction']!=transaction
                 or claim['image']!=str(prefix/'source/image') or claim['source_parent']!=str(prefix/'source')
                 or claim['mountpoint']!=str(prefix/'mnt')):
@@ -132,16 +141,21 @@ def storage_fixture_operation(request):
             mount_descriptor=open_mount_directory(claim['mountpoint'])
             try:
                 mounted=linux_mount_identity(claim['mountpoint'],mount_descriptor)
-                btrfs=linux_btrfs_identity(mount_descriptor)
+                if kind=='btrfs':
+                    btrfs=linux_btrfs_identity(mount_descriptor)
+                    mapper=linux_mapper_identity(btrfs['device_path'])
+                else:
+                    mapper=linux_ufs_mapper(profile)
             finally:os.close(mount_descriptor)
-            mapper=linux_mapper_identity(btrfs['device_path'])
-            chain=observe_linux_storage({'schema':1,'lock':owner,'image':claim['image'],'expected_image':source,
-                  'loop':mapper['loop'],'mountpoint':claim['mountpoint'],'expected_mount':mounted})
+            chain_request={'schema':1,'lock':owner,'image':claim['image'],'expected_image':source,
+                           'loop':mapper['loop'],'mountpoint':claim['mountpoint'],'expected_mount':mounted,**route_field}
+            chain=observe_linux_storage(chain_request,allow_ufs=True) if route_field else observe_linux_storage(chain_request)
             if (profile!=chain['profile'] or mounted['root']['uid']!=owner['uid'] or mounted['root']['gid']!=claim['gid']
                     or mounted['root']['mode']!=0o40700):
                 raise ValueError('installed storage mounted profile or private caller root differs from policy')
             original=state['original_chain']
-            if original is not None and (original['btrfs']['filesystem_uuid']!=chain['btrfs']['filesystem_uuid']
+            id_key='filesystem_uuid' if kind=='btrfs' else 'filesystem_id'
+            if original is not None and (original[kind][id_key]!=chain[kind][id_key]
                                          or original['profile']!=chain['profile']):
                 raise ValueError('installed storage reopen changed the original filesystem or encryption metadata')
             state.update(status='open',original_chain=original or chain,current_chain=chain)
@@ -153,6 +167,13 @@ def storage_fixture_operation(request):
             mapper=state['current_chain']['mapper']
             if os.path.lexists('/dev/mapper/'+mapper['name']) or os.path.lexists(mapper['path']):
                 raise ValueError('installed storage original mapper remains after normal close')
+            if kind=='ufs2':
+                original=state['current_chain']['ufs2']['driver']['process']
+                try:current=linux_process_stat(original['pid'])
+                except (FileNotFoundError, ProcessLookupError):current=None
+                if (current is not None and current['start_ticks']==original['start_ticks']
+                        and current['state'] not in {'Z','X','x'}):
+                    raise ValueError('installed UFS2 driver remains after normal close')
             released=encrypted_control_unreferenced(claim)
             state.update(status='closed',next_phase=index+1,current_chain=None,release=released)
         elif action=='retire':
@@ -171,19 +192,19 @@ def storage_fixture_operation(request):
     finally:os.close(descriptor)
 
 
-def administrator_storage_fixture_source():
-    source=administrator_storage_source().rsplit('\ntry:\n raw=',1)[0]
+def administrator_storage_fixture_source(*, allow_ufs=False):
+    source=administrator_storage_source(allow_ufs=allow_ufs).rsplit('\ntry:\n raw=',1)[0]
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
     source+='\n'.join(inspect.getsource(function) for function in
              (root_directory,save_record,encrypted_control_unreferenced,storage_fixture_directories,
               storage_fixture_source,storage_fixture_operation))
-    source+='''
+    source+=f'''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('installed storage fixture request exceeds its bound')
- print(json.dumps(storage_fixture_operation(load_json(raw)),sort_keys=True,allow_nan=False))
+ print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
- print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'installed storage fixture refused'}))
+ print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'installed storage fixture refused'}}))
  raise SystemExit(1)
 '''
     if len(source.encode())>=128*1024:raise ValueError('installed storage fixture source exceeds its bound')

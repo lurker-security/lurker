@@ -1,0 +1,112 @@
+"""Exercise the fixed native GELI profile through an installed FreeBSD CLI."""
+
+import os
+import secrets
+
+from .freebsd_fixture_case import FreeBSDStorageFixture
+from .freebsd_geli_recipe import freebsd_geli_recipe
+from .installed import installed_candidate, private_environment
+from .installed_helper import installed_package_unchanged
+from .pkg_inputs import administrator_file
+from .storage_fixture_case import StorageFixtureFailure
+from .storage_inventory import capture_storage
+from .storage_smoke import storage_leaf_matches
+from .storage_smoke_cleanup import cleanup_storage_smoke
+
+
+class FreeBSDGeliProfileFixture(FreeBSDStorageFixture):
+    def __init__(self, case, inputs, identity, environment, owner):
+        self.filesystem = case.recipe['parameters']['filesystem']
+        expected = freebsd_geli_recipe(self.filesystem)
+        self._initialize(case, inputs, identity, environment, owner, expected)
+
+    def request_extra(self, action):
+        if action not in {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}:
+            raise ValueError('GELI profile inspection only permits a closed fixture')
+        return {'profile_filesystem': self.filesystem}
+
+    def validate_response(self, action, value):
+        super().validate_response(action, value)
+        if value['claim'].get('profile_filesystem') != self.filesystem or value['state']['next_phase'] != 0:
+            raise ValueError('FreeBSD fixture lost its fixed closed profile case')
+
+
+def observe_fixture(case, fixture, action, assertion):
+    try:
+        return fixture.call(action)
+    except StorageFixtureFailure as error:
+        result = error.result
+        case.check(assertion, False, argv=result.get('argv', []), exit_value=result.get('exit'),
+                   duration_ms=result.get('duration_ms', 0), log=result.get('published_log'),
+                   failure_reason='timeout' if result.get('status') in {'timeout', 'observer-timeout'} else 'assertion')
+
+
+def package_observation(state):
+    try:
+        return installed_package_unchanged(state)
+    except (KeyError, OSError, TypeError, ValueError):
+        return {'bytes_match': False, 'admin_owned': False}
+
+
+def freebsd_geli_profile_case(case, inputs, identity, state, owner):
+    case.guard()
+    if identity.host_id != 'freebsd' or identity.system != 'FreeBSD' or identity.sudo != '/usr/local/bin/sudo':
+        raise ValueError('GELI profile case requires its assigned native FreeBSD host and sudo')
+    environment = private_environment(case, inputs)
+    try:
+        fixture = FreeBSDGeliProfileFixture(case, inputs, identity, environment, owner)
+        sudo, _ = administrator_file(identity.sudo)
+    except (OSError, ValueError):
+        case.block('setup', {'capability': 'protected-os-python-and-sudo', 'problem': 'native-storage-authority-unavailable'})
+    binary = installed_candidate(case, state)
+    command, before = capture_storage(case, inputs, identity, environment, 'storage-before')
+    if case.retained:
+        case.check('storage-inventory-readable', False, argv=command['argv'], exit_value=command['exit'],
+                   duration_ms=command['duration_ms'], log=command['published_log'], failure_reason='timeout')
+    if before.get('valid') is not True:
+        case.block('setup', {'capability': 'native-storage-inventory', 'problem': 'native-storage-inventory-unavailable'})
+    case.check('storage-inventory-readable', True)
+
+    try:
+        claim = observe_fixture(case, fixture, 'prepare', 'source-parent-admitted')['claim']
+        case.check('source-parent-admitted',
+                   storage_leaf_matches(claim['source_parent'], claim['source_parent_identity'], identity.uid, os.getgid())
+                   and claim['source'] is None)
+        observation = package_observation(state)
+        case.add_evidence('create-installed-source', observation)
+        case.check('create-installed-source-match',
+                   observation.get('bytes_match') is True and observation.get('admin_owned') is True)
+        argv = [sudo, '-n', '--', binary, 'create', '--type', 'geli', '--filesystem', fixture.filesystem,
+                claim['image'], case.recipe['parameters']['size_gb']]
+        secret = secrets.token_urlsafe(32).encode('ascii')
+        try:
+            result = case.private_terminal_operation('create', argv, case.work, environment, inputs,
+                                                     ['Passphrase: ', 'Confirm passphrase: '], [secret, secret],
+                                                     timeout_seconds=600)
+        finally:
+            del secret
+        case.check('create-completed', result['status'] == 'completed' and not case.retained,
+                   argv=result['argv'], exit_value=result['exit'], duration_ms=result['duration_ms'],
+                   log=result['published_log'],
+                   failure_reason='timeout' if result['status'] in {'timeout', 'observer-timeout'} else 'assertion')
+        case.check('create-private-protocol-valid', result['protocol_valid'])
+        case.check('create-exit', result['exit'])
+        bound = observe_fixture(case, fixture, 'bind-source', 'created-source-owned')
+        source, profile = bound['claim']['source'], bound['claim']['profile']
+        case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
+                   and source['mode'] == 0o100600 and source['links'] == 1 and source['bytes'] == 536870912)
+        case.check('geli-sector-bytes', profile['sector_bytes'])
+        case.check('geli-cipher', profile['cipher'])
+        case.check('geli-key-bits', profile['key_bits'])
+        case.check('geli-iterations', profile['iterations'])
+        case.check('geli-metadata-checksum-valid', profile['metadata_checksum_valid'])
+        released = bound['state']['release']
+        case.check('closed-source-release', bound['state']['status'] == 'closed'
+                   and released['kernel_mds'] == 0 and released['process_references'] == 0)
+        installed = package_observation(state)
+        case.add_evidence('installed-source-final', installed)
+        case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+    finally:
+        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, before)
+    case.check('native-inventory-restored', cleanup['inventory_restored'])
+    case.check('cleanup-complete', cleanup['clean'])

@@ -157,12 +157,19 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
             if header[:5] != b"\x7fELF\x02" or machine != {"x86_64": 62, "aarch64": 183}.get(arch):
                 raise ValueError("staged product has the wrong native executable format")
         required_private = []
+        backend_evidence = {}
         selected = manifest["selected_backends"]
         sequence(selected, text, unique=True)
         for backend in ("gocryptfs", "cryfs"):
             if backend in selected:
-                required_private.append("libexec/lurker/backends/" + backend)
-                metadata("share/lurker/provenance/" + backend + ".json")
+                executable = "libexec/lurker/backends/" + backend
+                required_private.append(executable)
+                provenance = metadata("share/lurker/provenance/" + backend + ".json")
+                if system == "FreeBSD" and backend == "cryfs":
+                    if (not isinstance(provenance, dict) or provenance.get("backend") != "cryfs" or provenance.get("patches") != {}
+                            or provenance.get("sha256") != inventory.get(executable, {}).get("sha256")):
+                        raise ValueError("FreeBSD CryFS provenance does not match the unpatched staged executable")
+                    backend_evidence[backend] = {"patches": provenance["patches"], "sha256": provenance["sha256"]}
         if "cryptomator" in selected:
             required_private.extend("libexec/lurker/backends/cryptomator/" + name for name in ("lurker-cryptomator", "runtime/bin/java"))
             metadata("libexec/lurker/backends/cryptomator/manifest.json")
@@ -220,7 +227,7 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
         return {"schema": 1, "archive_sha256": expected_sha256, "source_commit": commit,
                 "manifest_sha256": hashlib.sha256(source.extractfile(members[MANIFEST]).read()).hexdigest(),
                 "products": sorted(PRODUCTS), "backends": manifest["selected_backends"], "payload_bytes": size,
-                "manifest": manifest, "valid": True}
+                "manifest": manifest, "valid": True} | ({"backend_evidence": backend_evidence} if backend_evidence else {})
 
 
 def main(argv=None):

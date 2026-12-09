@@ -29,6 +29,15 @@ class StoragePromptControls(unittest.TestCase):
         source=None if action=='create' else storage_source_record(self.stage.stat())
         return linux_prompt_context('debian',action,self.image,self.mountpoint,self.owner,source)
 
+    def test_filesystem_request_requires_the_installed_create_proof(self):
+        base = self.context()
+        valid = base | {"lease_tools": {"cli_sha256": "a" * 64, "helper_sha256": "b" * 64}, "filesystem": "ufs1"}
+        self.assertEqual(validate_linux_prompt_context(valid), valid)
+        for malformed in (base | {"filesystem": "ufs1"}, valid | {"filesystem": "ext4"},
+                          valid | {"filesystem": None}, self.context("open-write") | {"filesystem": "ufs1"}):
+            with self.assertRaises(ValueError):
+                validate_linux_prompt_context(malformed)
+
     def prompt(self,path):return b'Enter passphrase for '+os.fsencode(path)+b': '
 
     def observe(self,path):

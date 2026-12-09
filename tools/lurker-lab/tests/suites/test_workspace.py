@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
@@ -95,6 +96,33 @@ class WorkspaceAdapterTests(unittest.TestCase):
         result = self.case("B02").run(lambda item: workspace_tests(item, self.inputs))
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["steps"][-1]["id"], "test-count")
+
+    def test_dragonfly_workspace_tests_build_and_use_the_frozen_native_observer(self):
+        source = self.source / "native/folder/gocryptfs/dragonfly/native.c"
+        source.parent.mkdir(parents=True)
+        source.write_text("/* native adapter source fixture */\n")
+        self.script_fixture("import unittest\n")
+        adapter_code = f"#!{sys.executable}\nprint('lurker DragonFly native folder adapter 4')\n"
+        command = [
+            "from pathlib import Path",
+            "import sys",
+            f"assert sys.argv[-3] == {str(source)!r}",
+            "adapter = Path(sys.argv[-1])",
+            f"adapter.write_text({adapter_code!r})",
+            "adapter.chmod(0o700)",
+        ]
+        compiler = self.executable("cc-fixture", "\n".join(command))
+        inputs = replace(self.inputs, tools=self.inputs.tools | {"cc": str(compiler)})
+        self.executable("cargo-fixture", "import os\nfrom pathlib import Path\n"
+                         "assert (Path(os.environ['LURKER_BACKEND_DIR']) / 'lurker-dragonfly-native').is_file()\n"
+                         "raise SystemExit(41)")
+        case = self.case("B02", host="dragonflybsd")
+        with patch("lurker_lab.suites.dragonfly_workspace.platform.system", return_value="DragonFly"):
+            result = case.run(lambda item: workspace_tests(item, inputs))
+        self.assertEqual([(step["id"], step["status"]) for step in result["steps"]],
+                         [("source-clean", "PASS"), ("native-observer-ready", "PASS"), ("cargo-test-exit", "FAIL")])
+        self.assertEqual(result["steps"][-1]["exit"], 41)
+        self.assertTrue(any("native-test-observer.json" in path for path in result["evidence"]))
 
     def test_an_attached_branch_cannot_replace_the_detached_qualification_checkout(self):
         subprocess.run([self.git, "-C", str(self.source), "switch", "--quiet", "-c", "foreign-branch"], check=True)

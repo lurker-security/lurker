@@ -40,3 +40,17 @@ def registration_snapshot(registration, candidate, audit):
     if reference_inventory(registration) != inventory:
         raise ValueError('Portage candidate registration changed during its inspection')
     return {'inventory': inventory, 'scope': inspected}
+
+
+def installation_evidence(registration, database, audit):
+    """Publish the selected flags and sealed distfile without saved build environment data."""
+    path = root_path(registration/'USE')
+    expected = database['inventory']['USE']
+    with path.open('rb') as stream:
+        raw = stream.read(expected['bytes'] + 1)
+    if len(raw) != expected['bytes'] or hashlib.sha256(raw).hexdigest() != expected['sha256']:
+        raise ValueError('Portage USE flags changed after registration verification')
+    scope = database['scope']
+    return {'atom': '=' + scope['name'] + '-' + scope['version'] + '::' + scope['repository'],
+            'use_flags': sorted(raw.decode('utf-8', errors='strict').split()),
+            'distfile': {'name': audit['metadata']['payload'], **audit['distfile']}}

@@ -10,8 +10,43 @@ import subprocess
 import time
 
 
+ADAPTER_TESTS = (
+    "TestNativeReadlinkAndTimes",
+    "TestNativeDirectoryCookies",
+    "TestNativeDirentBoundsAndWireSizes",
+    "TestUnsupportedOperationsRemainErrors",
+    "TestNativeInitProtocol",
+    "TestNativePaddedWriteProtocol",
+    "TestNativeWriteErrorProtocol",
+    "TestNativeTransportRefusesOrdinaryMountsAndUnrelatedDescriptors",
+    "TestNativeStatfsPageUnits",
+)
+TEST_OUTCOMES = {"pass": 0, "fail": 1, "skip": None}
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def native_test_results(log):
+    results = {name: {"name": name, "outcome": "missing", "exit": None} for name in ADAPTER_TESTS}
+    started = set()
+    for line in log:
+        event = json.loads(line)
+        name, action = event.get("Test"), event.get("Action")
+        if name is None or action not in ("run", *TEST_OUTCOMES):
+            continue
+        if name not in results or results[name]["outcome"] != "missing":
+            raise ValueError(f"unexpected or repeated native adapter result: {name}")
+        if action == "run":
+            if name in started:
+                raise ValueError(f"native adapter test started twice: {name}")
+            started.add(name)
+        elif name not in started:
+            raise ValueError(f"native adapter result has no start: {name}")
+        else:
+            results[name].update(outcome=action, exit=TEST_OUTCOMES[action])
+    return list(results.values())
 
 
 def main():
@@ -42,8 +77,9 @@ def main():
             p = subprocess.run(record["argv"], cwd=cwd, env=env, stdout=output,
                                stderr=subprocess.STDOUT, timeout=timeout)
         record.update(exit=p.returncode, log_sha256=digest(work / name))
-        if p.returncode != expected:
+        if expected is not None and p.returncode != expected:
             raise RuntimeError(f"command failed ({p.returncode}): {work / name}")
+        return record
 
     try:
         run(["/sbin/sysctl", "-n", "kern.boottime"])
@@ -96,16 +132,18 @@ def main():
         check = work / "engine/internal/dragonflycheck"
         check.mkdir()
         shutil.copyfile(Path(__file__).with_name("adapter_test.go"), check / "adapter_test.go")
-        run([go, "test", "-p", "1", "-json", "-count=1", "-mod=readonly", "-modfile=" + str(mod),
-             "-tags=without_openssl", "./internal/dragonflycheck"], work / "engine")
-        counts = {"pass": 0, "fail": 0, "skip": 0}
-        for line in (work / result["commands"][-1]["log"]).read_text().splitlines():
-            event = json.loads(line)
-            if event.get("Test") and event.get("Action") in counts:
-                counts[event["Action"]] += 1
-        result["native_test_counts"] = counts
-        if counts != {"pass": 9, "fail": 0, "skip": 0}:
-            raise RuntimeError("required native adapter tests did not all execute")
+        selection = "^(" + "|".join(ADAPTER_TESTS) + ")$"
+        tests = run([go, "test", "-p", "1", "-json", "-count=1", "-mod=readonly", "-modfile=" + str(mod),
+                     "-tags=without_openssl", "-run", selection, "./internal/dragonflycheck"],
+                    work / "engine", expected=None)
+        with (work / tests["log"]).open() as log:
+            result["native_tests"] = native_test_results(log)
+        result["native_test_counts"] = {
+            action: sum(item["outcome"] == action for item in result["native_tests"])
+            for action in TEST_OUTCOMES
+        }
+        if tests["exit"] != 0 or not all(item["exit"] == 0 for item in result["native_tests"]):
+            raise RuntimeError("one or more required native adapter tests did not pass")
         native_source = Path(__file__).with_name("native.c").resolve()
         native = work / "lurker-dragonfly-native"
         result["inputs"]["native.c"] = digest(native_source)

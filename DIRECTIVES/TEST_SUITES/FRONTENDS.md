@@ -15,7 +15,7 @@ Use the OS default file container for the storage cases. Supply a test password 
 | S08 | Create a keyfile with `generate-keyfile`. Run `generate-passphrase` through a private capture. | Require a private 32-byte file and 43 unpadded URL-safe Base64 characters that decode to 32 bytes. A second keyfile create at the same path preserves the original. Discard secret output. |
 
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
-Use [the desktop window contract](DESKTOP_WINDOW.md) for Unix S05 window observations, normal close, and current coverage limits.
+Use [the desktop window contract](DESKTOP_WINDOW.md) for S05 window observations, normal close, and current coverage limits.
 Use [the scripted input contract](DESKTOP_INPUT.md) for native Unix input commands and private typed text.
 Linux S06 and S07 are registered in the frontend and implemented selections. Non-Linux S06/S07 remain unregistered.
 Use [the Linux desktop storage contract](DESKTOP_STORAGE.md) for the installed S06 lifecycle and native payload checks.

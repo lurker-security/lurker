@@ -121,7 +121,8 @@ def pilot_recipes(host, lockfile_sha256):
          [assertion("source-clean"), assertion("compiler-target", target), assertion("cargo-check-exit", 0),
           assertion("compiler-artifacts-complete"), assertion("workspace-members", WORKSPACE, "set"), assertion("lockfile-preserved")]),
         ("B02", "build", "workspace-tests", "source", 7200, [], "source", "none", {},
-         [assertion("source-clean"), assertion("cargo-test-exit", 0),
+         [assertion("source-clean")] + ([assertion("native-observer-ready")] if host == "dragonflybsd" else []) +
+         [assertion("cargo-test-exit", 0),
           assertion("test-count", {"min": 1, "max": 1000000}, "integer-range"),
           assertion("test-records-complete"), assertion("test-failure-count", 0)]),
         ("B03", "build", "script-tests", "source", 7200, [], "source", "none", {"allowed_skips": allowed_skips(host)},

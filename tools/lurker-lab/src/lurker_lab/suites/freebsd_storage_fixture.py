@@ -1,4 +1,4 @@
-"""Own FreeBSD S03/S04 fixture paths and observe actions made by installed Lurker."""
+"""Own FreeBSD storage fixture paths and observe actions made by installed Lurker."""
 
 import inspect
 
@@ -60,7 +60,8 @@ def freebsd_fixture_source(claim):
                 or record['links'] != 1 or record['bytes'] != 536870912
                 or claim['source'] is not None and record != claim['source']):
             raise ValueError('FreeBSD fixture image differs from its original private caller source')
-        profile = read_geli_smoke_profile(descriptor)
+        sector_size = None if 'profile_filesystem' in claim else 4096
+        profile = read_geli_smoke_profile(descriptor, sector_size=sector_size)
         if claim['profile'] is not None and profile != claim['profile']:
             raise ValueError('FreeBSD fixture GELI profile changed')
         if storage_source_record(os.lstat(claim['image'])) != record:
@@ -76,13 +77,19 @@ def freebsd_fixture_operation(request):
     import platform
     import pwd
     import re
+    profile_filesystem = request.get('profile_filesystem') if isinstance(request, dict) else None
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'observe-open-write', 'observe-close-write',
                'observe-open-append', 'observe-close-append', 'observe-open-verify', 'observe-close-verify', 'retire'}
+    if profile_filesystem is not None:
+        if not isinstance(profile_filesystem, str) or profile_filesystem not in {'xfs', 'btrfs', 'ufs2'}:
+            raise ValueError('unknown FreeBSD GELI profile filesystem')
+        actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}
     if (platform.system() != 'FreeBSD' or not isinstance(request, dict) or type(request.get('schema')) is not int
             or request['schema'] != 1 or not isinstance(request.get('action'), str) or request['action'] not in actions
             or not isinstance(request.get('transaction'), str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or set(request) != {'schema', 'lock', 'transaction', 'action'} |
-                ({'expected_mount'} if request['action'].startswith('observe-open-') else set())):
+                ({'expected_mount'} if request['action'].startswith('observe-open-') else set()) |
+                ({'profile_filesystem'} if profile_filesystem is not None else set())):
         raise ValueError('FreeBSD fixture request differs from its fixed installed-case contract')
     owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
@@ -104,6 +111,8 @@ def freebsd_fixture_operation(request):
                  'gid': user.pw_gid, 'source_parent': str(prefix / 'source'), 'image': str(prefix / 'source/image'),
                  'mountpoint': str(prefix / 'mnt'), 'source_parent_identity': mount_root_metadata((prefix / 'source').lstat()),
                  'mountpoint_identity': mount_root_metadata((prefix / 'mnt').lstat()), 'source': None, 'profile': None}
+        if profile_filesystem is not None:
+            claim['profile_filesystem'] = profile_filesystem
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_chain': None, 'current_chain': None}
         save_record(journal / 'claim.json', claim)
@@ -118,6 +127,7 @@ def freebsd_fixture_operation(request):
         claim = load_json(root_path(journal / 'claim.json').read_bytes())
         state = load_json(root_path(journal / 'state.json').read_bytes())
         if (claim['scope'] != 'installed-freebsd-storage-fixture' or claim['lock'] != owner or claim['transaction'] != transaction
+                or claim.get('profile_filesystem') != profile_filesystem
                 or claim['image'] != str(prefix / 'source/image') or claim['source_parent'] != str(prefix / 'source')
                 or claim['mountpoint'] != str(prefix / 'mnt') or state['status'] not in {'prepared', 'closed', 'open', 'retired'}
                 or type(state['next_phase']) is not int or not 0 <= state['next_phase'] <= 3

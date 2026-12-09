@@ -16,15 +16,23 @@ from .file_dependencies_recipe import file_dependencies_recipe
 from .file_output_recipe import file_output_recipe
 from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
+from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_recipe
+from .gentoo_device_recipe import gentoo_device_recipe
 from .schema import case_key, fields, slug
-from .storage_recipe import storage_smoke_recipe
+from .sqlite_recipe import sqlite_profile_recipe
+from .storage_recipe import storage_case_recipe, storage_smoke_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
+from .linux_keyslots_recipe import linux_keyslots_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "implemented")
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "regression", "implemented",
+                      "freebsd-profile", "linux-keyslots", "distribution")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
-                  "storage-pilot": "storage", "policy-pilot": "policy", "implemented-pilot": "implemented"}
+                  "storage-pilot": "storage", "policy-pilot": "policy", "regression-pilot": "regression",
+                  "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
+                  "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution"}
+DISTRIBUTION_CASES = {"archlinux": "D01", "ubuntu": "D03", "fedora": "D04", "gentoo": "D06"}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -34,6 +42,14 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('storage development selection currently requires Linux or FreeBSD hosts')
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
+    if suite == 'regression' and not set(hosts) <= LINUX | {'freebsd'}:
+        raise ValueError('regression development selection currently requires Linux or FreeBSD hosts')
+    if suite == 'freebsd-profile' and set(hosts) != {'freebsd'}:
+        raise ValueError('FreeBSD GELI profile development requires the FreeBSD host')
+    if suite == "linux-keyslots" and not set(hosts) <= LINUX:
+        raise ValueError("keyslot development selection requires Linux hosts")
+    if suite == "distribution" and not set(hosts) <= DISTRIBUTION_CASES.keys():
+        raise ValueError("distribution development requires an implemented native distribution case for every selected host")
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
     if suite == "smoke":
         return catalog, rows
@@ -41,15 +57,21 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     for host in sorted({row["host"] for row in rows}):
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
+        if suite == "regression":
+            additions.append(sqlite_profile_recipe(host))
+        if suite == 'freebsd-profile':
+            additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
         if suite in {"storage", "implemented"} and host in LINUX | {'freebsd'}:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))
+        if suite == "linux-keyslots":
+            additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
+        if suite == "distribution":
+            additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
         if suite in {"frontend", "implemented"}:
-            additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
-            if host != "macos":
-                additions.append(desktop_smoke_recipe(host))
+            additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
             if host in LINUX:
                 additions.append(desktop_storage_recipe(host))
                 additions.append(desktop_mismatch_recipe(host))

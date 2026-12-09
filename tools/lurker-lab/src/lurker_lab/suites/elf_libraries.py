@@ -1,6 +1,22 @@
 """Read AMD64 ELF library names without loading or executing the input."""
 
 
+def dynamic_strings(data, loads, address, size):
+    end = address + size
+    ranges = sorted((max(address, base), min(end, base + length), offset - base)
+                    for offset, base, length in loads if base < end and address < base + length and length)
+    cursor = address
+    strings = bytearray()
+    for start, stop, file_delta in ranges:
+        if start != cursor:
+            raise ValueError('ELF dynamic strings have no unique file-backed mapping')
+        strings.extend(data[start + file_delta:stop + file_delta])
+        cursor = stop
+    if cursor != end:
+        raise ValueError('ELF dynamic strings have no unique file-backed mapping')
+    return bytes(strings)
+
+
 def elf_library_names(data):
     if type(data) is not bytes:
         raise ValueError('ELF input must be immutable bytes')
@@ -56,11 +72,7 @@ def elf_library_names(data):
         return {'needed': [], 'soname': None}
     if 5 not in values or 10 not in values or not 1 <= values[10] <= 16 * 1024**2:
         raise ValueError('ELF dynamic string table is missing or unbounded')
-    mappings = [file_offset + values[5] - address for file_offset, address, length in loads
-                if address <= values[5] and values[5] + values[10] <= address + length]
-    if len(mappings) != 1:
-        raise ValueError('ELF dynamic strings have no unique file-backed mapping')
-    strings = data[mappings[0]:mappings[0] + values[10]]
+    strings = dynamic_strings(data, loads, values[5], values[10])
     if strings[0] != 0:
         raise ValueError('ELF dynamic string table lacks its initial null byte')
     def read_name(index):

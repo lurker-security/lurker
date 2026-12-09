@@ -7,19 +7,24 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 27)
+        self.assertEqual(len(supported_operations("debian")), 29)
         self.assertIn("credential-smoke", supported_operations("debian"))
-        self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
-        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"})
-        self.assertEqual(supported_operations("dragonflybsd"), supported_operations("freebsd") - {"cli-storage", "helper-storage"})
-        self.assertEqual(supported_operations("fedora"), supported_operations("debian"))
+        self.assertEqual(supported_operations("ubuntu"), supported_operations("debian") | {"linux-ufs1-file"})
+        self.assertEqual(supported_operations("freebsd"),
+                         (supported_operations("debian") - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage",
+                                                            "linux-keyslots"})
+                         | {"freebsd-geli-profile"})
+        self.assertEqual(supported_operations("dragonflybsd"),
+                         supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile"})
+        self.assertEqual(supported_operations("fedora"), supported_operations("debian") | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
-        self.assertEqual(supported_operations("archlinux"), supported_operations("debian"))
-        self.assertEqual(supported_operations("gentoo"), supported_operations("debian"))
+        self.assertEqual(supported_operations("archlinux"), supported_operations("debian") | {"linux-ufs1-file"})
+        self.assertEqual(supported_operations("gentoo"), supported_operations("debian") | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"), supported_operations("dragonflybsd"))
         self.assertEqual(supported_operations("openbsd"), supported_operations("dragonflybsd"))
         self.assertIn("release-build", supported_operations("macos"))
-        self.assertEqual(supported_operations("macos"), supported_operations("dragonflybsd") - {"desktop-smoke"})
+        self.assertEqual(supported_operations("macos"),
+                         (supported_operations("dragonflybsd") - {"desktop-smoke"}) | {"macos-desktop-smoke"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -29,6 +34,26 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
+
+    def test_distribution_storage_dispatches_only_the_assigned_routes_and_capabilities(self):
+        from lurker_lab.suites.storage_recipe import storage_case_recipe
+        from lurker_lab.suites.worker import required_capabilities, required_tools
+
+        for host, identifier in (("fedora", "D04"), ("ubuntu", "D03"), ("archlinux", "D01")):
+            case = SimpleNamespace(recipe=storage_case_recipe(host, identifier))
+            context = {"inputs": object(), "identity": SimpleNamespace(host_id=host),
+                       "state": {}, "archive": object(), "lock": object()}
+            capabilities = ({"host.linux-ufs2", "kernel.module.fuse"} if identifier == "D04"
+                            else {"kernel.module.ufs"})
+            self.assertEqual(required_capabilities(case.recipe), capabilities | {"kernel.module.dm_crypt"})
+            self.assertEqual(required_tools(case.recipe), {"python", "cc"})
+            with patch("lurker_lab.suites.operations.linux_storage_smoke", return_value="submitted") as worker:
+                self.assertEqual(execute_case(case, context), "submitted")
+                worker.assert_called_once_with(case, context["inputs"], context["identity"], context["state"],
+                                               context["archive"], context["lock"])
+                context["identity"].host_id = "macos"
+                with self.assertRaisesRegex(ValueError, "not implemented"):
+                    execute_case(case, context)
 
     def test_desktop_mismatch_keeps_original_lock_and_requires_native_build_tools(self):
         from lurker_lab.suites.catalog import LINUX
@@ -46,11 +71,11 @@ class NativeOperationAdmissionTests(unittest.TestCase):
 
     def test_linux_storage_frontends_dispatch_keeps_its_frozen_inputs_and_original_lock(self):
         from lurker_lab.suites.catalog import LINUX
-        from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+        from lurker_lab.suites.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities
         for host in LINUX:
-            for identifier in ("S03","S04"):
-                case = SimpleNamespace(recipe=storage_smoke_recipe(host, identifier))
+            for identifier in ("S03","S04","R01"):
+                case = SimpleNamespace(recipe=storage_case_recipe(host, identifier))
                 context = {"inputs": object(), "identity": SimpleNamespace(host_id=host), "state": {},
                            "archive": "/private/frozen-inputs", "lock": object()}
                 with patch("lurker_lab.suites.operations.linux_storage_smoke", return_value="storage") as native:
@@ -60,10 +85,10 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 self.assertEqual(required_capabilities(case.recipe), {"kernel.module.dm_crypt"})
 
     def test_freebsd_storage_dispatch_uses_native_adapter_and_no_linux_module_capability(self):
-        from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+        from lurker_lab.suites.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
-        for identifier in ('S03', 'S04'):
-            case = SimpleNamespace(recipe=storage_smoke_recipe('freebsd', identifier))
+        for identifier in ('S03', 'S04', 'R01'):
+            case = SimpleNamespace(recipe=storage_case_recipe('freebsd', identifier))
             context = {'inputs': object(), 'identity': SimpleNamespace(host_id='freebsd'), 'state': {},
                        'archive': '/frozen/inputs', 'lock': object()}
             with patch('lurker_lab.suites.operations.freebsd_storage_smoke', return_value='native') as native, \
@@ -155,6 +180,13 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_tools(recipe), {"python", "cc"})
             self.assertEqual(required_capabilities(recipe), set())
         self.assertNotIn("desktop-smoke", supported_operations("macos"))
+        recipe = desktop_smoke_recipe("macos")
+        case = SimpleNamespace(recipe=recipe)
+        context = {"inputs": object(), "identity": SimpleNamespace(host_id="macos"), "state": {}}
+        with patch("lurker_lab.suites.operations.macos_desktop_smoke", return_value="native-desktop") as native:
+            self.assertEqual(execute_case(case, context), "native-desktop")
+        native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"])
+        self.assertEqual(required_tools(recipe), {"python"})
 
     def test_output_backend_variants_do_not_require_unrelated_crypto_capabilities(self):
         from pathlib import Path

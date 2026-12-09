@@ -102,6 +102,21 @@ class StorageFixtureControls(unittest.TestCase):
         self.guard.assert_not_called()
         with self.assertRaises(ValueError):storage_fixture_operation(self.request|{'lock':{'uid':os.getuid(),'token':'different'},'action':'inspect'})
 
+    def test_prepared_ufs2_fixture_cannot_rebind_its_corrected_driver(self):
+        route = {'type': 'ufs2', 'driver_sha256': 'a'*64}
+        self.owner['host_id'] = 'fedora'
+        request = self.request | {'filesystem': route}
+        prepared = storage_fixture_operation(request, allow_ufs=True)
+        self.assertEqual(prepared['claim']['filesystem'], route)
+        with self.assertRaisesRegex(ValueError, 'changed its frozen filesystem'):
+            storage_fixture_operation(request | {'action': 'inspect',
+                                                 'filesystem': route | {'driver_sha256': 'b'*64}},
+                                      allow_ufs=True)
+        with self.assertRaisesRegex(ValueError, 'changed its frozen filesystem'):
+            self.action('inspect')
+        self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, allow_ufs=True)['state']['status'],
+                         'retired')
+
 
 class FrozenStorageFixtureControls(unittest.TestCase):
     def test_frozen_stdlib_program_has_no_formatter_mount_dispatch_or_sdk_import(self):

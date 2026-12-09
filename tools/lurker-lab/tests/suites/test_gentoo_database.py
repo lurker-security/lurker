@@ -1,9 +1,13 @@
 from copy import deepcopy
-from pathlib import PurePosixPath
+import hashlib
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.suites.gentoo_database import EMPTY_FIELDS, contents_records, inspect_database
 from lurker_lab.suites.gentoo_metadata import DEPENDENCIES, repository_files
+from lurker_lab.suites.gentoo_state import installation_evidence
 import test_arch_package as payload_fixtures
 from test_gentoo_metadata import COMMIT
 
@@ -63,6 +67,25 @@ class GentooDatabaseControls(unittest.TestCase):
                             ('IUSE_EFFECTIVE', b'$(not-code)\n')):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.inspect({**records, name: value}, files, directories)
+
+    def test_installation_evidence_binds_selected_flags_to_the_recorded_registration(self):
+        records, files, directories = registration()
+        flags = records['USE']
+        database = {'scope': self.inspect(records, files, directories),
+                    'inventory': {'USE': {'sha256': hashlib.sha256(flags).hexdigest(), 'bytes': len(flags)}}}
+        audit = {'metadata': {'payload': 'lurker-install-0.1.0.tar.gz'},
+                 'distfile': {'bytes': 8, 'sha256': 'a'*64, 'blake2b': 'b'*128, 'sha512': 'c'*128}}
+        with TemporaryDirectory() as directory, patch('lurker_lab.suites.gentoo_state.root_path', side_effect=Path):
+            registration_path = Path(directory)
+            path = registration_path/'USE'
+            path.write_bytes(flags)
+            evidence = installation_evidence(registration_path, database, audit)
+            self.assertEqual(evidence['atom'], '=app-crypt/lurker-0.1.0::lurker-local')
+            self.assertEqual(evidence['use_flags'], ['abi_x86_64', 'amd64', 'elibc_glibc', 'kernel_linux'])
+            self.assertEqual(evidence['distfile'], {'name': audit['metadata']['payload'], **audit['distfile']})
+            path.write_bytes(flags.replace(b'amd64', b'arm64'))
+            with self.assertRaisesRegex(ValueError, 'USE flags changed'):
+                installation_evidence(registration_path, database, audit)
 
     def test_extra_files_directories_changed_link_targets_and_missing_paths_fail(self):
         records, files, directories = registration()

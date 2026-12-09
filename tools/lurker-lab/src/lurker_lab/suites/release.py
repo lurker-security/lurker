@@ -1,10 +1,12 @@
 """Build the complete Unix release and admit only a verified staging artifact."""
 
 import hashlib
+import subprocess
 
 from lurker_lab.common.records import atomic_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from .bsd_build_prerequisites import bsd_build_prerequisites
+from .opensuse_go import opensuse_go_notices
 from .schema import digest
 from .staging_cleanup import retire_unix_staging
 from .workspace import source_clean
@@ -28,6 +30,14 @@ def build_unix(case, inputs, identity, cache_root, state):
     for backend in case.recipe["parameters"]["backends"]:
         argv.extend(["--select", backend])
     environment = inputs.environment | {"PYTHONDONTWRITEBYTECODE": "1"}
+    if getattr(identity, "host_id", None) == "opensuse" and "gocryptfs" in case.recipe["parameters"]["backends"]:
+        try:
+            notices = opensuse_go_notices(inputs)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            case.block("setup", {"capability": "go-runtime-license", "error": str(error)})
+        if notices is not None:
+            case.add_evidence("go-runtime-notices", notices)
+            environment["LURKER_GO_LICENSE_DIR"] = notices["directory"]
     case.command("native-build-exit", argv, inputs.source, environment)
     archive, checksum = output / "package.tar.gz", output / "package.sha256"
     layout = {"archive_exists": archive.is_file(), "checksum_exists": checksum.is_file(),

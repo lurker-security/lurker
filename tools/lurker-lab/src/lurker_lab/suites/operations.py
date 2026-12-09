@@ -23,12 +23,14 @@ from .desktop_storage import desktop_storage
 from .deb_install import cycle_deb, install_deb
 from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
+from .gentoo_device_case import gentoo_ufs1_device
 from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from .linux_smoke import cli_smoke
 from .macos_release import build_macos
 from .macos_install import cycle_macos, install_macos
 from .macos_smoke import cli_smoke as macos_cli_smoke
+from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
 from .netbsd_install import cycle_netbsd, install_netbsd
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from .openbsd_install import cycle_openbsd, install_openbsd
@@ -40,8 +42,11 @@ from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
 from .storage_smoke import linux_storage_smoke
 from .freebsd_storage_smoke import freebsd_storage_smoke
+from .freebsd_geli_case import freebsd_geli_profile_case
+from .freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
 from .linux_create_policy import linux_create_policy
 from .linux_device_policy import linux_device_policy
+from .linux_keyslots import linux_keyslots
 
 
 SOURCE = {"workspace-check": workspace_check, "workspace-tests": workspace_tests, "script-tests": script_tests}
@@ -56,12 +61,18 @@ def supported_operations(host_id):
         raise ValueError("unknown native case host")
     result = set(SOURCE) | set(FILE) | {"release-build"}
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
-    if host_id != "macos":
-        result.add("desktop-smoke")
+    result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id == 'freebsd':
-        result.update({'cli-storage', 'helper-storage'})
+        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE})
     if host_id in LINUX:
-        result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"})
+        result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
+                       "desktop-storage", "sqlite-profile", "linux-keyslots"})
+    if host_id in {"archlinux", "ubuntu"}:
+        result.add("linux-ufs1-file")
+    if host_id == "fedora":
+        result.add("fedora-ufs2-namespace")
+    if host_id == "gentoo":
+        result.add("gentoo-ufs1-device")
     return result
 
 
@@ -72,7 +83,11 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
-    if operation in {"cli-storage", "helper-storage"}:
+    if operation == "gentoo-ufs1-device":
+        return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
+    if operation == FREEBSD_GELI_PROFILE:
+        return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
+    if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file", "fedora-ufs2-namespace"}:
         if identity.host_id == 'freebsd':
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
@@ -80,12 +95,16 @@ def execute_case(case, context):
         return linux_create_policy(case, inputs, identity, state)
     if operation == 'linux-device-policy':
         return linux_device_policy(case,inputs,identity,state,context['lock'])
+    if operation == "linux-keyslots":
+        return linux_keyslots(case, inputs, identity, state)
     if operation == 'helper-smoke':
         return helper_smoke(case, inputs, identity, state)
     if operation == 'credential-smoke':
         return credential_smoke(case, inputs, identity, state)
     if operation == "desktop-smoke":
         return desktop_smoke(case, inputs, identity, state)
+    if operation == "macos-desktop-smoke":
+        return macos_desktop_smoke(case, inputs, identity, state)
     if operation == 'desktop-mismatch':
         return desktop_mismatch(case, inputs, identity, state, context['lock'])
     if operation == 'desktop-storage':

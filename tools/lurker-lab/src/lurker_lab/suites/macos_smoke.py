@@ -8,14 +8,15 @@ from .linux_smoke import help_commands
 from .schema import fields
 
 
-def capture_state(case, inputs, environment, label):
+def capture_state(case, inputs, environment, label, *, cleanup=False):
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError('native Mac observer differs from the frozen suite archive')
     output = case.work / (label + '.json')
     code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.macos_state import main;raise SystemExit(main())'
     argv = [inputs.tools['python'], '-I', '-B', '-c', code, str(inputs.tools_archive),
             '--journal', str(case.work / (label + '-native')), '--output', str(output)]
-    command = case.operation(label, argv, case.work, environment, timeout_seconds=30)
+    operation = case.cleanup_operation if cleanup else case.operation
+    command = operation(label, argv, case.work, environment, timeout_seconds=30)
     try:
         observed = read_json(output)
         if command['exit'] != 0 or type(observed.get('schema')) is not int or observed['schema'] != 1 or observed.get('valid') is not True:
