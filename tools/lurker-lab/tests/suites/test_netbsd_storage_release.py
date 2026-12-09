@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -16,12 +17,16 @@ class NetBSDStorageReleaseTests(unittest.TestCase):
             return {"exit": 0, "stdout": outputs[argv[-1]], "stderr": ""}
 
         prefix = "lurker_lab.suites.netbsd_storage_release."
-        with (patch(prefix + "root_path"),
+        with (patch(prefix + "root_path") as root,
+              patch("os.lstat", return_value=SimpleNamespace(st_gid=2)),
+              patch("grp.getgrgid", return_value=SimpleNamespace(gr_name="kmem")) as group,
               patch(prefix + "device_units", return_value=["vnd0", "vnd1"]),
               patch(prefix + "vnode_backing_identity", return_value={"source_device": 55, "source_inode": 44}) as vnode,
               patch(prefix + "bsd_active_references", return_value={"processes": [], "observed_processes": 8}) as processes):
             result = netbsd_storage_released(claim, chain, query)
             self.assertEqual(result["kernel_vnodes"], 0)
+            root.assert_any_call("/usr/bin/fstat", file_gid=2)
+            root.assert_any_call("/usr/bin/pmap", file_gid=2)
             self.assertIn(claim["image"] + ".cgdparams", processes.call_args.args[0])
             vnode.return_value["source_inode"] = 10
             with self.assertRaisesRegex(ValueError, "still references"):
@@ -33,4 +38,7 @@ class NetBSDStorageReleaseTests(unittest.TestCase):
             outputs["cgd0"] = "cgd0: not in use\n"
             processes.return_value["processes"] = [555]
             with self.assertRaisesRegex(ValueError, "processes still reference"):
+                netbsd_storage_released(claim, chain, query)
+            group.return_value.gr_name = "users"
+            with self.assertRaisesRegex(ValueError, "native kmem group"):
                 netbsd_storage_released(claim, chain, query)

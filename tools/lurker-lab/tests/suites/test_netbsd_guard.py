@@ -2,8 +2,10 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import stat
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -53,6 +55,25 @@ class NetbsdOwnerControls(unittest.TestCase):
                 patch('lurker_lab.suites.netbsd_guard.root_path', side_effect=ValueError('unsafe interpreter')):
             with self.assertRaisesRegex(ValueError, 'unsafe interpreter'):
                 administrator_python()
+
+    def test_explicit_native_tool_group_does_not_apply_to_its_parents_or_other_files(self):
+        tool = Path('/usr/bin/fstat')
+        regular = SimpleNamespace(st_uid=0, st_gid=2, st_mode=stat.S_IFREG | 0o2555, st_nlink=1)
+        directory = SimpleNamespace(st_uid=0, st_gid=0, st_mode=stat.S_IFDIR | 0o755, st_nlink=1)
+
+        def observe(path):
+            return regular if path == tool else directory
+
+        with (patch.object(Path, 'resolve', autospec=True, side_effect=lambda path, **kwargs: path),
+              patch.object(Path, 'lstat', autospec=True, side_effect=observe),
+              patch.object(Path, 'stat', autospec=True, side_effect=observe)):
+            self.assertEqual(root_path(tool, file_gid=2), tool)
+            with self.assertRaises(ValueError):
+                root_path(tool)
+            for changed, field, value in ((regular, 'st_uid', 1300), (regular, 'st_mode', regular.st_mode | 0o020),
+                                          (directory, 'st_gid', 2), (directory, 'st_mode', directory.st_mode | 0o002)):
+                with self.subTest(field=field, value=value), patch.object(changed, field, value), self.assertRaises(ValueError):
+                    root_path(tool, file_gid=2)
 
 
 @unittest.skipUnless(platform.system() == 'NetBSD', 'native NetBSD administrator paths and sysctl ABI are required')
