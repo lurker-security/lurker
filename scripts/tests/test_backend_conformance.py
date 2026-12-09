@@ -1,5 +1,6 @@
 """Conformance harness invariants; no real encryption, mount or device operation."""
 import errno
+import hashlib
 import importlib.util
 import json
 import os
@@ -241,6 +242,23 @@ class HarnessTests(unittest.TestCase):
             "native_filesystem": "hammer2", "label": "DATA", "mapper": mapper,
             "mapper_bytes": 531968 * 512, **owner,
         })
+
+    def test_dragonfly_hammer2_append_requires_and_records_the_reopened_bytes(self):
+        suite = harness.Suite(self.options())
+        path = suite.mountpoint / harness.HAMMER2_APPEND_FILE
+        path.write_bytes(b"wrong contents")
+        with self.assertRaisesRegex(AssertionError, "changed the synced file"):
+            suite.append_hammer2_fixture()
+        path.unlink()
+        suite.write_hammer2_fixture()
+        suite.result["hammer2_volume"] = {}
+        suite.append_hammer2_fixture()
+        expected = suite.payload + harness.HAMMER2_APPEND_BYTES
+        suite.verify_hammer2_append()
+        self.assertEqual(suite.result["hammer2_volume"]["reopened_sha256"], hashlib.sha256(expected).hexdigest())
+        path.write_bytes(suite.payload)
+        with self.assertRaisesRegex(AssertionError, "did not survive"):
+            suite.verify_hammer2_append()
 
     def test_full_storage_requires_a_bounded_file_container(self):
         with self.assertRaises(SystemExit):
