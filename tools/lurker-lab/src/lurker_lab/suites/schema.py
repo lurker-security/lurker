@@ -99,7 +99,11 @@ def plan_row(value):
 
 
 def round_plan(value):
-    fields(value, "schema round created deadline product_commit product_tree suite_commit inventory_sha256 fixtures_sha256 hosts plan")
+    names = "schema round created deadline product_commit product_tree suite_commit inventory_sha256 fixtures_sha256 hosts plan"
+    if isinstance(value, dict) and "baseline_sha256" in value:
+        names += " baseline_sha256"
+        digest(value["baseline_sha256"])
+    fields(value, names)
     schema(value["schema"])
     text(value["round"])
     if timestamp(value["deadline"]) <= timestamp(value["created"]):

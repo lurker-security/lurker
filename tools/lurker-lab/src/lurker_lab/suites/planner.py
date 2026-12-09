@@ -17,6 +17,7 @@ from lurker_lab.common.source import bundle_source, package_tools, private_direc
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
 from .development_catalog import development_catalog
+from .baseline import freeze_baseline
 from .commands import utc_now, utc_text
 from .deb_build import ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
@@ -113,5 +114,9 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                   **{"setup/" + host + ".json": json_bytes(handoffs[host]) for host in hosts},
                   "source-assets.json": json_bytes({"schema": 1, "commit": source["commit"], "files": assets}), **payloads}
         destination = root / "pilots" / identifier
+        if site.baseline_snapshot is not None:
+            baseline_bytes = json_bytes(freeze_baseline(site.baseline_snapshot))
+            plan["baseline_sha256"] = hashlib.sha256(baseline_bytes).hexdigest()
+            inputs["baseline.json"] = baseline_bytes
         freeze_archive(destination, plan, inputs)
     return destination

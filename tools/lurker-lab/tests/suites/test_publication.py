@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -5,6 +6,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json
+from lurker_lab.suites.baseline import freeze_baseline
 from lurker_lab.suites.bundles import publish_manifest
 from lurker_lab.suites.classification import case_path
 from lurker_lab.suites.collection import ingest
@@ -32,10 +34,14 @@ class PublicationTests(unittest.TestCase):
         inputs["presentation.json"] = json_bytes(
             {"schema": 1, "kind": "pilot", "platforms": {host: host for host in hosts},
              "matrix": {host: ["outside the profile"] * 10 for host in hosts}, "limits": []})
+        inputs["profiles.json"] = json_bytes({"schema": 1, "hosts": {host: {"id": host} for host in hosts}})
         self.frozen = freeze_archive(self.root, self.plan, inputs)
 
-    def native_input(self, host_id='debian'):
-        incoming = self.root.parent / ("incoming-" + host_id)
+    def incoming_path(self, host_id='debian'):
+        return self.root.parent / ("incoming-" + self.root.name + "-" + host_id)
+
+    def native_input(self, host_id='debian', *, expected=0):
+        incoming = self.incoming_path(host_id)
         if incoming.exists():
             return ingest(self.root, self.plan, self.frozen["plan_sha256"], host_id, incoming)
         incoming.mkdir(mode=0o700)
@@ -49,7 +55,10 @@ class PublicationTests(unittest.TestCase):
         planned = next(row for row in self.plan["plan"] if row["host"] == host_id)
         value.update(host=host_id, key=planned["key"], plan_sha256=self.frozen["plan_sha256"],
                      recipe_sha256=planned["recipe_sha256"])
-        value["steps"][0].update(expected=0, observed=0)
+        value["steps"][0].update(expected=expected, observed=0)
+        if expected != 0:
+            value.update(status="FAIL", reason="assertion")
+            value["steps"][0]["status"] = "FAIL"
         atomic_json(incoming / "host.json", host)
         atomic_json(incoming / case_path(value["key"]), value)
         (incoming / "logs").mkdir()
@@ -120,6 +129,34 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(replay_snapshot(self.root, 1), first)
         self.assertEqual(replay_snapshot(self.root, 2), second)
         self.assertEqual((self.root / "reports/1/index.html").read_bytes(), first_report)
+
+    def test_changed_recipe_is_incomparable_and_baseline_replays_without_the_old_archive(self):
+        old_root = self.root
+        publish_snapshot(old_root, [self.native_input()], self.plan["deadline"])
+        baseline = json_bytes(freeze_baseline(old_root / "reports/1/snapshot.json"))
+        self.root = old_root.with_name("current")
+        self.plan, inputs = frozen_inputs(report_template())
+        for name in ("presentation.json", "profiles.json"):
+            inputs[name] = (old_root / name).read_bytes()
+        catalog = read_json(old_root / "catalog.json")
+        recipe = next(iter(catalog["recipes"].values()))
+        recipe["assertions"][0]["expected"] = 1
+        recipe_digest = hashlib.sha256(json_bytes(recipe)).hexdigest()
+        catalog["recipes"] = {recipe_digest: recipe}
+        inputs["catalog.json"] = json_bytes(catalog)
+        inputs["baseline.json"] = baseline
+        self.plan["baseline_sha256"] = hashlib.sha256(baseline).hexdigest()
+        self.plan["plan"][0]["recipe_sha256"] = recipe_digest
+        self.frozen = freeze_archive(self.root, self.plan, inputs)
+        current = publish_snapshot(self.root, [self.native_input(expected=1)], self.plan["deadline"])
+        self.assertEqual(current["verdict"], "FAIL")
+        view = self.root / "reports/1/index.html"
+        rendered = view.read_bytes()
+        self.assertIn(b"Incomparable: 1", rendered)
+        self.assertNotIn(b"Regression: 1", rendered)
+        old_root.rename(old_root.with_name("unavailable"))
+        self.assertEqual(replay_snapshot(self.root), current)
+        self.assertEqual(view.read_bytes(), rendered)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ class NativeHostPublicationTests(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.fixture.native_input()
-        self.facts = self.fixture.root.parent / "incoming"
+        self.facts = self.fixture.incoming_path()
         self.destination = self.fixture.root.parent / "transport"
 
     def test_native_views_replay_offline_and_the_outer_manifest_covers_the_reports(self):

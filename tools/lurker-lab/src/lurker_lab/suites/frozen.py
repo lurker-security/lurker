@@ -11,6 +11,7 @@ import zipfile
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
 from lurker_lab.common.source import SOURCE_REF, private_directory
 from .assertions import validate_expected
+from .baseline import baseline_record
 from .bundles import file_record, load_json, regular_bytes
 from .fixtures import validate_lock
 from .receipts import choice
@@ -63,6 +64,12 @@ def verify_archive(root):
     for name, field in (("fixtures.json", "fixtures_sha256"), ("inventory.json", "inventory_sha256")):
         if hashlib.sha256(data[name]).hexdigest() != plan[field]:
             raise ValueError("frozen fixture or inventory differs from the round plan")
+    if ("baseline.json" in data) != ("baseline_sha256" in plan):
+        raise ValueError("baseline snapshot differs from the round plan")
+    if "baseline.json" in data:
+        if hashlib.sha256(data["baseline.json"]).hexdigest() != plan["baseline_sha256"]:
+            raise ValueError("frozen baseline digest differs from the round plan")
+        baseline_record(load_json(data["baseline.json"]))
     fixture_lock = validate_lock(load_json(data["fixtures.json"]), data)
     catalog = load_json(data["catalog.json"])
     fields(catalog, "schema kind recipes")

@@ -60,7 +60,7 @@ go = "/opt/homebrew/bin/go"
 | `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, and `gpg`. Verify each configured path. |
 | `fixture_cache` | Optional local directory. Resolve from the site file. Load inputs by their frozen digest. The default is `output_root/fixtures`. |
-| `baseline_snapshot` | Optional local path to a verified comparison snapshot. Resolve from the site file. |
+| `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
 | `hosts.ID.devices` | Optional array of assigned disposable devices. Omit to use only new image-backed devices. Use the identity fields below. |
 | `reboot_guest` | Optional Boolean. Default to false. Permit true only for an assigned disposable Linux or BSD guest. |
 
