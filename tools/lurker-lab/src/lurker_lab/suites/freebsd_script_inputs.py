@@ -8,7 +8,8 @@ from lurker_lab.environment.protected_install import observe_installation
 
 
 CRYPTOMATOR_ARCHIVES = ('jfuse-api', 'jfuse-linux-amd64', 'fuse-nio-adapter')
-DOWNLOAD_ARCHIVES = """+import json, pathlib, runpy, sys
+DOWNLOAD_ARCHIVES = """
+import json, pathlib, runpy, sys
 builder, configuration, output, *names = sys.argv[1:]
 download = runpy.run_path(builder)['verified_download']
 archives = json.loads(pathlib.Path(configuration).read_text())['archives']
