@@ -34,6 +34,9 @@ An unavailable matching cohort remains blocked. Preserve a custom kernel.
 For Leap release builds, keep the runtime license from the selected Go RPM.
 The RPM can put its license in `/usr/share/doc/packages/go/<version>`.
 The release command checks the RPM owner of the compiler and the license.
+Install `java-25-openjdk-jmods` for Cryptomator. The JDK development package
+installs the compiler and the linker. The JMOD package supplies the modules
+that the linker puts in the private Java runtime.
 For D05, setup checks `makefs-freebsd` in an administrator-controlled directory.
 If the formatter is absent, setup builds and installs the pinned port. Setup
 creates regular test images to check UFS1 and UFS2 output. Supply a non-root
