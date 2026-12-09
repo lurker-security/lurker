@@ -56,7 +56,7 @@ The following pilots passed B01–B06, S01, and E01. Use each round's package an
 | Fedora | `pilot-20261209T190538Z-729b0666` | `63b6c378` | `8a3e9ddd` |
 | openSUSE | `pilot-20261209T183951Z-edd1ec28` | `a9086a00` | `f4bab041` |
 | DragonFly BSD | `pilot-20261209T183914Z-2d681928` | `223bfa40` | `f867e38f` |
-| NetBSD | `pilot-20261209T183327Z-37047452` | `4c0afaf2` | `a25ab176` |
+| NetBSD | `pilot-20261209T193216Z-a742749b` | `29af1edf` | `22e9fc2b` |
 
 ### Installed application cases
 
