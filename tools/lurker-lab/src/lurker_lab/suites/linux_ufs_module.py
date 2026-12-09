@@ -3,8 +3,29 @@
 import os
 from pathlib import Path
 import platform
+import shutil
 
+from lurker_lab.common.records import sha256_file
 from lurker_lab.environment.linux_kernel import module
+from lurker_lab.environment.protected_install import trusted_path
+
+
+def read_ufs_formatter(environment):
+    """Observe the exact native formatter found on the installed CLI's path."""
+    value = shutil.which("makefs-freebsd", path=environment.get("PATH", ""))
+    if value is None:
+        return {"ready": False, "problem": "makefs-freebsd is absent from PATH"}
+    path = Path(value)
+    try:
+        if not path.is_absolute():
+            raise ValueError("makefs-freebsd is not an absolute path")
+        trusted_path(path)
+        path = path.resolve(strict=True)
+        if not path.is_file():
+            raise ValueError("makefs-freebsd is not a regular file")
+        return {"ready": True, "path": str(path), "sha256": sha256_file(path)}
+    except (OSError, ValueError) as error:
+        return {"ready": False, "problem": str(error)}
 
 
 def read_ufs_module(identity, *, require_loaded=False):
