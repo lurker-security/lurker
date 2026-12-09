@@ -38,7 +38,7 @@ def control_manifest(path):
     if value['sudo'] not in {'/usr/bin/sudo','/usr/local/bin/sudo','/usr/pkg/bin/sudo'}:
         raise ValueError('payload control observer requires the assigned native sudo')
     value.setdefault('profile','payload-v1')
-    if not isinstance(value['profile'],str) or value['profile'] not in {'payload-v1','namespace-v1','privacy-v1'}:
+    if not isinstance(value['profile'],str) or value['profile'] not in {'payload-v1','namespace-v1','privacy-v1','sqlite-v1'}:
         raise ValueError('payload control profile is not implemented')
     journal=Path(value['journal'])
     if not journal.is_absolute() or str(journal)!=value['journal'] or journal.parent!=journal.parent.resolve(strict=True):
@@ -49,7 +49,8 @@ def control_manifest(path):
 def run_control(manifest, mountpoint, owner, result):
     if type(owner.get('uid')) is not int or owner['uid']!=os.getuid():
         raise ValueError('payload control owner differs from the login-user worker')
-    inputs=load_payload_inputs(manifest['inputs'])
+    sqlite = manifest['profile'] == 'sqlite-v1'
+    inputs=None if sqlite else load_payload_inputs(manifest['inputs'])
     journal=Path(manifest['journal']);journal.mkdir(mode=0o700)
     result['journal']=str(journal)
     atomic_json(journal/'manifest.json',manifest)
@@ -104,8 +105,15 @@ def run_control(manifest, mountpoint, owner, result):
         raise ValueError('payload control requires the assigned writable native memory filesystem')
     result['mount']=expected
     with MountGuard(mountpoint,expected,os.getuid(),probe) as guard:
+        profile_identity = None
         for phase in ('write','append','verify'):
-            result['phases'].append(run_payload_phase(guard,inputs,phase,journal/phase))
+            if sqlite:
+                from .mounted_sqlite import run_mounted_sqlite
+                value = run_mounted_sqlite(guard,phase,journal/phase,profile_identity)
+                profile_identity = value['profile_identity']
+            else:
+                value = run_payload_phase(guard,inputs,phase,journal/phase)
+            result['phases'].append(value)
             if phase=='write' and manifest['profile'] in {'namespace-v1','privacy-v1'}:
                 result['namespace']=run_namespace_phase(guard,inputs,'write',journal/'namespace')
                 if manifest['profile']=='privacy-v1':

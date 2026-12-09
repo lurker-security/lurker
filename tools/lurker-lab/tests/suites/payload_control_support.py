@@ -24,7 +24,7 @@ from lurker_lab.suites.payload_spec import payload_expectations
 def native_payload_control(self, profile):
     identity=Identity(**json.loads(Path(os.environ['LURKER_LAB_ISOLATION_HOST']).read_bytes()))
     self.assertEqual(identity.system,platform.system());self.assertNotEqual(identity.host_id,'macos')
-    self.assertEqual(len(load_payload_inputs(os.environ['LURKER_LAB_STORAGE_INPUTS'])),4)
+    if profile != 'sqlite-v1':self.assertEqual(len(load_payload_inputs(os.environ['LURKER_LAB_STORAGE_INPUTS'])),4)
     operation='payload-control-'+uuid.uuid4().hex
     work=Path.cwd()/operation;work.mkdir(mode=0o700)
     for name in ('home','tmp'):(work/name).mkdir(mode=0o700)
@@ -38,7 +38,7 @@ def native_payload_control(self, profile):
     manifest=work/'manifest.json'
     compiler=shutil.which('cc');self.assertIsNotNone(compiler)
     atomic_json(manifest,{'schema':1,'uid':identity.uid,'system':identity.system,
-                         'inputs':os.environ['LURKER_LAB_STORAGE_INPUTS'],'journal':str(work/'worker'),
+                         'inputs':os.environ.get('LURKER_LAB_STORAGE_INPUTS',str(work/'unused-inputs')),'journal':str(work/'worker'),
                          'compiler':str(Path(compiler).resolve()),'sudo':identity.sudo,'profile':profile})
     counter,uncertain,retired=0,False,False
     def command(argv):
@@ -100,10 +100,21 @@ def native_payload_control(self, profile):
             self.assertTrue(privacy['original_child_absent'] and privacy['worker_exited_zero'] and privacy['mount_unchanged'])
             self.assertEqual(len(privacy['identity']['observations']),3)
             self.assertTrue(all(not row['opened'] and row['errno'] in {1,13} for row in privacy['identity']['observations']))
-        for phase,count,receipt in zip(('write','append','verify'),(14,18,9),result['phases'],strict=True):
+        counts=(14,18,9)
+        if profile=='sqlite-v1':
+            from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
+            counts=tuple(len(sqlite_mount_actions(phase)) for phase in ('write','append','verify'))
+        original=None
+        for phase,count,receipt in zip(('write','append','verify'),counts,result['phases'],strict=True):
             self.assertEqual((receipt['phase'],receipt['status'],len(receipt['actions'])),(phase,'PASS',count))
-            for name,expected in payload_expectations(phase).items():
-                self.assertEqual({key:receipt['files'][name][key] for key in expected},expected)
+            if profile=='sqlite-v1':
+                self.assertEqual([entry['id'] for entry in receipt['actions']],list(sqlite_mount_actions(phase)))
+                self.assertTrue(receipt['sql']['connection_closed'])
+                if original is not None:self.assertEqual(receipt['profile_identity'],original)
+                original=receipt['profile_identity']
+            else:
+                for name,expected in payload_expectations(phase).items():
+                    self.assertEqual({key:receipt['files'][name][key] for key in expected},expected)
     finally:
         if not retired and not uncertain:
             # A failed control keeps its first evidence. This separately

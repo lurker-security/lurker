@@ -37,6 +37,8 @@ class PayloadControlWorkerControls(unittest.TestCase):
         self.assertEqual(control_manifest(str(self.path))['profile'],'namespace-v1')
         self.path.write_text(json.dumps(self.manifest|{'profile':'privacy-v1'}))
         self.assertEqual(control_manifest(str(self.path))['profile'],'privacy-v1')
+        self.path.write_text(json.dumps(self.manifest|{'profile':'sqlite-v1'}))
+        self.assertEqual(control_manifest(str(self.path))['profile'],'sqlite-v1')
         self.path.write_text(json.dumps(self.manifest|{'profile':'all-unimplemented'}))
         with self.assertRaises(ValueError):control_manifest(str(self.path))
 
