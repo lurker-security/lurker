@@ -41,8 +41,24 @@ class GnuPGIsolationTests(unittest.TestCase):
     def test_product_temporary_homedir_is_allowed_only_inside_the_owned_fixture(self):
         home = Path(self.isolation.environment['TMPDIR']) / 'product-gpg'
         home.mkdir(mode=0o700)
+        home.chmod(0o755)
         self.assertEqual(self.invoke(['--homedir', str(home)])['exit'], 0)
         self.assertTrue(self.isolation.observation()['all_confined'])
+
+    def test_group_writable_product_temporary_homedir_is_refused(self):
+        home = Path(self.isolation.environment['TMPDIR']) / 'product-gpg'
+        home.mkdir(mode=0o700)
+        home.chmod(0o775)
+        self.assertEqual(self.invoke(['--homedir', str(home)])['exit'], 126)
+        self.assertFalse(self.isolation.observation()['all_confined'])
+
+    def test_nonprivate_fixture_root_cannot_supply_confinement(self):
+        root = Path(self.isolation.environment['TMPDIR'])
+        home = root / 'product-gpg'
+        home.mkdir(mode=0o700)
+        root.chmod(0o755)
+        self.assertEqual(self.invoke(['--homedir', str(home)])['exit'], 126)
+        self.assertFalse(self.isolation.observation()['all_confined'])
 
     def test_operator_home_is_refused_before_the_native_gpg_executes(self):
         self.assertEqual(self.invoke(['--homedir', str(self.fixture.root)])['exit'], 126)
