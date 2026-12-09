@@ -58,11 +58,9 @@ class LinuxUfsModuleTests(unittest.TestCase):
 
     def test_missing_or_untrusted_ufs_formatter_stays_blocked(self):
         namespace = "lurker_lab.suites.linux_ufs_module"
-        with patch(namespace + ".shutil.which") as which, patch(namespace + ".trusted_path") as trusted:
-            which.return_value = None
+        with patch(namespace + ".find_formatter", return_value=None) as find:
             result = read_ufs_formatter({"PATH": "/usr/local/bin:/usr/bin"})
             self.assertFalse(result["ready"])
-            which.assert_called_once_with("makefs-freebsd", path="/usr/local/bin:/usr/bin")
-            which.return_value = "/site/bin/makefs-freebsd"
-            trusted.side_effect = ValueError("unsafe administrator-owned path")
+            find.assert_called_once_with()
+            find.side_effect = ValueError("unsafe administrator-owned path")
             self.assertEqual(read_ufs_formatter({}), {"ready": False, "problem": "unsafe administrator-owned path"})
