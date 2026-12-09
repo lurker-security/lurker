@@ -32,7 +32,8 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "storage-pilot": "storage", "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution"}
-DISTRIBUTION_CASES = {"archlinux": "D01", "ubuntu": "D03", "fedora": "D04", "gentoo": "D06"}
+DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
+                      "opensuse": "D05", "gentoo": "D06"}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
