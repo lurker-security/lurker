@@ -45,6 +45,16 @@ These fixture checks provide no installed product acceptance. The complete S03/S
 
 Use the original FreeBSD host lock and protected OS Python for administrator observations.
 Bind the exact source file to its native MD provider and GELI provider before mounted I/O.
+Use `freebsd_md_identity()` with `/sbin/geom md list UNIT` for MD backing admission.
+Match the native `MD-DEV` and `INO` values to the original file device and inode.
+Require one vnode provider, exact byte length, 512-byte provider sectors, and writable access.
+Do not use the displayed filename as the backing identity.
+Use `freebsd_md_units()` to validate a complete native unit list. Unknown or repeated names are errors.
+Run `test_freebsd_md_identity.py` for reused units, changed geometry, duplicate metadata, and wrong source refusal.
+
+The stock FreeBSD driver derives these identity fields from its backing vnode:
+https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/dev/md/md.c
+
 Use the native descriptor probe for the mount identity and caller checks.
 Use the installed CLI or helper for every product storage action.
 Keep generated credentials out of arguments, logs, requests saved to disk, and reports.
