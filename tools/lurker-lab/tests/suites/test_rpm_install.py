@@ -1,5 +1,6 @@
 from dataclasses import replace
 import json
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools
+from lurker_lab.suites.linux_payload import PUBLIC
 from lurker_lab.suites.rpm_install import cycle_rpm, install_rpm
 import test_workspace as fixtures
 
@@ -27,6 +29,7 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
         self.state = {'artifacts': [], 'retained': [], 'resources': [], 'pending_cleanup': []}
         self.transaction, self.sha = 'a'*32, 'b'*64
         self.calls = []
+        self.conflicts = set()
         self.existing, self.uncertain, self.prepare_timeout, self.wrong_attempt, self.busy_remove = False, False, False, False, False
         self.install_exit = 0
 
@@ -82,8 +85,15 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
     def run_case(self, identifier):
         case = self.fixture.case(identifier, host=self.identity.host_id)
         original = case._operation
+        original_lexists = os.path.lexists
+        native_paths = {'/usr/lib/lurker', *('/' + name for name in PUBLIC)}
+
+        def lexists(path):
+            return path in self.conflicts if path in native_paths else original_lexists(path)
+
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
              patch('lurker_lab.suites.linux_install.administrator_python', return_value='/usr/bin/python3.15'), \
+             patch('lurker_lab.suites.linux_install.os.path.lexists', side_effect=lexists), \
              patch('lurker_lab.suites.linux_install.' + self.builder_name, side_effect=self.builder):
             value = case.run(lambda current: self.installer(current, self.inputs, self.identity, self.state, {}, self.transaction, {'token': 'inert-control'})
                              if identifier == 'B05' else self.cycler(current, self.inputs, self.identity, self.state))
@@ -100,6 +110,13 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
 
     def test_existing_registration_blocks_before_the_builder_or_root_preparation(self):
         self.existing = True
+        _, result = self.run_case('B05')
+        self.assertEqual((result['status'], result['reason']), ('BLOCKED', 'setup'))
+        self.assertNotIn('package-prepare', self.calls)
+        self.assertNotIn('candidate', self.state)
+
+    def test_foreign_launcher_blocks_before_the_builder_or_root_preparation(self):
+        self.conflicts.add('/usr/bin/lurker')
         _, result = self.run_case('B05')
         self.assertEqual((result['status'], result['reason']), ('BLOCKED', 'setup'))
         self.assertNotIn('package-prepare', self.calls)
