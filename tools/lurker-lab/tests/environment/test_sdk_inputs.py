@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.ssh import Identity
-from lurker_lab.environment.sdk_inputs import go_input, uv_input, version
+from lurker_lab.environment.sdk_inputs import go_input, java_input, uv_input, version
 
 
 class InputTests(unittest.TestCase):
@@ -34,6 +34,21 @@ class InputTests(unittest.TestCase):
         with patch("lurker_lab.environment.sdk_inputs.metadata", return_value=(json.dumps(data).encode(), {})):
             with self.assertRaisesRegex(ValueError, "distribution host"):
                 uv_input(self.identity)
+
+    def test_temurin_jdk_uses_the_exact_native_release_and_archive(self):
+        name = "OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+        package = {"name": name, "checksum": "a" * 64, "size": 10,
+                   "link": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/" + name}
+        asset = {"vendor": "eclipse", "release_name": "jdk-25.0.5.1+2", "binary": {
+            "architecture": "x64", "image_type": "jdk", "jvm_impl": "hotspot", "os": "linux", "package": package}}
+        origin = {"sha256": "b" * 64}
+        with patch("lurker_lab.environment.sdk_inputs.metadata", return_value=(json.dumps([asset]).encode(), origin)):
+            self.assertEqual(java_input(self.identity), {"release": "jdk-25.0.5.1+2", "url": package["link"],
+                                                       "sha256": "a" * 64, "bytes": 10, "metadata": origin})
+        package["link"] = package["link"].replace("github.com/", "example.invalid/")
+        with patch("lurker_lab.environment.sdk_inputs.metadata", return_value=(json.dumps([asset]).encode(), origin)):
+            with self.assertRaisesRegex(ValueError, "archive origin"):
+                java_input(self.identity)
 
 
 if __name__ == "__main__":

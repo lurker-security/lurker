@@ -4,13 +4,13 @@ import hashlib
 import json
 import re
 import tomllib
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from lurker_lab.common.downloads import https_bytes
 
 
-def metadata(url):
-    raw = https_bytes(url)
+def metadata(url, **options):
+    raw = https_bytes(url, **options)
     return raw, {"url": url, "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
 
 
@@ -54,6 +54,33 @@ def go_input(identity):
                 return {"version": selected, "url": "https://go.dev/dl/" + filename,
                         "sha256": item["sha256"], "bytes": item["size"], "metadata": origin}
     raise ValueError("vendor has no stable Go archive for the native platform")
+
+
+def java_input(identity):
+    if (identity.system, identity.arch) != ("Linux", "x86_64"):
+        raise ValueError("no managed JDK archive for the native platform")
+    url = "https://api.adoptium.net/v3/assets/latest/25/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse"
+    raw, origin = metadata(url, headers={"Accept": "application/json", "User-Agent": "lurker-lab/1"})
+    fields = {"architecture": "x64", "image_type": "jdk", "jvm_impl": "hotspot", "os": "linux"}
+    assets = [asset for asset in json.loads(raw) if asset["vendor"] == "eclipse"
+              and all(asset["binary"].get(name) == value for name, value in fields.items())]
+    if len(assets) != 1:
+        raise ValueError("vendor has no unique Temurin JDK archive for the native platform")
+    asset = assets[0]
+    release = asset["release_name"]
+    if not re.fullmatch(r"jdk-25(?:[.]\d+){0,3}[+]\d+", release):
+        raise ValueError("vendor did not supply a stable JDK 25 release")
+    package = asset["binary"]["package"]
+    name = "OpenJDK25U-jdk_x64_linux_hotspot_" + release.removeprefix("jdk-").replace("+", "_") + ".tar.gz"
+    download = urlsplit(package["link"])
+    expected = f"/adoptium/temurin25-binaries/releases/download/{release}/{name}"
+    if (package["name"] != name or download.scheme != "https" or download.netloc != "github.com"
+            or unquote(download.path) != expected or download.query or download.fragment):
+        raise ValueError("unexpected Temurin JDK archive origin")
+    if not re.fullmatch(r"[0-9a-f]{64}", package["checksum"]):
+        raise ValueError("invalid Temurin JDK archive digest")
+    return {"release": release, "url": package["link"], "sha256": package["checksum"],
+            "bytes": package["size"], "metadata": origin}
 
 
 def rust_input(identity):

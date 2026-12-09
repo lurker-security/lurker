@@ -21,10 +21,11 @@ class HTTPSOnly(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(request, response, code, message, headers, url)
 
 
-def https_bytes(url, *, limit=16 * 1024**2):
+def https_bytes(url, *, limit=16 * 1024**2, headers=None):
     if urllib.parse.urlsplit(url).scheme != "https":
         raise ValueError("download must use HTTPS")
-    with urllib.request.build_opener(HTTPSOnly()).open(url, timeout=60) as response:
+    request = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.build_opener(HTTPSOnly()).open(request, timeout=60) as response:
         data = response.read(limit + 1)
     if len(data) > limit:
         raise ValueError("download exceeds its size limit")
