@@ -1,0 +1,123 @@
+"""FreeBSD encrypted payload manifest and supervised worker refusal controls."""
+
+import copy
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import MagicMock, Mock, patch
+
+from lurker_lab.suites import storage_payload_worker as control
+from lurker_lab.suites.mounted_payload import PayloadFailure
+
+
+class FreeBSDStoragePayloadControls(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        token = 'a'*32
+        base = '/var/db/lurker-lab/freebsd-storage-fixtures/' + token
+        source = {'device': 1, 'inode': 73, 'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o100600,
+                  'links': 1, 'bytes': 536870912}
+        mounted = {'system': 'FreeBSD', 'filesystem': 'ufs', 'readonly': False, 'mountpoint': base + '/mnt',
+                   'mount_id': 'fsid:1234567812345678', 'source': '/dev/md7.eli',
+                   'root': {'device': 71, 'inode': 2, 'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}}
+        request = {'schema': 1, 'lock': {'uid': os.getuid(), 'token': token}, 'image': base + '/source/image',
+                   'expected_image': source, 'md': 'md7', 'mountpoint': base + '/mnt', 'expected_mount': mounted}
+        chain = {'system': 'FreeBSD', 'source': source, 'image': request['image'], 'mount': mounted,
+                 'md': {'unit': 'md7'}, 'geli': {'consumer': 'md7', 'path': '/dev/md7.eli', 'bytes': 536866816, 'readonly': False},
+                 'geli_node': {'rdevice': 71}, 'ufs2': {'filesystem': 'ufs2', 'mount_id': mounted['mount_id'], 'filesystem_id': 'original'},
+                 'profile': {'format': 'geli', 'cipher': 'aes-xts', 'iterations': 600000, 'metadata_checksum_valid': True}}
+        self.value = {'schema': 1, 'profile': 'installed-freebsd-storage-v1', 'transaction': token, 'phase': 'write',
+                      'uid': os.getuid(), 'gid': os.getgid(), 'sudo': '/usr/local/bin/sudo', 'compiler': '/usr/bin/cc',
+                      'inputs': str(self.root / 'inputs'), 'journal': str(self.root / 'journal'),
+                      'chain_request': request, 'expected_chain': chain}
+        self.path = self.root / 'manifest.json'
+        self.enterContext(patch('platform.system', return_value='FreeBSD'))
+
+    def load(self):
+        self.path.write_bytes(json.dumps(self.value).encode())
+        self.path.chmod(0o600)
+        return control.storage_payload_manifest(self.path)
+
+    def response(self, name, chain):
+        stdout, stderr = self.root / (name + '-stdout'), self.root / (name + '-stderr')
+        stdout.write_bytes(json.dumps(chain).encode())
+        stderr.write_bytes(b'')
+        return {'exit': 0, 'stdout': {'path': str(stdout)}, 'stderr': {'path': str(stderr)}}
+
+    def test_only_the_assigned_freebsd_source_profile_and_tool_paths_are_admitted(self):
+        self.assertEqual(self.load(), self.value)
+        original = copy.deepcopy(self.value)
+        changes = [lambda v: v.update(compiler='cc'), lambda v: v.update(sudo='/usr/bin/sudo'),
+                   lambda v: v['chain_request'].update(md='md07'), lambda v: v['expected_chain']['geli'].update(consumer='md8'),
+                   lambda v: v['expected_chain']['geli'].update(readonly=True), lambda v: v['expected_chain']['ufs2'].update(filesystem='tmpfs'),
+                   lambda v: v['expected_chain']['profile'].update(metadata_checksum_valid=False),
+                   lambda v: v['expected_chain']['geli_node'].update(rdevice=72),
+                   lambda v: v['chain_request'].update(image='/dev/md7'),
+                   lambda v: v.update(journal='/var/db/lurker-lab/freebsd-storage-fixtures/' + v['transaction'] + '/output')]
+        for change in changes:
+            self.value = copy.deepcopy(original)
+            change(self.value)
+            with self.assertRaises(ValueError): self.load()
+
+    def test_linux_profile_cannot_run_on_freebsd_and_freebsd_cannot_run_on_linux(self):
+        with patch('platform.system', return_value='Linux'), self.assertRaises(ValueError): self.load()
+        self.value['profile'] = 'installed-linux-storage-v1'
+        with self.assertRaises(ValueError): self.load()
+
+    def test_native_probe_runs_as_caller_and_root_receives_only_the_fixed_readonly_observer(self):
+        response = self.response('native', self.value['expected_chain'])
+        compiled, probe = {'system': 'FreeBSD'}, Mock()
+        with patch.object(control, 'load_payload_inputs', return_value={}), \
+             patch.object(control, 'freebsd_administrator_python', return_value='/usr/local/bin/python3.15'), \
+             patch.object(control.native_probe, 'native_query', side_effect=[response, response]) as query, \
+             patch.object(control, 'compile_mount_probe', return_value=compiled) as compile_probe, \
+             patch.object(control, 'NativeMountProbe', return_value=probe), \
+             patch.object(control, 'MountGuard', return_value=MagicMock()) as guard, \
+             patch.object(control, 'run_payload_phase', return_value={'status': 'PASS'}):
+            result = {}
+            control.run_storage_payload(self.value, result)
+        self.assertEqual(result['status'], 'PASS')
+        self.assertEqual(compile_probe.call_args.args[:2], (self.root / 'journal/native-build', '/usr/bin/cc'))
+        self.assertEqual(guard.call_args.kwargs, {'probe': probe})
+        self.assertEqual(query.call_count, 2)
+        argv = query.call_args.args[2]
+        self.assertIn('/usr/local/bin/python3.15', argv)
+        self.assertIn('def observe_freebsd_storage(', argv[-1])
+        self.assertNotIn('mount-probe.so', argv[-1])
+
+    def test_changed_after_io_filesystem_id_is_a_failure_after_preserved_payload_result(self):
+        original = self.value['expected_chain']
+        changed = copy.deepcopy(original)
+        changed['ufs2']['filesystem_id'] = 'foreign'
+        responses = [self.response('before', original), self.response('after', changed)]
+        with patch.object(control, 'load_payload_inputs', return_value={}), \
+             patch.object(control, 'freebsd_administrator_python', return_value='/usr/local/bin/python3.15'), \
+             patch.object(control.native_probe, 'native_query', side_effect=responses), \
+             patch.object(control, 'compile_mount_probe', return_value={'system': 'FreeBSD'}), \
+             patch.object(control, 'NativeMountProbe', return_value=Mock()), \
+             patch.object(control, 'MountGuard', return_value=MagicMock()), \
+             patch.object(control, 'run_payload_phase', return_value={'status': 'PASS'}):
+            result = {}
+            with self.assertRaises(ValueError): control.run_storage_payload(self.value, result)
+        self.assertEqual(result['receipt'], {'status': 'PASS'})
+        self.assertEqual(result['source_after_error_type'], 'ValueError')
+
+    def test_first_payload_failure_survives_a_later_source_observation_failure(self):
+        response = self.response('before', self.value['expected_chain'])
+        receipt = {'status': 'FAIL', 'first_failure': 'write-bitcoin-pdf'}
+        with patch.object(control, 'load_payload_inputs', return_value={}), \
+             patch.object(control, 'freebsd_administrator_python', return_value='/usr/local/bin/python3.15'), \
+             patch.object(control.native_probe, 'native_query', side_effect=[response, ValueError('fixed after refusal')]), \
+             patch.object(control, 'compile_mount_probe', return_value={'system': 'FreeBSD'}), \
+             patch.object(control, 'NativeMountProbe', return_value=Mock()), \
+             patch.object(control, 'MountGuard', return_value=MagicMock()), \
+             patch.object(control, 'run_payload_phase', side_effect=PayloadFailure(receipt)):
+            result = {}
+            with self.assertRaises(PayloadFailure) as failure: control.run_storage_payload(self.value, result)
+        self.assertEqual(failure.exception.receipt, receipt)
+        self.assertEqual(result['receipt'], receipt)
+        self.assertEqual(result['source_after_error_type'], 'ValueError')

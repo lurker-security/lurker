@@ -1,4 +1,4 @@
-"""Supervised login-user actions on an independently admitted encrypted Linux mount."""
+"""Supervised login-user actions on an independently admitted native encrypted mount."""
 
 import json
 import os
@@ -12,15 +12,19 @@ from lurker_lab.common.records import atomic_json,json_bytes
 from .bundles import load_json
 from .linux_guard import administrator_python
 from .linux_storage_identity import administrator_storage_source
+from .freebsd_storage_identity import administrator_freebsd_storage_source
+from .pkg_program import administrator_python as freebsd_administrator_python
+from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure,run_payload_phase
 from .mounted_namespace import run_namespace_phase
 from .payload_inputs import load_payload_inputs
+from .storage_payload_profile import stable_storage_chain, storage_payload_profile
 from . import native_probe
 
 
 def storage_payload_manifest(path):
-    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or os.getgid()!=os.getegid() or platform.system()!='Linux'):
+    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or os.getgid()!=os.getegid() or platform.system() not in {'Linux','FreeBSD'}):
         raise ValueError('encrypted mounted payload requires permanent native login-user credentials')
     path=Path(path)
     if not path.is_absolute() or path!=path.resolve(strict=True):
@@ -38,28 +42,45 @@ def storage_payload_manifest(path):
             raise ValueError('encrypted mounted payload manifest changed during its bounded read')
         value=load_json(raw)
     finally:os.close(descriptor)
-    if (not isinstance(value,dict) or set(value)!={'schema','profile','transaction','phase','uid','gid','sudo','inputs','journal','chain_request','expected_chain'}
+    policy=storage_payload_profile(value.get('profile') if isinstance(value,dict) else None)
+    required={'schema','profile','transaction','phase','uid','gid','sudo','inputs','journal','chain_request','expected_chain'}
+    if policy['system']=='FreeBSD':required.add('compiler')
+    if (not isinstance(value,dict) or set(value)!=required or policy['system']!=platform.system()
             or type(value['schema']) is not int or value['schema']!=1 or type(value['uid']) is not int or value['uid']!=os.getuid()
             or type(value['gid']) is not int or value['gid']!=os.getgid()
             or value['phase'] not in {'write','namespace','append','verify'}
-            or value['profile'] not in {'installed-linux-storage-v1','native-linux-encrypted-control-v1'}
             or not isinstance(value['transaction'],str) or re.fullmatch('[a-f0-9]{32}',value['transaction']) is None
-            or value['sudo']!='/usr/bin/sudo'):
+            or value['sudo']!=policy['sudo']):
         raise ValueError('encrypted mounted payload differs from its fixed assigned profile')
     request=value['chain_request'];expected=value['expected_chain']
-    if (not isinstance(request,dict) or set(request)!={'schema','lock','image','expected_image','loop','mountpoint','expected_mount'}
+    native_key='md' if policy['system']=='FreeBSD' else 'loop'
+    if (not isinstance(request,dict) or set(request)!={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
             or type(request['schema']) is not int or request['schema']!=1 or not isinstance(request['lock'],dict)
             or request['lock'].get('uid')!=os.getuid() or not isinstance(expected,dict)
-            or expected.get('system')!='Linux' or expected.get('source')!=request['expected_image']
-            or expected.get('mount')!=request['expected_mount'] or expected.get('image')!=request['image']
-            or expected.get('loop',{}).get('loop')!=request['loop']
-            or expected.get('btrfs',{}).get('filesystem')!='btrfs'
-            or expected.get('profile',{}).get('cipher')!='aes-xts-plain64'
-            or expected.get('mapper',{}).get('target',{}).get('target')!='crypt'):
+            or expected.get('system')!=policy['system'] or expected.get('source')!=request['expected_image']
+            or expected.get('mount')!=request['expected_mount'] or expected.get('image')!=request['image']):
         raise ValueError('encrypted mounted payload lacks its complete original native source chain')
-    root='/var/db/lurker-lab/'+('storage-fixtures/' if value['profile']=='installed-linux-storage-v1' else 'encrypted-controls/')+value['transaction']
+    if policy['system']=='Linux':
+        if (expected.get('loop',{}).get('loop')!=request['loop'] or expected.get('btrfs',{}).get('filesystem')!='btrfs'
+                or expected.get('profile',{}).get('cipher')!='aes-xts-plain64'
+                or expected.get('mapper',{}).get('target',{}).get('target')!='crypt'):
+            raise ValueError('encrypted mounted payload lacks its original Linux crypt source chain')
+    else:
+        if (not all(isinstance(expected.get(name),dict) for name in ('md','geli','ufs2','profile','mount','geli_node'))
+                or not isinstance(request['md'],str) or re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})',request['md']) is None
+                or expected['md'].get('unit')!=request['md'] or expected['geli'].get('consumer')!=request['md']
+                or expected['geli'].get('path')!='/dev/'+request['md']+'.eli' or expected['geli'].get('readonly') is not False
+                or expected['geli'].get('bytes')!=536866816 or expected['ufs2'].get('filesystem')!='ufs2'
+                or expected['ufs2'].get('mount_id')!=expected['mount'].get('mount_id')
+                or expected['mount'].get('filesystem')!='ufs' or not isinstance(expected['mount'].get('root'),dict)
+                or expected['geli_node'].get('rdevice')!=expected['mount']['root'].get('device')
+                or expected['profile'].get('format')!='geli' or expected['profile'].get('cipher')!='aes-xts'
+                or expected['profile'].get('iterations')!=600000 or expected['profile'].get('metadata_checksum_valid') is not True
+                or not isinstance(value['compiler'],str) or not Path(value['compiler']).is_absolute()):
+            raise ValueError('encrypted mounted payload lacks its original FreeBSD GELI/UFS2 source chain')
+    root='/var/db/lurker-lab/'+policy['directory']+'/'+value['transaction']
     if (request['image']!=root+'/source/image' or request['mountpoint']!=root+'/mnt'
-            or (value['profile']=='native-linux-encrypted-control-v1' and request['lock'].get('token')!=value['transaction'])):
+            or (policy['native_control'] and request['lock'].get('token')!=value['transaction'])):
         raise ValueError('encrypted mounted payload changed its independently owned fixture paths')
     journal=Path(value['journal'])
     if (not journal.is_absolute() or str(journal)!=value['journal'] or journal.is_relative_to(Path(root))
@@ -72,29 +93,38 @@ def run_storage_payload(manifest,result):
     journal=Path(manifest['journal']);journal.mkdir(mode=0o700)
     atomic_json(journal/'manifest.json',manifest)
     inputs=load_payload_inputs(manifest['inputs']);sequence=0
+    policy=storage_payload_profile(manifest['profile'])
+    freebsd=policy['system']=='FreeBSD'
+    python=freebsd_administrator_python() if freebsd else administrator_python()
+    program=administrator_freebsd_storage_source() if freebsd else administrator_storage_source()
     def chain(label):
         nonlocal sequence
         sequence+=1;packet=journal/('request-'+str(sequence)+'.json');atomic_json(packet,manifest['chain_request'])
         observed=native_probe.native_query(journal,label,
             ['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','storage-payload-read',str(packet),
-             manifest['sudo'],'-n',administrator_python(),'-I','-S','-B','-c',administrator_storage_source()],timeout=120,limit=65536)
+             manifest['sudo'],'-n',python,'-I','-S','-B','-c',program],timeout=120,limit=65536)
         value=load_json(Path(observed['stdout']['path']).read_bytes())
         if observed['exit']!=0 or Path(observed['stderr']['path']).stat().st_size:
             raise ValueError('encrypted mounted payload source authority refused')
-        def stable(observation):
-            if not isinstance(observation,dict) or not isinstance(observation.get('btrfs'),dict):
-                raise ValueError('encrypted mounted payload source authority has malformed facts')
-            return observation|{'btrfs':{key:item for key,item in observation['btrfs'].items() if key!='bytes_used'}}
-        if json_bytes(stable(value))!=json_bytes(stable(manifest['expected_chain'])):
+        actual,expected=stable_storage_chain(value),stable_storage_chain(manifest['expected_chain'])
+        if actual is None or expected is None or json_bytes(actual)!=json_bytes(expected):
             raise ValueError('encrypted mounted payload original source chain changed')
         result['source_'+label]=value
         return value
+    probe=None
+    if freebsd:
+        def compile_query(argv):
+            observed=native_probe.native_query(journal,'compile-native-probe',argv,timeout=120,limit=65536)
+            return {'exit':observed['exit'],'stderr':Path(observed['stderr']['path']).read_bytes()}
+        compiled=compile_mount_probe(journal/'native-build',manifest['compiler'],compile_query)
+        atomic_json(journal/'compiled-probe.json',compiled)
+        probe=NativeMountProbe(compiled)
     observed=chain('before')
     mount=observed['mount']
-    if (mount['filesystem']!='btrfs' or mount['readonly'] or mount['root']['uid']!=os.getuid()
+    if (mount['filesystem']!=policy['filesystem'] or mount['readonly'] or mount['root']['uid']!=os.getuid()
             or mount['root']['gid']!=os.getgid() or mount['root']['mode']!=0o40700):
         raise ValueError('encrypted mounted payload root lacks its private writable caller identity')
-    with MountGuard(manifest['chain_request']['mountpoint'],mount,os.getuid()) as guard:
+    with MountGuard(manifest['chain_request']['mountpoint'],mount,os.getuid(),**({'probe':probe} if freebsd else {})) as guard:
         primary=None
         try:
             if manifest['phase']=='namespace':
