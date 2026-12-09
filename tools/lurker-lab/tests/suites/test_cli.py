@@ -111,6 +111,9 @@ class ReportCommandTests(unittest.TestCase):
         self.assertIn("V04–V08 recipes", output.getvalue())
         self.assertIn("V09 recipes", output.getvalue())
         self.assertIn("V10 recipes", output.getvalue())
+        self.assertIn("S06–S07 procedures", output.getvalue())
+        self.assertIn("R01–R08 procedures", output.getvalue())
+        self.assertIn("platform procedures", output.getvalue())
 
     def test_policy_selection_reaches_the_console_runner(self):
         result = {"round": "pilot-policy", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}

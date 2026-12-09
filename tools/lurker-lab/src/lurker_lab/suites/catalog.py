@@ -213,6 +213,7 @@ def pilot_catalog(hosts, lockfile_sha256, registered):
 def qualification_catalog(*, mac_usb_assigned=False):
     from .operations import supported_operations
     from .qualification_candidates import qualification_candidates
+    from .qualification_requirements import other_qualification_gaps
     from .qualification_scope import metadata_scope_keys, reboot_scope_keys, refusal_scope_keys, storage_scope_keys
 
     registered = {host: supported_operations(host) for host in HOST_IDS}
@@ -229,6 +230,7 @@ def qualification_catalog(*, mac_usb_assigned=False):
         absent = expected - admitted
         if absent:
             missing.append(f"{len(absent)} {group} recipes, starting with {min(absent)}")
+    missing.extend(other_qualification_gaps(rows))
     if missing:
         raise ValueError("the full qualification catalog is not complete. It lacks "
                          + "; ".join(missing) + ". Use an explicit development pilot.")

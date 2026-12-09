@@ -1,0 +1,53 @@
+"""Identify missing package, frontend, file, regression and platform cases."""
+
+from lurker_lab.common.inventory import HOST_IDS
+from .catalog import LINUX, key_for
+from .development_catalog import DISTRIBUTION_CASES
+from .storage_recipe import storage_smoke_key
+
+
+PLATFORM_RANGES = {
+    "freebsd": ("F", 6),
+    "netbsd": ("N", 6),
+    "openbsd": ("O", 5),
+    "dragonflybsd": ("Y", 8),
+    "macos": ("M", 6),
+}
+
+
+def required_fixed_keys(host):
+    """Exact package, base frontend and file-encryption case keys."""
+    keys = {key_for(host, f"B{i:02d}") for i in range(1, 7)}
+    keys.update(key_for(host, identifier) for identifier in ("S01", "S02", "S08"))
+    keys.update(storage_smoke_key(host, identifier) for identifier in ("S03", "S04"))
+    keys.update(key_for(host, f"E{i:02d}") for i in range(1, 9))
+    keys.update(key_for(host, identifier, backend=backend) for identifier in ("E09", "E10")
+                for backend in ("age", "gnupg", "openssl"))
+    keys.update(key_for(host, "E11", backend=backend) for backend in ("gnupg", "openssl"))
+    return keys
+
+
+def other_qualification_gaps(rows):
+    """Report missing keys and missing numbered procedures in the candidate set."""
+    admitted = {row["key"] for row in rows}
+    procedures = {f'{row["host"]}/{row["id"]}' for row in rows}
+    fixed = {key for host in HOST_IDS for key in required_fixed_keys(host)}
+    full_windows = {row["host"] for row in rows if row["id"] == "S05" and not row["key"].endswith("-window-only")}
+    frontend = {f"{host}/{identifier}" for host in HOST_IDS for identifier in ("S06", "S07")}
+    regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
+                  if host != "macos" or i not in (4, 5)}
+    platforms = {f"{host}/{DISTRIBUTION_CASES[host]}" for host in LINUX}
+    platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9))
+    platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
+                     for i in range(1, count + 1))
+    gaps = []
+    for label, missing in (
+        ("B01–B06, S01–S04, S08 or E01–E11 recipes", fixed - admitted),
+        ("full S05 procedures", {f"{host}/S05" for host in HOST_IDS if host not in full_windows}),
+        ("S06–S07 procedures", frontend - procedures),
+        ("R01–R08 procedures", regression - procedures),
+        ("platform procedures", platforms - procedures),
+    ):
+        if missing:
+            gaps.append(f"{len(missing)} {label}, starting with {min(missing)}")
+    return gaps
