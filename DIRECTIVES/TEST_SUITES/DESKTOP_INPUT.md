@@ -85,7 +85,8 @@ They compare typed bytes in memory and record a Boolean match.
 They verify native event flags, pointer coordinates, normal close, and rejection before input.
 They do not execute installed Lurker or provide S06 or S07 acceptance credit.
 
-Keep S06 and non-Linux S07 unregistered until their complete installed cases are implemented.
+Linux S06 and S07 are registered in the frontend and implemented selections.
+Keep non-Linux S06/S07 unregistered until their complete installed cases are implemented.
 The Linux S07 adapter uses the fixed mismatch flow and native helper execution observation in DESKTOP_CREATE_MISMATCH.md.
 For S06, verify the actual control states, refreshed volume list, installed helper, mounted bytes, and final release.
 For S07, verify the unequal confirmation state, cancellation, absent target, and unchanged native storage inventory.
@@ -122,7 +123,8 @@ Close the original observer before package restoration. Preserve the first failu
 
 Run `test_desktop_exec_native.py` on each assigned Linux VM.
 Its private OS executable checks a complete sequence, an execution from another parent, and an empty phase.
-These controls do not provide S06 product acceptance. S06 remains unregistered until its complete installed workflow is implemented.
+These controls do not provide S06 product acceptance.
+Use [the installed S06 contract](DESKTOP_STORAGE.md) for the complete scripted lifecycle and native acceptance checks.
 
 Upstream input implementation:
 https://github.com/jordansissel/xdotool/blob/master/cmd_type.c
