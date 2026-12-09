@@ -234,6 +234,14 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual({row['key'].split('/')[5] for row in included}, {'file'})
         self.assertEqual(len(cases) - len(included), 4)
 
+    def test_macos_directory_selection_uses_only_native_backing_routes_and_pinned_payload(self):
+        root = self.prepare(host='macos', suite='macos-directory')
+        frozen = verify_archive(root)
+        cases = [row for row in frozen['plan']['plan'] if row['id'] == 'M03']
+        self.assertEqual(frozen['catalog']['kind'], 'macos-directory-pilot')
+        self.assertEqual({tuple(row['key'].split('/')[2:4]) for row in cases}, {('gocryptfs', 'ext4'), ('cryfs', 'exfat')})
+        self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
+
     def test_distribution_plan_freezes_the_registered_recipes_storage_fixtures(self):
         root = self.prepare(host="gentoo", suite="distribution")
         frozen = verify_archive(root)

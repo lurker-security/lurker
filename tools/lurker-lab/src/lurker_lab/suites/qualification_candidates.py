@@ -30,6 +30,7 @@ SELECTION_HOSTS = {
     "macos-images": {"macos"},
     "macos-reopen": {"macos"},
     "macos-platform": {"macos"},
+    "macos-directory": {"macos"},
     "linux-luks-metadata": LINUX,
     "storage-options": STORAGE_OPTION_HOSTS,
 }
