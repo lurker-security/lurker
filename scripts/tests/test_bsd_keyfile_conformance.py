@@ -124,6 +124,14 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "one active keyslot"):
             HARNESS.dragonfly_luks1_profile(source, "aes")
 
+    def test_dragonfly_luks1_opens_explicitly_then_reopens_by_auto(self):
+        suite = self.suite("luks1")
+        self.assertEqual(suite.result["detection_mode"], "explicit-then-auto")
+        for name, expected in (("unlock", "luks1"), ("reopen", "auto")):
+            suite.result["cases"].append({"name": name})
+            argv = suite.args("mount", suite.source, suite.mountpoint)
+            self.assertEqual(argv[argv.index("--type") + 1], expected)
+
     def test_binary_and_ancestors_require_root_control_except_sticky_tmp(self):
         binary = Path("/tmp/owned-runtime/bin/lurker")
         def trusted(path, **_kwargs):
