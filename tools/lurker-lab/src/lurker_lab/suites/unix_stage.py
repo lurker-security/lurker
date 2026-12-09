@@ -207,7 +207,9 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
                     actual = inventory[name].get("sha256")
                 elif dependency["bundled"] is False:
                     path = Path(dependency["path"]).resolve(strict=True)
-                    if not any(path.is_relative_to(root) for root in library_roots) or any(
+                    native_loader = (system == 'FreeBSD' and dependency['path'] == '/libexec/ld-elf.so.1'
+                                     and str(path) == dependency['path'])
+                    if not (native_loader or any(path.is_relative_to(root) for root in library_roots)) or any(
                             item.stat().st_uid != 0 or item.stat().st_mode & 0o022 for item in [path, *path.parents]):
                         raise ValueError("external dependency is not an administrator-controlled native library")
                     actual = sha256_file(path)

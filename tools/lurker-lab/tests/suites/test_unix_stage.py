@@ -1,9 +1,12 @@
 import hashlib
 import io
 from pathlib import Path
+import platform
+from types import SimpleNamespace
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.suites.unix_stage import MANIFEST, PRODUCTS, inspect_archive, main
@@ -63,6 +66,34 @@ class UnixStageTests(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual(result["products"], sorted(PRODUCTS))
         self.assertEqual(result["manifest"]["files"], manifest["files"])
+
+    @unittest.skipUnless(platform.system() == 'FreeBSD', 'requires the stock FreeBSD dynamic loader')
+    def test_freebsd_loader_exception_preserves_platform_path_ownership_and_digest_checks(self):
+        loader = Path('/libexec/ld-elf.so.1')
+        files, manifest = payload()
+        manifest.update(os='FreeBSD', architecture='amd64')
+        dependency = {'name': loader.name, 'path': str(loader), 'bundled': False,
+                      'sha256': sha256_file(loader), 'required_versions': []}
+        manifest['native_dependencies'][0]['dependencies'] = [dependency]
+        archive = self.archive(files, manifest)
+        self.assertTrue(inspect_archive(archive, sha256_file(archive), COMMIT, 'FreeBSD', 'amd64')['valid'])
+        original_stat = Path.stat
+        for kind in ('foreign-os', 'caller-alias', 'writable-loader', 'caller-owned-loader', 'changed-digest'):
+            with self.subTest(kind=kind):
+                manifest.update(os='Linux' if kind == 'foreign-os' else 'FreeBSD')
+                alias = self.root / 'loader-alias'
+                if kind == 'caller-alias': alias.symlink_to(loader)
+                dependency.update(path=str(alias) if kind == 'caller-alias' else str(loader),
+                                  sha256='0' * 64 if kind == 'changed-digest' else sha256_file(loader))
+                archive = self.archive(files, manifest)
+                def observe(path, *args, **kwargs):
+                    value = original_stat(path, *args, **kwargs)
+                    if path == loader and kind in {'writable-loader', 'caller-owned-loader'}:
+                        return SimpleNamespace(st_uid=1 if kind == 'caller-owned-loader' else value.st_uid,
+                                               st_mode=value.st_mode | (0o020 if kind == 'writable-loader' else 0))
+                    return value
+                with patch.object(Path, 'stat', observe), self.assertRaises(ValueError):
+                    inspect_archive(archive, sha256_file(archive), COMMIT, manifest['os'], 'amd64')
 
     def test_internal_parent_components_in_loader_references_are_resolved_inside_the_payload(self):
         files, manifest = payload(loader_relative=True)
