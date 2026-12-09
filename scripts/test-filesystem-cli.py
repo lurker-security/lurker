@@ -392,6 +392,36 @@ def check_linux_filesystem(record, requested):
     return "native-type-verified"
 
 
+def pefs_metadata(source):
+    """Observe the original PEFS profile and keychain through private reads."""
+    def stable(info):
+        return [info.st_dev, info.st_ino, info.st_uid, info.st_gid, info.st_mode,
+                info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+
+    config = source / ".pefs.conf"
+    database = source / ".pefs.db"
+    declaration = config.lstat()
+    if not stat.S_ISLNK(declaration.st_mode) or os.readlink(config) != "aes256-xts:600000":
+        raise RuntimeError("PEFS profile declaration is missing or changed")
+    descriptor = os.open(database, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as stream:
+        original = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(original.st_mode) or original.st_nlink != 1
+                or stat.S_IMODE(original.st_mode) != 0o600 or not 0 < original.st_size <= 4 * 1024**2):
+            raise RuntimeError("PEFS credential database is not a bounded private regular file")
+        content = stream.read(original.st_size + 1)
+        verified = os.fstat(stream.fileno())
+        if (len(content) != original.st_size or stable(verified) != stable(original)
+                or stable(database.lstat()) != stable(verified)):
+            raise RuntimeError("PEFS credential database changed during observation")
+    if stable(config.lstat()) != stable(declaration):
+        raise RuntimeError("PEFS profile declaration changed during observation")
+    # The keychain digest is private comparison data. Publish only the outcome.
+    return {"config": [declaration.st_dev, declaration.st_ino, declaration.st_uid, declaration.st_gid],
+            "database": [original.st_dev, original.st_ino, original.st_uid, original.st_gid],
+            "database_digest": hashlib.sha256(content).hexdigest()}
+
+
 def payload_phase(mountpoint, expected, phase, filesystem=None, backend=None, source=None,
                   freebsd_snapshot=None, namespace_receipt=None, deleted_namespace=None,
                   privacy_receipt=None):
@@ -668,6 +698,9 @@ def main():
         elif args.backend not in DIRECTORIES:
             operands.append(args.size_gb)
         cli("create", operands)
+        if args.backend == "pefs":
+            original_metadata = bounded_payload_call(lambda: pefs_metadata(source), args.timeout)
+            result["pefs_metadata_preserved_after_close"] = []
         for phase in ("write", "append", "verify"):
             cli("mount", [source, mountpoint])
             mounted = True
@@ -686,6 +719,10 @@ def main():
             mounted = False
             if mount_present():
                 raise RuntimeError("CLI close left the payload mounted")
+            if args.backend == "pefs":
+                if bounded_payload_call(lambda: pefs_metadata(source), args.timeout) != original_metadata:
+                    raise RuntimeError("PEFS metadata changed after normal close")
+                result["pefs_metadata_preserved_after_close"].append(phase)
         result["status"] = "passed"
     except Exception as error:
         result["status"] = "failed"
