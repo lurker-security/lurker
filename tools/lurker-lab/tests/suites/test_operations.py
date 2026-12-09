@@ -47,7 +47,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          bsd_base | {"openbsd-cryfs-authorization"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image"})
+                         (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 

@@ -34,6 +34,7 @@ from .macos_smoke import cli_smoke as macos_cli_smoke
 from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
 from .macos_image_case import macos_image_case
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
+from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .netbsd_install import cycle_netbsd, install_netbsd
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from .openbsd_install import cycle_openbsd, install_openbsd
@@ -79,7 +80,7 @@ def supported_operations(host_id):
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id == "macos":
-        result.add(MACOS_NATIVE_IMAGE)
+        result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE})
     if host_id == 'netbsd':
@@ -149,6 +150,8 @@ def execute_case(case, context):
         return macos_desktop_smoke(case, inputs, identity, state)
     if operation == MACOS_NATIVE_IMAGE:
         return macos_image_case(case, inputs, identity, state)
+    if operation == MACOS_NATIVE_REOPEN:
+        return macos_reopen_case(case, inputs, identity, state, context['archive'])
     if operation == 'desktop-mismatch':
         return desktop_mismatch(case, inputs, identity, state, context['lock'])
     if operation == 'desktop-storage':
