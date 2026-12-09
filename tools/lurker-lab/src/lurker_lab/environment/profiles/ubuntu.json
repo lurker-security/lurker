@@ -40,6 +40,7 @@
     "libxkbcommon-dev",
     "libxkbcommon-x11-dev",
     "libwayland-dev",
+    "fontconfig",
     "libfontconfig1-dev",
     "libx11-dev",
     "libxcursor-dev",
