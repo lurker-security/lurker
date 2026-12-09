@@ -5,6 +5,7 @@ Run an administrator-owned copy beside test-filesystem-cli.py. Normal native
 crypto close precedes the tested CLI reopen; credentials remain on stdin.
 """
 import argparse
+import errno
 import hashlib
 import importlib.util
 import json
@@ -17,6 +18,18 @@ import tempfile
 spec = importlib.util.spec_from_file_location("payload", Path(__file__).with_name("test-filesystem-cli.py"))
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
+
+
+def require_refused_write(target):
+    probe = target / (".lurker-write-probe-" + secrets.token_hex(12))
+    try:
+        descriptor = os.open(probe, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except OSError as error:
+        if error.errno != errno.EROFS:
+            raise
+        return {"status": "refused", "errno": "EROFS"}
+    os.close(descriptor)
+    raise RuntimeError("The mounted filesystem allowed file creation")
 
 
 def main():
@@ -98,6 +111,7 @@ def main():
                 result["readonly_observed"] = bool(os.statvfs(target).f_flag & os.ST_RDONLY)
                 if not result["readonly_observed"]:
                     raise RuntimeError("Mount did not enforce read-only mode")
+                result["write_probe"] = require_refused_write(target)
                 cli("unmount", [target], auth=False); cli_mounted = False
                 result["status"] = "passed"
                 result["closed_container_sha256"] = payload.file_hash(image)
