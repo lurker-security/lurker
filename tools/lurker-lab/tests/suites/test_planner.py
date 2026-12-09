@@ -75,6 +75,17 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             root = self.prepare(host='freebsd', suite='frontend')
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'pilot')
 
+    def test_openbsd_selection_freezes_o04_after_installation(self):
+        frozen = verify_archive(self.prepare(host="openbsd", suite="openbsd"))
+        self.assertEqual(frozen["catalog"]["kind"], "openbsd-pilot")
+        [row] = [row for row in frozen["plan"]["plan"] if row["id"] == "O04"]
+        [install] = [row for row in frozen["plan"]["plan"] if row["id"] == "B05"]
+        self.assertEqual(row["requires"], [install["key"]])
+        recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
+        self.assertEqual(recipe["operation"], "openbsd-cryfs-authorization")
+        self.assertEqual(recipe["phase"], "exercise")
+        self.assertIn("installed OpenBSD O04 CryFS authorization", frozen["presentation"]["limits"][0])
+
     def test_distribution_plan_freezes_the_registered_recipes_storage_fixtures(self):
         root = self.prepare(host="gentoo", suite="distribution")
         frozen = verify_archive(root)

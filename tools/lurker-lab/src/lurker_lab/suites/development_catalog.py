@@ -18,6 +18,7 @@ from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
+from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .schema import case_key, fields, slug
 from .sqlite_recipe import sqlite_profile_recipe
 from .storage_recipe import storage_case_recipe, storage_smoke_recipe
@@ -27,11 +28,11 @@ from .linux_keyslots_recipe import linux_keyslots_recipe
 
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "regression", "implemented",
-                      "freebsd-profile", "linux-keyslots", "distribution")
+                      "freebsd-profile", "linux-keyslots", "distribution", "openbsd")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
-                  "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution"}
+                  "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 
@@ -51,6 +52,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("keyslot development selection requires Linux hosts")
     if suite == "distribution" and not set(hosts) <= DISTRIBUTION_CASES.keys():
         raise ValueError("distribution development requires an implemented native distribution case for every selected host")
+    if suite == "openbsd" and set(hosts) != {"openbsd"}:
+        raise ValueError("OpenBSD development selection requires the OpenBSD host")
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
     if suite == "smoke":
         return catalog, rows
@@ -62,6 +65,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(sqlite_profile_recipe(host))
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
+        if suite == "openbsd":
+            additions.append(openbsd_cryfs_recipe())
         if suite in {"storage", "implemented"} and host in LINUX | {'freebsd'}:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
         if suite in {"policy", "implemented"} and host in LINUX:
