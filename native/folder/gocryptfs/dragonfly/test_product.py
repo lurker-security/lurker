@@ -49,6 +49,41 @@ class InstalledProductTests(unittest.TestCase):
             report = json.loads((root / "go-product-result.json").read_text())
             self.assertEqual(Path(report["helper_fixture"]).parent, fixture)
 
+    def test_helper_close_requires_the_native_target_to_be_absent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            prefix = root / 'installed'
+            source = root / 'lg-helper-owned' / 'vault'
+            target = source.with_name('mount')
+            mount = {'source': '/owned/fuse-device', 'target': str(target), 'filesystem': 'fuse', 'readonly': False}
+            commands = iter([
+                {'ok': True}, {'ok': True},
+                {'ok': True, 'volumes': [{'source_path': str(source), 'mountpoint': str(target),
+                                          'privilege_mode': 'privileged'}]},
+                [mount], {'pid': 51, 'birth': '123456:20'}, {}, {}, {'ok': True}, [mount],
+            ])
+
+            def launch(argv, **options):
+                if not source.exists():
+                    source.mkdir(mode=0o700)
+                return Mock(pid=123, returncode=0, **{'communicate.return_value': (json.dumps(next(commands)).encode(), b'')})
+
+            argv = ['product.py', '--helper-only', str(prefix), '--backend', 'cryfs',
+                    '--fixture-root', str(root), '--payload', str(root)]
+            with patch.object(product.sys, 'argv', argv), \
+                 patch.dict(product.os.environ, {'LURKER_TEST_JOB_DIR': str(root), 'LURKER_TEST_SOURCE_COMMIT': 'a' * 40}), \
+                 patch.object(product.secrets, 'token_hex', return_value='owned'), \
+                 patch.object(product, 'read_product', return_value={'source': 'a' * 40}), \
+                 patch.object(product, 'worker_identity_matches', return_value=True), \
+                 patch.object(product.os.path, 'ismount', return_value=False), \
+                 patch.object(product.subprocess, 'Popen', side_effect=launch), \
+                 redirect_stdout(io.StringIO()), \
+                 self.assertRaisesRegex(RuntimeError, 'Helper close left the owned target mounted'):
+                product.main()
+            report = json.loads((root / 'go-product-result.json').read_text())
+            self.assertEqual(report['status'], 'failed-retained')
+            self.assertEqual(json.loads(report['commands'][-1]['stdout']), [mount])
+
     def test_both_layouts_verify_payload_and_refuse_changed_binaries(self):
         for installed, backend in itertools.product([False, True], ['gocryptfs', 'cryfs', 'cryptomator']):
             with self.subTest(installed=installed, backend=backend), tempfile.TemporaryDirectory() as temporary:

@@ -214,6 +214,12 @@ def main():
                 raise RuntimeError('Shared helper refused operation; retained helper fixture')
             return response
 
+        native = prefix / 'libexec/lurker/backends/lurker-dragonfly-native'
+
+        def target_mounts():
+            rows = json.loads(run(['sudo', '-n', native, 'mounts']))
+            return [row for row in rows if row['target'] == str(target)]
+
         helper('create', target=str(source), source_kind='directory', cipher='aes',
                force=False, passphrase=secret)
         if source.stat().st_uid != os.getuid() or source.stat().st_mode & 0o077:
@@ -224,13 +230,12 @@ def main():
             if not listing['ok'] or len([row for row in listing['volumes'] if row['source_path'] == str(source)
                     and row['mountpoint'] == str(target) and row['privilege_mode'] == 'privileged']) != 1:
                 raise RuntimeError('Authorized discovery omitted the owned helper mount')
-            rows = json.loads(run(['sudo', '-n', prefix / 'libexec/lurker/backends/lurker-dragonfly-native', 'mounts']))
-            owned = [row for row in rows if row['target'] == str(target) and row['filesystem'] == 'fuse' and not row['readonly']]
-            if len(owned) != 1:
+            owned = target_mounts()
+            if len(owned) != 1 or owned[0]['filesystem'] != 'fuse' or owned[0]['readonly'] is not False:
                 raise RuntimeError('Helper did not publish one native writable mount')
             state = Path(owned[0]['source']).parent
             process = json.loads(run(['sudo', '-n', '/bin/cat', state / 'backend-process.json']))
-            observed = json.loads(run(['sudo', '-n', prefix / 'libexec/lurker/backends/lurker-dragonfly-native', 'process', str(process['pid'])]))
+            observed = json.loads(run(['sudo', '-n', native, 'process', str(process['pid'])]))
             engine_uid = 0 if backend == 'cryfs' else os.getuid()
             matched = worker_identity_matches(process, observed, engine_uid)
             report.setdefault('workers', []).append({'phase': phase, 'record': process, 'observed': observed, 'matched': matched})
@@ -245,7 +250,7 @@ def main():
                     raise RuntimeError('Installed Go mount capacity differs from its page-rounded backing capacity')
             run([sys.executable, checkout / 'scripts/test-mounted-payload.py', phase, target, payload])
             helper('unmount', target=str(target))
-            if os.path.ismount(target):
+            if target_mounts() or os.path.ismount(target):
                 raise RuntimeError('Helper close left the owned target mounted')
         report['status'] = ('passed-shared-helper-development-lifecycle' if helper_only
                             else 'passed-shared-cli-and-helper-development-lifecycle')
