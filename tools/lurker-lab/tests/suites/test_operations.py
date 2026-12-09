@@ -6,6 +6,17 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 
 class NativeOperationAdmissionTests(unittest.TestCase):
+    def test_gentoo_release_checks_the_go_license_for_gocryptfs_only(self):
+        from lurker_lab.suites.catalog import pilot_recipes
+        from lurker_lab.suites.worker import required_capabilities
+
+        gentoo = next(recipe for recipe in pilot_recipes('gentoo', 'a'*64) if recipe['id'] == 'B04')
+        self.assertEqual(required_capabilities(gentoo), {'sdk.go-runtime-license'})
+        no_gocryptfs = gentoo | {'parameters': {'backends': ['cryfs', 'cryptomator']}}
+        self.assertEqual(required_capabilities(no_gocryptfs), set())
+        debian = next(recipe for recipe in pilot_recipes('debian', 'a'*64) if recipe['id'] == 'B04')
+        self.assertNotIn('sdk.go-runtime-license', required_capabilities(debian))
+
     def test_scope_admits_only_implemented_native_package_adapters(self):
         self.assertEqual(len(supported_operations("debian")), 27)
         self.assertIn("credential-smoke", supported_operations("debian"))

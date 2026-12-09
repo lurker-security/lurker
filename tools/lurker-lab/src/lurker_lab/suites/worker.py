@@ -40,6 +40,9 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
+    if (recipe['operation'] == 'release-build' and recipe['host'] == 'gentoo'
+            and 'gocryptfs' in recipe['parameters']['backends']):
+        return {'sdk.go-runtime-license'}
     if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage'}:
         return set() if recipe['host']=='freebsd' else {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'linux-create-policy':
