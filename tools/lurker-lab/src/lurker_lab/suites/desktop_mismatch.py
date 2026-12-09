@@ -1,0 +1,144 @@
+"""S07 installed Linux desktop refusal with native helper execution observation."""
+
+import os
+from pathlib import Path
+import platform
+import shutil
+
+from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from .desktop_mismatch_recipe import desktop_mismatch_recipe
+from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory, software_build
+from .installed import private_environment
+from .installed_helper import installed_package_unchanged
+from .schema import digest
+from .storage_inventory import capture_storage
+from .x11_probe import compile_x11_probe
+
+
+RETIREMENT = {'schema': 1, 'events': 2, 'allowed': 2, 'mark_removed': True, 'queue_empty': True, 'file_unchanged': True}
+
+
+def mismatch_result(path):
+    try:
+        if path.stat().st_size > 2 * 1024**2:
+            return None
+        value = read_json(path)
+        if (not isinstance(value, dict) or set(value) != {'schema', 'scope', 'status', 'reason', 'desktop', 'mismatch',
+                'helper_execution', 'private_home_unchanged', 'target_directory_unchanged', 'helper_processes_closed', 'cleanup', 'retained'}
+                or type(value['schema']) is not int or value['schema'] != 1 or value['scope'] != 'linux-desktop-mismatch'
+                or value['status'] not in {'passed', 'failed', 'blocked'} or value['cleanup'] not in {'clean', 'retained'}
+                or not isinstance(value['retained'], list)
+                or any(type(value[name]) is not bool for name in ('private_home_unchanged', 'target_directory_unchanged', 'helper_processes_closed'))
+                or not isinstance(value['desktop'], dict)):
+            return None
+        return value
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def desktop_mismatch(case, inputs, identity, state, owner):
+    expected = desktop_mismatch_recipe(identity.host_id)
+    if (identity.system != platform.system() or identity.system != 'Linux' or identity.uid != os.getuid()
+            or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
+            or state.get('package_transaction', {}).get('lock') != owner):
+        raise ValueError('desktop mismatch requires its frozen Linux recipe and original package lock')
+    desktop = installed_desktop(case, state)
+    helper = state['installed']['files'].get('usr/lib/lurker/bin/lurker-helper')
+    try:
+        valid_helper = (state['installed'].get('layout', 'linux') == 'linux' and helper.get('executable') is True
+                        and digest(helper['sha256']) == helper['sha256'])
+    except (AttributeError, ValueError, KeyError, TypeError):
+        valid_helper = False
+    case.check('installed-helper-admitted', valid_helper)
+    case.check('software-renderer-build', software_build(inputs.source))
+    tools = desktop_prerequisites(inputs.environment)
+    selected = shutil.which('xdotool', path=inputs.environment['PATH'])
+    tools['xdotool'] = {'path': selected, 'sha256': sha256_file(selected)} if selected else None
+    case.add_evidence('desktop-prerequisites', {'tools': tools})
+    if any(value is None for value in tools.values()):
+        case.block('display', {'capability': 'desktop-display-tools', 'missing': sorted(name for name, value in tools.items() if value is None)})
+    if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
+        raise ValueError('desktop mismatch driver differs from the frozen suite archive')
+    environment = private_environment(case, inputs)
+    prepare_linux_inventory(case, inputs, environment)
+    _, before = capture_storage(case, inputs, identity, environment, 'storage-before')
+    if case.retained:
+        case.check('storage-inventory-readable', False, failure_reason='timeout')
+    if before.get('valid') is not True:
+        case.block('setup', {'capability': 'native-storage-inventory', 'error': before.get('error', 'unavailable')})
+    case.check('storage-inventory-readable', True)
+
+    def compile_query(argv):
+        value = case.operation('compile-display-observer', argv, case.work, environment, timeout_seconds=60)
+        return {'exit': value['exit']}
+    try:
+        observer = compile_x11_probe(case.work / 'x11-observer', inputs.tools['cc'], compile_query)
+    except (OSError, ValueError):
+        case.check('display-observer-compiled', False)
+    case.check('display-observer-compiled', True)
+    root = case.work / 'mismatch'
+    request = {'schema': 1, 'root': str(root), 'lock': owner, 'helper_sha256': helper['sha256'], 'deadline': case.plan['deadline'],
+        'desktop': {'schema': 1, 'root': str(root / 'display'), 'binary': desktop['path'], 'binary_sha256': desktop['sha256'],
+                    'uid': identity.uid, 'observer': {name: observer[name] for name in ('path', 'sha256')}, 'tools': tools,
+                    'environment': {name: value for name, value in inputs.environment.items() if name in {'PATH', 'USER', 'LOGNAME'}},
+                    'timeout_seconds': 120}}
+    request_path = case.work / 'mismatch-request.json'
+    atomic_json(request_path, request)
+    code = 'import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.desktop_mismatch_driver import main;raise SystemExit(main())'
+    value = None
+    ready = False
+    case.cleanup = 'unknown'
+    try:
+        operation = case.operation('desktop-mismatch-run', [inputs.tools['python'], '-I', '-B', '-c', code,
+                                   str(inputs.tools_archive), '--request', str(request_path)], case.work, environment, timeout_seconds=360)
+        case.check('display-run-completed', operation['status'] == 'completed' and not case.retained,
+                   exit_value=operation['exit'], argv=operation['argv'], duration_ms=operation['duration_ms'], log=operation['published_log'])
+        value = mismatch_result(root / 'result.json')
+        case.add_evidence('desktop-mismatch', value if value is not None else {'valid': False})
+        case.check('display-result-valid', value is not None)
+        if value['status'] == 'blocked':
+            case.block('display', {'capability': 'native-desktop-session', 'reason': value['reason']})
+        display = value['desktop']
+        case.check('private-input-completed', len(display.get('inputs', [])) == 19
+                   and all(item.get('status') == 'passed' for item in display['inputs']))
+        flow = value.get('mismatch')
+        phases = flow.get('phases', []) if isinstance(flow, dict) else []
+        case.check('mismatch-controls-observed', [item.get('phase') for item in phases] ==
+                   ['initial-empty', 'unequal-confirmation', 'equal-confirmation-control', 'unequal-restored', 'create-refused']
+                   and [item.get('controls', {}).get('confirmation') for item in phases] == ['empty', 'mismatch', 'matches', 'mismatch', 'mismatch']
+                   and [item.get('controls', {}).get('create_enabled') for item in phases] == [False, False, True, False, False])
+        case.check('target-directory-preserved', value['target_directory_unchanged'] is True)
+        case.check('private-home-unchanged', value['private_home_unchanged'] is True)
+        observed = display.get('observations', {})
+        case.check('original-desktop-closed', observed.get('normal_close_sent') is True and observed.get('desktop_exit') == 0
+                   and display.get('cleanup') == 'clean' and not display.get('retained'))
+        proof = value['helper_execution']
+        case.check('helper-execution-absence', isinstance(proof, dict) and proof.get('state') == 'completed'
+                   and proof.get('unexpected_executions') == 0 and proof.get('retirement') == RETIREMENT and proof.get('resources_closed') is True)
+        case.check('helper-processes-closed', value['helper_processes_closed'] is True)
+        case.check('desktop-mismatch-passed', value['status'] == 'passed' and operation['exit'] == 0)
+        installed = installed_package_unchanged(state)
+        case.add_evidence('installed-source-final', installed)
+        case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+        ready = True
+    finally:
+        closed = value is not None and value['cleanup'] == 'clean' and not value['retained']
+        if value is not None and not closed:
+            try:
+                eventual = read_json(root / 'eventual.json')
+                case.add_evidence('desktop-eventual-cleanup', eventual)
+                closed = (eventual == {'schema': 1, 'helper_processes_closed': True, 'desktop_resources_closed': True, 'cleanup': 'clean'})
+            except (OSError, ValueError, TypeError):
+                pass
+        if not closed or case.retained:
+            case.cleanup = 'retained'
+            case.retained.append({'kind': 'desktop-mismatch-resources', 'operation': str(root), 'reason': 'protocol'})
+        else:
+            _, after = capture_storage(case, inputs, identity, environment, 'storage-after', cleanup=True)
+            same = after.get('valid') is True and after == before and not case.retained
+            pristine = value['status'] == 'blocked' or (value['private_home_unchanged'] and value['target_directory_unchanged'])
+            case.cleanup = 'clean' if same and pristine else 'retained'
+            if case.cleanup != 'clean':
+                case.retained.append({'kind': 'desktop-mismatch-state', 'operation': str(root), 'reason': 'protocol'})
+            if ready and case.status == 'PASS':
+                case.check('storage-unchanged', same and pristine)
