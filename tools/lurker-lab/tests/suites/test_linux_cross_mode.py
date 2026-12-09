@@ -6,13 +6,23 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+from lurker_lab.suites.capacity import GIB, case_capacity
 from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.linux_cross_mode import cross_mode_recipe
 from lurker_lab.suites.linux_cross_mode_control import CrossMode, prove_kernel_backing
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.worker import required_capabilities
 
 
 class CrossModeTests(unittest.TestCase):
+    def test_capacity_reserves_fixture_space_on_the_assigned_work_filesystem(self):
+        with patch("lurker_lab.suites.capacity.allocation_capacity", return_value={"ready": False}) as measure:
+            record = case_capacity({"result_root": "/reports"}, "/assigned/work",
+                                   {"HOME": "/qa", "TMPDIR": "/tmp"}, "archlinux", cross_mode_recipe("archlinux"))
+        self.assertEqual(measure.call_args.args[0]["work"], ("/assigned/work", GIB))
+        self.assertTrue(record["admission_enforced"])
+        self.assertFalse(record["ready"])
+
     def test_native_mapper_slave_must_back_the_exact_source_device_and_inode(self):
         source = SimpleNamespace(st_dev=os.makedev(8, 1), st_ino=396)
         mount = (9, "253:7", "ext4", "/dev/mapper/lurker-test", ["rw"])
