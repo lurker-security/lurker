@@ -54,6 +54,45 @@ class GoTests(unittest.TestCase):
         self.assertEqual(records[0]["status"], "blocked")
         resolve.assert_not_called()
 
+    def test_fedora_keeps_native_go_with_matching_rpm_notices(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["fedora"]
+        compiler = {"path": "/usr/bin/go", "exit": 0, "version": "go version go1.27.4 linux/amd64"}
+        root = {"exit": 0, "version": "/usr/lib/golang"}
+        license_record = {"path": "/usr/share/licenses/golang/LICENSE", "sha256": "a" * 64}
+        native = {"directory": "/usr/share/licenses/golang", "files": {"LICENSE": license_record}}
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("lurker_lab.environment.go_sdk.resolve_tool", return_value=compiler["path"]),
+            patch("lurker_lab.environment.go_sdk.observe", side_effect=lambda path, args, env: compiler if args == ["version"] else root),
+            patch("lurker_lab.environment.go_sdk.fedora_go.native_notices", return_value=native) as observe_native,
+            patch("lurker_lab.environment.go_sdk.go_input") as resolve,
+        ):
+            tools, changes, records = prepare(host, None, {}, directory, directory, apply=True)
+        self.assertEqual((tools, changes), ({"go": compiler["path"]}, []))
+        self.assertEqual(records[1]["status"], "ready")
+        self.assertEqual(records[1]["observed"]["native_notices"], native)
+        self.assertEqual(records[1]["observed"]["runtime_license"], license_record)
+        observe_native.assert_called_with(compiler["path"], root["version"])
+        resolve.assert_not_called()
+
+    def test_fedora_blocks_configured_native_go_with_unmatched_notices(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["fedora"]
+        compiler = {"path": "/usr/bin/go", "exit": 0, "version": "go version go1.27.4 linux/amd64"}
+        root = {"exit": 0, "version": "/usr/lib/golang"}
+        host = replace(host, tools={"go": compiler["path"]})
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("lurker_lab.environment.go_sdk.resolve_tool", return_value=compiler["path"]),
+            patch("lurker_lab.environment.go_sdk.observe", side_effect=lambda path, args, env: compiler if args == ["version"] else root),
+            patch("lurker_lab.environment.go_sdk.fedora_go.native_notices", side_effect=ValueError("unmatched RPM")),
+            patch("lurker_lab.environment.go_sdk.go_input") as resolve,
+        ):
+            tools, changes, records = prepare(host, None, {}, directory, directory, apply=True)
+        self.assertEqual((tools, changes), ({"go": compiler["path"]}, []))
+        self.assertEqual(records[1]["status"], "blocked")
+        self.assertEqual(records[1]["observed"]["runtime_license_problem"], "unmatched RPM")
+        resolve.assert_not_called()
+
     def test_gentoo_keeps_the_same_verified_compiler_and_license_on_a_repeat(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["gentoo"]
         identity = SimpleNamespace(uid=1401)
