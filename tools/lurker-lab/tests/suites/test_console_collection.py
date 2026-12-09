@@ -340,7 +340,8 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(failed_observation['status'], 'unavailable')
             self.assertTrue(failed_observation['lock_retained'])
             first = read_json(control.root / 'reports/1/results.json')
-            self.assertEqual((first['counts']['PASS'], first['counts']['MISSING']), (10, 1))
+            first_states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
+            self.assertEqual((first['counts']['PASS'], first['counts']['MISSING']), (10, 1), first_states)
             status = main(['collect', '--config', 'site.toml', '--round', control.root.name, '--no-wait'])
             states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
             self.assertEqual(status, 0, states)
