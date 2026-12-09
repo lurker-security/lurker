@@ -82,6 +82,11 @@ class X11InputProcess:
         if self._failure:
             self._close_input()
 
+    @property
+    def identity(self):
+        """Return the original birth for the owner's journal before private input."""
+        return self._identity.copy()
+
     def _close_input(self):
         self._pending = memoryview(b'')
         if self._writer is not None:

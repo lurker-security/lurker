@@ -53,11 +53,16 @@ class PrivateX11InputProcessTests(unittest.TestCase):
 
     def test_quiet_command_receives_private_stdin_after_its_birth_is_recorded(self):
         child = self.launch('import sys\nraise SystemExit(0 if sys.stdin.buffer.read() else 9)')
+        identity = child.identity
+        self.assertEqual(identity['pid'], child.process.pid)
+        self.assertTrue(identity['signature'])
+        identity['signature'] = 'replaced caller copy'
         result = child.observe(5)
         self.assertEqual((result['status'], result['reason'], result['exit'], result['input_complete'],
                           result['output_eof'], result['retained']), ('passed', 'ok', 0, True, True, False))
         self.assertEqual(result['process']['pid'], child.process.pid)
         self.assertTrue(result['process']['signature'])
+        self.assertNotEqual(result['process']['signature'], identity['signature'])
         self.assert_private(result)
 
     def test_native_secret_echo_is_discarded_and_cannot_pass(self):

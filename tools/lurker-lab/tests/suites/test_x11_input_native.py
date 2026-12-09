@@ -60,6 +60,7 @@ class NativeX11InputControls(unittest.TestCase):
         environment={key:value for key,value in self.environment.items() if key in {'PATH','DISPLAY','XAUTHORITY'}}
         child=X11InputProcess({'path':selected,'sha256':sha256_file(selected)},observed,request,
                               cwd=self.directory,environment=environment)
+        self.assertTrue(child.identity['signature'])
         def drain():
             until=time.monotonic()+5
             while not child.pump(0.05):
