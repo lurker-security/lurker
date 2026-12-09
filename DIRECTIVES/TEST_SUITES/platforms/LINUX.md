@@ -39,7 +39,7 @@ A privileged UFS1 pass gives no login-user UFS1 credit.
 | ID | Target | Action and acceptance |
 | --- | --- | --- |
 | D01 | archlinux | Inspect the pacman package files. Verify installed hashes. Run the writable UFS1 payload on the matching configured kernel. |
-| D02 | debian | Verify the installed DEB payload. Use the installed helper to open corrected UFS2. Verify caller operations after the vault reopens. |
+| D02 | debian | Verify the installed DEB payload. Use the installed CLI and `makefs-freebsd` to create a LUKS2 vault with UFS2. Use the installed helper to open and close the vault. Verify the corrected UFS2 driver and the caller's file operations after each reopen. |
 | D03 | ubuntu | Verify the installed DEB payload and booted UFS write module. Verify a LUKS2 UFS1 root after normal close and reopen. |
 | D04 | fedora | Verify the installed RPM. Rename, list and unlink a file on corrected UFS2. Check the worker exit and preserved siblings. |
 | D05 | opensuse | Verify the Leap RPM and UFS module selection. Check owner and unrelated UID/GID access on UFS2 after the vault reopens. |
