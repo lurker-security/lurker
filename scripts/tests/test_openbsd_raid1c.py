@@ -163,7 +163,7 @@ class Raid1cHarnessTests(unittest.TestCase):
 
     def test_firefox_requires_the_invoking_owner_fixture(self):
         with tempfile.TemporaryDirectory(prefix="lurker-raid1c-browser-", dir="/tmp") as directory:
-            binary = Path(directory) / "executable"
+            binary = Path(directory).resolve() / "executable"
             binary.write_text("#!/bin/sh\nexit 0\n")
             binary.chmod(0o700)
             args = ["--binary", str(binary), "--commit", "a" * 40, "--firefox", str(binary)]

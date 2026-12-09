@@ -600,7 +600,7 @@ def parse_args(argv=None):
         if not options.firefox.is_file() or not os.access(options.firefox, os.X_OK):
             parser.error("--firefox requires an executable Firefox")
     options.root = options.root.resolve(strict=True)
-    if not options.root.is_dir() or not options.root.is_relative_to(Path("/tmp")):
+    if not options.root.is_dir() or not options.root.is_relative_to(Path("/tmp").resolve()):
         parser.error("--root must be an existing directory beneath /tmp")
     options.binary = options.binary.resolve(strict=True)
     private_binary(options.binary)
