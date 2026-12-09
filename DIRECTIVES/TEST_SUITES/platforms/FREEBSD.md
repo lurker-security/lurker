@@ -107,3 +107,14 @@ python3 /absolute/path/to/test-freebsd-cryptomator-busy.py \
 ```
 
 The script holds an open PDF in the mounted vault. It verifies the busy refusal, the native FSID, both process identities, and the payload digest. It closes the file, then requires a successful managed close, the original unmounted directory, and natural exit of the JVM and supervisor. Keep the runtime result and the cleanup proof.
+
+For the F06 preflight, use a disposable guest that the site administrator assigned for reboot. Use the verified native package and the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md). Configure the cohort with one account and one test mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. Put an administrator-owned copy of `scripts/test-freebsd-shutdown-cohort.py` on the guest.
+
+```sh
+sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-shutdown-cohort.py \
+  --account "$account" --mountpoint "$mountpoint"
+```
+
+The check verifies the enabled service, its position in the native shutdown order, and the exact cohort. It reads the current boot identity and the configured watchdog timeout. Stop if the service is absent or the cohort differs from the assignment.
+
+With the assigned writable GELI/XFS file mounted, run the same command with `--measure`. This runs the normal service stop and checks that the mount and its memory disk are released. Save the output in an administrator-owned file. Before a reboot, use `--rehearsal` with that file to check that the result is from the same boot and cohort. Check that the remaining watchdog time also covers other shutdown services. If the measured close fails, preserve the fixture and stop. Complete F06 only after a normal reboot, a new boot identity, and a reopen with all five matching hashes.
