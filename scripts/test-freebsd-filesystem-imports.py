@@ -22,6 +22,9 @@ spec = importlib.util.spec_from_file_location("payload", Path(__file__).with_nam
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
 
+NATIVE_ENVIRONMENT = {"LC_ALL": "C", "HOME": "/root",
+                      "PATH": "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/pkg/sbin:/usr/pkg/bin"}
+
 
 def open_sealed_apfs(image, receipt):
     with receipt.open("rb") as stream:
@@ -147,7 +150,7 @@ def main():
 
             def native(command, auth=False, source=None):
                 completed = subprocess.run(list(map(str, command)), input=(password + "\n").encode() if auth else None,
-                                           stdin=source, capture_output=True, timeout=180)
+                                           stdin=source, env=NATIVE_ENVIRONMENT, capture_output=True, timeout=180)
                 log = directory / f"{len(result['commands']):02d}-native.log"
                 log.write_bytes(completed.stdout + completed.stderr)
                 result["commands"].append({"argv": list(map(str, command)), "exit_code": completed.returncode, "log": str(log)})
