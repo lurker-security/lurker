@@ -179,10 +179,8 @@ def close_volume(source, target, backend, filesystem, uid, partition=None):
             or not re.fullmatch(expected, str(provider)) or session["mapped"] != str(provider)):
         raise ValueError("guardian lease lost its test source, filesystem or provider")
     backing = provider.with_suffix("")
-    if backend == "geli":
-        name = str(source) if physical else backing.name
-        if session.get("backing") != name or not stat.S_ISCHR(backing.lstat().st_mode):
-            raise ValueError("guardian test lost GELI's original backing")
+    if backend == "geli" and (session.get("backing") != str(backing) or not stat.S_ISCHR(backing.lstat().st_mode)):
+        raise ValueError("guardian test lost GELI's original backing")
     component = protected(COMPONENT.resolve(strict=True))
     with component.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()

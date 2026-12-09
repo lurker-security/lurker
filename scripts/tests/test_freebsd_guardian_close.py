@@ -3,7 +3,9 @@
 import json
 from pathlib import Path
 import runpy
+import stat
 import struct
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -12,6 +14,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "test-freebsd-guardian-close.py"
 OBSERVE = runpy.run_path(str(SCRIPT))
 FRAME = OBSERVE["guardian_frame"]
 QUERY = OBSERVE["live_query"]
+CLOSE = OBSERVE["close_volume"]
 RUN_PARTITION = OBSERVE["run_partition_cli"]
 
 
@@ -63,6 +66,26 @@ class GuardianCloseTests(unittest.TestCase):
                 QUERY(argv[0], argv[2], lease, running)
             with self.assertRaises(ValueError):
                 QUERY(argv[0], argv[2], lease, running | {"sequence": 1})
+
+    def test_close_requires_the_canonical_geli_backing_path_in_the_session(self):
+        source, target = Path("/fixture/vault.img"), Path("/fixture/mount")
+        component = OBSERVE["COMPONENT"]
+        directory = OBSERVE["REGISTRY"] / "guardian-session"
+        provider = "/dev/md0.eli"
+        lease = {"source": str(source), "target": str(target), "filesystem": "btrfs", "payload_uid": 1001,
+                 "directory": str(directory), "component": str(component), "provider": {"path": provider}}
+        session = {"id": "session", "mapped": provider, "freebsd_guardian": lease, "backing": "md0"}
+        active_session = Mock(return_value=(directory / "session.json", session))
+        with (patch.dict(CLOSE.__globals__, {"active_session": active_session, "protected": lambda path, **kw: path}),
+              patch.object(Path, "lstat", return_value=SimpleNamespace(st_mode=stat.S_IFCHR)),
+              patch.object(Path, "resolve", side_effect=ValueError("backing passed")) as resolve):
+            with self.assertRaisesRegex(ValueError, "original backing"):
+                CLOSE(source, target, "geli", "btrfs", 1001)
+            resolve.assert_not_called()
+            session["backing"] = "/dev/md0"
+            with self.assertRaisesRegex(ValueError, "backing passed"):
+                CLOSE(source, target, "geli", "btrfs", 1001)
+            resolve.assert_called_once_with(strict=True)
 
     def test_partition_create_requires_a_fresh_original_identity_and_device_flush(self):
         identity = {"partition_uuid": "test-uuid", "serial": "test-disk", "offset_bytes": 512,
