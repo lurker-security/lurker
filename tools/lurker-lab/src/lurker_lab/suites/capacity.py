@@ -126,7 +126,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         fixture = {"freebsd": "freebsd-storage-fixtures", "netbsd": "netbsd-storage-fixtures"}.get(host_id, "storage-fixtures")
         needed = freebsd_geli_image_bytes(recipe['parameters']['filesystem']) if operation == 'freebsd-geli-profile' else GIB
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, max(GIB, needed))
-    elif operation in {"linux-create-policy", "linux-cross-mode"}:
+    elif operation in {"linux-create-policy", "linux-cross-mode", "linux-keyslot-payload"}:
         work = GIB
     elif operation == "linux-tagged-mount":
         work = 2 * GIB
