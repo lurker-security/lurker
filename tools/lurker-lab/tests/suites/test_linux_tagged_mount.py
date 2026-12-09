@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -52,6 +53,22 @@ class TaggedMountTests(unittest.TestCase):
         self.assertTrue(all(check(target, control)))
         self.assertEqual([call[0] for call in ledger.mock_calls], ["close_target", "read_control", "close_control"])
         control.payload.assert_called_once_with("privileged", content=b"control")
+
+    def test_timed_out_product_keeps_its_original_process_identity(self):
+        root = Path("/assigned/work")
+        fixture = TaggedSource("/usr/lib/lurker/bin/lurker", "/usr/bin/sudo", "/usr/bin/losetup",
+                               root, root / "run", "l06-0123456789abcdef-target")
+        process = Mock(pid=321)
+        process.wait.side_effect = subprocess.TimeoutExpired(["lurker"], 120)
+        birth = {"pid": 321, "start_ticks": 457}
+        with patch("lurker_lab.suites.linux_tagged_mount_control.subprocess.Popen", return_value=process), \
+             patch("lurker_lab.suites.linux_tagged_mount_control.linux_process_identity", return_value=birth):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                fixture.execute_product(["lurker"])
+        self.assertEqual(fixture.timeout_process, birth)
+        self.assertFalse(fixture.cleanup_owned())
+        process.kill.assert_not_called()
+        process.terminate.assert_not_called()
 
     def test_shared_loop_is_rejected_before_the_first_close(self):
         target = Mock(claim=(8, 147), **{"identify.return_value": (12, ("253:1", "/dev/loop12", "8:1", 147), "lurker_target")})
