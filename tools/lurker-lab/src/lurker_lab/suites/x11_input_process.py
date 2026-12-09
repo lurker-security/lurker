@@ -49,6 +49,7 @@ class X11InputProcess:
         self._first = None
         self._action = request['action']
         self._output_bytes = 0
+        self._tool = tool.copy()
         gate_in, gate_out = os.pipe()
         try:
             self.process = subprocess.Popen([sys.executable, '-I', '-S', '-B', '-c', _BOOTSTRAP,
@@ -61,6 +62,7 @@ class X11InputProcess:
             raise
         finally:
             os.close(gate_in)
+        self._gate = gate_out
         self._readers = [self.process.stdout, self.process.stderr]
         self._writer = self.process.stdin
         for stream in [*self._readers, *([self._writer] if self._writer else [])]:
@@ -71,21 +73,42 @@ class X11InputProcess:
             self._identity['signature'] = process_identity(self.process.pid, 'UTC')
             if not self._identity['signature']:
                 self._failure = 'input-process-birth-unavailable'
-            elif sha256_file(tool['path']) != tool['sha256']:
-                self._failure = 'input-tool-changed'
-            elif os.write(gate_out, b'X') != 1:
-                self._failure = 'input-gate-incomplete'
         except (OSError, subprocess.TimeoutExpired):
             self._failure = 'input-launch-unproven'
-        finally:
-            os.close(gate_out)
         if self._failure:
+            self._close_gate()
             self._close_input()
 
     @property
     def identity(self):
         """Return the original birth for the owner's journal before private input."""
         return self._identity.copy()
+
+    def _close_gate(self):
+        if self._gate is not None:
+            os.close(self._gate)
+            self._gate = None
+
+    def refuse(self):
+        """Withhold an uncommitted dispatch without signaling its original child."""
+        self._failure = self._failure or 'input-owner-refused'
+        self._close_input()
+        self._close_gate()
+
+    def _release(self):
+        if self._gate is None:
+            return
+        try:
+            if sha256_file(self._tool['path']) != self._tool['sha256']:
+                self._failure = 'input-tool-changed'
+            elif os.write(self._gate, b'X') != 1:
+                self._failure = 'input-gate-incomplete'
+        except OSError:
+            self._failure = 'input-launch-unproven'
+        finally:
+            self._close_gate()
+        if self._failure:
+            self._close_input()
 
     def _close_input(self):
         self._pending = memoryview(b'')
@@ -98,7 +121,8 @@ class X11InputProcess:
         if not 0 <= wait <= 0.05:
             raise ValueError('desktop input poll interval is outside its bound')
         if self._readers or self._writer:
-            readable, writable, _ = select.select(self._readers, [self._writer] if self._writer else [], [], wait)
+            writing = [self._writer] if self._writer and self._gate is None else []
+            readable, writable, _ = select.select(self._readers, writing, [], wait)
             for stream in readable:
                 try:
                     chunk = os.read(stream.fileno(), 4096)
@@ -134,6 +158,7 @@ class X11InputProcess:
         if self._first is not None:
             return deepcopy(self._first)
         deadline = time.monotonic() + timeout_seconds
+        self._release()
         terminal = False
         while time.monotonic() < deadline:
             terminal = self.pump(min(0.05, max(0, deadline - time.monotonic())))

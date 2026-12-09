@@ -99,6 +99,24 @@ class PrivateX11InputProcessTests(unittest.TestCase):
         result = self.launch('raise SystemExit(0)', {'action': 'focus'}).observe(5)
         self.assertEqual((result['status'], result['input_complete'], result['output_eof']), ('passed', True, True))
 
+    def test_even_a_command_without_text_waits_for_owner_observation(self):
+        child = self.launch('from pathlib import Path\nPath("executed").touch()', {'action': 'focus'})
+        self.assertTrue(child.identity['signature'])
+        for _ in range(5):
+            self.assertFalse(child.pump(0.02))
+        self.assertFalse((self.root / 'executed').exists())
+        self.assertEqual(child.observe(5)['status'], 'passed')
+        self.assertTrue((self.root / 'executed').is_file())
+
+    def test_owner_refusal_withholds_the_command_and_private_input(self):
+        child = self.launch('from pathlib import Path\nPath("executed").touch()')
+        child.refuse()
+        result = child.observe(5)
+        self.assertEqual((result['status'], result['reason'], result['exit'], result['retained'], result['input_complete']),
+                         ('failed', 'input-owner-refused', 125, False, False))
+        self.assertFalse((self.root / 'executed').exists())
+        self.assert_private(result)
+
     def test_unrecorded_birth_never_releases_the_command_or_private_input(self):
         marker = self.root / 'executed'
         with patch('lurker_lab.suites.x11_input_process.process_identity', return_value=None):
@@ -135,7 +153,7 @@ class PrivateX11InputProcessTests(unittest.TestCase):
             # simulates a changed executable while the original child is gated.
             checked.side_effect = lambda path: sha256_file(path) if checked.call_count == 1 else '0' * 64
             child = self.launch('from pathlib import Path\nPath("executed").touch()')
-        result = child.observe(5)
+            result = child.observe(5)
         self.assertEqual((result['status'], result['reason'], result['exit'], result['retained'], result['input_complete']),
                          ('failed', 'input-tool-changed', 125, False, False))
         self.assertFalse((self.root / 'executed').exists())
