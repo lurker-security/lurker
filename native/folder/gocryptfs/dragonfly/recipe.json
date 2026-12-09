@@ -6,7 +6,7 @@
   "go_fuse_module_version": "v2.12.1-0.20261018182834-2d50fff207d7",
   "stock_wire_header_revision": "e17b9176356e3afb3427d71c21108a8a849cd4d5",
   "stock_wire_header": "sys/vfs/fuse/fuse_abi.h",
-  "stock_wire_header_installed": false,
+  "stock_wire_header_sha256": "0f74fd0c9e3b84c454029777b75cf7b5aac207bef5d10dff2a5af16043fb9936",
   "toolchain": "go1.26.11 dragonfly/amd64",
   "jobs": 1,
   "cgo_enabled": false,

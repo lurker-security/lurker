@@ -1,5 +1,4 @@
-/* Compile/run on DragonFly only. Published stock wire header is supplied with
- * -I to the exact source tree; it is not presented as an installed header. */
+/* Compile and run on DragonFly with the verified stock wire header. */
 #include <sys/param.h>
 #include <sys/types.h>
 #include <sys/stat.h>

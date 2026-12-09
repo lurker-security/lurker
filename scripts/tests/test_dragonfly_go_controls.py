@@ -1,9 +1,11 @@
 """Check that the DragonFly Go component recipe records the required test names."""
 
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import re
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -11,6 +13,9 @@ SCRIPT = ROOT / "native/folder/gocryptfs/dragonfly/build.py"
 SPEC = importlib.util.spec_from_file_location("dragonfly_go_controls", SCRIPT)
 controls = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(controls)
+FREEZE_SPEC = importlib.util.spec_from_file_location("dragonfly_go_freeze", SCRIPT.with_name("freeze.py"))
+freeze = importlib.util.module_from_spec(FREEZE_SPEC)
+FREEZE_SPEC.loader.exec_module(freeze)
 
 
 def event_log(*events):
@@ -56,6 +61,24 @@ class DragonFlyGoControls(unittest.TestCase):
                 controls.root_mount_evidence(rows, [root | {"readonly": True}])
             with self.assertRaisesRegex(RuntimeError, "one observed root"):
                 controls.root_mount_evidence(rows, [root, root])
+
+    def test_wire_header_uses_installed_or_supplied_pinned_bytes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            native = base / "include"
+            installed = native / "vfs/fuse/fuse_abi.h"
+            supplied = base / "base-source/sys/vfs/fuse/fuse_abi.h"
+            header = b"required wire ABI fixture"
+            pin = hashlib.sha256(header).hexdigest()
+            supplied.parent.mkdir(parents=True)
+            supplied.write_bytes(header)
+            self.assertEqual(freeze.wire_header(base, pin, native), (supplied, False))
+            installed.parent.mkdir(parents=True)
+            installed.write_bytes(header)
+            self.assertEqual(freeze.wire_header(base, pin, native), (installed, True))
+            installed.write_bytes(b"changed native ABI")
+            with self.assertRaisesRegex(RuntimeError, "differs from the pinned input"):
+                freeze.wire_header(base, pin, native)
 
 
 if __name__ == "__main__":
