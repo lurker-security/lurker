@@ -26,7 +26,7 @@ Record the exit, ordered event trace, case counts and digest of each output.
 | T18 | Render an empty presentation scope, then a host with one BLOCKED case and no log. | Show “No cases” for the empty scope. Use no zero-denominator bar. The blocked case has a reason and no broken log link. |
 | T19 | Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint. | All eleven workers finish the passing fixture. Compare the event trace to the fixed command list. Require zero model calls and the same report bytes on replay. |
 
-T01, T03, T06–T10 and T19 use a reduced planner fixture with one required case per host.
+T01, T03, T05–T10 and T19 use a reduced planner fixture with one required case per host.
 T15 uses synthetic repeated cases solely to test counting and presentation.
 For each template test, render the host summary, host detail, round summary and round detail.
 Open the output with the network disabled. Check local links and fragment targets.
@@ -42,7 +42,8 @@ Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/) and [set
 | T01 | `test_console_collection.py` compares case keys from the default and alternate site files. The console collects through all eleven changed aliases. The tool probe invokes four local fixtures at the configured Mac paths. | — |
 | T02 | `test_coordinator.py` checks the four invalid inputs through the console. Each exits 64 with the invalid field and leaves no output directory. | — |
 | T03 | `test_console_collection.py` probes a duplicate native identity on two aliases and the wrong distribution on a third. These hosts get no launch. The console collects eight passing receipts from the other hosts. | — |
-| T04–T05 | `test_bootstrap.py`, `test_source.py`, `test_bootstrap_jobs.py`, `test_coordinator.py`. The lost-reply control resumes observation of the original accepted worker and checks that the request stays unchanged. | Verify current stock bootstrap and a lost reply with exactly one build and one terminal receipt per key. |
+| T04 | `test_bootstrap.py`, `test_source.py` and `test_bootstrap_jobs.py` cover bootstrap and bundle validation. | Verify current stock bootstrap. |
+| T05 | `test_console_collection.py` drops the accepted launch reply for one worker. The second collection reuses the request. The round has one launch, one fixture command and one terminal receipt per planned key. | — |
 | T06–T07 | `test_console_collection.py` uses the console planner and collector with one case per host and a local SSH substitute. It verifies the deadline exit, late transfer, duplicate receipt count, first report bytes, and offline replay on eleven hosts. `test_publication.py` checks the same report rules directly. | — |
 | T08–T10 | `test_console_collection.py` sends each damaged input through collection. Separate rounds distinguish a partial pass claim from a valid first failure. In the failure round, one host reports a missing driver and nine pass. | — |
 | T11 | `test_storage_smoke.py` and `test_coordinator.py` exercise timeout and worker observation. | Verify timeout, original lock retention and recollection in one test. |
