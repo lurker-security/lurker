@@ -41,9 +41,14 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
-    if (recipe['operation'] == 'release-build' and recipe['host'] in {'fedora', 'gentoo'}
-            and 'gocryptfs' in recipe['parameters']['backends']):
-        return {'sdk.go-runtime-license'}
+    if recipe['operation'] == 'release-build':
+        backends = recipe['parameters']['backends']
+        required = set()
+        if recipe['host'] in {'fedora', 'gentoo'} and 'gocryptfs' in backends:
+            required.add('sdk.go-runtime-license')
+        if recipe['host'] == 'gentoo' and 'cryptomator' in backends:
+            required.add('sdk.java-runtime-image')
+        return required
     if recipe['operation'] == 'netbsd-cryfs-mapping' or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
     if recipe.get('id') == 'D05':
