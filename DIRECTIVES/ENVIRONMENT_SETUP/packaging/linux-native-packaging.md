@@ -22,6 +22,11 @@ dependencies so its private libraries do not become public system providers.
 The build receipt records the RPM's own digest. Use the native package manager
 to verify and install the package.
 
+On Fedora, install `libcurl-devel` for the CryFS build. Install `zlib-ng` from
+the same source RPM build as `zlib-ng-compat`. Fedora puts the license notice in
+`zlib-ng`. The stager verifies the source RPM, license identifier, and notice
+ownership before it copies the file. The build records the notice path and digest.
+
 The RPM includes public CLI and desktop entries and the private helper under
 `/usr/lib/lurker`. Administrator authorization and FUSE device access follow
 the host policy. Sign release packages through the distribution's normal
