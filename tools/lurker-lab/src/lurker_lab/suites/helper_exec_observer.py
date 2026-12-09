@@ -8,7 +8,7 @@ from .linux_exec_watch import linux_exec_watch_source
 from .linux_guard import guard_owner
 from .linux_helper_observer_channel import helper_observer_frame, read_helper_observer_initial
 from .linux_process_identity import (decode_linux_process_stat, decode_linux_process_status, linux_proc_bytes,
-                                     linux_process_boot, linux_process_identity, linux_process_stat)
+                                     linux_process_boot, linux_process_identity, linux_process_stat, linux_original_process_absence)
 
 
 def same_exec_process(left, right):
@@ -16,7 +16,7 @@ def same_exec_process(left, right):
             {key: value for key, value in right.items() if key != 'state'})
 
 
-def serve_helper_exec(packet, control_fd=0, output_fd=1):
+def serve_helper_exec(packet, control_fd=0, output_fd=1, activity_type=None):
     from datetime import datetime, timezone
     import os
     import select
@@ -85,12 +85,16 @@ def serve_helper_exec(packet, control_fd=0, output_fd=1):
         controls = {}
         unexpected = 0
         begun = False
+        activity = activity_type(owner, native, application, terminal, handles) if activity_type is not None else None
 
         def on_execute(pid):
             nonlocal unexpected
             matches = [value for value in controls.values() if value['process']['pid'] == pid]
             if not matches:
-                unexpected += 1
+                if activity is not None and begun:
+                    activity.record(pid)
+                else:
+                    unexpected += 1
                 return
             value = matches[0]
             if (value['observed'] or terminal(value['fd'])
@@ -145,17 +149,23 @@ def serve_helper_exec(packet, control_fd=0, output_fd=1):
                     raise ValueError('execution observer first control is incomplete')
                 begun = True
                 helper_observer_frame(output_fd, {'schema': 1, 'state': 'begun'})
+            elif activity is not None and set(message) == {'schema', 'action', 'phase'} and message['action'] == 'phase':
+                if not begun or terminal(application_fd):
+                    raise ValueError('desktop execution phase requires its original live application')
+                activity.advance(message['phase'])
+                helper_observer_frame(output_fd, {'schema': 1, 'state': 'phase', 'phase': message['phase']})
             elif message == {'schema': 1, 'action': 'finish'}:
                 if (not begun or set(controls) != {'before', 'after'} or not terminal(application_fd)
                         or any(not value['observed'] or not terminal(value['fd']) for value in controls.values())):
                     raise ValueError('execution observer final original processes are not terminal')
                 retired = watch.close(on_execute)
                 guard_owner(owner)
-                if unexpected or retired['events'] != 2 or time.monotonic() >= deadline or terminal(guardian_fd):
+                activity_proof = {'activity': activity.finish(retired)} if activity is not None else {}
+                if unexpected or (activity is None and retired['events'] != 2) or time.monotonic() >= deadline or terminal(guardian_fd):
                     raise ValueError('execution observer saw an unexpected helper invocation')
                 helper_observer_frame(output_fd, {'schema': 1, 'state': 'completed', 'observer': native,
                     'application': application, 'controls': {role: value['process'] for role, value in controls.items()},
-                    'unexpected_executions': 0, 'retirement': retired, 'resources_closed': True})
+                    'unexpected_executions': 0, 'retirement': retired, 'resources_closed': True, **activity_proof})
                 return 0
             else:
                 raise ValueError('execution observer control action is outside its fixed protocol')
@@ -177,14 +187,16 @@ def serve_helper_exec(packet, control_fd=0, output_fd=1):
             os.close(descriptor)
 
 
-def helper_exec_observer_source(helper_path='/usr/lib/lurker/bin/lurker-helper'):
+def helper_exec_observer_source(helper_path='/usr/lib/lurker/bin/lurker-helper', *, activity_type=None):
     source = 'import json\n' + '\n'.join(inspect.getsource(value) for value in
              (unique_object, reject_constant, load_json, guard_owner, helper_observer_frame, read_helper_observer_initial,
               linux_proc_bytes, decode_linux_process_stat, decode_linux_process_status, linux_process_boot,
-              linux_process_stat, linux_process_identity, same_exec_process))
+              linux_process_stat, linux_process_identity, linux_original_process_absence, same_exec_process))
     source += '\n' + linux_exec_watch_source() + '\nEXEC_HELPER_PATH=' + repr(helper_path) + '\n'
     source += inspect.getsource(serve_helper_exec)
-    source += '\nraise SystemExit(serve_helper_exec(read_helper_observer_initial(0)))\n'
+    if activity_type is not None:
+        source += '\n' + inspect.getsource(activity_type)
+    source += '\nraise SystemExit(serve_helper_exec(read_helper_observer_initial(0), activity_type=' + ('None' if activity_type is None else activity_type.__name__) + '))\n'
     if len(source.encode()) >= 128 * 1024:
         raise ValueError('helper execution observer exceeds its source bound')
     return source

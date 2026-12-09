@@ -132,7 +132,7 @@ class HelperExecClient:
     def start(self):
         if self.process is not None or (self.root / 'launch.json').exists() or self._remaining() <= 0:
             raise ValueError('helper execution observer cannot repeat its original launch')
-        source = helper_exec_observer_source(self.helper_path)
+        source = self._source()
         request = {'schema': 1, 'lock': self.owner, 'guardian': self.guardian, 'application': self.app_native,
                    'helper_sha256': self.helper_sha256}
         self.process = subprocess.Popen([str(root_path(Path('/usr/bin/sudo').resolve(strict=True))), '-n',
@@ -166,6 +166,15 @@ class HelperExecClient:
             if not self.process.stdin.closed:
                 self.process.stdin.close()
             raise
+
+    def _source(self):
+        return helper_exec_observer_source(self.helper_path)
+
+    def _completion_fields(self):
+        return {'schema', 'state', 'observer', 'application', 'controls', 'unexpected_executions', 'retirement', 'resources_closed'}
+
+    def _retirement_valid(self, value):
+        return value['retirement'] == {'schema': 1, 'events': 2, 'allowed': 2, 'mark_removed': True, 'queue_empty': True, 'file_unchanged': True}
 
     def control(self, role):
         if role not in {'before', 'after'} or role in self.controls or self.ready is None or self.failure:
@@ -242,11 +251,11 @@ class HelperExecClient:
         while self._remaining() > 0 and (self.process.poll() is None or self.readers):
             self._pump(0.05)
         expected_controls = {role: record['native'] for role, record in self.controls.items()}
-        if (set(value) != {'schema', 'state', 'observer', 'application', 'controls', 'unexpected_executions', 'retirement', 'resources_closed'}
+        if (set(value) != self._completion_fields()
                 or value['observer'] != self.ready['observer'] or value['application'] != self.app_native
                 or value['controls'] != expected_controls or set(expected_controls) != {'before', 'after'}
                 or value['unexpected_executions'] != 0 or value['resources_closed'] is not True
-                or value['retirement'] != {'schema': 1, 'events': 2, 'allowed': 2, 'mark_removed': True, 'queue_empty': True, 'file_unchanged': True}
+                or not self._retirement_valid(value)
                 or self.process.poll() != 0 or self.readers or self.frames or self.buffer or self.failure):
             self._fail('helper-exec-observer-completion-unproven')
             raise ValueError('helper execution observer retirement is unproven')
