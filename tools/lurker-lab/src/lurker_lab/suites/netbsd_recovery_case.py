@@ -6,7 +6,7 @@ import os
 from .installed_helper import installed_package_unchanged
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
-from .netbsd_cgd_parameters import read_cgd_ffs_sidecar
+from .netbsd_cgd_parameters import read_cgd_sidecar
 from .netbsd_recovery_recipe import SIDECAR_CHECKS, netbsd_recovery_recipe
 
 
@@ -33,18 +33,18 @@ def netbsd_fixture_image_hash(directory, expected):
 
 def withhold_netbsd_sidecar(directory, expected, action):
     uid, gid = expected["uid"], expected["gid"]
-    if set(os.listdir(directory)) != {"image", SIDECAR} or read_cgd_ffs_sidecar(directory, "image", uid, gid) != expected:
+    if set(os.listdir(directory)) != {"image", SIDECAR} or read_cgd_sidecar(directory, "image", uid, gid) != expected:
         raise ValueError("CGD refusal requires the original sidecar in its private fixture directory")
     os.rename(SIDECAR, TEMPORARY_SIDECAR, src_dir_fd=directory, dst_dir_fd=directory)
     try:
         os.fsync(directory)
         if (set(os.listdir(directory)) != {"image", TEMPORARY_SIDECAR}
-                or read_cgd_ffs_sidecar(directory, "image-withheld", uid, gid) != expected):
+                or read_cgd_sidecar(directory, "image-withheld", uid, gid) != expected):
             raise ValueError("CGD refusal changed the original sidecar identity")
         return action()
     finally:
         if set(os.listdir(directory)) == {"image", TEMPORARY_SIDECAR}:
-            retained = read_cgd_ffs_sidecar(directory, "image-withheld", uid, gid)
+            retained = read_cgd_sidecar(directory, "image-withheld", uid, gid)
             if retained == expected:
                 os.rename(TEMPORARY_SIDECAR, SIDECAR, src_dir_fd=directory, dst_dir_fd=directory)
                 os.fsync(directory)
@@ -77,7 +77,7 @@ def netbsd_missing_sidecar(case, frontend, fixture, passphrase):
 
         result = withhold_netbsd_sidecar(directory, original, refuse)
         if result["status"] == "completed" and not case.retained:
-            restored = read_cgd_ffs_sidecar(directory, "image", original["uid"], original["gid"])
+            restored = read_cgd_sidecar(directory, "image", original["uid"], original["gid"])
             after = netbsd_fixture_image_hash(directory, claim["source"])
             observed = fixture.call("verify-closed")
             clean = observed["state"]["status"] == "closed" and observed["state"]["next_phase"] == 1

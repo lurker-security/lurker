@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from lurker_lab.suites import storage_payload_worker as worker
-from lurker_lab.suites.netbsd_cgd_parameters import cgd_ffs_parameters
+from lurker_lab.suites.netbsd_cgd_parameters import cgd_parameters
 from test_netbsd_cgd_parameters import SIDE_CAR
 
 
@@ -22,7 +22,7 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
                       "fsid_authority": "descriptor", "mountpoint": root + "/mnt",
                       "root": {"uid": os.getuid(), "gid": os.getgid(), "mode": 0o40700}}
         source = {"device": 5, "inode": 31, "uid": os.getuid(), "gid": os.getgid(), "mode": 0o100600}
-        sidecar = source | {"inode": 32, "size": len(SIDE_CAR), "profile": cgd_ffs_parameters(SIDE_CAR)}
+        sidecar = source | {"inode": 32, "size": len(SIDE_CAR), "profile": cgd_parameters(SIDE_CAR)}
         cgd = {"path": "/dev/cgd0d", "unit": "cgd0", "cipher": "aes-xts",
                "backing": {"authority": "VNDIOCGET", "source_device": 5, "source_inode": 31}}
         self.chain = {"system": "NetBSD", "boot": "123", "image": root + "/source/image", "source": source,
