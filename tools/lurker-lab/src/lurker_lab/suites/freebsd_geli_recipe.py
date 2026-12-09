@@ -1,4 +1,4 @@
-"""Frozen F01 cases for the installed FreeBSD GELI password profile."""
+"""Frozen F01 and V09 cases for the installed FreeBSD GELI password profile."""
 
 from .catalog import assertion, key_for
 from .schema import case_key
@@ -41,3 +41,17 @@ def freebsd_geli_recipe(filesystem):
             assertion('native-inventory-restored'), assertion('cleanup-complete'),
         ],
     }
+
+
+def freebsd_geli_metadata_recipe():
+    recipe = freebsd_geli_recipe('ufs2')
+    key = 'freebsd/V09/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default'
+    case_key(key)
+    recipe.update(key=key, id='V09', suite='storage')
+    metadata = [assertion('geli-version', 7), assertion('geli-kdf', 'pbkdf2'),
+                assertion('geli-keyslots', 1), assertion('geli-provider-bytes', 536870912)]
+    checks = recipe['assertions']
+    after_checksum = next(index + 1 for index, check in enumerate(checks)
+                          if check['id'] == 'geli-metadata-checksum-valid')
+    checks[after_checksum:after_checksum] = metadata
+    return recipe

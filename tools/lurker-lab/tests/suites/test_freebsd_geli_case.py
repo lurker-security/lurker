@@ -14,8 +14,9 @@ from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.freebsd_geli_case import freebsd_geli_profile_case
-from lurker_lab.suites.freebsd_geli_recipe import OPERATION, freebsd_geli_recipe
+from lurker_lab.suites.freebsd_geli_recipe import OPERATION, freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.qualification_scope import metadata_scope_keys
 from lurker_lab.suites.terminal_worker import output_options
 
 
@@ -38,6 +39,10 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
         self.assertEqual(reader['key'], 'freebsd/V03/veracrypt/apfs/inner/file/mixed/cli/passphrase/none/reader')
         self.assertEqual(reader['requires'], [install])
         self.assertEqual(reader['fixture'], 'reader-seed')
+        metadata, = (catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'V09')
+        self.assertIn(metadata['key'], metadata_scope_keys('freebsd'))
+        self.assertEqual(metadata['requires'], [install])
+        self.assertEqual(metadata['operation'], OPERATION)
         self.assertNotIn(OPERATION, supported_operations('debian'))
         with self.assertRaises(ValueError):
             development_catalog(['debian'], 'a'*64, {'debian': supported_operations('debian')},
@@ -49,10 +54,10 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
         self.assertEqual(output_options(True, patterns)['output_policy'], 'withhold')
         self.assertEqual(patterns['btrfs-converter'], '/usr/local/sbin/ntfs2btrfs failed')
 
-    def run_case(self, filesystem, observed_sector, expected_failure=None):
+    def run_case(self, filesystem, observed_sector, expected_failure=None, *, metadata=False, kdf='pbkdf2'):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
-            recipe = freebsd_geli_recipe(filesystem)
+            recipe = freebsd_geli_metadata_recipe() if metadata else freebsd_geli_recipe(filesystem)
             planned = {'key': recipe['key'], 'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
                        'assertions': [item['id'] for item in recipe['assertions']]}
             case = Case({'deadline': utc_text(utc_now() + timedelta(seconds=600))}, planned, recipe, 'a'*64,
@@ -64,7 +69,8 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
             size_gb, size_bytes = ('4', 4294967296) if filesystem == 'btrfs' else ('0.5', 536870912)
             source = {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o100600, 'links': 1, 'bytes': size_bytes}
             profile = {'sector_bytes': observed_sector, 'cipher': 'aes-xts', 'key_bits': 256,
-                       'iterations': 600000, 'metadata_checksum_valid': True}
+                       'iterations': 600000, 'metadata_checksum_valid': True,
+                       'version': 7, 'kdf': kdf, 'keyslots': 1, 'provider_bytes': size_bytes}
             installed = {'bytes_match': True, 'admin_owned': True}
             bound = {'claim': claim | {'source': source, 'profile': profile},
                      'state': {'status': 'closed', 'release': {'kernel_mds': 0, 'process_references': 0}}}
@@ -116,3 +122,7 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
 
     def test_wrong_sector_fails_original_assertion_and_still_checks_cleanup(self):
         self.run_case('xfs', 4096, expected_failure='geli-sector-bytes')
+
+    def test_metadata_case_requires_a_matching_native_password_profile(self):
+        self.run_case('ufs2', 4096, metadata=True)
+        self.run_case('ufs2', 4096, metadata=True, kdf='unexpected', expected_failure='geli-kdf')

@@ -24,7 +24,7 @@ from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
 from .macos_reopen import macos_reopen_recipe
-from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_recipe
+from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
@@ -127,7 +127,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for backend, privilege in LINUX_DESTINATION_ROUTES)
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
-            additions.append(freebsd_reader_recipe())
+            additions.extend((freebsd_reader_recipe(), freebsd_geli_metadata_recipe()))
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
             additions.extend(openbsd_reader_recipe(filesystem, identifier)

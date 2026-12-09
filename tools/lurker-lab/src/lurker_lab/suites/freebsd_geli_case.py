@@ -5,7 +5,7 @@ import secrets
 
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .freebsd_geli_profile import freebsd_geli_image_bytes
-from .freebsd_geli_recipe import freebsd_geli_recipe
+from .freebsd_geli_recipe import freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .pkg_inputs import administrator_file
@@ -18,7 +18,8 @@ from .storage_smoke_cleanup import cleanup_storage_smoke
 class FreeBSDGeliProfileFixture(FreeBSDStorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         self.filesystem = case.recipe['parameters']['filesystem']
-        expected = freebsd_geli_recipe(self.filesystem)
+        expected = (freebsd_geli_metadata_recipe() if case.recipe['id'] == 'V09'
+                    else freebsd_geli_recipe(self.filesystem))
         self._initialize(case, inputs, identity, environment, owner, expected)
 
     def request_extra(self, action):
@@ -102,6 +103,11 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         case.check('geli-key-bits', profile['key_bits'])
         case.check('geli-iterations', profile['iterations'])
         case.check('geli-metadata-checksum-valid', profile['metadata_checksum_valid'])
+        if case.recipe['id'] == 'V09':
+            case.check('geli-version', profile['version'])
+            case.check('geli-kdf', profile['kdf'])
+            case.check('geli-keyslots', profile['keyslots'])
+            case.check('geli-provider-bytes', profile['provider_bytes'])
         released = bound['state']['release']
         case.check('closed-source-release', bound['state']['status'] == 'closed'
                    and released['kernel_mds'] == 0 and released['process_references'] == 0)
