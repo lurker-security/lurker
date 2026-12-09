@@ -69,8 +69,8 @@ def fetch_pinned(record, cache):
     return destination
 
 
-def extract_sdk(archive, destination, *, root="go", source_links=None):
-    """Require one top directory, regular files, no links and bounded expansion."""
+def extract_sdk(archive, destination, *, root="go", source_links=None, preserve_links=False):
+    """Require one top directory, bounded expansion and only explicitly allowed links."""
     destination = Path(destination)
     if destination.exists() or destination.is_symlink():
         raise ValueError("SDK destination already exists")
@@ -110,37 +110,47 @@ def extract_sdk(archive, destination, *, root="go", source_links=None):
             if not target.is_relative_to(temporary / root) or not target.is_file() or target.is_symlink():
                 raise ValueError("source archive link has no regular in-tree target")
             output.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(target, output)
-            output.chmod(0o755 if target.stat().st_mode & 0o111 else 0o644)
+            if preserve_links:
+                output.symlink_to(link)
+            else:
+                shutil.copyfile(target, output)
+                output.chmod(0o755 if target.stat().st_mode & 0o111 else 0o644)
         (temporary / root).chmod(0o700)
         os.replace(temporary / root, destination)
 
 
-def verify_sdk(archive, destination, *, root="go"):
+def verify_sdk(archive, destination, *, root="go", source_links=None):
     destination = Path(destination)
     if destination.is_symlink() or not destination.is_dir() or destination.stat().st_uid != os.getuid():
         raise ValueError("retained SDK must be a login-owned directory")
     expected, total = {}, 0
+    links = dict(source_links or {})
     with tarfile.open(archive, "r:gz") as source:
         for member in source:
             path = PurePosixPath(member.name)
             if path.is_absolute() or ".." in path.parts or not path.parts or path.parts[0] != root:
                 raise ValueError("unsafe SDK archive path")
-            if not (member.isfile() or member.isdir()):
-                raise ValueError("SDK archive contains a link or special file")
             if member.isdir():
                 continue
             name = str(PurePosixPath(*path.parts[1:]))
             total += member.size
             if name in expected or total > 4 * 1024**3 or len(expected) >= 200000:
                 raise ValueError("invalid SDK archive inventory")
+            if member.issym() and links.pop(name, None) == member.linkname:
+                expected[name] = {"symlink": member.linkname}
+                continue
+            if not member.isfile():
+                raise ValueError("SDK archive contains a link or special file")
             with source.extractfile(member) as incoming:
                 digest = hashlib.file_digest(incoming, "sha256").hexdigest()
             expected[name] = {"sha256": digest, "bytes": member.size, "mode": 0o755 if member.mode & 0o111 else 0o644}
+    if links:
+        raise ValueError("source archive links differ from their fixed allowlist")
     actual = {}
     for path in destination.rglob("*"):
         if path.is_symlink():
-            raise ValueError("retained SDK contains a symbolic link")
+            actual[str(path.relative_to(destination))] = {"symlink": os.readlink(path)}
+            continue
         if path.is_dir():
             continue
         if not path.is_file():

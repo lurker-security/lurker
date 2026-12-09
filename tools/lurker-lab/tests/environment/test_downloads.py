@@ -40,6 +40,30 @@ class DownloadTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "digest mismatch"):
                 fetch_pinned({"sha256": digest}, directory)
 
+    def test_retained_sdk_requires_exact_allowed_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "source.tar.gz"
+            with tarfile.open(archive, "w:gz") as output:
+                notice = tarfile.TarInfo("sdk/legal/java.base/LICENSE")
+                notice.size = 6
+                output.addfile(notice, io.BytesIO(b"notice"))
+                link = tarfile.TarInfo("sdk/legal/jdk.net/LICENSE")
+                link.type, link.linkname = tarfile.SYMTYPE, "../java.base/LICENSE"
+                output.addfile(link)
+            destination = root / "installed"
+            links = {"legal/jdk.net/LICENSE": "../java.base/LICENSE"}
+            extract_sdk(archive, destination, root="sdk", source_links=links, preserve_links=True)
+            verify_sdk(archive, destination, root="sdk", source_links=links)
+            installed = destination / "legal/jdk.net/LICENSE"
+            self.assertEqual(str(installed.readlink()), "../java.base/LICENSE")
+            with self.assertRaisesRegex(ValueError, "link or special"):
+                verify_sdk(archive, destination, root="sdk")
+            installed.unlink()
+            installed.write_bytes(b"notice")
+            with self.assertRaisesRegex(ValueError, "differs"):
+                verify_sdk(archive, destination, root="sdk", source_links=links)
+
     def test_cleartext_metadata_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "HTTPS"):
             https_bytes("http://example.invalid/sdk")
