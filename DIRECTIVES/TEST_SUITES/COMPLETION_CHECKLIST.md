@@ -73,6 +73,8 @@ The Gentoo package cycle passed. D06 remains open. The stock kernel has UFS writ
 
 Use the [frontend cases](FRONTENDS.md) and [file-encryption cases](FILE_CRYPTO.md) for the exact actions and expected results.
 
+Standing Arch pilot `pilot-20261209T204623Z-332ab69b` passed 18 cases. GnuPG E03, E04, E05, E09, and E10 restored the expected bytes with file mode `0644`. The cases require `0600`. The pilot restored the initial package state. It used product `37e41152` and suite `5de908ab`.
+
 ### Storage and application recovery
 
 | Cases | Work and acceptance |
