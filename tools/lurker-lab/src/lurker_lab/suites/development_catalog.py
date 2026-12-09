@@ -31,12 +31,14 @@ from .linux_cross_mode import cross_mode_recipe
 
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "regression", "implemented",
-                      "freebsd-profile", "linux-keyslots", "linux-cross-mode", "distribution", "openbsd", "netbsd")
+                      "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace",
+                      "distribution", "openbsd", "netbsd")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
-                  "cross-mode-pilot": "linux-cross-mode", "netbsd-pilot": "netbsd"}
+                  "cross-mode-pilot": "linux-cross-mode", "ufs2-namespace-pilot": "linux-ufs2-namespace",
+                  "netbsd-pilot": "netbsd"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd'}
@@ -57,6 +59,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("keyslot development selection requires Linux hosts")
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
         raise ValueError("cross-mode development selection requires Linux hosts")
+    if suite == "linux-ufs2-namespace" and not set(hosts) <= LINUX:
+        raise ValueError("UFS2 namespace development selection requires Linux hosts")
     if suite == "distribution" and not set(hosts) <= DISTRIBUTION_CASES.keys():
         raise ValueError("distribution development requires an implemented native distribution case for every selected host")
     if suite == "openbsd" and set(hosts) != {"openbsd"}:
@@ -89,6 +93,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
         if suite == "linux-cross-mode":
             additions.append(cross_mode_recipe(host))
+        if suite == "linux-ufs2-namespace":
+            additions.append(storage_case_recipe(host, "L05"))
         if suite == "distribution":
             additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
         if suite in {"frontend", "implemented"}:
