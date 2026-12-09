@@ -9,6 +9,8 @@ from .bundles import load_json
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .storage_fixture_case import LinuxStorageFixture
+from .freebsd_fixture_case import FreeBSDStorageFixture
+from .storage_payload_profile import stable_storage_chain
 
 
 def storage_payload_bootstrap():
@@ -22,7 +24,7 @@ runpy.run_module('lurker_lab.suites.storage_payload_worker',run_name='__main__')
 
 def storage_payload_case(case,inputs,fixture,input_directory,phase):
     case.guard()
-    if (not isinstance(fixture,LinuxStorageFixture) or fixture.case is not case or phase not in {'write','namespace','append','verify'}
+    if (not isinstance(fixture,(LinuxStorageFixture,FreeBSDStorageFixture)) or fixture.case is not case or phase not in {'write','namespace','append','verify'}
             or case.status!='PASS' or case.retained or fixture.uncertain or fixture.state is None
             or fixture.state['status']!='open' or os.geteuid()==0 or os.getuid()!=fixture.identity.uid):
         raise ValueError('encrypted payload case requires its original admitted login-user fixture')
@@ -32,12 +34,15 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase):
     offset=len(case.steps)
     if [step['id'] for step in case.recipe['assertions'][offset:offset+len(identifiers)]]!=identifiers:
         raise ValueError('encrypted payload case cannot run before its frozen native assertion prefix')
+    freebsd=isinstance(fixture,FreeBSDStorageFixture)
+    profile='installed-freebsd-storage-v1' if freebsd else 'installed-linux-storage-v1'
     chain=fixture.state['current_chain'];request={'schema':1,'lock':fixture.owner,'image':fixture.claim['image'],
-              'expected_image':fixture.claim['source'],'loop':chain['loop']['loop'],
+              'expected_image':fixture.claim['source'],('md' if freebsd else 'loop'):(chain['md']['unit'] if freebsd else chain['loop']['loop']),
               'mountpoint':fixture.claim['mountpoint'],'expected_mount':chain['mount']}
-    manifest={'schema':1,'profile':'installed-linux-storage-v1','transaction':fixture.transaction,'phase':phase,
+    manifest={'schema':1,'profile':profile,'transaction':fixture.transaction,'phase':phase,
               'uid':fixture.identity.uid,'gid':os.getgid(),'sudo':fixture.identity.sudo,'inputs':str(input_directory),
               'journal':str(case.work/('mounted-'+phase)),'chain_request':request,'expected_chain':chain}
+    if freebsd:manifest['compiler']=inputs.tools['cc']
     manifest_path=case.work/('mounted-'+phase+'-manifest.json')
     descriptor=os.open(manifest_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
     with os.fdopen(descriptor,'wb') as stream:stream.write(json_bytes(manifest));stream.flush();os.fsync(stream.fileno())
@@ -57,7 +62,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase):
         optional={'source_before','source_after','source_after_error_type','error_type','retained_native_probe'}
         if (not isinstance(value,dict) or not required<=set(value)<=required|optional
                 or type(value['schema']) is not int or value['schema']!=1 or value['scope']!='encrypted-mounted-payload'
-                or value['profile']!='installed-linux-storage-v1' or value['phase']!=phase
+                or value['profile']!=profile or value['phase']!=phase
                 or value['product_qualification'] is not False or value['native_children_terminal'] is not True
                 or type(value['pid']) is not int or value['pid']!=operation['process']['pid']
                 or type(value['uid']) is not int or value['uid']!=fixture.identity.uid
@@ -95,11 +100,9 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase):
     case.add_evidence('mounted-'+phase+'-observation',value)
     case.add_evidence('mounted-'+phase+'-claim',claim)
     for entry,identifier in zip(receipt['actions'],identifiers):case.check(identifier,entry['status']=='PASS')
-    def stable(observation):
-        if not isinstance(observation,dict) or not isinstance(observation.get('btrfs'),dict):return None
-        return observation|{'btrfs':{key:item for key,item in observation['btrfs'].items() if key!='bytes_used'}}
+    stable=stable_storage_chain
     expected=json_bytes(stable(chain))
-    matched=(value['status']=='PASS' and operation['exit']==0 and value.get('source_after_error_type') is None
+    matched=(stable(chain) is not None and value['status']=='PASS' and operation['exit']==0 and value.get('source_after_error_type') is None
              and 'retained_native_probe' not in value
              and json_bytes(stable(value.get('source_before')))==expected
              and json_bytes(stable(value.get('source_after')))==expected
