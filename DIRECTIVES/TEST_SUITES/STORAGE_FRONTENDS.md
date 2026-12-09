@@ -48,6 +48,7 @@ Send credentials only through `Case.private_terminal_operation()`. Withhold all 
 Normal close must carry no credential or Linux loop source claim.
 
 For FreeBSD S03, run the installed CLI through the assigned `/usr/local/bin/sudo` with `-n --`.
+For NetBSD S03, run the installed CLI through the assigned `/usr/pkg/bin/sudo` with the same options.
 Verify the sudo executable and its ancestors are administrator-controlled before dispatch.
 Use this invocation for create, open, normal close, and failure cleanup.
 Keep the suite worker and mounted payload actions under the login user.
@@ -609,7 +610,7 @@ Run the real Linux process-metadata controls only on Linux. Keep synthetic proof
 These component controls do not qualify an installed helper.
 
 The command constructors, recipes, private channels, both frontends, Linux fixture authority, and mounted worker bridge are implemented.
-Linux and FreeBSD CLI and helper orchestrations are selectable in development runs.
+Linux, FreeBSD and NetBSD CLI and helper orchestrations are selectable in development runs.
 Their installed-product receipts establish each native result. Use FREEBSD_STORAGE.md for the GELI/UFS2 source chain.
 The independent native Linux encrypted fixture controller is also implemented.
 The private-helper create policy, source-lease admission, and root retirement are connected to private JSON.

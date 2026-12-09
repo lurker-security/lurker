@@ -34,13 +34,14 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
+STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd'}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite not in DEVELOPMENT_SUITES:
         raise ValueError("unknown development suite")
-    if suite == 'storage' and not set(hosts) <= LINUX | {'freebsd'}:
-        raise ValueError('storage development selection currently requires Linux or FreeBSD hosts')
+    if suite == 'storage' and not set(hosts) <= STORAGE_HOSTS:
+        raise ValueError('storage development selection currently requires Linux, FreeBSD, or NetBSD hosts')
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
     if suite == 'regression' and not set(hosts) <= LINUX | {'freebsd'}:
@@ -62,7 +63,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(sqlite_profile_recipe(host))
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
-        if suite in {"storage", "implemented"} and host in LINUX | {'freebsd'}:
+        if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
