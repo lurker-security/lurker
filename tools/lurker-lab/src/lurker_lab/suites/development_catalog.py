@@ -4,7 +4,7 @@ import hashlib
 
 from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
-from .catalog import LINUX, pilot_catalog
+from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
@@ -76,8 +76,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("Destination refusal development selection requires Linux hosts")
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
-    if suite == 'regression' and not set(hosts) <= STORAGE_HOSTS:
-        raise ValueError('regression development selection currently requires Linux, FreeBSD, or NetBSD hosts')
+    if suite == 'regression' and 'macos' in hosts:
+        raise ValueError('regression development selection currently requires Linux or BSD hosts')
     if suite == 'freebsd-profile' and set(hosts) != {'freebsd'}:
         raise ValueError('FreeBSD GELI profile development requires the FreeBSD host')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:
@@ -115,7 +115,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "dragonfly-abi":
             additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite == "regression":
-            additions.append(sqlite_profile_recipe(host))
+            additions.append(bounded_close_recipe(host))
+            if host in STORAGE_HOSTS:
+                additions.append(sqlite_profile_recipe(host))
         if suite == "linux-btrfs":
             additions.extend((linux_btrfs_recipe(host), linux_luks_refusal_recipe(host),
                               linux_duplicate_recipe(host), linux_busy_recipe(host), storage_options_recipe(host)))

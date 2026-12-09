@@ -67,21 +67,28 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="distribution")
 
     def test_regression_selection_freezes_r01_only_on_admitted_native_hosts(self):
-        hosts = sorted(LINUX | {'freebsd', 'netbsd'})
+        sqlite_hosts = sorted(LINUX | {'freebsd', 'netbsd'})
+        hosts = sorted(set(HOST_IDS) - {'macos'})
         registered = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(hosts, '1' * 64, registered, suite='regression')
         self.assertEqual(catalog['kind'], 'regression-pilot')
         sqlite = [row for row in rows if row['id'] == 'R01']
-        self.assertEqual([row['host'] for row in sqlite], hosts)
+        self.assertEqual([row['host'] for row in sqlite], sqlite_hosts)
         for row in sqlite:
             self.assertEqual(len(row['requires']), 1)
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
-        self.assertEqual(len(rows), 9 * len(hosts))
+        bounded = [row for row in rows if row['id'] == 'R05']
+        self.assertEqual([row['host'] for row in bounded], hosts)
+        for row in bounded:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual((recipe['artifact_kind'], recipe['phase'], row['requires']), ('source', 'source', []))
+            self.assertEqual(recipe['parameters']['exact_test'], 'session_close::tests::timeout_leaves_worker_alive_to_complete')
+        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')
-        with self.assertRaisesRegex(ValueError, 'Linux, FreeBSD, or NetBSD'):
-            development_catalog(['openbsd'], '1' * 64, registered, suite='regression')
+        with self.assertRaisesRegex(ValueError, 'requires Linux or BSD'):
+            development_catalog(['macos'], '1' * 64, registered, suite='regression')
 
     def test_l05_selection_freezes_one_luks2_file_route_per_linux_host(self):
         registry = {host: supported_operations(host) for host in HOST_IDS}

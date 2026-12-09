@@ -14,7 +14,7 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.catalog import pilot_recipes
+from lurker_lab.suites.catalog import bounded_close_recipe, pilot_recipes
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.workspace import BuildInputs, script_tests, workspace_check, workspace_tests
 from test_schema import plan
@@ -96,6 +96,24 @@ class WorkspaceAdapterTests(unittest.TestCase):
         result = self.case("B02").run(lambda item: workspace_tests(item, self.inputs))
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["steps"][-1]["id"], "test-count")
+
+    def test_bounded_close_runs_exactly_the_named_component_control(self):
+        exact = 'session_close::tests::timeout_leaves_worker_alive_to_complete'
+        artifact = next(value for value in self.cargo_artifacts() if value['package_id'] == 'lurker-cli')
+        binary = str(self.root / 'target' / 'lurker-test')
+        artifact.update(profile={'test': True}, executable=binary)
+        output = [json.dumps(artifact), '{"reason":"build-finished","success":true}',
+                  f'     Running unittests src/main.rs ({binary})', 'running 1 test', f'test {exact} ... ok',
+                  'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s']
+        log = '\n'.join(output)
+        self.executable('cargo-fixture', 'import sys\n'
+                        f'assert sys.argv[1:7] == ["test", "--locked", "--package", "lurker-cli", "--bin", "lurker"]\n'
+                        f'assert sys.argv[-3:] == {[exact, "--", "--exact"]!r}\n'
+                        f'print({log!r})')
+        case = self.case('B02', lambda recipe: recipe.update(bounded_close_recipe('openbsd')), host='openbsd')
+        result = case.run(lambda item: workspace_tests(item, self.inputs))
+        self.assertEqual(result['status'], 'PASS')
+        self.assertEqual(result['steps'][-1]['id'], 'bounded-close-control-observed')
 
     def test_dragonfly_workspace_tests_build_and_use_the_frozen_native_observer(self):
         source = self.source / "native/folder/gocryptfs/dragonfly/native.c"

@@ -55,8 +55,8 @@ def source_clean(case, inputs):
                duration_ms=sum(result["duration_ms"] for result in operations), log=last["published_log"])
 
 
-def cargo_argv(inputs, action):
-    return [inputs.tools["cargo"], action, "--locked", "--workspace", "--message-format=json-render-diagnostics",
+def cargo_argv(inputs, action, selection=('--workspace',)):
+    return [inputs.tools["cargo"], action, "--locked", *selection, "--message-format=json-render-diagnostics",
             "--color", "never", "--jobs", str(inputs.jobs)]
 
 
@@ -87,19 +87,29 @@ def workspace_check(case, inputs):
 
 def workspace_tests(case, inputs):
     source_clean(case, inputs)
-    argv = cargo_argv(inputs, "test")
-    if case.recipe["host"] == "dragonflybsd":
-        argv = dragonfly_test_argv(case, inputs, argv)
+    exact = case.recipe['parameters'].get('exact_test')
+    if exact:
+        argv = cargo_argv(inputs, 'test', ('--package', 'lurker-cli', '--bin', 'lurker')) + [exact, '--', '--exact']
+    else:
+        argv = cargo_argv(inputs, 'test')
+        if case.recipe['host'] == 'dragonflybsd':
+            argv = dragonfly_test_argv(case, inputs, argv)
     observed = {}
 
     def collect(result):
-        observed.update(cargo_observations.tests(Path(result["log"]).read_bytes(), inputs.source))
+        log = Path(result['log']).read_bytes()
+        observed.update(cargo_observations.tests(log, inputs.source))
+        if exact:
+            expected_line = f'test {exact} ... ok'.encode()
+            observed['bounded_close_control_observed'] = log.splitlines().count(expected_line) == 1
         case.add_evidence("cargo-test-programs", observed)
 
     case.command("cargo-test-exit", argv, inputs.source, inputs.environment, collect=collect)
     case.check("test-count", observed["executed"])
     case.check("test-records-complete", observed["complete"])
     case.check("test-failure-count", observed["failed"])
+    if exact:
+        case.check('bounded-close-control-observed', observed['bounded_close_control_observed'])
 
 
 def script_tests(case, inputs):

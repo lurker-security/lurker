@@ -110,6 +110,18 @@ def assertion(identifier, expected=True, comparison="exact"):
     return {"id": identifier, "comparison": comparison, "expected": expected}
 
 
+def bounded_close_recipe(host):
+    if host not in HOST_IDS or host == 'macos':
+        raise ValueError('bounded close control requires Linux or BSD')
+    return {'schema': 1, 'key': key_for(host, 'R05'), 'id': 'R05', 'host': host, 'suite': 'regression',
+            'operation': 'workspace-tests', 'artifact_kind': 'source', 'timeout_seconds': 7200,
+            'requires': [], 'fixture': 'source', 'privilege': 'login-user', 'phase': 'source', 'cleanup': 'none',
+            'parameters': {'exact_test': 'session_close::tests::timeout_leaves_worker_alive_to_complete'},
+            'assertions': [assertion('source-clean'), assertion('cargo-test-exit', 0), assertion('test-count', 1),
+                           assertion('test-records-complete'), assertion('test-failure-count', 0),
+                           assertion('bounded-close-control-observed')]}
+
+
 def pilot_recipes(host, lockfile_sha256):
     if host not in HOST_IDS:
         raise ValueError("unknown native pilot profile")
