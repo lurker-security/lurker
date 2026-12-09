@@ -130,7 +130,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_storage_options_freezes_v08_and_preserves_the_mac_policy(self):
         for host in ('debian', 'netbsd', 'macos'):
             with self.subTest(host=host):
-                frozen = verify_archive(self.prepare(host=host, suite='storage-options'))
+                frozen = verify_archive(self.prepare(host=host, suite='storage-options', identifier=f'v08-{host}'))
                 [row] = [row for row in frozen['plan']['plan'] if row['id'] == 'V08']
                 self.assertEqual(frozen['catalog']['kind'], 'storage-options-pilot')
                 recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
