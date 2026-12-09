@@ -14,6 +14,7 @@ NATIVE = runpy.run_path(str(SCRIPT))
 CONFIGURE = NATIVE["configured_cohort"]
 BUDGET = NATIVE["measured_budget"]
 MEASURE = NATIVE["measure_cohort"]
+AFTER_REBOOT = NATIVE["reopened_guest"]
 
 
 def root_table():
@@ -121,3 +122,21 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "assigned shutdown fixture"):
             MEASURE("root", Path("/another/image"), Path("/another/mountpoint"), query)
         query.assert_not_called()
+
+    def test_reopen_requires_a_new_boot_and_the_same_guest_service_and_backing(self):
+        config = CONFIGURE("root", self.target, self.query)
+        guest = {"machine": "4fb04770-1560-49c7-afea-d28399cd21e8", "release": "15.1-RELEASE-p8",
+                 "cli_sha256": "a" * 64}
+        backing = {"path": "/fixture/image", "device": 10, "inode": 20, "bytes": 512 * 1024**2}
+        receipt = config | {"status": "ready", "guest": guest, "backing": backing}
+        after = config | {"boot": "{ sec = 1796840291, usec = 8170 } Wed Dec  9 18:18:11 2026"}
+        current = backing | {"device": 12}
+        self.assertEqual(AFTER_REBOOT(after, receipt, current, guest), after | {
+            "status": "ready-to-reopen", "previous_boot": config["boot"], "guest": guest, "backing": current})
+        for current_config, current_backing, current_guest in (
+                (config, current, guest), (after | {"cohort_sha256": "0" * 64}, current, guest),
+                (after | {"watchdog_seconds": 17}, current, guest),
+                (after, current | {"inode": 21}, guest), (after, current, guest | {"cli_sha256": "b" * 64})):
+            with self.subTest(config=current_config, backing=current_backing, guest=current_guest):
+                with self.assertRaises(ValueError):
+                    AFTER_REBOOT(current_config, receipt, current_backing, current_guest)

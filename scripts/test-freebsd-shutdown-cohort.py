@@ -16,7 +16,9 @@ import time
 
 SERVICE = Path("/usr/local/etc/rc.d/lurker_shutdown")
 PACKAGE_SCRIPT = Path("/usr/local/share/lurker/host-setup/freebsd/lurker_shutdown")
+CLI = Path("/usr/local/bin/lurker")
 FIXTURE = Path("/var/db/lurker-lab/freebsd-shutdown-fixture")
+BOOT = re.compile(r"\{ sec = ([1-9][0-9]*), usec = ([0-9]{1,6}) \} .+")
 
 
 def administrator_path(path):
@@ -79,7 +81,7 @@ def configured_cohort(account, mountpoint, query=native):
         raise ValueError("The native shutdown watchdog requires a positive timeout in seconds")
     service_digest = hashlib.sha256(installed).hexdigest()
     boot = query(["/sbin/sysctl", "-n", "kern.boottime"]).strip()
-    if re.fullmatch(r"\{ sec = [1-9][0-9]*, usec = [0-9]+ \} .+", boot) is None:
+    if BOOT.fullmatch(boot) is None:
         raise ValueError("The current FreeBSD boot identity is unavailable")
     cohort = json.dumps({"service_sha256": service_digest, "plan": plan}, sort_keys=True).encode()
     return {"status": "configured", "boot": boot, "service_sha256": service_digest,
@@ -121,7 +123,7 @@ def fixture_path(path):
     administrator_path(path.parent)
 
 
-def mounted_fixture(account, source, mountpoint, query=native):
+def backing_file(account, source, mountpoint):
     fixture_path(mountpoint)
     fixture_path(source)
     if source.is_relative_to(mountpoint):
@@ -130,6 +132,11 @@ def mounted_fixture(account, source, mountpoint, query=native):
     if (info.st_mode != stat.S_IFREG | 0o600 or info.st_uid != pwd.getpwnam(account).pw_uid
             or info.st_nlink != 1 or info.st_size != 512 * 1024**2):
         raise ValueError("The rehearsal requires the original private 512 MiB source file")
+    return {"path": str(source), "device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}
+
+
+def mounted_fixture(account, source, mountpoint, query=native):
+    backing = backing_file(account, source, mountpoint)
     mounts = mount_rows(query(["/sbin/mount", "-p"]), mountpoint)
     if (len(mounts) != 1 or re.fullmatch(r"/dev/md(?:0|[1-9][0-9]*)\.eli", mounts[0][0]) is None
             or mounts[0][2] != "fusefs" or set(mounts[0][3].split(",")) & {"ro", "rw"} != {"rw"}):
@@ -137,12 +144,12 @@ def mounted_fixture(account, source, mountpoint, query=native):
     provider = Path(mounts[0][0])
     unit = provider.stem
     geom = [line.strip() for line in query(["/sbin/geom", "md", "list", unit]).splitlines() if line.strip()]
-    expected = ("type: vnode", "access: read-write", f"length: {info.st_size}",
-                f"ident: MD-DEV{info.st_dev}-INO{info.st_ino}")
+    expected = ("type: vnode", "access: read-write", f"length: {backing['bytes']}",
+                f"ident: MD-DEV{backing['device']}-INO{backing['inode']}")
     if (geom[:3] != [f"Geom name: {unit}", "Providers:", f"1. Name: {unit}"]
-            or not all(geom.count(line) == 1 for line in expected) or not os.path.samestat(info, source.lstat())):
+            or not all(geom.count(line) == 1 for line in expected) or backing_file(account, source, mountpoint) != backing):
         raise ValueError("The FreeBSD memory disk differs from the assigned backing file")
-    return provider, {"path": str(source), "device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}
+    return provider, backing
 
 
 def measure_cohort(account, source, mountpoint, query=native):
@@ -161,6 +168,35 @@ def measure_cohort(account, source, mountpoint, query=native):
     return measured_budget(config, record, backing) | {"rehearsal": record}
 
 
+def guest_identity(query=native):
+    uuid = query(["/sbin/sysctl", "-n", "kern.hostuuid"]).strip()
+    release = query(["/usr/bin/uname", "-r"]).strip()
+    if (re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", uuid) is None
+            or uuid == "00000000-0000-0000-0000-000000000000" or re.fullmatch(r"[0-9][A-Za-z0-9_.+-]*", release) is None):
+        raise ValueError("The guest requires a stable FreeBSD identity and kernel release")
+    administrator_path(CLI)
+    if not CLI.is_file() or not CLI.stat().st_mode & 0o111:
+        raise ValueError("The original installed Lurker CLI is unavailable")
+    with CLI.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    return {"machine": uuid, "release": release, "cli_sha256": digest}
+
+
+def reopened_guest(config, receipt, backing, guest):
+    if not isinstance(receipt, dict) or receipt.get("status") != "ready" or receipt.get("guest") != guest:
+        raise ValueError("The reboot requires the original authorized guest and installed CLI")
+    earlier = BOOT.fullmatch(receipt.get("boot", "")) if isinstance(receipt.get("boot"), str) else None
+    now = BOOT.fullmatch(config["boot"])
+    if earlier is None or now is None or tuple(map(int, now.groups())) <= tuple(map(int, earlier.groups())):
+        raise ValueError("The original guest has no new native boot identity")
+    if any(receipt.get(field) != config[field] for field in ("cohort_sha256", "watchdog_seconds")):
+        raise ValueError("The shutdown service or watchdog changed during reboot")
+    original = receipt.get("backing")
+    if not isinstance(original, dict) or any(original.get(field) != backing[field] for field in ("path", "inode", "bytes")):
+        raise ValueError("The original GELI image changed during reboot")
+    return config | {"status": "ready-to-reopen", "previous_boot": receipt["boot"], "guest": guest, "backing": backing}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--account", required=True)
@@ -169,9 +205,10 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--rehearsal", type=Path, help="Administrator-owned timing receipt from the original cohort close")
     mode.add_argument("--measure", action="store_true", help="Close the assigned test fixture normally and measure the cohort")
+    mode.add_argument("--after-reboot", type=Path, help="Administrator-owned original ready receipt from --rehearsal")
     args = parser.parse_args()
-    if bool(args.source) != (args.measure or args.rehearsal is not None):
-        parser.error("Use --source with --measure or --rehearsal")
+    if bool(args.source) != (args.measure or args.rehearsal is not None or args.after_reboot is not None):
+        parser.error("Use --source with --measure, --rehearsal, or --after-reboot")
     try:
         if platform.system() != "FreeBSD" or os.geteuid() != 0:
             raise ValueError("The shutdown cohort check requires a FreeBSD administrator")
@@ -183,7 +220,14 @@ def main():
                 raise ValueError("The original close timing must be a JSON object")
             provider, backing = mounted_fixture(args.account, args.source, args.mountpoint)
             result = (measured_budget(result, receipt.get("rehearsal", receipt), backing)
-                      | {"mounted_provider": str(provider), "backing": backing})
+                      | {"mounted_provider": str(provider), "backing": backing, "guest": guest_identity()})
+        if args.after_reboot:
+            receipt = json.loads(administrator_file(args.after_reboot))
+            backing = backing_file(args.account, args.source, args.mountpoint)
+            if (mount_rows(native(["/sbin/mount", "-p"]), args.mountpoint) or not args.mountpoint.is_dir()
+                    or any(args.mountpoint.iterdir())):
+                raise ValueError("The original mountpoint is not an empty unmounted directory after reboot")
+            result = reopened_guest(result, receipt, backing, guest_identity())
         print(json.dumps(result, sort_keys=True))
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(2, str(error) + "\n")
