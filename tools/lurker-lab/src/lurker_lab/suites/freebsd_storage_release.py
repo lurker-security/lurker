@@ -2,6 +2,7 @@
 
 from .freebsd_md_backing import freebsd_md_backing
 from .freebsd_md_identity import freebsd_md_units
+from .freebsd_fstat import freebsd_fstat_empty
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
 from .pkg_guard import guard_owner, root_path
@@ -57,18 +58,9 @@ def freebsd_storage_unreferenced(claim, query):
         return records
     check_source()
     before = md_references()
-    references = output(['/usr/bin/fstat', '-m', *paths]).splitlines()
-    if (not references or references[0].split()[:4] != ['USER', 'CMD', 'PID', 'FD']
-            or references[0].split()[-1:] != ['NAME'] or len(references) > 100000):
-        raise ValueError('FreeBSD retirement process inventory has an unknown shape')
-    for line in references[1:]:
-        if not line.strip(): continue
-        fields = line.split()
-        if len(fields) < 4 or not fields[2].isascii() or not fields[2].isdecimal() or int(fields[2]) <= 0:
-            raise ValueError('FreeBSD retirement process reference has an unknown identity')
-        raise ValueError('FreeBSD original source or fixture directory still has a process reference')
+    probes = freebsd_fstat_empty(paths, query)
     if md_references() != before:
         raise ValueError('FreeBSD MD reference inventory changed during source retirement')
     check_source()
     guard_owner(owner)
-    return {'kernel_mds': 0, 'process_references': 0, 'observed_md_units': len(before), 'native_fstat_probes': 1}
+    return {'kernel_mds': 0, 'process_references': 0, 'observed_md_units': len(before), 'native_fstat_probes': probes}

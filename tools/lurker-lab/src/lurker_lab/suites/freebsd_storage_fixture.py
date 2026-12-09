@@ -7,6 +7,7 @@ from .freebsd_md_backing import freebsd_md_backing
 from .freebsd_md_identity import freebsd_md_units
 from .freebsd_storage_identity import administrator_freebsd_storage_source, observe_freebsd_storage
 from .freebsd_storage_release import freebsd_storage_unreferenced
+from .freebsd_fstat import freebsd_fstat_empty
 from .freebsd_geli_profile import read_geli_smoke_profile
 from .freebsd_state import parse_mounts
 from .linux_guard import save_record
@@ -207,11 +208,7 @@ def freebsd_fixture_operation(request):
                 if os.listdir(claim['source_parent']):
                     raise ValueError('FreeBSD fixture must retain unbound product files')
                 root_path('/usr/bin/fstat')
-                result = query(['/usr/bin/fstat', '-m', claim['source_parent'], claim['mountpoint']])
-                lines = result['stdout'].decode('utf-8', 'strict').splitlines()
-                if (result['exit'] != 0 or result['stderr'] or not lines or lines[0].split()[:4] != ['USER', 'CMD', 'PID', 'FD']
-                        or lines[0].split()[-1:] != ['NAME'] or any(line.strip() for line in lines[1:])):
-                    raise ValueError('FreeBSD empty fixture still has unknown or live native references')
+                freebsd_fstat_empty([claim['source_parent'], claim['mountpoint']], query)
             else:
                 freebsd_fixture_source(claim)
                 if os.listdir(claim['source_parent']) != ['image']:
@@ -232,7 +229,7 @@ def administrator_freebsd_fixture_source():
     source = administrator_freebsd_storage_source().rsplit('\ntry:\n raw=', 1)[0]
     source += '\nFREEBSD_STORAGE_FIXTURE_BASE=' + repr(FREEBSD_STORAGE_FIXTURE_BASE) + '\n'
     source += '\n'.join(inspect.getsource(function) for function in
-                        (save_record, freebsd_md_units, freebsd_md_backing, freebsd_storage_unreferenced,
+                        (save_record, freebsd_md_units, freebsd_md_backing, freebsd_fstat_empty, freebsd_storage_unreferenced,
                          freebsd_fixture_directories, freebsd_fixture_source, freebsd_fixture_operation))
     source += '''
 try:
