@@ -168,7 +168,7 @@ def parse_args(argv=None):
     except InvalidOperation:
         parser.error("Disposable file images must be between 0.0625 and 1 GiB")
     options.root = options.root.resolve(strict=True)
-    if not options.root.is_dir() or not options.root.is_relative_to(Path("/tmp")):
+    if not options.root.is_dir() or not options.root.is_relative_to(Path("/tmp").resolve()):
         parser.error("--root must name an existing directory beneath /tmp")
     options.binary = options.binary.resolve(strict=True)
     private_binary(options.binary)

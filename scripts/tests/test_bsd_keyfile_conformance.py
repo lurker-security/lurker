@@ -17,7 +17,8 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="lurker-keyfile-selftest-", dir="/tmp")
         self.addCleanup(self.temporary.cleanup)
-        self.parent = Path(self.temporary.name)
+        self.parent = Path(self.temporary.name).resolve()
+        os.chown(self.parent, -1, os.getegid())
 
     def suite(self, backend="geli"):
         return HARNESS.BSDKeyfileSuite(SimpleNamespace(
