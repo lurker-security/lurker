@@ -78,11 +78,14 @@ class PilotCatalogTests(unittest.TestCase):
     def test_skip_policy_is_fixed_by_native_scope(self):
         self.assertEqual(len(allowed_skips("debian")), 14)
         self.assertEqual(len(allowed_skips("freebsd")), 12)
-        self.assertEqual(len(allowed_skips("macos")), 19)
+        self.assertEqual(len(allowed_skips("macos")), 20)
         self.assertEqual(len(allowed_skips("openbsd")), 12)
         self.assertFalse(any("RetainedNativeInputs" in name for name in allowed_skips("freebsd")))
         self.assertFalse(any("freebsd_lkl" in name for name in allowed_skips("freebsd")))
         self.assertFalse(any("openbsd_lkl" in name for name in allowed_skips("openbsd")))
+        elf_audit = "test_stage_unix.PackagingPolicy.test_real_elf_dependency_audit_executes_metadata_tools_only"
+        self.assertIn(elf_audit, allowed_skips("macos"))
+        self.assertNotIn(elf_audit, allowed_skips("debian"))
 
 
 if __name__ == "__main__":
