@@ -98,6 +98,12 @@ Do not admit a caller alias or the rest of `/libexec`. Run the native loader con
 Use the FreeBSD runtime linker specification:
 https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.0-RELEASE&query=rtld&sektion=1
 
+For native FreeBSD and DragonFly PKG files, accept symlink modes 0700, 0755, and 0777 with zero payload bytes.
+Require root/wheel ownership, the exact declared target, and matching checksums and manifest permissions.
+Reject other modes, special bits, hard links, and targets outside the package.
+Run `test_pkg_package.py` with a private 0077 umask. FreeBSD applies the umask when it creates a symlink:
+https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/kern/vfs_syscalls.c
+
 ## Mac release controls
 
 Use the native Mac adapter in `tools/lurker-lab/src/lurker_lab/suites/macos_release.py` for B04.
