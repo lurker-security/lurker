@@ -117,6 +117,16 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires the macOS host'):
             self.prepare(host='freebsd', suite='macos-images')
 
+    def test_luks_metadata_freezes_twelve_installed_linux_cases(self):
+        frozen = verify_archive(self.prepare(host='debian', suite='linux-luks-metadata'))
+        rows = frozen['plan']['plan']
+        selected = [row for row in rows if row['id'] == 'V09']
+        install = next(row['key'] for row in rows if row['id'] == 'B05')
+        self.assertEqual(frozen['catalog']['kind'], 'luks-metadata-pilot')
+        self.assertEqual(len(selected), 12)
+        self.assertTrue(all(row['requires'] == [install] for row in selected))
+        self.assertIn('V09 LUKS1 and LUKS2 profiles', frozen['presentation']['limits'][0])
+
     def test_distribution_plan_freezes_the_registered_recipes_storage_fixtures(self):
         root = self.prepare(host="gentoo", suite="distribution")
         frozen = verify_archive(root)

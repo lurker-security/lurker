@@ -1,0 +1,29 @@
+"""Freeze the native Linux LUKS file metadata and credential cases."""
+
+from itertools import product
+
+from .catalog import LINUX, assertion, key_for
+from .storage_commands import linux_create_cipher
+
+
+OPERATION = 'linux-luks-metadata'
+METADATA_PROFILES = tuple(product(('luks1', 'luks'), ('aes', 'serpent', 'twofish'), ('passphrase', 'keyfile')))
+
+
+def linux_metadata_recipe(host, backend, cipher, credential):
+    profile = {'backend': backend, 'cipher': cipher}
+    linux_create_cipher(profile)
+    if host not in LINUX or credential not in ('passphrase', 'keyfile'):
+        raise ValueError('V09 requires its assigned Linux file and credential profile')
+    names = ('installed-artifact-match', 'storage-inventory-readable', 'metadata-source-admitted',
+             *(('metadata-keyfile-private',) if credential == 'keyfile' else ()),
+             'metadata-create-terminal-protocol', 'metadata-create-exit', 'metadata-header-matches',
+             'metadata-authenticate-terminal-protocol', 'metadata-authenticate-exit',
+             'metadata-closed-source-preserved', 'installed-source-unchanged',
+             'native-inventory-restored', 'cleanup-complete')
+    return {'schema': 1, 'key': f'{host}/V09/{backend}/btrfs/inner/file/mixed/cli/{credential}/{cipher}/default',
+            'id': 'V09', 'host': host, 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
+            'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')], 'fixture': 'encrypted-file',
+            'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
+            'parameters': {'metadata_profile': profile, 'credential': credential},
+            'assertions': [assertion(name, 0 if name.endswith('-exit') else True) for name in names]}

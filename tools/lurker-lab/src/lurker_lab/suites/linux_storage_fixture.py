@@ -12,7 +12,9 @@ from .linux_storage_identity import (administrator_storage_source, linux_mapper_
 from .linux_process_identity import linux_process_stat
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity
+from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile
+from .storage_commands import linux_create_cipher
 
 
 STORAGE_FIXTURE_BASE='/var/db/lurker-lab/storage-fixtures'
@@ -51,7 +53,9 @@ def storage_fixture_source(claim):
                 or record['links']!=1 or record['bytes']!=536870912
                 or (claim['source'] is not None and record!=claim['source'])):
             raise ValueError('installed storage image differs from its private original source')
-        profile=read_luks2_profile(descriptor)
+        backend, cipher = linux_create_cipher(claim.get('metadata_profile'))
+        reader = read_luks1_profile if backend == 'luks1' else read_luks2_profile
+        profile = reader(descriptor, cipher=cipher)
         if claim['profile'] is not None and profile!=claim['profile']:
             raise ValueError('installed storage metadata differs from its original created profile')
         if storage_source_record(os.lstat(claim['image']))!=record:
@@ -60,19 +64,25 @@ def storage_fixture_source(claim):
     finally:os.close(descriptor)
 
 
-def storage_fixture_operation(request, *, allow_ufs=False):
+def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False):
     import fcntl
     import os
     from pathlib import Path
     import pwd
     import re
     fields = {'schema','lock','transaction','action'}
-    if (not isinstance(request,dict) or set(request) not in (fields, fields | {'filesystem'})
+    optional = {'metadata_profile'} if allow_metadata else {'filesystem'}
+    if (not isinstance(request,dict) or set(request) not in (fields, fields | optional)
             or type(request['schema']) is not int or request['schema']!=1
             or not isinstance(request['transaction'],str) or re.fullmatch('[a-f0-9]{32}',request['transaction']) is None
             or request['action'] not in {'prepare','inspect','bind-source','verify-closed','observe-open-write','observe-close-write',
                 'observe-open-append','observe-close-append','observe-open-verify','observe-close-verify','retire'}):
         raise ValueError('installed storage fixture request differs from its fixed contract')
+    metadata = request.get('metadata_profile')
+    if allow_metadata:
+        if (metadata is None or request['action'] not in {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}):
+            raise ValueError('metadata fixture requires its original closed-file profile and action')
+        linux_create_cipher(metadata)
     owner=guard_owner(request['lock']);action=request['action'];transaction=request['transaction']
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs)
     kind=route['type']
@@ -90,7 +100,7 @@ def storage_fixture_operation(request, *, allow_ufs=False):
                'source_parent':leaves['source'],'image':str(prefix/'source/image'),'mountpoint':leaves['mnt'],
                'source_parent_identity':mount_root_metadata(os.lstat(leaves['source'])),
                'mountpoint_identity':mount_root_metadata(os.lstat(leaves['mnt'])),'source':None,'profile':None,
-               **route_field}
+               **route_field, **({'metadata_profile': metadata} if metadata is not None else {})}
         state={'schema':1,'status':'prepared','next_phase':0,'original_chain':None,'current_chain':None}
         save_record(journal/'claim.json',claim);save_record(journal/'state.json',state)
     else:
@@ -98,6 +108,8 @@ def storage_fixture_operation(request, *, allow_ufs=False):
         claim=load_json(root_path(journal/'claim.json').read_bytes());state=load_json(root_path(journal/'state.json').read_bytes())
         if claim.get('filesystem') != route_field.get('filesystem'):
             raise ValueError('installed storage fixture changed its frozen filesystem')
+        if claim.get('metadata_profile') != metadata:
+            raise ValueError('installed storage fixture changed its original metadata profile')
         if (claim['scope']!='installed-storage-fixture' or claim['lock']!=owner or claim['transaction']!=transaction
                 or claim['image']!=str(prefix/'source/image') or claim['source_parent']!=str(prefix/'source')
                 or claim['mountpoint']!=str(prefix/'mnt')):
@@ -194,17 +206,19 @@ def storage_fixture_operation(request, *, allow_ufs=False):
     finally:os.close(descriptor)
 
 
-def administrator_storage_fixture_source(*, allow_ufs=False):
+def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=False):
     source=administrator_storage_source(allow_ufs=allow_ufs).rsplit('\ntry:\n raw=',1)[0]
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
-    source+='\n'.join(inspect.getsource(function) for function in
-             (root_directory,save_record,encrypted_control_unreferenced,storage_fixture_directories,
-              storage_fixture_source,storage_fixture_operation))
+    functions = [root_directory, save_record, encrypted_control_unreferenced, storage_fixture_directories,
+                 linux_create_cipher, storage_fixture_source, storage_fixture_operation]
+    if allow_metadata:
+        functions.extend((decode_luks1_profile, read_luks1_profile))
+    source += '\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('installed storage fixture request exceeds its bound')
- print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r}),sort_keys=True,allow_nan=False))
+ print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r},allow_metadata={allow_metadata!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'installed storage fixture refused'}}))
  raise SystemExit(1)

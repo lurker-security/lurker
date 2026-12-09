@@ -21,6 +21,7 @@ from .linux_btrfs_recipe import linux_btrfs_recipe
 from .linux_busy_recipe import linux_busy_recipe
 from .linux_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
+from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
@@ -42,7 +43,7 @@ from .linux_tagged_mount import tagged_mount_recipe
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
-                      "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images")
+                      "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "linux-luks-metadata")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "create-refusal-pilot": "linux-create-refusal",
@@ -51,7 +52,8 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "netbsd-pilot": "netbsd",
-                  "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images"}
+                  "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
+                  'luks-metadata-pilot': 'linux-luks-metadata'}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd'}
@@ -74,6 +76,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('FreeBSD GELI profile development requires the FreeBSD host')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:
         raise ValueError("keyslot development selection requires Linux hosts")
+    if suite == 'linux-luks-metadata' and not set(hosts) <= LINUX:
+        raise ValueError('LUKS metadata development selection requires Linux hosts')
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
         raise ValueError("cross-mode development selection requires Linux hosts")
     if suite == "linux-ufs2-namespace" and not set(hosts) <= LINUX:
@@ -129,6 +133,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(linux_device_policy_recipe(host))
         if suite == "linux-keyslots":
             additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
+        if suite == 'linux-luks-metadata':
+            additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
         if suite == "linux-cross-mode":
             additions.append(cross_mode_recipe(host))
         if suite == "linux-ufs2-namespace":

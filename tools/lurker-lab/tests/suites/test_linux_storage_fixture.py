@@ -117,6 +117,17 @@ class StorageFixtureControls(unittest.TestCase):
         self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, allow_ufs=True)['state']['status'],
                          'retired')
 
+    def test_metadata_fixture_cannot_rebind_its_profile_or_observe_a_mount(self):
+        request = self.request | {'metadata_profile': {'backend': 'luks1', 'cipher': 'serpent'}}
+        with self.assertRaises(ValueError):
+            storage_fixture_operation(request)
+        prepared = storage_fixture_operation(request, allow_metadata=True)
+        self.assertEqual(prepared['claim']['metadata_profile'], request['metadata_profile'])
+        for change in ({'action': 'observe-open-write'}, {'action': 'inspect', 'metadata_profile': {'backend': 'luks1', 'cipher': 'aes'}}):
+            with self.assertRaises(ValueError):
+                storage_fixture_operation(request | change, allow_metadata=True)
+        self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, allow_metadata=True)['state']['status'], 'retired')
+
     def test_ufs2_close_proves_the_original_driver_is_terminal_before_release(self):
         self.owner['host_id'] = 'fedora'
         request = self.request | {'filesystem': {'type': 'ufs2', 'driver_sha256': 'a' * 64}}

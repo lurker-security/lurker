@@ -23,14 +23,14 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")
         linux_common = debian - {"debian-ufs2-helper"}
-        self.assertEqual(len(debian), 34)
+        self.assertEqual(len(debian), 35)
         self.assertIn("debian-ufs2-helper", debian)
         self.assertIn("credential-smoke", linux_common)
         self.assertEqual(supported_operations("ubuntu"), linux_common | {"linux-ufs1-file"})
         self.assertEqual(supported_operations("freebsd"),
                          (linux_common - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage",
                                           "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
-                                          "linux-create-refusal"})
+                                          "linux-create-refusal", "linux-luks-metadata"})
                          | {"freebsd-geli-profile"})
         bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
                                                        "freebsd-geli-profile"}

@@ -48,7 +48,8 @@ def required_capabilities(recipe):
         return {'host.netbsd-fuse'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
-    if recipe.get('id') in {'V01', 'V04', 'V05', 'V06'} and recipe['parameters']['profile']['native_filesystem'] == 'btrfs':
+    if recipe['operation'] == 'linux-luks-metadata' or (
+            recipe.get('id') in {'V01', 'V04', 'V05', 'V06'} and recipe['parameters']['profile']['native_filesystem'] == 'btrfs'):
         return {'kernel.module.dm_crypt', 'kernel.module.btrfs'}
     if recipe['operation'] == 'linux-ufs1-file':
         return {'kernel.module.dm_crypt', 'kernel.module.ufs'}
