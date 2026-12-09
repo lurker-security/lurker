@@ -78,6 +78,38 @@ class DurableCoordinatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed after preparation"):
             prepare_transfer(self.root)
 
+    def test_lost_launch_reply_observes_the_accepted_worker_without_retransferring(self):
+        accepted = None
+
+        def native_job(_transport, _python, _tools, _digest, action, job_root, *arguments):
+            nonlocal accepted
+            if action == "launch":
+                self.assertIsNone(accepted)
+                accepted = (job_root, arguments[1])
+                raise RuntimeError("SSH reply lost after native launch")
+            if accepted is None:
+                return {"status": "absent"}
+            self.assertEqual(job_root, accepted[0])
+            return {"status": "terminal", "result": {"worker": "original"}}
+
+        prefix = "lurker_lab.suites.coordinator."
+        with patch(prefix + "HostLock") as lock, \
+             patch(prefix + "resolve", return_value={"python": self.fixture.runtime["python"]}), \
+             patch(prefix + "transfer_file", side_effect=self.transfer) as transfer, \
+             patch(prefix + "remote_job", side_effect=native_job) as job:
+            interrupted = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+            request = self.root / "launch/debian/request.json"
+            checksum = sha256_file(request)
+            resumed = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+        self.assertTrue(interrupted["lock_retained"])
+        self.assertEqual(interrupted["status"], "unavailable")
+        self.assertEqual(resumed, {"status": "terminal", "result": {"worker": "original"}})
+        self.assertEqual([call.args[4] for call in job.call_args_list], ["observe", "launch", "observe"])
+        self.assertEqual(accepted[1], checksum)
+        self.assertEqual(sha256_file(request), checksum)
+        self.assertEqual(transfer.call_count, 3)
+        lock.return_value.acquire.assert_called_once()
+
     def test_failure_before_request_publication_keeps_the_original_lock_claim(self):
         with patch("lurker_lab.suites.coordinator.HostLock") as lock, \
              patch("lurker_lab.suites.coordinator.prepare_transfer", side_effect=ValueError("controlled input failure")):
