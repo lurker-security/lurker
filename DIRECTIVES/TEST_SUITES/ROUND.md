@@ -1,15 +1,14 @@
 # Round procedure
 
-The following commands specify the interface for the future coordinator.
-Before a live run, have the site administrator provide the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Run the following commands from a clean clone as the operator.
+Before a live run, have the site administrator provide the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Run the installed console commands from a clean clone as the operator.
 
 ```sh
-python scripts/test-round.py run --config site.toml --commit HEAD
-python scripts/test-round.py collect --config site.toml --round ROUND_ID
-python scripts/test-round.py report --round ROUND_ID --output-root ./target/test-rounds
+lurker-test run --config site.toml --repo . --commit HEAD
+lurker-test collect --config site.toml --round ROUND_ID
+lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 ```
 
-`run` resolves a committed revision, prints a new round ID, and waits for the report.
+`run` checks the complete qualification scope before SSH. When the catalog is complete, it resolves the committed revision, prints a new round ID, and waits for the report.
 `collect` resumes observation and evidence transfer for that round.
 `report` renders the verified local evidence without SSH.
 All three commands run without prompts, model services, or AI agents.
