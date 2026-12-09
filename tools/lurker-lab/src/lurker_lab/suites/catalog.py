@@ -211,22 +211,13 @@ def pilot_catalog(hosts, lockfile_sha256, registered):
 
 
 def qualification_catalog(*, mac_usb_assigned=False):
-    from .development_catalog import development_catalog
     from .operations import supported_operations
+    from .qualification_candidates import qualification_candidates
     from .qualification_scope import metadata_scope_keys, reboot_scope_keys, refusal_scope_keys, storage_scope_keys
-    from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 
     registered = {host: supported_operations(host) for host in HOST_IDS}
-    _, rows = development_catalog(HOST_IDS, "0" * 64, registered, suite="implemented")
+    _, rows = qualification_candidates("0" * 64, registered)
     admitted = {row["key"] for row in rows}
-    for selection in ("linux-btrfs", "linux-create-refusal", "linux-luks-metadata"):
-        _, selected = development_catalog(sorted(LINUX), "0" * 64, registered, suite=selection)
-        admitted.update(row["key"] for row in selected)
-    _, options = development_catalog(sorted(STORAGE_OPTION_HOSTS), '0' * 64, registered, suite='storage-options')
-    admitted.update(row['key'] for row in options)
-    for host, selection in (("openbsd", "openbsd"), ("freebsd", "freebsd-profile"), ("netbsd", "netbsd")):
-        _, selected = development_catalog([host], '0' * 64, registered, suite=selection)
-        admitted.update(row['key'] for row in selected)
     required = {key for host in HOST_IDS for key in storage_scope_keys(
         host, mac_usb_assigned=mac_usb_assigned and host == "macos")}
     refusal_keys = {key for host in HOST_IDS for key in refusal_scope_keys(host)}

@@ -1,0 +1,48 @@
+"""Combine executable candidates from all native development selections."""
+
+from lurker_lab.common.inventory import HOST_IDS
+from .catalog import LINUX
+from .development_catalog import DEVELOPMENT_SUITES, DISTRIBUTION_CASES, STORAGE_HOSTS, development_catalog
+from .schema import plan_row
+from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
+
+
+# Unrestricted selections use the full host list. These selections have
+# platform-specific native dependencies or executables.
+SELECTION_HOSTS = {
+    "storage": STORAGE_HOSTS,
+    "linux-btrfs": LINUX,
+    "linux-create-refusal": LINUX,
+    "policy": LINUX,
+    "regression": set(HOST_IDS) - {"macos"},
+    "freebsd-profile": {"freebsd"},
+    "linux-keyslots": LINUX,
+    "linux-cross-mode": LINUX,
+    "linux-ufs2-namespace": LINUX,
+    "linux-tagged-mount": LINUX,
+    "distribution": DISTRIBUTION_CASES.keys(),
+    "openbsd": {"openbsd"},
+    "netbsd": {"netbsd"},
+    "dragonfly-abi": {"dragonflybsd"},
+    "macos-images": {"macos"},
+    "macos-reopen": {"macos"},
+    "linux-luks-metadata": LINUX,
+    "storage-options": STORAGE_OPTION_HOSTS,
+}
+
+
+def qualification_candidates(lockfile_sha256, registered):
+    """Return one frozen recipe per case key, with its original dependencies."""
+    recipes, rows = {}, {}
+    for selection in DEVELOPMENT_SUITES:
+        hosts = sorted(SELECTION_HOSTS.get(selection, HOST_IDS))
+        catalog, selected = development_catalog(hosts, lockfile_sha256, registered, suite=selection)
+        for row in selected:
+            plan_row(row)
+            key, stamp = row["key"], row["recipe_sha256"]
+            recipe = catalog["recipes"][stamp]
+            if key in rows and (rows[key] != row or recipes[stamp] != recipe):
+                raise ValueError("qualification selections disagree on the recipe for " + key)
+            rows[key] = row
+            recipes[stamp] = recipe
+    return {"schema": 1, "kind": "qualification", "recipes": recipes}, [rows[key] for key in sorted(rows)]
