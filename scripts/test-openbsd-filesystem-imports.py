@@ -5,6 +5,7 @@ Run an administrator-owned copy beside test-filesystem-cli.py. All fixture
 passwords remain in memory; receipts retain command names and content hashes.
 """
 import argparse
+from contextlib import contextmanager
 import errno
 import importlib.util
 import json
@@ -68,6 +69,22 @@ def owned_auxiliary(observation, unit, path):
             or re.fullmatch(description, observation) is None):
         raise ValueError("Native vnode does not cover the case's private VeraCrypt auxiliary file")
     return {"device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}
+
+
+@contextmanager
+def native_reader(run, command, mountpoint):
+    if os.path.ismount(mountpoint):
+        raise RuntimeError("Native reader needs its newly created mountpoint")
+    mounted = False
+    try:
+        run(command)
+        mounted = True
+        yield
+    finally:
+        if mounted or os.path.ismount(mountpoint):
+            run(["/sbin/umount", mountpoint])
+        if os.path.ismount(mountpoint):
+            raise RuntimeError("Native reader mount remains after normal unmount")
 
 
 def refused_write(mountpoint):
@@ -201,15 +218,12 @@ def main():
         else:
             native_command = [tool, "-X", "ro", "-o", str(extent["offset"]), auxiliary_image, native_mount]
             result["native_reader_source"] = "VeraCrypt auxiliary image"
-        run(native_command)
-        try:
+        with native_reader(run, native_command, native_mount):
             observed = hashes(native_mount)
             if observed != result["expected_sha256"]:
                 raise RuntimeError("Native encrypted-fixture reader changed payload hashes")
             result["native_reader_sha256"] = observed
             result["native_reader"] = "passed"
-        finally:
-            run(["/sbin/umount", native_mount])
         run([args.backend, "--text", "--non-interactive", "--dismount", image])
         mapped = None
         attached = False
@@ -238,7 +252,7 @@ def main():
             status = payload.terminal([str(args.binary), "unmount", "--type", "veracrypt", "--color=never", str(mountpoint)],
                                       None, 180, directory / f"cli-unmount-{cycle}.log")
             result[f"cli_unmount_{cycle}"] = status
-            if status["exit_code"] or status["timed_out"]:
+            if status["exit_code"] or status["timed_out"] or os.path.ismount(mountpoint):
                 raise RuntimeError("Readonly CLI close failed")
             cli_mounted = False
         result["create_refused"] = refused_create(args.binary, args.filesystem, directory, password)
@@ -258,7 +272,7 @@ def main():
             except (OSError, RuntimeError) as error:
                 result["cleanup_error"] = str(error)
                 result["status"] = "failed"
-        if attached:
+        if attached and not os.path.ismount(native_mount):
             try:
                 run([args.backend, "--text", "--non-interactive", "--dismount", image])
             except Exception as error:
