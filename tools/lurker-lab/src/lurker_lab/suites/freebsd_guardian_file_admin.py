@@ -1,4 +1,4 @@
-"""Stage the assigned FreeBSD guardian file case without using a physical disk."""
+"""Stage FreeBSD guardian cases in a private, lock-bound test fixture."""
 
 import inspect
 import json
@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pwd
 import re
+import runpy
 import shutil
 import stat
 import subprocess
@@ -20,6 +21,7 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, r
 
 
 OBSERVER = "freebsd-platform/test-freebsd-guardian-close.py"
+PARTITION_OBSERVER = "freebsd-platform/test-freebsd-partition-identity.py"
 SCRIPTS = (OBSERVER, "bsd-readers/test-filesystem-cli.py", "bsd-readers/native_mount_snapshot.py")
 FIXTURE_ROOT = "/var/db/lurker-lab/freebsd-guardian-fixtures"
 GUARDIAN = "/usr/local/sbin/lklfuse-host-guardian"
@@ -32,13 +34,23 @@ with os.fdopen(fd,'rb') as stream:sys.stdout.buffer.write(stream.read(65537))"""
 def guardian_file_request(request):
     fields = {"owner", "transaction", "backend", "filesystem", "product_commit", "tools", "tools_sha256",
               "cli_sha256", "guardian_sha256", "pdf", "action"}
-    if (not isinstance(request, dict) or set(request) != fields or request["backend"] not in ("geli", "veracrypt")
+    if (not isinstance(request, dict) or set(request) not in (fields, fields | {"assignments"})
+            or request["backend"] not in ("geli", "veracrypt")
             or request["filesystem"] not in FILE_SIZES or request["action"] not in ("run", "retire")):
-        raise ValueError("guardian file test requires its original case and action")
+        raise ValueError("guardian test requires its original case and action")
     for name, length in (("transaction", 32), ("product_commit", 40),
                          ("tools_sha256", 64), ("cli_sha256", 64), ("guardian_sha256", 64)):
         if not isinstance(request[name], str) or re.fullmatch(rf"[a-f0-9]{{{length}}}", request[name]) is None:
             raise ValueError("guardian file test has an invalid frozen identity")
+    if "assignments" in request:
+        assignments = request["assignments"]
+        required = {"kind", "serial", "bytes", "transport", "partition_uuid"}
+        if (not isinstance(assignments, list) or not assignments
+                or any(not isinstance(item, dict) or set(item) != required
+                       or not all(isinstance(item[key], str) and item[key] for key in required - {"bytes"})
+                       or type(item["bytes"]) is not int or item["bytes"] <= 0 for item in assignments)
+                or len({item["serial"] for item in assignments}) != len(assignments)):
+            raise ValueError("guardian partition test requires bounded, distinct site assignments")
     return guard_owner(request["owner"])
 
 
@@ -47,7 +59,24 @@ def guardian_native(argv):
     return {"exit": result.returncode, "stdout": result.stdout, "stderr": result.stderr}
 
 
-def guardian_refs_absent(directory, target, source):
+def original_partition(directory, claim):
+    program = root_path(directory / Path(PARTITION_OBSERVER).name, single=True)
+    observe = runpy.run_path(str(program))["observe"]
+    return observe(claim["assignment"], claim["filesystem"])
+
+
+def choose_partition(directory, request, uid):
+    for assignment in sorted(request["assignments"], key=lambda item: (item["kind"], item["serial"])):
+        claim = {"uid": uid, "backend": request["backend"], "filesystem": request["filesystem"], "assignment": assignment}
+        try:
+            identity = original_partition(directory, claim)
+        except (OSError, ValueError, SyntaxError, subprocess.SubprocessError):
+            continue
+        return claim | {"identity": identity}
+    return None
+
+
+def guardian_refs_absent(directory, target, source, partition=None):
     prefix = os.fsencode(directory) + b"/"
     inventories = (("/sbin/mount", "-p"), ("/sbin/mdconfig", "-lv"), ("/bin/ps", "-axww", "-o", "command="))
     for argv in inventories:
@@ -63,8 +92,12 @@ def guardian_refs_absent(directory, target, source):
             if any(isinstance(record.get(key), str) and Path(record[key]).is_relative_to(directory)
                    for key in ("source", "intended_mountpoint", "create_target")):
                 return False
+            if partition is not None and record.get("source") == str(source):
+                return False
+    if partition is not None and original_partition(directory, partition) != partition["identity"]:
+        return False
     paths = [str(target)]
-    if source is not None and os.path.lexists(source):
+    if partition is None and source is not None and os.path.lexists(source):
         info = source.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             return False
@@ -73,7 +106,7 @@ def guardian_refs_absent(directory, target, source):
     return True
 
 
-def guardian_receipt(result, directory, login_command):
+def guardian_receipt(result, directory, login_command, partition=None):
     if not 0 < len(result.stdout) <= 8192:
         raise ValueError("guardian file test did not return a bounded receipt name")
     path = Path(load_json(result.stdout)["receipt"])
@@ -85,14 +118,15 @@ def guardian_receipt(result, directory, login_command):
     if data["exit"] != 0 or data["stderr"] or not 0 < len(data["stdout"]) <= 65536:
         raise ValueError("guardian file receipt is outside its size bound")
     record = load_json(data["stdout"])
-    if record.get("source") != str(path.with_name("vault.img")) or record.get("mountpoint") != str(directory / "scratch" / "mount"):
+    source = Path(partition["identity"]["source"]) if partition is not None else path.with_name("vault.img")
+    if record.get("source") != str(source) or record.get("mountpoint") != str(directory / "scratch" / "mount"):
         raise ValueError("guardian file receipt changed its test source or mountpoint")
     names = ("os", "commit", "binary_sha256", "status", "backend", "filesystem", "credential", "sudo_cli", "source_kind",
              "input_sha256", "write_sha256", "append_sha256", "verify_sha256", "initial_root_metadata", "mount_remaining")
     facts = {key: record[key] for key in names if key in record}
     facts["commands"] = [{key: action[key] for key in ("action", "exit_code", "timed_out", "prompts", "guardian_close") if key in action}
                          for action in record["cases"]]
-    return path.with_name("vault.img"), facts
+    return source, facts
 
 
 def administer_guardian_file(request):
@@ -101,13 +135,27 @@ def administer_guardian_file(request):
     directory = root / request["transaction"]
     claim = {key: value for key, value in request.items() if key != "action"}
     target = directory / "scratch" / "mount"
+    partition_path = directory / "partition-claim.json"
+    uses_device = "assignments" in request
     if request["action"] == "run":
         if hash_file(root_path(Path(GUARDIAN).resolve(strict=True), single=True)) != request["guardian_sha256"]:
             raise ValueError("installed guardian differs from its admitted digest")
         directory.mkdir(mode=0o755)
         directory.chmod(0o755)
         (directory / "claim.json").write_text(json.dumps(claim, sort_keys=True))
-        scratch = stage_backing_inputs(directory, request, SCRIPTS)
+        scripts = (*SCRIPTS, PARTITION_OBSERVER) if uses_device else SCRIPTS
+        scratch = stage_backing_inputs(directory, request, scripts)
+        partition = choose_partition(directory, request, owner["uid"]) if uses_device else None
+        if uses_device and partition is None:
+            if not shutil.rmtree.avoids_symlink_attacks:
+                raise ValueError("guardian fixture retirement requires descriptor-relative removal")
+            shutil.rmtree(root_path(directory, directory=True))
+            guard_owner(owner)
+            return {"status": "blocked", "probe": "no-matching-idle-gpt-partition"}
+        if partition is not None:
+            with partition_path.open("x") as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                json.dump(partition, stream)
         account = pwd.getpwuid(owner["uid"])
         for label in ("work", "mount", "home", "tmp"):
             path = scratch / label
@@ -121,22 +169,29 @@ def administer_guardian_file(request):
                 "--commit", request["product_commit"], "--pdf", str(directory / "bitcoin.pdf"),
                 "--backend", request["backend"], "--filesystem", filesystem, "--size-gb", FILE_SIZES[filesystem],
                 "--freebsd-guardian-close", str(directory / Path(OBSERVER).name)]
+        if partition is not None:
+            argv.extend(["--freebsd-device", partition["identity"]["source"], "--freebsd-partition-claim", str(partition_path)])
         result = subprocess.run(argv, cwd=directory, env=ENVIRONMENT, stdin=subprocess.DEVNULL, capture_output=True)
         try:
-            source, facts = guardian_receipt(result, directory, login)
-            released = guardian_refs_absent(directory, target, source)
+            source, facts = guardian_receipt(result, directory, login, partition)
+            released = guardian_refs_absent(directory, target, source, partition)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             return {"status": "uncertain", "exit": result.returncode}
         if released:
             (directory / "released.json").write_text(json.dumps({"source": str(source)}))
-        return {"status": "observed", "exit": result.returncode, "facts": facts, "resources_restored": released}
+        return {"status": "observed", "exit": result.returncode, "facts": facts, "resources_restored": released,
+                **({"partition": partition["identity"]} if partition is not None else {})}
 
     if load_json(root_path(directory / "claim.json", single=True).read_bytes()) != claim:
         raise ValueError("guardian fixture retirement requires its original claim")
     record = load_json(root_path(directory / "released.json", single=True).read_bytes())
     source = Path(record["source"])
-    if (source.name != "vault.img" or source.parent.parent != directory / "scratch" / "work"
-            or not shutil.rmtree.avoids_symlink_attacks or not guardian_refs_absent(directory, target, source)):
+    partition = load_json(root_path(partition_path, single=True).read_bytes()) if uses_device else None
+    if partition is not None:
+        valid_source = partition["assignment"] in request["assignments"] and str(source) == partition["identity"]["source"]
+    else:
+        valid_source = source.name == "vault.img" and source.parent.parent == directory / "scratch" / "work"
+    if not valid_source or not shutil.rmtree.avoids_symlink_attacks or not guardian_refs_absent(directory, target, source, partition):
         raise ValueError("guardian fixture retirement requires confirmed native release")
     shutil.rmtree(root_path(directory, directory=True))
     guard_owner(owner)
@@ -144,12 +199,12 @@ def administer_guardian_file(request):
 
 
 def administrator_guardian_file_source():
-    constants = {key: globals()[key] for key in ("CLI", "ENVIRONMENT", "PDF_BYTES", "PDF_SHA256", "OBSERVER", "SCRIPTS",
+    constants = {key: globals()[key] for key in ("CLI", "ENVIRONMENT", "PDF_BYTES", "PDF_SHA256", "OBSERVER", "PARTITION_OBSERVER", "SCRIPTS",
                                                     "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "READ_RECEIPT")}
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, hash_file, stage_backing_inputs, freebsd_fstat_empty, guardian_file_request,
-                 guardian_native, guardian_refs_absent, guardian_receipt, administer_guardian_file)
-    return ("import hashlib,io,json,os,pwd,re,shutil,stat,subprocess,sys,zipfile\nfrom pathlib import Path\n"
+                 guardian_native, original_partition, choose_partition, guardian_refs_absent, guardian_receipt, administer_guardian_file)
+    return ("import hashlib,io,json,os,pwd,re,runpy,shutil,stat,subprocess,sys,zipfile\nfrom pathlib import Path\n"
             + "".join(f"{name} = {value!r}\n" for name, value in constants.items())
             + "\n".join(inspect.getsource(function) for function in functions)
             + "\nos.umask(0o077)\npacket=sys.stdin.buffer.read(16385)\n"

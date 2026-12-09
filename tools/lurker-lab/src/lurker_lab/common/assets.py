@@ -12,7 +12,8 @@ ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
           "_assets/freebsd-platform/test-freebsd-ufs2-pefs.py": "scripts/test-freebsd-ufs2-pefs.py",
           "_assets/freebsd-platform/test-freebsd-cryfs-backing.py": "scripts/test-freebsd-cryfs-backing.py",
           "_assets/freebsd-platform/test-freebsd-cryptomator-busy.py": "scripts/test-freebsd-cryptomator-busy.py",
-          "_assets/freebsd-platform/test-freebsd-guardian-close.py": "scripts/test-freebsd-guardian-close.py"}
+          "_assets/freebsd-platform/test-freebsd-guardian-close.py": "scripts/test-freebsd-guardian-close.py",
+          "_assets/freebsd-platform/test-freebsd-partition-identity.py": "scripts/test-freebsd-partition-identity.py"}
 
 
 def source_path(package, name):

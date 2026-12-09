@@ -1,4 +1,4 @@
-"""Verify installed GELI and VeraCrypt file closes through the native guardian."""
+"""Verify installed GELI and VeraCrypt closes through the native guardian."""
 
 import hashlib
 import os
@@ -20,9 +20,11 @@ from .storage_inventory import capture_storage
 
 
 OPERATION = "freebsd-guardian-file"
+DEVICE_OPERATION = "freebsd-guardian-device"
 BACKENDS = ("geli", "veracrypt")
 FILE_SYSTEMS = tuple(FILE_SIZES)
 CHECKS = ("guardian-file-lifecycle", "guardian-marker5-close-proof", "guardian-file-payload-restored")
+DEVICE_CHECKS = ("guardian-partition-lifecycle", "guardian-marker5-close-proof", "guardian-partition-payload-restored")
 
 
 def guardian_case_key(backend, filesystem, source):
@@ -31,14 +33,19 @@ def guardian_case_key(backend, filesystem, source):
     return f"freebsd/F02/{backend}/{filesystem}/inner/{source}/mixed/cli/passphrase/aes/default"
 
 
-def freebsd_guardian_file_recipe(backend, filesystem):
-    key = guardian_case_key(backend, filesystem, "file")
-    return {"schema": 1, "key": key, "id": "F02", "host": "freebsd", "suite": "platform", "operation": OPERATION,
-            "artifact_kind": "installed", "timeout_seconds": 2700, "requires": [key_for("freebsd", "B05")],
-            "fixture": "private-files", "privilege": "mixed", "phase": "exercise", "cleanup": "release-owned-storage",
+def freebsd_guardian_file_recipe(backend, filesystem, source="file"):
+    key = guardian_case_key(backend, filesystem, source)
+    device = source == "device"
+    requires = guardian_case_key(backend, filesystem, "file") if device else key_for("freebsd", "B05")
+    checks = DEVICE_CHECKS if device else CHECKS
+    return {"schema": 1, "key": key, "id": "F02", "host": "freebsd", "suite": "platform",
+            "operation": DEVICE_OPERATION if device else OPERATION,
+            "artifact_kind": "installed", "timeout_seconds": 2700, "requires": [requires],
+            "fixture": "assigned-device" if device else "private-files", "privilege": "mixed", "phase": "exercise",
+            "cleanup": "release-owned-storage",
             "parameters": {"backend": backend, "filesystem": filesystem, "input": dict(BITCOIN)},
             "assertions": [assertion(name) for name in ("installed-artifact-match", "pinned-input-match",
-                           "storage-inventory-readable", *CHECKS, "installed-source-unchanged",
+                           "storage-inventory-readable", *checks, "installed-source-unchanged",
                            "native-inventory-restored", "cleanup-complete")]}
 
 
@@ -75,16 +82,27 @@ def guardian_file_checks(reported, request, uid, gid):
     expected = [{"action": action, "exit_code": 0, "timed_out": False, "prompts": prompts}
                 for action, prompts in (("create", 2), ("mount", 1), ("unmount", 0), ("mount", 1), ("unmount", 0),
                                         ("mount", 1), ("unmount", 0))]
+    source_kind = "device" if "assignments" in request else "file-container"
     lifecycle = (reported.get("status") == "observed" and type(reported.get("exit")) is int and reported["exit"] == 0
                  and facts.get("status") == "passed" and facts.get("os") == "FreeBSD"
                  and facts.get("commit") == request["product_commit"] and facts.get("binary_sha256") == request["cli_sha256"]
                  and facts.get("backend") == request["backend"] and facts.get("filesystem") == request["filesystem"]
                  and facts.get("credential") == "password" and facts.get("sudo_cli") is True
-                 and facts.get("source_kind") == "file-container" and facts.get("mount_remaining") is False
+                 and facts.get("source_kind") == source_kind and facts.get("mount_remaining") is False
                  and json_bytes(observed) == json_bytes(expected))
     proofs = [command.get("guardian_close") for command in commands if command.get("action") == "unmount"]
     closed = (len(proofs) == 3 and all(close_proven(proof, request, uid) for proof in proofs)
               and len({proof["session"] for proof in proofs}) == 3)
+    if source_kind == "device":
+        partition = reported.get("partition")
+        assigned = isinstance(partition, dict) and any(
+            partition.get("medium") == item["kind"] and partition.get("serial") == item["serial"]
+            and partition.get("disk_bytes") == item["bytes"] and partition.get("transport") == item["transport"]
+            and partition.get("partition_uuid") == item["partition_uuid"].lower() for item in request["assignments"])
+        flush = 1 if request["backend"] == "veracrypt" else None
+        closed = closed and assigned and all(proof.get("partition") == partition
+                                              and json_bytes(proof.get("device_flush_protocol")) == json_bytes(flush)
+                                              for proof in proofs)
     initial = {"paper.pdf": BITCOIN["sha256"], "page.txt": hashlib.sha256(PAGE).hexdigest()}
     final = initial | {"page.txt": hashlib.sha256(PAGE + PAGE_APPEND).hexdigest(),
                        "second.txt": hashlib.sha256(SECOND_FILE).hexdigest()}
@@ -94,15 +112,20 @@ def guardian_file_checks(reported, request, uid, gid):
     return lifecycle, closed, payload
 
 
-def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner):
+def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner, assignments=None):
     case.guard()
     params = case.recipe["parameters"]
     backend, filesystem = (params[name] for name in ("backend", "filesystem"))
-    expected = freebsd_guardian_file_recipe(backend, filesystem)
+    device = assignments is not None
+    expected = freebsd_guardian_file_recipe(backend, filesystem, "device" if device else "file")
     if (identity.host_id != "freebsd" or identity.system != "FreeBSD" or platform.system() != "FreeBSD"
             or os.getuid() <= 0 or os.getuid() != os.geteuid() or os.getuid() != identity.uid or owner["uid"] != identity.uid
             or case.recipe != expected or case.planned["key"] != expected["key"] or inputs.tools_archive is None):
         raise ValueError("guardian file close requires its original installed case and login")
+    if device:
+        assignments = [assignment for assignment in assignments if "partition_uuid" in assignment]
+        if not assignments:
+            case.block("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
     if installed_candidate(case, state) != CLI:
         raise ValueError("guardian file close requires the native installed CLI")
     observed = file_observation(fixture)
@@ -127,6 +150,8 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner):
                "product_commit": inputs.product["commit"], "tools": str(inputs.tools_archive), "tools_sha256": inputs.tools_sha256,
                "pdf": str(fixture), "cli_sha256": state["installed"]["files"][CLI.lstrip("/")]["sha256"],
                "guardian_sha256": guardian_sha256}
+    if device:
+        request["assignments"] = assignments
     argv = [sudo, "-n", "--", python, "-I", "-S", "-B", "-c", administrator_guardian_file_source()]
 
     def admin(action):
@@ -143,7 +168,11 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner):
     try:
         result, reported = admin("run")
         case.add_evidence("guardian-file-native-result", reported)
-        for name, passed in zip(CHECKS, guardian_file_checks(reported, request, os.getuid(), os.getgid())):
+        if device and reported == {"status": "blocked", "probe": "no-matching-idle-gpt-partition"}:
+            case.cleanup = "clean"
+            case.block("device", {"capability": "assigned-idle-gpt-partition", "available": False})
+        checks = DEVICE_CHECKS if device else CHECKS
+        for name, passed in zip(checks, guardian_file_checks(reported, request, os.getuid(), os.getgid())):
             case.check(name, passed and not case.retained, exit_value=result["exit"], log=result["published_log"],
                        failure_reason="timeout" if result["retained"] else "assertion")
         package = installed_package_unchanged(state)
@@ -157,8 +186,9 @@ def freebsd_guardian_file_case(case, inputs, identity, state, fixture, owner):
                 result, removal = admin("retire")
                 retired = result["exit"] == 0 and removal == {"status": "removed", "removed": True} and not case.retained
                 case.add_evidence("guardian-fixture-retirement", removal)
-        case.cleanup = "clean" if stable and retired else "retained"
-        if case.cleanup == "retained":
-            case.retained.append({"kind": "freebsd-guardian-file-fixture", "transaction": transaction, "reason": "protocol"})
+        if case.cleanup != "clean":
+            case.cleanup = "clean" if stable and retired else "retained"
+            if case.cleanup == "retained":
+                case.retained.append({"kind": "freebsd-guardian-fixture", "transaction": transaction, "reason": "protocol"})
     case.check("native-inventory-restored", stable)
     case.check("cleanup-complete", retired)

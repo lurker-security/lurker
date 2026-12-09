@@ -5,36 +5,59 @@ import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.suites.catalog import BITCOIN
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FILE
+from lurker_lab.suites.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
 from lurker_lab.suites.freebsd_guardian_file import guardian_case_key, guardian_file_checks
-from lurker_lab.suites.freebsd_guardian_file_admin import administrator_guardian_file_source, guardian_file_request
+from lurker_lab.suites.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps
 from lurker_lab.suites.worker import required_capabilities
 
 
 class FreeBSDGuardianFileTests(unittest.TestCase):
-    def test_profile_runs_the_four_file_cases_and_requires_device_cases_for_qualification(self):
+    def test_profile_runs_each_file_before_its_matching_device_case(self):
         catalog, rows = development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="freebsd-profile")
         selected = [row for row in rows if row["id"] == "F02"]
         self.assertEqual({row["key"] for row in selected},
-                         {guardian_case_key(backend, filesystem, "file") for backend in ("geli", "veracrypt")
-                          for filesystem in ("xfs", "btrfs")})
-        self.assertIn("4 FreeBSD F02 routes, starting with freebsd/F02/geli/btrfs/inner/device",
-                      ";".join(other_qualification_gaps(rows)))
+                         {guardian_case_key(backend, filesystem, route) for backend in ("geli", "veracrypt")
+                          for filesystem in ("xfs", "btrfs") for route in ("file", "device")})
+        self.assertFalse(any("FreeBSD F02 routes" in gap for gap in other_qualification_gaps(rows)))
+        missing = guardian_case_key("geli", "btrfs", "device")
+        self.assertIn("1 FreeBSD F02 routes, starting with " + missing,
+                      ";".join(other_qualification_gaps([row for row in rows if row["key"] != missing])))
         for row in selected:
             recipe = catalog["recipes"][row["recipe_sha256"]]
             self.assertEqual(required_capabilities(recipe), {"host.freebsd-guardian", "fuse.device-access"})
             identity, lock = SimpleNamespace(host_id="freebsd"), {}
             case, inputs, state = SimpleNamespace(recipe=recipe), object(), {}
+            fixture = Path("/private/archive/fixtures") / BITCOIN["sha256"]
+            device = "/device/" in row["key"]
+            if device:
+                self.assertEqual(row["requires"], [row["key"].replace("/device/", "/file/")])
             with patch("lurker_lab.suites.operations.freebsd_guardian_file_case") as run:
                 execute_case(case, {"inputs": inputs, "state": state, "identity": identity,
-                                    "archive": Path("/private/archive"), "lock": lock})
-                run.assert_called_once_with(case, inputs, identity, state, Path("/private/archive/fixtures") / BITCOIN["sha256"], lock)
+                                    "archive": Path("/private/archive"), "lock": lock, "assigned_devices": ()})
+                if device:
+                    run.assert_called_once_with(case, inputs, identity, state, fixture, lock, ())
+                else:
+                    run.assert_called_once_with(case, inputs, identity, state, fixture, lock)
+
+    def test_device_case_with_no_assigned_gpt_partition_blocks_before_running(self):
+        recipe = freebsd_guardian_file_recipe("geli", "xfs", "device")
+        case = SimpleNamespace(recipe=recipe, planned={"key": recipe["key"]}, guard=Mock(), block=Mock(side_effect=RuntimeError))
+        identity = SimpleNamespace(host_id="freebsd", system="FreeBSD", uid=1001)
+        inputs = SimpleNamespace(tools_archive=Path("/private/tools.zip"))
+        with (patch("platform.system", return_value="FreeBSD"), patch("os.getuid", return_value=1001),
+              patch("os.geteuid", return_value=1001),
+              patch("lurker_lab.suites.freebsd_guardian_file.installed_candidate") as install):
+            with self.assertRaises(RuntimeError):
+                freebsd_guardian_file_case(case, inputs, identity, {}, None, {"uid": 1001}, ())
+            case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
+            install.assert_not_called()
 
     def test_each_original_marker5_session_must_supply_terminal_proof(self):
         request = {"backend": "geli", "filesystem": "btrfs", "product_commit": "1" * 40, "cli_sha256": "2" * 64,
@@ -66,6 +89,24 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                 altered["facts"]["commands"][4]["guardian_close"][field] = value
                 self.assertEqual(guardian_file_checks(altered, request, 1001, 1001), (True, False, True))
 
+        uuid = "60e634a2-9acd-4c08-99fa-dd84c0e50836"
+        assigned = {"kind": "guest-disk", "serial": "sample", "bytes": 8589934592, "partition_uuid": uuid, "transport": "virtio"}
+        partition = {"medium": "guest-disk", "serial": "sample", "disk_bytes": 8589934592,
+                     "partition_uuid": uuid, "transport": "virtio", "offset_bytes": 1048576}
+        device_request = request | {"backend": "veracrypt", "assignments": [assigned]}
+        device = deepcopy(reported) | {"partition": partition}
+        device["facts"].update(backend="veracrypt", source_kind="device")
+        for action in device["facts"]["commands"]:
+            if "guardian_close" in action:
+                action["guardian_close"].update(partition=dict(partition), device_flush_protocol=1)
+        self.assertEqual(guardian_file_checks(device, device_request, 1001, 1001), (True, True, True))
+        last = device["facts"]["commands"][6]["guardian_close"]
+        last["device_flush_protocol"] = True
+        self.assertEqual(guardian_file_checks(device, device_request, 1001, 1001), (True, False, True))
+        last["device_flush_protocol"] = 1
+        last["partition"]["offset_bytes"] += 512
+        self.assertEqual(guardian_file_checks(device, device_request, 1001, 1001), (True, False, True))
+
     def test_administrator_program_only_accepts_the_frozen_regular_file_selection(self):
         compile(administrator_guardian_file_source(), "guardian-admin", "exec")
         request = {"transaction": "1" * 32, "product_commit": "2" * 40, "tools_sha256": "3" * 64,
@@ -76,3 +117,14 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
             guard.assert_called_once_with({})
             with self.assertRaises(ValueError):
                 guardian_file_request(request | {"device": "/dev/da1p1"})
+
+    def test_administrator_uses_only_observed_site_partitions(self):
+        fields = {"kind": "guest-disk", "bytes": 8589934592, "transport": "virtio",
+                  "partition_uuid": "60e634a2-9acd-4c08-99fa-dd84c0e50836"}
+        first, second = (fields | {"serial": name} for name in ("first", "second"))
+        request = {"assignments": [second, first], "backend": "geli", "filesystem": "xfs"}
+        identity = {"source": "/dev/vtbd1p1"}
+        with patch("lurker_lab.suites.freebsd_guardian_file_admin.original_partition", side_effect=(ValueError, identity)) as observe:
+            self.assertEqual(choose_partition(Path("/private/transaction"), request, 1001),
+                             {"uid": 1001, "backend": "geli", "filesystem": "xfs", "assignment": second, "identity": identity})
+            self.assertEqual([call.args[1]["assignment"] for call in observe.call_args_list], [first, second])

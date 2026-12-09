@@ -27,6 +27,7 @@ from .development_catalog import CATALOG_SUITES, development_catalog
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
+from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
 from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .commands import utc_now, utc_text
@@ -57,7 +58,7 @@ def required_capabilities(recipe):
         return set()
     if recipe['operation'] == FREEBSD_CRYPTOMATOR:
         return {'fuse.device-access'}
-    if recipe['operation'] == FREEBSD_GUARDIAN_FILE:
+    if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE}:
         return {'host.freebsd-guardian', 'fuse.device-access'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
@@ -247,6 +248,7 @@ def execute(request, job):
         raise ValueError("native integration assets differ from the selected product")
     selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
+               "assigned_devices": host.devices,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     outcomes = {}

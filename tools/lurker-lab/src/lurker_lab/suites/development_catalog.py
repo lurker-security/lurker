@@ -156,8 +156,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for backend, privilege in LINUX_DESTINATION_ROUTES)
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
-            additions.extend(freebsd_guardian_file_recipe(backend, filesystem) for backend in FREEBSD_GUARDIAN_BACKENDS
-                             for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS)
+            additions.extend(freebsd_guardian_file_recipe(backend, filesystem, source) for backend in FREEBSD_GUARDIAN_BACKENDS
+                             for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS for source in ("file", "device"))
             additions.append(freebsd_reader_recipe())
             additions.extend(freebsd_geli_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
             additions.extend(freebsd_cryfs_recipe(filesystem) for filesystem in ('ntfs', 'exfat'))

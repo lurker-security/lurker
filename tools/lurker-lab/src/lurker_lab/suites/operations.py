@@ -28,6 +28,7 @@ from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from .freebsd_backing_case import CRYFS_OPERATION as FREEBSD_CRYFS, OPERATION as FREEBSD_PEFS, freebsd_backing_case
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR, freebsd_cryptomator_case
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE, freebsd_guardian_file_case
+from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
 from .linux_smoke import cli_smoke
@@ -100,7 +101,7 @@ def supported_operations(host_id):
                        MACOS_DIRECTORY_BACKING, 'macos-device-policy'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
-                       FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE})
+                       FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA})
     if host_id == "openbsd":
@@ -143,6 +144,9 @@ def execute_case(case, context):
     if operation == FREEBSD_GUARDIAN_FILE:
         fixture = Path(context["archive"]) / "fixtures" / case.recipe["parameters"]["input"]["sha256"]
         return freebsd_guardian_file_case(case, inputs, identity, state, fixture, context["lock"])
+    if operation == FREEBSD_GUARDIAN_DEVICE:
+        fixture = Path(context["archive"]) / "fixtures" / case.recipe["parameters"]["input"]["sha256"]
+        return freebsd_guardian_file_case(case, inputs, identity, state, fixture, context["lock"], context["assigned_devices"])
     if operation == OPENBSD_CRYFS_AUTHORIZATION:
         return openbsd_cryfs_case(case, inputs, identity, state)
     if operation in {OPENBSD_READER_IMPORT, FREEBSD_READER_IMPORT}:
