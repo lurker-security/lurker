@@ -5,6 +5,8 @@ import unittest
 import uuid
 
 from lurker_lab.suites.linux_xfs_identity import decode_xfs_superblock
+from lurker_lab.suites.linux_storage_fixture import administrator_storage_fixture_source
+from lurker_lab.suites.linux_storage_identity import linux_storage_route
 
 
 class LinuxXfsIdentityTests(unittest.TestCase):
@@ -25,3 +27,14 @@ class LinuxXfsIdentityTests(unittest.TestCase):
         packet[126] = 1
         with self.assertRaisesRegex(ValueError, "geometry"):
             decode_xfs_superblock(bytes(packet), extent)
+
+    def test_xfs_selector_is_sealed_to_the_correct_native_observer(self):
+        owner = {"host_id": "debian"}
+        request = {"filesystem": {"type": "xfs"}}
+        self.assertEqual(linux_storage_route(request, owner, native_filesystem="xfs"), request["filesystem"])
+        with self.assertRaises(ValueError):
+            linux_storage_route(request, owner, native_filesystem="ext4")
+        source = administrator_storage_fixture_source(native_filesystem="xfs")
+        compile(source, "xfs-fixture", "exec")
+        self.assertIn("def linux_xfs_identity(", source)
+        self.assertNotIn("def linux_ext4_identity(", source)

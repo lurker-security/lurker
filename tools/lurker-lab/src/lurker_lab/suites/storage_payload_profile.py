@@ -18,14 +18,15 @@ def storage_payload_profile(name):
         'installed-linux-ufs1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
         'installed-linux-ufs2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
         'installed-linux-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
+        'installed-linux-xfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'xfs', False),
     }
     if not isinstance(name, str) or name not in profiles:
         raise ValueError('encrypted payload profile is not implemented')
     policy = dict(zip(('system', 'directory', 'sudo', 'filesystem', 'native_control'), profiles[name]))
     if name in LINUX_UFS_PROFILES:
         policy['ufs'] = LINUX_UFS_PROFILES[name]
-    if name == 'installed-linux-ext4-v1':
-        policy['ext4'] = True
+    if policy['filesystem'] in ('ext4', 'xfs'):
+        policy['native_filesystem'] = policy['filesystem']
     return policy
 
 
@@ -37,7 +38,7 @@ def stable_storage_chain(value):
         return value
     if value.get('system') not in (None, 'Linux'):
         return None
-    native = {'btrfs', 'ufs1', 'ufs2', 'ext4'} & value.keys()
+    native = {'btrfs', 'ufs1', 'ufs2', 'ext4', 'xfs'} & value.keys()
     if len(native) != 1:
         return None
     kind = next(iter(native))

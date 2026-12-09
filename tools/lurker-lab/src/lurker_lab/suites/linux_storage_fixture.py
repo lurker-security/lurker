@@ -64,7 +64,7 @@ def storage_fixture_source(claim):
     finally:os.close(descriptor)
 
 
-def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False, allow_ext4=False):
+def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False, native_filesystem=None):
     import fcntl
     import os
     from pathlib import Path
@@ -84,7 +84,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             raise ValueError('metadata fixture requires its original closed-file profile and action')
         linux_create_cipher(metadata)
     owner=guard_owner(request['lock']);action=request['action'];transaction=request['transaction']
-    route=linux_storage_route(request,owner,allow_ufs=allow_ufs,allow_ext4=allow_ext4)
+    route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     route_field={'filesystem':route} if kind!='btrfs' else {}
     base=Path(STORAGE_FIXTURE_BASE);prefix=base/transaction
@@ -161,8 +161,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             finally:os.close(mount_descriptor)
             chain_request={'schema':1,'lock':owner,'image':claim['image'],'expected_image':source,
                            'loop':mapper['loop'],'mountpoint':claim['mountpoint'],'expected_mount':mounted,**route_field}
-            if kind == 'ext4':
-                chain = observe_linux_storage(chain_request, allow_ext4=True)
+            if kind in ('ext4', 'xfs'):
+                chain = observe_linux_storage(chain_request, native_filesystem=kind)
             elif route_field:
                 chain = observe_linux_storage(chain_request, allow_ufs=True)
             else:
@@ -211,8 +211,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     finally:os.close(descriptor)
 
 
-def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=False, allow_ext4=False):
-    source=administrator_storage_source(allow_ufs=allow_ufs,allow_ext4=allow_ext4).rsplit('\ntry:\n raw=',1)[0]
+def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=False, native_filesystem=None):
+    source=administrator_storage_source(allow_ufs=allow_ufs,native_filesystem=native_filesystem).rsplit('\ntry:\n raw=',1)[0]
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
     functions = [root_directory, save_record, encrypted_control_unreferenced, storage_fixture_directories,
                  linux_create_cipher, storage_fixture_source, storage_fixture_operation]
@@ -223,7 +223,7 @@ def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=Fals
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('installed storage fixture request exceeds its bound')
- print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r},allow_metadata={allow_metadata!r},allow_ext4={allow_ext4!r}),sort_keys=True,allow_nan=False))
+ print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r},allow_metadata={allow_metadata!r},native_filesystem={native_filesystem!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'installed storage fixture refused'}}))
  raise SystemExit(1)

@@ -63,7 +63,7 @@ def storage_payload_manifest(path):
     request=value['chain_request'];expected=value['expected_chain']
     native_key = {'Linux': 'loop', 'FreeBSD': 'md', 'NetBSD': 'transaction'}[policy['system']]
     fields={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
-    if 'ufs' in policy or 'ext4' in policy:
+    if 'ufs' in policy or 'native_filesystem' in policy:
         fields.add('filesystem')
     if (not isinstance(request,dict) or set(request)!=fields
             or type(request['schema']) is not int or request['schema']!=1 or not isinstance(request['lock'],dict)
@@ -72,7 +72,8 @@ def storage_payload_manifest(path):
             or expected.get('mount')!=request['expected_mount'] or expected.get('image')!=request['image']):
         raise ValueError('encrypted mounted payload lacks its complete original native source chain')
     if policy['system']=='Linux':
-        route=linux_storage_route(request,request['lock'],allow_ufs='ufs' in policy,allow_ext4='ext4' in policy)
+        route=linux_storage_route(request,request['lock'],allow_ufs='ufs' in policy,
+                                  native_filesystem=policy.get('native_filesystem'))
         kind=route['type']
         if (kind!=policy.get('ufs',policy['filesystem']) or expected.get('loop',{}).get('loop')!=request['loop']
                 or expected.get(kind,{}).get('filesystem')!=kind
@@ -120,7 +121,7 @@ def run_storage_payload(manifest,result):
     system = policy['system']
     if system == 'Linux':
         python = administrator_python()
-        program = administrator_storage_source(allow_ufs='ufs' in policy,allow_ext4='ext4' in policy)
+        program = administrator_storage_source(allow_ufs='ufs' in policy,native_filesystem=policy.get('native_filesystem'))
     elif system == 'FreeBSD':
         python = freebsd_administrator_python()
         program = administrator_freebsd_storage_source()

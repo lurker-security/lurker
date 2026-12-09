@@ -39,12 +39,12 @@ class LinuxExt4IdentityTests(unittest.TestCase):
     def test_ext4_is_admitted_only_by_its_assigned_observer(self):
         request = {"filesystem": {"type": "ext4"}}
         owner = {"host_id": "debian"}
-        self.assertEqual(linux_storage_route(request, owner, allow_ext4=True), request["filesystem"])
+        self.assertEqual(linux_storage_route(request, owner, native_filesystem="ext4"), request["filesystem"])
         with self.assertRaises(ValueError):
             linux_storage_route(request, owner, allow_ufs=True)
         with self.assertRaises(ValueError):
-            linux_storage_route(request, {"host_id": "freebsd"}, allow_ext4=True)
+            linux_storage_route(request, {"host_id": "freebsd"}, native_filesystem="ext4")
         self.assertNotIn("def linux_ext4_identity(", administrator_storage_fixture_source())
-        source = administrator_storage_fixture_source(allow_ext4=True)
+        source = administrator_storage_fixture_source(native_filesystem="ext4")
         compile(source, "ext4-fixture", "exec")
         self.assertIn("def linux_ext4_identity(", source)
