@@ -26,7 +26,7 @@ Record the exit, ordered event trace, case counts and digest of each output.
 | T18 | Render an empty presentation scope, then a host with one BLOCKED case and no log. | Show “No cases” for the empty scope. Use no zero-denominator bar. The blocked case has a reason and no broken log link. |
 | T19 | Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint. | All eleven workers finish the passing fixture. Compare the event trace to the fixed command list. Require zero model calls and the same report bytes on replay. |
 
-T06–T07 use a reduced planner fixture with one required case per host.
+T06–T07 and T19 use a reduced planner fixture with one required case per host.
 T15 uses synthetic repeated cases solely to test counting and presentation.
 For each template test, render the host summary, host detail, round summary and round detail.
 Open the output with the network disabled. Check local links and fragment targets.
@@ -49,4 +49,4 @@ Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/) and [set
 | T16 | `test_publication.py` verifies that a changed recipe is incomparable and offline replay uses the frozen baseline. | Verify compatible regression and recovery counts and host-scoped comparisons. |
 | T17 | `test_stage_capacity.py` checks space admission. `test_worker.py` uses one frozen round, measures two hosts, and publishes both receipts. The shortfall blocks the first host's build. The second host starts its control process. | — |
 | T18 | `test_report_data.py` checks the empty scope, missing log, and blocked result link. | Check both viewport widths. |
-| T19 | `test_coordinator.py` plans eleven hosts. `test_publication.py` replays with network and process calls disabled. | Run the passing fixture with eleven scripted workers, verify the event trace, and compare replay bytes. |
+| T19 | `test_console_collection.py` runs the suite worker for each of eleven simulated hosts. Each worker executes one fixed command in an isolated checkout. The test checks the process trace and rejects network calls. The console collects all eleven passing receipts and verifies the report bytes during offline replay. | — |
