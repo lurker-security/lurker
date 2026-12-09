@@ -11,6 +11,7 @@ from lurker_lab.common.inventory import load_site
 from .catalog import qualification_catalog
 from .development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot
+from .macos_recovery import recover_macos
 from .publication import replay_snapshot
 from .snapshots import exit_code
 
@@ -46,6 +47,10 @@ def main(argv=None, default_repo=None):
     collect.add_argument("--config", type=Path, required=True)
     collect.add_argument("--round", required=True)
     collect.add_argument("--no-wait", action="store_true")
+    recover = commands.add_parser("recover", help="release a verified terminal Mac prelaunch lock")
+    recover.add_argument("--config", type=Path, required=True)
+    recover.add_argument("--round", required=True)
+    recover.add_argument("--host", choices=("macos",), required=True)
     args = parser.parse_args(argv)
     try:
         if args.action == "report":
@@ -66,6 +71,9 @@ def main(argv=None, default_repo=None):
             available = [path for path in roots if path.is_dir() and not path.is_symlink()]
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")
+            if args.action == "recover":
+                sys.stdout.write(json_bytes(recover_macos(available[0], site)).decode())
+                return 0
             result = collect_round(available[0], site, wait=not args.no_wait)
             print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / "index.html"), flush=True)
         summary = {name: result[name] for name in ("round", "revision", "verdict", "counts")}

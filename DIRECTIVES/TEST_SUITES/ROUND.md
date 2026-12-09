@@ -80,6 +80,21 @@ Use a UTC timestamp and a random 128-bit suffix for the round ID.
 Generate the suffix once. Reuse the recorded ID for collect and report.
 Keep the planned checkout across an SSH interruption. A new build gets a new round ID.
 
+### Recover an unstarted Mac build
+
+Collect the original terminal evidence before recovery. Use the same site file and round ID.
+This command applies to a B04 failure caused by a nonprivate Cargo target directory before any native build child starts.
+
+```sh
+lurker-test recover --config site.toml --round ROUND_ID --host macos
+```
+
+The command verifies the original dispatch, boot, lock owner, and collected report bundle.
+It requires an empty build-command record and dependency blocks for installation and installed tests.
+It checks for original processes, open files, package resources, attached images, and mounts.
+The command keeps the lock if a check fails. If all checks pass, it releases the original lock and saves a recovery record in the private round directory.
+The original report keeps its original failed verdict. Use a new round to build again.
+
 ## Plan and dispatch
 
 1. Resolve the product and suite revisions to full Git object IDs.
