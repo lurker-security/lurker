@@ -87,14 +87,28 @@ def owner_record(identity, token, operation):
             "boot": identity.boot, "uid": identity.uid, "host_id": identity.host_id}
 
 
-def validate_target(host, expected_release, resume):
+def require_reboot_assignment(host):
     if host.id == "macos" or not host.reboot_guest:
         raise ValueError("guest reboot requires an assigned disposable guest; macOS is excluded")
+
+
+def validate_target(host, expected_release, resume):
+    require_reboot_assignment(host)
     if resume and not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}", resume):
         raise ValueError("invalid guest reboot operation ID")
     if (not resume or expected_release is not None) and (
             not isinstance(expected_release, str) or not re.fullmatch(r"[0-9][a-zA-Z0-9_.+-]*", expected_release)):
         raise ValueError("guest reboot requires the exact expected native kernel release")
+
+
+def launch_locked_reboot(transport, host, before, lock, owner, native_probe, job):
+    """Request ordinary shutdown under the original operation's existing lock."""
+    require_reboot_assignment(host)
+    if (before.host_id != host.id or before.system == "Darwin"
+            or owner != owner_record(before, owner["token"], owner["operation"]) or lock.inspect() != owner):
+        raise ValueError("the assigned guest no longer holds the original operation lock")
+    return observe(transport, job, owner["token"], REBOOT,
+                   [before.sudo, native_probe, owner["token"], json.dumps(owner, sort_keys=True)], launch=True)
 
 
 def observe_new_boot(transport, before, expected_release, lock, expected_owner, *, timeout):
@@ -185,13 +199,14 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
         roots = host.resolved_roots(before.home)
         job = str(Path(roots["work_root"]) / "reboot" / operation)
         try:
-            state = observe(transport, job, manifest["token"], REBOOT,
-                            [before.sudo, manifest["native_probe"], manifest["token"], json.dumps(expected_owner, sort_keys=True)], launch=True)
+            state = launch_locked_reboot(transport, host, before, lock, expected_owner, manifest["native_probe"], job)
             record["job"] = state
             if state["status"] == "terminal" and state["exit"] != 0:
                 return save("the native reboot command failed; reconcile the retained operation", status="failed")
         except RemoteError as error:
             record["last_observation_error"] = str(error)
+        except ValueError as error:
+            return save(str(error))
     observation = observe_new_boot(transport, before, manifest["expected_release"], lock, expected_owner, timeout=timeout)
     reason = observation.pop("reason")
     save(reason, **observation)

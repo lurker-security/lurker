@@ -8,7 +8,9 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.ssh import Identity
-from lurker_lab.environment.guest_reboot import PREFLIGHT, REBOOT, ROOT_REBOOT, observe_new_boot, owner_record, run
+from lurker_lab.environment.guest_reboot import (
+    PREFLIGHT, REBOOT, ROOT_REBOOT, launch_locked_reboot, observe_new_boot, owner_record, run,
+)
 
 
 class GuestRebootTests(unittest.TestCase):
@@ -151,6 +153,29 @@ class GuestRebootTests(unittest.TestCase):
                 lock.inspect.return_value = owner | {'operation': 'different-round'}
                 blocked = observe_new_boot(transport, before, before.release, lock, owner, timeout=0)
                 self.assertEqual(blocked['status'], 'blocked')
+            lock.acquire.assert_not_called()
+            lock.release.assert_not_called()
+
+    def test_reboot_launch_reuses_only_the_assigned_round_lock(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            _, host, before = self.fixture(temporary)
+            owner = owner_record(before, '1' * 32, 'qualification-round')
+            transport, lock = Mock(), Mock()
+            lock.inspect.return_value = owner
+            with patch('lurker_lab.environment.guest_reboot.observe', return_value={'status': 'running'}) as observe:
+                with self.assertRaisesRegex(ValueError, 'assigned disposable guest'):
+                    launch_locked_reboot(transport, replace(host, reboot_guest=False), before, lock, owner, 'identity', '/work/reboot')
+                with self.assertRaisesRegex(ValueError, 'original operation lock'):
+                    launch_locked_reboot(transport, host, before, lock, owner | {'boot': 'foreign'}, 'identity', '/work/reboot')
+                lock.inspect.return_value = owner | {'operation': 'other'}
+                with self.assertRaisesRegex(ValueError, 'original operation lock'):
+                    launch_locked_reboot(transport, host, before, lock, owner, 'identity', '/work/reboot')
+                observe.assert_not_called()
+                lock.inspect.return_value = owner
+                active = launch_locked_reboot(transport, host, before, lock, owner, 'identity', '/work/reboot')
+                self.assertEqual(active, {'status': 'running'})
+                self.assertEqual(observe.call_args.args[:4], (transport, '/work/reboot', owner['token'], REBOOT))
+                self.assertEqual(observe.call_args.kwargs, {'launch': True})
             lock.acquire.assert_not_called()
             lock.release.assert_not_called()
 
