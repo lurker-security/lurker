@@ -1,0 +1,65 @@
+"""Bind a macOS test image to its native APFS store, volume and mount."""
+
+from .macos_images import WHOLE, native_plist
+from .macos_state import disk_identity, uuid_identity
+
+
+def disk_image_encryption(data):
+    encrypted = native_plist(data).get('encrypted')
+    if type(encrypted) is not bool:
+        raise ValueError('hdiutil omitted the image encryption flag')
+    return encrypted
+
+
+def image_topology(inventory, before, source):
+    matches = [image for image in inventory['images'] if image['image'] == source]
+    if len(matches) != 1 or any(image['image'] == source for image in before['images']):
+        raise ValueError('native inventory does not own one new attachment of the test image')
+    devices = {item['device'].removeprefix('/dev/') for item in matches[0]['devices']}
+    containers = [disk for disk in inventory['disks']['disks']
+                  if devices.intersection(disk.get('APFSPhysicalStores', []))]
+    if len(containers) != 1 or len(containers[0]['APFSPhysicalStores']) != 1:
+        raise ValueError('test image does not own one single-store APFS container')
+    container = containers[0]
+    store = container['APFSPhysicalStores'][0]
+    carrier = next((disk for disk in inventory['disks']['disks']
+                    if any(part['DeviceIdentifier'] == store for part in disk.get('Partitions', []))), None)
+    volumes = container.get('APFSVolumes', [])
+    if carrier is None or len(volumes) != 1:
+        raise ValueError('test image does not contain one APFS volume in a carrier partition')
+    root, container_id, volume_id = (item['DeviceIdentifier'] for item in (carrier, container, volumes[0]))
+    ids = {root, store, container_id, volume_id}
+    if (len(ids) != 4 or root not in devices or not WHOLE.fullmatch('/dev/' + root)
+            or devices.intersection(before['disks']['all']) or ids.intersection(before['disks']['all'])):
+        raise ValueError('test image topology overlaps a pre-existing or ambiguous disk')
+    return {'carrier': '/dev/' + root, 'store': store, 'container': container_id,
+            'volume': volume_id, 'mount': volumes[0].get('MountPoint')}
+
+
+def apfs_volume(data, topology, *, encrypted, locked):
+    containers = native_plist(data).get('Containers')
+    if not isinstance(containers, list) or len(containers) != 1 or not isinstance(containers[0], dict):
+        raise ValueError('diskutil returned an ambiguous test APFS container')
+    container = containers[0]
+    stores, volumes = container.get('PhysicalStores'), container.get('Volumes')
+    if (container.get('ContainerReference') != topology['container']
+            or not isinstance(stores, list) or len(stores) != 1 or not isinstance(stores[0], dict)
+            or stores[0].get('DeviceIdentifier') != topology['store']
+            or not isinstance(volumes, list) or len(volumes) != 1 or not isinstance(volumes[0], dict)):
+        raise ValueError('diskutil APFS details changed the test image topology')
+    volume = volumes[0]
+    if (disk_identity(volume.get('DeviceIdentifier')) != topology['volume'] or volume.get('Roles') != []
+            or volume.get('FileVault') is not encrypted or volume.get('Locked') is not locked):
+        raise ValueError('test APFS volume encryption, lock or role differs from the recipe')
+    return {'uuid': uuid_identity(volume.get('APFSVolumeUUID')), 'encrypted': encrypted, 'locked': locked}
+
+
+def mounted_volume(data, topology, volume, mountpoint):
+    info = native_plist(data)
+    if (topology['mount'] != mountpoint or info.get('MountPoint') != mountpoint
+            or info.get('DeviceNode') != '/dev/' + topology['volume']
+            or info.get('APFSContainerReference') != topology['container']
+            or info.get('FilesystemType') != 'apfs' or info.get('WritableVolume') is not True
+            or uuid_identity(info.get('VolumeUUID')) != volume['uuid']):
+        raise ValueError('mounted path is not the same writable test APFS volume')
+    return topology | volume
