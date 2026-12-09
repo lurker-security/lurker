@@ -1,0 +1,44 @@
+"""Read the fresh FreeBSD GELI smoke profile without returning private metadata."""
+
+
+def decode_geli_smoke_profile(packet, source_bytes):
+    import hashlib
+    import hmac
+    import struct
+    # FreeBSD's packed version7 layout and native checksum range:
+    # https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli.h
+    if type(packet) is not bytes or len(packet) != 512 or type(source_bytes) is not int or source_bytes != 536870912:
+        raise ValueError('GELI profile requires the fixed smoke image and final 512-byte provider sector')
+    if packet[:16] != b'GEOM::ELI\0\0\0\0\0\0\0' or struct.unpack_from('<I', packet, 16)[0] != 7:
+        raise ValueError('GELI profile has a different native format or metadata version')
+    flags, algorithm, key_bits, authentication = struct.unpack_from('<IHHH', packet, 20)
+    provider_bytes, sector_bytes, keys, iterations = struct.unpack_from('<QIBi', packet, 30)
+    if (flags != 0 or algorithm != 22 or key_bits != 256 or authentication != 0
+            or provider_bytes != source_bytes or sector_bytes != 4096 or keys != 1 or iterations != 600000):
+        raise ValueError('GELI profile differs from the fresh password AES-XTS smoke policy')
+    if not any(packet[47:111]) or not any(packet[111:303]) or packet[511] != 0:
+        raise ValueError('GELI private metadata or provider-sector padding is invalid')
+    if not hmac.compare_digest(hashlib.md5(packet[:495], usedforsecurity=False).digest(), packet[495:511]):
+        raise ValueError('GELI native metadata checksum does not match')
+    # Keep the salt, encrypted master keys, and checksum in memory only.
+    return {'format': 'geli', 'version': 7, 'cipher': 'aes-xts', 'key_bits': 256, 'sector_bytes': 4096,
+            'provider_bytes': source_bytes, 'metadata_sector_bytes': 512, 'keyslots': 1, 'kdf': 'pbkdf2',
+            'iterations': 600000, 'checksum_algorithm': 'md5', 'metadata_checksum_valid': True,
+            'invocation_policy_proven': False}
+
+
+def read_geli_smoke_profile(descriptor):
+    import fcntl
+    import os
+    import stat
+    if type(descriptor) is not int or descriptor < 0 or fcntl.fcntl(descriptor, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDONLY:
+        raise ValueError('GELI profile requires an original read-only file descriptor')
+    before = os.fstat(descriptor)
+    if not stat.S_ISREG(before.st_mode) or before.st_size != 536870912 or before.st_nlink != 1:
+        raise ValueError('GELI profile requires the held fixed-size single-link regular smoke image')
+    packet = os.pread(descriptor, 512, before.st_size - 512)
+    profile = decode_geli_smoke_profile(packet, before.st_size)
+    fields = lambda info: (info.st_dev, info.st_ino, info.st_uid, info.st_gid, info.st_mode, info.st_nlink, info.st_size)
+    if fields(os.fstat(descriptor)) != fields(before) or os.pread(descriptor, 512, before.st_size - 512) != packet:
+        raise ValueError('GELI source identity or metadata changed during read-only observation')
+    return profile
