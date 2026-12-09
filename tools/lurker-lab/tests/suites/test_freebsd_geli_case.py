@@ -39,10 +39,13 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
         self.assertEqual(reader['key'], 'freebsd/V03/veracrypt/apfs/inner/file/mixed/cli/passphrase/none/reader')
         self.assertEqual(reader['requires'], [install])
         self.assertEqual(reader['fixture'], 'reader-seed')
-        metadata, = (catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'V09')
-        self.assertIn(metadata['key'], metadata_scope_keys('freebsd'))
-        self.assertEqual(metadata['requires'], [install])
-        self.assertEqual(metadata['operation'], OPERATION)
+        metadata = [catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'V09']
+        self.assertEqual(len(metadata), 2)
+        self.assertEqual({recipe['parameters']['credential'] for recipe in metadata}, {'passphrase', 'keyfile'})
+        for recipe in metadata:
+            self.assertIn(recipe['key'], metadata_scope_keys('freebsd'))
+            self.assertEqual(recipe['requires'], [install])
+            self.assertEqual(recipe['operation'], OPERATION)
         self.assertNotIn(OPERATION, supported_operations('debian'))
         with self.assertRaises(ValueError):
             development_catalog(['debian'], 'a'*64, {'debian': supported_operations('debian')},
@@ -54,10 +57,11 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
         self.assertEqual(output_options(True, patterns)['output_policy'], 'withhold')
         self.assertEqual(patterns['btrfs-converter'], '/usr/local/sbin/ntfs2btrfs failed')
 
-    def run_case(self, filesystem, observed_sector, expected_failure=None, *, metadata=False, kdf='pbkdf2'):
+    def run_case(self, filesystem, observed_sector, expected_failure=None, *, credential=None, kdf='pbkdf2',
+                 change_key=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
-            recipe = freebsd_geli_metadata_recipe() if metadata else freebsd_geli_recipe(filesystem)
+            recipe = freebsd_geli_metadata_recipe(credential) if credential else freebsd_geli_recipe(filesystem)
             planned = {'key': recipe['key'], 'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
                        'assertions': [item['id'] for item in recipe['assertions']]}
             case = Case({'deadline': utc_text(utc_now() + timedelta(seconds=600))}, planned, recipe, 'a'*64,
@@ -69,7 +73,7 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
             size_gb, size_bytes = ('4', 4294967296) if filesystem == 'btrfs' else ('0.5', 536870912)
             source = {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o100600, 'links': 1, 'bytes': size_bytes}
             profile = {'sector_bytes': observed_sector, 'cipher': 'aes-xts', 'key_bits': 256,
-                       'iterations': 600000, 'metadata_checksum_valid': True,
+                       'iterations': -1 if credential == 'keyfile' else 600000, 'metadata_checksum_valid': True,
                        'version': 7, 'kdf': kdf, 'keyslots': 1, 'provider_bytes': size_bytes}
             installed = {'bytes_match': True, 'admin_owned': True}
             bound = {'claim': claim | {'source': source, 'profile': profile},
@@ -82,13 +86,23 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                 current.check('installed-artifact-match', True)
                 return '/usr/local/bin/lurker'
 
-            def private_terminal(label, argv, cwd, environment, build, prompts, secrets, **kwargs):
+            def private_terminal(label, argv, cwd, environment, build, prompts, secrets, timeout_seconds, **kwargs):
                 self.assertEqual(label, 'create')
-                self.assertEqual(argv, [identity.sudo, '-n', '--', '/usr/local/bin/lurker', 'create',
-                                        '--type', 'geli', '--filesystem', filesystem, claim['image'], size_gb])
-                self.assertEqual(prompts, ['Passphrase: ', 'Confirm passphrase: '])
-                self.assertEqual(secrets[0], secrets[1])
-                self.assertNotIn(secrets[0].decode(), argv)
+                self.assertEqual(timeout_seconds, 600)
+                expected_argv = [identity.sudo, '-n', '--', '/usr/local/bin/lurker', 'create',
+                                 '--type', 'geli', '--filesystem', filesystem]
+                if credential == 'keyfile':
+                    key_path = case.work / 'payload' / 'credential.bin'
+                    expected_argv.extend(('--key-file', str(key_path)))
+                    self.assertEqual((prompts, secrets), ([], []))
+                    self.assertTrue(key_path.read_bytes().startswith(b'\0\n'))
+                    if change_key:
+                        key_path.write_bytes(b'new private key')
+                else:
+                    self.assertEqual(prompts, ['Passphrase: ', 'Confirm passphrase: '])
+                    self.assertEqual(secrets[0], secrets[1])
+                    self.assertNotIn(secrets[0].decode(), argv)
+                self.assertEqual(argv, [*expected_argv, claim['image'], size_gb])
                 return {'status': 'completed', 'protocol_valid': True, 'exit': 0, 'argv': argv,
                         'duration_ms': 1, 'published_log': None}
 
@@ -113,7 +127,9 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
                     freebsd_geli_profile_case(*args)
                     self.assertEqual([step['id'] for step in case.steps], planned['assertions'])
                 cleanup.assert_called_once_with(case, inputs, identity, {}, None, fixture, before)
-                self.assertEqual([call.args for call in fixture.call.call_args_list], [('prepare',), ('bind-source',)])
+                calls = [('prepare',)] if change_key else [('prepare',), ('bind-source',)]
+                self.assertEqual([call.args for call in fixture.call.call_args_list], calls)
+                self.assertFalse((case.work / 'payload').exists())
 
     def test_installed_profile_runs_the_frozen_create_and_cleanup_for_each_filesystem(self):
         for filesystem, sector in (('btrfs', 512), ('xfs', 512), ('ufs2', 4096)):
@@ -124,5 +140,10 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
         self.run_case('xfs', 4096, expected_failure='geli-sector-bytes')
 
     def test_metadata_case_requires_a_matching_native_password_profile(self):
-        self.run_case('ufs2', 4096, metadata=True)
-        self.run_case('ufs2', 4096, metadata=True, kdf='unexpected', expected_failure='geli-kdf')
+        self.run_case('ufs2', 4096, credential='passphrase')
+        self.run_case('ufs2', 4096, credential='passphrase', kdf='unexpected', expected_failure='geli-kdf')
+
+    def test_metadata_keyfile_is_private_and_cannot_change_during_create(self):
+        self.run_case('ufs2', 4096, credential='keyfile', kdf='keyfile')
+        self.run_case('ufs2', 4096, credential='keyfile', kdf='keyfile', change_key=True,
+                      expected_failure='create-keyfile-unchanged')

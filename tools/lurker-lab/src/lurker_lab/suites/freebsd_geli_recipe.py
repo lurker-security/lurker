@@ -1,4 +1,4 @@
-"""Frozen F01 and V09 cases for the installed FreeBSD GELI password profile."""
+"""Frozen F01 and V09 cases for the installed FreeBSD GELI profiles."""
 
 from .catalog import assertion, key_for
 from .schema import case_key
@@ -43,15 +43,28 @@ def freebsd_geli_recipe(filesystem):
     }
 
 
-def freebsd_geli_metadata_recipe():
+def freebsd_geli_metadata_recipe(credential='passphrase'):
+    if credential not in ('passphrase', 'keyfile'):
+        raise ValueError('V09 requires a native GELI credential kind')
     recipe = freebsd_geli_recipe('ufs2')
-    key = 'freebsd/V09/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default'
+    key = f'freebsd/V09/geli/ufs2/inner/file/mixed/cli/{credential}/aes/default'
     case_key(key)
     recipe.update(key=key, id='V09', suite='storage')
-    metadata = [assertion('geli-version', 7), assertion('geli-kdf', 'pbkdf2'),
+    keyfile = credential == 'keyfile'
+    recipe['parameters']['credential'] = credential
+    if keyfile:
+        recipe['parameters']['input_channel'] = 'private-binary-keyfile'
+    metadata = [assertion('geli-version', 7), assertion('geli-kdf', 'keyfile' if keyfile else 'pbkdf2'),
                 assertion('geli-keyslots', 1), assertion('geli-provider-bytes', 536870912)]
-    checks = recipe['assertions']
-    after_checksum = next(index + 1 for index, check in enumerate(checks)
-                          if check['id'] == 'geli-metadata-checksum-valid')
-    checks[after_checksum:after_checksum] = metadata
+    checks = []
+    for check in recipe['assertions']:
+        label = check['id']
+        checks.append(assertion('geli-iterations', -1) if keyfile and label == 'geli-iterations' else check)
+        if keyfile and label == 'create-installed-source-match':
+            checks.append(assertion('create-keyfile-private'))
+        if keyfile and label == 'create-exit':
+            checks.append(assertion('create-keyfile-unchanged'))
+        if label == 'geli-metadata-checksum-valid':
+            checks.extend(metadata)
+    recipe['assertions'] = checks
     return recipe

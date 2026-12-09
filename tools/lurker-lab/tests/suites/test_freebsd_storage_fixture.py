@@ -160,6 +160,20 @@ class FreeBSDFixtureControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             control.freebsd_fixture_operation(self.request | {'action': 'inspect', 'lock': self.owner | {'token': 'different'}})
 
+    def test_keyfile_credential_is_bound_to_the_original_closed_ufs2_fixture(self):
+        with self.assertRaises(ValueError):
+            self.action('prepare', profile_filesystem='btrfs', profile_credential='keyfile')
+        self.guard.assert_not_called()
+        source = self.action('prepare', profile_filesystem='ufs2', profile_credential='keyfile')
+        self.assertEqual(source['claim']['profile_credential'], 'keyfile')
+        with self.assertRaises(ValueError):
+            self.action('inspect', profile_filesystem='ufs2')
+        ready = self.action('inspect', profile_filesystem='ufs2', profile_credential='keyfile')
+        self.assertEqual(ready['claim'], source['claim'])
+        with self.assertRaises(ValueError):
+            self.action('observe-open-write', profile_filesystem='ufs2', profile_credential='keyfile',
+                        expected_mount={})
+
 
 class FreeBSDFixtureDirectoryControls(unittest.TestCase):
     def test_native_mount_rows_private_inode_replacement_and_nonempty_leaf_are_refused(self):

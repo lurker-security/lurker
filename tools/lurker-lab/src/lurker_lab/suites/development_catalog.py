@@ -127,7 +127,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for backend, privilege in LINUX_DESTINATION_ROUTES)
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
-            additions.extend((freebsd_reader_recipe(), freebsd_geli_metadata_recipe()))
+            additions.append(freebsd_reader_recipe())
+            additions.extend(freebsd_geli_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
             additions.extend(openbsd_reader_recipe(filesystem, identifier)

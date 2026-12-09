@@ -3,12 +3,15 @@
 import os
 import secrets
 
+from lurker_lab.common.records import atomic_bytes
+from .credential_smoke import keyfile_snapshot
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_geli_recipe import freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .pkg_inputs import administrator_file
+from .private_cleanup import cleanup_private_trees
 from .storage_fixture_case import StorageFixtureFailure
 from .storage_inventory import capture_storage
 from .storage_smoke import storage_leaf_matches
@@ -18,18 +21,23 @@ from .storage_smoke_cleanup import cleanup_storage_smoke
 class FreeBSDGeliProfileFixture(FreeBSDStorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         self.filesystem = case.recipe['parameters']['filesystem']
-        expected = (freebsd_geli_metadata_recipe() if case.recipe['id'] == 'V09'
+        self.keyfile = case.recipe['parameters'].get('credential') == 'keyfile'
+        expected = (freebsd_geli_metadata_recipe(case.recipe['parameters']['credential']) if case.recipe['id'] == 'V09'
                     else freebsd_geli_recipe(self.filesystem))
         self._initialize(case, inputs, identity, environment, owner, expected)
 
     def request_extra(self, action):
         if action not in {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}:
             raise ValueError('GELI profile inspection only permits a closed fixture')
-        return {'profile_filesystem': self.filesystem}
+        extra = {'profile_filesystem': self.filesystem}
+        if self.keyfile:
+            extra['profile_credential'] = 'keyfile'
+        return extra
 
     def validate_response(self, action, value):
         super().validate_response(action, value)
-        if value['claim'].get('profile_filesystem') != self.filesystem or value['state']['next_phase'] != 0:
+        if (value['claim'].get('profile_filesystem') != self.filesystem or value['state']['next_phase'] != 0
+                or value['claim'].get('profile_credential') != ('keyfile' if self.keyfile else None)):
             raise ValueError('FreeBSD fixture lost its fixed closed profile case')
 
 
@@ -69,6 +77,7 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         case.block('setup', {'capability': 'native-storage-inventory', 'problem': 'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable', True)
 
+    keyfile = case.recipe['parameters'].get('credential') == 'keyfile'
     try:
         claim = observe_fixture(case, fixture, 'prepare', 'source-parent-admitted')['claim']
         case.check('source-parent-admitted',
@@ -78,21 +87,34 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         case.add_evidence('create-installed-source', observation)
         case.check('create-installed-source-match',
                    observation.get('bytes_match') is True and observation.get('admin_owned') is True)
-        argv = [sudo, '-n', '--', binary, 'create', '--type', 'geli', '--filesystem', fixture.filesystem,
-                claim['image'], case.recipe['parameters']['size_gb']]
-        secret = secrets.token_urlsafe(32).encode('ascii')
-        try:
-            result = case.private_terminal_operation('create', argv, case.work, environment, inputs,
-                                                     ['Passphrase: ', 'Confirm passphrase: '], [secret, secret],
-                                                     timeout_seconds=600)
-        finally:
-            del secret
+        argv = [sudo, '-n', '--', binary, 'create', '--type', 'geli', '--filesystem', fixture.filesystem]
+        target = [claim['image'], case.recipe['parameters']['size_gb']]
+        if keyfile:
+            payload = case.work / 'payload'
+            payload.mkdir(mode=0o700)
+            key_path = payload / 'credential.bin'
+            atomic_bytes(key_path, b'\0\n' + secrets.token_bytes(30))
+            key = keyfile_snapshot(key_path)
+            case.check('create-keyfile-private', key is not None)
+            result = case.private_operation('create', [*argv, '--key-file', str(key_path), *target],
+                                            case.work, environment, inputs, timeout_seconds=600)
+        else:
+            secret = secrets.token_urlsafe(32).encode('ascii')
+            try:
+                result = case.private_terminal_operation('create', argv + target, case.work, environment, inputs,
+                                                         ['Passphrase: ', 'Confirm passphrase: '], [secret, secret],
+                                                         timeout_seconds=600)
+            finally:
+                del secret
         case.check('create-completed', result['status'] == 'completed' and not case.retained,
                    argv=result['argv'], exit_value=result['exit'], duration_ms=result['duration_ms'],
                    log=result['published_log'],
                    failure_reason='timeout' if result['status'] in {'timeout', 'observer-timeout'} else 'assertion')
         case.check('create-private-protocol-valid', result['protocol_valid'])
         case.check('create-exit', result['exit'])
+        if keyfile:
+            case.check('create-keyfile-unchanged', keyfile_snapshot(key_path) == key)
+            del key
         bound = observe_fixture(case, fixture, 'bind-source', 'created-source-owned')
         source, profile = bound['claim']['source'], bound['claim']['profile']
         case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
@@ -116,5 +138,12 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
     finally:
         cleanup = cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, before)
+        if keyfile and cleanup['clean']:
+            private = cleanup_private_trees(case, ('payload',))
+            case.add_evidence('geli-keyfile-cleanup', private)
+            if not private['clean']:
+                cleanup['clean'] = False
+                case.cleanup = 'retained'
+                case.retained.append({'kind': 'geli-metadata-keyfile', 'operation': str(case.work), 'reason': 'protocol'})
     case.check('native-inventory-restored', cleanup['inventory_restored'])
     case.check('cleanup-complete', cleanup['clean'])

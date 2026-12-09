@@ -89,7 +89,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "storage": "build, installed Linux, FreeBSD and NetBSD S03/S04, S01 and age passphrase cases",
                      "linux-btrfs": "build, installed LUKS2/Btrfs V01, V04–V06 and V08 on Linux files, S01 and age passphrase cases",
                      "linux-create-refusal": "build, Linux V07 disk-file refusals, S01 and age passphrase cases",
-                     "freebsd-profile": "build, installed FreeBSD F01 on XFS, Btrfs and UFS2, V03 APFS import, V09 GELI password metadata, S01 and age passphrase cases",
+                     "freebsd-profile": "build, installed FreeBSD F01 on XFS, Btrfs and UFS2, V03 APFS import, V09 GELI metadata, S01 and age passphrase cases",
                      "openbsd": "build, installed OpenBSD O04 CryFS authorization, V03 and O05 reader imports, S01 and age passphrase cases",
                      "netbsd": "build, installed NetBSD N03 NTFS access, N04 CryFS on NTFS, N05 CryFS mapping, S01 and age passphrase cases",
                      "macos-images": "build, macOS M01 Apple and APFS file cases, S01 and age passphrase cases",
