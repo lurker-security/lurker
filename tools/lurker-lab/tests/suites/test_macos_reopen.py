@@ -14,6 +14,7 @@ class MacExtraReopenControls(unittest.TestCase):
                 recipe = macos_reopen_recipe(backend)
                 self.assertEqual(recipe['requires'], [macos_image_recipe(backend)['key']])
                 self.assertEqual(recipe['parameters']['inputs'], storage_sources())
+                self.assertNotIn('payload_sha256', recipe['parameters'])
                 identifiers = [check['id'] for check in recipe['assertions']]
                 self.assertLess(identifiers.index('verify-detached'), identifiers.index('extra-terminal-protocol'))
                 self.assertLess(identifiers.index('extra-payload-matches'), identifiers.index('extra-close-exit'))
