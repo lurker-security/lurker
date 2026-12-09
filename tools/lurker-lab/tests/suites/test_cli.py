@@ -1,6 +1,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -98,12 +99,15 @@ class ReportCommandTests(unittest.TestCase):
         run.assert_called_once_with("site", Path("/product"), "HEAD", "debian", suite="storage")
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
-        with patch("lurker_lab.suites.cli.load_site", return_value=object()), \
+        site = SimpleNamespace(hosts={"macos": SimpleNamespace(devices=[])})
+        with patch("lurker_lab.suites.cli.load_site", return_value=site), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")), \
              redirect_stderr(io.StringIO()) as output:
             code = main(["run", "--config", "/private/site.toml", "--repo", "/private/product"])
         self.assertEqual(code, 64)
         self.assertIn("not complete", output.getvalue())
+        self.assertIn("V01–V03 recipes", output.getvalue())
+        self.assertIn("archlinux/V01/", output.getvalue())
 
     def test_policy_selection_reaches_the_console_runner(self):
         result = {"round": "pilot-policy", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}

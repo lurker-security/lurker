@@ -1,0 +1,51 @@
+from collections import Counter
+import unittest
+
+from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.suites.qualification_scope import FILESYSTEMS, filesystem_scope, storage_scope_keys
+from lurker_lab.suites.schema import case_key
+
+
+class QualificationStorageScopeTests(unittest.TestCase):
+    def test_expands_both_storage_layers_and_all_reader_rows_on_each_profile(self):
+        expected = {
+            "archlinux": (66, 30, 0), "debian": (66, 30, 0), "fedora": (66, 30, 0),
+            "gentoo": (66, 30, 0), "opensuse": (66, 30, 0), "ubuntu": (66, 30, 0),
+            "freebsd": (36, 26, 1), "netbsd": (16, 6, 0), "openbsd": (24, 3, 3),
+            "dragonflybsd": (21, 18, 0), "macos": (18, 18, 0),
+        }
+        self.assertEqual(set(expected), set(HOST_IDS))
+        for host, counts in expected.items():
+            with self.subTest(host=host):
+                keys = storage_scope_keys(host)
+                parts = [case_key(key) for key in keys]
+                counts_by_id = Counter(key[1] for key in parts)
+                self.assertEqual(tuple(counts_by_id[name] for name in ("V01", "V02", "V03")), counts)
+                self.assertEqual(keys, tuple(sorted(set(keys))))
+                self.assertEqual(len(filesystem_scope(host)), 10)
+                for key in parts:
+                    if key[5] in {"device", "device-backed-dir"}:
+                        file_source = "file" if key[5] == "device" else "file-backed-dir"
+                        self.assertTrue(any(entry[:5] == key[:5] and entry[5] == file_source for entry in parts), key)
+
+    def test_reader_and_backing_scope_have_distinct_meanings(self):
+        freebsd = dict(zip(FILESYSTEMS, filesystem_scope("freebsd"), strict=True))
+        self.assertEqual(freebsd["apfs"], "reader-only | veracrypt file (mixed)")
+        self.assertIn("writable", freebsd["ufs2"])
+        self.assertNotIn("cryfs", freebsd["ufs2"])
+        openbsd = dict(zip(FILESYSTEMS, filesystem_scope("openbsd"), strict=True))
+        self.assertEqual(openbsd["btrfs"], "outside the profile")
+        self.assertTrue(openbsd["xfs"].startswith("reader-only"))
+        self.assertNotIn("fat32", FILESYSTEMS)
+        fat32 = [case_key(key) for key in storage_scope_keys("dragonflybsd") if "/fat32/" in key]
+        self.assertEqual([(key[2], key[5], key[-1]) for key in fat32], [("veracrypt", "file", "exchange")])
+
+    def test_mac_usb_extension_adds_only_the_assigned_native_sample(self):
+        usual = set(storage_scope_keys("macos"))
+        extended = set(storage_scope_keys("macos", mac_usb_assigned=True))
+        self.assertTrue(usual < extended)
+        extra = [case_key(key) for key in extended - usual]
+        self.assertEqual({(key[2], key[3], key[5]) for key in extra},
+                         {("apfs", "apfs", "physical-sample"), ("veracrypt", "exfat", "physical-sample")})
+        with self.assertRaisesRegex(ValueError, "requires the macOS profile"):
+            storage_scope_keys("freebsd", mac_usb_assigned=True)

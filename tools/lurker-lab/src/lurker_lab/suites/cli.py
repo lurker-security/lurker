@@ -61,7 +61,8 @@ def main(argv=None, default_repo=None):
         site = load_site(args.config)
         if args.action == "run":
             # Full qualification cannot borrow the smaller development catalog.
-            qualification_catalog()
+            mac = site.hosts["macos"]
+            qualification_catalog(mac_usb_assigned=any(device["kind"] == "physical-sample" for device in mac.devices))
             raise ValueError("full qualification dispatch requires its complete native catalog")
         if args.action == "pilot":
             result = run_pilot(site, args.repo, args.commit, args.host, suite=args.suite)

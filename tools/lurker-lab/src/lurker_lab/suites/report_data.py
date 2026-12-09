@@ -7,12 +7,12 @@ from urllib.parse import quote
 
 from .assertions import canonical
 from .bundles import regular_bytes
+from .qualification_scope import FILESYSTEMS
 from .receipts import choice
 from .schema import fields, schema, sequence, text, timestamp
 from .snapshots import results_record
 
 
-FILESYSTEMS = ("ext4", "btrfs", "xfs", "apfs", "ufs1", "ufs2", "hammer2", "ntfs", "exfat", "zfs")
 OUTCOMES = ("PASS", "FAIL", "BLOCKED", "MISSING", "INVALID")
 REASONS = {"ok": "All mandatory assertions and cleanup conditions match.",
            "integrity": "The evidence identity, schema, hash or assertion set is invalid.",
