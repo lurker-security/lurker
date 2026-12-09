@@ -1,7 +1,7 @@
 """Verify M05 for native VeraCrypt and both locally mounted directory engines."""
 
 from .catalog import assertion
-from .macos_directory_case import MacDirectoryLifecycle, ROUTES as DIRECTORY_ROUTES, macos_directory_recipe
+from .macos_directory_case import BACKINGS, MacDirectoryLifecycle, ROUTES, macos_directory_fixture, macos_directory_recipe
 from .macos_guard import boot_fields
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import admit_image_case
@@ -12,7 +12,7 @@ from .payload_spec import storage_sources
 from .storage_case_inputs import prepare_storage_case_inputs
 
 
-BACKENDS = ('veracrypt', *DIRECTORY_ROUTES)
+BACKENDS = ('veracrypt', *BACKINGS)
 
 
 def macos_fuse_reopen_recipe(backend):
@@ -20,23 +20,25 @@ def macos_fuse_reopen_recipe(backend):
         base = macos_ufs_rename_recipe()
         checks = base['assertions'][:7]
         checks.insert(2, assertion('pinned-inputs-match'))
+        requires = [base['key']]
     else:
-        base = macos_directory_recipe(backend)
-        checks = base['assertions'][:9]
+        base = macos_directory_fixture(backend, 'M05', OPERATION)
+        checks = base['assertions']
+        requires = [macos_directory_recipe(backend)['key']] if backend in ROUTES else base['requires']
     checks.append(assertion('initial-boot-matched'))
     for label, _ in MOUNTS:
         checks.extend((assertion(label + '-terminal-protocol'), assertion(label + '-exit', 0),
                        assertion(label + '-volume-identified'), assertion(label + '-payload-matches'),
                        assertion(label + '-volume-before-close'), assertion(label + '-close-exit', 0),
                        assertion(label + '-detached')))
-    if backend in DIRECTORY_ROUTES:
+    if backend in BACKINGS:
         checks.append(assertion('backing-driver-retired'))
     checks.extend((assertion('final-boot-matched'), assertion('cleanup-complete')))
     case_key = base['key'].replace('/' + base['id'] + '/', '/M05/')
     if backend == 'veracrypt':
         case_key = case_key.removesuffix('/same-parent') + '/default'
     return base | {'id': 'M05', 'key': case_key, 'operation': OPERATION, 'timeout_seconds': 900,
-                   'requires': [base['key']], 'assertions': checks,
+                   'requires': requires, 'assertions': checks,
                    'parameters': base['parameters'] | {'inputs': storage_sources()}}
 
 
@@ -54,7 +56,7 @@ def fuse_reopens(lifecycle, source, passphrase):
         lifecycle.close(label + '-close', label + '-volume-before-close')
         case.check(label + '-detached', lifecycle.detached_after_close(label + '-after-close'))
         lifecycle.volume = None
-    if lifecycle.backend in DIRECTORY_ROUTES:
+    if lifecycle.backend in BACKINGS:
         case.check('backing-driver-retired', lifecycle.retire_backing('directory-retire'))
     case.check('final-boot-matched', reopen_boot(lifecycle, 'boot-after') == original_boot)
 

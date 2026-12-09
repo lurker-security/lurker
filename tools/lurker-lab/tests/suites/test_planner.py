@@ -219,16 +219,17 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         root = self.prepare(host='macos', suite='macos-reopen')
         frozen = verify_archive(root)
         self.assertEqual(frozen['catalog']['kind'], 'macos-reopen-pilot')
-        self.assertEqual(len(frozen['plan']['plan']), 18)
+        self.assertEqual(len(frozen['plan']['plan']), 19)
         cases = [row for row in frozen['plan']['plan'] if row['id'] == 'M05']
-        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'apfs', 'apple', 'veracrypt', 'gocryptfs', 'cryfs'})
-        prerequisites = {'apfs': 'M01', 'apple': 'M01', 'veracrypt': 'M04', 'gocryptfs': 'M03', 'cryfs': 'M03'}
+        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'apfs', 'apple', 'veracrypt', 'gocryptfs', 'cryfs', 'cryptomator'})
+        prerequisites = {'apfs': 'M01', 'apple': 'M01', 'veracrypt': 'M04', 'gocryptfs': 'M03', 'cryfs': 'M03', 'cryptomator': 'B05'}
         keys = {row['key'] for row in frozen['plan']['plan']}
         for row in cases:
             _, _, backend, filesystem, *_ = row['key'].split('/')
             required, = row['requires']
             self.assertIn(required, keys)
-            self.assertEqual(required.split('/')[1:4], [prerequisites[backend], backend, filesystem])
+            prefix = ['B05', 'none', 'none'] if backend == 'cryptomator' else [prerequisites[backend], backend, filesystem]
+            self.assertEqual(required.split('/')[1:4], prefix)
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
 
     def test_macos_platform_selection_freezes_owned_files_and_explicit_policy_exclusions(self):

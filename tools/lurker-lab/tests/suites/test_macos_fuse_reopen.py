@@ -40,6 +40,13 @@ class MacFuseReopenControls(unittest.TestCase):
                                         ('retire_backing', 'directory-retire')])
         lifecycle.case.check.assert_called_with('final-boot-matched', True)
 
+    def test_cryptomator_uses_its_own_exfat_fixture_after_package_installation(self):
+        recipe = macos_fuse_reopen_recipe('cryptomator')
+        self.assertEqual(recipe['key'].split('/')[1:6], ['M05', 'cryptomator', 'exfat', 'backing', 'file-backed-dir'])
+        self.assertEqual(recipe['requires'][0].split('/')[1], 'B05')
+        self.assertEqual(recipe['parameters']['inputs'], storage_sources())
+        self.assertIn('backing-driver-retired', [step['id'] for step in recipe['assertions']])
+
     def test_ufs2_payload_refuses_a_different_native_device(self):
         lifecycle = object.__new__(MacVeraCryptReopen)
         lifecycle.mountpoint = '/fixture/mount'
