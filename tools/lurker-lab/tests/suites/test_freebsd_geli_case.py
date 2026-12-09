@@ -15,10 +15,21 @@ from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.freebsd_geli_case import freebsd_geli_profile_case
 from lurker_lab.suites.freebsd_geli_recipe import OPERATION, freebsd_geli_recipe
-from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.operations import execute_case, supported_operations
 
 
 class FreeBSDGeliCaseControls(unittest.TestCase):
+    def test_dispatch_passes_original_package_state_and_host_lock_to_freebsd_case(self):
+        case = SimpleNamespace(recipe=freebsd_geli_recipe('xfs'))
+        identity = SimpleNamespace(host_id='freebsd', system='FreeBSD')
+        context = {'identity': identity, 'inputs': object(), 'state': {}, 'lock': object()}
+        with patch('lurker_lab.suites.operations.freebsd_geli_profile_case', return_value='verified') as operation:
+            self.assertEqual(execute_case(case, context), 'verified')
+            operation.assert_called_once_with(case, context['inputs'], identity, context['state'], context['lock'])
+            with self.assertRaises(ValueError):
+                execute_case(case, context | {'identity': SimpleNamespace(host_id='debian')})
+            self.assertEqual(operation.call_count, 1)
+
     def test_catalog_selects_three_distinct_profiles_with_install_dependency(self):
         hosts = ['freebsd']
         catalog, rows = development_catalog(hosts, 'a'*64, {'freebsd': supported_operations('freebsd')},
