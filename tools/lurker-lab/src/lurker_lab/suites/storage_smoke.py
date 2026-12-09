@@ -9,7 +9,7 @@ from .debian_ufs2_admission import admit_debian_ufs2
 from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features
+from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features, observe_xfs_features
 from .linux_busy import observe_linux_busy_close
 from .linux_duplicate import observe_linux_duplicate_opens
 from .linux_luks_refusal import observe_wrong_luks_passphrase
@@ -95,9 +95,9 @@ def storage_open_chain_matches(chain,claim,identity):
         kind=route['type'];filesystem=chain[kind];mount=chain['mount'];mapper=chain['mapper']
         if kind=='btrfs':
             matched=mount['filesystem']=='btrfs' and filesystem['device_bytes']==mapper['bytes']
-        elif kind=='ext4':
-            matched=(mount['filesystem']=='ext4' and mount['filesystem_device']==mapper['device']
-                     and filesystem['filesystem']=='ext4' and filesystem['device']==mapper['device']
+        elif kind in ('ext4','xfs'):
+            matched=(mount['filesystem']==kind and mount['filesystem_device']==mapper['device']
+                     and filesystem['filesystem']==kind and filesystem['device']==mapper['device']
                      and 0<filesystem['filesystem_bytes']<=mapper['bytes'])
         elif kind=='ufs1':
             matched=(mount['filesystem']=='ufs' and filesystem['filesystem']=='ufs1'
@@ -250,7 +250,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     verify_reopened_access(case,fixture,unrelated)
                 if v01 and phase=='verify':
                     verify_reopened_access(case,fixture,unrelated,filesystem=filesystem)
-                    observe_features = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features}[filesystem]
+                    observe_features = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features,
+                                        'xfs': observe_xfs_features}[filesystem]
                     try:
                         with fixture.mount_guard() as guard:
                             features=observe_features(guard,chain[filesystem],unrelated.pw_uid)

@@ -86,14 +86,24 @@ def observe_btrfs_features(guard, native_btrfs, unrelated_uid):
     }
 
 
-def observe_ext4_features(guard, native_ext4, unrelated_uid):
+def observe_block_features(guard, native, unrelated_uid, filesystem, journal):
     mount = guard.check(writable=True)
-    if (mount["filesystem"] != "ext4" or native_ext4["filesystem"] != "ext4"
-            or native_ext4["device"] != mount["filesystem_device"] or unrelated_uid in {0, os.getuid()}):
-        raise ValueError("ext4 features require the original ext4 proof and an unrelated caller")
-    journal = {"status": "supported" if native_ext4["has_journal"] else "unsupported",
-               "observation": "ext4 superblock HAS_JOURNAL", "filesystem_uuid": native_ext4["filesystem_id"]}
+    if (mount["filesystem"] != filesystem or native["filesystem"] != filesystem
+            or native["device"] != mount["filesystem_device"] or unrelated_uid in {0, os.getuid()}):
+        raise ValueError(f"{filesystem} features require its original filesystem proof and an unrelated caller")
     return {
-        "journal": journal,
+        "journal": journal | {"filesystem_uuid": native["filesystem_id"]},
         **observe_file_features(guard, unrelated_uid),
     }
+
+
+def observe_ext4_features(guard, native_ext4, unrelated_uid):
+    journal = {"status": "supported" if native_ext4["has_journal"] else "unsupported",
+               "observation": "ext4 superblock HAS_JOURNAL"}
+    return observe_block_features(guard, native_ext4, unrelated_uid, "ext4", journal)
+
+
+def observe_xfs_features(guard, native_xfs, unrelated_uid):
+    journal = {"status": "supported", "observation": "XFS superblock log geometry",
+               "log_blocks": native_xfs["log_blocks"], "internal_log": native_xfs["internal_log"]}
+    return observe_block_features(guard, native_xfs, unrelated_uid, "xfs", journal)

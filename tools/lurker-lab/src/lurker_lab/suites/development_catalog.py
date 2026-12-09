@@ -17,10 +17,10 @@ from .file_dependencies_recipe import file_dependencies_recipe
 from .file_output_recipe import file_output_recipe
 from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
+from .linux_block_file_recipe import linux_block_file_recipe
 from .linux_btrfs_recipe import linux_btrfs_recipe
 from .linux_busy_recipe import linux_busy_recipe
 from .linux_duplicate_recipe import linux_duplicate_recipe
-from .linux_ext4_recipe import linux_ext4_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
@@ -45,14 +45,14 @@ from .linux_cross_mode import cross_mode_recipe
 from .linux_tagged_mount import tagged_mount_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-ext4", "linux-create-refusal",
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-ext4", "linux-xfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen",
                       "linux-luks-metadata", "storage-options")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
-                  "ext4-pilot": "linux-ext4",
+                  "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs",
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
@@ -78,6 +78,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("Btrfs development selection requires Linux hosts")
     if suite == "linux-ext4" and not set(hosts) <= LINUX:
         raise ValueError("ext4 development selection requires Linux hosts")
+    if suite == "linux-xfs" and not set(hosts) <= LINUX:
+        raise ValueError("XFS development selection requires Linux hosts")
     if suite == "linux-create-refusal" and not set(hosts) <= LINUX:
         raise ValueError("Destination refusal development selection requires Linux hosts")
     if suite == 'policy' and not set(hosts) <= LINUX:
@@ -127,8 +129,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-btrfs":
             additions.extend((linux_btrfs_recipe(host), linux_luks_refusal_recipe(host),
                               linux_duplicate_recipe(host), linux_busy_recipe(host), storage_options_recipe(host)))
-        if suite == "linux-ext4":
-            additions.append(linux_ext4_recipe(host))
+        if suite in ("linux-ext4", "linux-xfs"):
+            additions.append(linux_block_file_recipe(host, suite.removeprefix("linux-")))
         if suite == "linux-create-refusal":
             additions.extend(linux_destination_recipe(host, backend, privilege)
                              for backend, privilege in LINUX_DESTINATION_ROUTES)

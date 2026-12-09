@@ -13,6 +13,7 @@ SELECTION_HOSTS = {
     "storage": STORAGE_HOSTS,
     "linux-btrfs": LINUX,
     "linux-ext4": LINUX,
+    "linux-xfs": LINUX,
     "linux-create-refusal": LINUX,
     "policy": LINUX,
     "regression": set(HOST_IDS) - {"macos"},

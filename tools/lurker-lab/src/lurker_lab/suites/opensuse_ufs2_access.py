@@ -86,9 +86,9 @@ def unrelated_account():
 
 def verify_reopened_access(case, fixture, account, *, filesystem="ufs2"):
     if (fixture.state["status"] != "open" or fixture.state["next_phase"] != 2
-            or filesystem not in {"ufs2", "btrfs", "ext4"}
+            or filesystem not in {"ufs2", "btrfs", "ext4", "xfs"}
             or filesystem == "ufs2" and fixture.identity.host_id != "opensuse"
-            or filesystem in {"btrfs", "ext4"} and fixture.state["current_chain"]["mount"]["filesystem"] != filesystem):
+            or filesystem != "ufs2" and fixture.state["current_chain"]["mount"]["filesystem"] != filesystem):
         raise ValueError("Linux access check requires the original verification reopen")
 
     owner_uid, owner_gid = fixture.identity.uid, fixture.claim["gid"]

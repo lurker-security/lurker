@@ -92,8 +92,8 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                'mountpoint':root+'/mnt','mountpoint_identity':{},'source':None,'profile':None}
         if ufs2_driver_sha256 is not None:
             claim['filesystem']={'type':'ufs2','driver_sha256':ufs2_driver_sha256}
-        elif case.recipe["parameters"]["profile"]["filesystem"] == "ext4":
-            claim["filesystem"] = {"type": "ext4"}
+        elif case.recipe["parameters"]["profile"]["filesystem"] in ("ext4", "xfs"):
+            claim["filesystem"] = {"type": case.recipe["parameters"]["profile"]["filesystem"]}
         native=SimpleNamespace(case=case,transaction='c'*32,uncertain=False,sequence=0,state=None,claim=claim)
         def operation(action,**kwargs):
             self.native_calls.append(action);native.sequence+=1
@@ -114,12 +114,13 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                         'filesystem':'ufs2','mount_id':'101','mapper':'/dev/dm-7',
                         'driver':{'executable':{'sha256':ufs2_driver_sha256}},
                     }
-                elif claim.get("filesystem", {}).get("type") == "ext4":
-                    mount.update(filesystem="ext4", filesystem_device="253:7")
+                elif claim.get("filesystem", {}).get("type") in ("ext4", "xfs"):
+                    kind = claim["filesystem"]["type"]
+                    mount.update(filesystem=kind, filesystem_device="253:7")
                     chain["mapper"]["device"] = "253:7"
                     del chain["btrfs"]
-                    chain["ext4"] = {"filesystem": "ext4", "filesystem_id": "ext4-private",
-                                     "device": "253:7", "filesystem_bytes": 520093696, "has_journal": True}
+                    chain[kind] = {"filesystem": kind, "filesystem_id": "original-filesystem",
+                                   "device": "253:7", "filesystem_bytes": 520093696}
                 native.state.update(status='open',current_chain=chain)
             elif action.startswith('observe-close-'):
                 native.state.update(status='closed',next_phase=native.state['next_phase']+1,
@@ -270,23 +271,30 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual((case.status, case.cleanup), ('PASS', 'clean'))
 
     def test_ext4_checks_payload_and_access_on_the_original_mounted_device(self):
-        case = self.make_case("V01", filesystem="ext4")
+        self.check_native_filesystem("ext4")
+
+    def test_xfs_checks_payload_and_access_on_the_original_mounted_device(self):
+        self.check_native_filesystem("xfs")
+
+    def check_native_filesystem(self, selected_filesystem):
+        case = self.make_case("V01", filesystem=selected_filesystem)
         account = SimpleNamespace(pw_uid=65534)
         module = "lurker_lab.suites.storage_smoke."
 
         def access(current, fixture, unrelated, *, filesystem):
-            self.assertEqual((filesystem, unrelated, fixture.state["next_phase"]), ("ext4", account, 2))
-            current.check("reopened-ext4-owner-access", True)
-            current.check("reopened-ext4-unrelated-access-denied", True)
+            self.assertEqual((filesystem, unrelated, fixture.state["next_phase"]), (selected_filesystem, account, 2))
+            current.check(f"reopened-{filesystem}-owner-access", True)
+            current.check(f"reopened-{filesystem}-unrelated-access-denied", True)
 
         features = {"journal": {}, "acl": {}, "copy-on-write": {}}
         with (patch(module + "unrelated_account", return_value=account),
               patch(module + "verify_reopened_access", side_effect=access),
-              patch(module + "observe_ext4_features", return_value=features) as observed):
+              patch(module + f"observe_{selected_filesystem}_features", return_value=features) as observed):
             self.run_case(case)
         observed.assert_called_once()
         self.assertEqual(observed.call_args.args[1]["device"], "253:7")
-        self.assertIn("--filesystem", case.steps[[step["id"] for step in case.steps].index("create-completed")]["argv"])
+        command = next(step["argv"] for step in case.steps if step["id"] == "create-completed")
+        self.assertEqual(command[command.index("--filesystem") + 1], selected_filesystem)
         self.assertEqual(self.payload_calls, ["write", "namespace", "append", "verify"])
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ("PASS", "clean", "retire"))
 

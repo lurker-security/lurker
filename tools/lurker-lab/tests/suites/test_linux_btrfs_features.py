@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_btrfs_features import ACL, FICLONE, observe_btrfs_features
+from lurker_lab.suites.linux_btrfs_features import ACL, FICLONE, observe_btrfs_features, observe_xfs_features
 
 
 @unittest.skipUnless(platform.system() == "Linux", "requires Linux filesystem probe APIs")
@@ -50,3 +50,15 @@ class BtrfsFeatureControls(unittest.TestCase):
                          ("unsupported", errno.EOPNOTSUPP))
         self.assertEqual((result["acl"]["status"], result["acl"]["errno"]), ("unknown", errno.EPERM))
         self.assertEqual(list(self.directory.iterdir()), [])
+
+    def test_xfs_log_observation_uses_only_the_bound_native_device(self):
+        self.guard.check = lambda writable: {"filesystem": "xfs", "filesystem_device": "253:7"}
+        native = {"filesystem": "xfs", "device": "253:7", "filesystem_id": "xfs-test",
+                  "log_blocks": 16384, "internal_log": True}
+        with patch("fcntl.ioctl", side_effect=OSError(errno.EOPNOTSUPP, "unsupported")), \
+             patch("os.setxattr", side_effect=OSError(errno.EPERM, "permission")):
+            result = observe_xfs_features(self.guard, native, self.unrelated)
+        self.assertEqual(result["journal"], {"status": "supported", "observation": "XFS superblock log geometry",
+                                             "internal_log": True, "log_blocks": 16384, "filesystem_uuid": "xfs-test"})
+        with self.assertRaisesRegex(ValueError, "original filesystem"):
+            observe_xfs_features(self.guard, native | {"device": "253:8"}, self.unrelated)
