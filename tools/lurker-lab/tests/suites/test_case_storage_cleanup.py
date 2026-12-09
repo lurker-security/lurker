@@ -25,8 +25,8 @@ class CaseStorageCleanupControls(unittest.TestCase):
             return self.result|{'argv':argv,'log':str(path)}
         self.native=self.enterContext(patch('lurker_lab.suites.cases.execute_terminal',side_effect=execute))
 
-    def set_case(self, host):
-        recipe = {'key': key_for(host, 'S03'), 'host': host, 'operation': 'cli-storage',
+    def set_case(self, host, *, identifier='S03', operation='cli-storage'):
+        recipe = {'key': key_for(host, identifier), 'host': host, 'operation': operation,
                   'assertions': [assertion('inert-control')], 'timeout_seconds': 600,
                   'cleanup': 'release-owned-storage'}
         planned = {'key': recipe['key'], 'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
@@ -73,6 +73,12 @@ class CaseStorageCleanupControls(unittest.TestCase):
         self.assertEqual({entry['pid'] for entry in self.case.retained},{2001,2002})
         with self.assertRaises(ValueError):self.close()
         self.assertEqual(self.native.call_count,1)
+
+    def test_linux_ufs2_namespace_failure_admits_ordinary_cleanup(self):
+        self.set_case('fedora', identifier='L05', operation='linux-ufs2-namespace')
+        self.case.status = 'FAIL'
+        self.assertEqual(self.close()['argv'], self.argv)
+        self.assertEqual(self.native.call_args.kwargs['credentials'], [])
 
     def test_create_unlock_force_root_device_and_noncanonical_targets_cannot_enter_cleanup(self):
         for argv in ([self.argv[0],'create','/image','0.5'],[self.argv[0],'mount','--type','auto','/mnt'],

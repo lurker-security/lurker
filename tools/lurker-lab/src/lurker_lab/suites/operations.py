@@ -76,7 +76,7 @@ def supported_operations(host_id):
         result.add(OPENBSD_CRYFS_AUTHORIZATION)
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
-                       "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode"})
+                       "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace"})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -104,7 +104,7 @@ def execute_case(case, context):
     if operation == NETBSD_CRYFS_MAPPING:
         return netbsd_mapping_case(case, inputs, identity, state)
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
-                     "debian-ufs2-helper", "fedora-ufs2-namespace"}:
+                     "debian-ufs2-helper", "fedora-ufs2-namespace", "linux-ufs2-namespace"}:
         if identity.host_id == 'freebsd':
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         if identity.host_id == 'netbsd':

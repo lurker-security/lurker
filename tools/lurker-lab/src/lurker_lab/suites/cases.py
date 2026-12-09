@@ -139,7 +139,8 @@ class Case:
         from pathlib import PurePosixPath
         self.guard()
         if (self.status not in {'PASS','FAIL'} or self.retained
-                or self.recipe.get('operation') not in {'cli-storage','sqlite-profile','linux-ufs1-file','fedora-ufs2-namespace'}
+                or self.recipe.get('operation') not in {'cli-storage','sqlite-profile','linux-ufs1-file',
+                                                        'fedora-ufs2-namespace','linux-ufs2-namespace'}
                 or self.recipe.get('cleanup')!='release-owned-storage'
                 or not isinstance(argv,list) or any(not isinstance(value,str) for value in argv)):
             raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')

@@ -48,7 +48,8 @@ def prepare_storage_case_inputs(case,archive):
     case.guard();pins=storage_sources()
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or case.status!='PASS' or case.retained
             or case.recipe.get('operation') not in {'cli-storage','helper-storage','desktop-storage','linux-ufs1-file',
-                                                    'fedora-ufs2-namespace','gentoo-ufs1-device','debian-ufs2-helper'}
+                                                    'fedora-ufs2-namespace','gentoo-ufs1-device','debian-ufs2-helper',
+                                                    'linux-ufs2-namespace'}
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):
         raise ValueError('storage inputs require the original installed case and its next frozen assertion')
