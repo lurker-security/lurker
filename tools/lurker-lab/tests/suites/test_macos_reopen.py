@@ -1,7 +1,11 @@
+import json
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.macos_image_recipe import macos_image_recipe
 from lurker_lab.suites.macos_reopen import MacReopenLifecycle, macos_reopen_recipe
 from lurker_lab.suites.payload_spec import storage_sources
@@ -40,3 +44,30 @@ class MacExtraReopenControls(unittest.TestCase):
         self.assertEqual([item.args[0] for item in lifecycle.boot.call_args_list], ['boot-before', 'boot-after'])
         lifecycle.case.check.assert_any_call('extra-volume-identified', True)
         lifecycle.case.check.assert_called_with('final-boot-matched', True)
+
+    def test_permission_failure_preserves_the_payload_worker_and_mount_observations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / 'tools.zip'
+            archive.write_bytes(b'inert pinned suite control')
+            log = root / 'observed.log'
+            failed = {'status': 'FAIL', 'phase': 'write', 'files': {}, 'mount': {},
+                      'first_failure': 'create-directory', 'actions': [{'error_type': 'PermissionError'}]}
+            log.write_text(json.dumps(failed))
+            lifecycle = object.__new__(MacReopenLifecycle)
+            lifecycle.case = Mock(work=root, retained=[])
+            lifecycle.case.operation.return_value = {'status': 'completed', 'exit': 1, 'log': str(log),
+                                                      'duration_ms': 5, 'published_log': 'logs/probe.txt'}
+            lifecycle.inputs = SimpleNamespace(tools_archive=archive, tools_sha256=sha256_file(archive),
+                                               tools={'python': '/fixture/python'})
+            lifecycle.identity = SimpleNamespace(uid=501)
+            lifecycle.environment = {}
+            lifecycle.mountpoint = str(root / 'mount')
+            lifecycle.payload_inputs = root / 'inputs'
+            lifecycle.volume = {'volume': 'disk3s1', 'uuid': 'fixture-volume'}
+            permissions = {'uid': 0, 'gid': 0, 'mode': 0o755, 'writable': False}
+            with patch('lurker_lab.suites.macos_reopen.mount_permissions', return_value=permissions):
+                lifecycle.payload('initial', 'write')
+            lifecycle.case.add_evidence.assert_any_call('initial-root-permissions', permissions)
+            lifecycle.case.add_evidence.assert_any_call('initial-payload-observation', failed)
+            self.assertEqual(lifecycle.case.check.call_args.args, ('initial-payload-matches', False))
