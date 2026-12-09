@@ -47,7 +47,7 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'debian-ufs2-helper', 'fedora-ufs2-namespace'}:
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'}
     if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage','sqlite-profile'}:
-        return set() if recipe['host']=='freebsd' else {'kernel.module.dm_crypt'}
+        return set() if recipe['host'] in {'freebsd', 'netbsd'} else {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'linux-create-policy':
         return {'host.linux-filesystem'}
     if recipe['operation'] == 'file-dependencies':
