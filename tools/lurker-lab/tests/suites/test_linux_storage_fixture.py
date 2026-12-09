@@ -156,7 +156,7 @@ class StorageFixtureControls(unittest.TestCase):
                  'ufs2': {'driver': {'process': process}, 'filesystem_id': ['00000001', '00000002']}}
         prefix = 'lurker_lab.suites.linux_storage_fixture.'
         with (patch(prefix+'linux_mount_identity', return_value=mount),
-              patch(prefix+'linux_ufs_mapper', return_value=mapper),
+              patch(prefix+'linux_profile_mapper', return_value=mapper),
               patch(prefix+'observe_linux_storage', return_value=chain),
               patch(prefix+'linux_process_stat', return_value=process | {'state': 'S'}) as driver):
             action('observe-open-write')

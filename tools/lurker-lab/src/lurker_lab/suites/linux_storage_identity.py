@@ -90,6 +90,8 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
     import re
 
     if "filesystem" not in request:
+        if native_filesystem is not None:
+            raise ValueError("the frozen native filesystem route is missing")
         return {"type": "btrfs"}
     route = request["filesystem"]
     if not isinstance(route, dict):
@@ -110,13 +112,15 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
     raise ValueError("native storage route is not assigned to this host")
 
 
-def linux_ufs_mapper(profile):
+def linux_profile_mapper(profile, *, luks_format='luks2'):
     """Resolve a unique dm-crypt mapping by the protected fixture's LUKS UUID."""
     from pathlib import Path
     import re
     import uuid
 
-    prefix = "CRYPT-LUKS2-" + uuid.UUID(profile["uuid"]).hex + "-"
+    if luks_format not in {'luks1', 'luks2'} or profile.get('format') != luks_format:
+        raise ValueError('native mapper lookup differs from its admitted LUKS format')
+    prefix = "CRYPT-" + luks_format.upper() + "-" + uuid.UUID(profile["uuid"]).hex + "-"
     matches = []
     for index, path in enumerate(Path("/sys/class/block").iterdir(), 1):
         if index > 4096:
@@ -131,12 +135,12 @@ def linux_ufs_mapper(profile):
         if len(value) > 4096:
             raise ValueError("native mapper UUID exceeds its size bound")
         if value.startswith(prefix.encode("ascii")):
-            mapper = linux_mapper_identity("/dev/" + path.name)
+            mapper = linux_mapper_identity("/dev/" + path.name, luks_format=luks_format)
             if mapper["uuid"] != prefix + mapper["name"]:
                 raise ValueError("native mapper UUID changed during lookup")
             matches.append(mapper)
     if len(matches) != 1:
-        raise ValueError("native UFS storage requires one mapper for its original fixture")
+        raise ValueError("native storage requires one mapper for its original fixture")
     return matches[0]
 
 
@@ -150,7 +154,7 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
         if filesystem["device_bytes"] != mapper["bytes"]:
             raise ValueError("native Btrfs backing does not match the mapper extent")
     else:
-        mapper = linux_ufs_mapper(profile)
+        mapper = linux_profile_mapper(profile, luks_format=luks_format)
         if kind == "ufs1":
             if profile["sector_bytes"] != 512:
                 raise ValueError("native UFS1 requires the observed LUKS sector size of 512 bytes")
@@ -195,7 +199,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
     owner=guard_owner(request['lock'])
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
-    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and kind != 'btrfs'):
+    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and (allow_ufs or kind not in {'btrfs','ext4','xfs'})):
         raise ValueError('native storage format is outside its frozen filesystem route')
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
     descriptor=open_mount_directory(request['mountpoint'])
@@ -245,7 +249,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
 def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
     if native_filesystem not in (None, "ext4", "xfs"):
         raise ValueError("unknown native Linux block filesystem")
-    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and (allow_ufs or native_filesystem)):
+    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and allow_ufs):
         raise ValueError('unknown native Linux LUKS filesystem route')
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
@@ -257,7 +261,7 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
     if luks_format == 'luks1':
         functions += [decode_luks1_profile, read_luks1_profile]
     if allow_ufs or native_filesystem:
-        functions.append(linux_ufs_mapper)
+        functions.append(linux_profile_mapper)
     if allow_ufs:
         functions += [decode_ufs1_superblock, check_ufs1_mount, linux_ufs1_identity, *UFS2_OBSERVERS]
     if native_filesystem == "ext4":

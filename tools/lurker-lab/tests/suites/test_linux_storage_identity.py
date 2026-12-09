@@ -114,6 +114,27 @@ class NativeStorageChainControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'changed during admission'):
                 observe_linux_storage(self.request, luks_format='luks1')
 
+    def test_luks1_block_filesystem_chain_rechecks_the_matched_mapper(self):
+        prefix = 'lurker_lab.suites.linux_storage_identity.'
+        mapper = self.mapper | {'uuid': self.mapper['uuid'].replace('LUKS2', 'LUKS1')}
+        profile = self.profile | {'format': 'luks1'}
+        lock = self.request['lock'] | {'host_id': 'debian'}
+        self.guard.return_value = lock
+        for filesystem in ('ext4', 'xfs'):
+            with self.subTest(filesystem=filesystem):
+                mount = self.mounted | {'filesystem': filesystem}
+                self.mount.return_value = mount
+                request = self.request | {'lock': lock, 'filesystem': {'type': filesystem}, 'expected_mount': mount}
+                filesystem_identity = {'filesystem_id': 'original-fixture'}
+                with (patch(prefix+'linux_profile_mapper', return_value=mapper) as locate,
+                      patch(prefix+'read_luks1_profile', return_value=profile),
+                      patch(prefix+f'linux_{filesystem}_identity', return_value=filesystem_identity) as inspect):
+                    value = observe_linux_storage(request, native_filesystem=filesystem, luks_format='luks1')
+                    self.assertEqual(value[filesystem], filesystem_identity)
+                    self.assertEqual(locate.call_count, 2)
+                    locate.assert_called_with(profile, luks_format='luks1')
+                    inspect.assert_called_with(mount, mapper)
+
     def test_wrong_schema_or_original_lock_refuses_before_mount_open(self):
         prefix='lurker_lab.suites.linux_storage_identity.'
         with patch(prefix+'open_mount_directory') as opening:
@@ -144,17 +165,26 @@ class FrozenNativeStorageSourceControls(unittest.TestCase):
         self.assertIn('def observe_linux_ufs2(', source)
         self.assertNotIn('def observe_linux_ufs2(', administrator_storage_source())
 
-    def test_luks1_program_includes_its_reader_only_on_the_btrfs_route(self):
+    def test_luks1_program_includes_its_reader_and_rejects_ufs_routes(self):
         source = administrator_storage_source(luks_format='luks1')
         compile(source, '<native-luks1-storage>', 'exec')
         self.assertIn('def read_luks1_profile(', source)
         self.assertNotIn('def read_luks1_profile(', administrator_storage_source())
-        for options in ({'allow_ufs': True}, {'native_filesystem': 'xfs'}):
+        for filesystem in ('ext4', 'xfs'):
+            program = administrator_storage_source(luks_format='luks1', native_filesystem=filesystem)
+            compile(program, '<native-luks1-block-storage>', 'exec')
+            self.assertIn(f'def linux_{filesystem}_identity(', program)
+        for options in ({'allow_ufs': True}, {'native_filesystem': 'ufs2'}):
             with self.assertRaises(ValueError):
                 administrator_storage_source(luks_format='luks1', **options)
 
 
 class LinuxStorageRouteTests(unittest.TestCase):
+    def test_an_explicit_block_filesystem_cannot_use_the_btrfs_route(self):
+        for filesystem in ('ext4', 'xfs'):
+            with self.assertRaisesRegex(ValueError, 'filesystem route is missing'):
+                linux_storage_route({}, {'host_id': 'debian'}, native_filesystem=filesystem)
+
     def test_only_assigned_hosts_may_select_a_ufs_route(self):
         ufs1 = {'type': 'ufs1'}
         ufs2 = {'type': 'ufs2', 'driver_sha256': 'f'*64}

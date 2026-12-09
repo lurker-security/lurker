@@ -7,8 +7,8 @@ from .encrypted_control import encrypted_control_unreferenced
 from .linux_guard import guard_owner,root_directory,root_path,save_record
 from .linux_loop_identity import storage_source_record
 from .linux_btrfs_identity import linux_btrfs_identity
-from .linux_storage_identity import (administrator_storage_source, linux_mapper_identity, linux_storage_route,
-                                     linux_ufs_mapper, observe_linux_storage)
+from .linux_storage_identity import (administrator_storage_source, linux_mapper_identity, linux_profile_mapper,
+                                     linux_storage_route, observe_linux_storage)
 from .linux_process_identity import linux_process_stat
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity
@@ -90,7 +90,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     route_field={'filesystem':route} if kind!='btrfs' else {}
-    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and (allow_metadata or route_field)):
+    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and (allow_metadata or allow_ufs)):
         raise ValueError('installed storage format is outside its frozen fixture route')
     format_field={'luks_format':luks_format} if luks_format == 'luks1' else {}
     base=Path(STORAGE_FIXTURE_BASE);prefix=base/transaction
@@ -165,12 +165,12 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
                     btrfs=linux_btrfs_identity(mount_descriptor)
                     mapper=linux_mapper_identity(btrfs['device_path'],luks_format=luks_format)
                 else:
-                    mapper=linux_ufs_mapper(profile)
+                    mapper=linux_profile_mapper(profile,luks_format=luks_format)
             finally:os.close(mount_descriptor)
             chain_request={'schema':1,'lock':owner,'image':claim['image'],'expected_image':source,
                            'loop':mapper['loop'],'mountpoint':claim['mountpoint'],'expected_mount':mounted,**route_field}
             if kind in ('ext4', 'xfs'):
-                chain = observe_linux_storage(chain_request, native_filesystem=kind)
+                chain = observe_linux_storage(chain_request, native_filesystem=kind, luks_format=luks_format)
             elif route_field:
                 chain = observe_linux_storage(chain_request, allow_ufs=True)
             else:
