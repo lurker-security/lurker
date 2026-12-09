@@ -590,7 +590,7 @@ def parse_args(argv=None):
     parser.add_argument("--full-storage", action="store_true", help="Run the bounded ENOSPC and recovery workload on a new mirror")
     options = parser.parse_args(argv)
     if platform.system() != "OpenBSD" or os.geteuid() != 0:
-        parser.error("Run as root on the disposable OpenBSD guest; no storage tests on endeavour")
+        parser.error("Run as root on the assigned disposable OpenBSD host")
     if not re.fullmatch(r"[0-9a-f]{40}", options.commit) or options.timeout <= 0:
         parser.error("Use a full lowercase source SHA and positive timeout")
     if options.firefox:
