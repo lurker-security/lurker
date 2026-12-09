@@ -4,13 +4,18 @@ from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "test-freebsd-shutdown-cohort.py"
 NATIVE = runpy.run_path(str(SCRIPT))
 CONFIGURE = NATIVE["configured_cohort"]
 BUDGET = NATIVE["measured_budget"]
+MEASURE = NATIVE["measure_cohort"]
+
+
+def root_table():
+    return "/dev/gpt/rootfs / ufs rw 1 1\n"
 
 
 class FreeBSDShutdownCohortTests(unittest.TestCase):
@@ -62,3 +67,38 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
         for change in ({"elapsed_ms": 90000}, {"exit": 1}, {"boot": "another"}, {"cohort_sha256": "0" * 64}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 BUDGET(config, result | change)
+        with self.assertRaisesRegex(ValueError, "JSON object"):
+            BUDGET(config, [])
+
+    def test_rehearsal_accepts_only_the_owned_geli_mount_and_released_provider(self):
+        root = self.service.parent
+        target = root / "mount point"
+        target.mkdir(mode=0o700)
+        provider = "/dev/md9999.eli"
+        escaped_target = str(target).replace(" ", "\\040")
+        mounted = root_table() + f"{provider} {escaped_target} fusefs rw 0 0\n"
+        calls = []
+
+        def query(argv, *, diagnostics=False, timeout=30):
+            calls.append(argv)
+            if argv == ["/sbin/mount", "-p"]:
+                return root_table() if ["/usr/sbin/service", "lurker_shutdown", "onestop"] in calls else mounted
+            if argv == ["/usr/sbin/service", "lurker_shutdown", "onestop"]:
+                self.assertEqual(timeout, 90)
+                return "Closed native BSD container.\n"
+            return self.query(argv, diagnostics=diagnostics)
+
+        command = ("/usr/sbin/service", "lurker_shutdown", "oneplan")
+        with (patch.dict(MEASURE.__globals__, {"FIXTURE": root, "administrator_path": Mock()}),
+              patch.dict(self.commands, {command: "root\t" + str(target) + "\n"}),
+              patch("time.monotonic_ns", side_effect=(0, 12345000000)), patch("os.path.lexists", return_value=False)):
+            result = MEASURE("root", target, query)
+        self.assertEqual(result["rehearsal"]["closed_provider"], provider)
+        self.assertEqual(result["measured_close_ms"], 12345)
+        self.assertEqual(calls.count(["/usr/sbin/service", "lurker_shutdown", "onestop"]), 1)
+
+    def test_rehearsal_refuses_an_unassigned_mountpoint_before_query(self):
+        query = Mock()
+        with self.assertRaisesRegex(ValueError, "assigned shutdown fixture"):
+            MEASURE("root", Path("/another/mountpoint"), query)
+        query.assert_not_called()
