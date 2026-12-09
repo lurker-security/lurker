@@ -9,8 +9,10 @@ Verify the original CGD sidecar, the vnode disk's backing inode, the CGD device,
 Before and after each workload, compare the same source chain. After each ordinary close, verify release of the native devices and process references.
 Use each installed-product receipt as the evidence for its case.
 
-Select `--host netbsd --suite netbsd` to run N03, N04 and N05 with the installed pkgsrc candidate.
+Select `--host netbsd --suite netbsd` to run N03, N04, N05 and the CGD V09 case with the installed pkgsrc candidate.
 Verify [the NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs) before you create an NTFS fixture in N03 or N04.
+
+V09 creates a fresh default CGD file with a password. It reads the sidecar of the original closed image. It checks AES-XTS, the 512-bit key length, the FFS verifier, and the fixed Argon2id parameters. It verifies that the image has no native references before it removes the image and sidecar.
 For N03, verify the original CGD image, its disklabel recovery sidecar and the mounted NTFS partition.
 Try to change the mode of a new file and add a named ACL. Record each result, the file owner and its mode.
 For N04, put the CryFS vault in the mounted NTFS fixture. Run the namespace operations on the CryFS mount.
