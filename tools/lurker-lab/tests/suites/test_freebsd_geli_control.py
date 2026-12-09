@@ -41,6 +41,12 @@ class GeliControlFailureChecks(unittest.TestCase):
                        'Crypto: software\nVersion: 7\nUsedKey: 0\nFlags: AUTORESIZE\nKeysAllocated: 1\nKeysTotal: 1\n'
                        'Providers:\n1. Name: md7.eli\nMediasize: 536866816\nSectorsize: 4096\nMode: r0w0e0\n'
                        'Consumers:\n1. Name: ' + parent + '\nMediasize: 536870912\nSectorsize: 512\nMode: r1w1e1\n').encode()
+            elif label.endswith('ufs2-superblock'):
+                out = (b'magic\t19540119 (UFS2)\nsuperblock location\t65536\tid\t[ 6b18db9c 12b32089 ]\n'
+                       b'ncg\t4\tsize\t131071\tblocks\t126886\nbsize\t32768\tshift\t15\tmask\t0xffff8000\n'
+                       b'fsize\t4096\tshift\t12\tmask\t0xfffff000\nfrag\t8\tshift\t3\tfsbtodb\t3\n')
+                if fault == 'wrong-filesystem':
+                    out = out.replace(b'19540119 (UFS2)', b'11954 (UFS1)')
             directory = journal / label
             directory.mkdir()
             stdout, stderr = directory / 'stdout', directory / 'stderr'
@@ -121,6 +127,14 @@ class GeliControlFailureChecks(unittest.TestCase):
         self.assertFalse((root / 'image').exists())
         self.assertLess(calls.index(['/sbin/geli', 'detach', '/dev/md7.eli']),
                         calls.index(['/sbin/mdconfig', '-d', '-u', 'md7']))
+
+    def test_filesystem_refusal_keeps_first_failure_after_ordered_native_release(self):
+        value, calls, root = self.execute('wrong-filesystem')
+        self.assertEqual((value['status'], value['clean']), ('FAIL', True))
+        self.assertEqual(value['error_type'], 'ValueError')
+        self.assertTrue(value['geli_detached'])
+        self.assertFalse((root / 'image').exists())
+        self.assertEqual(calls.count(['/sbin/newfs', '-O', '2', '/dev/md7.eli']), 1)
 
     def test_kernel_source_mismatch_withholds_initialization_and_device_removal(self):
         value, calls, root = self.execute('kernel-source-mismatch')

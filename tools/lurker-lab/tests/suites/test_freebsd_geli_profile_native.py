@@ -66,6 +66,8 @@ class NativeGeliProfileControls(unittest.TestCase):
             self.assertGreater(value['md_identity']['source_inode'], 0)
             self.assertEqual(value['geli_identity']['consumer'], value['md_identity']['unit'])
             self.assertEqual((value['geli_identity']['bytes'], value['geli_identity']['readonly']), (536866816, False))
+            self.assertEqual((value['ufs2_identity']['filesystem'], value['ufs2_identity']['bytes']), ('ufs2', 536866816))
+            self.assertGreater(int(value['ufs2_identity']['filesystem_id'], 16), 0)
             self.assertTrue(all(value.get(name) is True for name in
                                 ('changed_checksum_refused', 'geli_detached', 'md_detached', 'image_removed', 'inventory_restored', 'clean')))
         finally:
