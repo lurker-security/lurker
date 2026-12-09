@@ -1,4 +1,4 @@
-"""Identify the recovery sidecar for a default NetBSD CGD file fixture."""
+"""Identify the recovery sidecar for a NetBSD CGD file fixture."""
 
 import base64
 import hashlib
@@ -7,11 +7,11 @@ import re
 import stat
 
 
-FFS_PARAMETERS = re.compile(
+CGD_PARAMETERS = re.compile(
     rb"algorithm aes-xts;\n"
     rb"iv-method encblkno1;\n"
     rb"keylength 512;\n"
-    rb"verify_method ffs;\n"
+    rb"verify_method (ffs|disklabel);\n"
     rb"keygen argon2id \{\n"
     rb" iterations 3;\n"
     rb" memory 262144;\n"
@@ -22,22 +22,22 @@ FFS_PARAMETERS = re.compile(
 )
 
 
-def cgd_ffs_parameters(data):
-    """Record the fixed profile and digest without passing bytes to cgdconfig."""
-    match = FFS_PARAMETERS.fullmatch(data)
-    if match is None:
-        raise ValueError("CGD sidecar differs from the default NetBSD FFS profile")
-    encoded = match[1]
+def cgd_parameters(data, *, verification="ffs"):
+    """Validate the planned verifier and record the profile of the exact bytes."""
+    match = CGD_PARAMETERS.fullmatch(data)
+    if match is None or match[1].decode("ascii") != verification:
+        raise ValueError("CGD sidecar differs from the planned NetBSD recovery profile")
+    encoded = match[2]
     salt = base64.b64decode(encoded, validate=True)
     if salt[:4] != (128).to_bytes(4, "big") or base64.b64encode(salt) != encoded:
         raise ValueError("CGD sidecar salt is not a canonical 128-bit field")
     return {"backend": "cgd", "cipher": "aes-xts", "key_bits": 512, "iv_method": "encblkno1",
-            "verification": "ffs", "kdf": "argon2id", "kdf_version": 19, "iterations": 3,
+            "verification": verification, "kdf": "argon2id", "kdf_version": 19, "iterations": 3,
             "memory_kib": 262144, "parallelism": 2, "salt_bits": 128,
             "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def read_cgd_ffs_sidecar(directory, source_name, uid, gid):
+def read_cgd_sidecar(directory, source_name, uid, gid, *, verification="ffs"):
     """Bind the profile to a caller-owned sidecar in an open source directory."""
     if (not isinstance(source_name, str) or source_name in {"", ".", ".."}
             or "/" in source_name or type(uid) is not int or uid <= 0 or type(gid) is not int or gid < 0):
@@ -59,4 +59,4 @@ def read_cgd_ffs_sidecar(directory, source_name, uid, gid):
                 or signature(os.stat(leaf, dir_fd=directory, follow_symlinks=False)) != signature(before)):
             raise ValueError("CGD sidecar changed during inspection")
     return {"device": before.st_dev, "inode": before.st_ino, "uid": before.st_uid, "gid": before.st_gid,
-            "mode": before.st_mode, "size": before.st_size, "profile": cgd_ffs_parameters(data)}
+            "mode": before.st_mode, "size": before.st_size, "profile": cgd_parameters(data, verification=verification)}

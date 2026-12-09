@@ -17,7 +17,7 @@ from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .netbsd_cgd_chain import cgd_backing_unit, cgd_source_chain, observe_mounted_cgd, vnode_backing_identity
-from .netbsd_cgd_parameters import FFS_PARAMETERS, cgd_ffs_parameters, read_cgd_ffs_sidecar
+from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters, read_cgd_sidecar
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
@@ -64,7 +64,7 @@ def netbsd_fixture_source(claim):
             uid, gid = claim["lock"]["uid"], claim["gid"]
             if (image["uid"], image["gid"], image["mode"], image["links"], image["bytes"]) != (uid, gid, 0o100600, 1, 536870912):
                 raise ValueError("NetBSD fixture image is not the expected private caller-owned file")
-            sidecar = read_cgd_ffs_sidecar(parent, "image", uid, gid)
+            sidecar = read_cgd_sidecar(parent, "image", uid, gid)
             if image != storage_source_record(os.stat("image", dir_fd=parent, follow_symlinks=False)):
                 raise ValueError("NetBSD fixture image pathname changed during observation")
             profile = {"sidecar": sidecar}
@@ -228,12 +228,12 @@ def administrator_netbsd_fixture_source():
     for name, value in (("NETBSD_FIXTURE_BASE", NETBSD_FIXTURE_BASE), ("NETBSD_FIXTURE_SCOPE", NETBSD_FIXTURE_SCOPE),
                         ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES)):
         source += name + " = " + repr(value) + "\n"
-    source += "FFS_PARAMETERS = re.compile(" + repr(FFS_PARAMETERS.pattern) + ")\n"
+    source += "CGD_PARAMETERS = re.compile(" + repr(CGD_PARAMETERS.pattern) + ")\n"
     source += "\n".join(inspect.getsource(function) for function in (
         unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner, save_record,
         NativeProbeTimeout, native_query, bsd_active_references,
         parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, cgd_backing_unit,
-        vnode_backing_identity, cgd_source_chain, observe_mounted_cgd, cgd_ffs_parameters, read_cgd_ffs_sidecar,
+        vnode_backing_identity, cgd_source_chain, observe_mounted_cgd, cgd_parameters, read_cgd_sidecar,
         ffs_mount_record, ffs_superblock_identity, device_units, netbsd_storage_released, netbsd_fixture_mounts,
         netbsd_fixture_source, netbsd_fixture_query, observe_netbsd_fixture_payload, netbsd_fixture_operation))
     source += """

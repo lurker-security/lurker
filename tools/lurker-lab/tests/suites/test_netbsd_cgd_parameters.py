@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from lurker_lab.suites.netbsd_cgd_parameters import cgd_ffs_parameters, read_cgd_ffs_sidecar
+from lurker_lab.suites.netbsd_cgd_parameters import cgd_parameters, read_cgd_sidecar
 
 
 SIDE_CAR = (
@@ -25,7 +25,7 @@ SIDE_CAR = (
 
 class NetBSDCgdParametersTests(unittest.TestCase):
     def test_default_sidecar_records_ffs_verifier_and_original_bytes(self):
-        value = cgd_ffs_parameters(SIDE_CAR)
+        value = cgd_parameters(SIDE_CAR)
         self.assertEqual(value["verification"], "ffs")
         self.assertEqual(value["sha256"], hashlib.sha256(SIDE_CAR).hexdigest())
         self.assertEqual(value["salt_bits"], 128)
@@ -34,17 +34,24 @@ class NetBSDCgdParametersTests(unittest.TestCase):
         for previous, changed in ((b"ffs", b"disklabel"), (b"262144", b"4096"),
                                   (b"keylength 512", b"keylength 256")):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
-                cgd_ffs_parameters(SIDE_CAR.replace(previous, changed))
+                cgd_parameters(SIDE_CAR.replace(previous, changed))
+
+    def test_non_ffs_fixture_accepts_only_the_exact_planned_disklabel_verifier(self):
+        disklabel = SIDE_CAR.replace(b"verify_method ffs;", b"verify_method disklabel;")
+        self.assertEqual(cgd_parameters(disklabel, verification="disklabel")["verification"], "disklabel")
+        for mismatched in (SIDE_CAR, disklabel.replace(b"disklabel", b"shell_cmd")):
+            with self.subTest(sidecar=mismatched), self.assertRaises(ValueError):
+                cgd_parameters(mismatched, verification="disklabel")
 
     def test_a_valid_base64_value_still_requires_the_native_length_field(self):
         bad_salt = base64.b64encode((127).to_bytes(4, "big") + bytes(16))
         with self.assertRaisesRegex(ValueError, "128-bit"):
-            cgd_ffs_parameters(SIDE_CAR.replace(b"AAAAgOI5SzGcFVKg64hWP3CRq2E=", bad_salt))
+            cgd_parameters(SIDE_CAR.replace(b"AAAAgOI5SzGcFVKg64hWP3CRq2E=", bad_salt))
 
     def test_digest_distinguishes_sidecars_with_the_same_profile(self):
         other_salt = base64.b64encode((128).to_bytes(4, "big") + bytes(16))
-        original = cgd_ffs_parameters(SIDE_CAR)
-        changed = cgd_ffs_parameters(SIDE_CAR.replace(b"AAAAgOI5SzGcFVKg64hWP3CRq2E=", other_salt))
+        original = cgd_parameters(SIDE_CAR)
+        changed = cgd_parameters(SIDE_CAR.replace(b"AAAAgOI5SzGcFVKg64hWP3CRq2E=", other_salt))
         self.assertNotEqual(original.pop("sha256"), changed.pop("sha256"))
         self.assertEqual(original, changed)
 
@@ -58,16 +65,16 @@ class NetBSDCgdParametersTests(unittest.TestCase):
             os.utime(leaf, (1, 2))
             directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
             try:
-                observed = read_cgd_ffs_sidecar(directory, "image", os.getuid(), os.getgid())
+                observed = read_cgd_sidecar(directory, "image", os.getuid(), os.getgid())
                 self.assertEqual(observed["inode"], leaf.stat().st_ino)
-                self.assertEqual(observed["profile"], cgd_ffs_parameters(SIDE_CAR))
+                self.assertEqual(observed["profile"], cgd_parameters(SIDE_CAR))
                 duplicate = root / "copy"
                 os.link(leaf, duplicate)
                 with self.assertRaisesRegex(ValueError, "private file"):
-                    read_cgd_ffs_sidecar(directory, "image", os.getuid(), os.getgid())
+                    read_cgd_sidecar(directory, "image", os.getuid(), os.getgid())
                 leaf.unlink()
                 leaf.symlink_to(duplicate)
                 with self.assertRaises(OSError):
-                    read_cgd_ffs_sidecar(directory, "image", os.getuid(), os.getgid())
+                    read_cgd_sidecar(directory, "image", os.getuid(), os.getgid())
             finally:
                 os.close(directory)
