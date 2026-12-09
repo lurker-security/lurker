@@ -6,19 +6,34 @@ passwords remain in memory; receipts retain command names and content hashes.
 """
 import argparse
 import errno
-import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import subprocess
 import tempfile
 
 spec = importlib.util.spec_from_file_location("payload", Path(__file__).with_name("test-filesystem-cli.py"))
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
+
+EXPECTED_PAYLOAD = {
+    "bitcoin.pdf": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
+    "page.txt": "3dd28fcbabe78fd1a6e5e0a2d5a71761328ad9680cd07eaddfce4167b07db861",
+}
+
+
+def verify_seed(path, expected_sha256):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
+        raise ValueError("Reader seed must be a nonempty regular file")
+    observed_sha256 = payload.file_hash(path)
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256) or observed_sha256 != expected_sha256:
+        raise ValueError("Reader seed differs from its frozen SHA-256")
+    return {"bytes": info.st_size, "sha256": observed_sha256}
 
 
 def refused_write(mountpoint):
@@ -54,11 +69,14 @@ def main():
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--filesystem", choices=["ext4", "apfs", "xfs"], required=True)
-    parser.add_argument("--raw-image", type=Path)
+    parser.add_argument("--raw-image", required=True, type=Path)
+    parser.add_argument("--seed-sha256", required=True)
     parser.add_argument("--cycles", type=int, choices=[1, 2], default=2)
     args = parser.parse_args()
-    if args.filesystem != "ext4" and not args.raw_image:
-        parser.error("APFS and XFS imports need an independently formatted raw image")
+    try:
+        seed = verify_seed(args.raw_image, args.seed_sha256)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     directory = Path(tempfile.mkdtemp(prefix="import-" + args.filesystem + "-", dir=args.root))
     directory.chmod(0o700)
     mountpoint = directory / "mount"
@@ -70,7 +88,7 @@ def main():
     result = {"filesystem": args.filesystem, "backend": "veracrypt", "mode": "readonly",
               "commit": args.commit, "binary_sha256": payload.file_hash(args.binary),
               "backend_sha256": payload.file_hash(args.backend), "fixture": str(directory),
-              "commands": [], "status": "running"}
+              "commands": [], "status": "running", "seed": seed, "expected_sha256": EXPECTED_PAYLOAD}
     mapped = None
     attached = False
     cli_mounted = False
@@ -90,7 +108,7 @@ def main():
         if not os.path.ismount(target):
             raise RuntimeError("OS mount absent; refusing underlay reads")
         output = {}
-        for name in ["paper.pdf", "page.txt"]:
+        for name in EXPECTED_PAYLOAD:
             path = target / name
             if not path.is_file() or path.is_symlink():
                 raise RuntimeError("Imported payload absent: " + name)
@@ -119,26 +137,10 @@ def main():
         run(["/bin/dd", "if=/dev/zero", "of=/dev/r" + name + "c", "bs=1m", "count=1"])
         run(["/sbin/disklabel", "-wAT-", name], b"/ *\n")
         run(["/sbin/disklabel", "-E", name], b"d a\na a\n64\n*\nMSDOS\nw\nq\n")
-        if args.filesystem == "ext4":
-            expected = {"paper.pdf": payload.sample_pdf(), "page.txt": "Imported UTF-8 payload: Việt Nam — 日本語.\n".encode()}
-            # OpenBSD ext2fs supports extents/flex_bg read-only, but not the
-            # 64bit/metadata_csum_seed incompat flags. This is an ordinary
-            # upstream mke2fs profile, without driver/source modifications.
-            run(["/usr/local/sbin/mke2fs", "-t", "ext4", "-F", "-O", "^64bit,^metadata_csum_seed,^orphan_file", mapped])
-            for filename, data in expected.items():
-                local = directory / filename
-                local.write_bytes(data)
-                run(["/usr/local/sbin/debugfs", "-w", "-R", f"write {local} /{filename}", mapped])
-            result["expected_sha256"] = {name: hashlib.sha256(data).hexdigest() for name, data in expected.items()}
-        else:
-            result["raw_image_sha256"] = payload.file_hash(args.raw_image)
-            tool = "/usr/local/bin/fsapfsmount" if args.filesystem == "apfs" else "/usr/local/bin/fsxfsmount"
-            run([tool, "-X", "ro", args.raw_image, native_mount])
-            try:
-                result["expected_sha256"] = hashes(native_mount)
-            finally:
-                run(["/sbin/umount", native_mount])
-            run(["/bin/dd", "if=" + str(args.raw_image), "of=" + mapped, "bs=1m"])
+        run(["/bin/dd", "if=" + str(args.raw_image), "of=" + mapped, "bs=1m"])
+        if verify_seed(args.raw_image, args.seed_sha256) != seed:
+            raise RuntimeError("Raw seed changed while preparing the encrypted import fixture")
+        tool = "/usr/local/bin/fsapfsmount" if args.filesystem == "apfs" else "/usr/local/bin/fsxfsmount"
         native_command = (["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
                           if args.filesystem == "ext4" else [tool, "-X", "ro", "-o", "32768", auxiliary_image, native_mount])
         result["native_reader_source"] = "mapped block partition" if args.filesystem == "ext4" else "existing VeraCrypt decrypted regular auxiliary image at offset 32768; libyal rejects OpenBSD block-device size"

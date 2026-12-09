@@ -1,6 +1,7 @@
 """Test the OpenBSD reader assertions with private files and simulated CLI results."""
 
 import errno
+import hashlib
 import importlib.util
 from pathlib import Path
 import sys
@@ -17,6 +18,21 @@ SPEC.loader.exec_module(IMPORTS)
 
 
 class OpenBSDImportAssertions(unittest.TestCase):
+    def test_seed_rejects_changed_or_symlinked_input(self):
+        with tempfile.TemporaryDirectory() as root:
+            seed = Path(root) / "seed.img"
+            content = b"frozen native filesystem seed"
+            seed.write_bytes(content)
+            digest = hashlib.sha256(content).hexdigest()
+            self.assertEqual(IMPORTS.verify_seed(seed, digest), {"bytes": len(content), "sha256": digest})
+            link = Path(root) / "seed-link.img"
+            link.symlink_to(seed)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                IMPORTS.verify_seed(link, digest)
+            seed.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "frozen SHA-256"):
+                IMPORTS.verify_seed(seed, digest)
+
     def test_reader_requires_a_refused_write(self):
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
