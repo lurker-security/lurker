@@ -50,7 +50,7 @@ Use `--suite linux-keyslots` on a Linux host for the original eight cases plus t
 The controls use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
 Mounted plaintext checks remain open.
 Use `--suite linux-cross-mode` on a Linux host for the original eight cases plus L02.
-L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads through the privileged mode, and requires one owner when both modes try to open the file together.
+L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
 Use `--suite implemented` to combine file, frontend, Linux and FreeBSD S03/S04, and all five Linux L08 cases.
 This gives 35 cases per Linux host, 28 on FreeBSD, 26 on each other BSD, and 25 on the Mac.
 Build and install once. Run each case once. Restore the initial package state after the final case.
