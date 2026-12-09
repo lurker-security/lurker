@@ -304,6 +304,52 @@ class ConsoleCollectionControls(unittest.TestCase):
                     record = read_json(event / ('rejected.json' if host == 'archlinux' else 'event.json'))
                     self.assertIn(error, record['error'] if host == 'archlinux' else record['reason'])
 
+    def test_partial_pass_and_valid_failure_prefix_in_separate_rounds(self):
+        started = datetime(2026, 12, 7, tzinfo=timezone.utc)
+
+        def run_host(frozen, host, identity, job, request):
+            state = self.passing_host_bundle(frozen, host, identity, job, request)
+            if host.id != 'debian' and not (valid_failure and host.id == 'ubuntu'):
+                return state
+            result = state['result']
+            bundle = Path(result['bundle'])
+            [path] = (bundle / 'cases').iterdir()
+            receipt = read_json(path)
+            if host.id == 'ubuntu':
+                evidence = 'evidence/driver.json'
+                atomic_json(bundle / evidence, {'driver': 'control-storage-driver', 'available': False})
+                receipt.update(status='BLOCKED', reason='setup', started=None, steps=[], evidence=[evidence])
+                result['status'] = 'INCOMPLETE'
+            else:
+                receipt['steps'] = receipt['steps'][:1]
+                if valid_failure:
+                    receipt['steps'][0].update(observed=False, status='FAIL')
+                    receipt.update(status='FAIL', reason='assertion')
+                    result['status'] = 'FAIL'
+            atomic_json(path, receipt)
+            manifest = publish_manifest(bundle, result['round'], host.id, frozen['plan_sha256'])
+            result['manifest_sha256'] = manifest.manifest_sha256
+            return state
+
+        variants = [(False, 2, {'PASS': 10, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 1}),
+                    (True, 1, {'PASS': 9, 'FAIL': 1, 'BLOCKED': 1, 'INVALID': 0})]
+        for valid_failure, exit_code, counts in variants:
+            with self.subTest(valid_failure=valid_failure), \
+                    self.console_round(started, lambda: started + timedelta(days=7), lambda _host: False,
+                                       run_host, self.reduced_catalog) as control:
+                self.assertEqual(main(control.pilot), exit_code)
+                published = control.root / 'reports/1'
+                total = read_json(published / 'results.json')
+                self.assertEqual(total['counts'], counts | {'planned': 11, 'MISSING': 0})
+                [debian] = read_json(published / 'hosts/debian/results.json')['cases']
+                self.assertEqual((debian['status'], debian['reason'], debian['first_step']),
+                                 ('FAIL', 'assertion', 'source-clean') if valid_failure else ('INVALID', 'integrity', None))
+                if valid_failure:
+                    [ubuntu] = read_json(published / 'hosts/ubuntu/results.json')['cases']
+                    self.assertEqual((ubuntu['status'], ubuntu['reason'], ubuntu['first_step']), ('BLOCKED', 'setup', None))
+                    [collected] = (control.root / 'hosts/ubuntu').iterdir()
+                    self.assertFalse(read_json(collected / 'evidence/driver.json')['available'])
+
     @staticmethod
     def passing_host_bundle(frozen, host, identity, _job, _request):
         plan, plan_sha = frozen['plan'], frozen['plan_sha256']
