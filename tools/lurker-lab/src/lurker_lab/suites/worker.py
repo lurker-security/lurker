@@ -53,6 +53,8 @@ def required_capabilities(recipe):
         return {'host.netbsd-fuse'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
+    if recipe.get('id') == 'V01' and recipe['host'] in LINUX and recipe['parameters']['filesystem_option'] == 'ext4':
+        return {'kernel.module.dm_crypt', 'kernel.module.ext4'}
     if (recipe['operation'] == 'linux-luks-metadata'
             or recipe['operation'] == 'storage-option-refusal' and recipe['host'] in LINUX
             or recipe.get('id') in {'V01', 'V04', 'V05', 'V06'} and recipe['parameters']['profile']['native_filesystem'] == 'btrfs'):

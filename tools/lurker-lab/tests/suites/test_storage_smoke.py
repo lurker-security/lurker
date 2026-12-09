@@ -50,8 +50,8 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/usr/lib/lurker/bin/lurker-helper'
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
 
-    def make_case(self,identifier):
-        recipe=storage_case_recipe(self.identity.host_id,identifier)
+    def make_case(self,identifier,*,filesystem=None):
+        recipe=storage_case_recipe(self.identity.host_id,identifier,filesystem=filesystem)
         planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
                  'assertions':[entry['id'] for entry in recipe['assertions']]}
         case=Case({'deadline':utc_text(utc_now()+timedelta(minutes=10))},planned,recipe,'1'*64,
@@ -92,6 +92,8 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                'mountpoint':root+'/mnt','mountpoint_identity':{},'source':None,'profile':None}
         if ufs2_driver_sha256 is not None:
             claim['filesystem']={'type':'ufs2','driver_sha256':ufs2_driver_sha256}
+        elif case.recipe["parameters"]["profile"]["filesystem"] == "ext4":
+            claim["filesystem"] = {"type": "ext4"}
         native=SimpleNamespace(case=case,transaction='c'*32,uncertain=False,sequence=0,state=None,claim=claim)
         def operation(action,**kwargs):
             self.native_calls.append(action);native.sequence+=1
@@ -112,6 +114,12 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                         'filesystem':'ufs2','mount_id':'101','mapper':'/dev/dm-7',
                         'driver':{'executable':{'sha256':ufs2_driver_sha256}},
                     }
+                elif claim.get("filesystem", {}).get("type") == "ext4":
+                    mount.update(filesystem="ext4", filesystem_device="253:7")
+                    chain["mapper"]["device"] = "253:7"
+                    del chain["btrfs"]
+                    chain["ext4"] = {"filesystem": "ext4", "filesystem_id": "ext4-private",
+                                     "device": "253:7", "filesystem_bytes": 520093696, "has_journal": True}
                 native.state.update(status='open',current_chain=chain)
             elif action.startswith('observe-close-'):
                 native.state.update(status='closed',next_phase=native.state['next_phase']+1,
@@ -260,6 +268,27 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         check.assert_called_once()
         self.assertEqual(self.frontend_calls[-5:], ['close-write', 'open-append', 'close-append', 'open-verify', 'close-verify'])
         self.assertEqual((case.status, case.cleanup), ('PASS', 'clean'))
+
+    def test_ext4_checks_payload_and_access_on_the_original_mounted_device(self):
+        case = self.make_case("V01", filesystem="ext4")
+        account = SimpleNamespace(pw_uid=65534)
+        module = "lurker_lab.suites.storage_smoke."
+
+        def access(current, fixture, unrelated, *, filesystem):
+            self.assertEqual((filesystem, unrelated, fixture.state["next_phase"]), ("ext4", account, 2))
+            current.check("reopened-ext4-owner-access", True)
+            current.check("reopened-ext4-unrelated-access-denied", True)
+
+        features = {"journal": {}, "acl": {}, "copy-on-write": {}}
+        with (patch(module + "unrelated_account", return_value=account),
+              patch(module + "verify_reopened_access", side_effect=access),
+              patch(module + "observe_ext4_features", return_value=features) as observed):
+            self.run_case(case)
+        observed.assert_called_once()
+        self.assertEqual(observed.call_args.args[1]["device"], "253:7")
+        self.assertIn("--filesystem", case.steps[[step["id"] for step in case.steps].index("create-completed")]["argv"])
+        self.assertEqual(self.payload_calls, ["write", "namespace", "append", "verify"])
+        self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ("PASS", "clean", "retire"))
 
     def test_sqlite_without_a_runtime_blocks_before_creating_a_fixture(self):
         case = self.make_case('R01')

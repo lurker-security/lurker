@@ -1,4 +1,4 @@
-"""Observe optional filesystem features on the original V01 Btrfs mount."""
+"""Observe optional filesystem features on the original V01 Linux mount."""
 
 from contextlib import ExitStack
 import errno
@@ -62,11 +62,7 @@ def observe_acl(descriptor, unrelated_uid):
             "requested_hex": expected.hex(), "observed_hex": observed.hex()}
 
 
-def observe_btrfs_features(guard, native_btrfs, unrelated_uid):
-    mount = guard.check(writable=True)
-    if (mount["filesystem"] != "btrfs" or native_btrfs["filesystem"] != "btrfs"
-            or native_btrfs["device_id"] != 1 or unrelated_uid in {0, os.getuid()}):
-        raise ValueError("Btrfs features require the original Btrfs proof and an unrelated caller")
+def observe_file_features(guard, unrelated_uid):
     with ExitStack() as descriptors:
         source = probe_file(guard, "lurker-feature-source")
         descriptors.callback(os.close, source)
@@ -75,9 +71,29 @@ def observe_btrfs_features(guard, native_btrfs, unrelated_uid):
         copy_on_write = observe_reflink(source, target)
         acl = observe_acl(source, unrelated_uid)
         guard.check(writable=True)
+    return {"copy-on-write": copy_on_write, "acl": acl}
+
+
+def observe_btrfs_features(guard, native_btrfs, unrelated_uid):
+    mount = guard.check(writable=True)
+    if (mount["filesystem"] != "btrfs" or native_btrfs["filesystem"] != "btrfs"
+            or native_btrfs["device_id"] != 1 or unrelated_uid in {0, os.getuid()}):
+        raise ValueError("Btrfs features require the original Btrfs proof and an unrelated caller")
     return {
         "journal": {"status": "inapplicable", "observation": "Btrfs tree log",
                     "filesystem_uuid": native_btrfs["filesystem_uuid"]},
-        "copy-on-write": copy_on_write,
-        "acl": acl,
+        **observe_file_features(guard, unrelated_uid),
+    }
+
+
+def observe_ext4_features(guard, native_ext4, unrelated_uid):
+    mount = guard.check(writable=True)
+    if (mount["filesystem"] != "ext4" or native_ext4["filesystem"] != "ext4"
+            or native_ext4["device"] != mount["filesystem_device"] or unrelated_uid in {0, os.getuid()}):
+        raise ValueError("ext4 features require the original ext4 proof and an unrelated caller")
+    journal = {"status": "supported" if native_ext4["has_journal"] else "unsupported",
+               "observation": "ext4 superblock HAS_JOURNAL", "filesystem_uuid": native_ext4["filesystem_id"]}
+    return {
+        "journal": journal,
+        **observe_file_features(guard, unrelated_uid),
     }

@@ -12,8 +12,13 @@ from .storage_commands import default_storage_profile
 UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 
 
-def storage_case_recipe(host, identifier):
+def storage_case_recipe(host, identifier, *, filesystem=None):
     if identifier == 'V01':
+        if filesystem == 'ext4':
+            from .linux_ext4_recipe import linux_ext4_recipe
+            return linux_ext4_recipe(host)
+        if filesystem is not None:
+            raise ValueError('unknown V01 native filesystem selection')
         from .linux_btrfs_recipe import linux_btrfs_recipe
         return linux_btrfs_recipe(host)
     if identifier == 'V04':

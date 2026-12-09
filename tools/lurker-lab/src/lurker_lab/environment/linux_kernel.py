@@ -10,7 +10,7 @@ from .probes import capability
 from .protected_install import trusted_path
 
 
-MODULES = ("dm_crypt", "btrfs", "fuse", "ufs", "hammer2", "zfs")
+MODULES = ("dm_crypt", "btrfs", "ext4", "fuse", "ufs", "hammer2", "zfs")
 
 
 def matching_release(vermagic, release):

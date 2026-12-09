@@ -101,7 +101,9 @@ class LinuxStorageFixture(StorageFixture):
             metadata = parameters['metadata_profile']
             expected = linux_metadata_recipe(identity.host_id, **metadata, credential=parameters['credential'])
         else:
-            expected=desktop_storage_recipe(identity.host_id) if identifier=='S06' else storage_case_recipe(identity.host_id,identifier)
+            expected=(desktop_storage_recipe(identity.host_id) if identifier=='S06' else
+                      storage_case_recipe(identity.host_id,identifier,
+                                          filesystem=case.recipe['parameters'].get('filesystem_option')))
         if (platform.system()!='Linux' or identity.system!='Linux' or os.geteuid()==0
                 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
                 or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)
@@ -116,11 +118,12 @@ class LinuxStorageFixture(StorageFixture):
             if ufs2_driver_sha256 is not None:
                 raise ValueError('default Linux storage case cannot select a UFS2 driver')
             self.filesystem_route=None
-        elif selected in {'ufs1','ufs2'}:
+        elif selected in {'ufs1','ufs2','ext4'}:
             route={'type':selected}
             if selected=='ufs2' or ufs2_driver_sha256 is not None:
                 route['driver_sha256']=ufs2_driver_sha256
-            self.filesystem_route=linux_storage_route({'filesystem':route},owner,allow_ufs=True)
+            self.filesystem_route=linux_storage_route({'filesystem':route},owner,
+                                                       allow_ufs=selected in {'ufs1','ufs2'},allow_ext4=selected=='ext4')
         else:
             raise ValueError('installed Linux storage requires a supported frozen filesystem')
         self.case,self.inputs,self.identity=case,inputs,identity
@@ -131,8 +134,9 @@ class LinuxStorageFixture(StorageFixture):
         self.base,self.scope=STORAGE_FIXTURE_BASE,'installed-storage-fixture'
 
     def source_program(self):
-        return administrator_storage_fixture_source(allow_ufs=self.filesystem_route is not None,
-                                                    allow_metadata=self.metadata_profile is not None)
+        kind = self.filesystem_route['type'] if self.filesystem_route else None
+        return administrator_storage_fixture_source(allow_ufs=kind in {'ufs1','ufs2'},
+                                                    allow_ext4=kind=='ext4', allow_metadata=self.metadata_profile is not None)
 
     def request_extra(self, action):
         if self.metadata_profile is not None:

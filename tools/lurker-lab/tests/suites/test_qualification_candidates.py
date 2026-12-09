@@ -27,6 +27,7 @@ class QualificationCandidateTests(unittest.TestCase):
         for expected in (("dragonflybsd", "Y03"), ("macos", "M05"), ("archlinux", "L06"), ("gentoo", "D06"),
                          ("freebsd", "V03"), ("netbsd", "V09"), ("netbsd", "R01"), ("openbsd", "O05")):
             self.assertIn(expected, counted)
+        self.assertIn("debian/V01/luks/ext4/inner/file/mixed/cli/passphrase/aes/default", available)
         for row in rows:
             recipe = catalog["recipes"][row["recipe_sha256"]]
             self.assertEqual(hashlib.sha256(json_bytes(recipe)).hexdigest(), row["recipe_sha256"])
