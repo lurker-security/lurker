@@ -119,6 +119,17 @@ def mounted_descriptor(probe, file, target, session):
     return observed
 
 
+def resources_released(directory, session, target, original):
+    after = target.lstat()
+    return (
+        not os.path.ismount(target)
+        and not os.path.lexists(directory)
+        and (after.st_dev, after.st_ino) == (original.st_dev, original.st_ino)
+        and process_observation(session["process"]["pid"]) is None
+        and process_observation(session["supervisor"]["pid"]) is None
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
@@ -137,6 +148,8 @@ def main():
     result = {"case": "F05", "commit": args.commit, "status": "failed", "steps": {}}
     pdf = args.pdf.read_bytes()
     expected = hashlib.sha256(pdf).hexdigest()
+    result["input_sha256"] = expected
+    directory = session = None
 
     def cli(label, action, *operands, credential=None, success=True):
         argv = [
@@ -163,9 +176,11 @@ def main():
         directory, session = managed_session(source, target)
         result["managed_session"] = session
         jvm = session["process"]["pid"]
+        supervisor = session["supervisor"]["pid"]
         birth = process_observation(jvm)
-        if not birth or "java" not in birth:
-            raise RuntimeError("The original managed JVM is not running")
+        supervisor_birth = process_observation(supervisor)
+        if not birth or "java" not in birth or supervisor == jvm or not supervisor_birth:
+            raise RuntimeError("The original managed JVM and supervisor are not running")
         mount_file = target / "bitcoin.pdf"
         with mount_file.open("xb") as stream:
             stream.write(pdf)
@@ -181,28 +196,28 @@ def main():
             if (
                 managed_session(source, target) != (directory, session)
                 or process_observation(jvm) != birth
+                or process_observation(supervisor) != supervisor_birth
             ):
-                raise RuntimeError("The busy close replaced the managed session or JVM")
+                raise RuntimeError("The busy close replaced the managed session or a process")
+            digest = hashlib.file_digest(holder, "sha256").hexdigest()
             if (
                 mounted_descriptor(probe, holder, target, session) != before
-                or hashlib.file_digest(holder, "sha256").hexdigest() != expected
+                or digest != expected
             ):
                 raise RuntimeError(
                     "The busy close changed the original native mount or payload"
                 )
             result["busy_native_mount"] = before
             result["busy_jvm_retained"] = True
+            result["busy_supervisor_retained"] = True
+            result["busy_payload_sha256"] = digest
         output = cli("normal-close", "unmount", target)
-        after = target.lstat()
         if (
             "Directory vault closed." not in output
-            or os.path.ismount(target)
-            or directory.exists()
-            or process_observation(jvm) is not None
-            or (after.st_dev, after.st_ino) != (original.st_dev, original.st_ino)
+            or not resources_released(directory, session, target, original)
         ):
             raise RuntimeError(
-                "The original managed close did not restore the underlay and terminate the JVM"
+                "The original managed close did not restore the underlay and release both processes"
             )
         result["managed_close_confirmed"] = True
         result["status"] = "passed"
@@ -216,13 +231,17 @@ def main():
         result["error"] = str(error)
     finally:
         if os.path.ismount(target):
-            with suppress(OSError, RuntimeError, subprocess.TimeoutExpired):
+            with suppress(OSError, RuntimeError, ValueError, subprocess.SubprocessError):
                 cli("cleanup-close", "unmount", target)
         result["mount_remaining"] = os.path.ismount(target)
+        result["resources_released"] = False
+        if session is not None:
+            with suppress(OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError):
+                result["resources_released"] = resources_released(directory, session, target, original)
         receipt = work / "result.json"
         write(receipt, result)
     print(json.dumps({"status": result["status"], "receipt": str(receipt)}), flush=True)
-    return int(result["status"] != "passed" or result["mount_remaining"])
+    return int(result["status"] != "passed" or not result["resources_released"])
 
 
 if __name__ == "__main__":
