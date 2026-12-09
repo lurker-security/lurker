@@ -1,4 +1,4 @@
-"""Read-only LUKS2, mapper, loop and mounted Btrfs source-chain admission."""
+"""Read-only LUKS, mapper, loop and mounted filesystem source-chain admission."""
 
 import inspect
 
@@ -9,6 +9,7 @@ from .linux_crypt_target import decode_crypt_status,linux_crypt_target
 from .linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
 from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
+from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
 from .linux_mapper_superblock import observe_mapper_superblock
 from .linux_state import mount_inventory
@@ -40,11 +41,13 @@ def luks2_header_identity(descriptor):
     return {'format':'luks2','uuid':identifier,'primary_header_bytes':size}
 
 
-def linux_mapper_identity(path):
+def linux_mapper_identity(path, *, luks_format='luks2'):
     import os
     from pathlib import Path
     import re
     import stat
+    if luks_format not in {'luks1','luks2'}:
+        raise ValueError('unknown native LUKS mapper format')
     canonical=Path(path).resolve(strict=True)
     if re.fullmatch(r'/dev/dm-(?:0|[1-9][0-9]{0,6})',str(canonical)) is None:
         raise ValueError('decrypted filesystem is not on a whole native mapper device')
@@ -66,7 +69,7 @@ def linux_mapper_identity(path):
         if (dev!=str(os.major(info.st_rdev))+':'+str(os.minor(info.st_rdev))
                 or not size.isascii() or not size.isdecimal() or int(size)<=0 or readonly not in {'0','1'}
                 or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.+-]{0,126}',name) is None
-                or re.fullmatch(r'CRYPT-LUKS2-[a-f0-9]{32}-'+re.escape(name),identifier) is None):
+                or re.fullmatch('CRYPT-'+luks_format.upper()+r'-[a-f0-9]{32}-'+re.escape(name),identifier) is None):
             raise ValueError('native mapper UUID, geometry, name or access is malformed')
         slaves=list((root/'slaves').iterdir())
         if len(slaves)!=1 or re.fullmatch(r'loop(?:0|[1-9][0-9]{0,6})',slaves[0].name) is None:
@@ -137,13 +140,13 @@ def linux_ufs_mapper(profile):
     return matches[0]
 
 
-def linux_storage_mount_chain(descriptor, mount, profile, route):
+def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format='luks2'):
     kind = route["type"]
     if kind == "btrfs":
         if mount["filesystem"] != "btrfs":
             raise ValueError("native storage mount differs from its default Btrfs identity")
         filesystem = linux_btrfs_identity(descriptor)
-        mapper = linux_mapper_identity(filesystem["device_path"])
+        mapper = linux_mapper_identity(filesystem["device_path"], luks_format=luks_format)
         if filesystem["device_bytes"] != mapper["bytes"]:
             raise ValueError("native Btrfs backing does not match the mapper extent")
     else:
@@ -173,7 +176,14 @@ def stable_linux_filesystem(kind, filesystem):
     return filesystem
 
 
-def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None):
+def read_storage_luks_profile(source, luks_format):
+    if luks_format == 'luks1':
+        profile = read_luks1_profile(source, cipher='aes')
+        return {'format': 'luks1', 'uuid': profile['uuid']}, profile
+    return luks2_header_identity(source), read_luks2_profile(source)
+
+
+def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
     import os
     from pathlib import Path
     import platform
@@ -185,6 +195,8 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None):
     owner=guard_owner(request['lock'])
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
+    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and kind != 'btrfs'):
+        raise ValueError('native storage format is outside its frozen filesystem route')
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
     descriptor=open_mount_directory(request['mountpoint'])
     source=parent=None
@@ -197,9 +209,8 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None):
         source=os.open(image.name,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent)
         if storage_source_record(os.fstat(source))!=request['expected_image']:
             raise ValueError('native storage source changed before mapper admission')
-        header=luks2_header_identity(source)
-        profile=read_luks2_profile(source)
-        filesystem,mapper=linux_storage_mount_chain(descriptor,mounted,profile,route)
+        header,profile=read_storage_luks_profile(source,luks_format)
+        filesystem,mapper=linux_storage_mount_chain(descriptor,mounted,profile,route,luks_format=luks_format)
         if mapper['readonly'] or mapper['loop']!=request['loop']:
             raise ValueError('native filesystem backing does not match the complete writable mapper extent')
         loop_request={name:request[name] for name in ('schema','lock','image','expected_image','loop')}
@@ -208,17 +219,17 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None):
             raise ValueError('native encrypted source has no complete writable payload extent')
         if storage_source_record(os.fstat(source))!=request['expected_image']:
             raise ValueError('native storage source changed after kernel loop admission')
-        if mapper['uuid']!='CRYPT-LUKS2-'+header['uuid'].replace('-','')+'-'+mapper['name']:
-            raise ValueError('native mapper does not carry the owned LUKS2 image UUID')
+        if mapper['uuid']!='CRYPT-'+luks_format.upper()+'-'+header['uuid'].replace('-','')+'-'+mapper['name']:
+            raise ValueError('native mapper does not carry the owned LUKS image UUID and format')
         if profile['uuid']!=header['uuid'] or profile['payload_bytes']!=mapper['bytes']:
-            raise ValueError('native mapper extent differs from the independently checked LUKS2 payload')
+            raise ValueError('native mapper extent differs from the independently checked LUKS payload')
         guard_owner(request['lock'])
-        current_filesystem,current_mapper=linux_storage_mount_chain(descriptor,mounted,profile,route)
+        current_filesystem,current_mapper=linux_storage_mount_chain(descriptor,mounted,profile,route,luks_format=luks_format)
         if (json_bytes(linux_mount_identity(request['mountpoint'],descriptor))!=json_bytes(mounted)
                 or stable_linux_filesystem(kind,current_filesystem)!=stable_linux_filesystem(kind,filesystem)
                 or current_mapper!=mapper
-                or observe_linux_loop(loop_request,live_payload=True)!=loop or luks2_header_identity(source)!=header
-                or read_luks2_profile(source)!=profile
+                or observe_linux_loop(loop_request,live_payload=True)!=loop
+                or read_storage_luks_profile(source,luks_format)!=(header,profile)
                 or storage_source_record(os.fstat(source))!=request['expected_image']
                 or storage_source_record(os.stat(image.name,dir_fd=parent,follow_symlinks=False))!=request['expected_image']):
             raise ValueError('native encrypted storage chain changed during admission')
@@ -231,15 +242,20 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None):
         os.close(descriptor)
 
 
-def administrator_storage_source(*, allow_ufs=False, native_filesystem=None):
+def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
     if native_filesystem not in (None, "ext4", "xfs"):
         raise ValueError("unknown native Linux block filesystem")
+    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and (allow_ufs or native_filesystem)):
+        raise ValueError('unknown native Linux LUKS filesystem route')
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
                luks2_header_identity,decode_luks2_copy,project_luks2_profile,read_luks2_profile,
                decode_crypt_status,linux_crypt_target,linux_mapper_identity,
-               linux_storage_route,linux_storage_mount_chain,stable_linux_filesystem,observe_linux_storage]
+               linux_storage_route,linux_storage_mount_chain,stable_linux_filesystem,read_storage_luks_profile,
+               observe_linux_storage]
+    if luks_format == 'luks1':
+        functions += [decode_luks1_profile, read_luks1_profile]
     if allow_ufs or native_filesystem:
         functions.append(linux_ufs_mapper)
     if allow_ufs:
@@ -253,7 +269,7 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None):
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('storage observation request exceeds its bound')
- print(json.dumps(observe_linux_storage(load_json(raw),allow_ufs={allow_ufs!r},native_filesystem={native_filesystem!r}),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_linux_storage(load_json(raw),allow_ufs={allow_ufs!r},native_filesystem={native_filesystem!r},luks_format={luks_format!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native storage observation refused'}},sort_keys=True))
  raise SystemExit(1)

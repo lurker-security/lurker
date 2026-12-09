@@ -93,6 +93,27 @@ class NativeStorageChainControls(unittest.TestCase):
         self.profile_probe.side_effect=ValueError('invalid metadata checksum')
         with self.assertRaises(ValueError):observe_linux_storage(self.request)
 
+    def test_luks1_requires_explicit_admission_and_matching_mapper_format(self):
+        prefix = 'lurker_lab.suites.linux_storage_identity.'
+        luks1_uuid = self.mapper['uuid'].replace('LUKS2', 'LUKS1')
+        profile = self.profile | {'format': 'luks1'}
+        self.dm.return_value = self.mapper | {'uuid': luks1_uuid}
+        with patch(prefix+'read_luks1_profile', return_value=profile) as read_luks1:
+            value = observe_linux_storage(self.request, luks_format='luks1')
+            self.assertEqual(value['header'], self.header | {'format': 'luks1'})
+            self.assertEqual(value['profile'], profile)
+            self.assertEqual(read_luks1.call_count, 2)
+            self.dm.assert_called_with('/dev/mapper/owned', luks_format='luks1')
+            with self.assertRaisesRegex(ValueError, 'image UUID and format'):
+                observe_linux_storage(self.request)
+            self.dm.return_value = self.mapper
+            with self.assertRaisesRegex(ValueError, 'image UUID and format'):
+                observe_linux_storage(self.request, luks_format='luks1')
+            self.dm.return_value = self.mapper | {'uuid': luks1_uuid}
+            read_luks1.side_effect = [profile, profile | {'payload_offset': 4096}]
+            with self.assertRaisesRegex(ValueError, 'changed during admission'):
+                observe_linux_storage(self.request, luks_format='luks1')
+
     def test_wrong_schema_or_original_lock_refuses_before_mount_open(self):
         prefix='lurker_lab.suites.linux_storage_identity.'
         with patch(prefix+'open_mount_directory') as opening:
@@ -122,6 +143,15 @@ class FrozenNativeStorageSourceControls(unittest.TestCase):
         compile(source, '<native-ufs-storage>', 'exec')
         self.assertIn('def observe_linux_ufs2(', source)
         self.assertNotIn('def observe_linux_ufs2(', administrator_storage_source())
+
+    def test_luks1_program_includes_its_reader_only_on_the_btrfs_route(self):
+        source = administrator_storage_source(luks_format='luks1')
+        compile(source, '<native-luks1-storage>', 'exec')
+        self.assertIn('def read_luks1_profile(', source)
+        self.assertNotIn('def read_luks1_profile(', administrator_storage_source())
+        for options in ({'allow_ufs': True}, {'native_filesystem': 'xfs'}):
+            with self.assertRaises(ValueError):
+                administrator_storage_source(luks_format='luks1', **options)
 
 
 class LinuxStorageRouteTests(unittest.TestCase):

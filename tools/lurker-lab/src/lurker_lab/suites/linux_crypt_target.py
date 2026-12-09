@@ -44,7 +44,7 @@ def linux_crypt_target(mapper):
             or type(mapper.get('bytes')) is not int or mapper['bytes']<=0 or mapper['bytes']%512
             or not isinstance(mapper.get('name'),str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.+-]{0,126}',mapper['name']) is None
             or not isinstance(mapper.get('uuid'),str)
-            or re.fullmatch('CRYPT-LUKS2-[a-f0-9]{32}-'+re.escape(mapper['name']),mapper['uuid']) is None):
+            or re.fullmatch('CRYPT-LUKS[12]-[a-f0-9]{32}-'+re.escape(mapper['name']),mapper['uuid']) is None):
         raise ValueError('native crypt target inspection requires its administrator mapper identity')
     root_path('/dev/mapper',True)
     descriptor=os.open('/dev/mapper/control',os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC)
