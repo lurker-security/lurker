@@ -6,6 +6,7 @@ from pathlib import Path
 import stat
 
 from lurker_lab.common.records import json_bytes, read_json, sha256_file
+from lurker_lab.environment.go_sdk import observe_go
 from lurker_lab.environment.packages import package_adapter
 from lurker_lab.environment.report_runtime import inventory as runtime_inventory
 from lurker_lab.environment.report_runtime import inputs as runtime_inputs
@@ -108,6 +109,20 @@ def observe_setup(handoff, host, profile, identity, roots):
                 build_runtimes["macos-dmg"] = packaging
             except (OSError, ValueError, KeyError, TypeError, StopIteration):
                 issues.append({"id": "build.macos-dmg-runtime", "problem": "private DMG dependency files or native Python are unavailable or changed"})
+    capabilities = list(receipt["capabilities"])
+    if host.id == "fedora":
+        for index, record in enumerate(capabilities):
+            if record["id"] == "sdk.go-runtime-license" and record["status"] == "ready":
+                previous = record["observed"]
+                actual = observe_go(selected.get("go"), environment, host.id)
+                directory = (actual.get("native_notices") or {}).get("directory")
+                if (not actual.get("runtime_license") or actual["runtime_license"] != previous.get("runtime_license")
+                        or actual.get("native_notices") != previous.get("native_notices")
+                        or directory != environment.get("LURKER_GO_LICENSE_DIR")):
+                    capabilities[index] = record | {
+                        "status": "blocked", "observed": actual,
+                        "action": "Apply setup to verify the selected Fedora Go compiler and its runtime notices.",
+                    }
     return {"schema": 1, "ready": not issues, "issues": issues, "packages": packages,
             "tools": tools, "selected": selected, "tool_ready": ready, "environment": environment,
-            "capabilities": receipt["capabilities"], "report_runtime": runtime, "build_runtimes": build_runtimes}
+            "capabilities": capabilities, "report_runtime": runtime, "build_runtimes": build_runtimes}
