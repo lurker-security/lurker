@@ -1,16 +1,45 @@
 """Qualification input checks; no encryption, privileged execution or mounts."""
+from contextlib import redirect_stdout
 import hashlib
+import io
 import itertools
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import product
 
 
 class InstalledProductTests(unittest.TestCase):
+    def test_cli_and_helper_receive_the_assigned_fixture_paths(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            fixture, payload = root / "plain-backing", root / "payload"
+            fixture.mkdir()
+            payload.mkdir()
+            prefix = root / "program"
+            argv = ["product.py", "--fixture-root", str(fixture), "--payload", str(payload)]
+            children = [Mock(pid=123, returncode=0, **{"communicate.return_value": (output, b"")})
+                        for output in (b"", b"", b'{"ok":false}')]
+            with patch.object(product.sys, "argv", argv), \
+                 patch.dict(product.os.environ, {"LURKER_TEST_JOB_DIR": str(root), "LURKER_TEST_SOURCE_COMMIT": "a" * 40}), \
+                 patch.object(product, "install_product", return_value=(prefix, {"source": "a" * 40})), \
+                 patch.object(product.subprocess, "Popen", side_effect=children) as launch, \
+                 redirect_stdout(io.StringIO()), \
+                 self.assertRaisesRegex(RuntimeError, "Shared helper refused"):
+                product.main()
+            first, reopen, helper = [call.args[0] for call in launch.call_args_list]
+            for command in (first, reopen):
+                self.assertEqual(command[command.index("--root") + 1], str(fixture))
+                self.assertEqual(command[command.index("--payload") + 1], str(payload))
+            self.assertNotIn("--auto-detect", first)
+            self.assertIn("--auto-detect", reopen)
+            self.assertEqual(helper, [str(prefix / "bin/lurker-helper"), "run"])
+            report = json.loads((root / "go-product-result.json").read_text())
+            self.assertEqual(Path(report["helper_fixture"]).parent, fixture)
+
     def test_both_layouts_verify_payload_and_refuse_changed_binaries(self):
         for installed, backend in itertools.product([False, True], ['gocryptfs', 'cryfs', 'cryptomator']):
             with self.subTest(installed=installed, backend=backend), tempfile.TemporaryDirectory() as temporary:
