@@ -30,6 +30,7 @@ from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
+from .openbsd_reader_recipe import READER_TOOLS, openbsd_reader_recipe
 from .schema import case_key, fields, slug
 from .sqlite_recipe import sqlite_profile_recipe
 from .storage_recipe import storage_case_recipe, storage_smoke_recipe
@@ -128,6 +129,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
+            additions.extend(openbsd_reader_recipe(filesystem, identifier)
+                             for filesystem in READER_TOOLS for identifier in ("V03", "O05"))
         if suite == "netbsd":
             additions.extend((netbsd_ntfs_recipe(), netbsd_cryfs_namespace_recipe(), netbsd_mapping_recipe()))
         if suite in {"macos-images", "macos-reopen"}:

@@ -224,6 +224,8 @@ def qualification_catalog(*, mac_usb_assigned=False):
         admitted.update(row["key"] for row in selected)
     _, options = development_catalog(sorted(STORAGE_OPTION_HOSTS), '0' * 64, registered, suite='storage-options')
     admitted.update(row['key'] for row in options)
+    _, openbsd = development_catalog(['openbsd'], '0' * 64, registered, suite='openbsd')
+    admitted.update(row['key'] for row in openbsd)
     required = {key for host in HOST_IDS for key in storage_scope_keys(
         host, mac_usb_assigned=mac_usb_assigned and host == "macos")}
     refusal_keys = {key for host in HOST_IDS for key in refusal_scope_keys(host)}

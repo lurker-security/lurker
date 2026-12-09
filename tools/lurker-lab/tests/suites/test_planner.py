@@ -126,7 +126,8 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'pilot')
 
     def test_openbsd_selection_freezes_o04_after_installation(self):
-        frozen = verify_archive(self.prepare(host="openbsd", suite="openbsd"))
+        root = self.prepare(host="openbsd", suite="openbsd")
+        frozen = verify_archive(root)
         self.assertEqual(frozen["catalog"]["kind"], "openbsd-pilot")
         [row] = [row for row in frozen["plan"]["plan"] if row["id"] == "O04"]
         [install] = [row for row in frozen["plan"]["plan"] if row["id"] == "B05"]
@@ -135,6 +136,12 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(recipe["operation"], "openbsd-cryfs-authorization")
         self.assertEqual(recipe["phase"], "exercise")
         self.assertIn("installed OpenBSD O04 CryFS authorization", frozen["presentation"]["limits"][0])
+        readers = [row for row in frozen["plan"]["plan"] if row["id"] in {"V03", "O05"}]
+        self.assertEqual({(row["id"], row["key"].split("/")[3]) for row in readers},
+                         {(identifier, filesystem) for identifier in ("V03", "O05")
+                          for filesystem in ("apfs", "ext4", "xfs")})
+        self.assertTrue(all(row["requires"] == [install["key"]] for row in readers))
+        self.assertFalse(read_json(root / "fixtures.json")["reader_seeds"]["available"])
 
     def test_macos_image_selection_freezes_two_file_cases_with_installed_dependency(self):
         frozen = verify_archive(self.prepare(host='macos', suite='macos-images'))

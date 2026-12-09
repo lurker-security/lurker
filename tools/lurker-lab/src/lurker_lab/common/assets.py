@@ -4,7 +4,10 @@ from pathlib import Path
 
 
 ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
-          "_assets/reader-seeds.json": "DIRECTIVES/TEST_SUITES/recipes/reader-seeds.json"}
+          "_assets/reader-seeds.json": "DIRECTIVES/TEST_SUITES/recipes/reader-seeds.json",
+          "_assets/openbsd-readers/test-openbsd-filesystem-imports.py": "scripts/test-openbsd-filesystem-imports.py",
+          "_assets/openbsd-readers/test-filesystem-cli.py": "scripts/test-filesystem-cli.py",
+          "_assets/openbsd-readers/native_mount_snapshot.py": "scripts/native_mount_snapshot.py"}
 
 
 def source_path(package, name):

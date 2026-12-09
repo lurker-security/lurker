@@ -40,6 +40,8 @@ from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from .openbsd_install import cycle_openbsd, install_openbsd
 from .openbsd_cryfs_case import openbsd_cryfs_case
 from .openbsd_cryfs_recipe import OPERATION as OPENBSD_CRYFS_AUTHORIZATION
+from .openbsd_reader_case import openbsd_reader_case
+from .openbsd_reader_recipe import OPERATION as OPENBSD_READER_IMPORT
 from .openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from .pkg_install import cycle_pkg, install_pkg
 from .rpm_install import cycle_rpm, install_rpm
@@ -90,7 +92,7 @@ def supported_operations(host_id):
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING})
     if host_id == "openbsd":
-        result.add(OPENBSD_CRYFS_AUTHORIZATION)
+        result.update({OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace",
@@ -121,6 +123,8 @@ def execute_case(case, context):
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
     if operation == OPENBSD_CRYFS_AUTHORIZATION:
         return openbsd_cryfs_case(case, inputs, identity, state)
+    if operation == OPENBSD_READER_IMPORT:
+        return openbsd_reader_case(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == NETBSD_CRYFS_MAPPING:
         return netbsd_mapping_case(case, inputs, identity, state)
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",

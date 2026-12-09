@@ -45,7 +45,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          bsd_base | {"cli-storage", "helper-storage", "sqlite-profile", "netbsd-cryfs-mapping",
                                      "storage-option-refusal"})
         self.assertEqual(supported_operations("openbsd"),
-                         bsd_base | {"openbsd-cryfs-authorization"})
+                         bsd_base | {"openbsd-cryfs-authorization", "openbsd-reader-import"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
                          (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",

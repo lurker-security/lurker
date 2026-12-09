@@ -1,0 +1,28 @@
+"""Freeze an installed OpenBSD reader case or create refusal case."""
+
+from .catalog import assertion, key_for
+from .qualification_scope import READER_SCOPE
+
+
+OPERATION = "openbsd-reader-import"
+READER_TOOLS = {"ext4": "/sbin/mount_ext2fs",
+                "apfs": "/usr/local/bin/fsapfsmount", "xfs": "/usr/local/bin/fsxfsmount"}
+
+
+def openbsd_reader_recipe(filesystem, identifier):
+    if filesystem not in READER_SCOPE["openbsd"] or identifier not in {"V03", "O05"}:
+        raise ValueError("unsupported OpenBSD reader case")
+    checks = ["installed-artifact-match", "storage-inventory-readable", "native-reader-open",
+              "reader-payload-matches", "reader-write-refused", "reader-closed", "seed-preserved"]
+    if identifier == "O05":
+        checks.append("reader-create-refused")
+    checks += ["reader-command-completed", "installed-source-unchanged", "native-inventory-restored", "cleanup-complete"]
+    return {
+        "schema": 1, "key": f"openbsd/{identifier}/veracrypt/{filesystem}/inner/file/mixed/cli/passphrase/none/reader",
+        "id": identifier, "host": "openbsd", "suite": "storage" if identifier == "V03" else "platform",
+        "operation": OPERATION, "artifact_kind": "installed", "timeout_seconds": 3600,
+        "requires": [key_for("openbsd", "B05")], "fixture": "reader-seed", "privilege": "mixed",
+        "phase": "exercise", "cleanup": "release-owned-storage",
+        "parameters": {"reader_seed": filesystem, "try_create": identifier == "O05"},
+        "assertions": [assertion(name) for name in checks],
+    }
