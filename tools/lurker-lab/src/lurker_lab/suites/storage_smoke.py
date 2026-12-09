@@ -10,6 +10,7 @@ from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_btrfs_features import observe_btrfs_features
+from .linux_busy import observe_linux_busy_close
 from .linux_duplicate import observe_linux_duplicate_opens
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
@@ -231,6 +232,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     storage_payload_case(case, inputs, fixture, payloads, 'namespace')
                     if expected['id'] == 'V05':
                         observe_linux_duplicate_opens(case, frontend, fixture, payloads)
+                    elif expected['id'] == 'V06':
+                        observe_linux_busy_close(case, frontend, fixture, payloads)
                 if d05 and phase=='verify':
                     verify_reopened_access(case,fixture,unrelated)
                 if v01 and phase=='verify':

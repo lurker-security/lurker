@@ -228,6 +228,23 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(self.frontend_calls[-5:], ['close-write', 'open-append', 'close-append', 'open-verify', 'close-verify'])
         self.assertEqual((case.status, case.cleanup), ('PASS', 'clean'))
 
+    def test_busy_luks_close_precedes_the_ordinary_close_and_reopen(self):
+        from lurker_lab.suites.linux_busy_recipe import BUSY_CLOSE_ASSERTIONS
+
+        case = self.make_case('V06')
+
+        def check_busy(current, frontend, fixture, _payloads):
+            self.assertEqual(frontend.last_dispatched, 'open-write')
+            self.assertEqual((fixture.state['status'], fixture.state['next_phase']), ('open', 0))
+            for name in BUSY_CLOSE_ASSERTIONS:
+                current.check(name, True)
+
+        with patch('lurker_lab.suites.storage_smoke.observe_linux_busy_close', side_effect=check_busy) as check:
+            self.run_case(case)
+        check.assert_called_once()
+        self.assertEqual(self.frontend_calls[-5:], ['close-write', 'open-append', 'close-append', 'open-verify', 'close-verify'])
+        self.assertEqual((case.status, case.cleanup), ('PASS', 'clean'))
+
     def test_sqlite_without_a_runtime_blocks_before_creating_a_fixture(self):
         case = self.make_case('R01')
         case.operation.return_value['exit'] = 1

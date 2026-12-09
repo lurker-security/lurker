@@ -42,6 +42,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
             checkpoint = row['assertions'].index('namespace-source-chain-stable')
             self.assertEqual(row['assertions'][checkpoint + 1], 'duplicate-installed-source-match')
             self.assertEqual(row['assertions'][checkpoint + 12], 'close-write-installed-source-match')
+        busy = [row for row in rows if row['id'] == 'V06']
+        self.assertEqual({row['host'] for row in busy}, LINUX)
+        self.assertEqual(len(busy), len(LINUX))
+        for row in busy:
+            self.assertIn(row['key'], refusal_scope_keys(row['host']))
+            released = row['assertions'].index('busy-close-consumer-released')
+            self.assertEqual(row['assertions'][released + 1], 'close-write-installed-source-match')
         with self.assertRaisesRegex(ValueError, "requires Linux"):
             development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="linux-btrfs")
 

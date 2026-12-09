@@ -1,0 +1,88 @@
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import MagicMock, Mock, patch
+
+from lurker_lab.suites.cases import CaseFailed
+from lurker_lab.suites.linux_busy import observe_linux_busy_close
+from lurker_lab.suites.linux_busy_recipe import BUSY_CLOSE_ASSERTIONS, linux_busy_recipe
+from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.mount_paths import mount_root_metadata
+
+
+class LinuxBusyControls(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.cwd = os.getcwd()
+        self.addCleanup(os.chdir, self.cwd)
+        image = root / 'image'
+        image.write_bytes(b'original ciphertext')
+        self.mountpoint = root / 'mount'
+        self.mountpoint.mkdir()
+        descriptor = os.open(self.mountpoint, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, descriptor)
+        mount = {'mount_id': '123', 'root': mount_root_metadata(self.mountpoint.stat())}
+        self.guard = MagicMock(descriptor=descriptor)
+        self.guard.__enter__.return_value = self.guard
+        self.guard.check.return_value = mount
+        recipe = linux_busy_recipe('debian')
+        offset = next(index for index, row in enumerate(recipe['assertions']) if row['id'] == BUSY_CLOSE_ASSERTIONS[0])
+        self.case = Mock(recipe=recipe, status='PASS', retained=[], work=root, steps=recipe['assertions'][:offset])
+        self.case.check.side_effect = self.check
+        self.fixture = SimpleNamespace(case=self.case, uncertain=False,
+            identity=SimpleNamespace(host_id='debian'), inputs=object(), environment={},
+            claim={'image': str(image), 'source': storage_source_record(image.stat()), 'mountpoint': str(self.mountpoint)},
+            state={'status': 'open', 'next_phase': 0, 'current_chain': {'mount': mount}},
+            mount_guard=Mock(return_value=self.guard))
+        self.argv = ['/usr/lib/lurker/bin/lurker', 'unmount', '--type', 'auto', str(self.mountpoint)]
+        self.frontend = SimpleNamespace(last_dispatched='open-write', next_action=2, state={},
+                                        command_argv=Mock(return_value=self.argv))
+        self.inventory = {'valid': True, 'mounts': [mount], 'devices': ['loop0']}
+        payload = {'all_bytes_match': True, 'files': {'example': {'sha256': 'a' * 64}}}
+        module = 'lurker_lab.suites.linux_busy.'
+        self.capture = self.enterContext(patch(module + 'capture_storage', return_value=(None, self.inventory)))
+        self.snapshot = self.enterContext(patch(module + 'protected_payload_snapshot', return_value=payload))
+        self.enterContext(patch(module + 'load_payload_inputs', return_value={'example': b'pinned payload'}))
+        self.enterContext(patch(module + 'installed_package_unchanged', return_value={'bytes_match': True, 'admin_owned': True}))
+        self.terminal = {'status': 'completed', 'protocol_valid': True, 'exit': 1, 'argv': self.argv, 'duration_ms': 1,
+                         'published_log': 'logs/private.txt', 'diagnostics': {'unmount-refused': True, 'target-busy': True}}
+        self.case.private_operation.return_value = self.terminal
+
+    def check(self, name, result, **_metadata):
+        if not result:
+            raise CaseFailed(name)
+
+    def run_case(self):
+        observe_linux_busy_close(self.case, self.frontend, self.fixture, self.case.work)
+
+    def test_consumer_is_inside_the_mount_only_during_the_refused_normal_close(self):
+        def refuse(label, argv, cwd, *_args, **kwargs):
+            self.assertEqual(label, 'busy-close')
+            self.assertEqual(Path.cwd(), self.mountpoint)
+            self.assertEqual(cwd, self.mountpoint.parent)
+            self.assertEqual(argv, self.argv)
+            self.assertEqual(kwargs, {'timeout_seconds': 90})
+            return self.terminal
+        self.case.private_operation.side_effect = refuse
+        self.run_case()
+        self.assertEqual(os.getcwd(), self.cwd)
+        self.assertFalse(self.fixture.uncertain)
+        self.assertEqual(self.snapshot.call_count, 2)
+        self.guard.__exit__.assert_called_once()
+        self.assertEqual(tuple(call.args[0] for call in self.case.check.call_args_list), BUSY_CLOSE_ASSERTIONS)
+
+    def test_wrong_refusal_restores_cwd_and_preserves_normal_cleanup(self):
+        self.case.private_operation.return_value = self.terminal | {'diagnostics': {'unmount-refused': True}}
+        with self.assertRaisesRegex(CaseFailed, 'busy-close-refused'):
+            self.run_case()
+        self.assertEqual(os.getcwd(), self.cwd)
+        self.assertFalse(self.fixture.uncertain)
+
+    def test_changed_native_resources_prevent_cleanup_of_an_uncertain_mount(self):
+        self.capture.side_effect = [(None, self.inventory), (None, self.inventory | {'mounts': []})]
+        with self.assertRaisesRegex(CaseFailed, 'busy-close-native-storage-unchanged'):
+            self.run_case()
+        self.assertEqual(os.getcwd(), self.cwd)
+        self.assertTrue(self.fixture.uncertain)

@@ -33,7 +33,7 @@ def linux_installed_lease_tools(state,binary):
 
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
-        if case.recipe.get('id') not in {'S03','V01','V04','V05','R01','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
+        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','R01','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         expected=storage_case_recipe(identity.host_id,case.recipe['id'])
         if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid

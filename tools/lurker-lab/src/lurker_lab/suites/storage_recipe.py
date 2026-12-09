@@ -22,6 +22,9 @@ def storage_case_recipe(host, identifier):
     if identifier == 'V05':
         from .linux_duplicate_recipe import linux_duplicate_recipe
         return linux_duplicate_recipe(host)
+    if identifier == 'V06':
+        from .linux_busy_recipe import linux_busy_recipe
+        return linux_busy_recipe(host)
     if identifier == 'L05':
         from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)
