@@ -83,8 +83,12 @@ class MacImageCaseControls(unittest.TestCase):
              patch.object(lifecycle, 'inventory', return_value={}), patch.object(lifecycle, 'detached', side_effect=detached), \
              patch.object(lifecycle, 'observe', side_effect=observe), patch.object(lifecycle, 'probe_locked', side_effect=inspect), \
              patch.object(case, 'command', side_effect=close), \
-             patch('lurker_lab.suites.macos_image_case.payload_digest', side_effect=payload):
+             patch('lurker_lab.suites.macos_image_case.payload_digest', side_effect=payload) as payload_io, \
+             patch('lurker_lab.suites.macos_image_case.mount_permissions',
+                   return_value={'uid': 0, 'gid': 0, 'mode': 0o755, 'writable': False}):
             result = case.run(lambda _: lifecycle.run())
+            if backend == 'apfs':
+                payload_io.assert_not_called()
         return lifecycle, result, actions
 
     def test_native_apfs_locks_reopens_and_proves_the_ordered_identity_checks(self):
@@ -92,6 +96,8 @@ class MacImageCaseControls(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS')
         self.assertEqual(result['cleanup'], 'clean')
         self.assertFalse(lifecycle.source.exists())
+        self.assertTrue(any(item.endswith('-opened-root-permissions.json') for item in result['evidence']))
+        self.assertTrue(any(item.endswith('-reopened-root-permissions.json') for item in result['evidence']))
         self.assertEqual(actions, ['create', 'outer-encryption', 'created-locked', 'open', 'opened', 'close-before',
                                    'close-exit', 'closed-locked', 'reopen', 'reopened', 'final-close-before', 'final-close-exit'])
 

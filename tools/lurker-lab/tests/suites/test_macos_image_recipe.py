@@ -14,5 +14,6 @@ class MacImageRecipeControls(unittest.TestCase):
         self.assertFalse(apple['parameters']['volume_encrypted'])
         self.assertFalse(volume['parameters']['image_encrypted'])
         self.assertTrue(volume['parameters']['volume_encrypted'])
+        self.assertNotIn('payload_sha256', volume['parameters'])
         self.assertNotIn('new-apfs-volume-locked', [item['id'] for item in apple['assertions']])
         self.assertIn('closed-apfs-volume-locked', [item['id'] for item in volume['assertions']])

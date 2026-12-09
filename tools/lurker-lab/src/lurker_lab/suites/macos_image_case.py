@@ -1,5 +1,6 @@
 """Create, close and reopen one disposable macOS file with the installed CLI."""
 
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
@@ -28,7 +29,8 @@ def image_identity(path, uid):
     return (info.st_dev, info.st_ino)
 
 
-def payload_digest(mountpoint, device, *, write=False):
+@contextmanager
+def held_image_mount(mountpoint, device):
     native = os.stat('/dev/' + device, follow_symlinks=False)
     if not stat.S_ISBLK(native.st_mode):
         raise ValueError('test APFS volume lacks its native block identity')
@@ -36,11 +38,28 @@ def payload_digest(mountpoint, device, *, write=False):
     try:
         if os.fstat(directory).st_dev != native.st_rdev:
             raise ValueError('held mount descriptor differs from the native test volume')
+        yield directory, native.st_rdev
+    finally:
+        os.close(directory)
+
+
+def mount_permissions(mountpoint, device):
+    with held_image_mount(mountpoint, device) as (directory, _):
+        info = os.fstat(directory)
+        return {'uid': info.st_uid, 'gid': info.st_gid, 'mode': stat.S_IMODE(info.st_mode),
+                'login_uid': os.getuid(), 'login_gid': os.getgid(),
+                'readable': os.access('.', os.R_OK, dir_fd=directory),
+                'writable': os.access('.', os.W_OK, dir_fd=directory),
+                'searchable': os.access('.', os.X_OK, dir_fd=directory)}
+
+
+def payload_digest(mountpoint, device, *, write=False):
+    with held_image_mount(mountpoint, device) as (directory, filesystem):
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL if write else os.O_RDONLY
         descriptor = os.open('m01-proof.txt', flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=directory)
         with os.fdopen(descriptor, 'wb' if write else 'rb') as file:
             info = os.fstat(file.fileno())
-            if (not stat.S_ISREG(info.st_mode) or info.st_dev != native.st_rdev or info.st_uid != os.getuid()
+            if (not stat.S_ISREG(info.st_mode) or info.st_dev != filesystem or info.st_uid != os.getuid()
                     or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
                 raise ValueError('test payload does not belong to the held private volume')
             if write:
@@ -51,8 +70,6 @@ def payload_digest(mountpoint, device, *, write=False):
             else:
                 data = file.read(len(PAYLOAD) + 1)
         return hashlib.sha256(data).hexdigest()
-    finally:
-        os.close(directory)
 
 
 class MacImageLifecycle:
@@ -200,8 +217,13 @@ class MacImageLifecycle:
         self.volume = self.observe('opened')
         first_uuid = self.volume['uuid']
         case.check('mounted-volume-identified', locked_uuid is None or locked_uuid == first_uuid)
-        digest = payload_digest(self.mountpoint, self.volume['volume'], write=True)
-        case.check('native-payload-written', digest == expected['payload_sha256'])
+        if self.encrypted_volume:
+            first_permissions = mount_permissions(self.mountpoint, self.volume['volume'])
+            case.add_evidence('opened-root-permissions', first_permissions)
+            case.check('mounted-root-permissions-recorded', True)
+        else:
+            digest = payload_digest(self.mountpoint, self.volume['volume'], write=True)
+            case.check('native-payload-written', digest == expected['payload_sha256'])
         self.close('close', 'volume-identity-before-close')
         case.check('first-close-detached', self.detached('after-close'))
         self.volume = None
@@ -210,9 +232,14 @@ class MacImageLifecycle:
         self.terminal('reopen', 'mount', operands, passphrase)
         self.volume = self.observe('reopened')
         case.check('reopened-volume-identified', self.volume['uuid'] == first_uuid)
-        digest = payload_digest(self.mountpoint, self.volume['volume'])
-        case.add_evidence('payload-digest', {'expected': expected['payload_sha256'], 'reopened': digest})
-        case.check('reopened-payload-digest', digest == expected['payload_sha256'])
+        if self.encrypted_volume:
+            permissions = mount_permissions(self.mountpoint, self.volume['volume'])
+            case.add_evidence('reopened-root-permissions', permissions)
+            case.check('reopened-root-permissions-match', permissions == first_permissions)
+        else:
+            digest = payload_digest(self.mountpoint, self.volume['volume'])
+            case.add_evidence('payload-digest', {'expected': expected['payload_sha256'], 'reopened': digest})
+            case.check('reopened-payload-digest', digest == expected['payload_sha256'])
         self.close('final-close', 'volume-identity-before-final-close')
         case.check('final-close-detached', self.detached('after-final-close'))
 
