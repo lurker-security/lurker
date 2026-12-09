@@ -97,6 +97,32 @@ def validate_target(host, expected_release, resume):
         raise ValueError("guest reboot requires the exact expected native kernel release")
 
 
+def observe_new_boot(transport, before, expected_release, lock, expected_owner, *, timeout):
+    """Verify the new boot and leave the original lock for the caller to release."""
+    deadline = time.monotonic() + timeout
+    observation = {"status": "blocked"}
+    while True:
+        try:
+            current = identify(transport)
+            if not same_machine(before, current):
+                return observation | {"reason": "guest identity changed after the reboot request"}
+            if current.boot != before.boot:
+                if current.release != expected_release:
+                    return observation | {"reason": "the guest booted an unexpected kernel; retain the original lock",
+                                          "after": current.record()}
+                if lock.inspect() != expected_owner:
+                    return observation | {"reason": "the reboot lock owner changed before completion",
+                                          "after": current.record()}
+                return observation | {"status": "verified", "after": current.record(),
+                                      "reason": "the expected guest kernel and new boot identity are verified"}
+        except RemoteError as error:
+            observation["last_observation_error"] = str(error)
+        if time.monotonic() >= deadline:
+            return observation | {"reason": "resume the original reboot operation; a new boot is not yet verified"}
+        print(before.host_id + " waiting for its assigned guest reboot", flush=True)
+        time.sleep(5)
+
+
 def run(site, host, identity, *, expected_release=None, resume=None, timeout=300):
     validate_target(host, expected_release, resume)
     if identity.system == "Darwin":
@@ -166,26 +192,13 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
                 return save("the native reboot command failed; reconcile the retained operation", status="failed")
         except RemoteError as error:
             record["last_observation_error"] = str(error)
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            current = identify(transport)
-            if not same_machine(before, current):
-                return save("guest identity changed after the reboot request")
-            if current.boot != before.boot:
-                if current.release != manifest["expected_release"]:
-                    return save("the guest booted an unexpected kernel; retain the original lock", after=current.record())
-                if lock.inspect() != expected_owner:
-                    return save("the reboot lock owner changed before completion", after=current.record())
-                save("the expected guest kernel and new boot identity are verified", status="verified", after=current.record())
-                try:
-                    lock.release()
-                except RemoteError as error:
-                    return save("resume to verify release of the completed reboot lock", status="verified", last_observation_error=str(error))
-                return save("the assigned guest reboot completed", status="ready", lock_retained=False)
-        except RemoteError as error:
-            record["last_observation_error"] = str(error)
-        if time.monotonic() >= deadline:
-            return save("resume the original reboot operation; a new boot is not yet verified")
-        print(host.id + " waiting for its assigned guest reboot", flush=True)
-        time.sleep(5)
+    observation = observe_new_boot(transport, before, manifest["expected_release"], lock, expected_owner, timeout=timeout)
+    reason = observation.pop("reason")
+    save(reason, **observation)
+    if record["status"] != "verified":
+        return record
+    try:
+        lock.release()
+    except RemoteError as error:
+        return save("resume to verify release of the completed reboot lock", last_observation_error=str(error))
+    return save("the assigned guest reboot completed", status="ready", lock_retained=False)

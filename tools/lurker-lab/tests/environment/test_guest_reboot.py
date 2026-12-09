@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.ssh import Identity
-from lurker_lab.environment.guest_reboot import PREFLIGHT, REBOOT, ROOT_REBOOT, owner_record, run
+from lurker_lab.environment.guest_reboot import PREFLIGHT, REBOOT, ROOT_REBOOT, observe_new_boot, owner_record, run
 
 
 class GuestRebootTests(unittest.TestCase):
@@ -136,6 +136,23 @@ class GuestRebootTests(unittest.TestCase):
             lock.acquire.assert_not_called()
             lock.release.assert_not_called()
             launch.assert_not_called()
+
+    def test_boot_observer_keeps_the_round_lock_for_post_reboot_checks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            _, _, before = self.fixture(temporary)
+            after = replace(before, boot="boot-2")
+            owner = owner_record(before, '1' * 32, 'qualification-round')
+            transport, lock = Mock(), Mock()
+            lock.inspect.return_value = owner
+            with patch('lurker_lab.environment.guest_reboot.identify', return_value=after):
+                passed = observe_new_boot(transport, before, before.release, lock, owner, timeout=0)
+                self.assertEqual(passed['status'], 'verified')
+                self.assertEqual(passed['after'], after.record())
+                lock.inspect.return_value = owner | {'operation': 'different-round'}
+                blocked = observe_new_boot(transport, before, before.release, lock, owner, timeout=0)
+                self.assertEqual(blocked['status'], 'blocked')
+            lock.acquire.assert_not_called()
+            lock.release.assert_not_called()
 
 
 if __name__ == "__main__":
