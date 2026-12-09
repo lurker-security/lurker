@@ -11,6 +11,14 @@ Setup gives the developer an editable Lurker clone. It also records which build 
 A capability is one such operation. Examples include the creation of a DEB package and access to FUSE.
 The qualification tool uses these records and makes its own clean checkout for each round.
 
+## Host administration boundary
+
+The site administrator supplies eleven running hosts, one per target profile, with verified SSH access and passwordless sudo to root. A host can be physical or virtual. Setup and test commands may install packages, configure the OS, and use assigned test resources inside those hosts as their procedures require.
+
+The administrator controls the infrastructure that provides the hosts. Neither tool may require hypervisor or cloud credentials, create or resize a build VM, or enlarge its root disk, partition, or filesystem. This rule also applies when a resize command is available inside the host. If space is insufficient, report the affected path, required space, and available space. Stop the affected operation and leave the remedy to the administrator.
+
+During development, an authorized agent may create disposable VMs, add disk space, or otherwise prepare the project lab. Perform that work as a separate lab administration operation. Keep lab-specific commands and assumptions out of the shipped setup and test workflows.
+
 ## Code and command interfaces
 
 Put the Python project in `tools/lurker-lab/`. Install it independently of the Cargo workspace.
