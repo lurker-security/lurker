@@ -74,10 +74,10 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                 "hosts": hosts, "plan": rows}
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
-                     "frontend": "build, S01, S02, S08, Unix S05 and age passphrase cases",
+                     "frontend": "build, S01, S02, S08, Unix S05, Linux S07 and age passphrase cases",
                      "storage": "build, installed Linux S03/S04, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, Linux S03/S04, S08, Unix S05, E01 through E11 and Linux L08 file and device refusals"}[suite]
+                     "implemented": "B01 through B06, S01, S02, Linux S03/S04, S08, Unix S05, Linux S07, E01 through E11 and Linux L08 file and device refusals"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
                         "matrix": {host: ["not selected"] * 10 for host in hosts},
                         "limits": ["Development pilot: " + selection + " only.",
@@ -85,7 +85,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("Unix S05 is selected only for Unix hosts. Native Mac S05, non-Linux S03/S04, S06 and S07 remain unimplemented.")
+            presentation["limits"].append("Unix S05 is selected only for Unix hosts. Native Mac S05, non-Linux S03/S04 and S07, and S06 remain unimplemented.")
+            presentation["limits"].append("Linux S07 uses the installed create form, normal cancellation, and a native helper execution watch with two controls.")
             presentation["limits"].append("Unix S05 covers window lifecycle only. Font readability remains unverified; no OCR is used.")
         if any(row["id"] == "S03" for row in rows):
             presentation["limits"].append("S03 and S04 execute the installed Linux CLI and helper lifecycles. Non-Linux storage frontends remain unimplemented.")

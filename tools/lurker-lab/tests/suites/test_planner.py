@@ -58,13 +58,13 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_frontend_selection_freezes_only_the_implemented_frontend_cases(self):
         frozen = verify_archive(self.prepare(suite="frontend"))
         self.assertEqual(frozen["catalog"]["kind"], "frontend-pilot")
-        self.assertEqual(len(frozen["plan"]["plan"]), 11)
+        self.assertEqual(len(frozen["plan"]["plan"]), 12)
         self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
 
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 327)
+        self.assertEqual(len(frozen["plan"]["plan"]), 333)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -101,7 +101,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 327)
+        self.assertEqual(len(frozen["plan"]["plan"]), 333)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item
