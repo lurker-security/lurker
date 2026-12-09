@@ -18,7 +18,7 @@ IMAGE_BYTES = 536870912
 def sector():
     packet = bytearray(512)
     packet[:16] = b'GEOM::ELI\0\0\0\0\0\0\0'
-    struct.pack_into('<IIHHHQIBi', packet, 16, 7, 0, 22, 256, 0, IMAGE_BYTES, 4096, 1, 600000)
+    struct.pack_into('<IIHHHQIBi', packet, 16, 7, 0x200, 22, 256, 0, IMAGE_BYTES, 4096, 1, 600000)
     packet[47:495] = bytes((index % 251) + 1 for index in range(448))
     return seal(packet)
 
@@ -32,7 +32,8 @@ class GeliProfileControls(unittest.TestCase):
     def test_native_layout_projects_only_fixed_public_profile_fields(self):
         packet = sector()
         profile = decode_geli_smoke_profile(packet, IMAGE_BYTES)
-        self.assertEqual(profile, {'format': 'geli', 'version': 7, 'cipher': 'aes-xts', 'key_bits': 256,
+        self.assertEqual(profile, {'format': 'geli', 'version': 7, 'flags': 0x200, 'autoresize': True,
+            'cipher': 'aes-xts', 'key_bits': 256,
             'sector_bytes': 4096, 'provider_bytes': IMAGE_BYTES, 'metadata_sector_bytes': 512,
             'keyslots': 1, 'kdf': 'pbkdf2', 'iterations': 600000, 'checksum_algorithm': 'md5',
             'metadata_checksum_valid': True, 'invocation_policy_proven': False})
@@ -42,7 +43,7 @@ class GeliProfileControls(unittest.TestCase):
         self.assertNotIn(packet[495:511].hex().encode(), published)
 
     def test_other_versions_flags_cipher_cost_keys_and_geometry_are_refused_even_with_a_valid_checksum(self):
-        mutations = [(16, '<I', 6), (20, '<I', 2), (24, '<H', 11), (26, '<H', 128), (28, '<H', 18),
+        mutations = [(16, '<I', 6), (20, '<I', 0), (20, '<I', 0x202), (24, '<H', 11), (26, '<H', 128), (28, '<H', 18),
                      (30, '<Q', IMAGE_BYTES - 512), (38, '<I', 512), (42, '<B', 3), (43, '<i', 599999)]
         for offset, layout, value in mutations:
             with self.subTest(offset=offset):

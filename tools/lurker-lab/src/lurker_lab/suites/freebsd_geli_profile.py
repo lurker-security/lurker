@@ -13,7 +13,9 @@ def decode_geli_smoke_profile(packet, source_bytes):
         raise ValueError('GELI profile has a different native format or metadata version')
     flags, algorithm, key_bits, authentication = struct.unpack_from('<IHHH', packet, 20)
     provider_bytes, sector_bytes, keys, iterations = struct.unpack_from('<QIBi', packet, 30)
-    if (flags != 0 or algorithm != 22 or key_bits != 256 or authentication != 0
+    # Native eli_init enables AUTORESIZE unless its caller supplies -R.
+    # https://github.com/freebsd/freebsd-src/blob/releng/15.1/lib/geom/eli/geom_eli.c
+    if (flags != 0x200 or algorithm != 22 or key_bits != 256 or authentication != 0
             or provider_bytes != source_bytes or sector_bytes != 4096 or keys != 1 or iterations != 600000):
         raise ValueError('GELI profile differs from the fresh password AES-XTS smoke policy')
     if not any(packet[47:111]) or not any(packet[111:303]) or packet[511] != 0:
@@ -21,7 +23,8 @@ def decode_geli_smoke_profile(packet, source_bytes):
     if not hmac.compare_digest(hashlib.md5(packet[:495], usedforsecurity=False).digest(), packet[495:511]):
         raise ValueError('GELI native metadata checksum does not match')
     # Keep the salt, encrypted master keys, and checksum in memory only.
-    return {'format': 'geli', 'version': 7, 'cipher': 'aes-xts', 'key_bits': 256, 'sector_bytes': 4096,
+    return {'format': 'geli', 'version': 7, 'flags': flags, 'autoresize': True,
+            'cipher': 'aes-xts', 'key_bits': 256, 'sector_bytes': 4096,
             'provider_bytes': source_bytes, 'metadata_sector_bytes': 512, 'keyslots': 1, 'kdf': 'pbkdf2',
             'iterations': 600000, 'checksum_algorithm': 'md5', 'metadata_checksum_valid': True,
             'invocation_policy_proven': False}
