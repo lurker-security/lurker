@@ -27,6 +27,12 @@ class ProtectedMacAppInventoryControls(unittest.TestCase):
             path.chmod(0o755)
             self.expected[relative] = {'sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'bytes': path.stat().st_size, 'mode': 0o755}
 
+    def add_empty_directories(self, count):
+        for index in range(count):
+            relative = f'Contents/empty-{index}'
+            (self.app / relative).mkdir(mode=0o755)
+            self.expected[relative] = {'directory': True}
+
     def test_exact_bytes_do_not_imply_administrator_ownership(self):
         result = observe_app_files(self.app, self.expected)
         self.assertTrue(result['bytes_match'])
