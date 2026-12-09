@@ -14,7 +14,7 @@ def opensuse_ufs2_recipe(host):
     recipe.update(id="D05", suite="platform", key=key)
     parameters = recipe["parameters"]
     parameters["profile"].update(filesystem="ufs2", native_filesystem="fuse-ufs")
-    parameters.update(create_selection="explicit-filesystem-cli", filesystem_option="ufs2")
+    parameters.update(create_selection="explicit-native-cli", filesystem_option="ufs2", package_format="rpm")
 
     admission = (
         "leap-rpm-installed", "ufs-module-cohort-match", "corrected-ufs2-driver-match", "ufs-formatter-ready",
@@ -24,7 +24,7 @@ def opensuse_ufs2_recipe(host):
     reopen = next(index for index, step in enumerate(steps)
                   if step["id"] == "payload-verify-source-chain-stable") + 1
     recipe["assertions"] = (
-        [assertion(name) for name in admission]
-        + steps[:reopen] + [assertion(name) for name in access] + steps[reopen:]
+        steps[:1] + [assertion(name) for name in admission]
+        + steps[1:reopen] + [assertion(name) for name in access] + steps[reopen:]
     )
     return recipe

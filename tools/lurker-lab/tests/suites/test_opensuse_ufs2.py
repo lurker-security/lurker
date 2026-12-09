@@ -8,7 +8,8 @@ from lurker_lab.suites.opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 
 class OpenSuseUfs2Inputs(unittest.TestCase):
     def setUp(self):
-        self.case = Mock()
+        self.case = Mock(retained=[])
+        self.case.block.side_effect = RuntimeError("blocked")
         self.identity = SimpleNamespace(
             host_id="opensuse", system="Linux", distribution="opensuse-leap",
             arch="x86_64", release="test-default",
@@ -24,10 +25,10 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
             "role": "linux-ufs2", "path": "/usr/local/bin/fuse-ufs",
             "artifact": "b" * 64, "sha256": "c" * 64, "manifest": "/example/.installation.json",
         }
-        self.capabilities = [
-            self.module, {"id": "host.linux-ufs2", "status": "ready",
-                          "observed": {"installation": self.driver}},
-        ]
+        self.providers = {
+            "kernel.module.ufs": self.module["observed"],
+            "host.linux-ufs2": {"installation": self.driver},
+        }
 
     def test_checks_module_bytes_and_corrected_driver_against_setup(self):
         live = deepcopy(self.module)
@@ -35,35 +36,34 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
         with patch("lurker_lab.suites.opensuse_ufs2.module", return_value=live), patch(
             "lurker_lab.suites.opensuse_ufs2.observe_installation", return_value=self.driver
         ):
-            self.assertEqual(verify_ufs_drivers(self.case, self.identity, self.capabilities), "c" * 64)
+            self.assertEqual(verify_ufs_drivers(self.case, self.identity, self.providers), "c" * 64)
         self.assertEqual(
             [call.args for call in self.case.check.call_args_list],
             [("ufs-module-cohort-match", True), ("corrected-ufs2-driver-match", True)],
         )
 
-    def test_changed_module_or_driver_cannot_match_setup(self):
-        live = deepcopy(self.module)
-        live["observed"]["sha256"] = "d" * 64
-        with patch("lurker_lab.suites.opensuse_ufs2.module", return_value=live), patch(
-            "lurker_lab.suites.opensuse_ufs2.observe_installation",
-            return_value=self.driver | {"artifact": "e" * 64},
+    def test_changed_module_or_driver_is_a_setup_block(self):
+        changed = deepcopy(self.module)
+        changed["observed"]["sha256"] = "d" * 64
+        for live, driver, blocked in (
+            (changed, self.driver, "kernel.module.ufs"),
+            (self.module, self.driver | {"artifact": "e" * 64}, "host.linux-ufs2"),
         ):
-            verify_ufs_drivers(self.case, self.identity, self.capabilities)
-        self.assertEqual(
-            [call.args for call in self.case.check.call_args_list],
-            [("ufs-module-cohort-match", False), ("corrected-ufs2-driver-match", False)],
-        )
+            self.case.reset_mock()
+            with self.subTest(capability=blocked), patch(
+                "lurker_lab.suites.opensuse_ufs2.module", return_value=live,
+            ), patch("lurker_lab.suites.opensuse_ufs2.observe_installation", return_value=driver):
+                with self.assertRaisesRegex(RuntimeError, "blocked"):
+                    verify_ufs_drivers(self.case, self.identity, self.providers)
+            self.assertEqual(self.case.block.call_args.args[1]["capability"], blocked)
 
     def test_missing_native_module_blocks_without_touching_the_host(self):
-        self.module["status"] = "blocked"
-        self.case.block.side_effect = RuntimeError("blocked")
+        del self.providers["kernel.module.ufs"]
         with patch("lurker_lab.suites.opensuse_ufs2.module") as observe:
             with self.assertRaisesRegex(RuntimeError, "blocked"):
-                verify_ufs_drivers(self.case, self.identity, self.capabilities)
+                verify_ufs_drivers(self.case, self.identity, self.providers)
         observe.assert_not_called()
-        self.case.block.assert_called_once_with(
-            "setup", {"capability": "kernel.module.ufs", "observed": self.module},
-        )
+        self.assertEqual(self.case.block.call_args.args[1]["capability"], "kernel.module.ufs")
 
     def test_checks_active_native_transaction_for_audited_leap_candidate(self):
         candidate = {

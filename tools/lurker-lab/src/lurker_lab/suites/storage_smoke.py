@@ -9,6 +9,8 @@ from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .mount_paths import mount_root_metadata,open_mount_directory
+from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
+from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
@@ -116,15 +118,25 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
               CliStorageFrontend(case,inputs,identity,state,environment,owner=owner))
     sqlite = expected['operation'] == 'sqlite-profile'
     ufs1=expected['operation']=='linux-ufs1-file'
-    d04=expected['operation']=='fedora-ufs2-namespace'
-    driver_sha256=admit_fedora_ufs2(case,inputs,identity,state) if d04 else None
+    d04=expected['id']=='D04'
+    d05=expected['id']=='D05'
+    driver_sha256=None
+    if d04:
+        driver_sha256=admit_fedora_ufs2(case,inputs,identity,state)
+    if d05:
+        try:
+            unrelated=unrelated_account()
+        except (KeyError,OSError,ValueError) as error:
+            case.block('setup',{'capability':'unrelated-account','problem':str(error)})
+        verify_leap_rpm(case,inputs,identity,state)
+        driver_sha256=verify_ufs_drivers(case,identity,inputs.native_providers or {})
     if ufs1:
         module=read_ufs_module(identity)
         if not module['ready']:
             case.block('setup',{'capability':'kernel.module.ufs','observed':module})
         case.add_evidence('ufs-module-selection',module)
         case.check('ufs-module-selected',True)
-    if ufs1 or d04:
+    if ufs1 or d04 or d05:
         formatter=read_ufs_formatter(environment)
         if not formatter['ready']:
             case.block('setup',{'capability':'tool.makefs-freebsd','observed':formatter})
@@ -148,7 +160,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if before.get('valid') is not True:
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
-    fixture_options={'ufs2_driver_sha256':driver_sha256} if d04 else {}
+    fixture_options={'ufs2_driver_sha256':driver_sha256} if d04 or d05 else {}
     try:fixture=(LinuxStorageFixture if linux else FreeBSDStorageFixture)(case,inputs,identity,environment,owner,**fixture_options)
     except (OSError,ValueError):
         case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
@@ -198,6 +210,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                 storage_payload_case(case, inputs, fixture, payloads, phase)
                 if phase == 'write':
                     storage_payload_case(case, inputs, fixture, payloads, 'namespace')
+                if d05 and phase=='verify':
+                    verify_reopened_access(case,fixture,unrelated)
             closed=frontend.command('close-'+phase,claim['image'],claim['mountpoint'])
             case.check('close-'+phase+'-original-processes-terminal',storage_original_command_terminal(closed) and not case.retained)
             released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')

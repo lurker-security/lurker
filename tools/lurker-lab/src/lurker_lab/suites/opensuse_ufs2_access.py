@@ -77,15 +77,17 @@ def unrelated_account():
     account = pwd.getpwnam("nobody")
     if (account.pw_uid in {0, os.getuid()} or account.pw_gid in {0, os.getgid(), *os.getgroups()}):
         raise ValueError("D05 requires an unprivileged account with distinct UID and GID")
+    tool = root_path("/usr/bin/setpriv")
+    if not os.access(tool, os.X_OK):
+        raise ValueError("D05 requires the native setpriv command")
     return account
 
 
-def verify_reopened_access(case, fixture):
+def verify_reopened_access(case, fixture, account):
     if (fixture.identity.host_id != "opensuse" or fixture.state["status"] != "open"
             or fixture.state["next_phase"] != 2):
         raise ValueError("D05 access requires the original verification reopen")
 
-    account = unrelated_account()
     owner_uid, owner_gid = fixture.identity.uid, fixture.claim["gid"]
     with fixture.mount_guard() as guard:
         mount = guard.check(writable=True)
@@ -109,7 +111,8 @@ def verify_reopened_access(case, fixture):
             and all(page[key] == expected[key] for key in ("bytes", "sha256")),
         )
         argv = [
-            fixture.identity.sudo, "-n", "-u", "#" + str(account.pw_uid), "-g", "#" + str(account.pw_gid),
+            fixture.identity.sudo, "-n", "--", "/usr/bin/setpriv", "--reuid", str(account.pw_uid),
+            "--regid", str(account.pw_gid), "--clear-groups", "--no-new-privs", "--",
             fixture.python, "-I", "-S", "-B", "-c", UNRELATED_ACCESS, guard.path, PAYLOAD_DIRECTORY,
         ]
         operation = case.operation("unrelated-ufs2-access", argv, case.work, fixture.environment, timeout_seconds=30)

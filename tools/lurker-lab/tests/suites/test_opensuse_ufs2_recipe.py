@@ -2,7 +2,8 @@ import unittest
 
 from lurker_lab.suites.catalog import key_for
 from lurker_lab.suites.opensuse_ufs2_recipe import opensuse_ufs2_recipe
-from lurker_lab.suites.storage_recipe import storage_smoke_recipe
+from lurker_lab.suites.storage_recipe import storage_case_recipe, storage_smoke_recipe
+from lurker_lab.suites.worker import required_capabilities
 
 
 class OpenSuseUfs2RecipeTests(unittest.TestCase):
@@ -10,12 +11,16 @@ class OpenSuseUfs2RecipeTests(unittest.TestCase):
         recipe = opensuse_ufs2_recipe("opensuse")
         self.assertEqual(recipe["key"], "opensuse/D05/luks/ufs2/container/file/mixed/cli/passphrase/aes/default")
         self.assertEqual(recipe["requires"], [key_for("opensuse", "B05")])
+        self.assertEqual(recipe, storage_case_recipe("opensuse", "D05"))
+        self.assertEqual(required_capabilities(recipe), {
+            "kernel.module.dm_crypt", "kernel.module.fuse", "kernel.module.ufs", "host.linux-ufs2",
+        })
         self.assertEqual(recipe["parameters"]["filesystem_option"], "ufs2")
         self.assertEqual(recipe["parameters"]["profile"]["native_filesystem"], "fuse-ufs")
         identifiers = [step["id"] for step in recipe["assertions"]]
         self.assertEqual(identifiers[:5], [
-            "leap-rpm-installed", "ufs-module-cohort-match", "corrected-ufs2-driver-match",
-            "ufs-formatter-ready", "installed-artifact-match",
+            "installed-artifact-match", "leap-rpm-installed", "ufs-module-cohort-match",
+            "corrected-ufs2-driver-match", "ufs-formatter-ready",
         ])
         index = identifiers.index("payload-verify-source-chain-stable")
         self.assertEqual(identifiers[index + 1:index + 4], [

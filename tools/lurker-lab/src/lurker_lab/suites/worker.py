@@ -40,6 +40,8 @@ PHASES = {name: index for index, name in enumerate(("source", "build", "install"
 
 
 def required_capabilities(recipe):
+    if recipe.get('id') == 'D05':
+        return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe['operation'] == 'linux-ufs1-file':
         return {'kernel.module.dm_crypt', 'kernel.module.ufs'}
     if recipe['operation'] == 'fedora-ufs2-namespace':
@@ -181,7 +183,7 @@ def execute(request, job):
     inputs = BuildInputs(checkout, source, observed["selected"], environment, host.build_jobs,
                          Path(request["tools_path"]), request["tools_sha256"],
                          native_providers={item['id']: item.get('observed', {}) for item in observed.get('capabilities', [])
-                                           if item['id'] in {'file.cms-shared', 'host.linux-ufs2'} and item['status'] == 'ready'})
+                                           if item['id'] in {'file.cms-shared', 'host.linux-ufs2', 'kernel.module.ufs'} and item['status'] == 'ready'})
     state = {"artifacts": [{"name": "product-source", "kind": "source", "sha256": source["sha256"], "bytes": source["bytes"]}],
              "retained": [], "resources": [], "pending_cleanup": []}
     assets = load_json(frozen["files"]["source-assets.json"])
