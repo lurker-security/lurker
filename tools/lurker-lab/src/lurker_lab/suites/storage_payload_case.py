@@ -22,13 +22,21 @@ runpy.run_module('lurker_lab.suites.storage_payload_worker',run_name='__main__')
 '''
 
 
-def storage_payload_case(case,inputs,fixture,input_directory,phase):
+def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_profile=None):
     case.guard()
+    sqlite=case.recipe.get('id')=='R01'
+    if (sqlite and (phase=='namespace' or input_directory is not None)
+            or not sqlite and expected_profile is not None):
+        raise ValueError('encrypted workload differs from its frozen case inputs')
     if (not isinstance(fixture,(LinuxStorageFixture,FreeBSDStorageFixture)) or fixture.case is not case or phase not in {'write','namespace','append','verify'}
             or case.status!='PASS' or case.retained or fixture.uncertain or fixture.state is None
             or fixture.state['status']!='open' or os.geteuid()==0 or os.getuid()!=fixture.identity.uid):
         raise ValueError('encrypted payload case requires its original admitted login-user fixture')
-    actions=NAMESPACE_ACTIONS if phase=='namespace' else payload_actions(phase)
+    if sqlite:
+        from .mounted_sqlite import sqlite_mount_actions
+        from .sqlite_profile import sqlite_profile_actions
+        actions=sqlite_mount_actions(phase)
+    else:actions=NAMESPACE_ACTIONS if phase=='namespace' else payload_actions(phase)
     prefix='namespace-' if phase=='namespace' else 'payload-'+phase+'-'
     identifiers=[prefix+name for name in actions]+[prefix+'source-chain-stable']
     offset=len(case.steps)
@@ -36,12 +44,15 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase):
         raise ValueError('encrypted payload case cannot run before its frozen native assertion prefix')
     freebsd=isinstance(fixture,FreeBSDStorageFixture)
     profile='installed-freebsd-storage-v1' if freebsd else 'installed-linux-storage-v1'
+    if sqlite:profile='installed-freebsd-sqlite-v1' if freebsd else 'installed-linux-sqlite-v1'
     chain=fixture.state['current_chain'];request={'schema':1,'lock':fixture.owner,'image':fixture.claim['image'],
               'expected_image':fixture.claim['source'],('md' if freebsd else 'loop'):(chain['md']['unit'] if freebsd else chain['loop']['loop']),
               'mountpoint':fixture.claim['mountpoint'],'expected_mount':chain['mount']}
     manifest={'schema':1,'profile':profile,'transaction':fixture.transaction,'phase':phase,
-              'uid':fixture.identity.uid,'gid':os.getgid(),'sudo':fixture.identity.sudo,'inputs':str(input_directory),
+              'uid':fixture.identity.uid,'gid':os.getgid(),'sudo':fixture.identity.sudo,
               'journal':str(case.work/('mounted-'+phase)),'chain_request':request,'expected_chain':chain}
+    if sqlite:manifest['expected_profile']=expected_profile
+    else:manifest['inputs']=str(input_directory)
     if freebsd:manifest['compiler']=inputs.tools['cc']
     manifest_path=case.work/('mounted-'+phase+'-manifest.json')
     descriptor=os.open(manifest_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
@@ -85,6 +96,31 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase):
         with claim_path.open('rb') as stream:claim_packet=stream.read(32769)
         if len(claim_packet)>32768:raise ValueError('encrypted worker claim exceeds its bound')
         claim=load_json(claim_packet)
+        if sqlite:
+            if json_bytes(claim.get('expected_profile'))!=json_bytes(expected_profile):
+                raise ValueError('encrypted SQLite worker changed its original file identity input')
+            if receipt['status']=='PASS':
+                bound=receipt.get('profile_identity');sql=receipt.get('sql')
+                if (not isinstance(bound,dict) or set(bound)!={'database','directory'}
+                        or not isinstance(sql,dict) or type(sql.get('schema')) is not int or sql['schema']!=1
+                        or sql.get('scope')!='sqlite-profile-workload'
+                        or sql.get('phase')!=phase or sql.get('status')!='PASS'
+                        or sql.get('product_qualification') is not False or sql.get('connection_closed') is not True
+                        or sql.get('first_failure') is not None
+                        or sql.get('shutdown') is not None or sql.get('journal_error_type') is not None
+                        or expected_profile is not None and json_bytes(bound)!=json_bytes(expected_profile)):
+                    raise ValueError('encrypted SQLite phase lacks its original closed application profile')
+                sql_entries=[entry|{'id':entry['id'][4:]} for entry in entries if entry['id'].startswith('sql-')]
+                if (json_bytes(sql_entries)!=json_bytes(sql.get('actions'))
+                        or [entry['id'] for entry in sql_entries]!=list(sqlite_profile_actions(phase))):
+                    raise ValueError('encrypted SQLite assertions differ from the original SQL action receipt')
+                for role,fields in (('database',{'inode','uid','gid','mode','links'}),('directory',{'inode','uid','gid','mode'})):
+                    entry=bound[role]
+                    if (not isinstance(entry,dict) or set(entry)!=fields or any(type(v) is not int for v in entry.values())
+                            or not 0<entry['inode']<2**64 or entry['uid']!=fixture.identity.uid or entry['gid']!=os.getgid()
+                            or entry['mode']!=(0o100600 if role=='database' else 0o40700)
+                            or role=='database' and entry['links']!=1):
+                        raise ValueError('encrypted SQLite phase has invalid native profile inode metadata')
         if (hashlib.sha256(json_bytes(claim)).hexdigest()!=receipt.get('claim_sha256')
                 or claim.get('pid')!=value['pid'] or claim.get('uid')!=value['uid'] or claim.get('gid')!=value['gid']
                 or claim.get('phase')!=phase or claim.get('actions')!=list(actions)
