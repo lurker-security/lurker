@@ -298,6 +298,80 @@ class NativeWorkerControlTests(unittest.TestCase):
             self.assertIn("work", filesystem["paths"])
         self.assertFalse(result["lock_retained"])
 
+    def capacity_round(self):
+        from dataclasses import replace
+
+        ubuntu = replace(self.identity, host_id="ubuntu", distribution="ubuntu", distribution_release="26.04",
+                         home=str(self.root / "ubuntu-home"), machine="f" * 64)
+        setup = setup_receipt() | {"host_id": "ubuntu", "identity": ubuntu.record(),
+                                  "profile_sha256": load_profile("ubuntu")["sha256"],
+                                  "prerequisites": {"report-runtime": self.runtime}}
+        atomic_json(self.fixture.site.output_root / "setup/001/hosts/ubuntu/receipt.json", setup)
+        archive = self.fixture.prepare(identifier="pilot-capacity-isolation", host="all")
+        request = self.packet(archive)
+        request2 = request | {"host": read_json(archive / "inventory.json")["hosts"]["ubuntu"],
+                              "identity": ubuntu.record(), "token": "2" * 32}
+        return archive, ((self.identity, request), (ubuntu, request2))
+
+    def test_capacity_shortfall_does_not_stop_the_other_host_in_the_round(self):
+        from lurker_lab.suites.capacity import GIB
+        from lurker_lab.suites.classification import case_path
+        from lurker_lab.suites.collection import ingest
+        from lurker_lab.suites.commands import utc_now, utc_text
+        from lurker_lab.suites.publication import publish_snapshot
+
+        archive, workers = self.capacity_round()
+        frozen = verify_archive(archive)
+        plan = frozen["plan"]
+        launched, transfers = [], {}
+        for identity, request in workers:
+            host = identity.host_id
+            free = (2 if host == "debian" else 16) * GIB
+            observed = self.ready_observation()
+            observed["environment"]["HOME"] = identity.home
+            job = self.job / host
+            job.mkdir(mode=0o700)
+
+            def run_control(case, context):
+                if case.planned["id"] != "B01":
+                    case.block("setup", {"control": "only B01 has a test input"})
+                launched.append(host)
+                case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"],
+                             context["inputs"].source, context["inputs"].environment,
+                             observe=lambda native: native["exit"] == 0)
+
+            def volume(path):
+                return {"path": str(path), "measured_at": str(path), "filesystem_device": 1,
+                        "total_bytes": 32 * GIB, "used_bytes": 32 * GIB - free, "free_bytes": free}
+
+            module = "lurker_lab.suites.worker."
+            with patch(module + "native_identity", return_value=identity), patch(module + "HostLock") as lock, \
+                 patch(module + "tools_identity", return_value=fixtures.tool_identity()), \
+                 patch(module + "observe_setup", return_value=observed), \
+                 patch("lurker_lab.suites.capacity.volume", side_effect=volume), \
+                 patch(module + "execute_case", side_effect=run_control):
+                result = execute(request, job)
+                lock.return_value.release.assert_called_once()
+            bundle = Path(result["bundle"])
+            transfers[host] = ingest(archive, plan, frozen["plan_sha256"], host, bundle)
+            self.assertEqual(transfers[host]["transfer"], "verified")
+            key = next(row["key"] for row in plan["plan"] if row["host"] == host and row["id"] == "B01")
+            case = read_json(bundle / case_path(key))
+            [path] = (name for name in case["evidence"] if name.endswith("-capacity.json"))
+            capacity = read_json(bundle / path)["filesystems"]["1"]
+            self.assertEqual((capacity["free_bytes"], capacity["ready"]), (free, host == "ubuntu"))
+            if host == "debian":
+                self.assertGreater(capacity["required_bytes"], free)
+                self.assertEqual((case["status"], case["reason"]), ("BLOCKED", "setup"))
+
+        inputs = [transfers.get(host, {"host": host, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"})
+                  for host in plan["hosts"]]
+        report = publish_snapshot(archive, inputs, utc_text(utc_now()))
+        self.assertEqual(launched, ["ubuntu"])
+        hosts = {row["host"]: row["counts"] for row in report["hosts"]}
+        self.assertEqual((hosts["debian"]["BLOCKED"], hosts["ubuntu"]["FAIL"]), (8, 1))
+        self.assertEqual((report["verdict"], report["counts"]["INVALID"]), ("FAIL", 0))
+
     def test_low_space_at_finalization_does_not_suppress_the_package_restore_case(self):
         executed = []
         target = self.job / "cargo-target"
