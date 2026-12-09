@@ -36,6 +36,47 @@ def macos_reopen_recipe(backend):
                        'parameters': parameters | {'inputs': storage_sources()}}
 
 
+def reopen_boot(lifecycle, label):
+    reported = boot_fields(lifecycle.native(label, BOOT).decode('ascii'))
+    lifecycle.case.add_evidence(label + '-identity', {'seconds': reported[0], 'microseconds': reported[1]})
+    return reported
+
+
+def reopen_payload(lifecycle, label, phase, mount, *, compiled=None):
+    inputs, case = lifecycle.inputs, lifecycle.case
+    if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
+        raise ValueError('Mac mounted payload worker differs from the frozen suite tools')
+    program = ('import sys;sys.path.insert(0,sys.argv.pop(1));'
+               'from lurker_lab.suites.macos_payload import main;raise SystemExit(main())')
+    argv = [inputs.tools['python'], '-I', '-S', '-B', '-c', program, str(inputs.tools_archive)]
+    request = {'schema': 1, 'phase': phase, 'journal': str(case.work / ('mounted-' + label)),
+               'inputs': str(lifecycle.payload_inputs), 'mount': mount}
+    if compiled is not None:
+        request['compiled'] = compiled
+    result = case.operation(label + '-payload', argv, case.work, lifecycle.environment,
+                            timeout_seconds=120, control_input=json_bytes(request))
+    observed, matched = {}, False
+    if result['status'] == 'completed' and not case.retained:
+        try:
+            with Path(result['log']).open('rb') as stream:
+                packet = stream.read(1024**2 + 1)
+            if len(packet) <= 1024**2:
+                observed = load_json(packet)
+                files = {name: {key: record[key] for key in ('bytes', 'sha256')}
+                         for name, record in observed['files'].items()}
+                native = observed['mount']
+                same = native == mount if compiled is not None else (
+                    native['mountpoint'] == mount['mountpoint'] and native['volume_uuid'] == mount['uuid']
+                    and native['source'] == '/dev/' + mount['volume'])
+                matched = (result['exit'] == 0 and observed['status'] == 'PASS' and observed['phase'] == phase
+                           and observed['uid'] == lifecycle.identity.uid and same and files == payload_expectations(phase))
+        except (OSError, ValueError, AttributeError, TypeError, KeyError):
+            matched = False
+    case.add_evidence(label + '-payload-observation', observed)
+    case.check(label + '-payload-matches', matched, argv=argv, exit_value=result['exit'],
+               duration_ms=result['duration_ms'], log=result['published_log'])
+
+
 class MacReopenLifecycle(MacImageLifecycle):
     def __init__(self, case, inputs, state, backend, identity, archive):
         super().__init__(case, inputs, state, backend)
@@ -43,42 +84,12 @@ class MacReopenLifecycle(MacImageLifecycle):
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
 
     def boot(self, label):
-        reported = boot_fields(self.native(label, BOOT).decode('ascii'))
-        self.case.add_evidence(label + '-identity', {'seconds': reported[0], 'microseconds': reported[1]})
-        return reported
+        return reopen_boot(self, label)
 
     def payload(self, label, phase):
-        if self.inputs.tools_archive is None or sha256_file(self.inputs.tools_archive) != self.inputs.tools_sha256:
-            raise ValueError('Mac mounted payload worker differs from the frozen suite tools')
-        case = self.case
-        program = ('import sys;sys.path.insert(0,sys.argv.pop(1));'
-                   'from lurker_lab.suites.macos_payload import main;raise SystemExit(main())')
-        argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', program, str(self.inputs.tools_archive)]
-        request = {'schema': 1, 'phase': phase, 'journal': str(case.work / ('mounted-' + label)),
-                   'inputs': str(self.payload_inputs),
-                   'mount': {'mountpoint': self.mountpoint, 'volume': self.volume['volume'], 'uuid': self.volume['uuid']}}
-        case.add_evidence(label + '-root-permissions', mount_permissions(self.mountpoint, self.volume['volume']))
-        result = case.operation(label + '-payload', argv, case.work, self.environment,
-                                timeout_seconds=120, control_input=json_bytes(request))
-        observed, matched = {}, False
-        if result['status'] == 'completed' and not case.retained:
-            try:
-                with Path(result['log']).open('rb') as stream:
-                    packet = stream.read(1024**2 + 1)
-                if len(packet) <= 1024**2:
-                    observed = load_json(packet)
-                    files = {name: {key: record[key] for key in ('bytes', 'sha256')}
-                             for name, record in observed['files'].items()}
-                    mount = observed['mount']
-                    matched = (result['exit'] == 0 and observed['status'] == 'PASS' and observed['phase'] == phase
-                               and observed['uid'] == self.identity.uid and mount['mountpoint'] == self.mountpoint
-                               and mount['volume_uuid'] == self.volume['uuid'] and mount['source'] == '/dev/' + self.volume['volume']
-                               and files == payload_expectations(phase))
-            except (OSError, ValueError, AttributeError, TypeError, KeyError):
-                matched = False
-        case.add_evidence(label + '-payload-observation', observed)
-        case.check(label + '-payload-matches', matched, argv=argv, exit_value=result['exit'],
-                   duration_ms=result['duration_ms'], log=result['published_log'])
+        self.case.add_evidence(label + '-root-permissions', mount_permissions(self.mountpoint, self.volume['volume']))
+        mount = {'mountpoint': self.mountpoint, 'volume': self.volume['volume'], 'uuid': self.volume['uuid']}
+        reopen_payload(self, label, phase, mount)
 
     def exercise(self, passphrase):
         case = self.case
