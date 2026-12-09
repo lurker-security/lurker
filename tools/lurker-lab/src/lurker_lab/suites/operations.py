@@ -23,6 +23,7 @@ from .desktop_storage import desktop_storage
 from .deb_install import cycle_deb, install_deb
 from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
+from .gentoo_device_case import gentoo_ufs1_device
 from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from .linux_smoke import cli_smoke
@@ -70,6 +71,8 @@ def supported_operations(host_id):
         result.add("linux-ufs1-file")
     if host_id == "fedora":
         result.add("fedora-ufs2-namespace")
+    if host_id == "gentoo":
+        result.add("gentoo-ufs1-device")
     return result
 
 
@@ -80,6 +83,8 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
+    if operation == "gentoo-ufs1-device":
+        return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file", "fedora-ufs2-namespace"}:

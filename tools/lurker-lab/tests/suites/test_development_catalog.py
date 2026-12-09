@@ -11,6 +11,19 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
+    def test_distribution_selection_uses_only_the_assigned_native_recipes(self):
+        expected = {"archlinux": "D01", "ubuntu": "D03", "fedora": "D04", "gentoo": "D06"}
+        registry = {host: supported_operations(host) for host in expected}
+        catalog, rows = development_catalog(sorted(expected), "1" * 64, registry, suite="distribution")
+        self.assertEqual(catalog["kind"], "distribution-pilot")
+        self.assertEqual(len(rows), 9 * len(expected))
+        self.assertEqual({row["host"]: row["id"] for row in rows if row["id"].startswith("D")}, expected)
+        for row in rows:
+            if row["id"] in expected.values():
+                self.assertEqual(row["requires"][0].split("/")[:2], [row["host"], "B05"])
+        with self.assertRaisesRegex(ValueError, "requires an implemented native distribution case"):
+            development_catalog(["debian"], "1" * 64, supported_operations("debian"), suite="distribution")
+
     def test_regression_selection_freezes_r01_only_on_admitted_native_hosts(self):
         hosts = sorted(LINUX | {'freebsd'})
         registered = {host: supported_operations(host) for host in HOST_IDS}

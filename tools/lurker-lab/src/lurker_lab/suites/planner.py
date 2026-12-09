@@ -24,6 +24,7 @@ from .fixtures import pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
 from .handoff import planned_handoff
 from .operations import supported_operations
+from .payload_spec import storage_sources
 
 
 PLATFORMS = {"archlinux": "Arch Linux", "debian": "Debian", "ubuntu": "Ubuntu", "fedora": "Fedora",
@@ -58,7 +59,10 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         catalog, rows = development_catalog(hosts, hashlib.sha256(lockfile).hexdigest(), registered, suite=suite)
         selected_assets = sorted({name for host in hosts for name in (MACOS_ASSETS if host == "macos" else ASSETS)})
         assets = {name: hashlib.sha256(source_bytes(repo, source["commit"], name)).hexdigest() for name in selected_assets}
-        fixture_loader = qualification_fixtures if any(row["id"] in {"S03", "S04", "S06"} for row in rows) else pilot_fixtures
+        storage_inputs = storage_sources()
+        needs_storage_inputs = any(recipe["parameters"].get("inputs") == storage_inputs
+                                   for recipe in catalog["recipes"].values())
+        fixture_loader = qualification_fixtures if needs_storage_inputs else pilot_fixtures
         fixtures, payloads = fixture_loader(site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,
                      "hosts": {name: asdict(host) for name, host in sorted(site.hosts.items())}}
@@ -80,6 +84,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
                      "regression": "build, installed Linux and FreeBSD R01, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header controls, S01 and age passphrase cases",
+                     "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
                      "implemented": "B01 through B06, S01, S02, Linux and FreeBSD S03/S04, S08, S05, Linux S06/S07, E01 through E11 and Linux L08 file and device refusals"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
                         "matrix": {host: ["not selected"] * 10 for host in hosts},

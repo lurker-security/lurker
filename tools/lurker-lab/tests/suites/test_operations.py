@@ -19,7 +19,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("fedora"), supported_operations("debian") | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
         self.assertEqual(supported_operations("archlinux"), supported_operations("debian") | {"linux-ufs1-file"})
-        self.assertEqual(supported_operations("gentoo"), supported_operations("debian"))
+        self.assertEqual(supported_operations("gentoo"), supported_operations("debian") | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"), supported_operations("dragonflybsd"))
         self.assertEqual(supported_operations("openbsd"), supported_operations("dragonflybsd"))
         self.assertIn("release-build", supported_operations("macos"))

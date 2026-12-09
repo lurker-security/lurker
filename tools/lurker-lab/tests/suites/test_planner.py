@@ -75,6 +75,15 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             root = self.prepare(host='freebsd', suite='frontend')
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'pilot')
 
+    def test_distribution_plan_freezes_the_registered_recipes_storage_fixtures(self):
+        root = self.prepare(host="gentoo", suite="distribution")
+        frozen = verify_archive(root)
+        self.assertEqual(frozen["catalog"]["kind"], "distribution-pilot")
+        fixture_lock = read_json(root / "fixtures.json")
+        self.assertEqual(fixture_lock["kind"], "qualification")
+        self.assertTrue(fixture_lock["payloads"]["page.txt"]["available"])
+        self.assertEqual([row["id"] for row in frozen["plan"]["plan"] if row["id"].startswith("D")], ["D06"])
+
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
