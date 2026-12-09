@@ -284,7 +284,7 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
     return result
 
 
-def prerequisites(stages, args):
+def prerequisites(stages, args, system):
     tools = {"cargo"}
     for name, _ in stages:
         if name == "build-veracrypt-userspace":
@@ -296,7 +296,9 @@ def prerequisites(stages, args):
         elif name == "build-gocryptfs":
             tools.update(("git", "go"))
         elif name == "build-cryfs":
-            tools.update(("git", "uv", "cmake", "pkg-config"))
+            tools.update(("git", "cmake", "pkg-config"))
+            if system not in {"FreeBSD", "DragonFly", "NetBSD", "OpenBSD"}:
+                tools.add("uv")
         elif name == "build-cryptomator":
             tools.add(args.maven)
             for tool in ("java", "javac", "jlink"):
@@ -390,7 +392,7 @@ def main():
             (lock / "owner.json").write_text(json.dumps({"pid": os.getpid(), "source_commit": args.source_commit,
                                                         "work": str(work)}) + "\n")
             stages = recipe(args, system, selected, artifacts, cache, work, module)
-            prerequisites(stages, args)
+            prerequisites(stages, args, system)
             cargo_target = Path(os.environ.get("CARGO_TARGET_DIR", str(cache / "cargo"))).expanduser().absolute()
             cargo_target.mkdir(parents=True, exist_ok=True)
             result = execute(stages, work, args.stage_timeout, args.source_commit,
