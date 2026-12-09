@@ -12,6 +12,12 @@ def tool_environment(host, profile=None, alias_directory=None):
     directories = [str(Path(path).parent) for path in host.tools.values()]
     if alias_directory:
         directories.insert(0, str(alias_directory))
+        if profile and profile.get("id") == "netbsd":
+            rustc = Path(host.tools.get("rustc", ""))
+            if rustc.is_absolute() and rustc.name == "rustc":
+                # The NetBSD loader resolves $ORIGIN from the invoked path.
+                # Use the toolchain directory before its symlinks for Rust tools.
+                directories.insert(0, str(rustc.parent))
     directories += [str(home / ".local/bin"), str(home / ".cargo/bin")]
     if profile:
         directories += [str(home) + path[1:] if path.startswith("~/") else path
