@@ -2,6 +2,7 @@ from copy import deepcopy
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -38,7 +39,7 @@ class PkgInspectionTests(unittest.TestCase):
             if "symlink" in record:
                 self.full["files"]["/" + name]["symlink_target"] = record["symlink"]
 
-    def inspect(self, *, extra=None, owner="root", hardlink=False):
+    def inspect(self, *, extra=None, owner="root", hardlink=False, symlink_mode=0o777, symlink_size=0):
         package = self.root / "candidate.pkg"
         with tarfile.open(package, "w:xz") as archive:
             for name, value in (("+COMPACT_MANIFEST", self.compact), ("+MANIFEST", self.full)):
@@ -50,8 +51,9 @@ class PkgInspectionTests(unittest.TestCase):
                 member = tarfile.TarInfo("/" + name)
                 member.uname, member.gname, member.uid, member.gid = owner, "wheel", 1300, 1300
                 if "symlink" in record:
-                    member.type, member.linkname, member.mode = tarfile.SYMTYPE, record["symlink"], 0o777
-                    archive.addfile(member)
+                    member.type, member.linkname, member.mode = tarfile.SYMTYPE, record["symlink"], symlink_mode
+                    member.size = symlink_size
+                    archive.addfile(member, io.BytesIO(b'x' * symlink_size))
                 else:
                     member.mode, member.size = 0o755 if record["executable"] else 0o644, len(self.data[name])
                     if hardlink:
@@ -65,6 +67,19 @@ class PkgInspectionTests(unittest.TestCase):
         result = self.inspect()
         self.assertTrue(result["valid"])
         self.assertEqual(result["files"], self.files)
+
+    def test_private_symlink_mode_must_still_match_native_manifest_metadata(self):
+        path = '/usr/local/libexec/lurker/runtime/current'
+        self.full['files'][path]['perm'] = '0700'
+        self.assertTrue(self.inspect(symlink_mode=0o700)['valid'])
+        self.full['files'][path]['perm'] = '0755'
+        with self.assertRaisesRegex(ValueError, 'metadata disagrees'):
+            self.inspect(symlink_mode=0o700)
+
+    def test_symlink_mode_exception_cannot_admit_other_modes_or_data(self):
+        for mode, size in ((0o644, 0), (0o775, 0), (0o700, 1)):
+            with self.subTest(mode=mode, size=size), self.assertRaisesRegex(ValueError, 'invalid mode or size'):
+                self.inspect(symlink_mode=mode, symlink_size=size)
 
     def test_install_script_cannot_hide_in_an_otherwise_matching_manifest(self):
         self.compact["scripts"] = self.full["scripts"] = {"post-install": "exit 0"}
@@ -123,6 +138,8 @@ class PkgInspectionTests(unittest.TestCase):
 @unittest.skipUnless(platform.system() in {"FreeBSD", "DragonFly"} and Path("/usr/local/sbin/pkg").is_file(), "native BSD pkg tooling is required")
 class NativePkgCreationTests(unittest.TestCase):
     def test_native_created_package_matches_independent_stage_expectations(self):
+        original = os.umask(0o077)
+        self.addCleanup(os.umask, original)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             data, files = expected_payload()

@@ -106,7 +106,7 @@ def inspect_pkg(package, expected_sha256, files, version, abi, altabi, system, o
                 raise ValueError("native PKG payload exceeds the inventory limit")
             members[name] = member
             if member.issym():
-                if member.mode not in {0o755, 0o777} or member.size != 0:
+                if member.mode not in {0o700, 0o755, 0o777} or member.size != 0:
                     raise ValueError("native PKG symlink has an invalid mode or size")
                 observed[name] = {"symlink": member.linkname}
                 _, checksums[name] = native_checksums(io.BytesIO(member.linkname.encode("utf-8")))
