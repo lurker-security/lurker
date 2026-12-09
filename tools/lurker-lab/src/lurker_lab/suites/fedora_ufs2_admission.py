@@ -1,13 +1,8 @@
 """Recheck the native package and the corrected UFS2 driver before D04."""
 
-from lurker_lab.environment.protected_install import observe_installation
 from .fedora_ufs2_recipe import fedora_ufs2_recipe
 from .linux_install import native_action
-from .schema import digest
-
-
-DRIVER_CAPABILITY = "host.linux-ufs2"
-DRIVER_IDENTITY_FIELDS = ("role", "path", "manifest", "artifact", "sha256")
+from .linux_ufs_module import admit_corrected_ufs2_driver
 
 
 def admit_fedora_ufs2(case, inputs, identity, state):
@@ -30,18 +25,4 @@ def admit_fedora_ufs2(case, inputs, identity, state):
         duration_ms=command["duration_ms"], log=command["published_log"],
     )
 
-    expected = (inputs.native_providers or {}).get(DRIVER_CAPABILITY, {}).get("installation")
-    try:
-        current = observe_installation("linux-ufs2", "fuse-ufs")
-        if current is None or expected is None:
-            raise ValueError("corrected driver lacks its protected setup record")
-        if any(current[name] != expected[name] for name in DRIVER_IDENTITY_FIELDS):
-            raise ValueError("corrected driver changed since setup")
-        if current["role"] != "linux-ufs2" or current["path"] != "/usr/local/bin/fuse-ufs":
-            raise ValueError("corrected driver is outside its assigned installation")
-        driver_sha256 = digest(current["sha256"])
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        case.block("setup", {"capability": DRIVER_CAPABILITY, "problem": str(error)})
-    case.add_evidence("corrected-ufs2-driver", {name: current[name] for name in DRIVER_IDENTITY_FIELDS})
-    case.check("corrected-ufs2-driver-match", True)
-    return driver_sha256
+    return admit_corrected_ufs2_driver(case, inputs)

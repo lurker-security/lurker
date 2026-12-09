@@ -2,7 +2,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.fedora_ufs2_admission import DRIVER_CAPABILITY, admit_fedora_ufs2
+from lurker_lab.suites.fedora_ufs2_admission import admit_fedora_ufs2
+from lurker_lab.suites.linux_ufs_module import DRIVER_CAPABILITY
 from lurker_lab.suites.fedora_ufs2_recipe import fedora_ufs2_recipe
 
 
@@ -28,7 +29,9 @@ class FedoraUfs2AdmissionTests(unittest.TestCase):
         }
         module = "lurker_lab.suites.fedora_ufs2_admission."
         self.probe = self.enterContext(patch(module + "native_action", return_value=(self.command, self.observed, 0)))
-        self.installation = self.enterContext(patch(module + "observe_installation", return_value=dict(self.driver)))
+        self.installation = self.enterContext(patch(
+            "lurker_lab.suites.linux_ufs_module.observe_installation", return_value=dict(self.driver),
+        ))
 
     def test_returns_only_the_digest_of_the_corrected_driver_bound_to_setup(self):
         self.assertEqual(admit_fedora_ufs2(self.case, self.inputs, self.identity, self.state), "b" * 64)
