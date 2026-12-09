@@ -130,6 +130,43 @@ class PayloadWorkerTests(unittest.TestCase):
 
 
 class NativeFilesystemTests(unittest.TestCase):
+    def test_pefs_metadata_preserves_private_bytes_and_file_identity(self):
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root)
+            config, database = source / ".pefs.conf", source / ".pefs.db"
+            config.symlink_to("aes256-xts:600000")
+            database.write_bytes(b"private verifier bytes")
+            database.chmod(0o600)
+            original = suite.pefs_metadata(source)
+            self.assertEqual(original, suite.pefs_metadata(source))
+            database.write_bytes(b"changed verifier bytes")
+            self.assertNotEqual(original, suite.pefs_metadata(source))
+            replacement = source / "replacement"
+            replacement.write_bytes(b"private verifier bytes")
+            replacement.chmod(0o600)
+            replacement.rename(database)
+            self.assertNotEqual(original, suite.pefs_metadata(source))
+
+    def test_pefs_metadata_refuses_changed_config_and_aliased_database(self):
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root)
+            config, database = source / ".pefs.conf", source / ".pefs.db"
+            config.write_text("aes256-xts:600000")
+            with self.assertRaisesRegex(RuntimeError, "profile declaration"):
+                suite.pefs_metadata(source)
+            config.unlink()
+            config.symlink_to("aes256-xts:600000")
+            private_file = source / "unrelated"
+            private_file.write_bytes(b"private bytes")
+            private_file.chmod(0o600)
+            database.symlink_to(private_file)
+            with self.assertRaises(OSError):
+                suite.pefs_metadata(source)
+            database.unlink()
+            database.hardlink_to(private_file)
+            with self.assertRaisesRegex(RuntimeError, "bounded private"):
+                suite.pefs_metadata(source)
+
     def test_superblock_readonly_rejects_a_writable_vfs_view(self):
         for vfs, superblock, readonly in (
                 ("rw,relatime", "ro,ufstype=44bsd", True),
