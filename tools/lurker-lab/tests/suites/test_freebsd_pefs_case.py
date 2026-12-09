@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 from lurker_lab.suites.catalog import BITCOIN, key_for
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.freebsd_pefs_case import CHECKS, freebsd_pefs_recipe, pefs_checks
+from lurker_lab.suites.freebsd_backing_case import CHECKS, CRYFS_CHECKS, backing_checks
+from lurker_lab.suites.freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_recipe
 from lurker_lab.suites.operations import execute_case, supported_operations
 
 
@@ -24,9 +25,12 @@ class FreeBSDPEFSCaseTests(unittest.TestCase):
             inputs, state, lock = object(), {}, {}
             identity = SimpleNamespace(host_id="freebsd")
             root = Path("/private/archive")
-            with patch("lurker_lab.suites.operations.freebsd_pefs_case") as run:
+            with patch("lurker_lab.suites.operations.freebsd_backing_case") as run:
                 execute_case(case, {"inputs": inputs, "state": state, "identity": identity, "lock": lock, "archive": root})
                 run.assert_called_once_with(case, inputs, identity, state, root / "fixtures" / BITCOIN["sha256"], lock)
+        cryfs = [catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] == "F03"]
+        self.assertEqual(cryfs, [freebsd_cryfs_recipe(filesystem) for filesystem in ("exfat", "ntfs")])
+        self.assertTrue(all(recipe["requires"] == [key_for("freebsd", "B05")] for recipe in cryfs))
 
     def test_proof_requires_original_credential_and_all_three_payload_phases(self):
         original = {"paper.pdf": BITCOIN["sha256"], "page.txt": "3f97c94e42005383ef57dbe158e8c2b091866650ef367a92bf74ad20c6bdd98f"}
@@ -43,10 +47,16 @@ class FreeBSDPEFSCaseTests(unittest.TestCase):
                               for name, count in zip(command_names, (2, 1, 0, 1, 0, 1, 0))]}
         observed = {"status": "observed", "exit": 0, "receipt_status": "passed", "backing_format": "ufs2",
                     "module_kernel": "1501000", "facts": facts}
-        self.assertEqual(pefs_checks(observed, request, 1001, 1001), dict.fromkeys(CHECKS, True))
-        self.assertFalse(pefs_checks(observed, request | {"credential": "keyfile"}, 1001, 1001)[CHECKS[1]])
+        self.assertEqual(backing_checks(observed, request, 1001, 1001, "pefs"), dict.fromkeys(CHECKS, True))
+        self.assertFalse(backing_checks(observed, request | {"credential": "keyfile"}, 1001, 1001, "pefs")[CHECKS[1]])
         for name, check in (("mount_remaining", CHECKS[1]), ("verify_sha256", CHECKS[2]),
                             ("pefs_metadata_preserved_after_close", CHECKS[3])):
             altered = deepcopy(observed)
             del altered["facts"][name]
-            self.assertFalse(pefs_checks(altered, request, 1001, 1001)[check])
+            self.assertFalse(backing_checks(altered, request, 1001, 1001, "pefs")[check])
+        cryfs_request = request | {"backing": "exfat", "cryfs_revision": "3" * 40}
+        cryfs = observed | {"backing_format": "exfat", "patches": {}, "cryfs_revision": "3" * 40,
+                            "facts": facts | {"filesystem": "exfat", "backend": "cryfs", "sudo_cli": False}}
+        self.assertEqual(backing_checks(cryfs, cryfs_request, 1001, 1001, "cryfs"), dict.fromkeys(CRYFS_CHECKS, True))
+        self.assertFalse(backing_checks(cryfs | {"patches": {"changed.patch": "digest"}},
+                                        cryfs_request, 1001, 1001, "cryfs")[CRYFS_CHECKS[0]])
