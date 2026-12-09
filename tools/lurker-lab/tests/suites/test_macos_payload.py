@@ -4,9 +4,9 @@ import stat
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from lurker_lab.suites.macos_payload import MacImageMountProbe
+from lurker_lab.suites.macos_payload import MacImageMountProbe, run_phase
 
 
 class MacPayloadMountControls(unittest.TestCase):
@@ -35,3 +35,24 @@ class MacPayloadMountControls(unittest.TestCase):
         with patch('lurker_lab.suites.macos_payload.os.stat', return_value=block):
             with self.assertRaisesRegex(ValueError, 'admitted Mac block device'):
                 self.probe.identity(str(self.root), self.descriptor)
+
+    def test_fuse_payload_uses_the_admitted_mount_and_refuses_read_only(self):
+        mount = {'mountpoint': str(self.root / 'mount'), 'filesystem': 'fuse-t', 'system': 'Darwin', 'readonly': False}
+        compiled = {'library': 'controlled fixture'}
+        request = {'schema': 1, 'phase': 'append', 'journal': str(self.root / 'journal'),
+                   'inputs': str(self.root / 'inputs'), 'mount': mount, 'compiled': compiled}
+        guard = MagicMock()
+        with (patch('lurker_lab.suites.macos_payload.platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.macos_payload.os.getuid', return_value=501),
+              patch('lurker_lab.suites.macos_payload.os.geteuid', return_value=501),
+              patch('lurker_lab.suites.macos_payload.load_payload_inputs') as inputs,
+              patch('lurker_lab.suites.macos_payload.NativeMountProbe') as probe,
+              patch('lurker_lab.suites.macos_payload.MountGuard', return_value=guard) as held,
+              patch('lurker_lab.suites.macos_payload.run_payload_phase') as run):
+            self.assertIs(run_phase(request), run.return_value)
+            probe.assert_called_once_with(compiled)
+            held.assert_called_once_with(mount['mountpoint'], mount, 501, probe=probe.return_value)
+            run.assert_called_once_with(guard.__enter__.return_value, inputs.return_value, 'append', request['journal'])
+            with self.assertRaisesRegex(ValueError, 'writable native mount identity'):
+                run_phase(request | {'mount': mount | {'readonly': True}})
+            run.assert_called_once()
