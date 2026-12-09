@@ -230,7 +230,7 @@ def install(role, binary, output, lock, identity, journal, *, retained=False):
             raise ValueError("invalid retained FreeBSD guardian artifact")
         files = manifest["files"]
     else:
-        files = artifact_inventory(source)
+        files = artifact_inventory(output)
     request = {"schema": 1, "role": role, "binary": binary, "source": str(source), "files": files, "lock": lock}
     record = {"id": "install-" + role, "owner": "root", "request": request,
               "request_sha256": hashlib.sha256(json_bytes(request)).hexdigest(), "status": "started"}
