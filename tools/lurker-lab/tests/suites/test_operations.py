@@ -10,8 +10,10 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(len(supported_operations("debian")), 27)
         self.assertIn("credential-smoke", supported_operations("debian"))
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
-        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"})
-        self.assertEqual(supported_operations("dragonflybsd"), supported_operations("freebsd") - {"cli-storage", "helper-storage"})
+        freebsd = (supported_operations("debian") - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"}
+                   | {"freebsd-geli-profile"})
+        self.assertEqual(supported_operations("freebsd"), freebsd)
+        self.assertEqual(supported_operations("dragonflybsd"), freebsd - {"cli-storage", "helper-storage", "freebsd-geli-profile"})
         self.assertEqual(supported_operations("fedora"), supported_operations("debian"))
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
         self.assertEqual(supported_operations("archlinux"), supported_operations("debian"))
