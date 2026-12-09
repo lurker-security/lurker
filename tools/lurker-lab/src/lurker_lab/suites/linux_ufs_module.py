@@ -1,5 +1,6 @@
 """Record the selected UFS module and verify its loaded native identity."""
 
+import hashlib
 import os
 from pathlib import Path
 import platform
@@ -8,7 +9,7 @@ import struct
 import subprocess
 
 from lurker_lab.common.records import sha256_file
-from lurker_lab.environment.linux_kernel import module
+from lurker_lab.environment.linux_kernel import module, ufs_boot_configuration
 from lurker_lab.environment.linux_ufs_formatter import find_formatter
 from lurker_lab.environment.protected_install import observe_installation, trusted_path
 
@@ -16,6 +17,44 @@ from .schema import digest
 
 
 DRIVER_CAPABILITY = "host.linux-ufs2"
+
+
+def ubuntu_ufs_write_support(release, selected):
+    """Use the kernel package config only for an unchanged packaged UFS module."""
+    if re.fullmatch(r"[A-Za-z0-9_.+-]+", release) is None:
+        raise ValueError("invalid Ubuntu kernel release")
+    unknown = {"status": "unknown", "reason": "selected module and config are not verified package files"}
+    package = "linux-modules-" + release
+    manifest = Path("/var/lib/dpkg/info") / (package + ".md5sums")
+    config = Path("/boot") / ("config-" + release)
+    try:
+        module_path = Path(selected["filename"]).resolve(strict=True)
+        expected = (Path("/lib/modules") / release / "kernel/fs/ufs").resolve(strict=True)
+        if module_path.parent != expected or module_path.name not in ("ufs.ko", "ufs.ko.xz", "ufs.ko.zst", "ufs.ko.gz"):
+            return unknown
+        targets = (config, module_path)
+        for path in (*targets, manifest):
+            trusted_path(path)
+        if sha256_file(module_path) != selected["sha256"]:
+            return unknown
+        names = {str(path).lstrip("/"): [] for path in targets}
+        for row in manifest.read_text().splitlines():
+            fields = row.split(maxsplit=1)
+            if len(fields) == 2 and fields[1] in names:
+                names[fields[1]].append(fields[0])
+        for path in targets:
+            # Use the native package manifest format to identify a file
+            # from this package. The module also has the setup SHA-256.
+            with path.open("rb") as stream:
+                checksum = hashlib.file_digest(stream, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
+            if names[str(path).lstrip("/")] != [checksum]:
+                return unknown
+        boot = ufs_boot_configuration(config)
+        write = boot["options"]["CONFIG_UFS_FS_WRITE"]
+        return {"status": {"y": "configured", "n": "disabled"}.get(write, "unknown"),
+                "package": package, "configuration": boot}
+    except (OSError, ValueError, KeyError, TypeError):
+        return unknown
 
 
 def admit_corrected_ufs2_driver(case, inputs):

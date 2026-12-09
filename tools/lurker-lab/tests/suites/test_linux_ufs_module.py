@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
@@ -5,7 +6,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.linux_ufs_module import loaded_build_id, module_build_id, read_ufs_formatter, read_ufs_module
+from lurker_lab.suites.linux_ufs_module import (
+    loaded_build_id, module_build_id, read_ufs_formatter, read_ufs_module, ubuntu_ufs_write_support,
+)
 
 
 class LinuxUfsModuleTests(unittest.TestCase):
@@ -109,3 +112,57 @@ class LinuxUfsModuleTests(unittest.TestCase):
             find.assert_called_once_with()
             find.side_effect = ValueError("unsafe administrator-owned path")
             self.assertEqual(read_ufs_formatter({}), {"ready": False, "problem": "unsafe administrator-owned path"})
+
+
+class UbuntuUfsConfigurationTests(unittest.TestCase):
+    def setUp(self):
+        self.release = "7.3.0-test"
+        temporary = self.enterContext(TemporaryDirectory())
+        self.root = Path(temporary)
+        self.module_name = f"/lib/modules/{self.release}/kernel/fs/ufs/ufs.ko.zst"
+        self.module = self.local(self.module_name)
+        self.config = self.local(f"/boot/config-{self.release}")
+        self.manifest = self.local(f"/var/lib/dpkg/info/linux-modules-{self.release}.md5sums")
+        for path in (self.module, self.config, self.manifest):
+            path.parent.mkdir(parents=True)
+        self.module.write_bytes(b"packaged UFS driver fixture")
+        self.selected = {"filename": self.module_name, "sha256": hashlib.sha256(self.module.read_bytes()).hexdigest()}
+        self.enterContext(patch("lurker_lab.suites.linux_ufs_module.Path", side_effect=self.local))
+        self.enterContext(patch("lurker_lab.suites.linux_ufs_module.trusted_path"))
+
+    def local(self, name):
+        return self.root / name.lstrip("/")
+
+    def packaged_config(self, lines):
+        self.config.write_text(lines)
+        self.manifest.write_text("".join(
+            f"{hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()}  {str(path).lstrip('/')}\n"
+            for path in (self.config, self.module)
+        ))
+
+    def test_only_a_verified_package_configuration_can_prove_read_only_support(self):
+        for option, expected in (("# CONFIG_UFS_FS_WRITE is not set\n", "disabled"),
+                                 ("CONFIG_UFS_FS_WRITE=y\n", "configured"),
+                                 ("", "unknown")):
+            with self.subTest(option=option):
+                self.packaged_config("CONFIG_UFS_FS=m\n" + option)
+                observation = ubuntu_ufs_write_support(self.release, self.selected)
+                self.assertEqual(observation["status"], expected)
+                self.assertEqual(observation["package"], "linux-modules-" + self.release)
+
+    def test_untracked_overrides_cannot_inherit_the_stock_configuration(self):
+        self.packaged_config("CONFIG_UFS_FS=m\n# CONFIG_UFS_FS_WRITE is not set\n")
+        name = f"/lib/modules/{self.release}/updates/ufs.ko"
+        override = self.local(name)
+        override.parent.mkdir()
+        override.write_bytes(b"site-built UFS module")
+        changed = {"filename": name, "sha256": hashlib.sha256(override.read_bytes()).hexdigest()}
+        self.assertEqual(ubuntu_ufs_write_support(self.release, changed)["status"], "unknown")
+        self.module.write_bytes(override.read_bytes())
+        changed["filename"] = self.module_name
+        self.assertEqual(ubuntu_ufs_write_support(self.release, changed)["status"], "unknown")
+
+    def test_a_modified_boot_config_cannot_prove_the_module_read_only(self):
+        self.packaged_config("CONFIG_UFS_FS=m\nCONFIG_UFS_FS_WRITE=y\n")
+        self.config.write_text("CONFIG_UFS_FS=m\n# CONFIG_UFS_FS_WRITE is not set\n")
+        self.assertEqual(ubuntu_ufs_write_support(self.release, self.selected)["status"], "unknown")
