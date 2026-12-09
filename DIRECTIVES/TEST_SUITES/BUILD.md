@@ -104,6 +104,15 @@ Reject other modes, special bits, hard links, and targets outside the package.
 Run `test_pkg_package.py` with a private 0077 umask. FreeBSD applies the umask when it creates a symlink:
 https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/kern/vfs_syscalls.c
 
+Verify native PKG shared-library declarations with `elf_library_names()`.
+Read the AMD64 ELF bytes without loading or executing them. Bound each ELF file to 512 MiB, its program headers to 1024,
+its dynamic entries to 65536, its string table to 16 MiB, and each library name to 255 bytes.
+Require one file-backed string-table mapping. Reject missing terminators, duplicate string metadata, and path names.
+Compute provided libraries from `DT_SONAME`. Compute required libraries from `DT_NEEDED`, excluding provided libraries.
+Require exact `shlibs_provided` and `shlibs_required` sets after the payload digests match the independent staged files.
+Reject missing, extra, duplicate, or invalid declarations. Keep both package manifests consistent.
+Embed the same reader in the administrator verifier. Run `test_elf_libraries.py`, `test_pkg_package.py`, and `test_pkg_program.py`.
+
 ## Mac release controls
 
 Use the native Mac adapter in `tools/lurker-lab/src/lurker_lab/suites/macos_release.py` for B04.
