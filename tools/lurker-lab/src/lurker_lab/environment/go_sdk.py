@@ -2,13 +2,18 @@
 
 from pathlib import Path
 import re
+from subprocess import SubprocessError
 
 from lurker_lab.common.downloads import extract_sdk, fetch_pinned, verify_sdk
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
+from . import fedora_go
 from .probes import capability, resolve_tool, tool_environment
 from .sdk_inputs import go_input
 from .sdk_steps import observe
+
+
+LICENSE_SDKS = {"fedora", "gentoo"}
 
 
 def suitable(record):
@@ -30,15 +35,21 @@ def runtime_license(directory):
     return None
 
 
-def observe_go(path, environment, require_license):
+def observe_go(path, environment, host_id):
     record = observe(path, ["version"], environment)
-    if not require_license or not suitable(record):
+    if host_id not in LICENSE_SDKS or not suitable(record):
         return record
-    override = environment.get("LURKER_GO_LICENSE_DIR")
+    override = environment.get("LURKER_GO_LICENSE_DIR") if host_id == "gentoo" else None
     if override:
         return record | {"license_override": override, "runtime_license": runtime_license(override)}
     root = observe(path, ["env", "GOROOT"], environment)
     goroot = root.get("version") if root.get("exit") == 0 else None
+    if host_id == "fedora" and goroot == str(fedora_go.GOROOT):
+        try:
+            notices = fedora_go.native_notices(path, goroot)
+        except (OSError, RuntimeError, ValueError, SubprocessError) as error:
+            return record | {"goroot": goroot, "runtime_license": None, "runtime_license_problem": str(error)}
+        return record | {"goroot": goroot, "runtime_license": notices["files"]["LICENSE"], "native_notices": notices}
     license_file = runtime_license(goroot) if goroot and "\n" not in goroot else None
     return record | {"goroot": goroot, "runtime_license": license_file}
 
@@ -52,17 +63,17 @@ def prepare(host, identity, profile, cache, journal, *, apply):
     if "gocryptfs" not in engines:
         return {}, [], []
     environment = tool_environment(host, profile)
-    require_license = host.id == "gentoo"
-    configured = "go" in host.tools or (require_license and bool(environment.get("LURKER_GO_LICENSE_DIR")))
+    require_license = host.id in LICENSE_SDKS
+    configured = "go" in host.tools or (host.id == "gentoo" and bool(environment.get("LURKER_GO_LICENSE_DIR")))
     selected = Path(cache) / "sdks/go-selected.json"
     prior = read_json(selected) if selected.exists() else None
     path = resolve_tool("go", host, environment)
-    before = observe_go(path, environment, require_license)
+    before = observe_go(path, environment, host.id)
     if not configured and not usable(before, require_license) and prior:
         path = prior["path"]
         if not Path(path).is_file() or sha256_file(path) != prior["sha256"]:
             raise ValueError("managed Go compiler digest mismatch")
-        before = observe_go(path, environment, require_license)
+        before = observe_go(path, environment, host.id)
         if require_license and prior.get("runtime_license") and before.get("runtime_license") != prior["runtime_license"]:
             raise ValueError("managed Go runtime license digest or path mismatch")
     changes = []
@@ -79,7 +90,7 @@ def prepare(host, identity, profile, cache, journal, *, apply):
             extract_sdk(archive, destination)
         verify_sdk(archive, destination)
         path = str(destination / "bin/go")
-        after = observe_go(path, environment, require_license)
+        after = observe_go(path, environment, host.id)
         if not usable(after, require_license):
             raise RuntimeError("installed Go SDK failed its native version or runtime license check")
         if require_license and Path(after["goroot"]).resolve() != destination.resolve():
@@ -88,14 +99,16 @@ def prepare(host, identity, profile, cache, journal, *, apply):
         step.update(status="ready", observed=after)
         atomic_json(Path(journal) / "sdk-go.json", step)
         changes.append(step)
-    actual = observe_go(path, environment, require_license)
+    actual = observe_go(path, environment, host.id)
     ready = suitable(actual)
     record = capability("sdk.go", {"minimum_version": "1.26", "exit": 0}, actual, ready,
                         "Install Go 1.26 or later, or configure its exact executable path.")
     records = [record]
     if require_license:
+        action = ("Restore the matching Fedora Go compiler and notice RPMs, or select a complete Go SDK."
+                  if host.id == "fedora"
+                  else "Select a Go SDK with its runtime license, supply the matching notice directory, or apply setup.")
         records.append(capability(
             "sdk.go-runtime-license", {"compiler_license_present": True}, actual,
-            actual.get("runtime_license") is not None,
-            "Select a Go SDK with its runtime license, supply the matching notice directory, or apply setup."))
+            actual.get("runtime_license") is not None, action))
     return ({"go": path} if ready else {}), changes, records

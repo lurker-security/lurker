@@ -141,6 +141,11 @@ def execute(request, job):
     exported = {"PATH": environment["PATH"]}
     if host.id == "gentoo" and environment.get("LURKER_GO_LICENSE_DIR"):
         exported["LURKER_GO_LICENSE_DIR"] = environment["LURKER_GO_LICENSE_DIR"]
+    if host.id == "fedora":
+        license_record = next((record for record in sdk_capabilities if record["id"] == "sdk.go-runtime-license"), None)
+        notices = license_record["observed"].get("native_notices") if license_record else None
+        if notices:
+            exported["LURKER_GO_LICENSE_DIR"] = notices["directory"]
     java = next((record for record in capabilities if record["id"] == "tool.java"), None)
     if java:
         home = java["observed"].get("java_home")
