@@ -128,16 +128,17 @@ def fat32_geometry(sector, mapper_sectors):
             "cluster_bytes": cluster_sectors * sector_size, "clusters": clusters, "table_entries": table_entries}
 
 
-def owned_dragonfly_fat32_mapper(source, target):
+def owned_dragonfly_veracrypt_mapper(source, target, filesystem):
     if platform.system() != "DragonFly" or os.geteuid() != 0 or not os.path.ismount(target):
-        raise AssertionError("FAT32 geometry requires the live native test mount")
+        raise AssertionError("VeraCrypt observation requires the live native test mount")
+    native_type, label = {"fat32": ("msdos", ""), "hammer2": ("hammer2", "@DATA")}[filesystem]
     registry = Path("/var/run/lurker-bsd")
     folder = registry.lstat()
     if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or stat.S_IMODE(folder.st_mode) != 0o700:
         raise AssertionError("Native BSD session directory is not administrator-owned")
     image = source.lstat()
     if not stat.S_ISREG(image.st_mode) or image.st_nlink != 1 or image.st_size < 260 * 1024**2:
-        raise AssertionError("FAT32 exchange requires the fresh image of at least 260 MiB")
+        raise AssertionError("VeraCrypt observation requires the fresh image of at least 260 MiB")
     identity = {"dev": image.st_dev, "ino": image.st_ino}
     matches = []
     for path in registry.glob("*.json"):
@@ -151,26 +152,34 @@ def owned_dragonfly_fat32_mapper(source, target):
         if record.get("source") == str(source):
             matches.append((path, record))
     if len(matches) != 1:
-        raise AssertionError("FAT32 exchange requires one original image session")
+        raise AssertionError("VeraCrypt observation requires one original image session")
     path, record = matches[0]
     identifier = record.get("id", "")
     mounted, mapping = record.get("mounted") or {}, record.get("dragonfly_veracrypt") or {}
     name = "lurker_vc_" + identifier.replace("-", "_")
     mapped = "/dev/mapper/" + name
+    mount_source = mapped + label
     sectors = mapping.get("sectors")
     if (not re.fullmatch(r"[0-9]{1,24}-[0-9]{1,24}-[0-9]{1,24}", identifier) or path.stem != identifier
             or record.get("version") != 1 or record.get("backend") != "veracrypt" or record.get("identity") != identity
             or record.get("physical") is not None or record.get("readonly") is not False or record.get("mapped") != mapped
-            or mounted.get("target") != str(target) or mounted.get("source") != mapped or mounted.get("filesystem") != "msdos"
-            or mounted.get("readonly") is not False or mapping.get("filesystem") != "fat32" or mapping.get("removing") is not False
+            or mounted.get("target") != str(target) or mounted.get("source") != mount_source or mounted.get("filesystem") != native_type
+            or mounted.get("readonly") is not False or mapping.get("filesystem") != filesystem or mapping.get("removing") is not False
             or type(sectors) is not int or not 0 < sectors < image.st_size // 512):
-        raise AssertionError("FAT32 exchange session differs from its owned file and writable mount")
+        raise AssertionError("VeraCrypt session differs from its owned file and writable mount")
     output = subprocess.check_output(["/sbin/mount"], timeout=15, text=True).splitlines()
-    if sum(line.startswith((f"{mapped} on {target} (msdos,", f"{mapped} on {target} (msdos)")) for line in output) != 1:
-        raise AssertionError("The live native FAT32 mount no longer matches the session")
+    expected = f"{mount_source} on {target} ({native_type}"
+    matching = [line for line in output if line.startswith((expected + ",", expected + ")"))]
+    if len(matching) != 1 or "read-only" in matching[0][len(expected):]:
+        raise AssertionError("The live writable native mount no longer matches the VeraCrypt session")
     status = subprocess.check_output(["/sbin/dmsetup", "status", name], timeout=15, text=True).splitlines()
     if len(status) != 1 or status[0].split()[:3] != ["0", str(sectors), "crypt"]:
-        raise AssertionError("Native encrypted mapper extent differs from the FAT32 session")
+        raise AssertionError("Native encrypted mapper extent differs from the VeraCrypt session")
+    return mapped, sectors
+
+
+def owned_dragonfly_fat32_mapper(source, target):
+    mapped, sectors = owned_dragonfly_veracrypt_mapper(source, target, "fat32")
     descriptor = os.open(mapped, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
     try:
         node = os.fstat(descriptor)
@@ -795,14 +804,26 @@ class Suite:
         if (self.mountpoint / "atomic.data").read_bytes() != b"initial":
             raise AssertionError("Renamed/truncated file did not survive")
 
-    def verify_fat32_exchange(self):
+    def verify_dragonfly_veracrypt_owner(self):
         account = firefox_login_account()
         owner = (account.pw_uid, account.pw_gid) if account else (os.geteuid(), os.getegid())
         mounted, image = self.mountpoint.stat(), self.source.lstat()
         if any((info.st_uid, info.st_gid) != owner for info in (mounted, image)):
-            raise AssertionError("The mounted exchange volume and image must belong to the invoking account")
+            raise AssertionError("The mounted volume and image must belong to the invoking account")
+        return {"uid": owner[0], "gid": owner[1]}
+
+    def verify_fat32_exchange(self):
+        owner = self.verify_dragonfly_veracrypt_owner()
         geometry = owned_dragonfly_fat32_mapper(self.source, self.mountpoint)
-        self.result["fat32_exchange"] = geometry | {"uid": owner[0], "gid": owner[1]}
+        self.result["fat32_exchange"] = geometry | owner
+
+    def verify_hammer2_volume(self):
+        owner = self.verify_dragonfly_veracrypt_owner()
+        if stat.S_IMODE(self.mountpoint.stat().st_mode) != 0o700:
+            raise AssertionError("The mounted HAMMER2 root is not private")
+        mapper, sectors = owned_dragonfly_veracrypt_mapper(self.source, self.mountpoint, "hammer2")
+        self.result["hammer2_volume"] = {"native_filesystem": "hammer2", "label": "DATA",
+                                         "mapper": mapper, "mapper_bytes": sectors * 512, **owner}
 
     def incorrect(self):
         original_mode = self.mountpoint.stat().st_mode & 0o7777
@@ -954,6 +975,7 @@ class Suite:
             hook = getattr(self.options, "session_close", False)
             payload = getattr(self.options, "payload", None)
             fat32 = getattr(self.options, "filesystem", None) == "fat32"
+            hammer2 = self.result["os"] == "DragonFly" and self.options.backend == "veracrypt" and not fat32
             dismount = getattr(self.options, "native_dismount", False)
             baseline = self.native_inventory() if dismount else None
             self.result["close_command"] = "session-close" if hook else "unmount"
@@ -977,6 +999,8 @@ class Suite:
                 self.case(name, function)
                 if fat32 and name == "reopen":
                     self.case("fat32-geometry", self.verify_fat32_exchange)
+                if hammer2 and name == "reopen":
+                    self.case("hammer2-volume", self.verify_hammer2_volume)
                 if hook and name == "busy" and self.options.backend in DIRECTORIES:
                     self.case("mountpoint-is-not-source", self.reject_mountpoint_as_source)
                 if (hook and name == "busy" and platform.system() == "Linux"
@@ -1053,14 +1077,16 @@ def parse_args(argv=None):
         parser.error("--filesystem and --native-dismount require native DragonFly VeraCrypt")
     if options.filesystem == "fat32" and (options.firefox or options.payload or options.full_storage):
         parser.error("The FAT32 exchange suite uses its own file workload")
+    dragonfly_veracrypt = platform.system() == "DragonFly" and options.backend == "veracrypt"
     if options.size_gb is None:
-        options.size_gb = "0.25390625" if options.filesystem == "fat32" else "0.25"
-    if options.filesystem == "fat32":
+        options.size_gb = "0.25390625" if dragonfly_veracrypt else "0.25"
+    if dragonfly_veracrypt:
         try:
-            if not Decimal(options.size_gb).is_finite() or Decimal(options.size_gb) < Decimal("0.25390625"):
+            size = Decimal(options.size_gb)
+            if not size.is_finite() or size < Decimal("0.25390625"):
                 raise InvalidOperation
         except InvalidOperation:
-            parser.error("The FAT32 exchange suite requires an image of at least 260 MiB")
+            parser.error("DragonFly VeraCrypt requires an image of at least 260 MiB")
     if options.native_dismount and (options.full_storage or options.session_close):
         parser.error("Native dismount recovery requires the ordinary lifecycle suite")
     validate_full_storage(parser, options)

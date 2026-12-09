@@ -221,6 +221,27 @@ class HarnessTests(unittest.TestCase):
             with self.subTest(offset=offset), self.assertRaisesRegex(AssertionError, error):
                 harness.fat32_geometry(bad, 531968)
 
+    def test_dragonfly_default_veracrypt_records_the_private_hammer2_volume(self):
+        args = ["--binary", str(self.binary), "--root", str(self.root), "--backend", "veracrypt"]
+        with mock.patch.object(harness.os, "geteuid", return_value=0), \
+             mock.patch.object(harness.platform, "system", return_value="DragonFly"):
+            suite = harness.Suite(harness.parse_args(args))
+        self.assertEqual(suite.options.size_gb, "0.25390625")
+        self.assertNotIn("--filesystem", suite.create_args())
+        owner = {"uid": 1401, "gid": 1401}
+        mapper = "/dev/mapper/lurker_vc_1_2_3"
+        with mock.patch.object(suite, "verify_dragonfly_veracrypt_owner", return_value=owner), \
+             mock.patch.object(harness, "owned_dragonfly_veracrypt_mapper", return_value=(mapper, 531968)) as probe:
+            suite.verify_hammer2_volume()
+            suite.mountpoint.chmod(0o755)
+            with self.assertRaisesRegex(AssertionError, "not private"):
+                suite.verify_hammer2_volume()
+        probe.assert_called_once_with(suite.source, suite.mountpoint, "hammer2")
+        self.assertEqual(suite.result["hammer2_volume"], {
+            "native_filesystem": "hammer2", "label": "DATA", "mapper": mapper,
+            "mapper_bytes": 531968 * 512, **owner,
+        })
+
     def test_full_storage_requires_a_bounded_file_container(self):
         with self.assertRaises(SystemExit):
             self.options("--full-storage")
