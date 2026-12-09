@@ -1,0 +1,83 @@
+"""Use the NetBSD storage fixture from its assigned login-user case."""
+
+import hashlib
+import os
+from pathlib import Path
+import platform
+
+from lurker_lab.common.records import json_bytes
+from .bundles import load_json
+from .mount_paths import open_mount_directory
+from .mount_probe import NativeMountProbe, compile_mount_probe
+from .netbsd_guard import administrator_python
+from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE, administrator_netbsd_fixture_source
+from .storage_fixture_case import StorageFixture, StorageFixtureFailure
+from .storage_recipe import storage_smoke_recipe
+
+
+class NetBSDStorageFixture(StorageFixture):
+    def __init__(self, case, inputs, identity, environment, owner):
+        expected = storage_smoke_recipe(identity.host_id, case.recipe.get("id"))
+        if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
+                or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
+                or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
+                or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
+                or owner.get("uid") != identity.uid or owner.get("host_id") != identity.host_id
+                or owner.get("machine") != identity.machine or owner.get("boot") != identity.boot):
+            raise ValueError("NetBSD fixture requires its original assigned login-user S03 or S04 case")
+        case.guard()
+        self.case, self.inputs, self.identity = case, inputs, identity
+        self.environment = dict(environment)
+        self.owner = load_json(json_bytes(owner))
+        self.transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
+        self.python = administrator_python()
+        self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
+        self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
+        self.observed_mount = None
+
+        def query(argv):
+            result = case.operation("compile-storage-mount-probe", argv, case.work, self.environment, timeout_seconds=120)
+            if result["status"] != "completed" or case.retained:
+                raise StorageFixtureFailure(result)
+            with Path(result["log"]).open("rb") as stream:
+                output = stream.read(65537)
+            if len(output) > 65536:
+                raise ValueError("NetBSD compiler output exceeds the fixture observation bound")
+            return {"exit": result["exit"], "stderr": output}
+
+        self.compiled_probe = compile_mount_probe(case.work / "storage-mount-probe", inputs.tools["cc"], query)
+        self.probe = NativeMountProbe(self.compiled_probe)
+        case.add_evidence("compiled-storage-mount-probe", self.compiled_probe)
+
+    def source_program(self):
+        return administrator_netbsd_fixture_source()
+
+    def request_extra(self, action):
+        if not action.startswith("observe-open-"):
+            return {}
+        if self.claim is None or self.state is None or self.state["status"] != "closed":
+            raise ValueError("NetBSD mounted observation requires its original closed fixture")
+        try:
+            descriptor = open_mount_directory(self.claim["mountpoint"])
+            try:
+                self.observed_mount = self.probe.identity(self.claim["mountpoint"], descriptor)
+            finally:
+                os.close(descriptor)
+        except BaseException:
+            self.uncertain = True
+            raise
+        return {"expected_mount": self.observed_mount}
+
+    def validate_response(self, action, value):
+        state = value["state"]
+        required = {"schema", "status", "next_phase", "sequence", "pending_action", "ffs_id", "current_chain"}
+        if (not required <= set(state) <= required | {"release"} or type(state["schema"]) is not int or state["schema"] != 1
+                or type(state["sequence"]) is not int or not 1 <= state["sequence"] < 1000000
+                or action != "inspect" and state["pending_action"] is not None):
+            raise ValueError("NetBSD response lacks its original fixture observation")
+        if action != "inspect" and state["sequence"] != (1 if self.state is None else self.state["sequence"] + 1):
+            raise ValueError("NetBSD response changed its original fixture sequence")
+        if action.startswith("observe-open-"):
+            chain = state["current_chain"]
+            if not isinstance(chain, dict) or json_bytes(chain.get("mount")) != json_bytes(self.observed_mount):
+                raise ValueError("NetBSD mounted response differs from the held caller descriptor")
