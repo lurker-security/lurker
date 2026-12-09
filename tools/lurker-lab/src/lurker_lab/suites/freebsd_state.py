@@ -44,6 +44,36 @@ def parse_geom(content):
             "objects": len(ids)}
 
 
+def storage_restored(before, after):
+    """Compare native storage and permit only the automatic empty ELI class."""
+    if before.get("valid") is not True or after.get("valid") is not True:
+        return False
+    if before == after:
+        return True
+    if {name: value for name, value in before.items() if name != "geom"} != {
+            name: value for name, value in after.items() if name != "geom"}:
+        return False
+    try:
+        original = ET.fromstring(before["geom"]["xml"])
+        current = ET.fromstring(after["geom"]["xml"])
+        if original.tag != "mesh" or current.tag != "mesh":
+            return False
+        if any(row.findtext("name") == "ELI" for row in original.findall("class")):
+            return False
+        new_classes = [row for row in current.findall("class") if row.findtext("name") == "ELI"]
+        if len(new_classes) != 1:
+            return False
+        eli = new_classes[0]
+        if len(eli) != 1 or set(eli.attrib) != {"id"} or len(eli[0]) or eli[0].attrib:
+            return False
+        if any(row.get("ref") == eli.get("id") for row in current.iter()):
+            return False
+        current.remove(eli)
+        return ET.tostring(original) == ET.tostring(current)
+    except (KeyError, TypeError, ET.ParseError):
+        return False
+
+
 def observe(sudo):
     if platform.system() != "FreeBSD" or not Path(sudo).is_absolute():
         raise ValueError("this storage observer requires native FreeBSD and its resolved sudo")
