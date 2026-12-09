@@ -7,6 +7,7 @@ from .helper_recipe import helper_system
 
 
 STORAGE_COMMANDS=('create','open-write','close-write','open-append','close-append','open-verify','close-verify')
+LINUX_STORAGE_FILESYSTEMS = ("ufs1", "ufs2")
 
 
 def default_storage_profile(host):
@@ -35,13 +36,17 @@ def storage_paths(image, mountpoint):
     return image,mountpoint
 
 
-def storage_cli_command(host, binary, action, image, mountpoint):
+def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=None):
     profile=default_storage_profile(host);storage_paths(image,mountpoint)
     if (not isinstance(binary,str) or not binary.startswith('/') or binary.startswith('//')
             or str(PurePosixPath(binary))!=binary or '..' in PurePosixPath(binary).parts
             or any(ord(char)<32 for char in binary) or action not in STORAGE_COMMANDS):
         raise ValueError('unknown installed storage command or executable')
-    if action=='create':return [binary,'create',image,profile['size_gb']]
+    if filesystem is not None and (host not in LINUX or filesystem not in LINUX_STORAGE_FILESYSTEMS):
+        raise ValueError("unknown installed Linux storage filesystem")
+    if action=='create':
+        options = ["--type", profile["backend"], "--filesystem", filesystem] if filesystem is not None else []
+        return [binary,'create',*options,image,profile['size_gb']]
     if action.startswith('open-'):
         backend=profile['backend'] if action=='open-write' else 'auto'
         return [binary,'mount','--type',backend,image,mountpoint]

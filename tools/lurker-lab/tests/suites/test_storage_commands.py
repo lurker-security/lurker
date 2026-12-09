@@ -43,6 +43,18 @@ class StorageCommandControls(unittest.TestCase):
             self.assertNotIn('passphrase',closed)
             with self.assertRaises(ValueError):storage_helper_request(host,'close-verify',image,point,secret)
 
+    def test_distribution_create_selects_only_the_fixed_linux_filesystems(self):
+        for host, filesystem in (("ubuntu", "ufs1"), ("fedora", "ufs2")):
+            base = (host, "/installed/lurker")
+            paths = ("/private/image", "/fixture/mount")
+            self.assertEqual(storage_cli_command(*base, "create", *paths, filesystem=filesystem),
+                             [base[1], "create", "--type", "luks", "--filesystem",
+                              filesystem, paths[0], "0.5"])
+            self.assertEqual(storage_cli_command(*base, "open-append", *paths, filesystem=filesystem),
+                             storage_cli_command(*base, "open-append", *paths))
+        with self.assertRaises(ValueError):
+            storage_cli_command("freebsd", "/installed/lurker", "create", *paths, filesystem="ufs1")
+
     def test_unsafe_paths_unknown_actions_and_invalid_credentials_are_refused(self):
         for image,point in (('/dev/loop0','/mount'),('/tmp/../vault','/mount'),('/vault','/vault/mount'),
                             ('relative','/mount'),('//vault','/mount'),('/vault','/'),('/vault\n','/mount')):

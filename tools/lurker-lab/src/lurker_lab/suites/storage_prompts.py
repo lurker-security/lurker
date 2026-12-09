@@ -10,10 +10,10 @@ from .catalog import LINUX
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
 from .native_probe import NativeProbeTimeout
-from .storage_commands import storage_paths
+from .storage_commands import LINUX_STORAGE_FILESYSTEMS, storage_paths
 
 
-def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None):
+def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None, filesystem=None):
     storage_paths(image,mountpoint)
     if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
             or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
@@ -29,18 +29,24 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
         if (not isinstance(lease_tools,dict) or set(lease_tools)!={'cli_sha256','helper_sha256'}
                 or any(not isinstance(value,str) or re.fullmatch('[a-f0-9]{64}',value) is None for value in lease_tools.values())):
             raise ValueError('Linux lease tools require the admitted fixed CLI and helper digests')
+    if filesystem is not None and (action != "create" or filesystem not in LINUX_STORAGE_FILESYSTEMS
+                                   or lease_tools is None):
+        raise ValueError("Linux filesystem selection requires the installed create command and proof")
     return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,
-                                 'lock':owner,'source':source,**({'lease_tools':lease_tools} if lease_tools is not None else {})}))
+                                 'lock':owner,'source':source,**({'lease_tools':lease_tools} if lease_tools is not None else {}),
+                                 **({"filesystem": filesystem} if filesystem is not None else {})}))
 
 
 def validate_linux_prompt_context(context):
     required={'schema','host','action','image','mountpoint','lock','source'}
-    if (not isinstance(context,dict) or set(context) not in (required,required|{'lease_tools'})
-            or ('lease_tools' in context and context['lease_tools'] is None)
+    optional = {"lease_tools", "filesystem"}
+    if (not isinstance(context,dict) or not required <= set(context) <= required | optional
+            or any(key in context and context[key] is None for key in optional)
             or type(context['schema']) is not int or context['schema']!=1):
         raise ValueError('unknown Linux storage prompt context schema')
     return linux_prompt_context(context['host'],context['action'],context['image'],context['mountpoint'],
-                                context['lock'],context['source'],lease_tools=context.get('lease_tools'))
+                                context['lock'],context['source'],lease_tools=context.get('lease_tools'),
+                                filesystem=context.get("filesystem"))
 
 
 class LinuxStoragePrompts:
