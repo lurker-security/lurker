@@ -21,7 +21,7 @@ from .baseline import freeze_baseline
 from .commands import utc_now, utc_text
 from .deb_build import ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
-from .fixtures import pilot_fixtures, qualification_fixtures
+from .fixtures import add_reader_bundle, pilot_fixtures, qualification_fixtures
 from .frozen import freeze_archive
 from .handoff import planned_handoff
 from .operations import supported_operations
@@ -68,6 +68,8 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
             fixtures, payloads = {"schema": 1, "kind": "pilot", "payloads": {}}, {}
         else:
             fixtures, payloads = fixture_loader(site.fixture_cache)
+        if any("reader_seed" in recipe["parameters"] for recipe in catalog["recipes"].values()):
+            add_reader_bundle(fixtures, payloads, site.fixture_cache)
         inventory = {"schema": 1, "site_sha256": site.sha256,
                      "hosts": {name: asdict(host) for name, host in sorted(site.hosts.items())}}
         inventory_data, fixture_data = json_bytes(inventory), json_bytes(fixtures)

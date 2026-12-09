@@ -81,6 +81,10 @@ def verify_archive(root):
             raise ValueError("frozen recipe differs from its catalog digest")
     if any(row["recipe_sha256"] not in catalog["recipes"] for row in plan["plan"]):
         raise ValueError("frozen plan lacks a required recipe")
+    has_readers = any("reader_seed" in catalog["recipes"][row["recipe_sha256"]].get("parameters", {})
+                      for row in plan["plan"])
+    if has_readers != ("reader_seeds" in fixture_lock):
+        raise ValueError("reader fixture lock differs from the planned reader cases")
     for row in plan["plan"]:
         recipe = catalog["recipes"][row["recipe_sha256"]]
         if recipe.get("operation") == "age-passphrase":

@@ -8,11 +8,14 @@ from unittest.mock import patch
 import lurker_lab
 from lurker_lab.common.assets import ASSETS, source_path
 from lurker_lab.common.inventory import HOST_IDS, load_site
-from lurker_lab.common.records import atomic_json, read_json, sha256_file
+from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planner import prepare_pilot
 from lurker_lab.suites.macos_inputs import ASSETS as MACOS_ASSETS
 from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
+from lurker_lab.suites import reader_seeds
+from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
 from lurker_lab.suites.operations import supported_operations
 import test_workspace as fixtures
 
@@ -54,6 +57,39 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertIn("E01 through E11", frozen["presentation"]["limits"][0])
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
+
+    def test_reader_recipe_freezes_available_or_missing_input_before_dispatch(self):
+        def reader_catalog(*args, **kwargs):
+            catalog, rows = development_catalog(*args, **kwargs)
+            row = next(item for item in rows if item["id"] == "B01")
+            recipe = catalog["recipes"].pop(row["recipe_sha256"])
+            recipe["parameters"]["reader_seed"] = "ext4"
+            checksum = hashlib.sha256(json_bytes(recipe)).hexdigest()
+            row["recipe_sha256"] = checksum
+            catalog["recipes"][checksum] = recipe
+            return catalog, rows
+
+        data = b"small sealed archive substitute"
+        digest = hashlib.sha256(data).hexdigest()
+        with patch("lurker_lab.suites.planner.development_catalog", reader_catalog), \
+             patch.multiple(reader_seeds, BUNDLE_BYTES=len(data), BUNDLE_SHA256=digest), \
+             patch.multiple("lurker_lab.suites.fixtures", BUNDLE_BYTES=len(data), BUNDLE_SHA256=digest):
+            first = self.prepare(identifier="reader-input-missing", host="openbsd")
+            absent = read_json(first / "fixtures.json")["reader_seeds"]
+            self.assertEqual(absent, {"available": False, "bytes": len(data), "sha256": digest,
+                                      "path": None, "problem": "pinned-input-unavailable"})
+            self.site.fixture_cache.mkdir()
+            bundle = self.site.fixture_cache / reader_seeds.BUNDLE_NAME
+            bundle.write_bytes(data)
+            second = self.prepare(identifier="reader-input-present", host="openbsd")
+            bundle.unlink()
+            transfer = self.fixture.root / "reader-inputs.tar.gz"
+            packed = pack_inputs(second, transfer)
+            native = unpack_inputs(transfer, packed["sha256"], self.fixture.root / "reader-native-inputs")
+            record = read_json(second / "fixtures.json")["reader_seeds"]
+            self.assertEqual(record, absent | {"available": True, "path": "fixtures/" + digest, "problem": None})
+            self.assertEqual(native["files"][record["path"]], data)
+            self.assertEqual(read_json(first / "fixtures.json")["reader_seeds"], absent)
 
     def test_dragonfly_abi_selection_freezes_only_y03_without_file_fixtures(self):
         with patch('lurker_lab.suites.planner.pilot_fixtures', side_effect=AssertionError('Y03 needs no file fixture')):

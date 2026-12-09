@@ -2,15 +2,17 @@
 
 import hashlib
 from http.client import HTTPException
+from pathlib import Path
 
 from lurker_lab.common.downloads import fetch_pinned
 from .catalog import BITCOIN
 from .payload_spec import PAGE_SOURCE, generated_page, storage_sources
+from .reader_seeds import BUNDLE_BYTES, BUNDLE_NAME, BUNDLE_SHA256, read_sealed_bundle
 from .schema import digest, evidence_path, fields, integer, schema, text
 
 
 def validate_lock(lock, files):
-    fields(lock, "schema kind payloads")
+    fields(lock, "schema kind payloads reader_seeds" if "reader_seeds" in lock else "schema kind payloads")
     schema(lock["schema"])
     if lock["kind"] not in {"pilot", "qualification"} or not isinstance(lock["payloads"], dict):
         raise ValueError("invalid frozen fixture catalog")
@@ -45,9 +47,39 @@ def validate_lock(lock, files):
             referenced.add(path)
         elif record["path"] is not None or record["problem"] != "pinned-input-unavailable":
             raise ValueError("unavailable fixture has an ambiguous state")
+    if "reader_seeds" in lock:
+        reader = lock["reader_seeds"]
+        fields(reader, "available bytes sha256 path problem")
+        integer(reader["bytes"], 1)
+        if (type(reader["available"]) is not bool or reader["bytes"] != BUNDLE_BYTES
+                or reader["sha256"] != BUNDLE_SHA256):
+            raise ValueError("reader fixture differs from its sealed bundle identity")
+        if reader["available"]:
+            path = "fixtures/" + BUNDLE_SHA256
+            data = files.get(path)
+            if (reader["path"] != path or reader["problem"] is not None or type(data) is not bytes
+                    or len(data) != BUNDLE_BYTES or hashlib.sha256(data).hexdigest() != BUNDLE_SHA256):
+                raise ValueError("sealed reader fixture is absent or changed")
+            referenced.add(path)
+        elif reader["path"] is not None or reader["problem"] != "pinned-input-unavailable":
+            raise ValueError("unavailable reader fixture has an ambiguous state")
     if {name for name in files if name.startswith("fixtures/")} != referenced:
         raise ValueError("frozen archive contains an unplanned fixture payload")
     return lock
+
+
+def add_reader_bundle(lock, payloads, cache):
+    record = {"bytes": BUNDLE_BYTES, "sha256": BUNDLE_SHA256}
+    try:
+        data = read_sealed_bundle(Path(cache) / BUNDLE_NAME)
+    except (OSError, ValueError):
+        record.update(available=False, path=None, problem="pinned-input-unavailable")
+    else:
+        path = "fixtures/" + BUNDLE_SHA256
+        record.update(available=True, path=path, problem=None)
+        payloads[path] = data
+    lock["reader_seeds"] = record
+    validate_lock(lock, payloads)
 
 
 def pilot_fixtures(cache):
