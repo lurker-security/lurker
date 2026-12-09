@@ -13,6 +13,9 @@ UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 
 
 def storage_case_recipe(host, identifier):
+    if identifier == 'D05':
+        from .opensuse_ufs2_recipe import opensuse_ufs2_recipe
+        return opensuse_ufs2_recipe(host)
     if identifier == 'D04':
         from .fedora_ufs2_recipe import fedora_ufs2_recipe
         if host != 'fedora':

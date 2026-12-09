@@ -1,10 +1,17 @@
 import errno
+import json
+import os
+from pathlib import Path
+import tempfile
 from copy import deepcopy
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, Mock, patch
 
-from lurker_lab.suites.opensuse_ufs2_access import ACTIONS, unrelated_access_denied, unrelated_account
+from lurker_lab.suites.opensuse_ufs2_access import (
+    ACTIONS, unrelated_access_denied, unrelated_account, verify_reopened_access,
+)
+from lurker_lab.suites.payload_spec import payload_expectations
 
 
 class OpenSuseUfs2AccessTests(unittest.TestCase):
@@ -45,3 +52,48 @@ class OpenSuseUfs2AccessTests(unittest.TestCase):
             ), patch("lurker_lab.suites.opensuse_ufs2_access.os.getgroups", return_value=[1401, 1402]):
                 with self.assertRaisesRegex(ValueError, "distinct UID and GID"):
                     unrelated_account()
+
+    def test_original_reopen_checks_owner_bytes_and_drops_credentials_before_foreign_open(self):
+        mount = self.mount | {"root": {"uid": os.getuid(), "gid": os.getgid(), "mode": 0o40700}}
+        guard = MagicMock(path=mount["mountpoint"])
+        guard.__enter__.return_value = guard
+        guard.check.return_value = mount
+        payload = Mock()
+        payload.check.return_value = mount["root"]
+        original_page = mount["root"] | {"mode": 0o100600} | payload_expectations("verify")["page.txt"]
+        payload.read.return_value = (b"test payload", original_page)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            log = root / "foreign.json"
+            log.write_text(json.dumps(self.receipt))
+            operation = {
+                "argv": [], "exit": 0, "duration_ms": 1, "log": str(log),
+                "published_log": "logs/foreign.txt", "status": "completed",
+            }
+            case = Mock(work=root, retained=[])
+            case.operation.return_value = operation
+            fixture = SimpleNamespace(
+                identity=SimpleNamespace(host_id="opensuse", uid=os.getuid(), sudo="/usr/bin/sudo"),
+                claim={"gid": os.getgid()}, state={"status": "open", "next_phase": 2},
+                mount_guard=lambda: guard, environment={}, python="/usr/bin/python3",
+            )
+            with patch("lurker_lab.suites.opensuse_ufs2_access.root_path"), patch(
+                "lurker_lab.suites.opensuse_ufs2_access.PayloadDirectory", return_value=payload,
+            ):
+                verify_reopened_access(case, fixture, self.account)
+                self.assertEqual([call.args for call in case.check.call_args_list], [
+                    ("reopened-ufs2-owner-access", True),
+                    ("reopened-ufs2-unrelated-access-denied", True),
+                ])
+                self.assertEqual(case.operation.call_args.args[1][:12], [
+                    "/usr/bin/sudo", "-n", "--", "/usr/bin/setpriv", "--reuid", "65534",
+                    "--regid", "65533", "--clear-groups", "--no-new-privs", "--", "/usr/bin/python3",
+                ])
+
+                case.reset_mock()
+                payload.read.return_value = (b"wrong", original_page | {"sha256": "f" * 64})
+                case.check.side_effect = RuntimeError("owner mismatch")
+                with self.assertRaisesRegex(RuntimeError, "owner mismatch"):
+                    verify_reopened_access(case, fixture, self.account)
+                self.assertEqual(case.check.call_args.args, ("reopened-ufs2-owner-access", False))
+                case.operation.assert_not_called()

@@ -33,7 +33,8 @@ def verify_leap_rpm(case, inputs, identity, state):
     files = observed.get("files") or {}
     case.check(
         "leap-rpm-installed",
-        code == 0 and observed.get("stage") == "installed"
+        code == 0 and operation["status"] == "completed" and not case.retained
+        and observed.get("stage") == "installed"
         and observed.get("initial_restored") is False
         and files.get("bytes_match") is True and files.get("admin_owned") is True,
         argv=operation["argv"], exit_value=operation["exit"],
@@ -42,28 +43,28 @@ def verify_leap_rpm(case, inputs, identity, state):
     )
 
 
-def verify_ufs_drivers(case, identity, capabilities):
-    frozen = {row["id"]: row for row in capabilities}
-    selected = frozen.get("kernel.module.ufs", {})
-    installed = frozen.get("host.linux-ufs2", {})
-    for identifier, record in (("kernel.module.ufs", selected), ("host.linux-ufs2", installed)):
-        if record.get("status") != "ready":
-            case.block("setup", {"capability": identifier, "observed": record})
+def verify_ufs_drivers(case, identity, providers):
+    original = providers.get("kernel.module.ufs", {})
+    original_driver = providers.get("host.linux-ufs2", {}).get("installation")
+    if not original:
+        case.block("setup", {"capability": "kernel.module.ufs", "problem": "Missing ready setup observation"})
+    if not original_driver:
+        case.block("setup", {"capability": "host.linux-ufs2", "problem": "Missing protected setup installation"})
 
     modinfo = Path("/usr/sbin/modinfo")
     current = module("ufs", identity.release, modinfo)
     case.add_evidence("ufs-module-cohort", current)
     stable_fields = ("filename", "vermagic", "srcversion", "sha256", "builtin_inventory_sha256")
-    original = selected["observed"]
     actual = current["observed"]
     same_module = (
         current["status"] == "ready"
         and type(original.get("filename")) is str
         and all(original.get(name) == actual.get(name) for name in stable_fields)
     )
-    case.check("ufs-module-cohort-match", same_module)
+    if not same_module:
+        case.block("setup", {"capability": "kernel.module.ufs", "observed": current})
+    case.check("ufs-module-cohort-match", True)
 
-    original_driver = installed["observed"].get("installation")
     try:
         current_driver = observe_installation("linux-ufs2", "fuse-ufs")
     except (OSError, ValueError, KeyError, TypeError):
@@ -75,5 +76,7 @@ def verify_ufs_drivers(case, identity, capabilities):
         and all(type(original_driver.get(name)) is str and original_driver[name] == current_driver.get(name)
                 for name in fields)
     )
-    case.check("corrected-ufs2-driver-match", same_driver)
+    if not same_driver:
+        case.block("setup", {"capability": "host.linux-ufs2", "observed": current_driver})
+    case.check("corrected-ufs2-driver-match", True)
     return current_driver["sha256"]
