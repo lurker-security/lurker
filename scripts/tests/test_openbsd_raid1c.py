@@ -67,6 +67,19 @@ class Raid1cHarnessTests(unittest.TestCase):
                                     str(suite.source), str(suite.other_mount)])
         self.assertEqual(suite.guarded_rejection.call_args.kwargs["password"], suite.password)
 
+    def test_o01_binds_online_members_to_the_owned_native_array(self):
+        listing = ("Volume Status Size Device\n"
+                   "softraid0 0 Online 1000 sd1 RAID1C\n"
+                   " 0 Online 1000 0:0.0 noencl <vnd0a>\n"
+                   " 1 Online 1000 0:1.0 noencl <vnd1a>\n")
+        members = {"0": "vnd0a", "1": "vnd1a"}
+        self.assertTrue(SUITE.healthy_mirror(listing, "sd1", members))
+        for wrong in (listing.replace("sd1", "sd2"), listing.replace("softraid0 0 Online", "softraid0 0 Degraded"),
+                      listing.replace("1 Online", "1 Offline"), listing.replace("1 Online", "0 Online"),
+                      listing.replace("vnd1a", "vnd0a"), listing.replace("RAID1C", "CRYPTO")):
+            with self.subTest(wrong=wrong):
+                self.assertFalse(SUITE.healthy_mirror(wrong, "sd1", members))
+
     def test_o03_detects_publication_by_rejected_crypto_create(self):
         with tempfile.TemporaryDirectory() as root:
             suite = object.__new__(SUITE.MirrorSuite)

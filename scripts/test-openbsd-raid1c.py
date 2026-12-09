@@ -90,6 +90,25 @@ def native_headers(paths):
     return result
 
 
+def healthy_mirror(listing, disk, expected):
+    volume = None
+    members = {}
+    for line in listing.splitlines():
+        fields = line.split()
+        if not fields or fields[0] == "Volume":
+            continue
+        if fields[0] == "softraid0":
+            if volume is not None or len(fields) != 6 or fields[4:] != [disk, "RAID1C"]:
+                return False
+            volume = fields[2]
+        elif (len(fields) < 6 or fields[0] not in {"0", "1"} or fields[0] in members
+              or fields[1] != "Online" or not re.fullmatch(r"<vnd[0-9]+a>", fields[-1])):
+            return False
+        else:
+            members[fields[0]] = fields[-1][1:-1]
+    return volume == "Online" and len(members) == 2 and members == expected
+
+
 def private_binary(binary):
     """An explicit root-controlled executable; permit the sticky /tmp ancestor."""
     for path in [binary, *binary.parents]:
@@ -179,6 +198,13 @@ class MirrorSuite(BASE.Suite):
         members = [(self.descriptor.parent / p).resolve() for p in value.get("member_paths", [])]
         if members != [self.source, self.peer]:
             raise AssertionError("Descriptor does not identify both newly published member files")
+        if os.path.samefile(self.source, self.peer):
+            raise AssertionError("The two published member files have the same identity")
+        headers = native_headers(members)
+        if ({entry["array_uuid"] for entry in headers.values()} != {value["array_uuid"]}
+                or {entry["member_index"] for entry in headers.values()} != {0, 1}):
+            raise AssertionError("The published files and descriptor do not identify one two-member array")
+        self.result["created_member_headers"] = headers
         require_idle(self.footprint())
 
     def mount(self, password=None, target=None, expected=True,
@@ -245,6 +271,31 @@ class MirrorSuite(BASE.Suite):
         super().busy()
         if self.footprint() != before or not self.records():
             raise AssertionError("Busy close changed the live mirror ownership/session")
+
+    def healthy_status(self):
+        records = list(self.records().values())
+        if len(records) != 1 or not re.fullmatch(r"/dev/sd\d+a", records[0].get("mapped") or ""):
+            raise AssertionError("Cannot identify the owned healthy array in its journal")
+        record = records[0]
+        disk = record["mapped"].removeprefix("/dev/")[:-1]
+        members = record["mirror"]["members"]
+        headers = native_headers((self.source, self.peer))
+        if {entry["array_uuid"] for entry in headers.values()} != {record["mirror"]["uuid"]}:
+            raise AssertionError("The mounted array differs from the published member headers")
+        expected = {}
+        for member in members:
+            target = Path(member["target"])
+            backing = member["backing"]
+            if target not in {self.source, self.peer} or not re.fullmatch(r"/dev/vnd\d+c", backing or ""):
+                raise AssertionError("Healthy array journal has an unexpected member or backing")
+            expected[str(headers[target.name]["member_index"])] = backing.removeprefix("/dev/")[:-1] + "a"
+        if set(expected) != {"0", "1"} or len(set(expected.values())) != 2 or len(members) != 2:
+            raise AssertionError("Healthy array journal does not identify two distinct member devices")
+        listing = self.native(["/sbin/bioctl", disk])
+        self.result["native_healthy_status"] = listing
+        self.save()
+        if not healthy_mirror(listing, disk, expected):
+            raise AssertionError("The native RAID1C array and both identified members must be online")
 
     def degraded_status(self, case):
         values = list(self.records().values())
@@ -326,6 +377,7 @@ class MirrorSuite(BASE.Suite):
             self.case("wrong-password-no-resources-or-byte-mutation", lambda: self.guarded_rejection(
                 self.command("mount", mountpoint=self.mountpoint), password=self.wrong))
             self.case("explicit-peer-mount", lambda: self.mount(kind="raid1c", peer=self.peer))
+            self.case("o01-explicit-peer-native-healthy", self.healthy_status)
             self.case("explicit-peer-persistence", self.verify)
             self.case("explicit-peer-close", self.close)
             self.case("auto-reopen", self.mount)
