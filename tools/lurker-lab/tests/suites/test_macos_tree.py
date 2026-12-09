@@ -3,6 +3,7 @@ import hashlib
 import inspect
 import os
 from pathlib import Path
+import resource
 import tempfile
 import unittest
 
@@ -39,6 +40,17 @@ class ProtectedMacAppInventoryControls(unittest.TestCase):
         self.assertEqual(result['admin_owned'], os.getuid() == 0 and os.getgid() == 0)
         (self.app / 'Contents/MacOS/lurker').write_bytes(b'changed bytes')
         self.assertEqual(observe_app_files(self.app, self.expected)['changed'], ['Contents/MacOS/lurker'])
+
+    def test_observes_more_directories_than_available_descriptors(self):
+        self.add_empty_directories(140)
+        limits = resource.getrlimit(resource.RLIMIT_NOFILE)
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (32, limits[1]))
+            result = observe_app_files(self.app, self.expected)
+        finally:
+            resource.setrlimit(resource.RLIMIT_NOFILE, limits)
+        self.assertTrue(result['bytes_match'])
+        self.assertEqual(result['expected_files'], 143)
 
     def test_directory_links_extra_directories_and_hardlinks_are_not_accepted(self):
         actual = self.app / 'Contents/MacOS'

@@ -85,40 +85,59 @@ def observe_app_files(root, expected):
     validate_app_files(expected)
     directories = {str(parent) for name in expected for parent in PurePosixPath(name).parents if str(parent) != '.'}
     directories.update(name for name, record in expected.items() if record == {'directory': True})
-    descriptors, missing, changed, unsafe, unexpected = {}, [], [], [], []
+    identities, missing, changed, unsafe, unexpected = {}, [], [], [], []
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     try:
-        try:
-            descriptors[''] = os.open(root, flags)
-        except FileNotFoundError:
-            return {'schema': 1, 'bytes_match': False, 'admin_owned': False, 'expected_files': len(expected),
-                    'missing': sorted(expected), 'changed': [], 'unsafe': [], 'unexpected': []}
+        root_descriptor = os.open(root, flags)
+    except FileNotFoundError:
+        return {'schema': 1, 'bytes_match': False, 'admin_owned': False, 'expected_files': len(expected),
+                'missing': sorted(expected), 'changed': [], 'unsafe': [], 'unexpected': []}
+    try:
         for name in ['', *sorted(directories, key=lambda value: (value.count('/'), value))]:
-            if name:
-                parent, _, leaf = name.rpartition('/')
-                if parent not in descriptors:
-                    continue
-                try:
-                    descriptors[name] = os.open(leaf, flags, dir_fd=descriptors[parent])
-                except FileNotFoundError:
-                    continue
-                except OSError:
-                    unsafe.append(name)
-                    continue
-            info = os.fstat(descriptors[name])
-            if info.st_uid != 0 or info.st_gid != 0 or stat.S_IMODE(info.st_mode) != 0o755:
+            if name and name.rpartition('/')[0] not in identities:
+                continue
+            try:
+                descriptor = open_app_directory(root_descriptor, name)
+            except FileNotFoundError:
+                continue
+            except OSError:
                 unsafe.append(name or '.')
+                continue
+            try:
+                info = os.fstat(descriptor)
+                identities[name] = (info.st_dev, info.st_ino)
+                if info.st_uid != 0 or info.st_gid != 0 or stat.S_IMODE(info.st_mode) != 0o755:
+                    unsafe.append(name or '.')
+                for leaf in os.listdir(descriptor):
+                    child = name + '/' + leaf if name else leaf
+                    if child not in expected and child not in directories:
+                        unexpected.append(child)
+                        if len(unexpected) > 250000:
+                            raise ValueError('protected app has too many unexpected entries')
+            finally:
+                os.close(descriptor)
         for name, record in sorted(expected.items()):
             if record == {'directory': True}:
-                if name not in descriptors:
+                if name not in identities:
                     missing.append(name)
                 continue
             parent, _, leaf = name.rpartition('/')
-            if parent not in descriptors:
+            if parent not in identities:
                 missing.append(name)
                 continue
-            descriptor = descriptors[parent]
             try:
+                descriptor = open_app_directory(root_descriptor, parent)
+            except FileNotFoundError:
+                missing.append(name)
+                continue
+            except OSError:
+                unsafe.append(parent or '.')
+                missing.append(name)
+                continue
+            try:
+                directory_info = os.fstat(descriptor)
+                if (directory_info.st_dev, directory_info.st_ino) != identities[parent]:
+                    raise ValueError('protected app directory changed during observation')
                 info = os.stat(leaf, dir_fd=descriptor, follow_symlinks=False)
                 if info.st_uid != 0 or info.st_gid != 0:
                     unsafe.append(name)
@@ -146,16 +165,10 @@ def observe_app_files(root, expected):
                     changed.append(name)
             except FileNotFoundError:
                 missing.append(name)
-        for name, descriptor in descriptors.items():
-            for leaf in os.listdir(descriptor):
-                child = name + '/' + leaf if name else leaf
-                if child not in expected and child not in directories:
-                    unexpected.append(child)
-                    if len(unexpected) > 250000:
-                        raise ValueError('protected app has too many unexpected entries')
+            finally:
+                os.close(descriptor)
         return {'schema': 1, 'bytes_match': not (missing or changed or unexpected), 'admin_owned': not unsafe,
                 'expected_files': len(expected), 'missing': sorted(missing), 'changed': sorted(changed),
                 'unsafe': sorted(set(unsafe)), 'unexpected': sorted(unexpected)}
     finally:
-        for descriptor in descriptors.values():
-            os.close(descriptor)
+        os.close(root_descriptor)
