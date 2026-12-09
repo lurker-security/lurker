@@ -1,7 +1,7 @@
 """Exercise the public console collector with eleven deterministic local SSH responses."""
 
 from collections import Counter
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack, contextmanager, redirect_stdout
 from datetime import datetime, timedelta, timezone
 import hashlib
 from io import StringIO
@@ -31,15 +31,20 @@ import test_planner as fixtures
 
 
 class ConsoleCollectionControls(unittest.TestCase):
-    def test_deadline_late_receipt_and_duplicate_transfer_keep_snapshot_history(self):
+    @staticmethod
+    def reduced_catalog(*args, **kwargs):
+        catalog, rows = development_catalog(*args, **kwargs)
+        selected = [row for row in rows if row['id'] == 'B01']
+        recipes = {row['recipe_sha256']: catalog['recipes'][row['recipe_sha256']] for row in selected}
+        return catalog | {'recipes': recipes}, selected
+
+    @contextmanager
+    def console_round(self, started, now, withhold, run_host, catalog):
         planner = fixtures.FrozenPilotPlannerTests()
         planner.setUp()
         self.addCleanup(planner.doCleanups)
         site = planner.site
         site.output_root.mkdir(mode=0o700)
-        late_host = 'netbsd'
-        started = datetime(2026, 12, 7, tzinfo=timezone.utc)
-        cutoff = started + timedelta(days=7)
         round_id = 'eleven-host-console-control'
         root = site.output_root / 'pilots' / round_id
         identities = {}
@@ -55,13 +60,6 @@ class ConsoleCollectionControls(unittest.TestCase):
 
         launches, downloads, terminal = Counter(), Counter(), {}
         packed, prepared, lock = {}, {}, Lock()
-        late_delivered = False
-
-        def reduced_catalog(*args, **kwargs):
-            catalog, rows = development_catalog(*args, **kwargs)
-            selected = [row for row in rows if row['id'] == 'B01']
-            recipes = {row['recipe_sha256']: catalog['recipes'][row['recipe_sha256']] for row in selected}
-            return catalog | {'recipes': recipes}, selected
 
         def prepare(*args, **kwargs):
             actual = prepare_pilot(*args, **kwargs, version=fixtures.tool_identity(), identifier=round_id)
@@ -72,18 +70,18 @@ class ConsoleCollectionControls(unittest.TestCase):
             identity = identities[transport.host.id]
             with lock:
                 current = terminal.get(identity.host_id)
-                if action == 'observe' and current is None:
-                    return {'status': 'absent'}
-                if action == 'launch':
+            if action == 'launch':
+                with lock:
                     self.assertIsNone(current)
                     self.assertEqual(arguments[-1], 'lurker_lab.suites.worker')
                     self.assertEqual(Path(job_root).name, round_id)
                     launches[identity.host_id] += 1
-                    current = self.passing_host_bundle(prepared, transport.host, identity)
+                current = run_host(prepared, transport.host, identity, Path(job_root), arguments[:2])
+                with lock:
                     terminal[identity.host_id] = current
-                if identity.host_id == late_host and not late_delivered:
-                    return {'status': 'running'}
-                return current
+            if current is None:
+                return {'status': 'absent'}
+            return {'status': 'running'} if withhold(identity.host_id) else current
 
         def pack(_python, code, args, *, timeout):
             self.assertEqual(code, PACK_REMOTE)
@@ -109,7 +107,7 @@ class ConsoleCollectionControls(unittest.TestCase):
         with ExitStack() as context:
             patchers = {
                 'lurker_lab.suites.cli.load_site': lambda _path: site,
-                'lurker_lab.suites.planner.development_catalog': reduced_catalog,
+                'lurker_lab.suites.planner.development_catalog': catalog,
                 'lurker_lab.suites.planner.utc_now': lambda: started,
                 'lurker_lab.suites.coordinator.prepare_pilot': prepare,
                 'lurker_lab.suites.coordinator.inspect_hosts': lambda _hosts: (identities, {}),
@@ -119,14 +117,27 @@ class ConsoleCollectionControls(unittest.TestCase):
                 'lurker_lab.suites.coordinator.transfer_file': lambda _transport, _python, path, target:
                     str(Path(target) / (sha256_file(path) + Path(path).suffix)),
                 'lurker_lab.suites.coordinator.remote_job': job,
-                'lurker_lab.suites.coordinator.utc_now': lambda: cutoff,
+                'lurker_lab.suites.coordinator.utc_now': now,
                 'lurker_lab.suites.coordinator.subprocess': SimpleNamespace(run=copy, PIPE=subprocess.PIPE, SubprocessError=subprocess.SubprocessError),
             }
             for target, value in patchers.items():
                 context.enter_context(patch(target, value))
             context.enter_context(patch('lurker_lab.suites.fixtures.fetch_pinned', side_effect=OSError('offline control')))
             context.enter_context(redirect_stdout(StringIO()))
-            self.assertEqual(main(['pilot', '--config', 'site.toml', '--repo', str(planner.source), '--host', 'all']), 2)
+            pilot = ['pilot', '--config', 'site.toml', '--repo', str(planner.source), '--host', 'all']
+            yield SimpleNamespace(pilot=pilot, root=root, identities=identities, launches=launches, downloads=downloads,
+                                  git=planner.fixture.git)
+
+    def test_deadline_late_receipt_and_duplicate_transfer_keep_snapshot_history(self):
+        late_host = 'netbsd'
+        started = datetime(2026, 12, 7, tzinfo=timezone.utc)
+        cutoff = started + timedelta(days=7)
+        late_delivered = False
+        with self.console_round(started, lambda: cutoff, lambda host: host == late_host and not late_delivered,
+                                self.passing_host_bundle, self.reduced_catalog) as control:
+            root, identities = control.root, control.identities
+            round_id = root.name
+            self.assertEqual(main(control.pilot), 2)
             first = read_json(root / 'reports/1/results.json')
             self.assertEqual(first['counts'], {'PASS': 10, 'MISSING': 1, 'FAIL': 0, 'BLOCKED': 0, 'INVALID': 0, 'planned': 11})
             self.assertEqual(first['verdict'], 'INCOMPLETE')
@@ -142,14 +153,14 @@ class ConsoleCollectionControls(unittest.TestCase):
             self.assertEqual(second['counts'], first['counts'] | {'PASS': 11, 'MISSING': 0})
             self.assertEqual(second['verdict'], 'PASS')
             self.assertEqual({path: path.read_bytes() for path in original}, original)
-            self.assertEqual(launches, Counter({host: 1 for host in identities}))
-            self.assertEqual(downloads['transfer-' + late_host + '.tar.gz'], 2)
+            self.assertEqual(control.launches, Counter({host: 1 for host in identities}))
+            self.assertEqual(control.downloads['transfer-' + late_host + '.tar.gz'], 2)
             self.assertEqual(len(list((root / 'hosts' / late_host).iterdir())), 1)
             self.assertEqual(main(['report', '--round', round_id, '--output-root', str(root.parent), '--revision', '1']), 2)
             self.assertEqual(main(['report', '--round', round_id, '--output-root', str(root.parent)]), 0)
 
     @staticmethod
-    def passing_host_bundle(frozen, host, identity):
+    def passing_host_bundle(frozen, host, identity, _job, _request):
         plan, plan_sha = frozen['plan'], frozen['plan_sha256']
         row = next(row for row in plan['plan'] if row['host'] == host.id)
         recipes = frozen['catalog']['recipes']
