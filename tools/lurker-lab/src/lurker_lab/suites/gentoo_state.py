@@ -2,6 +2,7 @@
 
 import hashlib
 from pathlib import Path
+import re
 
 from .gentoo_database import EMPTY_FIELDS, IDENTITY_FIELDS, inspect_database
 from .gentoo_native import reference_inventory
@@ -23,8 +24,16 @@ def registration_snapshot(registration, candidate, audit):
         if path.stat().st_size > (32 * 1024**2 if name == 'CONTENTS' else 1024**2):
             raise ValueError('Portage candidate metadata projection exceeds its byte limit')
         projection[name] = path.read_bytes()
+    providers = []
+    for path in root_path(registration.parent.parent/'sys-libs', True).glob('glibc-*'):
+        root_path(path, True)
+        name = root_path(path/'PF').read_text().strip()
+        slot = root_path(path/'SLOT').read_text().strip().partition('/')[0]
+        if name == path.name and re.fullmatch(r'glibc-[0-9][A-Za-z0-9_.+-]*', name) and slot == '2.2':
+            providers.append('>=sys-libs/' + name)
     inspected = inspect_database(projection, candidate['files'], audit['directories'], candidate['version'],
-                                 candidate['source_commit'], candidate['architecture'], candidate['glibc_floor'])
+                                 candidate['source_commit'], candidate['architecture'], candidate['glibc_floor'],
+                                 native_glibc=providers[0] if len(providers) == 1 else None)
     for name, record in inspected['contents'].items():
         path = Path('/') / name
         if record['kind'] == 'obj':
@@ -51,6 +60,9 @@ def installation_evidence(registration, database, audit):
     if len(raw) != expected['bytes'] or hashlib.sha256(raw).hexdigest() != expected['sha256']:
         raise ValueError('Portage USE flags changed after registration verification')
     scope = database['scope']
-    return {'atom': '=' + scope['name'] + '-' + scope['version'] + '::' + scope['repository'],
-            'use_flags': sorted(raw.decode('utf-8', errors='strict').split()),
-            'distfile': {'name': audit['metadata']['payload'], **audit['distfile']}}
+    evidence = {'atom': '=' + scope['name'] + '-' + scope['version'] + '::' + scope['repository'],
+                'use_flags': sorted(raw.decode('utf-8', errors='strict').split()),
+                'distfile': {'name': audit['metadata']['payload'], **audit['distfile']}}
+    if 'injected_glibc_dependency' in scope:
+        evidence['injected_glibc_dependency'] = scope['injected_glibc_dependency']
+    return evidence

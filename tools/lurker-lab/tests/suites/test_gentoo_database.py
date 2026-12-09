@@ -34,8 +34,9 @@ def registration():
 
 
 class GentooDatabaseControls(unittest.TestCase):
-    def inspect(self, records, files, directories):
-        return inspect_database(records, files, directories, '0.1.0', COMMIT, 'x86_64', '2.39')
+    def inspect(self, records, files, directories, *, native_glibc=None):
+        return inspect_database(records, files, directories, '0.1.0', COMMIT, 'x86_64', '2.39',
+                                native_glibc=native_glibc)
 
     def test_native_data_has_exact_candidate_identity_and_removal_scope(self):
         actual = self.inspect(*registration())
@@ -59,6 +60,22 @@ class GentooDatabaseControls(unittest.TestCase):
                             ('lurker-0.1.0.ebuild', records['lurker-0.1.0.ebuild'] + b'pkg_postrm() { true; }\n')):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.inspect({**records, name: value}, files, directories)
+
+    def test_only_the_verified_portage_glibc_dependency_may_be_appended(self):
+        records, files, directories = registration()
+        declared = records['RDEPEND'].rstrip()
+        for provider in ('>=sys-libs/glibc-2.39', '>=sys-libs/glibc-2.43-r4'):
+            with self.subTest(provider=provider):
+                suffix = b' ' + provider.encode() + b'\n'
+                native = {**records, 'RDEPEND': declared + suffix}
+                actual = self.inspect(native, files, directories, native_glibc=provider)
+                self.assertEqual(actual['injected_glibc_dependency'], provider)
+                self.assertTrue(self.inspect(records, files, directories, native_glibc=provider)['removal_scope_valid'])
+                for changed in (declared + suffix + suffix, declared + b' >=sys-libs/glibc-9999\n',
+                                declared.replace(b'sys-fs/cryptsetup ', b'') + suffix,
+                                declared + b' app-crypt/unrelated' + suffix):
+                    with self.assertRaisesRegex(ValueError, 'runtime dependencies'):
+                        self.inspect({**records, 'RDEPEND': changed}, files, directories, native_glibc=provider)
 
     def test_undeclared_or_duplicate_use_flags_cannot_enter_the_native_implicit_set(self):
         records, files, directories = registration()
