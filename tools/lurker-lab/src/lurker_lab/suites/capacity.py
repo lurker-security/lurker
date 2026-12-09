@@ -117,6 +117,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
     elif operation in {"openbsd-reader-import", "freebsd-reader-import"}:
         allocations["reader-fixture"] = ("/var/db/lurker-lab", 2 * GIB)
         allocations["reader-auxiliary"] = ("/tmp", GIB)
+    elif operation == "freebsd-pefs-ufs2":
+        allocations["pefs-backing"] = ("/var/db/lurker-lab/freebsd-pefs-fixtures", 256 * MIB)
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)

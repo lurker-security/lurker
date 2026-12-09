@@ -25,6 +25,7 @@ from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
 from .gentoo_device_case import gentoo_ufs1_device
 from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
+from .freebsd_pefs_case import OPERATION as FREEBSD_PEFS, freebsd_pefs_case
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
 from .linux_smoke import cli_smoke
@@ -91,7 +92,7 @@ def supported_operations(host_id):
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN})
     if host_id == 'freebsd':
-        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT})
+        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT, FREEBSD_PEFS})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA})
     if host_id == "openbsd":
@@ -125,6 +126,9 @@ def execute_case(case, context):
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
+    if operation == FREEBSD_PEFS:
+        fixture = Path(context["archive"]) / "fixtures" / case.recipe["parameters"]["input"]["sha256"]
+        return freebsd_pefs_case(case, inputs, identity, state, fixture, context["lock"])
     if operation == OPENBSD_CRYFS_AUTHORIZATION:
         return openbsd_cryfs_case(case, inputs, identity, state)
     if operation in {OPENBSD_READER_IMPORT, FREEBSD_READER_IMPORT}:

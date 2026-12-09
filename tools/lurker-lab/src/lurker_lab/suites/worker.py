@@ -51,6 +51,8 @@ def required_capabilities(recipe):
         return required
     if recipe['operation'] == 'netbsd-cryfs-mapping' or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
+    if recipe['operation'] == 'freebsd-pefs-ufs2':
+        return set()
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:

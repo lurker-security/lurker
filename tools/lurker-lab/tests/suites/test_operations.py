@@ -34,9 +34,10 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
                                           "linux-ufs2-namespace", "linux-tagged-mount", "linux-create-refusal",
                                           "linux-luks-metadata"})
-                         | {"freebsd-geli-profile", "freebsd-reader-import"})
+                         | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2"})
         bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
-                                                       "freebsd-geli-profile", "freebsd-reader-import", "storage-option-refusal"}
+                                                       "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2",
+                                                       "storage-option-refusal"}
         self.assertEqual(supported_operations("dragonflybsd"), bsd_base | {"dragonfly-go-abi"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
