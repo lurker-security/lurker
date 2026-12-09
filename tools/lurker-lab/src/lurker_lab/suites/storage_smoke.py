@@ -14,11 +14,12 @@ from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .freebsd_storage_smoke import freebsd_backend_matches, freebsd_chain_matches
 from .netbsd_fixture_case import NetBSDStorageFixture
+from .netbsd_recovery_case import netbsd_missing_sidecar
 from .netbsd_storage_smoke import netbsd_backend_matches, netbsd_chain_matches
 from .storage_helper_frontend import HelperStorageFrontend
 from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
-from .storage_recipe import storage_smoke_recipe
+from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import cleanup_storage_smoke
 
 
@@ -95,7 +96,7 @@ def storage_open_chain_matches(chain,claim,identity):
 
 def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     """Run the frozen lifecycle through its installed frontend and native observations."""
-    case.guard();expected=storage_smoke_recipe(identity.host_id,case.recipe.get('id'))
+    case.guard();expected=storage_case_recipe(identity.host_id,case.recipe.get('id'))
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system not in {'Linux','FreeBSD','NetBSD'}
             or platform.system()!=identity.system or case.status!='PASS' or case.retained
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
@@ -157,6 +158,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                          'NetBSD': ('kernel_vnodes', 'kernel_cgd')}[identity.system]
             case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
                        and all(release[name] == 0 for name in (*resources, 'process_references')))
+            if phase == 'write' and expected['id'] == 'N01':
+                netbsd_missing_sidecar(case, frontend, fixture, secret)
         final=observe('verify-closed','source-identity-stable')
         case.check('source-identity-stable',final['claim']['source']==original and final['claim']['profile']==profile
                    and final['state']['status']=='closed' and final['state']['next_phase']==3)

@@ -42,12 +42,13 @@ Use `--suite storage` on a Linux, FreeBSD, or NetBSD host for the original eight
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 S04 runs the same sequence through private installed-helper JSON requests.
 Both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
+On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
 Use `--suite policy` on a Linux host for the original eight cases plus four L08 file refusals and one device refusal.
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
 Use `--suite implemented` to combine file, frontend, Linux, FreeBSD and NetBSD S03/S04, and all five Linux L08 cases.
-This gives 35 cases per Linux host, 28 on FreeBSD and NetBSD, 26 on each other BSD, and 25 on the Mac.
+This gives 35 cases per Linux host, 29 on NetBSD, 28 on FreeBSD, 26 on each other BSD, and 25 on the Mac.
 Build and install once. Run each case once. Restore the initial package state after the final case.
 All six selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
@@ -61,7 +62,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 343 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes all 344 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
