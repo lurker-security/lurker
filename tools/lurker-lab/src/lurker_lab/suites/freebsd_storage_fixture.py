@@ -8,7 +8,7 @@ from .freebsd_md_identity import freebsd_md_units
 from .freebsd_storage_identity import administrator_freebsd_storage_source, observe_freebsd_storage
 from .freebsd_storage_release import freebsd_storage_unreferenced
 from .freebsd_fstat import freebsd_fstat_empty
-from .freebsd_geli_profile import read_geli_smoke_profile
+from .freebsd_geli_profile import freebsd_geli_image_bytes, read_geli_smoke_profile
 from .freebsd_state import parse_mounts
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
@@ -56,12 +56,13 @@ def freebsd_fixture_source(claim):
     finally: os.close(parent)
     try:
         record = storage_source_record(os.fstat(descriptor))
+        expected_bytes = freebsd_geli_image_bytes(claim.get('profile_filesystem'))
         if (record['uid'] != claim['lock']['uid'] or record['gid'] != claim['gid'] or record['mode'] != 0o100600
-                or record['links'] != 1 or record['bytes'] != 536870912
+                or record['links'] != 1 or record['bytes'] != expected_bytes
                 or claim['source'] is not None and record != claim['source']):
             raise ValueError('FreeBSD fixture image differs from its original private caller source')
         sector_size = None if 'profile_filesystem' in claim else 4096
-        profile = read_geli_smoke_profile(descriptor, sector_size=sector_size)
+        profile = read_geli_smoke_profile(descriptor, sector_size=sector_size, expected_bytes=expected_bytes)
         if claim['profile'] is not None and profile != claim['profile']:
             raise ValueError('FreeBSD fixture GELI profile changed')
         if storage_source_record(os.lstat(claim['image'])) != record:
@@ -239,7 +240,8 @@ def administrator_freebsd_fixture_source():
     source = administrator_freebsd_storage_source().rsplit('\ntry:\n raw=', 1)[0]
     source += '\nFREEBSD_STORAGE_FIXTURE_BASE=' + repr(FREEBSD_STORAGE_FIXTURE_BASE) + '\n'
     source += '\n'.join(inspect.getsource(function) for function in
-                        (save_record, freebsd_md_units, freebsd_md_backing, freebsd_fstat_empty, freebsd_storage_unreferenced,
+                        (save_record, freebsd_md_units, freebsd_md_backing, freebsd_fstat_empty, freebsd_geli_image_bytes,
+                         freebsd_storage_unreferenced,
                          freebsd_fixture_directories, freebsd_fixture_source, freebsd_fixture_operation))
     source += '''
 try:

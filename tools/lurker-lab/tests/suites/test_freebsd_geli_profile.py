@@ -9,16 +9,16 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.freebsd_geli_profile import decode_geli_smoke_profile, read_geli_smoke_profile
+from lurker_lab.suites.freebsd_geli_profile import decode_geli_smoke_profile, freebsd_geli_image_bytes, read_geli_smoke_profile
 
 
 IMAGE_BYTES = 536870912
 
 
-def sector(sector_bytes=4096):
+def sector(sector_bytes=4096, image_bytes=IMAGE_BYTES):
     packet = bytearray(512)
     packet[:16] = b'GEOM::ELI\0\0\0\0\0\0\0'
-    struct.pack_into('<IIHHHQIBi', packet, 16, 7, 0x200, 22, 256, 0, IMAGE_BYTES, sector_bytes, 1, 600000)
+    struct.pack_into('<IIHHHQIBi', packet, 16, 7, 0x200, 22, 256, 0, image_bytes, sector_bytes, 1, 600000)
     packet[47:495] = bytes((index % 251) + 1 for index in range(448))
     return seal(packet)
 
@@ -29,6 +29,20 @@ def seal(packet):
 
 
 class GeliProfileControls(unittest.TestCase):
+    def test_larger_btrfs_fixture_requires_its_exact_declared_extent(self):
+        size = freebsd_geli_image_bytes('btrfs')
+        self.assertEqual(size, 4294967296)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'image'
+            with path.open('wb') as stream:
+                stream.seek(size - 512)
+                stream.write(sector(512, size))
+            with path.open('rb') as stream:
+                profile = read_geli_smoke_profile(stream.fileno(), sector_size=512, expected_bytes=size)
+                self.assertEqual(profile['provider_bytes'], size)
+                with self.assertRaises(ValueError):
+                    read_geli_smoke_profile(stream.fileno(), sector_size=512)
+
     def test_explicit_512_byte_profile_requires_matching_native_geometry(self):
         profile = decode_geli_smoke_profile(sector(512), IMAGE_BYTES, sector_size=512)
         self.assertEqual(profile['sector_bytes'], 512)

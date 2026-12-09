@@ -5,6 +5,7 @@ from pathlib import Path
 import stat
 
 from lurker_lab.environment.resources import volume
+from .freebsd_geli_profile import freebsd_geli_image_bytes
 
 
 GIB = 1024**3
@@ -123,7 +124,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",
                       "linux-luks-metadata"} or (operation == 'storage-option-refusal' and host_id != 'macos'):
         fixture = {"freebsd": "freebsd-storage-fixtures", "netbsd": "netbsd-storage-fixtures"}.get(host_id, "storage-fixtures")
-        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, GIB)
+        needed = freebsd_geli_image_bytes(recipe['parameters']['filesystem']) if operation == 'freebsd-geli-profile' else GIB
+        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, max(GIB, needed))
     elif operation in {"linux-create-policy", "linux-cross-mode"}:
         work = GIB
     elif operation == "linux-tagged-mount":

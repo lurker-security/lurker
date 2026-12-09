@@ -4,6 +4,7 @@ import os
 import secrets
 
 from .freebsd_fixture_case import FreeBSDStorageFixture
+from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_geli_recipe import freebsd_geli_recipe
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
@@ -94,7 +95,8 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
         bound = observe_fixture(case, fixture, 'bind-source', 'created-source-owned')
         source, profile = bound['claim']['source'], bound['claim']['profile']
         case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
-                   and source['mode'] == 0o100600 and source['links'] == 1 and source['bytes'] == 536870912)
+                   and source['mode'] == 0o100600 and source['links'] == 1
+                   and source['bytes'] == freebsd_geli_image_bytes(fixture.filesystem))
         case.check('geli-sector-bytes', profile['sector_bytes'])
         case.check('geli-cipher', profile['cipher'])
         case.check('geli-key-bits', profile['key_bits'])
