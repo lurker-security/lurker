@@ -19,7 +19,7 @@ from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure,run_payload_phase
 from .mounted_namespace import run_namespace_phase
 from .payload_inputs import load_payload_inputs
-from .storage_payload_profile import stable_storage_chain, storage_payload_profile
+from .storage_payload_profile import SQLITE_PROFILES, stable_storage_chain, storage_payload_profile
 from . import native_probe
 
 
@@ -43,15 +43,20 @@ def storage_payload_manifest(path):
         value=load_json(raw)
     finally:os.close(descriptor)
     policy=storage_payload_profile(value.get('profile') if isinstance(value,dict) else None)
-    required={'schema','profile','transaction','phase','uid','gid','sudo','inputs','journal','chain_request','expected_chain'}
+    sqlite = value['profile'] in SQLITE_PROFILES
+    required={'schema','profile','transaction','phase','uid','gid','sudo','journal','chain_request','expected_chain',
+              'expected_profile' if sqlite else 'inputs'}
     if policy['system']=='FreeBSD':required.add('compiler')
     if (not isinstance(value,dict) or set(value)!=required or policy['system']!=platform.system()
             or type(value['schema']) is not int or value['schema']!=1 or type(value['uid']) is not int or value['uid']!=os.getuid()
             or type(value['gid']) is not int or value['gid']!=os.getgid()
-            or value['phase'] not in {'write','namespace','append','verify'}
+            or value['phase'] not in ({'write','append','verify'} if sqlite else {'write','namespace','append','verify'})
             or not isinstance(value['transaction'],str) or re.fullmatch('[a-f0-9]{32}',value['transaction']) is None
             or value['sudo']!=policy['sudo']):
         raise ValueError('encrypted mounted payload differs from its fixed assigned profile')
+    if sqlite and (value['phase']=='write' and value['expected_profile'] is not None
+                   or value['phase']!='write' and not isinstance(value['expected_profile'],dict)):
+        raise ValueError('encrypted SQLite phase has a different original database identity')
     request=value['chain_request'];expected=value['expected_chain']
     native_key='md' if policy['system']=='FreeBSD' else 'loop'
     if (not isinstance(request,dict) or set(request)!={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
@@ -92,7 +97,8 @@ def storage_payload_manifest(path):
 def run_storage_payload(manifest,result):
     journal=Path(manifest['journal']);journal.mkdir(mode=0o700)
     atomic_json(journal/'manifest.json',manifest)
-    inputs=load_payload_inputs(manifest['inputs']);sequence=0
+    sqlite = manifest['profile'] in SQLITE_PROFILES
+    inputs=None if sqlite else load_payload_inputs(manifest['inputs']);sequence=0
     policy=storage_payload_profile(manifest['profile'])
     freebsd=policy['system']=='FreeBSD'
     python=freebsd_administrator_python() if freebsd else administrator_python()
@@ -127,7 +133,10 @@ def run_storage_payload(manifest,result):
     with MountGuard(manifest['chain_request']['mountpoint'],mount,os.getuid(),**({'probe':probe} if freebsd else {})) as guard:
         primary=None
         try:
-            if manifest['phase']=='namespace':
+            if sqlite:
+                from .mounted_sqlite import run_mounted_sqlite
+                result['receipt']=run_mounted_sqlite(guard,manifest['phase'],journal/manifest['phase'],manifest['expected_profile'])
+            elif manifest['phase']=='namespace':
                 result['receipt']=run_namespace_phase(guard,inputs,'write',journal/'namespace')
             else:result['receipt']=run_payload_phase(guard,inputs,manifest['phase'],journal/manifest['phase'])
         except BaseException as error:

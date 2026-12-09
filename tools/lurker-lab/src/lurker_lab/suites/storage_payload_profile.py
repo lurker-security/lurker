@@ -1,11 +1,15 @@
 """Fixed mounted payload profiles and persistent native source-chain facts."""
 
+SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1')
+
 
 def storage_payload_profile(name):
     profiles = {
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'native-linux-encrypted-control-v1': ('Linux', 'encrypted-controls', '/usr/bin/sudo', 'btrfs', True),
         'installed-freebsd-storage-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
+        'installed-linux-sqlite-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
+        'installed-freebsd-sqlite-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
     }
     if not isinstance(name, str) or name not in profiles:
         raise ValueError('encrypted payload profile is not implemented')

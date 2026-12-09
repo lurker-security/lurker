@@ -68,6 +68,25 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
         self.value['profile'] = 'installed-linux-storage-v1'
         with self.assertRaises(ValueError): self.load()
 
+    def test_sqlite_uses_the_same_complete_native_chain_and_preserves_first_failure(self):
+        self.value.update(profile='installed-freebsd-sqlite-v1',expected_profile=None)
+        self.value.pop('inputs')
+        self.assertEqual(self.load(),self.value)
+        receipt={'phase':'write','status':'FAIL','first_failure':'sql-wal-mode',
+                 'actions':[{'id':'sql-wal-mode','status':'FAIL'}]}
+        response=self.response('native-sqlite',self.value['expected_chain'])
+        with patch.object(control,'load_payload_inputs',side_effect=AssertionError('SQL has no PDF inputs')), \
+             patch.object(control,'freebsd_administrator_python',return_value='/usr/local/bin/python3.12'), \
+             patch.object(control.native_probe,'native_query',side_effect=[response,ValueError('later source error')]), \
+             patch.object(control,'compile_mount_probe',return_value={'system':'FreeBSD'}), \
+             patch.object(control,'NativeMountProbe',return_value=Mock()), \
+             patch.object(control,'MountGuard',return_value=MagicMock()), \
+             patch('lurker_lab.suites.mounted_sqlite.run_mounted_sqlite',side_effect=PayloadFailure(receipt)):
+            result={}
+            with self.assertRaises(PayloadFailure):control.run_storage_payload(self.value,result)
+        self.assertEqual(result['receipt'],receipt)
+        self.assertEqual(result['source_after_error_type'],'ValueError')
+
     def test_native_probe_runs_as_caller_and_root_receives_only_the_fixed_readonly_observer(self):
         response = self.response('native', self.value['expected_chain'])
         compiled, probe = {'system': 'FreeBSD'}, Mock()

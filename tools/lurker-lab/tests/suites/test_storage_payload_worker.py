@@ -58,6 +58,16 @@ class StoragePayloadManifestControls(unittest.TestCase):
         self.assertEqual(code,1);self.assertEqual(events[:2],['first','second'])
         self.assertTrue(events[2]['native_children_terminal']);self.assertFalse(events[2]['product_qualification'])
 
+    def test_sqlite_profile_requires_original_file_identity_and_has_no_public_payload_input(self):
+        self.value.update(profile='installed-linux-sqlite-v1',expected_profile=None)
+        self.value.pop('inputs')
+        self.assertEqual(self.load(),self.value)
+        original=json.loads(json.dumps(self.value))
+        for changes in ({'phase':'namespace'},{'expected_profile':{'foreign':1}}, {'inputs':'/outside'},
+                        {'phase':'append'}, {'profile':'installed-linux-storage-v1'}):
+            self.value=original|changes
+            with self.assertRaises(ValueError):self.load()
+
     def test_manifest_fifo_link_and_writable_or_oversized_file_refuse_before_reading(self):
         os.mkfifo(self.path)
         with self.assertRaises(ValueError):storage_payload_manifest(self.path)
