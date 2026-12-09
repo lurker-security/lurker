@@ -39,6 +39,14 @@ class GeliProfileControls(unittest.TestCase):
             with self.subTest(size=size), self.assertRaises(ValueError):
                 decode_geli_smoke_profile(sector(512), IMAGE_BYTES, sector_size=size)
 
+    def test_profile_observation_reports_either_supported_sector_for_case_comparison(self):
+        for size in (512, 4096):
+            with self.subTest(size=size):
+                profile = decode_geli_smoke_profile(sector(size), IMAGE_BYTES, sector_size=None)
+                self.assertEqual(profile['sector_bytes'], size)
+        with self.assertRaises(ValueError):
+            decode_geli_smoke_profile(sector(1024), IMAGE_BYTES, sector_size=None)
+
     def test_native_layout_projects_only_fixed_public_profile_fields(self):
         packet = sector()
         profile = decode_geli_smoke_profile(packet, IMAGE_BYTES)
