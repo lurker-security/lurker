@@ -11,6 +11,12 @@ Use the [host setup implementation plan](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLA
 Install the tool outside the product checkout. Accept the product repository as an explicit input.
 Record the tools commit as the suite commit. Permit the product commit and the suite commit to differ.
 
+## Host administration boundary
+
+Apply the [host administration boundary](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md#host-administration-boundary) to every suite command and campaign. Use the eleven SSH hosts and the passwordless sudo accounts supplied by the site administrator. The coordinator plans runs and collects results. Native workers may change the target OS and assigned fixtures as specified by each case. Keep VM provisioning, hypervisor operations, and root disk resizing outside the suite.
+
+If a case needs more space, record the path, required space, and available space. Mark the affected case blocked. If a campaign needs an external event, such as a power cut, the administrator or an authorized lab agent supplies that event separately. Record the campaign as blocked if the event is unavailable.
+
 ## Code and command interfaces
 
 Put the implementation under `tools/lurker-lab/src/lurker_lab/suites/`.
