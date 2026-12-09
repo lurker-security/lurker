@@ -24,6 +24,7 @@ from .linux_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
+from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
 from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
 from .macos_directory_case import ROUTES as MACOS_DIRECTORY_ROUTES, macos_directory_recipe
 from .macos_reopen import macos_reopen_recipe
@@ -173,6 +174,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
         if suite == "macos-reopen":
             additions.extend(macos_reopen_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
+            additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)
+            additions.append(macos_ufs_rename_recipe())
+            additions.extend(macos_fuse_reopen_recipe(backend) for backend in MACOS_FUSE_REOPEN_BACKENDS)
         if suite == "macos-platform":
             additions.extend(macos_guardian_recipe(filesystem, negative) for filesystem in MACOS_GUARDIAN_ROUTES
                              for negative in (False, True))
