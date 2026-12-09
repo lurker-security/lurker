@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
@@ -34,6 +35,12 @@ class GeliControlFailureChecks(unittest.TestCase):
                 out = ('Geom name: md7\nProviders:\n1. Name: md7\nMediasize: 536870912 (512M)\n'
                        'Sectorsize: 512\nMode: r0w0e0\ntype: vnode\naccess: read-write\nlength: 536870912\n'
                        'ident: MD-DEV' + str(info.st_dev) + '-INO' + str(inode) + '\nunit: 7\n').encode()
+            elif label.endswith('geli-owner'):
+                parent = 'md8' if fault == 'geli-source-mismatch' else 'md7'
+                out = ('Geom name: md7.eli\nState: ACTIVE\nEncryptionAlgorithm: AES-XTS\nKeyLength: 256\n'
+                       'Crypto: software\nVersion: 7\nUsedKey: 0\nFlags: AUTORESIZE\nKeysAllocated: 1\nKeysTotal: 1\n'
+                       'Providers:\n1. Name: md7.eli\nMediasize: 536866816\nSectorsize: 4096\nMode: r0w0e0\n'
+                       'Consumers:\n1. Name: ' + parent + '\nMediasize: 536870912\nSectorsize: 512\nMode: r1w1e1\n').encode()
             directory = journal / label
             directory.mkdir()
             stdout, stderr = directory / 'stdout', directory / 'stderr'
@@ -41,12 +48,16 @@ class GeliControlFailureChecks(unittest.TestCase):
             stderr.write_bytes(b'')
             return {'exit': code, 'stdout': {'path': str(stdout)}, 'stderr': {'path': str(stderr)}}
         children = []
-        def initialize(*args):
-            calls.append(['private-geli-init'])
-            if fault == 'pending-init':
+        credentials = []
+        def private_operation(journal, unit, action, credential):
+            calls.append(['private-geli-' + action])
+            credentials.append(credential)
+            if fault == 'pending-' + action:
                 children.append(Mock(poll=Mock(return_value=None)))
-                raise RuntimeError('fixed simulated pending native initializer')
-            return {'exit': 1 if fault == 'init-refused' else 0, 'stdin_closed': True, 'output': 'discard'}
+                raise RuntimeError('fixed simulated pending native operation')
+            if len(credentials) > 1:
+                self.assertEqual(credentials[0], credential)
+            return {'exit': 1 if fault == action + '-refused' else 0, 'stdin_closed': True, 'output': 'discard'}
         def save(path, value):
             Path(path).write_text(json.dumps(value))
         with patch.object(control, 'guard_owner', return_value=owner), \
@@ -55,7 +66,7 @@ class GeliControlFailureChecks(unittest.TestCase):
              patch('pathlib.Path.resolve', autospec=True, side_effect=lambda path, **kwargs: path), \
              patch('platform.system', return_value='FreeBSD'), \
              patch.object(control, 'native_query', side_effect=query), \
-             patch.object(control, 'private_geli_init', side_effect=initialize), \
+             patch.object(control, 'private_geli_operation', side_effect=private_operation), \
              patch.object(control, 'read_geli_smoke_profile', return_value={'fixed': True}), \
              patch.object(control, 'decode_geli_smoke_profile', side_effect=ValueError('checksum refused')), \
              patch.object(control, 'save_record', side_effect=save), \
@@ -88,6 +99,29 @@ class GeliControlFailureChecks(unittest.TestCase):
         self.assertTrue((root / 'image').exists())
         self.assertFalse(any('-d' in argv for argv in calls))
 
+    def test_pending_or_refused_attachment_keeps_source_without_guessing_crypto_release(self):
+        for fault in ('pending-attach', 'attach-refused'):
+            with self.subTest(fault=fault):
+                value, calls, root = self.execute(fault)
+                self.assertEqual((value['status'], value['clean']), ('FAIL', False))
+                self.assertTrue((root / 'image').exists())
+                self.assertFalse(any('-d' in argv or 'detach' in argv for argv in calls))
+                self.assertEqual(calls.count(['private-geli-attach']), 1)
+
+    def test_changed_geli_consumer_prevents_crypto_and_md_detach(self):
+        value, calls, root = self.execute('geli-source-mismatch')
+        self.assertEqual((value['status'], value['clean']), ('FAIL', False))
+        self.assertTrue((root / 'image').exists())
+        self.assertFalse(any('-d' in argv or 'detach' in argv for argv in calls))
+
+    def test_original_crypto_detaches_before_original_md_and_source_retirement(self):
+        value, calls, root = self.execute(None)
+        self.assertEqual((value['status'], value['clean']), ('PASS', True))
+        self.assertTrue(value['geli_detached'])
+        self.assertFalse((root / 'image').exists())
+        self.assertLess(calls.index(['/sbin/geli', 'detach', '/dev/md7.eli']),
+                        calls.index(['/sbin/mdconfig', '-d', '-u', 'md7']))
+
     def test_kernel_source_mismatch_withholds_initialization_and_device_removal(self):
         value, calls, root = self.execute('kernel-source-mismatch')
         self.assertEqual((value['status'], value['clean']), ('FAIL', False))
@@ -108,3 +142,55 @@ class GeliControlFailureChecks(unittest.TestCase):
         self.assertIn('sys.stdin.buffer.read(16385)', source)
         self.assertNotIn('from lurker_lab', source)
         self.assertNotIn('sys.path', source)
+
+
+class GeliPrivateInputChecks(unittest.TestCase):
+    def test_same_private_credential_uses_stdin_only_for_fixed_init_and_attach(self):
+        credential = b'private-generated-credential-' + b'x'*16
+        process = Mock(pid=123, returncode=0, stdin=Mock(closed=True))
+        records = []
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(control, 'root_path', side_effect=lambda value, *args: Path(value)), \
+             patch.object(control, 'save_record', side_effect=lambda path, value: records.append((str(path), value))), \
+             patch('subprocess.Popen', return_value=process) as launch:
+            for action in ('init', 'attach'):
+                result = control.private_geli_operation(directory, 'md7', action, credential)
+                self.assertEqual((result['exit'], result['stdin_closed'], result['output']), (0, True, 'discard'))
+                self.assertEqual(process.communicate.call_args.kwargs, {'input': credential + b'\n', 'timeout': 60})
+            self.assertEqual(launch.call_args_list[1].args[0], ['/sbin/geli', 'attach', '-j', '-', '/dev/md7'])
+            self.assertEqual(launch.call_args_list[0].args[0], ['/sbin/geli', 'init', '-B', 'none', '-e', 'AES-XTS',
+                             '-l', '256', '-s', '4096', '-i', '600000', '-J', '-', '/dev/md7'])
+            for call in launch.call_args_list:
+                self.assertEqual((call.kwargs['stdout'], call.kwargs['stderr']), (subprocess.DEVNULL, subprocess.DEVNULL))
+                self.assertNotIn(credential.decode(), str(call))
+        self.assertNotIn(credential.decode(), json.dumps(records))
+
+    def test_timeout_or_birth_publication_failure_keeps_original_process_without_signals(self):
+        for fault in ('timeout', 'journal'):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
+                process = Mock(pid=123, poll=Mock(return_value=None))
+                if fault == 'timeout':
+                    process.communicate.side_effect = subprocess.TimeoutExpired('fixed-geli-attach', 60)
+                def save(path, value):
+                    if fault == 'journal' and path.name == 'attach-process.json':
+                        raise OSError('fixed publication refusal')
+                children = []
+                with patch.object(control, 'root_path', side_effect=lambda value, *args: Path(value)), \
+                     patch.object(control, 'save_record', side_effect=save), \
+                     patch.object(control, '_probe_children', children, create=True), \
+                     patch('subprocess.Popen', return_value=process), self.assertRaises((OSError, subprocess.TimeoutExpired)):
+                    control.private_geli_operation(directory, 'md7', 'attach', b'x'*43)
+                self.assertEqual(children, [process])
+                process.kill.assert_not_called()
+                process.terminate.assert_not_called()
+                if fault == 'journal':
+                    process.communicate.assert_not_called()
+
+    def test_unknown_actions_units_or_non_generated_credentials_never_launch(self):
+        with patch('subprocess.Popen') as launch:
+            for unit, action, credential in [('md00', 'init', b'x'*43), ('md7', 'detach', b'x'*43),
+                                             ('md7', 'attach', b'x'*31), ('md7', 'attach', b'x'*43 + b'\n'),
+                                             ('md7', 'attach', 'x'*43), ('md7', 'attach', b'x'*129)]:
+                with self.assertRaises(ValueError):
+                    control.private_geli_operation('/unreached', unit, action, credential)
+            launch.assert_not_called()

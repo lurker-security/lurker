@@ -59,12 +59,15 @@ class NativeGeliProfileControls(unittest.TestCase):
             self.assertEqual((value['scope'], value['product_qualification']), ('native-freebsd-geli-profile-control', False))
             self.assertEqual(value['status'], 'PASS', value)
             self.assertEqual((value['init']['exit'], value['init']['stdin_closed'], value['init']['output']), (0, True, 'discard'))
+            self.assertEqual((value['attach']['exit'], value['attach']['stdin_closed'], value['attach']['output']), (0, True, 'discard'))
             self.assertEqual((value['profile']['flags'], value['profile']['iterations']), (0x200, 600000))
             self.assertEqual(value['md_identity']['identity_authority'], 'geom-md-vnode-ident')
             self.assertEqual(value['md_identity']['bytes'], 536870912)
             self.assertGreater(value['md_identity']['source_inode'], 0)
+            self.assertEqual(value['geli_identity']['consumer'], value['md_identity']['unit'])
+            self.assertEqual((value['geli_identity']['bytes'], value['geli_identity']['readonly']), (536866816, False))
             self.assertTrue(all(value.get(name) is True for name in
-                                ('changed_checksum_refused', 'md_detached', 'image_removed', 'inventory_restored', 'clean')))
+                                ('changed_checksum_refused', 'geli_detached', 'md_detached', 'image_removed', 'inventory_restored', 'clean')))
         finally:
             clean = not uncertain and value is not None and value.get('clean') is True
             if clean:
