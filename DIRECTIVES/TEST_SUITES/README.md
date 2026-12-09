@@ -33,10 +33,10 @@ See [the Linux desktop storage contract](DESKTOP_STORAGE.md). Non-Linux S06 rema
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
 
-Select `lurker-test pilot --suite storage` on a Linux host for the original eight cases plus S03 and S04.
+Select `lurker-test pilot --suite storage` on a Linux or FreeBSD host for the original eight cases plus S03 and S04.
 S03 runs the installed CLI through create, three opens, mounted payload checks, and ordinary closes.
 S04 runs the same lifecycle through private installed-helper JSON requests.
-Both cases verify the native source chain and final release. Non-Linux S03/S04 remain unavailable.
+Both cases verify the native source chain and final release. S03/S04 on the other OS profiles remain unavailable.
 See [the installed storage contract](STORAGE_FRONTENDS.md). Native acceptance requires an installed-product receipt.
 
 Select `lurker-test pilot --suite policy` on a Linux host for the original eight cases plus five L08 refusals.
@@ -44,8 +44,8 @@ Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced lo
 This selection gives no physical-device qualification credit.
 
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 26 per BSD host, and 25 on the Mac.
-The coordinator writes one development round report and eleven host reports for the 339 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 28 on FreeBSD, 26 on each other BSD, and 25 on the Mac.
+The coordinator writes one development round report and eleven host reports for the 341 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
@@ -87,7 +87,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Mounted payload contract](MOUNTED_PAYLOAD.md) | Fixed storage input lock and native descriptor identity before mounted payload I/O. |
 | [Mounted namespace contract](MOUNTED_NAMESPACE.md) | Ordered namespace actions, protected payload snapshots, and unrelated-account access controls. |
 | [Installed storage frontends](STORAGE_FRONTENDS.md) | S03/S04 command recipes, private helper JSON, package admission, and lifecycle gates. |
-| [FreeBSD storage observations](FREEBSD_STORAGE.md) | GELI profile reader and remaining native S03/S04 admission work; those cases remain unregistered. |
+| [FreeBSD storage observations](FREEBSD_STORAGE.md) | GELI profile, native source chain, and installed S03/S04 lifecycle admission. |
 | [Linux create policy](LINUX_CREATE_POLICY.md) | L08 file and owned-device refusals, exact diagnostics, unchanged bytes, session absence, and cleanup. |
 | [Storage lifecycle](STORAGE.md) | V01–V10. Check inner filesystems, directory backings, readers, credentials and persistence. |
 | [Application and recovery](REGRESSION.md) | R01–R08. Check application data, close, worker loss and frontend interchange. |
