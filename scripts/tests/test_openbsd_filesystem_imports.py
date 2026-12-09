@@ -5,8 +5,10 @@ import hashlib
 import importlib.util
 import io
 from pathlib import Path
+import stat
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -58,6 +60,36 @@ class OpenBSDImportAssertions(unittest.TestCase):
                 self.assertEqual(error.exception.errno, errno.ENOSPC)
             with self.assertRaisesRegex(RuntimeError, "accepted a new file"):
                 IMPORTS.refused_write(directory)
+
+    def test_reader_extent_requires_one_matching_terminal_partition(self):
+        label = "bytes/sector: 512\ntotal sectors: 1024\n  a: 960 64 MSDOS\n  c: 1024 0 unused\n"
+        self.assertEqual(IMPORTS.reader_extent(label, 524288, 491520),
+                         {"offset": 32768, "bytes": 491520, "image_bytes": 524288})
+        invalid = [label.replace("960", "959"), label + "  a: 960 64 unused\n",
+                   label.replace("MSDOS", "unused"), label.replace("512", "4096"),
+                   label + "total sectors: 1024\n"]
+        for changed in invalid:
+            with self.subTest(label=changed), self.assertRaises(ValueError):
+                IMPORTS.reader_extent(changed, 524288, 491520)
+        with self.assertRaisesRegex(ValueError, "does not fit"):
+            IMPORTS.reader_extent(label, 524288, 491521)
+
+    def test_native_mapping_requires_private_regular_file_and_same_inode(self):
+        path = mock.Mock(spec=Path)
+        path.__str__ = mock.Mock(return_value="/tmp/.veracrypt_aux_mnt1/volume")
+        info = SimpleNamespace(st_uid=0, st_mode=stat.S_IFREG | 0o600, st_dev=14, st_ino=73, st_size=524288)
+        path.lstat.return_value = info
+        observation = "vnd2: covering /tmp/.veracrypt_aux_mnt1/volume on fusefs, inode 73"
+        self.assertEqual(IMPORTS.owned_auxiliary(observation, "vnd2", path),
+                         {"device": 14, "inode": 73, "bytes": 524288})
+        invalid = [observation.replace("inode 73", "inode 74"), observation.replace("vnd2", "vnd7"),
+                   observation.replace("/volume", "/other")]
+        for changed in invalid:
+            with self.subTest(observation=changed), self.assertRaises(ValueError):
+                IMPORTS.owned_auxiliary(changed, "vnd2", path)
+        info.st_mode = stat.S_IFREG | 0o644
+        with self.assertRaises(ValueError):
+            IMPORTS.owned_auxiliary(observation, "vnd2", path)
 
     def test_create_rejection_requires_a_policy_diagnostic_and_no_target(self):
         with tempfile.TemporaryDirectory() as root:
