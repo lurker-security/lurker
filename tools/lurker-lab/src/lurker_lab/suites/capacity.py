@@ -125,6 +125,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
     elif operation == "freebsd-guardian-file":
         image = freebsd_geli_image_bytes(recipe["parameters"]["filesystem"])
         allocations["guardian-file-fixture"] = (FREEBSD_GUARDIAN_FIXTURE_ROOT, 2 * image + 256 * MIB)
+    elif operation in {"macos-native-guardian", "macos-ufs2-rename"} and not recipe['parameters']['negative']:
+        work = 2 * recipe['parameters']['image_mib'] * MIB
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
