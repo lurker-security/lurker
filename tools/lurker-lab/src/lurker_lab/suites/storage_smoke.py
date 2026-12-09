@@ -1,4 +1,4 @@
-"""Installed Linux CLI and private-helper storage sequences."""
+"""Installed native CLI and private-helper storage sequences."""
 
 import os
 import platform
@@ -11,6 +11,8 @@ from .mount_paths import mount_root_metadata,open_mount_directory
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
+from .freebsd_fixture_case import FreeBSDStorageFixture
+from .freebsd_storage_smoke import freebsd_backend_matches, freebsd_chain_matches
 from .storage_helper_frontend import HelperStorageFrontend
 from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
@@ -42,7 +44,8 @@ def storage_original_command_terminal(result):
     return True
 
 
-def storage_default_backend_matches(profile):
+def storage_default_backend_matches(profile,system='Linux'):
+    if system=='FreeBSD':return freebsd_backend_matches(profile)
     return (isinstance(profile,dict) and profile.get('format')=='luks2' and profile.get('cipher')=='aes-xts-plain64'
             and profile.get('key_bits')==512 and profile.get('kdf')=='argon2id'
             and profile.get('metadata_copies')==2 and profile.get('metadata_checksums_valid') is True)
@@ -72,6 +75,7 @@ def helper_opened_source_matches(result,chain,phase):
 
 
 def storage_open_chain_matches(chain,claim,identity):
+    if identity.system=='FreeBSD':return freebsd_chain_matches(chain,claim,identity)
     try:
         return (chain['system']=='Linux' and chain['boot']==identity.boot and chain['image']==claim['image']
                 and chain['source']==claim['source'] and chain['profile']==claim['profile']
@@ -85,13 +89,14 @@ def storage_open_chain_matches(chain,claim,identity):
     except (KeyError,TypeError):return False
 
 
-def linux_storage_smoke(case,inputs,identity,state,archive,owner):
+def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     """Run the frozen lifecycle through its installed frontend and native observations."""
     case.guard();expected=storage_smoke_recipe(identity.host_id,case.recipe.get('id'))
-    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system!='Linux'
-            or platform.system()!='Linux' or case.status!='PASS' or case.retained
+    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system not in {'Linux','FreeBSD'}
+            or platform.system()!=identity.system or case.status!='PASS' or case.retained
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
-        raise ValueError('installed storage lifecycle requires its original frozen assigned Linux recipe')
+        raise ValueError('installed storage lifecycle requires its original frozen assigned native recipe')
+    linux=identity.system=='Linux'
     environment=private_environment(case,inputs);helper=expected['parameters']['frontend']=='helper'
     frontend=(HelperStorageFrontend(case,inputs,identity,state,environment,owner=owner) if helper else
               CliStorageFrontend(case,inputs,identity,state,environment,owner=owner))
@@ -100,7 +105,7 @@ def linux_storage_smoke(case,inputs,identity,state,archive,owner):
     if before.get('valid') is not True:
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
-    try:fixture=LinuxStorageFixture(case,inputs,identity,environment,owner)
+    try:fixture=(LinuxStorageFixture if linux else FreeBSDStorageFixture)(case,inputs,identity,environment,owner)
     except (OSError,ValueError):
         case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
     ready=False;secret=None;cleanup=None
@@ -122,14 +127,14 @@ def linux_storage_smoke(case,inputs,identity,state,archive,owner):
         bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
                    and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
-                   and (not helper or helper_created_source_matches(created,original,identity.uid,os.getgid())))
-        case.check('created-backend-match',storage_default_backend_matches(profile))
+                   and (not helper or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
+        case.check('created-backend-match',storage_default_backend_matches(profile,identity.system))
         for phase in ('write','append','verify'):
-            opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,source=original)
+            opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,**({'source':original} if linux else {}))
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
             chain=opened['state']['current_chain']
             case.check('open-'+phase+'-source-chain-match',storage_open_chain_matches(chain,bound,identity)
-                       and (not helper or helper_opened_source_matches(opened_result,chain,phase)))
+                       and (not helper or not linux or helper_opened_source_matches(opened_result,chain,phase)))
             try:
                 with fixture.mount_guard() as guard:mounted=guard.check()
             except (OSError,ValueError):mounted=None
@@ -143,7 +148,8 @@ def linux_storage_smoke(case,inputs,identity,state,archive,owner):
             case.check('close-'+phase+'-original-processes-terminal',storage_original_command_terminal(closed) and not case.retained)
             released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')
             case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
-                       and released['state']['release']['kernel_loops']==0 and released['state']['release']['process_references']==0)
+                       and released['state']['release']['kernel_loops' if linux else 'kernel_mds']==0
+                       and released['state']['release']['process_references']==0)
         final=observe('verify-closed','source-identity-stable')
         case.check('source-identity-stable',final['claim']['source']==original and final['claim']['profile']==profile
                    and final['state']['status']=='closed' and final['state']['next_phase']==3)
@@ -159,3 +165,9 @@ def linux_storage_smoke(case,inputs,identity,state,archive,owner):
     if ready:
         case.check('native-inventory-restored',cleanup['inventory_restored'])
         case.check('cleanup-complete',cleanup['clean'])
+
+
+def linux_storage_smoke(case,inputs,identity,state,archive,owner):
+    if identity.system!='Linux':
+        raise ValueError('Linux installed storage requires its assigned native host')
+    return installed_storage_smoke(case,inputs,identity,state,archive,owner)
