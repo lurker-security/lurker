@@ -47,7 +47,7 @@ def bounded_storage_input(root,name,limit):
 def prepare_storage_case_inputs(case,archive):
     case.guard();pins=storage_sources()
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or case.status!='PASS' or case.retained
-            or case.recipe.get('operation') not in {'cli-storage','helper-storage'}
+            or case.recipe.get('operation') not in {'cli-storage','helper-storage','desktop-storage'}
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):
         raise ValueError('storage inputs require the original installed case and its next frozen assertion')

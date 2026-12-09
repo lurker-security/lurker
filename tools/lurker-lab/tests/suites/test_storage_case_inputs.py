@@ -11,6 +11,7 @@ from unittest.mock import patch
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
 from lurker_lab.suites.storage_case_inputs import bounded_storage_input,prepare_storage_case_inputs
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 
@@ -48,6 +49,17 @@ class StorageCaseInputControls(unittest.TestCase):
             self.assertNotEqual((target/name).stat().st_ino,(self.archive/'fixtures'/self.pins[name]['sha256']).stat().st_ino)
         self.assertEqual(self.case.steps[-1]['id'],'pinned-inputs-match');self.assertEqual(self.case.steps[-1]['status'],'PASS')
         with self.assertRaises(ValueError):prepare_storage_case_inputs(self.case,self.archive)
+
+    def test_desktop_recipe_requires_the_same_complete_pinned_inputs_before_storage_mutation(self):
+        recipe=desktop_storage_recipe('debian');recipe['parameters']['inputs']=self.pins
+        planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
+                 'assertions':[step['id'] for step in recipe['assertions']]}
+        case=Case(self.case.plan,planned,recipe,'1'*64,self.root/'desktop-results',self.root/'desktop-work')
+        for step in recipe['assertions'][:4]:case.check(step['id'],True)
+        target=prepare_storage_case_inputs(case,self.archive)
+        self.assertEqual({path.name:path.read_bytes() for path in target.iterdir()},self.content)
+        self.assertEqual(case.steps[-1]['id'],'pinned-inputs-match')
+        self.assertEqual(case.cleanup,'not-needed')
 
     def test_unavailable_pdf_blocks_before_materialization_and_does_not_redefine_its_pin(self):
         record=self.lock['payloads']['ethereum.pdf'];record.update(available=False,path=None,problem='pinned-input-unavailable')
