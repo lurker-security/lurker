@@ -167,6 +167,7 @@ def main():
     for backing in backings:
         extent = case / backing
         extent.mkdir(mode=0o711)
+        extent.chmod(0o711)
         record = run_backing(extent, backing, login, args)
         output["runs"].append(record)
         if not record["resources_restored"]:
