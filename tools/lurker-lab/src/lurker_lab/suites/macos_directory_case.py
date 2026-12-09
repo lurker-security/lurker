@@ -14,8 +14,7 @@ from .macos_backing import DRIVERS, IMAGE_BYTES, MOUNT_TYPES, backing_file, exac
 from .macos_directory_payload import APPLEDOUBLE
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
 from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
-from .mount_paths import open_mount_directory
-from .mount_probe import NativeMountProbe, compile_mount_probe
+from .mount_probe import case_mount_probe
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .payload_spec import storage_sources
 from .pkg_inputs import administrator_file
@@ -88,13 +87,6 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         self.case.add_evidence(label + '-observation', observed)
         return value, observed
 
-    def read_mount(self, path):
-        descriptor = open_mount_directory(str(path))
-        try:
-            return self.probe.identity(str(path), descriptor)
-        finally:
-            os.close(descriptor)
-
     def mounts(self, label, *, cleanup=False):
         return self.native(label + '-mounts', ['/sbin/mount'], cleanup=cleanup).decode('utf-8')
 
@@ -119,7 +111,7 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         return backing_file(self.source, self.filesystem)
 
     def ensure_backing(self, table):
-        mount = self.read_mount(self.backing)
+        mount = self.probe.read_mount(str(self.backing))
         if (self.launch is None or backing_file(self.source, self.filesystem) != self.launch['source']
                 or mount_record(table, str(self.backing)) != self.launch['mount'] or mount['root']['device'] != self.launch['device']
                 or mount != self.backing_mount or mount['filesystem'] not in MOUNT_TYPES[self.filesystem]
@@ -131,7 +123,7 @@ class MacDirectoryLifecycle(MacImageLifecycle):
     def observe(self, label, *, cleanup=False):
         table = self.mounts(label, cleanup=cleanup)
         backing = self.ensure_backing(table)
-        mount = self.read_mount(self.mountpoint)
+        mount = self.probe.read_mount(self.mountpoint)
         vault = self.vault.lstat()
         if (not exact_transport(mount_record(table, self.mountpoint), 'fuse-t', 'local', 'fskit')
                 or mount['filesystem'] != 'fuse-t' or mount['readonly'] is not False
@@ -179,7 +171,7 @@ class MacDirectoryLifecycle(MacImageLifecycle):
     def create_backed_vault(self, passphrase):
         case = self.case
         self.mount_before = sorted(self.mounts('directory-before').splitlines())
-        self.compile_probe()
+        self.compiled, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
         source = self.format_backing()
         case.add_evidence('raw-backing', source)
         case.check('raw-backing-identified', True)
@@ -189,7 +181,7 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         operation, ready = self.controlled_worker('macos_backing', 'start-backing', request)
         if operation['exit'] == 0 and ready.get('ready') is True and ready['source'] == source:
             self.launch = ready
-            self.backing_mount = self.read_mount(self.backing)
+            self.backing_mount = self.probe.read_mount(str(self.backing))
             self.ensure_backing(self.mounts('backing-opened'))
         case.check('local-macfuse-backing', self.launch is not None)
         self.terminal('create', 'create', [str(self.vault)], passphrase)
@@ -211,15 +203,6 @@ class MacDirectoryLifecycle(MacImageLifecycle):
             case.check(label + '-plain-mount-released', mount_record(self.mounts(label + '-released'), self.mountpoint) is None)
             self.volume = None
         case.check('backing-driver-retired', self.retire_backing('directory-retire'))
-
-    def compile_probe(self):
-        def query(argv):
-            result = self.case.operation('compile-native-mount-probe', argv, self.case.work, self.environment, timeout_seconds=60)
-            return result | {'stderr': Path(result['log']).read_text().strip()}
-
-        self.compiled = compile_mount_probe(self.case.work / 'mount-probe', self.inputs.tools['cc'], query)
-        self.probe = NativeMountProbe(self.compiled)
-        self.case.add_evidence('mount-observer', self.compiled)
 
     def verify_payload(self, label, phase):
         request = {'backend': self.backend, 'phase': phase, 'compiled': self.compiled, 'mount': self.volume,

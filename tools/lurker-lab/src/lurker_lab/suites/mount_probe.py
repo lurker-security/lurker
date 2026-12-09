@@ -71,6 +71,16 @@ def compile_mount_probe(directory, compiler, query):
             'source_sha256':hashlib.sha256(source).hexdigest(),'argv':argv}
 
 
+def case_mount_probe(case, compiler, environment):
+    def query(argv):
+        result = case.operation('compile-native-mount-probe', argv, case.work, environment, timeout_seconds=60)
+        return result | {'stderr': Path(result['log']).read_text().strip()}
+
+    compiled = compile_mount_probe(case.work / 'mount-probe', compiler, query)
+    case.add_evidence('mount-observer', compiled)
+    return compiled, NativeMountProbe(compiled)
+
+
 class NativeMountProbe:
     def __init__(self, compiled, openbsd_authority=None):
         if os.geteuid() == 0 or platform.system() not in NATIVE_MOUNT_SYSTEMS or compiled['system'] != platform.system():
@@ -138,6 +148,13 @@ class NativeMountProbe:
                 raise ValueError('native mounted path no longer matches its held descriptor')
         finally:os.close(current)
         return observed
+
+    def read_mount(self, path):
+        descriptor = open_mount_directory(path)
+        try:
+            return self.identity(path, descriptor)
+        finally:
+            os.close(descriptor)
 
     def same_mount(self, descriptor, expected):
         observed = self._observe(descriptor,expected['root'],expected['mountpoint'])
