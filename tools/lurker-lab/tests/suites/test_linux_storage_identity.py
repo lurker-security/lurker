@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.linux_storage_identity import (administrator_storage_source,luks2_header_identity,
-                                                      observe_linux_storage)
+                                                      linux_storage_route,observe_linux_storage)
 
 
 class LuksHeaderIdentityControls(unittest.TestCase):
@@ -115,3 +115,27 @@ class FrozenNativeStorageSourceControls(unittest.TestCase):
                 value=json.loads(result.stdout)
                 self.assertEqual((result.returncode,value['state'],value['error']),(1,'refused','native storage observation refused'))
                 self.assertEqual(result.stderr,b'');self.assertEqual(list(Path(directory).iterdir()),[])
+
+    def test_ufs_program_compiles_and_keeps_default_program_restricted(self):
+        source = administrator_storage_source(allow_ufs=True)
+        self.assertLess(len(source.encode()), 128*1024)
+        compile(source, '<native-ufs-storage>', 'exec')
+        self.assertIn('def observe_linux_ufs2(', source)
+        self.assertNotIn('def observe_linux_ufs2(', administrator_storage_source())
+
+
+class LinuxStorageRouteTests(unittest.TestCase):
+    def test_only_assigned_hosts_may_select_a_ufs_route(self):
+        ufs1 = {'type': 'ufs1'}
+        ufs2 = {'type': 'ufs2', 'driver_sha256': 'f'*64}
+        self.assertEqual(linux_storage_route({}, {}), {'type': 'btrfs'})
+        for route, host in ((ufs1, 'ubuntu'), (ufs2, 'fedora')):
+            request = {'filesystem': route}
+            self.assertEqual(linux_storage_route(request, {'host_id': host}, allow_ufs=True), route)
+            with self.assertRaises(ValueError):
+                linux_storage_route(request, {'host_id': host})
+            with self.assertRaises(ValueError):
+                linux_storage_route(request, {'host_id': 'freebsd'}, allow_ufs=True)
+        for route in ({'type': 'ufs2'}, {'type': 'ufs2', 'driver_sha256': 'garbage'}):
+            with self.assertRaises(ValueError):
+                linux_storage_route({'filesystem': route}, {'host_id': 'fedora'}, allow_ufs=True)

@@ -10,6 +10,8 @@ from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile
 from .linux_state import mount_inventory
+from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
+from .linux_ufs2_identity import UFS2_OBSERVERS, observe_linux_ufs2
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity,mount_unescape
 
@@ -78,53 +80,138 @@ def linux_mapper_identity(path):
     finally:os.close(descriptor)
 
 
-def observe_linux_storage(request):
+def linux_storage_route(request, owner, *, allow_ufs=False):
+    import re
+
+    if "filesystem" not in request:
+        return {"type": "btrfs"}
+    route = request["filesystem"]
+    if not allow_ufs or not isinstance(route, dict):
+        raise ValueError("native storage route is outside its frozen observer")
+    kind = route.get("type")
+    if kind == "ufs1" and set(route) == {"type"} and owner.get("host_id") in {"archlinux", "ubuntu"}:
+        return route
+    if (kind == "ufs2" and set(route) == {"type", "driver_sha256"}
+            and owner.get("host_id") in {"debian", "fedora", "opensuse"}
+            and isinstance(route["driver_sha256"], str)
+            and re.fullmatch("[a-f0-9]{64}", route["driver_sha256"])):
+        return route
+    raise ValueError("native storage route is not assigned to this host")
+
+
+def linux_ufs_mapper(profile):
+    """Resolve a unique dm-crypt mapping by the protected fixture's LUKS UUID."""
+    from pathlib import Path
+    import re
+    import uuid
+
+    prefix = "CRYPT-LUKS2-" + uuid.UUID(profile["uuid"]).hex + "-"
+    matches = []
+    for index, path in enumerate(Path("/sys/class/block").iterdir(), 1):
+        if index > 4096:
+            raise ValueError("native mapper search exceeds its device count bound")
+        if re.fullmatch(r"dm-(?:0|[1-9][0-9]{0,6})", path.name) is None:
+            continue
+        try:
+            with (path / "dm/uuid").open("rb") as stream:
+                value = stream.read(4097)
+        except FileNotFoundError:
+            continue
+        if len(value) > 4096:
+            raise ValueError("native mapper UUID exceeds its size bound")
+        if value.startswith(prefix.encode("ascii")):
+            mapper = linux_mapper_identity("/dev/" + path.name)
+            if mapper["uuid"] != prefix + mapper["name"]:
+                raise ValueError("native mapper UUID changed during lookup")
+            matches.append(mapper)
+    if len(matches) != 1:
+        raise ValueError("native UFS storage requires one mapper for its original fixture")
+    return matches[0]
+
+
+def linux_storage_mount_chain(descriptor, mount, profile, route):
+    kind = route["type"]
+    if kind == "btrfs":
+        if mount["filesystem"] != "btrfs":
+            raise ValueError("native storage mount differs from its default Btrfs identity")
+        filesystem = linux_btrfs_identity(descriptor)
+        mapper = linux_mapper_identity(filesystem["device_path"])
+        if filesystem["device_bytes"] != mapper["bytes"]:
+            raise ValueError("native Btrfs backing does not match the mapper extent")
+    else:
+        mapper = linux_ufs_mapper(profile)
+        if kind == "ufs1":
+            if profile["sector_bytes"] != 512:
+                raise ValueError("native UFS1 requires the observed LUKS sector size of 512 bytes")
+            filesystem = linux_ufs1_identity(mount, mapper)
+        elif kind == "ufs2":
+            filesystem = observe_linux_ufs2(mount, mapper, route["driver_sha256"])
+        else:
+            raise ValueError("unknown native storage filesystem")
+    return filesystem, mapper
+
+
+def stable_linux_filesystem(kind, filesystem):
+    if kind == "btrfs":
+        return {key: value for key, value in filesystem.items() if key != "bytes_used"}
+    if kind == "ufs2":
+        driver = filesystem["driver"]
+        process = {key: value for key, value in driver["process"].items() if key != "state"}
+        return filesystem | {"driver": driver | {"process": process}}
+    return filesystem
+
+
+def observe_linux_storage(request, *, allow_ufs=False):
     import os
     from pathlib import Path
     import platform
+    fields = {'schema','lock','image','expected_image','loop','mountpoint','expected_mount'}
     if (os.geteuid()!=0 or platform.system()!='Linux' or not isinstance(request,dict)
-            or set(request)!={'schema','lock','image','expected_image','loop','mountpoint','expected_mount'}
+            or set(request) not in (fields, fields | {'filesystem'})
             or type(request['schema']) is not int or request['schema']!=1):
         raise ValueError('native storage admission requires its fixed administrator request')
     owner=guard_owner(request['lock'])
+    route=linux_storage_route(request,owner,allow_ufs=allow_ufs)
+    kind=route['type']
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
     descriptor=open_mount_directory(request['mountpoint'])
     source=parent=None
     try:
         mounted=linux_mount_identity(request['mountpoint'],descriptor)
-        if (json_bytes(mounted)!=json_bytes(request['expected_mount']) or mounted['filesystem']!='btrfs'
+        if (json_bytes(mounted)!=json_bytes(request['expected_mount'])
                 or mounted['readonly'] is not False or mounted['mount_root']!='/'):
-            raise ValueError('native storage mount differs from its held default writable Btrfs identity')
-        filesystem=linux_btrfs_identity(descriptor)
-        mapper=linux_mapper_identity(filesystem['device_path'])
-        if mapper['readonly'] or filesystem['device_bytes']!=mapper['bytes'] or mapper['loop']!=request['loop']:
-            raise ValueError('native Btrfs backing does not match the complete writable mapper extent')
+            raise ValueError('native storage mount differs from its held writable identity')
+        image=Path(request['image']);parent=open_mount_directory(str(image.parent))
+        source=os.open(image.name,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent)
+        if storage_source_record(os.fstat(source))!=request['expected_image']:
+            raise ValueError('native storage source changed before mapper admission')
+        header=luks2_header_identity(source)
+        profile=read_luks2_aes_profile(source)
+        filesystem,mapper=linux_storage_mount_chain(descriptor,mounted,profile,route)
+        if mapper['readonly'] or mapper['loop']!=request['loop']:
+            raise ValueError('native filesystem backing does not match the complete writable mapper extent')
         loop_request={name:request[name] for name in ('schema','lock','image','expected_image','loop')}
         loop=observe_linux_loop(loop_request,live_payload=True)
         if mapper['bytes']>=loop['bytes'] or loop['readonly']:
             raise ValueError('native encrypted source has no complete writable payload extent')
-        image=Path(request['image']);parent=open_mount_directory(str(image.parent))
-        source=os.open(image.name,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent)
         if storage_source_record(os.fstat(source))!=request['expected_image']:
             raise ValueError('native storage source changed after kernel loop admission')
-        header=luks2_header_identity(source)
         if mapper['uuid']!='CRYPT-LUKS2-'+header['uuid'].replace('-','')+'-'+mapper['name']:
             raise ValueError('native mapper does not carry the owned LUKS2 image UUID')
-        profile=read_luks2_aes_profile(source)
         if profile['uuid']!=header['uuid'] or profile['payload_bytes']!=mapper['bytes']:
             raise ValueError('native mapper extent differs from the independently checked LUKS2 payload')
-        stable_filesystem=lambda value:{key:item for key,item in value.items() if key!='bytes_used'}
         guard_owner(request['lock'])
+        current_filesystem,current_mapper=linux_storage_mount_chain(descriptor,mounted,profile,route)
         if (json_bytes(linux_mount_identity(request['mountpoint'],descriptor))!=json_bytes(mounted)
-                or stable_filesystem(linux_btrfs_identity(descriptor))!=stable_filesystem(filesystem)
-                or linux_mapper_identity(filesystem['device_path'])!=mapper
+                or stable_linux_filesystem(kind,current_filesystem)!=stable_linux_filesystem(kind,filesystem)
+                or current_mapper!=mapper
                 or observe_linux_loop(loop_request,live_payload=True)!=loop or luks2_header_identity(source)!=header
                 or read_luks2_aes_profile(source)!=profile
                 or storage_source_record(os.fstat(source))!=request['expected_image']
                 or storage_source_record(os.stat(image.name,dir_fd=parent,follow_symlinks=False))!=request['expected_image']):
             raise ValueError('native encrypted storage chain changed during admission')
         return {'schema':1,'system':'Linux','boot':owner['boot'],'image':request['image'],
-                'source':request['expected_image'],'mount':mounted,'btrfs':filesystem,'mapper':mapper,'loop':loop,
+                'source':request['expected_image'],'mount':mounted,kind:filesystem,'mapper':mapper,'loop':loop,
                 'header':header,'profile':profile}
     finally:
         if source is not None:os.close(source)
@@ -132,20 +219,23 @@ def observe_linux_storage(request):
         os.close(descriptor)
 
 
-def administrator_storage_source():
+def administrator_storage_source(*, allow_ufs=False):
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
                luks2_header_identity,decode_luks2_copy,project_luks2_aes_profile,read_luks2_aes_profile,
-               decode_crypt_status,linux_crypt_target,linux_mapper_identity,observe_linux_storage]
+               decode_crypt_status,linux_crypt_target,linux_mapper_identity,
+               linux_storage_route,linux_storage_mount_chain,stable_linux_filesystem,observe_linux_storage]
+    if allow_ufs:
+        functions += [linux_ufs_mapper, decode_ufs1_superblock, check_ufs1_mount, linux_ufs1_identity, *UFS2_OBSERVERS]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+'\n'.join(inspect.getsource(function) for function in functions)
-    source+='''
+    source+=f'''
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('storage observation request exceeds its bound')
- print(json.dumps(observe_linux_storage(load_json(raw)),sort_keys=True,allow_nan=False))
+ print(json.dumps(observe_linux_storage(load_json(raw),allow_ufs={allow_ufs!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
- print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native storage observation refused'},sort_keys=True))
+ print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'native storage observation refused'}},sort_keys=True))
  raise SystemExit(1)
 '''
     if len(source.encode())>=128*1024:raise ValueError('native storage observer source exceeds its bound')
