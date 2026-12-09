@@ -85,7 +85,8 @@ They compare typed bytes in memory and record a Boolean match.
 They verify native event flags, pointer coordinates, normal close, and rejection before input.
 They do not execute installed Lurker or provide S06 or S07 acceptance credit.
 
-Keep S06 and S07 unregistered until their complete installed cases are implemented.
+Keep S06 and non-Linux S07 unregistered until their complete installed cases are implemented.
+The Linux S07 adapter uses the fixed mismatch flow and native helper execution observation in DESKTOP_CREATE_MISMATCH.md.
 For S06, verify the actual control states, refreshed volume list, installed helper, mounted bytes, and final release.
 For S07, verify the unequal confirmation state, cancellation, absent target, and unchanged native storage inventory.
 Use fixed scripts. Do not require OCR, a model service, or an AI agent during execution.
