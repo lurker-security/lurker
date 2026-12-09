@@ -26,11 +26,12 @@ class NetBSDMappingCaseTests(unittest.TestCase):
     def test_mapping_observation_is_independent_and_plain_fixture_cleanup_runs(self):
         case_recipe = netbsd_mapping_recipe()
         identity = SimpleNamespace(host_id="netbsd", system="NetBSD", uid=os.getuid())
-        observation = {"filesystem": "puffs", "readonly": False, "root": {"uid": os.getuid()}}
         result = {"status": "completed", "exit": 0, "protocol_valid": True, "argv": [], "published_log": "withheld",
                   "duration_ms": 10}
         with tempfile.TemporaryDirectory() as temporary:
             work = Path(temporary).resolve()
+            observation = {"filesystem": ("puffs|cryfs@" + str(work / "cryfs-mapping/vault"))[:31], "source": "/dev/puffs",
+                           "readonly": False, "root": {"uid": os.getuid()}}
             case = SimpleNamespace(recipe=case_recipe, planned={"key": case_recipe["key"]}, status="PASS", retained=[],
                                    guard=Mock(), check=Mock(), add_evidence=Mock(), cleanup_operation=Mock(return_value=result),
                                    operation=Mock(), work=work)
@@ -56,6 +57,7 @@ class NetBSDMappingCaseTests(unittest.TestCase):
                 netbsd_mapping_case(case, SimpleNamespace(tools={"cc": "/usr/bin/cc"}), identity, {})
             self.assertFalse((work / "cryfs-mapping").exists())
             self.assertEqual(case.cleanup, "clean")
+            self.assertTrue(next(call.args[1] for call in case.check.call_args_list if call.args[0] == "cryfs-mounted"))
             self.assertIn(unittest.mock.call("cryfs-ordinary-io", True), case.check.call_args_list)
             self.assertIn(unittest.mock.call("shared-writable-mapping-unsupported", True), case.check.call_args_list)
             self.assertEqual(case.cleanup_operation.call_args.args[1][-4:-1], ["unmount", "--type", "auto"])
