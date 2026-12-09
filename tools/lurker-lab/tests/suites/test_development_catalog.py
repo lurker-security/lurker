@@ -32,7 +32,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 333)
+        self.assertEqual(len(rows), 339)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -45,7 +45,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             34 if host in LINUX else 25 if host == "macos" else 26)
+                             35 if host in LINUX else 25 if host == "macos" else 26)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -55,12 +55,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "frontend-pilot")
-        self.assertEqual(len(rows), 126)
+        self.assertEqual(len(rows), 132)
         for host in HOST_IDS:
             expected = ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"]
             if host != "macos":
                 expected.insert(-1, "S05")
             if host in LINUX:
+                expected.insert(-1, "S06")
                 expected.insert(-1, "S07")
             self.assertEqual([row["id"] for row in rows if row["host"] == host], expected)
 
@@ -77,6 +78,19 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(len(selected), 1)
             self.assertEqual(selected[0]['requires'][0].split('/')[:2], [host, 'B05'])
             self.assertEqual(catalog['recipes'][selected[0]['recipe_sha256']]['operation'], 'desktop-mismatch')
+
+    def test_linux_s06_requires_its_complete_installed_adapter_and_frozen_storage_inputs(self):
+        from lurker_lab.suites.payload_spec import storage_sources
+        for host in LINUX:
+            with self.assertRaisesRegex(ValueError, 'desktop-storage'):
+                development_catalog([host], '1'*64, supported_operations(host) - {'desktop-storage'}, suite='frontend')
+            catalog, rows = development_catalog([host], '1'*64, supported_operations(host), suite='frontend')
+            selected = [row for row in rows if row['id'] == 'S06']
+            self.assertEqual(len(selected), 1)
+            self.assertEqual(selected[0]['requires'][0].split('/')[:2], [host, 'B05'])
+            recipe = catalog['recipes'][selected[0]['recipe_sha256']]
+            self.assertEqual(recipe['operation'], 'desktop-storage')
+            self.assertEqual(recipe['parameters']['inputs'], storage_sources())
 
     def test_storage_selection_requires_the_installed_linux_frontend_operations_and_keeps_b05_dependency(self):
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, supported_operations("debian"), suite="storage")

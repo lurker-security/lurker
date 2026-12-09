@@ -8,6 +8,7 @@ from .catalog import LINUX, pilot_catalog
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
+from .desktop_storage_recipe import desktop_storage_recipe
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
                            cms_shared_recipe, gpg_mixed_recipe, gpg_passphrase_recipe,
                            gpg_recipient_recipe)
@@ -48,6 +49,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host != "macos":
                 additions.append(desktop_smoke_recipe(host))
             if host in LINUX:
+                additions.append(desktop_storage_recipe(host))
                 additions.append(desktop_mismatch_recipe(host))
         if suite in {"file", "implemented"}:
             additions.extend(factory(host) for factory in (
