@@ -74,6 +74,12 @@ be verified. This procedure does not apply to the macOS release adapter.
 | B05 | Make the native distribution artifact from B04. Install it through the target profile. | Record the package identity, digest, installation prefix and file owners. Match the installed executable bytes to the candidate. |
 | B06 | Remove the candidate after product tests. Install the same artifact again. | Verify that owned package files disappear on removal. Verify the reinstalled digests. Restore the initial installation state after the check. |
 
+For B03, record each test affected by a `setUpClass` or `setUpModule` error or skip.
+Keep the setup identifier and reason with each affected test. Do not count an unstarted test as executed.
+Check each skipped test ID against the frozen skip list. Continue independent classes after a setup error.
+The `complete` field describes the test records. An error still fails B03. Require at least one executed test.
+Keep unknown setup and teardown errors visible. Do not replace earlier test results with them.
+
 Run OpenBSD GNU-toolchain, memory, and timer checks on OpenBSD only.
 Run retained FreeBSD Cryptomator ABI and source checks on FreeBSD only.
 Freeze their individual skip IDs for the other hosts. Give skipped checks no execution credit.
