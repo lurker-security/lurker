@@ -52,6 +52,8 @@ def required_capabilities(recipe):
         return {'host.linux-filesystem'}
     if recipe['operation'] == 'linux-cross-mode':
         return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse', 'kernel.module.dm_crypt'}
+    if recipe['operation'] == 'linux-tagged-mount':
+        return {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'file-dependencies':
         return set()
     if recipe['operation'] == 'file-truncated' and recipe['host'] == 'macos':

@@ -122,6 +122,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, GIB)
     elif operation in {"linux-create-policy", "linux-cross-mode"}:
         work = GIB
+    elif operation == "linux-tagged-mount":
+        work = 2 * GIB
     elif operation == 'linux-device-policy':
         allocations['policy-device'] = ('/var/db/lurker-lab/policy-devices', GIB)
     finalization = recipe["phase"] == "finalize"
