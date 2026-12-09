@@ -20,7 +20,7 @@ class StorageRecipeControls(unittest.TestCase):
             self.assertEqual(recipe["parameters"]["package_format"], package)
             self.assertEqual(recipe["parameters"]["profile"]["sector_bytes"], 512)
             ids = [step["id"] for step in recipe["assertions"]]
-            self.assertEqual(ids[:2], ["installed-artifact-match", "ufs-module-selected"])
+            self.assertEqual(ids[:3], ["installed-artifact-match", "ufs-module-selected", "ufs-formatter-ready"])
             for phase in ("write", "append", "verify"):
                 expect = "open-" + phase
                 self.assertEqual(ids[ids.index(expect + "-writable") + 1], expect + "-ufs-module-match")

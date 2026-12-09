@@ -44,7 +44,7 @@ def ufs1_distribution_recipe(host, identifier):
         assertions.append(item)
         label = item["id"]
         if label == "installed-artifact-match":
-            assertions.append(assertion("ufs-module-selected"))
+            assertions.extend((assertion("ufs-module-selected"), assertion("ufs-formatter-ready")))
         elif label.startswith("open-") and label.endswith("-writable"):
             assertions.append(assertion(label.removesuffix("-writable") + "-ufs-module-match"))
     recipe["assertions"] = assertions
