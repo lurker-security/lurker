@@ -169,6 +169,30 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual([step['id'] for step in case.steps], [step['id'] for step in case.recipe['assertions']])
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
 
+    def test_btrfs_observations_use_the_final_reopen_before_normal_release(self):
+        case = self.make_case('V01')
+        account = SimpleNamespace(pw_uid=65534)
+        module = 'lurker_lab.suites.storage_smoke.'
+
+        def access(current, fixture, unrelated, *, filesystem):
+            self.assertIs(current, case)
+            self.assertIs(unrelated, account)
+            self.assertEqual((filesystem, fixture.state['status'], fixture.state['next_phase']),
+                             ('btrfs', 'open', 2))
+            current.check('reopened-btrfs-owner-access', True)
+            current.check('reopened-btrfs-unrelated-access-denied', True)
+
+        features = dict.fromkeys(('journal', 'copy-on-write', 'acl'), {'status': 'unknown'})
+        with patch(module + 'unrelated_account', return_value=account), \
+             patch(module + 'verify_reopened_access', side_effect=access) as access_check, \
+             patch(module + 'observe_btrfs_features', return_value=features) as observe:
+            self.run_case(case)
+        access_check.assert_called_once()
+        self.assertEqual(observe.call_args.args[1:], ({'device_bytes': 520093696}, account.pw_uid))
+        self.assertEqual(self.payload_calls, ['write', 'namespace', 'append', 'verify'])
+        self.assertEqual([step['id'] for step in case.steps], [step['id'] for step in case.recipe['assertions']])
+        self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
+
     def test_sqlite_without_a_runtime_blocks_before_creating_a_fixture(self):
         case = self.make_case('R01')
         case.operation.return_value['exit'] = 1

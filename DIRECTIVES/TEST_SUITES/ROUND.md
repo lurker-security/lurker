@@ -43,6 +43,8 @@ S03 runs the installed CLI create, write, close, append, reopen, and verify sequ
 S04 runs the same sequence through private installed-helper JSON requests.
 Both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
+Use `--suite linux-btrfs` for the V01 LUKS2 regular-file case on a Linux host. It uses Btrfs inside the container.
+The case verifies the native source chain and the final payload. It tests access as an unrelated user and records the Btrfs feature observations.
 Use `--suite policy` on a Linux host for the original eight cases plus four L08 file refusals and one device refusal.
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.

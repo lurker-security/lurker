@@ -1,0 +1,83 @@
+"""Observe optional filesystem features on the original V01 Btrfs mount."""
+
+from contextlib import ExitStack
+import errno
+import fcntl
+import os
+import struct
+
+
+FICLONE = 0x40049409
+UNSUPPORTED = {errno.ENOTTY, errno.ENOSYS, errno.EOPNOTSUPP}
+ACL = "system.posix_acl_access"
+
+
+def probe_file(guard, name):
+    guard.check(writable=True)
+    root = guard.descriptor
+    descriptor = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                         0o600, dir_fd=root)
+    try:
+        guard.check_descriptor(descriptor, writable=True)
+        if not os.path.samestat(os.fstat(descriptor), os.stat(name, dir_fd=root, follow_symlinks=False)):
+            raise ValueError("Btrfs feature probe lost its original file identity")
+        os.unlink(name, dir_fd=root)
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+def observe_reflink(source, target):
+    original = b"Lurker copy-on-write probe\n"
+    if os.pwrite(source, original, 0) != len(original):
+        raise ValueError("Btrfs feature probe could not write its test bytes")
+    try:
+        fcntl.ioctl(target, FICLONE, source)
+    except OSError as error:
+        status = "unsupported" if error.errno in UNSUPPORTED else "unknown"
+        return {"status": status, "operation": "FICLONE", "errno": error.errno}
+    same = os.pread(target, len(original) + 1, 0) == original
+    changed = os.pwrite(target, b"X", 0) == 1
+    separate = os.pread(source, len(original) + 1, 0) == original
+    observed = os.pread(target, len(original) + 1, 0) == b"X" + original[1:]
+    return {"status": "supported" if same and changed and separate and observed else "unknown",
+            "operation": "FICLONE", "cloned_bytes_match": same, "independent_write": changed and separate and observed}
+
+
+def observe_acl(descriptor, unrelated_uid):
+    # Linux version-2 ACL on an anonymous test inode.
+    none = 0xffffffff
+    expected = struct.pack("<I", 2) + b"".join(
+        struct.pack("<HHI", tag, perm, uid)
+        for tag, perm, uid in ((1, 6, none), (2, 4, unrelated_uid), (4, 0, none), (16, 4, none), (32, 0, none))
+    )
+    try:
+        os.setxattr(descriptor, ACL, expected)
+        observed = os.getxattr(descriptor, ACL)
+    except OSError as error:
+        status = "unsupported" if error.errno in UNSUPPORTED else "unknown"
+        return {"status": status, "operation": ACL, "errno": error.errno}
+    return {"status": "supported" if observed == expected else "unknown", "operation": ACL,
+            "requested_hex": expected.hex(), "observed_hex": observed.hex()}
+
+
+def observe_btrfs_features(guard, native_btrfs, unrelated_uid):
+    mount = guard.check(writable=True)
+    if (mount["filesystem"] != "btrfs" or native_btrfs["filesystem"] != "btrfs"
+            or native_btrfs["device_id"] != 1 or unrelated_uid in {0, os.getuid()}):
+        raise ValueError("Btrfs features require the original Btrfs proof and an unrelated caller")
+    with ExitStack() as descriptors:
+        source = probe_file(guard, "lurker-feature-source")
+        descriptors.callback(os.close, source)
+        target = probe_file(guard, "lurker-feature-clone")
+        descriptors.callback(os.close, target)
+        copy_on_write = observe_reflink(source, target)
+        acl = observe_acl(source, unrelated_uid)
+        guard.check(writable=True)
+    return {
+        "journal": {"status": "inapplicable", "observation": "Btrfs tree log",
+                    "filesystem_uuid": native_btrfs["filesystem_uuid"]},
+        "copy-on-write": copy_on_write,
+        "acl": acl,
+    }

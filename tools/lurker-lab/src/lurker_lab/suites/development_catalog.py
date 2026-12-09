@@ -16,6 +16,7 @@ from .file_dependencies_recipe import file_dependencies_recipe
 from .file_output_recipe import file_output_recipe
 from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
+from .linux_btrfs_recipe import linux_btrfs_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
@@ -31,11 +32,12 @@ from .linux_keyslots_recipe import linux_keyslots_recipe
 from .linux_cross_mode import cross_mode_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "regression", "implemented",
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace",
                       "distribution", "openbsd", "netbsd")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
-                  "storage-pilot": "storage", "policy-pilot": "policy", "regression-pilot": "regression",
+                  "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
+                  "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "ufs2-namespace-pilot": "linux-ufs2-namespace",
@@ -50,6 +52,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("unknown development suite")
     if suite == 'storage' and not set(hosts) <= STORAGE_HOSTS:
         raise ValueError('storage development selection currently requires Linux, FreeBSD, or NetBSD hosts')
+    if suite == "linux-btrfs" and not set(hosts) <= LINUX:
+        raise ValueError("Btrfs development selection requires Linux hosts")
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
     if suite == 'regression' and not set(hosts) <= STORAGE_HOSTS:
@@ -77,6 +81,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         additions = []
         if suite == "regression":
             additions.append(sqlite_profile_recipe(host))
+        if suite == "linux-btrfs":
+            additions.append(linux_btrfs_recipe(host))
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
         if suite == "openbsd":

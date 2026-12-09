@@ -9,6 +9,7 @@ from .debian_ufs2_admission import admit_debian_ufs2
 from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
+from .linux_btrfs_features import observe_btrfs_features
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
@@ -126,19 +127,21 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     d04=expected['operation']=='fedora-ufs2-namespace'
     d05 = expected['id'] == 'D05'
     l05 = expected['id'] == 'L05'
+    v01 = expected['id'] == 'V01'
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
     driver_sha256 = None
     if d02:
         driver_sha256 = admit_debian_ufs2(case,inputs,identity,state)
     elif d04:
         driver_sha256 = admit_fedora_ufs2(case,inputs,identity,state)
-    elif d05:
+    elif d05 or v01:
         try:
             unrelated=unrelated_account()
         except (KeyError,OSError,ValueError) as error:
             case.block('setup',{'capability':'unrelated-account','problem':str(error)})
-        verify_leap_rpm(case,inputs,identity,state)
-        driver_sha256=verify_ufs_drivers(case,identity,inputs.native_providers or {})
+        if d05:
+            verify_leap_rpm(case,inputs,identity,state)
+            driver_sha256=verify_ufs_drivers(case,identity,inputs.native_providers or {})
     elif l05:
         driver_sha256=admit_corrected_ufs2_driver(case,inputs)
     if ufs1:
@@ -226,6 +229,16 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     storage_payload_case(case, inputs, fixture, payloads, 'namespace')
                 if d05 and phase=='verify':
                     verify_reopened_access(case,fixture,unrelated)
+                if v01 and phase=='verify':
+                    verify_reopened_access(case,fixture,unrelated,filesystem='btrfs')
+                    try:
+                        with fixture.mount_guard() as guard:
+                            features=observe_btrfs_features(guard,chain['btrfs'],unrelated.pw_uid)
+                    except (OSError, ValueError) as error:
+                        features={'error_type':type(error).__name__}
+                    case.add_evidence('btrfs-filesystem-features',features)
+                    case.check('btrfs-feature-observations-recorded',
+                               features.keys()=={'journal','copy-on-write','acl'})
             closed=frontend.command('close-'+phase,claim['image'],claim['mountpoint'])
             case.check('close-'+phase+'-original-processes-terminal',storage_original_command_terminal(closed) and not case.retained)
             released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')

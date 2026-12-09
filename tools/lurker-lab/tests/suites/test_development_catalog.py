@@ -11,6 +11,24 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
+    def test_linux_btrfs_selection_implements_one_frozen_v01_row_per_linux_host(self):
+        from lurker_lab.suites.qualification_scope import storage_scope_keys
+
+        registry = {host: supported_operations(host) for host in LINUX}
+        catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-btrfs")
+        cases = [row for row in rows if row["id"] == "V01"]
+        self.assertEqual(catalog["kind"], "btrfs-pilot")
+        self.assertEqual({row["host"] for row in cases}, LINUX)
+        self.assertEqual(len(cases), len(LINUX))
+        for row in cases:
+            self.assertIn(row["key"], storage_scope_keys(row["host"]))
+            observations = row["assertions"].index("payload-verify-source-chain-stable") + 1
+            self.assertEqual(row["assertions"][observations:observations + 3],
+                             ["reopened-btrfs-owner-access", "reopened-btrfs-unrelated-access-denied",
+                              "btrfs-feature-observations-recorded"])
+        with self.assertRaisesRegex(ValueError, "requires Linux"):
+            development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="linux-btrfs")
+
     def test_distribution_selection_uses_only_the_assigned_native_recipes(self):
         expected = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                     "opensuse": "D05", "gentoo": "D06"}

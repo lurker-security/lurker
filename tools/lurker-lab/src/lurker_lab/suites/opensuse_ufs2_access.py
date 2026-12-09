@@ -1,4 +1,4 @@
-"""Check owner and unrelated-account access on a reopened D05 UFS2 mount."""
+"""Check owner and unrelated-account access on a reopened Linux mount."""
 
 from contextlib import ExitStack
 import errno
@@ -77,19 +77,23 @@ def unrelated_access_denied(value, account, mount, owner_uid, owner_gid):
 def unrelated_account():
     account = pwd.getpwnam("nobody")
     if (account.pw_uid in {0, os.getuid()} or account.pw_gid in {0, os.getgid(), *os.getgroups()}):
-        raise ValueError("D05 requires an unprivileged account with distinct UID and GID")
+        raise ValueError("Linux access check requires an unprivileged account with distinct UID and GID")
     tool = root_path("/usr/bin/setpriv")
     if not os.access(tool, os.X_OK):
-        raise ValueError("D05 requires the native setpriv command")
+        raise ValueError("Linux access check requires the native setpriv command")
     return account
 
 
-def verify_reopened_access(case, fixture, account):
-    if (fixture.identity.host_id != "opensuse" or fixture.state["status"] != "open"
-            or fixture.state["next_phase"] != 2):
-        raise ValueError("D05 access requires the original verification reopen")
+def verify_reopened_access(case, fixture, account, *, filesystem="ufs2"):
+    if (fixture.state["status"] != "open" or fixture.state["next_phase"] != 2
+            or filesystem not in {"ufs2", "btrfs"}
+            or filesystem == "ufs2" and fixture.identity.host_id != "opensuse"
+            or filesystem == "btrfs" and fixture.state["current_chain"]["mount"]["filesystem"] != "btrfs"):
+        raise ValueError("Linux access check requires the original verification reopen")
 
     owner_uid, owner_gid = fixture.identity.uid, fixture.claim["gid"]
+    owner_assertion = f"reopened-{filesystem}-owner-access"
+    unrelated_assertion = f"reopened-{filesystem}-unrelated-access-denied"
     with ExitStack() as descriptors:
         try:
             guard = descriptors.enter_context(fixture.mount_guard())
@@ -101,12 +105,12 @@ def verify_reopened_access(case, fixture, account):
             meta = payload.check(writable=True)
         except (OSError, ValueError) as error:
             case.add_evidence("reopened-owner-access", {"error": str(error)})
-            case.check("reopened-ufs2-owner-access", False)
+            case.check(owner_assertion, False)
             return
         case.add_evidence("reopened-owner-access", {"mount": mount, "directory": meta, "page": page})
         expected = payload_expectations("verify")["page.txt"]
         case.check(
-            "reopened-ufs2-owner-access",
+            owner_assertion,
             os.getuid() == os.geteuid() == owner_uid
             and os.getgid() == os.getegid() == owner_gid
             and all(item["uid"] == owner_uid and item["gid"] == owner_gid
@@ -121,10 +125,11 @@ def verify_reopened_access(case, fixture, account):
             fixture.python, "-I", "-S", "-B", "-c", UNRELATED_ACCESS, guard.path, PAYLOAD_DIRECTORY,
         ]
         try:
-            operation = case.operation("unrelated-ufs2-access", argv, case.work, fixture.environment, timeout_seconds=30)
+            operation = case.operation(f"unrelated-{filesystem}-access", argv, case.work, fixture.environment,
+                                       timeout_seconds=30)
         except OSError as error:
             case.add_evidence("reopened-unrelated-access", {"error": str(error)})
-            case.check("reopened-ufs2-unrelated-access-denied", False)
+            case.check(unrelated_assertion, False)
             return
         observed = None
         if operation["status"] == "completed" and operation["exit"] == 0 and not case.retained:
@@ -138,7 +143,7 @@ def verify_reopened_access(case, fixture, account):
                 observed = None
         case.add_evidence("reopened-unrelated-access", {"observed": observed})
         case.check(
-            "reopened-ufs2-unrelated-access-denied",
+            unrelated_assertion,
             unrelated_access_denied(observed, account, mount, owner_uid, owner_gid),
             argv=operation["argv"], exit_value=operation["exit"],
             duration_ms=operation["duration_ms"], log=operation["published_log"],

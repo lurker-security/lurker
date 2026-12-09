@@ -205,7 +205,8 @@ def qualification_catalog(*, mac_usb_assigned=False):
 
     registered = {host: supported_operations(host) for host in HOST_IDS}
     _, rows = development_catalog(HOST_IDS, "0" * 64, registered, suite="implemented")
-    admitted = {row["key"] for row in rows}
+    _, btrfs_rows = development_catalog(sorted(LINUX), "0" * 64, registered, suite="linux-btrfs")
+    admitted = {row["key"] for row in rows + btrfs_rows}
     required = {key for host in HOST_IDS for key in storage_scope_keys(
         host, mac_usb_assigned=mac_usb_assigned and host == "macos")}
     refusal_keys = {key for host in HOST_IDS for key in refusal_scope_keys(host)}
