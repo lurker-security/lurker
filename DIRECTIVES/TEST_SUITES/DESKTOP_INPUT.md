@@ -38,6 +38,8 @@ Verify the original application and display before construction. Supply the fres
 The executor verifies the tool digest before launch and before it releases the execution gate.
 It records the original child birth in memory before it sends private input.
 The owner must journal that identity before it calls `observe()`.
+Hold commands without text behind the same gate. Do not dispatch a key or pointer action before the journal write.
+Call `refuse()` if journal admission or repeated ownership checks fail. Do not release that command.
 
 Require a quiet command, exit zero, complete input, and EOF on both output pipes.
 Command completion proves input dispatch only. It does not prove a control state or storage result.
@@ -48,13 +50,36 @@ Stop unsent input. Do not retry an action that may have reached the application.
 Call `pump()` until the original child exits and both output pipes reach EOF.
 Do not start another action or close the application or display while this command remains pending.
 Keep the first observation unchanged when late output or exit becomes available.
-The complete S06 and S07 desktop process owner remains required.
+
+## Owned workflow
+
+Use `X11InputOwner` from `x11_input_owner.py` with `run_desktop(request, workflow=fixed_script)`.
+The workflow is an internal script function. Do not load a function from an operator request.
+The ordinary S05 entry point still selects its window-only check.
+
+The input owner requires the original application and display process handles and birth records.
+Before each command, verify those records, the installed application bytes, the observer, the tools, and the authorization file.
+Require the same visible window, PID, width, and height from the native identity observer.
+Record the gated input child. Repeat the ownership checks before `observe()` releases the command.
+Stop further dispatch after a command fails or remains unresolved.
+
+For a scripted input workflow, discard application stdout and stderr from launch.
+Capture initial frames before the workflow starts. Do not capture another frame after private input.
+Keep typed-command output in private pipes. Publish fixed command facts and terminal facts only.
+
+If input remains pending, write the first `result.json` with the failed observation and retained resources.
+Keep the process owner alive. Drain every original input process and its pipes.
+After the original input finishes, attempt ordinary application close and display cleanup.
+Write the later cleanup facts to `eventual.json`. Do not replace the first result or change its failed verdict.
+An installed S06 or S07 case must still verify its complete frontend and storage acceptance conditions.
 
 ## Acceptance boundary
 
 Run `test_x11_input.py` for fixed commands, bounds, and the private stdin rule.
 Run `test_x11_input_process.py` for private pipes, rejected output, the execution gate, and deadline retention.
+Run `test_x11_input_owner_native.py` for original ownership, journal admission, and refusal before input.
 Run `test_x11_input_native.py` on each disposable Unix host for actual event delivery.
+Run `test_x11_desktop_native.py` for private application output, retained input, immutable failure, and later normal close.
 The native controls use a private authenticated Xvfb display and an inert control window.
 They compare typed bytes in memory and record a Boolean match.
 They verify native event flags, pointer coordinates, normal close, and rejection before input.
