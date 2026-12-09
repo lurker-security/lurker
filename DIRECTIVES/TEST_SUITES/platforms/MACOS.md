@@ -59,3 +59,12 @@ Send the test passphrase through the private console channel.
 - Close only the verified case image. Check the initial disk and attachment inventories before removing the private files. Keep the original evidence and the machine lock if ownership is unresolved.
 
 This selection covers the two file cases. The shared Mac policy excludes physical disks and deliberate failure cases.
+
+## M05 console pilot
+
+Use `--suite macos-reopen` to add the two M05 regular-file cases.
+Each M05 case requires the M01 result for the same backend.
+Use a new fixture for M05. Write and sync the first four files. Close and reopen the vault. Append to the page and add the fifth file.
+Close and reopen the vault to verify all five files. Close it and reopen it again for the M05 check.
+Compare the five hashes and the APFS volume UUID. Check the boot identity before the first open and after the final close.
+Record the last reopen separately from M01. VeraCrypt and the directory engines need separate M05 evidence.
