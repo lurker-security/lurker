@@ -53,9 +53,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))
         if suite in {"frontend", "implemented"}:
-            additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
-            if host != "macos":
-                additions.append(desktop_smoke_recipe(host))
+            additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
             if host in LINUX:
                 additions.append(desktop_storage_recipe(host))
                 additions.append(desktop_mismatch_recipe(host))

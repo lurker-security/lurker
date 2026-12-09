@@ -30,7 +30,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
 
     def test_each_host_must_admit_its_own_adapters_before_dispatch(self):
         registry = {host: supported_operations(host) for host in HOST_IDS}
-        expected = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian"), suite="implemented")
+        expected = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian") | supported_operations("macos"), suite="implemented")
         self.assertEqual(development_catalog(list(HOST_IDS), "1" * 64, registry, suite="implemented"), expected)
         registry["netbsd"].remove("cms-mixed")
         with self.assertRaisesRegex(ValueError, "cms-mixed"):
@@ -43,13 +43,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(list(HOST_IDS), "1" * 64, registry, suite="implemented")
 
     def test_combined_selection_runs_each_file_and_frontend_case_once_per_host(self):
-        registered = supported_operations("debian")
+        registered = supported_operations("debian") | supported_operations("macos")
         catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, registered, suite="implemented")
         value = plan()
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 341)
+        self.assertEqual(len(rows), 342)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -62,21 +62,20 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             35 if host in LINUX else 28 if host == 'freebsd' else 25 if host == "macos" else 26)
+                             35 if host in LINUX else 28 if host == 'freebsd' else 26)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
     def test_frontend_selection_registers_helper_and_credential_cases_on_all_hosts(self):
-        catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian"), suite="frontend")
+        catalog, rows = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian") | supported_operations("macos"), suite="frontend")
         value = plan()
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "frontend-pilot")
-        self.assertEqual(len(rows), 132)
+        self.assertEqual(len(rows), 133)
         for host in HOST_IDS:
             expected = ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"]
-            if host != "macos":
-                expected.insert(-1, "S05")
+            expected.insert(-1, "S05")
             if host in LINUX:
                 expected.insert(-1, "S06")
                 expected.insert(-1, "S07")

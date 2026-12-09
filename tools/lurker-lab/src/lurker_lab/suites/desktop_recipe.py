@@ -7,7 +7,7 @@ from .helper_recipe import helper_system
 def desktop_smoke_recipe(host):
     system = helper_system(host)
     if system == "Darwin":
-        raise ValueError("the native Mac desktop window adapter is not implemented")
+        return macos_desktop_recipe(host)
     parts = key_for(host, "S05").split("/")
     parts[7], parts[-1] = "desktop", "x11-window-only"
     names = ("installed-artifact-match", "installed-desktop-admitted", "software-renderer-build",
@@ -23,3 +23,21 @@ def desktop_smoke_recipe(host):
             "parameters": {"system": system, "display": "private-authenticated-x11", "backend": "winit-software",
                            "coverage": "window-lifecycle", "font_readability": "unverified",
                            "close_protocol": "WM_DELETE_WINDOW", "application_signals": "forbidden"}}
+
+
+def macos_desktop_recipe(host):
+    parts = key_for(host, "S05").split("/")
+    parts[7], parts[-1] = "desktop", "macos-window-only"
+    names = ("installed-artifact-match", "installed-desktop-admitted", "software-renderer-build",
+             "storage-inventory-readable", "display-run-completed", "display-result-valid",
+             "owned-window-visible", "software-backend-selected", "normal-close-sent")
+    assertions = [assertion(name) for name in names]
+    assertions.extend([assertion("desktop-exit", 0), assertion("desktop-run-passed"),
+                       assertion("installed-source-unchanged"), assertion("storage-unchanged")])
+    return {"schema": 1, "key": "/".join(parts), "id": "S05", "host": host, "suite": "smoke",
+            "operation": "macos-desktop-smoke", "artifact_kind": "installed", "timeout_seconds": 600,
+            "requires": [key_for(host, "B05")], "fixture": "installed", "privilege": "login-user", "phase": "exercise",
+            "cleanup": "release-owned-macos-desktop", "assertions": assertions,
+            "parameters": {"system": "Darwin", "display": "macos-console", "backend": "winit-software",
+                           "coverage": "window-lifecycle", "font_readability": "unverified",
+                           "close_protocol": "AXCloseButton", "application_signals": "forbidden"}}

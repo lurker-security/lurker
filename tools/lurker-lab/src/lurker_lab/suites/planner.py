@@ -74,11 +74,11 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                 "hosts": hosts, "plan": rows}
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
-                     "frontend": "build, S01, S02, S08, Unix S05, Linux S06/S07 and age passphrase cases",
+                     "frontend": "build, S01, S02, S08, S05, Linux S06/S07 and age passphrase cases",
                      "storage": "build, installed Linux and FreeBSD S03/S04, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
                      "regression": "build, installed Linux and FreeBSD R01, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, Linux and FreeBSD S03/S04, S08, Unix S05, Linux S06/S07, E01 through E11 and Linux L08 file and device refusals"}[suite]
+                     "implemented": "B01 through B06, S01, S02, Linux and FreeBSD S03/S04, S08, S05, Linux S06/S07, E01 through E11 and Linux L08 file and device refusals"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
                         "matrix": {host: ["not selected"] * 10 for host in hosts},
                         "limits": ["Development pilot: " + selection + " only.",
@@ -86,10 +86,10 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("Unix S05 is selected only for Unix hosts. Native Mac S05 and non-Linux S06/S07 remain unimplemented.")
+            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. S06/S07 remain unimplemented on non-Linux hosts.")
             presentation["limits"].append("Linux S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release.")
             presentation["limits"].append("Linux S07 uses the installed create form, normal cancellation, and a native helper execution watch with two controls.")
-            presentation["limits"].append("Unix S05 covers window lifecycle only. Font readability remains unverified; no OCR is used.")
+            presentation["limits"].append("S05 covers window lifecycle only. Font readability remains unverified.")
         if any(row["id"] == "S03" for row in rows):
             presentation["limits"].append("S03 and S04 execute installed Linux and FreeBSD CLI and helper lifecycles. Other native storage frontends remain unimplemented.")
         if any(row["id"] == "L08" for row in rows):

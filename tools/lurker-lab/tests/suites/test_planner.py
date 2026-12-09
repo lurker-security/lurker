@@ -63,7 +63,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
         self.assertIn("Linux S06/S07", frozen["presentation"]["limits"][0])
         self.assertTrue(any("Linux S06 uses the installed desktop" in item for item in frozen["presentation"]["limits"]))
-        self.assertTrue(any("non-Linux S06/S07 remain unimplemented" in item for item in frozen["presentation"]["limits"]))
+        self.assertTrue(any("S06/S07 remain unimplemented on non-Linux hosts" in item for item in frozen["presentation"]["limits"]))
         from lurker_lab.suites.payload_spec import storage_sources
         fixtures = read_json(root / "fixtures.json")
         self.assertEqual(fixtures['kind'], 'qualification')
@@ -78,7 +78,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 341)
+        self.assertEqual(len(frozen["plan"]["plan"]), 342)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -88,8 +88,8 @@ class FrozenPilotPlannerTests(unittest.TestCase):
             self.assertIn("setup/" + host + ".json", frozen["files"])
             self.assertEqual(frozen["presentation"]["matrix"][host], ["not selected"] * 10)
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
-        self.assertEqual({row["host"] for row in frozen["plan"]["plan"] if row["id"] == "S05"}, set(HOST_IDS) - {"macos"})
-        self.assertTrue(any("Native Mac S05" in item for item in frozen["presentation"]["limits"]))
+        self.assertEqual({row["host"] for row in frozen["plan"]["plan"] if row["id"] == "S05"}, set(HOST_IDS))
+        self.assertTrue(any("Mac S05" in item for item in frozen["presentation"]["limits"]))
         self.assertTrue(any("Font readability remains unverified" in item for item in frozen["presentation"]["limits"]))
 
     def test_one_missing_host_adapter_rejects_the_entire_plan_before_source_or_ssh(self):
@@ -115,7 +115,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 341)
+        self.assertEqual(len(frozen["plan"]["plan"]), 342)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item

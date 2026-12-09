@@ -19,7 +19,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("netbsd"), supported_operations("dragonflybsd"))
         self.assertEqual(supported_operations("openbsd"), supported_operations("dragonflybsd"))
         self.assertIn("release-build", supported_operations("macos"))
-        self.assertEqual(supported_operations("macos"), supported_operations("dragonflybsd") - {"desktop-smoke"})
+        self.assertEqual(supported_operations("macos"),
+                         (supported_operations("dragonflybsd") - {"desktop-smoke"}) | {"macos-desktop-smoke"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -155,6 +156,13 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_tools(recipe), {"python", "cc"})
             self.assertEqual(required_capabilities(recipe), set())
         self.assertNotIn("desktop-smoke", supported_operations("macos"))
+        recipe = desktop_smoke_recipe("macos")
+        case = SimpleNamespace(recipe=recipe)
+        context = {"inputs": object(), "identity": SimpleNamespace(host_id="macos"), "state": {}}
+        with patch("lurker_lab.suites.operations.macos_desktop_smoke", return_value="native-desktop") as native:
+            self.assertEqual(execute_case(case, context), "native-desktop")
+        native.assert_called_once_with(case, context["inputs"], context["identity"], context["state"])
+        self.assertEqual(required_tools(recipe), {"python"})
 
     def test_output_backend_variants_do_not_require_unrelated_crypto_capabilities(self):
         from pathlib import Path
