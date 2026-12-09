@@ -3,6 +3,7 @@
 from pathlib import Path
 import os
 import stat
+import struct
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -49,29 +50,47 @@ class LinuxUfs2IdentityTests(unittest.TestCase):
     def test_native_probe_requires_ufs2_and_same_mapper(self):
         node = SimpleNamespace(st_dev=1, st_ino=2, st_mode=stat.S_IFBLK | 0o600, st_rdev=123)
         old_node = SimpleNamespace(st_dev=1, st_ino=3, st_mode=node.st_mode, st_rdev=123)
-        run = "subprocess.run"
         digest = "a" * 64
         mounted = self.mounted
         mapper = self.mapper
-        expected_probe = b"DEVNAME=/dev/dm-7\nVERSION=2\nTYPE=ufs\n"
+        raw = self.superblock("<")
         with (
             patch.object(os, "geteuid", return_value=0),
-            patch.object(os, "stat", return_value=node) as probe_stat,
+            patch.object(os, "open", return_value=7),
+            patch.object(os, "close") as closed,
+            patch.object(os, "fstat", return_value=node),
+            patch.object(os, "pread", return_value=raw) as probe,
+            patch.object(Path, "lstat", return_value=node) as current,
             patch.object(Path, "resolve", return_value=Path("/dev/dm-7")),
-            patch.object(Path, "is_file", return_value=True),
-            patch.object(identity, "root_path", return_value=Path("/usr/bin/blkid")),
-            patch(run, return_value=SimpleNamespace(stdout=expected_probe)) as probe,
             patch.object(identity, "linux_ufs2_driver", return_value={"process": {"pid": 2}}) as driver,
         ):
             observed = identity.observe_linux_ufs2(mounted, mapper, digest)
-            self.assertEqual(observed, {"filesystem": "ufs2", "mount_id": "21", "mapper": "/dev/dm-7",
-                                        "driver": {"process": {"pid": 2}}})
-            self.assertEqual(probe.call_args.args[0][-2:], ["--", "/dev/dm-7"])
+            self.assertEqual(observed, identity.decode_ufs2_superblock(raw) | {
+                "filesystem": "ufs2", "mount_id": "21", "mapper": "/dev/dm-7", "driver": {"process": {"pid": 2}},
+            })
+            self.assertEqual(probe.call_count, 2)
+            self.assertEqual(probe.call_args.args, (7, 2048, 65536))
             driver.assert_called_once_with(mounted, mapper, "/dev/mapper/test-vault", digest)
-            probe.return_value.stdout = expected_probe.replace(b"VERSION=2", b"VERSION=1")
-            with self.assertRaisesRegex(ValueError, "does not contain a UFS2 filesystem"):
-                identity.observe_linux_ufs2(mounted, mapper, digest)
-            probe.return_value.stdout = expected_probe
-            probe_stat.side_effect = [node, old_node]
+            closed.assert_called_once_with(7)
+            current.return_value = old_node
             with self.assertRaisesRegex(ValueError, "mapper changed"):
                 identity.observe_linux_ufs2(mounted, mapper, digest)
+
+    def test_superblock_identity_is_endian_independent_and_rejects_wrong_geometry(self):
+        raw = self.superblock("<")
+        self.assertEqual(identity.decode_ufs2_superblock(raw), identity.decode_ufs2_superblock(self.superblock(">")))
+        self.assertEqual(identity.decode_ufs2_superblock(raw)["filesystem_id"], "1122334455667788")
+        for changes in ((1372, "I", 0x11954), (48, "I", 8192), (144, "2I", 0, 0)):
+            bad = bytearray(raw)
+            offset, code, *values = changes
+            struct.pack_into("<" + code, bad, offset, *values)
+            with self.assertRaises(ValueError):
+                identity.decode_ufs2_superblock(bytes(bad))
+
+    @staticmethod
+    def superblock(endian):
+        raw = bytearray(2048)
+        struct.pack_into(endian + "4I", raw, 44, 4, 32768, 4096, 8)
+        struct.pack_into(endian + "2I", raw, 144, 0x11223344, 0x55667788)
+        struct.pack_into(endian + "I", raw, 1372, 0x19540119)
+        return bytes(raw)

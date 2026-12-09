@@ -96,37 +96,52 @@ def linux_ufs2_driver(mounted, mapper, alias, driver_sha256):
     return candidate
 
 
+def decode_ufs2_superblock(raw):
+    import struct
+
+    # FreeBSD struct fs as serialized by the pinned rufs driver. Mutable
+    # counters are omitted so writing files does not change this identity.
+    if len(raw) != 2048:
+        raise ValueError("UFS2 superblock read is incomplete")
+    endian = {b"\x19\x01\x54\x19": "<", b"\x19\x54\x01\x19": ">"}.get(raw[1372:1376])
+    if endian is None:
+        raise ValueError("decrypted mapper does not contain a UFS2 filesystem")
+    groups, block, fragment, ratio = struct.unpack_from(endian + "4I", raw, 44)
+    first, second = struct.unpack_from(endian + "2I", raw, 144)
+    if groups == 0 or (block, fragment, ratio) != (32768, 4096, 8) or not (first or second):
+        raise ValueError("UFS2 superblock does not have the expected geometry and filesystem ID")
+    return {"filesystem_id": f"{first:08x}{second:08x}", "groups": groups,
+            "block_bytes": block, "fragment_bytes": fragment, "superblock_offset": 65536}
+
+
 def observe_linux_ufs2(mounted, mapper, driver_sha256):
     """Bind one writable FUSE mount to its UFS2 mapper and verified driver."""
     import os
     from pathlib import Path
     import re
     import stat
-    import subprocess
 
     if os.geteuid() != 0 or not isinstance(driver_sha256, str) or re.fullmatch(r"[a-f0-9]{64}", driver_sha256) is None:
         raise ValueError("UFS2 observation requires administrator access and the setup driver digest")
     alias = linux_ufs2_mapper_path(mounted, mapper)
-    node = os.stat(mapper["path"], follow_symlinks=False)
-    if (not stat.S_ISBLK(node.st_mode) or node.st_rdev != mapper["block_device"]
-            or Path(alias).resolve(strict=True) != Path(mapper["path"])):
-        raise ValueError("UFS2 mapper alias changed after admission")
-    blkid = next((root_path(path.resolve(strict=True)) for path in
-                  (Path("/usr/sbin/blkid"), Path("/usr/bin/blkid")) if path.is_file()), None)
-    if blkid is None:
-        raise ValueError("UFS2 observation requires the system blkid executable")
-    result = subprocess.run([str(blkid), "-p", "-s", "TYPE", "-s", "VERSION", "-o", "export",
-                             "--", mapper["path"]], capture_output=True, timeout=15, check=True)
-    fields = result.stdout.splitlines()
-    if sorted(fields) != [b"DEVNAME=" + os.fsencode(mapper["path"]), b"TYPE=ufs", b"VERSION=2"]:
-        raise ValueError("decrypted mapper does not contain a UFS2 filesystem")
-    driver = linux_ufs2_driver(mounted, mapper, alias, driver_sha256)
-    current = os.stat(mapper["path"], follow_symlinks=False)
-    if ((current.st_dev, current.st_ino, current.st_mode, current.st_rdev)
-            != (node.st_dev, node.st_ino, node.st_mode, node.st_rdev)
-            or Path(alias).resolve(strict=True) != Path(mapper["path"])):
-        raise ValueError("UFS2 case mapper changed during driver observation")
-    return {"filesystem": "ufs2", "mount_id": mounted["mount_id"], "mapper": mapper["path"], "driver": driver}
+    path = Path(mapper["path"])
+    descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        node = os.fstat(descriptor)
+        if (not stat.S_ISBLK(node.st_mode) or node.st_rdev != mapper["block_device"]
+                or Path(alias).resolve(strict=True) != path):
+            raise ValueError("UFS2 mapper alias changed after admission")
+        geometry = decode_ufs2_superblock(os.pread(descriptor, 2048, 65536))
+        driver = linux_ufs2_driver(mounted, mapper, alias, driver_sha256)
+        current = path.lstat()
+        if ((current.st_dev, current.st_ino, current.st_mode, current.st_rdev)
+                != (node.st_dev, node.st_ino, node.st_mode, node.st_rdev)
+                or Path(alias).resolve(strict=True) != path
+                or decode_ufs2_superblock(os.pread(descriptor, 2048, 65536)) != geometry):
+            raise ValueError("UFS2 case mapper changed during driver observation")
+    finally:
+        os.close(descriptor)
+    return geometry | {"filesystem": "ufs2", "mount_id": mounted["mount_id"], "mapper": str(path), "driver": driver}
 
 
 # The storage fixture compiles these read-only functions into its isolated
@@ -135,5 +150,5 @@ UFS2_OBSERVERS = (
     linux_proc_bytes, decode_linux_process_stat, decode_linux_process_status,
     linux_process_boot, linux_process_stat, linux_process_identity,
     linux_fdinfo, linux_process_descriptors, trusted_process_executable,
-    linux_ufs2_mapper_path, linux_ufs2_driver_arguments, linux_ufs2_driver, observe_linux_ufs2,
+    linux_ufs2_mapper_path, linux_ufs2_driver_arguments, linux_ufs2_driver, decode_ufs2_superblock, observe_linux_ufs2,
 )
