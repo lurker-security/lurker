@@ -1,0 +1,40 @@
+# FreeBSD storage observations
+
+Use this specification for the FreeBSD S03/S04 adapter work.
+These cases remain unregistered. The metadata reader alone does not complete a storage case.
+Use STORAGE_FRONTENDS.md for the complete lifecycle and mounted payload requirements.
+
+## GELI password profile
+
+Use `read_geli_smoke_profile()` on the original read-only descriptor for the fixed 512 MiB file.
+Require a regular file with one link. Read the final 512-byte provider sector twice.
+Require stable file identity, ownership, mode, link count, size, and metadata during observation.
+Do not change the descriptor offset or write to the image.
+
+Require the fresh version 7 GELI format, zero flags, AES-XTS, a 256-bit native key-length field,
+4096-byte encrypted sectors, one keyslot, and 600000 PBKDF2 iterations.
+Require the stored provider size to equal 536870912 bytes.
+Verify the native metadata checksum before accepting the profile.
+Keep salt, encrypted master keys, checksum bytes, and the full metadata sector in memory.
+Publish the selected profile fields and checksum result only.
+Do not publish private fields or their digests.
+
+Use the native layout and checksum range from FreeBSD:
+https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli.h
+
+Run `test_freebsd_geli_profile.py` on FreeBSD for bounded reads, changed metadata, wrong profiles,
+checksum refusal, descriptor access, and private output checks.
+Its generated sectors provide parser evidence only.
+Native GELI fixture generation and installed Lurker lifecycle acceptance remain required.
+
+## Remaining native admission
+
+Use the original FreeBSD host lock and protected OS Python for administrator observations.
+Bind the exact source file to its native MD provider and GELI provider before mounted I/O.
+Use the native descriptor probe for the mount identity and caller checks.
+Use the installed CLI or helper for every product storage action.
+Keep generated credentials out of arguments, logs, requests saved to disk, and reports.
+
+A profile result does not authorize attach, detach, unmount, or removal.
+Require original resource ownership and native release before fixture retirement.
+Preserve the source, original processes, and host lock when an observation is uncertain.
