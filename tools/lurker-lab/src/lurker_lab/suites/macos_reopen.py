@@ -6,7 +6,7 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from .bundles import load_json
 from .catalog import assertion
 from .macos_guard import boot_fields
-from .macos_image_case import MacImageLifecycle, admit_image_case
+from .macos_image_case import MacImageLifecycle, admit_image_case, mount_permissions
 from .macos_image_recipe import macos_image_recipe
 from .payload_spec import payload_expectations, storage_sources
 from .storage_case_inputs import prepare_storage_case_inputs
@@ -57,10 +57,11 @@ class MacReopenLifecycle(MacImageLifecycle):
         request = {'schema': 1, 'phase': phase, 'journal': str(case.work / ('mounted-' + label)),
                    'inputs': str(self.payload_inputs),
                    'mount': {'mountpoint': self.mountpoint, 'volume': self.volume['volume'], 'uuid': self.volume['uuid']}}
+        case.add_evidence(label + '-root-permissions', mount_permissions(self.mountpoint, self.volume['volume']))
         result = case.operation(label + '-payload', argv, case.work, self.environment,
                                 timeout_seconds=120, control_input=json_bytes(request))
         observed, matched = {}, False
-        if result['exit'] == 0 and not case.retained:
+        if result['status'] == 'completed' and not case.retained:
             try:
                 with Path(result['log']).open('rb') as stream:
                     packet = stream.read(1024**2 + 1)
@@ -69,7 +70,7 @@ class MacReopenLifecycle(MacImageLifecycle):
                     files = {name: {key: record[key] for key in ('bytes', 'sha256')}
                              for name, record in observed['files'].items()}
                     mount = observed['mount']
-                    matched = (observed['status'] == 'PASS' and observed['phase'] == phase
+                    matched = (result['exit'] == 0 and observed['status'] == 'PASS' and observed['phase'] == phase
                                and observed['uid'] == self.identity.uid and mount['mountpoint'] == self.mountpoint
                                and mount['volume_uuid'] == self.volume['uuid'] and mount['source'] == '/dev/' + self.volume['volume']
                                and files == payload_expectations(phase))
