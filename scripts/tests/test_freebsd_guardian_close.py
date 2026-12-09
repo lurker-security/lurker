@@ -1,0 +1,64 @@
+"""Verify the marker-5 evidence parser against rejected and completed states."""
+
+import json
+from pathlib import Path
+import runpy
+import struct
+import unittest
+from unittest.mock import Mock, patch
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "test-freebsd-guardian-close.py"
+OBSERVE = runpy.run_path(str(SCRIPT))
+FRAME = OBSERVE["guardian_frame"]
+QUERY = OBSERVE["live_query"]
+
+
+def record(state):
+    frame = bytearray(512)
+    frame[:4] = b"LFG2"
+    struct.pack_into(">HHIH", frame, 4, 2, 32, 512, state)
+    struct.pack_into(">IIQQ", frame, 16, 127 if state == 7 else 0, 0, 1023, 1023 if state == 7 else 0)
+    frame[40:72] = b"a" * 32
+    struct.pack_into(">13Q", frame, 104, 1001, 48, 897, 9, 49, 898, 1, 6, 7, 8, 9, 512, 10)
+    struct.pack_into(">IIQQ", frame, 208, 2, 3, 11, 12)
+    frame[248:280] = b"b" * 32
+    struct.pack_into(">IIQ", frame, 280, 1 if state == 7 else 0, 0, state + 1)
+    return frame
+
+
+class GuardianCloseTests(unittest.TestCase):
+    def test_terminal_frame_projects_only_native_completion_facts(self):
+        held = FRAME(record(7), 7)
+        self.assertEqual((held["state"], held["flags"], held["checks"], held["wait_kind"], held["wait_value"]),
+                         (7, 127, 1023, 1, 0))
+        self.assertEqual(held["native_fsid"], [11, 12])
+        self.assertEqual(held["provider"], [8, 9, 512, 10])
+        self.assertNotIn("nonce", json.dumps(held))
+
+    def test_provisional_or_incomplete_close_is_refused(self):
+        with self.assertRaises(ValueError):
+            FRAME(record(6), 7)
+        for offset in (19, 39, 283, 287, 303, 511):
+            with self.subTest(offset=offset):
+                incomplete = record(7)
+                incomplete[offset] ^= 1
+                with self.assertRaises(ValueError):
+                    FRAME(incomplete, 7)
+
+    def test_query_refuses_a_different_live_guardian_or_saved_context(self):
+        context = record(2)
+        running = FRAME(context, 2)
+        lease = {"running_context": list(context)}
+        response = {"verified": True, "rpc": "query", "state": 2, "error": 0, "rpc_uid": 0, "guardian_uid": 0,
+                    **{name: running[name] for name in ("uid", "guardian_pid", "worker_pid", "native_fsid")}}
+        argv = ["/usr/local/sbin/guardian", "--rpc-root-bound-v2", "/guardian", "query"]
+        native = Mock(return_value=json.dumps(response).encode())
+        with patch.dict(QUERY.__globals__, {"native": native}):
+            QUERY(argv[0], argv[2], lease, running)
+            native.assert_called_once_with(argv, data=bytes(context))
+            native.return_value = json.dumps(response | {"worker_pid": 50}).encode()
+            with self.assertRaises(ValueError):
+                QUERY(argv[0], argv[2], lease, running)
+            with self.assertRaises(ValueError):
+                QUERY(argv[0], argv[2], lease, running | {"sequence": 1})

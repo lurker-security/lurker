@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Observe one installed FreeBSD file-vault close through its original guardian."""
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import stat
+import struct
+import subprocess
+
+
+CLI = Path("/usr/local/bin/lurker")
+COMPONENT = Path("/usr/local/sbin/lklfuse-host-guardian")
+REGISTRY = Path("/var/run/lurker-bsd")
+MARKER = b"freebsd-lkl-guardian-5"
+FRAME = 512
+
+
+def protected(path, directory=False):
+    if not path.is_absolute() or path.resolve(strict=True) != path:
+        raise ValueError("guardian test requires a canonical administrator path")
+    for entry in (path, *path.parents):
+        info = entry.lstat()
+        if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
+            raise ValueError("guardian test path is writable outside the administrator account")
+    if not (path.is_dir() if directory else path.is_file()):
+        raise ValueError("guardian test path has an unexpected type")
+    return path
+
+
+@contextlib.contextmanager
+def private_record(path):
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o600
+                or info.st_nlink != 1 or not 0 < info.st_size <= 1024**2):
+            raise ValueError("guardian evidence is not an original private native record")
+        yield stream
+
+
+def guardian_frame(frame, state):
+    if (len(frame) != FRAME or frame[:4] != b"LFG2" or struct.unpack_from(">HHIH", frame, 4) != (2, 32, FRAME, state)
+            or any(frame[14:16]) or any(frame[312:]) or not any(frame[40:72])):
+        raise ValueError("guardian did not publish the expected v2 state")
+    flags, error, required, checks = struct.unpack_from(">IIQQ", frame, 16)
+    wait_kind, wait_value, sequence, error_stage, latched_error = struct.unpack_from(">IIQII", frame, 280)
+    if (required != 1023 or not sequence or error or latched_error or error_stage or flags & ~127 or checks & ~1023
+            or (state == 2 and (wait_kind, wait_value) != (0, 0))
+            or (state == 7 and (flags, checks, wait_kind, wait_value) != (127, 1023, 1, 0))):
+        raise ValueError("guardian lacks the required error-free native completion proof")
+    binding = struct.unpack_from(">13Q", frame, 104)
+    provider_kind, filesystem = struct.unpack_from(">II", frame, 208)
+    if (provider_kind != 2 or filesystem not in (2, 3) or not all(binding[i] for i in (0, 1, 2, 4, 5, 8, 10, 11, 12))
+            or binding[1] == binding[4]):
+        raise ValueError("guardian proof lacks the original native provider or processes")
+    return {"state": state, "flags": flags, "checks": checks, "wait_kind": wait_kind, "wait_value": wait_value,
+            "sequence": sequence, "uid": binding[0], "guardian_pid": binding[1], "worker_pid": binding[4],
+            "status": list(binding[7:9]), "provider": list(binding[9:13]), "filesystem": filesystem,
+            "native_fsid": list(struct.unpack_from(">2Q", frame, 216)), "component_sha256": frame[248:280].hex()}
+
+
+def active_session(registry, source, target, backend):
+    selected = []
+    for path in registry.glob("*.json"):
+        with private_record(path) as stream:
+            record = json.load(stream)
+        if record.get("source") == str(source):
+            selected.append((path, record))
+    if len(selected) != 1:
+        raise ValueError("guardian requires one session for the original file fixture")
+    path, record = selected[0]
+    mounted = record.get("mounted")
+    if (record.get("version") != 1 or type(record.get("id")) is not str
+            or not re.fullmatch(r"[A-Za-z0-9-]{1,128}", record["id"]) or path.stem != record["id"]
+            or record.get("backend") != backend or record.get("physical") is not None
+            or not isinstance(mounted, dict) or mounted.get("target") != str(target)):
+        raise ValueError("guardian session does not identify the selected file and mount")
+    return path, record
+
+
+def native(argv, *, data=None, timeout=30):
+    result = subprocess.run(argv, input=data, capture_output=True, check=False, timeout=timeout,
+                            env={"PATH": "/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin",
+                                 "LC_ALL": "C", "TZ": "UTC", **{name: os.environ[name] for name in ("SUDO_UID", "SUDO_GID")}})
+    if result.returncode != 0 or len(result.stdout) > 1024**2 or len(result.stderr) > 1024**2:
+        raise ValueError("an installed FreeBSD guardian command failed")
+    return result.stdout
+
+
+def live_query(component, directory, lease, running):
+    saved = lease["running_context"]
+    if not isinstance(saved, list) or len(saved) != FRAME or any(type(b) is not int or not 0 <= b < 256 for b in saved):
+        raise ValueError("guardian session lacks its original v2 context")
+    context = bytes(saved)
+    if guardian_frame(context, 2) != running:
+        raise ValueError("guardian journal and original status descriptor differ")
+    reply = json.loads(native([component, "--rpc-root-bound-v2", directory, "query"], data=context))
+    if (reply.get("verified") is not True or reply.get("rpc") != "query" or reply.get("state") != 2
+            or reply.get("error") != 0 or reply.get("rpc_uid") != 0 or reply.get("guardian_uid") != 0
+            or any(reply.get(name) != running[name] for name in ("uid", "guardian_pid", "worker_pid", "native_fsid"))):
+        raise ValueError("original live guardian did not confirm the running mount")
+
+
+def close_file(source, target, backend, filesystem, uid):
+    journal, session = active_session(protected(REGISTRY, directory=True), source, target, backend)
+    lease = session["freebsd_guardian"]
+    directory = protected(REGISTRY / ("guardian-" + session["id"]), directory=True)
+    provider = Path(lease["provider"]["path"])
+    expected = r"/dev/md[0-9]+\.eli" if backend == "geli" else r"/dev/md[0-9]+"
+    if (lease["source"] != str(source) or lease["target"] != str(target) or lease["filesystem"] != filesystem
+            or lease["payload_uid"] != uid or lease["directory"] != str(directory) or lease["component"] != str(COMPONENT)
+            or not re.fullmatch(expected, str(provider)) or session["mapped"] != str(provider)):
+        raise ValueError("guardian lease lost its test source, filesystem or provider")
+    backing = provider.with_suffix("")
+    if backend == "geli" and (session.get("backing") != backing.name or not stat.S_ISCHR(backing.lstat().st_mode)):
+        raise ValueError("guardian test lost GELI's original memory disk")
+    component = protected(COMPONENT.resolve(strict=True))
+    with component.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if digest != lease["component_sha256"] or native([component, "--freebsd-guardian-version"]).strip() != MARKER:
+        raise ValueError("guardian differs from the live marker-5 lease")
+    source_info, provider_info = source.lstat(), provider.lstat()
+    if (session["identity"] != {"dev": source_info.st_dev, "ino": source_info.st_ino}
+            or not stat.S_ISCHR(provider_info.st_mode) or provider_info.st_uid != 0 or provider_info.st_mode & 0o022):
+        raise ValueError("guardian close requires the exact original source and mapped provider")
+    with private_record(directory / "status") as status:
+        info = os.fstat(status.fileno())
+        frame = os.pread(status.fileno(), FRAME + 1, 0)
+        running = guardian_frame(frame, 2)
+        fsid = list(struct.pack("=II", *(word & 0xFFFFFFFF for word in running["native_fsid"])))
+        if (running["status"] != [info.st_dev, info.st_ino] or running["uid"] != uid
+                or running["provider"] != [provider_info.st_dev, provider_info.st_ino, lease["provider"]["bytes"], provider_info.st_rdev]
+                or running["filesystem"] != (2 if filesystem == "xfs" else 3) or running["component_sha256"] != digest
+                or session["mounted"] != {"source": str(provider), "target": str(target), "fsid": fsid,
+                                         "filesystem": "fusefs", "readonly": False}):
+            raise ValueError("guardian status does not match the held original mount and provider")
+        live_query(component, directory, lease, running)
+        output = native([protected(CLI), "unmount", "--type", backend, "--color=never", target], timeout=None)
+        terminal_frame = os.pread(status.fileno(), FRAME + 1, 0)
+        terminal = guardian_frame(terminal_frame, 7)
+        if (terminal["sequence"] <= running["sequence"] or frame[40:72] != terminal_frame[40:72]
+                or any(terminal[name] != running[name] for name in ("status", "provider", "uid", "guardian_pid", "worker_pid",
+                                                                    "filesystem", "native_fsid", "component_sha256"))
+                or b"Closed native BSD container." not in output or os.path.lexists(journal) or os.path.lexists(provider)
+                or (backend == "geli" and os.path.lexists(backing))
+                or os.path.ismount(target)):
+            raise ValueError("normal installed close did not retire the same guardian and release its provider")
+    return {"guardian_protocol": MARKER.decode(), "live_running_query": True, "terminal": terminal,
+            "provider_released": True, "session_retired": True}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", required=True, type=Path)
+    parser.add_argument("--target", required=True, type=Path)
+    parser.add_argument("--backend", required=True, choices=("geli", "veracrypt"))
+    parser.add_argument("--filesystem", required=True, choices=("xfs", "btrfs"))
+    args = parser.parse_args()
+    try:
+        uid = int(os.environ["SUDO_UID"])
+        if platform.system() != "FreeBSD" or os.geteuid() != 0 or uid <= 0:
+            raise ValueError("guardian test requires the assigned FreeBSD login and its noninteractive sudo")
+        root = protected(Path(__file__).resolve().parent / "scratch", directory=True)
+        for path in (args.source, args.target):
+            if path.resolve(strict=True) != path or not path.is_relative_to(root):
+                raise ValueError("guardian test path is outside the administrator's test fixture")
+        source = args.source.lstat()
+        if (args.source.name != "vault.img" or not stat.S_ISREG(source.st_mode) or source.st_nlink != 1
+                or source.st_uid != uid or stat.S_IMODE(source.st_mode) != 0o600):
+            raise ValueError("guardian test requires the caller's private regular file")
+        print(json.dumps(close_file(args.source, args.target, args.backend, args.filesystem, uid)))
+    except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
+        parser.exit(1, str(error) + "\n")
+
+
+if __name__ == "__main__":
+    main()
