@@ -62,6 +62,8 @@ https://xorg.freedesktop.org/releases/current/doc/xorg-docs/icccm/icccm.html
 
 Run `test_x11_probe_native.py` on the ten disposable Unix hosts.
 Use inert windows to check native pixels, PID binding, ordinary close, missing close support, and evidence preservation.
+Check `identity PID` for the same owned-window facts without pixel capture or a close event.
+Reject a capture destination for that command. Reject a PID that does not own the window.
 Run `test_x11_desktop_native.py` to check the window script's cleanup with an inert native window.
 Those controls do not give installed Lurker acceptance credit.
 Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.

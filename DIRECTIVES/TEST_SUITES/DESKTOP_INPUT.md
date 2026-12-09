@@ -9,6 +9,8 @@ The input command builder does not complete either desktop case.
 Use `x11_input_command()` from the standalone tool package.
 Supply the selected native `xdotool` path and a fresh owned-window observation.
 Require the original desktop PID, window ID, visibility, completion flag, width, and height.
+Use the native observer's `identity PID` command for a fresh observation after private input.
+This command reads window properties. It does not capture pixels or close the window.
 The desktop guardian must verify the original application and private display before dispatch.
 Verify the selected tool bytes against their recorded digest.
 
@@ -30,13 +32,28 @@ Do not put text in command arguments, environment variables, temporary files, or
 The command object hides stdin from its normal representation. Do not serialize that object into evidence.
 
 Keep native output in memory. Publish fixed completion, process, and input-delivery facts only.
-The existing S05 query logger writes native output to files.
-A private-input executor remains required before this builder can carry S06 credentials.
-That executor must retain original processes after an unproven deadline and preserve its first result.
+The existing S05 query logger writes native output to files. Do not use it for typed input.
+Use `X11InputProcess` from `x11_input_process.py` inside the desktop process owner.
+Verify the original application and display before construction. Supply the fresh window identity.
+The executor verifies the tool digest before launch and before it releases the execution gate.
+It records the original child birth in memory before it sends private input.
+The owner must journal that identity before it calls `observe()`.
+
+Require a quiet command, exit zero, complete input, and EOF on both output pipes.
+Command completion proves input dispatch only. It does not prove a control state or storage result.
+Publish the executor's fixed facts. Never publish native output or a digest of private input.
+
+Keep the executor object and its original process handle after a deadline.
+Stop unsent input. Do not retry an action that may have reached the application.
+Call `pump()` until the original child exits and both output pipes reach EOF.
+Do not start another action or close the application or display while this command remains pending.
+Keep the first observation unchanged when late output or exit becomes available.
+The complete S06 and S07 desktop process owner remains required.
 
 ## Acceptance boundary
 
 Run `test_x11_input.py` for fixed commands, bounds, and the private stdin rule.
+Run `test_x11_input_process.py` for private pipes, rejected output, the execution gate, and deadline retention.
 Run `test_x11_input_native.py` on each disposable Unix host for actual event delivery.
 The native controls use a private authenticated Xvfb display and an inert control window.
 They compare typed bytes in memory and record a Boolean match.
