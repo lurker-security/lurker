@@ -17,6 +17,7 @@ STEPS = (
     "both-slots-authenticate",
     "occupied-slot-preserved",
     "wrong-survivor-preserved",
+    "removed-slot-credential-refused",
     "remove-original-slot",
     "survivor-authenticates",
     "last-slot-preserved",
@@ -130,6 +131,7 @@ def check_headers(cli, cryptsetup, directory, format_version):
     yield authenticate(0, original) and authenticate(1, survivor)
     yield refused("add-key", add, b"Selected keyslot is already occupied.")
     yield refused("remove-key", ("--slot", "0", "--key-file", wrong))
+    yield refused("remove-key", ("--slot", "0", "--key-file", original))
     yield product("remove-key", "--slot", "0", "--key-file", survivor).returncode == 0 and listed(1)
     yield authenticate(1, survivor) and authenticate(1, original, expected_exit=2)
     yield refused("remove-key", ("--slot", "1", "--key-file", survivor), b"Refusing to remove the last usable LUKS keyslot.")
