@@ -9,6 +9,44 @@ from lurker_lab.environment.freebsd_guardian import GUARDIAN_INPUTS, PINS, prepa
 
 
 class FreeBSDGuardianTests(unittest.TestCase):
+    def test_legacy_guardian_link_blocks_verify_and_apply_reuses_its_verified_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "artifact"
+            output.mkdir()
+            binary = output / "lklfuse"
+            binary.write_bytes(b"approved native executable")
+            target = root / "guardian"
+            target.symlink_to(binary)
+            inputs = {"files": {}}
+            proof = {"fingerprint": "recipe", "inputs": inputs}
+            atomic_json(output / "lab-inputs.json", proof)
+            installed = {"manifest": str(output / ".installation.json"), "path": str(target)}
+            identity = SimpleNamespace(system="FreeBSD")
+            lock = {"operation": "owned"}
+            change = {"observed": {"changed": True}}
+
+            def migrate(*args, **kwargs):
+                target.unlink()
+                target.write_bytes(binary.read_bytes())
+                return change
+
+            with patch("lurker_lab.environment.freebsd_guardian.observe_installation", return_value=installed), \
+                 patch("lurker_lab.environment.freebsd_guardian.marker", return_value=True), \
+                 patch("lurker_lab.environment.freebsd_guardian.fingerprint", return_value=("recipe", inputs)), \
+                 patch("lurker_lab.environment.freebsd_guardian.command") as build, \
+                 patch("lurker_lab.environment.freebsd_guardian.install", side_effect=migrate) as install:
+                args = (None, identity, {"cache_root": str(root)}, root, {}, {}, {}, lock, root)
+                changes, capability, _ = prepare(*args, apply=False, expected=proof)
+                self.assertEqual((changes, capability["status"]), ([], "blocked"))
+                install.assert_not_called()
+                changes, capability, _ = prepare(*args, apply=True)
+                self.assertEqual((changes, capability["status"]), ([change], "ready"))
+                install.assert_called_once_with("freebsd-guardian", "lklfuse", output, lock, identity, root, retained=True)
+                changes, capability, _ = prepare(*args, apply=True)
+                self.assertEqual((changes, capability["status"]), ([], "ready"))
+                build.assert_not_called()
+
     def test_completed_build_provenance_can_be_saved_without_a_cycle(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
