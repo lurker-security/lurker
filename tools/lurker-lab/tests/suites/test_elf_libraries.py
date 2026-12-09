@@ -63,6 +63,18 @@ class ElfLibraryTests(unittest.TestCase):
         data[176:232] = data[64:120]
         with self.assertRaisesRegex(ValueError, 'unique'): elf_library_names(bytes(data))
 
+    def test_dynamic_strings_can_span_adjacent_file_backed_segments(self):
+        data = bytearray(elf_fixture())
+        split = 0x307
+        struct.pack_into('<H', data, 56, 3)
+        struct.pack_into('<QQ', data, 96, split, split)
+        struct.pack_into('<IIQQQQQQ', data, 176, 1, 4, split, 0x400000 + split, 0,
+                         len(data) - split, len(data) - split, 4096)
+        self.assertEqual(elf_library_names(bytes(data)), elf_library_names(elf_fixture()))
+        struct.pack_into('<Q', data, 192, 0x400000 + split + 1)
+        with self.assertRaisesRegex(ValueError, 'unique'):
+            elf_library_names(bytes(data))
+
     def test_library_names_are_bounded_terminated_native_filenames(self):
         for name in ('../escape.so', '/absolute.so', 'lib:other.so', '', 'x'*256):
             with self.subTest(name=name), self.assertRaises(ValueError): elf_library_names(elf_fixture((name,)))
