@@ -29,7 +29,7 @@ Btrfs, XFS, APFS, UFS2 and ZFS have no qualified disk workflow here.
 
 Use the active files in `native/folder/gocryptfs/dragonfly/`, including `adapter_test.go`, `build.py`, `backing.py` and `recovery.py`.
 Use the nine named pure tests in `adapter_test.go`. Keep broad upstream mount tests outside the ABI check.
-For the Y08 development control, set `binary` to the absolute path of the installed CLI. Set `fixtures` to the directory assigned for disposable files. As the login user, run `scripts/test-backends.py --binary "$binary" --root "$fixtures" --backend veracrypt --filesystem fat32`. The script uses a 260 MiB image by default. It records the FAT32 geometry and caller ownership after reopen.
+For the Y08 development control, set `control` to the absolute path of an administrator-controlled copy of `scripts/test-backends.py`. Set `binary` and `python` to the absolute paths of the installed CLI and selected Python executable. Set `fixtures` to the directory assigned for disposable files. Run `sudo -n -- "$python" -I "$control" --binary "$binary" --root "$fixtures" --backend veracrypt --filesystem fat32`. The script uses a 260 MiB image by default. It records the FAT32 geometry and caller ownership after reopen.
 For the development CLI and helper component tests in `product.py`, use `--fixture-root` to select the assigned plain filesystem. Use `--payload` to select the directory of fixed payload files for both frontends.
 For the source and target replacement controls in `recovery.py`, use `--fixture-root` to select the assigned directory for disposable files.
 Use the [CryFS component recipe](../recipes/dragonfly-retained-fixes.json) for the block publication and workspace controls.
