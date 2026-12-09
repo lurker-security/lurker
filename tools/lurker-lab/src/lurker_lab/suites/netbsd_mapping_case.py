@@ -11,7 +11,7 @@ from .installed_helper import installed_package_unchanged
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard
-from .netbsd_cryfs_mapping import netbsd_cryfs_mapping
+from .netbsd_cryfs_mapping import cryfs_mount_matches, netbsd_cryfs_mapping
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
 from .storage_inventory import capture_storage
 
@@ -102,10 +102,10 @@ def netbsd_mapping_case(case, inputs, identity, state):
                 admitted = probe.identity(str(target), descriptor)
             finally:
                 os.close(descriptor)
-        check_command("cryfs-mounted", bool(admitted) and admitted["filesystem"] == "puffs"
-                      and admitted["readonly"] is False and admitted["root"]["uid"] == identity.uid, result)
+        check_command("cryfs-mounted", bool(admitted) and cryfs_mount_matches(admitted, vault)
+                      and admitted["root"]["uid"] == identity.uid, result)
         with MountGuard(str(target), admitted, identity.uid, probe=probe) as mounted_guard:
-            observed = netbsd_cryfs_mapping(mounted_guard)
+            observed = netbsd_cryfs_mapping(mounted_guard, vault)
         case.add_evidence("cryfs-mapping", observed)
         case.check("cryfs-ordinary-io", observed["ordinary_io"] is True)
         case.check("shared-writable-mapping-unsupported", observed["shared_writable_mapping_unsupported"] is True)

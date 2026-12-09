@@ -9,11 +9,20 @@ from .mounted_identity import MountGuard
 from .payload_files import PayloadDirectory
 
 
-def netbsd_cryfs_mapping(guard):
+def cryfs_mount_matches(mount, vault):
+    # The pinned CryFS passes fsname=cryfs@<vault>. NetBSD prefixes puffs|,
+    # replaces non-printable name bytes and exposes a 32-byte native type field.
+    label = (b"puffs|cryfs@" + os.fsencode(vault))[:31]
+    label = "".join(chr(byte) if 32 <= byte <= 126 else "." for byte in label)
+    return (os.path.isabs(vault) and mount.get("filesystem") == label
+            and mount.get("source") == "/dev/puffs" and mount.get("readonly") is False)
+
+
+def netbsd_cryfs_mapping(guard, vault):
     if not isinstance(guard, MountGuard) or platform.system() != "NetBSD":
         raise ValueError("CryFS mapping test requires its admitted NetBSD filesystem")
     mount = guard.check(writable=True)
-    if mount["filesystem"] != "puffs" or mount["mountpoint"] == "/":
+    if mount["mountpoint"] == "/" or not cryfs_mount_matches(mount, vault):
         raise ValueError("CryFS mapping test requires an assigned writable puffs mount")
     original = (b"Lurker NetBSD CryFS ordinary I/O\n" * mmap.PAGESIZE)[:mmap.PAGESIZE]
     updated = b"verified private append\n"
