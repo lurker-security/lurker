@@ -1,0 +1,157 @@
+"""Stage the assigned FreeBSD guardian file case without using a physical disk."""
+
+import inspect
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import shutil
+import stat
+import subprocess
+import sys
+
+from lurker_lab.common.records import reject_constant, unique_object
+from .bsd_reader_admin import bounded_regular_file, hash_file
+from .bundles import load_json
+from .freebsd_backing_admin import CLI, ENVIRONMENT, PDF_BYTES, PDF_SHA256, stage_backing_inputs
+from .freebsd_fstat import freebsd_fstat_empty
+from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
+
+
+OBSERVER = "freebsd-platform/test-freebsd-guardian-close.py"
+SCRIPTS = (OBSERVER, "bsd-readers/test-filesystem-cli.py", "bsd-readers/native_mount_snapshot.py")
+FIXTURE_ROOT = "/var/db/lurker-lab/freebsd-guardian-fixtures"
+GUARDIAN = "/usr/local/sbin/lklfuse-host-guardian"
+FILE_SIZES = {"xfs": "0.5", "btrfs": "4"}
+READ_RECEIPT = """import os,sys
+fd=os.open(sys.argv[1],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+with os.fdopen(fd,'rb') as stream:sys.stdout.buffer.write(stream.read(65537))"""
+
+
+def guardian_file_request(request):
+    fields = {"owner", "transaction", "backend", "filesystem", "product_commit", "tools", "tools_sha256",
+              "cli_sha256", "guardian_sha256", "pdf", "action"}
+    if (not isinstance(request, dict) or set(request) != fields or request["backend"] not in ("geli", "veracrypt")
+            or request["filesystem"] not in FILE_SIZES or request["action"] not in ("run", "retire")):
+        raise ValueError("guardian file test requires its original case and action")
+    for name, length in (("transaction", 32), ("product_commit", 40),
+                         ("tools_sha256", 64), ("cli_sha256", 64), ("guardian_sha256", 64)):
+        if not isinstance(request[name], str) or re.fullmatch(rf"[a-f0-9]{{{length}}}", request[name]) is None:
+            raise ValueError("guardian file test has an invalid frozen identity")
+    return guard_owner(request["owner"])
+
+
+def guardian_native(argv):
+    result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, env=ENVIRONMENT, timeout=30)
+    return {"exit": result.returncode, "stdout": result.stdout, "stderr": result.stderr}
+
+
+def guardian_refs_absent(directory, target, source):
+    prefix = os.fsencode(directory) + b"/"
+    inventories = (("/sbin/mount", "-p"), ("/sbin/mdconfig", "-lv"), ("/bin/ps", "-axww", "-o", "command="))
+    for argv in inventories:
+        data = guardian_native(argv)
+        if data["exit"] != 0 or data["stderr"] or len(data["stdout"]) > 32 * 1024**2 or prefix in data["stdout"]:
+            return False
+    if target.is_symlink() or os.path.ismount(target):
+        return False
+    registry = Path("/var/run/lurker-bsd")
+    if registry.exists():
+        for path in root_path(registry, directory=True).glob("*.json"):
+            record = load_json(bounded_regular_file(root_path(path, single=True), 1024**2))
+            if any(isinstance(record.get(key), str) and Path(record[key]).is_relative_to(directory)
+                   for key in ("source", "intended_mountpoint", "create_target")):
+                return False
+    paths = [str(target)]
+    if source is not None and os.path.lexists(source):
+        info = source.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            return False
+        paths.append(str(source))
+    freebsd_fstat_empty(paths, guardian_native)
+    return True
+
+
+def guardian_receipt(result, directory, login_command):
+    if not 0 < len(result.stdout) <= 8192:
+        raise ValueError("guardian file test did not return a bounded receipt name")
+    path = Path(load_json(result.stdout)["receipt"])
+    work = directory / "scratch" / "work"
+    if (path.parent.parent != work or path.name != "result.json"
+            or re.fullmatch(r"lurker-fs-cli-[a-z0-9_]{8}", path.parent.name) is None):
+        raise ValueError("guardian file receipt is outside the assigned fixture")
+    data = guardian_native([*login_command, "-I", "-S", "-B", "-c", READ_RECEIPT, str(path)])
+    if data["exit"] != 0 or data["stderr"] or not 0 < len(data["stdout"]) <= 65536:
+        raise ValueError("guardian file receipt is outside its size bound")
+    record = load_json(data["stdout"])
+    if record.get("source") != str(path.with_name("vault.img")) or record.get("mountpoint") != str(directory / "scratch" / "mount"):
+        raise ValueError("guardian file receipt changed its test source or mountpoint")
+    names = ("os", "commit", "binary_sha256", "status", "backend", "filesystem", "credential", "sudo_cli", "source_kind",
+             "input_sha256", "write_sha256", "append_sha256", "verify_sha256", "initial_root_metadata", "mount_remaining")
+    facts = {key: record[key] for key in names if key in record}
+    facts["commands"] = [{key: action[key] for key in ("action", "exit_code", "timed_out", "prompts", "guardian_close") if key in action}
+                         for action in record["cases"]]
+    return path.with_name("vault.img"), facts
+
+
+def administer_guardian_file(request):
+    owner = guardian_file_request(request)
+    root = root_directory(FIXTURE_ROOT, mode=0o755)
+    directory = root / request["transaction"]
+    claim = {key: value for key, value in request.items() if key != "action"}
+    target = directory / "scratch" / "mount"
+    if request["action"] == "run":
+        if hash_file(root_path(Path(GUARDIAN).resolve(strict=True), single=True)) != request["guardian_sha256"]:
+            raise ValueError("installed guardian differs from its admitted digest")
+        directory.mkdir(mode=0o755)
+        directory.chmod(0o755)
+        (directory / "claim.json").write_text(json.dumps(claim, sort_keys=True))
+        scratch = stage_backing_inputs(directory, request, SCRIPTS)
+        account = pwd.getpwuid(owner["uid"])
+        for label in ("work", "mount", "home", "tmp"):
+            path = scratch / label
+            path.mkdir(mode=0o700)
+            os.chown(path, account.pw_uid, account.pw_gid)
+        login = ["/usr/local/bin/sudo", "-n", "-u", account.pw_name, "--", "/usr/bin/env",
+                 "HOME=" + str(scratch / "home"), "TMPDIR=" + str(scratch / "tmp"), sys.executable]
+        filesystem = request["filesystem"]
+        argv = [*login, "-E", "-s", "-B", str(directory / "test-filesystem-cli.py"),
+                "--root", str(scratch / "work"), "--mountpoint", str(target), "--binary", CLI, "--sudo-cli",
+                "--commit", request["product_commit"], "--pdf", str(directory / "bitcoin.pdf"),
+                "--backend", request["backend"], "--filesystem", filesystem, "--size-gb", FILE_SIZES[filesystem],
+                "--freebsd-guardian-close", str(directory / Path(OBSERVER).name)]
+        result = subprocess.run(argv, cwd=directory, env=ENVIRONMENT, stdin=subprocess.DEVNULL, capture_output=True)
+        try:
+            source, facts = guardian_receipt(result, directory, login)
+            released = guardian_refs_absent(directory, target, source)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            return {"status": "uncertain", "exit": result.returncode}
+        if released:
+            (directory / "released.json").write_text(json.dumps({"source": str(source)}))
+        return {"status": "observed", "exit": result.returncode, "facts": facts, "resources_restored": released}
+
+    if load_json(root_path(directory / "claim.json", single=True).read_bytes()) != claim:
+        raise ValueError("guardian fixture retirement requires its original claim")
+    record = load_json(root_path(directory / "released.json", single=True).read_bytes())
+    source = Path(record["source"])
+    if (source.name != "vault.img" or source.parent.parent != directory / "scratch" / "work"
+            or not shutil.rmtree.avoids_symlink_attacks or not guardian_refs_absent(directory, target, source)):
+        raise ValueError("guardian fixture retirement requires confirmed native release")
+    shutil.rmtree(root_path(directory, directory=True))
+    guard_owner(owner)
+    return {"status": "removed", "removed": not directory.exists()}
+
+
+def administrator_guardian_file_source():
+    constants = {key: globals()[key] for key in ("CLI", "ENVIRONMENT", "PDF_BYTES", "PDF_SHA256", "OBSERVER", "SCRIPTS",
+                                                    "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "READ_RECEIPT")}
+    functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
+                 bounded_regular_file, hash_file, stage_backing_inputs, freebsd_fstat_empty, guardian_file_request,
+                 guardian_native, guardian_refs_absent, guardian_receipt, administer_guardian_file)
+    return ("import hashlib,io,json,os,pwd,re,shutil,stat,subprocess,sys,zipfile\nfrom pathlib import Path\n"
+            + "".join(f"{name} = {value!r}\n" for name, value in constants.items())
+            + "\n".join(inspect.getsource(function) for function in functions)
+            + "\nos.umask(0o077)\npacket=sys.stdin.buffer.read(16385)\n"
+            + "if len(packet)>16384: raise ValueError('guardian file request exceeds its bound')\n"
+            + "print(json.dumps(administer_guardian_file(load_json(packet)),sort_keys=True))\n")

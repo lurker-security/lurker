@@ -3,6 +3,7 @@
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
+from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
 from .storage_recipe import storage_smoke_key
 
 
@@ -40,6 +41,9 @@ def other_qualification_gaps(rows):
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9))
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
                      for i in range(1, count + 1))
+    platforms.remove("freebsd/F02")
+    guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
+                for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
     gaps = []
     for label, missing in (
         ("B01–B06, S01–S04, S08 or E01–E11 recipes", fixed - admitted),
@@ -47,6 +51,7 @@ def other_qualification_gaps(rows):
         ("S06–S07 procedures", frontend - procedures),
         ("R01–R08 procedures", regression - procedures),
         ("platform procedures", platforms - procedures),
+        ("FreeBSD F02 routes", guardian - admitted),
     ):
         if missing:
             gaps.append(f"{len(missing)} {label}, starting with {min(missing)}")

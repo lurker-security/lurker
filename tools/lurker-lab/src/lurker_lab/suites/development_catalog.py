@@ -28,6 +28,8 @@ from .macos_reopen import macos_reopen_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
 from .freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_recipe
 from .freebsd_cryptomator_case import freebsd_cryptomator_recipe
+from .freebsd_guardian_file import BACKENDS as FREEBSD_GUARDIAN_BACKENDS, FILE_SYSTEMS as FREEBSD_GUARDIAN_FILESYSTEMS
+from .freebsd_guardian_file import freebsd_guardian_file_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
@@ -93,7 +95,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite == 'regression' and 'macos' in hosts:
         raise ValueError('regression development selection currently requires Linux or BSD hosts')
     if suite == 'freebsd-profile' and set(hosts) != {'freebsd'}:
-        raise ValueError('FreeBSD GELI profile development requires the FreeBSD host')
+        raise ValueError('FreeBSD platform development requires the FreeBSD host')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:
         raise ValueError("keyslot development selection requires Linux hosts")
     if suite == 'linux-luks-metadata' and not set(hosts) <= LINUX:
@@ -149,6 +151,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for backend, privilege in LINUX_DESTINATION_ROUTES)
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
+            additions.extend(freebsd_guardian_file_recipe(backend, filesystem) for backend in FREEBSD_GUARDIAN_BACKENDS
+                             for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS)
             additions.append(freebsd_reader_recipe())
             additions.extend(freebsd_geli_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
             additions.extend(freebsd_cryfs_recipe(filesystem) for filesystem in ('ntfs', 'exfat'))

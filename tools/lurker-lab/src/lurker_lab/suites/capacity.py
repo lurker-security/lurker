@@ -6,6 +6,7 @@ import stat
 
 from lurker_lab.environment.resources import volume
 from .freebsd_geli_profile import freebsd_geli_image_bytes
+from .freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
 
 
 GIB = 1024**3
@@ -121,6 +122,9 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["pefs-backing"] = ("/var/db/lurker-lab/freebsd-pefs-fixtures", 256 * MIB)
     elif operation == "freebsd-cryfs-backing":
         allocations["cryfs-backing"] = ("/var/db/lurker-lab/freebsd-cryfs-fixtures", 256 * MIB)
+    elif operation == "freebsd-guardian-file":
+        image = freebsd_geli_image_bytes(recipe["parameters"]["filesystem"])
+        allocations["guardian-file-fixture"] = (FREEBSD_GUARDIAN_FIXTURE_ROOT, 2 * image + 256 * MIB)
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)

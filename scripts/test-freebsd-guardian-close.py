@@ -150,7 +150,7 @@ def close_file(source, target, backend, filesystem, uid):
                 or (backend == "geli" and os.path.lexists(backing))
                 or os.path.ismount(target)):
             raise ValueError("normal installed close did not retire the same guardian and release its provider")
-    return {"guardian_protocol": MARKER.decode(), "live_running_query": True, "terminal": terminal,
+    return {"guardian_protocol": MARKER.decode(), "session": session["id"], "live_running_query": True, "terminal": terminal,
             "provider_released": True, "session_retired": True}
 
 
