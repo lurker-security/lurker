@@ -26,7 +26,7 @@ Record the exit, ordered event trace, case counts and digest of each output.
 | T18 | Render an empty presentation scope, then a host with one BLOCKED case and no log. | Show “No cases” for the empty scope. Use no zero-denominator bar. The blocked case has a reason and no broken log link. |
 | T19 | Run the fixed eleven-host round with no model credentials, model client, agent executable or inference endpoint. | All eleven workers finish the passing fixture. Compare the event trace to the fixed command list. Require zero model calls and the same report bytes on replay. |
 
-T06–T07 and T19 use a reduced planner fixture with one required case per host.
+T06–T10 and T19 use a reduced planner fixture with one required case per host.
 T15 uses synthetic repeated cases solely to test counting and presentation.
 For each template test, render the host summary, host detail, round summary and round detail.
 Open the output with the network disabled. Check local links and fragment targets.
@@ -42,7 +42,7 @@ Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/) and [set
 | T01–T03 | `test_inventory.py`, `test_ssh.py`, `test_planner.py` | Verify all changed aliases and tool paths, exit 64 for invalid inputs, and collection from unaffected hosts. |
 | T04–T05 | `test_bootstrap.py`, `test_source.py`, `test_bootstrap_jobs.py`, `test_coordinator.py`. The lost-reply control resumes observation of the original accepted worker and checks that the request stays unchanged. | Verify current stock bootstrap and a lost reply with exactly one build and one terminal receipt per key. |
 | T06–T07 | `test_console_collection.py` uses the console planner and collector with one case per host and a local SSH substitute. It verifies the deadline exit, late transfer, duplicate receipt count, first report bytes, and offline replay on eleven hosts. `test_publication.py` checks the same report rules directly. | — |
-| T08–T10 | `test_collection.py`, `test_bundles.py`, `test_receipts.py`, `test_classification.py` | Verify all damaged input types through collection. Check the first failed assertion, one driver block, and independent host progress. |
+| T08–T10 | `test_console_collection.py` sends each damaged input through collection. Separate rounds distinguish a partial pass claim from a valid first failure. In the failure round, one host reports a missing driver and nine pass. | — |
 | T11–T12 | `test_storage_smoke.py`, `test_coordinator.py`, `test_collection.py`, `test_publication.py` | Verify timeout, original lock retention and recollection in one test. Verify quarantined receipt changes and replay of the original bytes in one test. |
 | T13–T14 | `test_report_data.py`, `test_rendering.py`, `test_bundles.py` | Check the specified long key, both viewport widths, and all four invalid manifest inputs. |
 | T15 | `test_report_data.py` renders 1,111 case rows and verifies the totals, 20 exceptions, and remaining 788. | Check both viewport widths. |
