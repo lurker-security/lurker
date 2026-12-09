@@ -6,6 +6,7 @@ def active_references(paths, query):
     import os
     from pathlib import Path
     import platform
+    import time
 
     products = {"lurker", "lurker-helper", "lurker-desktop"}
     processes, observations = set(), 0
@@ -50,7 +51,8 @@ def active_references(paths, query):
 
     def inspect(batch):
         nonlocal probes
-        for _ in range(3):
+        transient = {"fstat: kinfo_getfile(): No such process\n", "fstat: kinfo_getfile(): Device busy\n"}
+        for attempt in range(8):
             result = query(["/usr/bin/fstat", "-m", *batch])
             probes += 1
             lines = result["stdout"].splitlines()
@@ -62,11 +64,13 @@ def active_references(paths, query):
             if not result["stderr"]:
                 break
             warnings = result["stderr"].splitlines(keepends=True)
-            # A process exited during enumeration. An empty noisy scan is
-            # incomplete and must be followed by a quiet native scan.
+            # FreeBSD can lose access to a process during enumeration. An
+            # empty noisy scan is incomplete until a quiet scan succeeds.
             if (system != "FreeBSD" or any(line.strip() for line in lines[1:]) or not warnings
-                    or any(line != "fstat: kinfo_getfile(): No such process\n" for line in warnings)):
+                    or any(line not in transient for line in warnings)):
                 raise ValueError("native BSD mapped-file inventory is unavailable")
+            if attempt < 7:
+                time.sleep(0.05 * (attempt + 1))
         else:
             raise ValueError("native FreeBSD mapped-file inventory did not settle")
         for line in lines[1:]:

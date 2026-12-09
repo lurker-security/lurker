@@ -48,17 +48,20 @@ class BsdReferenceProtocolTests(unittest.TestCase):
             header = "USER CMD PID FD MOUNT INUM MODE SZ|DV R/W NAME\n"
             quiet = {"exit": 0, "stdout": header, "stderr": ""}
             churn = quiet | {"stderr": "fstat: kinfo_getfile(): No such process\n"}
+            temporary_busy = quiet | {"stderr": "fstat: kinfo_getfile(): Device busy\n"}
             busy = quiet | {"stdout": header + f"user process 42 mmap / 12 -r-- 64 r {payload.name}\n"}
             initial = quiet | {"stdout": "21 /bin/sh\n"}
 
             def observations(*after_ps):
                 replies = iter((initial, *after_ps))
-                return active_references([payload.name], lambda argv: next(replies))
+                with patch("time.sleep"):
+                    return active_references([payload.name], lambda argv: next(replies))
 
             self.assertEqual(observations(churn, quiet)["file_probes"], 2)
             self.assertEqual(observations(churn, busy)["processes"], [42])
+            self.assertEqual(observations(churn, temporary_busy, churn, quiet)["file_probes"], 4)
             with self.assertRaisesRegex(ValueError, "did not settle"):
-                observations(churn, churn, churn)
+                observations(*(churn,) * 8)
             for diagnostic in (quiet | {"stderr": "unrelated warning\n"}, churn | {"stdout": busy["stdout"]}):
                 with self.assertRaisesRegex(ValueError, "inventory is unavailable"):
                     observations(diagnostic)
