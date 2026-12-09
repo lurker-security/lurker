@@ -30,6 +30,27 @@ Run real mount and process controls in the assigned host environment.
 Keep native, staged, installed, helper/callback and interactive results in their actual evidence classes.
 Use only generated profiles and credentials. Never open the operator's browser profile, keyring or application database.
 
+## R01 SQL workload
+
+Use `run_sqlite_profile()` in `tools/lurker-lab/src/lurker_lab/suites/sqlite_profile.py` for the fixed SQL actions.
+The caller must first admit its generated database file on the assigned native mount.
+Supply one idle SQLite connection. The workload closes that connection before it returns.
+It does not open a database path, mount storage, repair data, or grant product qualification.
+
+The write phase requires an empty schema. Create one `profile` table with an integer primary key and text value.
+Commit `(1, 'first')`. The append phase first verifies that row, then commits `(2, 'second')`.
+The verification phase requires both ordered rows. Require WAL mode and synchronous FULL.
+Check integrity in every phase. Refuse an attached database, changed schema, unexpected row, or lost WAL mode.
+Keep the first failed action when normal connection close succeeds later.
+
+Run `test_sqlite_profile.py` for real SQLite controls, including three separate native processes.
+These controls do not qualify an encrypted mount. Keep R01 unregistered until its mounted-file admission,
+installed create/reopen/close lifecycle, native release, and case receipts are connected and verified.
+
+SQLite WAL reference: https://www.sqlite.org/wal.html
+
+SQLite synchronous reference: https://www.sqlite.org/pragma.html#pragma_synchronous
+
 ## Separate campaigns
 
 The ordinary round uses orderly shutdown on assigned guests.
