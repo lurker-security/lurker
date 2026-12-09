@@ -16,7 +16,7 @@
     "go", "openjdk25", "maven39", "fusefs-libs", "fusefs-libs3", "libxkbcommon",
     "fontconfig", "libX11", "libXcursor", "libXrandr", "libXi", "wayland", "dejavu",
     "xorg-vfbserver", "xauth", "xdotool", "pefs-kmod", "e2fsprogs", "fusefs-ext2",
-    "fusefs-ntfs", "fusefs-exfat", "hammer2", "ntfs2btrfs", "xfsprogs", "gnupg",
+    "fusefs-ntfs", "fusefs-exfat", "hammer2", "ntfs2btrfs", "xfsprogs", "libfsapfs", "gnupg",
     "openssl36", "pinentry-curses", "curl", "zstd", "lzo2"
   ]
 }
