@@ -7,7 +7,7 @@ import subprocess
 import sys
 import traceback
 
-from lurker_lab.common.inventory import Host
+from lurker_lab.common.inventory import HOST_IDS, Host
 from lurker_lab.common.jobs import start_worker
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
@@ -22,7 +22,7 @@ from .build_cleanup import retire_build_target
 from .build_temporary import prepare_temporary, retire_temporary
 from .capacity import case_capacity, checkout_capacity
 from .capacity_settling import capacity_after_retirement
-from .catalog import LINUX
+from .catalog import LINUX, qualification_catalog
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
 from .deb_build import ASSETS as LINUX_ASSETS
@@ -32,6 +32,7 @@ from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
 from .native_report import publish_host_report
 from .operations import execute_case, supported_operations
+from .qualification_scope import filesystem_scope
 from .receipts import host_record
 from .schema import digest, fields, schema
 from .snapshots import exit_code
@@ -164,17 +165,27 @@ def execute(request, job):
     if (handoff["status"] != "available" or handoff["receipt"].get("prerequisites", {}).get("report-runtime") != request["report_runtime"]
             or request["report_runtime"]["python"] != request["python"]):
         raise ValueError("native launch runtime differs from the frozen setup handoff")
-    if frozen["catalog"]["kind"] not in CATALOG_SUITES:
-        raise ValueError("this worker requires an implemented qualification catalog before a full round")
+    kind = frozen["catalog"]["kind"]
+    if kind != "qualification" and kind not in CATALOG_SUITES:
+        raise ValueError("unsupported native case catalog")
     lockfiles = {recipe["parameters"]["lockfile_sha256"] for recipe in frozen["catalog"]["recipes"].values()
                  if "lockfile_sha256" in recipe["parameters"]}
     if len(lockfiles) != 1:
         raise ValueError("native catalog requires one frozen product lockfile")
     lockfile_sha256 = lockfiles.pop()
-    expected_catalog, expected_rows = development_catalog(
-        plan["hosts"], lockfile_sha256,
-        {name: supported_operations(name) for name in plan["hosts"]},
-        suite=CATALOG_SUITES[frozen["catalog"]["kind"]])
+    if kind == "qualification":
+        if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
+            raise ValueError("native qualification requires the complete eleven-host assignment")
+        usb = any(device["kind"] == "physical-sample" for device in inventory["hosts"]["macos"]["devices"])
+        expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb)
+        matrix = {name: filesystem_scope(name, mac_usb_assigned=usb and name == "macos") for name in plan["hosts"]}
+        if frozen["presentation"]["kind"] != "qualification" or frozen["presentation"]["matrix"] != matrix:
+            raise ValueError("native qualification filesystem scope differs from the fixed profile")
+    else:
+        expected_catalog, expected_rows = development_catalog(
+            plan["hosts"], lockfile_sha256,
+            {name: supported_operations(name) for name in plan["hosts"]},
+            suite=CATALOG_SUITES[kind])
     if expected_catalog != frozen["catalog"] or expected_rows != plan["plan"]:
         raise ValueError("native executable recipes differ from the suite's predefined catalog")
     roots = host.resolved_roots(identity.home)

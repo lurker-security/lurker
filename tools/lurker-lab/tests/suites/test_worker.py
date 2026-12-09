@@ -8,6 +8,7 @@ import sys
 from unittest.mock import patch
 import unittest
 
+from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.ssh import Identity
 from lurker_lab.environment.profiles import load_profile
@@ -15,7 +16,10 @@ from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools
 from lurker_lab.suites.build_temporary import prepare_temporary
+from lurker_lab.suites.catalog import pilot_catalog
 from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
+from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.planner import prepare_qualification
 from test_handoff import setup_receipt
 import test_planner as fixtures
 
@@ -86,6 +90,22 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_worker_executes_only_its_thirty_five_linux_keys_from_an_eleven_host_plan(self):
         archive = self.fixture.prepare(identifier="pilot-all-hosts-control", host="all", suite="implemented")
         self.check_stale_setup(self.packet(archive), 35)
+
+    def test_worker_revalidates_an_admitted_full_round_before_native_phases(self):
+        registered = {host: supported_operations(host) for host in HOST_IDS}
+
+        def control_catalog(lockfile_sha256, *, mac_usb_assigned):
+            self.assertFalse(mac_usb_assigned)
+            catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
+            return catalog | {"kind": "qualification"}, rows
+
+        with (patch("lurker_lab.suites.planner.qualification_catalog", side_effect=control_catalog),
+              patch("lurker_lab.suites.fixtures.fetch_pinned", side_effect=OSError("offline control fixture"))):
+            archive = prepare_qualification(self.fixture.site, self.fixture.source, "HEAD", version=fixtures.tool_identity())
+        request = self.packet(archive)
+        with patch("lurker_lab.suites.worker.qualification_catalog", side_effect=control_catalog) as admission:
+            self.check_stale_setup(request, 8)
+            admission.assert_called_once_with(sha256_file(self.fixture.source / "Cargo.lock"), mac_usb_assigned=False)
 
     def test_storage_selection_reports_every_linux_case_when_setup_is_unavailable(self):
         archive = self.fixture.prepare(identifier="pilot-storage-control", suite="storage")
