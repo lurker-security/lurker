@@ -52,6 +52,8 @@ R01 uses the installed CLI and the default native file backend. It commits one S
 Use `--suite linux-keyslots` on a Linux host for the original eight cases plus the LUKS1 and LUKS2 header controls for L01.
 The controls use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
 Mounted plaintext checks remain open.
+Use `--suite linux-cross-mode` on a Linux host for the original eight cases plus L02.
+L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads through the privileged mode, and requires one owner when both modes try to open the file together.
 Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 Use `--suite implemented` to combine file, frontend, Linux, FreeBSD and NetBSD S03/S04, and all five Linux L08 cases.
