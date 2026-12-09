@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "payloads": {
+    "bitcoin.pdf": {
+      "bytes": 184292,
+      "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553"
+    },
+    "page.txt": {
+      "bytes": 1674,
+      "sha256": "3dd28fcbabe78fd1a6e5e0a2d5a71761328ad9680cd07eaddfce4167b07db861"
+    }
+  },
+  "seeds": {
+    "apfs": {
+      "bytes": 402612224,
+      "sha256": "54a1afe5b6820ad9c20aa8a1f089789a0fb59214e7e7ec892066ea64994b42cc",
+      "layout": { "block_bytes": 4096, "blocks": 98294, "filesystem_offset": 0, "partition_table": "none" },
+      "formatter": {
+        "version": "macOS 27.2.1 build 26B131",
+        "argv": ["hdiutil", "create", "-size", "384m", "-fs", "APFS", "-volname", "LurkerReaderSeed", "-layout", "GPTSPUD", "-format", "UDRW", "-srcfolder", "files", "carrier.dmg"],
+        "export": "Attach the carrier read-only. Export its identified APFS physical store. Keep the raw container without the carrier partition table or disk image trailer.",
+        "volume_uuid": "592B7A1C-0AAD-4542-9C18-23FBEF455469"
+      }
+    },
+    "ext4": {
+      "bytes": 33554432,
+      "sha256": "31f0f8ea27c63541ce0e81d7baa438bade3b681b2dba000cc20d90735dcb006d",
+      "layout": { "block_bytes": 4096, "blocks": 8192, "filesystem_offset": 0, "partition_table": "none" },
+      "formatter": {
+        "version": "mke2fs 1.47.4",
+        "argv": ["mke2fs", "-q", "-t", "ext4", "-b", "4096", "-U", "8d96fc4b-f6a5-4b3a-90b5-5998f8293d40", "-O", "^64bit,^metadata_csum_seed,^orphan_file", "-E", "lazy_itable_init=0,lazy_journal_init=0,hash_seed=8d96fc4b-f6a5-4b3a-90b5-5998f8293d40", "-d", "files", "ext4.img", "8192"],
+        "environment": { "E2FSPROGS_FAKE_TIME": "946684800" },
+        "source_file_mode": "0644",
+        "source_file_mtime": "2000-01-01T00:00:00Z",
+        "repeat_same_sha256": true
+      }
+    },
+    "xfs": {
+      "bytes": 402653184,
+      "sha256": "6cecf3f17ff60c70391589347ade5660246da238713d5bba426ab28d592f0b57",
+      "layout": { "block_bytes": 4096, "blocks": 98304, "filesystem_offset": 0, "partition_table": "none" },
+      "formatter": {
+        "version": "mkfs.xfs 7.2.1",
+        "argv": ["mkfs.xfs", "-K", "-b", "size=4096", "-m", "crc=1,bigtime=0,finobt=0,rmapbt=0,reflink=0,inobtcount=0,metadir=0,uuid=9af2d1b1-5f75-48e5-b0a5-a58fafaf334a", "-d", "file=1,size=384m", "-p", "files,atime=0", "xfs.img"],
+        "source_file_mode": "0644",
+        "source_file_mtime": "2000-01-01T00:00:00Z",
+        "repeat_same_sha256": false
+      }
+    }
+  }
+}
