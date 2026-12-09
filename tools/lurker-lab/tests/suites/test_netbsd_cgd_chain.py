@@ -1,7 +1,10 @@
+import os
+import stat
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_cgd_chain import cgd_backing_unit, cgd_source_chain
+from lurker_lab.suites.netbsd_cgd_chain import cgd_backing_unit, cgd_source_chain, observe_mounted_cgd
 
 
 class NetBSDCgdChainTests(unittest.TestCase):
@@ -21,3 +24,37 @@ class NetBSDCgdChainTests(unittest.TestCase):
             probe.assert_called_once_with("vnd1")
             with self.assertRaisesRegex(ValueError, "different source"):
                 cgd_source_chain("cgd2: vnd1d aes-xts \n", "cgd2", {"device": 26, "inode": 100})
+
+    def test_mounted_chain_requires_matching_read_only_native_observations(self):
+        mountpoint = "/work/mnt"
+        block_device = os.makedev(20, 3)
+        descriptor = {"mountpoint": mountpoint, "source": "/dev/cgd0d", "system": "NetBSD", "filesystem": "ffs",
+                      "readonly": False, "fsid_authority": "descriptor", "root": {"device": block_device}}
+        claim = {"mountpoint": mountpoint, "image": "/work/image", "lock": {"boot": "123"},
+                 "source": {"device": 25, "inode": 100}, "profile": {"verification": "ffs"}}
+        devices = {
+            "cgd0d": SimpleNamespace(st_mode=stat.S_IFBLK, st_uid=0, st_rdev=block_device),
+            "rcgd0d": SimpleNamespace(st_mode=stat.S_IFCHR, st_uid=0, st_rdev=os.makedev(81, 3)),
+        }
+        outputs = {
+            ("/sbin/mount",): "/dev/dk1 on / type ffs (local)\n/dev/cgd0d on /work/mnt type ffs (local, log)\n",
+            ("/sbin/cgdconfig", "-lv", "cgd0"): "cgd0: vnd1d aes-xts \n",
+            ("/usr/sbin/dumpfs", "-s", "/dev/rcgd0d"): (
+                "file system: /dev/rcgd0d\nformat\tFFSv2\n"
+                "magic\t19540119\ttime\tThu Mar 10 15:00:00 2022\n"
+                "superblock location\t65536\tid\t[ 1234 5678 ]\n"),
+        }
+
+        def query(argv):
+            return {"stdout": outputs[tuple(argv)], "exit": 0, "stderr": ""}
+
+        with (patch("lurker_lab.suites.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
+              patch("lurker_lab.suites.netbsd_cgd_chain.Path.lstat", autospec=True, side_effect=lambda path: devices[path.name]),
+              patch("lurker_lab.suites.netbsd_cgd_chain.vnode_backing_identity",
+                    return_value={"unit": "vnd1", "source_device": 25, "source_inode": 100})):
+            value = observe_mounted_cgd(claim, descriptor, query)
+            self.assertEqual(value["ffs"]["filesystem_id"], "1234:5678")
+            self.assertTrue(value["wapbl"])
+            devices["rcgd0d"].st_rdev = os.makedev(81, 4)
+            with self.assertRaisesRegex(ValueError, "device nodes"):
+                observe_mounted_cgd(claim, descriptor, query)
