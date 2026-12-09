@@ -1,13 +1,30 @@
+import gzip
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.environment.linux_kernel import matching_release, module
+from lurker_lab.environment.linux_kernel import matching_release, module, ufs_boot_configuration
 
 
 class LinuxKernelTests(unittest.TestCase):
+    def test_ufs_boot_configuration_distinguishes_unset_from_unavailable(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "config.gz"
+            unavailable = ufs_boot_configuration(config)
+            self.assertFalse(unavailable["available"])
+            self.assertIsNone(unavailable["options"]["CONFIG_UFS_FS_WRITE"])
+
+            config.write_bytes(gzip.compress(b"CONFIG_UFS_FS=m\n# CONFIG_UFS_FS_WRITE is not set\n"))
+            observed = ufs_boot_configuration(config)
+            self.assertTrue(observed["available"])
+            self.assertEqual(observed["options"], {"CONFIG_UFS_FS": "m", "CONFIG_UFS_FS_WRITE": "n"})
+
+            config.write_bytes(gzip.compress(b"CONFIG_UFS_FS=y\nCONFIG_UFS_FS_WRITE=y\n"))
+            self.assertEqual(ufs_boot_configuration(config)["options"],
+                             {"CONFIG_UFS_FS": "y", "CONFIG_UFS_FS_WRITE": "y"})
+
     def test_vermagic_requires_the_complete_running_release(self):
         self.assertTrue(matching_release("6.12.118-cloud SMP modversions", "6.12.118-cloud"))
         self.assertFalse(matching_release("6.12.118-cloud-old SMP", "6.12.118-cloud"))

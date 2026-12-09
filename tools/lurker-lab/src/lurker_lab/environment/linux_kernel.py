@@ -1,5 +1,6 @@
 """Observe the running Linux cohort without loading or changing kernel modules."""
 
+import gzip
 import os
 from pathlib import Path
 import subprocess
@@ -68,12 +69,36 @@ def module(name, release, modinfo):
                       observed, ready, "Install the approved module for the running kernel and reconcile the loaded cohort.")
 
 
+def ufs_boot_configuration(path=Path("/proc/config.gz")):
+    """Record boot-time Kconfig separately from a site-supplied module."""
+    keys = ("CONFIG_UFS_FS", "CONFIG_UFS_FS_WRITE")
+    observed = dict.fromkeys(keys)
+    try:
+        with gzip.open(path, "rb") as stream:
+            config = stream.read(2 * 1024**2 + 1)
+        if len(config) > 2 * 1024**2:
+            return {"source": str(path), "available": False, "options": observed}
+        for line in config.decode("ascii").splitlines():
+            for key in keys:
+                if line == "# " + key + " is not set":
+                    observed[key] = "n"
+                elif line.startswith(key + "="):
+                    value = line.removeprefix(key + "=")
+                    if value in ("y", "m", "n"):
+                        observed[key] = value
+    except (OSError, EOFError, UnicodeError):
+        return {"source": str(path), "available": False, "options": dict.fromkeys(keys)}
+    return {"source": str(path), "available": True, "options": observed}
+
+
 def probe(identity, journal):
     if identity.system != "Linux":
         return []
     modinfo = next((path for path in map(Path, ("/usr/sbin/modinfo", "/sbin/modinfo", "/usr/bin/modinfo"))
                     if path.is_file() and os.access(path, os.X_OK)), None)
     records = [headers(identity.release)] + [module(name, identity.release, modinfo) for name in MODULES]
+    ufs = next(record for record in records if record["id"] == "kernel.module.ufs")
+    ufs["observed"]["boot_configuration"] = ufs_boot_configuration()
     atomic_json(Path(journal) / "linux-kernel.json", {"schema": 1, "release": identity.release, "capabilities": records,
                                                    "scope": "Installed module cohort and exposed loaded-source identities; no filesystem write qualification."})
     return records
