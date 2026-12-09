@@ -23,6 +23,7 @@ def serve_helper_exec(packet, control_fd=0, output_fd=1, activity_type=None):
     import time
     handles = []
     watch = None
+    activity = None
     try:
         if (not isinstance(packet, dict) or set(packet) != {'schema', 'request', 'deadline'}
                 or type(packet['schema']) is not int or packet['schema'] != 1
@@ -178,11 +179,15 @@ def serve_helper_exec(packet, control_fd=0, output_fd=1, activity_type=None):
         trace = error.__traceback__
         while trace.tb_next is not None:
             trace = trace.tb_next
+        pending = activity.pending() if activity is not None else []
         helper_observer_frame(output_fd, {'schema': 1, 'state': 'refused', 'error_type': type(error).__name__,
-            'error': 'original helper execution observation is unproven', 'resources_closed': True,
-            'failure_site': {'function': trace.tb_frame.f_code.co_name, 'line': trace.tb_lineno}})
+            'error': 'original helper execution observation is unproven', 'resources_closed': not pending,
+            'failure_site': {'function': trace.tb_frame.f_code.co_name, 'line': trace.tb_lineno},
+            **({'pending': pending} if activity is not None else {})})
         return 1
     finally:
+        if activity is not None:
+            activity.wait()
         for descriptor in handles:
             os.close(descriptor)
 

@@ -68,6 +68,23 @@ class DesktopExecActivity:
                 'processes': [{'process': record['process'], 'executions': record['executions']}
                               for _, record in sorted(self.processes.items())], 'original_processes_absent': True}
 
+    def pending(self):
+        pending = []
+        for record in self.processes.values():
+            original = record['process']
+            try:
+                absent = self.terminal(record['fd']) and linux_original_process_absence(original)['original_absent']
+            except (OSError, ValueError):
+                absent = False
+            if not absent:
+                pending.append({'pid': original['pid'], 'boot': original['boot'], 'original_start_ticks': original['start_ticks']})
+        return pending
+
+    def wait(self):
+        import time
+        while self.pending():
+            time.sleep(0.05)
+
 
 class DesktopExecClient(HelperExecClient):
     def __init__(self, *args, **kwargs):

@@ -81,10 +81,17 @@ class HelperExecClient:
                     self._fail('helper-exec-observer-frame-invalid')
                     break
                 if value.get('state') == 'refused':
-                    if (set(value) == {'schema', 'state', 'error_type', 'error', 'resources_closed', 'failure_site'}
+                    fields = {'schema', 'state', 'error_type', 'error', 'resources_closed', 'failure_site'}
+                    pending = value.get('pending', [])
+                    if (set(value) in (fields, fields | {'pending'})
                             and value['error_type'] in {'ValueError', 'OSError', 'TimeoutError', 'NameError', 'KeyError', 'PermissionError', 'FileNotFoundError'}
                             and value['error'] == 'original helper execution observation is unproven'
-                            and value['resources_closed'] is True
+                            and type(value['resources_closed']) is bool
+                            and isinstance(pending, list) and len(pending) <= 64
+                            and value['resources_closed'] == (not pending)
+                            and all(isinstance(item, dict) and set(item) == {'pid', 'boot', 'original_start_ticks'}
+                                    and type(item['pid']) is int and item['pid'] > 1 and item['boot'] == self.owner['boot']
+                                    and type(item['original_start_ticks']) is int and item['original_start_ticks'] > 0 for item in pending)
                             and isinstance(value['failure_site'], dict)
                             and set(value['failure_site']) == {'function', 'line'}
                             and isinstance(value['failure_site']['function'], str)
