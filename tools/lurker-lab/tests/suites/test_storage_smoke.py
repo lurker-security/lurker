@@ -51,7 +51,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
 
     def make_case(self,identifier):
-        recipe=storage_case_recipe('debian',identifier)
+        recipe=storage_case_recipe(self.identity.host_id,identifier)
         planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
                  'assertions':[entry['id'] for entry in recipe['assertions']]}
         case=Case({'deadline':utc_text(utc_now()+timedelta(minutes=10))},planned,recipe,'1'*64,
