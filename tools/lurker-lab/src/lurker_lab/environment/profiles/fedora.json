@@ -15,7 +15,7 @@
     "boost-devel", "fuse-devel", "fuse3-devel", "libcurl-devel", "openssl-devel", "pcsc-lite-devel",
     "libxkbcommon-devel", "libxkbcommon-x11-devel", "fontconfig-devel", "libX11-devel",
     "libXcursor-devel", "libXrandr-devel", "libXi-devel", "wayland-devel", "mesa-libGL-devel",
-    "systemd-devel", "pam-devel", "libuuid-devel", "zlib-ng-compat-devel", "bzip2-devel",
+    "systemd-devel", "pam-devel", "libuuid-devel", "zlib-ng", "zlib-ng-compat-devel", "bzip2-devel",
     "xz-devel", "libzstd-devel", "lzo-devel", "json-c-devel", "rpm-build", "cryptsetup",
     "btrfs-progs", "xfsprogs", "e2fsprogs", "dosfstools", "exfatprogs", "ntfs-3g",
     "gnupg2", "openssl", "pinentry", "fuse3", "xorg-x11-server-Xvfb",

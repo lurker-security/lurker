@@ -244,6 +244,36 @@ def package_info(path):
     raise RuntimeError("Cannot identify library producer package/notices: " + str(path))
 
 
+def rpm_zlib_notices(package):
+    """Find the notice RPM for Fedora's separately built zlib compatibility library."""
+    if package.get("manager") != "rpm" or package["name"] != "zlib-ng-compat":
+        return {}
+    if package["licenses"] != "Zlib" or not re.fullmatch(r"[A-Za-z0-9.+_-]+", package["version"]):
+        return {}
+    source = f"zlib-ng-{package['version']}.src.rpm"
+    query = "%{NAME}\t%{VERSION}-%{RELEASE}\t%{SOURCERPM}\t%{LICENSE}\n"
+    expected = [package["version"], source, package["licenses"]]
+    try:
+        producer = output(["rpm", "-q", "--qf", query, "zlib-ng-compat"]).strip()
+        sibling = output(["rpm", "-q", "--qf", query, "zlib-ng"]).strip()
+        if producer != "\t".join(["zlib-ng-compat", *expected]) or sibling != "\t".join(["zlib-ng", *expected]):
+            return {}
+        paths = output(["rpm", "-q", "--licensefiles", "zlib-ng"]).splitlines()
+        notices = {}
+        for name in paths:
+            path = Path(name)
+            if (path.parent != Path("/usr/share/licenses/zlib-ng") or path.is_symlink()
+                    or not path.is_file() or path.resolve(strict=True) != path):
+                continue
+            owner = output(["rpm", "-qf", "--qf", query, path]).strip()
+            if owner == sibling:
+                notices[path] = {"name": "zlib-ng", "version": package["version"], "source_rpm": source,
+                                 "licenses": package["licenses"]}
+        return notices
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+
+
 def library_notices(package, root):
     """Copy actual installed notices, plus unmodified common SPDX license text.
 
@@ -268,6 +298,8 @@ def library_notices(package, root):
                 path = directory / (identifier + suffix)
                 if path.is_file(): candidates.append(path.resolve())
     candidates = sorted(set(candidates))
+    family_notices = {} if candidates else rpm_zlib_notices(package)
+    candidates.extend(sorted(family_notices))
     if not candidates:
         raise RuntimeError("Library license/copyright notices are missing for producer package " + name)
     destination = Path(root) / "licenses/private-libraries" / name
@@ -278,7 +310,10 @@ def library_notices(package, root):
             raise RuntimeError("Unexpectedly large license file: " + str(source))
         target = destination / (f"{index:02}-" + source.name)
         shutil.copyfile(source, target); target.chmod(0o644)
-        inventory.append({"file": str(target.relative_to(root)), "source_path": str(source), "sha256": digest(target)})
+        record = {"file": str(target.relative_to(root)), "source_path": str(source), "sha256": digest(target)}
+        if source in family_notices:
+            record["notice_package"] = family_notices[source]
+        inventory.append(record)
     notice = destination / "producer.json"
     notice.write_text(json.dumps({"package": package, "notice_sources": inventory}, indent=2) + "\n")
     notice.chmod(0o644)
