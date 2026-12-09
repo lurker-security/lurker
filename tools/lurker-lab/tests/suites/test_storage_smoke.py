@@ -183,6 +183,24 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(self.native_calls,[])
         self.assertEqual(self.frontend_calls,[])
 
+    def test_debian_blocks_without_the_ufs2_formatter_before_creating_storage(self):
+        case = self.make_case("D02")
+        module = "lurker_lab.suites.storage_smoke."
+
+        def admit(current, inputs, identity, state):
+            current.check("installed-deb-match", True)
+            current.check("corrected-ufs2-driver-match", True)
+            return "a" * 64
+
+        with (patch(module + "admit_debian_ufs2", side_effect=admit),
+              patch(module + "read_ufs_formatter", return_value={"ready": False, "problem": "makefs not installed"})):
+            with self.assertRaises(CaseBlocked):
+                self.run_case(case)
+        self.assertEqual([step["id"] for step in case.steps],
+                         ["installed-artifact-match", "installed-deb-match", "corrected-ufs2-driver-match"])
+        self.assertEqual(self.native_calls, [])
+        self.assertEqual(self.frontend_calls, [])
+
     def test_payload_failure_keeps_its_first_assertion_and_uses_one_ordinary_close(self):
         case=self.make_case('S03');self.bad_payload=True
         with self.assertRaises(CaseFailed):self.run_case(case)

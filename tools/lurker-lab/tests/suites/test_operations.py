@@ -7,19 +7,21 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 29)
-        self.assertIn("credential-smoke", supported_operations("debian"))
-        self.assertEqual(supported_operations("ubuntu"), supported_operations("debian") | {"linux-ufs1-file"})
+        debian = supported_operations("debian")
+        linux_common = debian - {"debian-ufs2-helper"}
+        self.assertEqual(len(debian), 30)
+        self.assertIn("debian-ufs2-helper", debian)
+        self.assertIn("credential-smoke", linux_common)
+        self.assertEqual(supported_operations("ubuntu"), linux_common | {"linux-ufs1-file"})
         self.assertEqual(supported_operations("freebsd"),
-                         (supported_operations("debian") - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage",
-                                                            "linux-keyslots"})
+                         (linux_common - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage", "linux-keyslots"})
                          | {"freebsd-geli-profile"})
         self.assertEqual(supported_operations("dragonflybsd"),
                          supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile"})
-        self.assertEqual(supported_operations("fedora"), supported_operations("debian") | {"fedora-ufs2-namespace"})
-        self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
-        self.assertEqual(supported_operations("archlinux"), supported_operations("debian") | {"linux-ufs1-file"})
-        self.assertEqual(supported_operations("gentoo"), supported_operations("debian"))
+        self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
+        self.assertEqual(supported_operations("opensuse"), linux_common)
+        self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})
+        self.assertEqual(supported_operations("gentoo"), linux_common)
         self.assertEqual(supported_operations("netbsd"), supported_operations("dragonflybsd"))
         self.assertEqual(supported_operations("openbsd"), supported_operations("dragonflybsd"))
         self.assertIn("release-build", supported_operations("macos"))
@@ -39,11 +41,11 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         from lurker_lab.suites.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
 
-        for host, identifier in (("fedora", "D04"), ("ubuntu", "D03"), ("archlinux", "D01")):
+        for host, identifier in (("debian", "D02"), ("fedora", "D04"), ("ubuntu", "D03"), ("archlinux", "D01")):
             case = SimpleNamespace(recipe=storage_case_recipe(host, identifier))
             context = {"inputs": object(), "identity": SimpleNamespace(host_id=host),
                        "state": {}, "archive": object(), "lock": object()}
-            capabilities = ({"host.linux-ufs2", "kernel.module.fuse"} if identifier == "D04"
+            capabilities = ({"host.linux-ufs2", "kernel.module.fuse"} if identifier in {"D02", "D04"}
                             else {"kernel.module.ufs"})
             self.assertEqual(required_capabilities(case.recipe), capabilities | {"kernel.module.dm_crypt"})
             self.assertEqual(required_tools(case.recipe), {"python", "cc"})

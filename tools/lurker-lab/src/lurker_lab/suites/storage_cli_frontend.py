@@ -32,7 +32,7 @@ def linux_installed_lease_tools(state,binary):
 
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
-        if case.recipe.get('id') not in {'S03','R01','D04',*UFS1_FILE_CASES}:
+        if case.recipe.get('id') not in {'S03','R01','D02','D04',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         expected=storage_case_recipe(identity.host_id,case.recipe['id'])
         if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
@@ -67,6 +67,8 @@ class CliStorageFrontend:
 
     def command(self, action, image, mountpoint, passphrase=None, *, source=None):
         self.case.guard()
+        if self.case.recipe['id'] == 'D02' and action != 'create':
+            raise ValueError('D02 opens and closes storage through the installed helper')
         if (self.case.status!='PASS' or self.case.retained or self.next_action>=len(STORAGE_COMMANDS)
                 or action!=STORAGE_COMMANDS[self.next_action]):
             raise ValueError('CLI storage command changed its admitted lifecycle order')
