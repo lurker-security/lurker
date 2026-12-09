@@ -123,7 +123,10 @@ def main():
         for component, patch in [("go-fuse", "go-fuse.patch"), ("engine", "gocryptfs.patch")]:
             patch = Path(__file__).with_name(patch).resolve()
             result["inputs"][patch.name] = digest(patch)
-            run(["patch", "--batch", "--fuzz=0", "-p1", "-i", patch], work / component)
+            if component == "engine":
+                run(["git", "apply", "--whitespace=nowarn", patch], work / component)
+            else:
+                run(["patch", "--batch", "--fuzz=0", "-p1", "-i", patch], work / component)
             changed = [line[6:] for line in patch.read_text().splitlines() if line.startswith("+++ b/")]
             run([gofmt, "-w", *changed], work / component)
         mod = work / "engine.mod"
