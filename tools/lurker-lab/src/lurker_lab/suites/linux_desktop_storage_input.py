@@ -1,0 +1,120 @@
+"""Fixed S06 UI actions; the caller must verify the native fixture and payload."""
+
+import os
+from pathlib import Path
+import re
+import stat
+import time
+
+from .desktop_exec import DesktopExecActivity
+from .linux_create_mismatch import _field, _wait
+from .linux_storage_fixture import STORAGE_FIXTURE_BASE
+from .mount_paths import mount_root_metadata
+from .x11_input_owner import DesktopInputUnavailable
+
+
+class LinuxDesktopStorageInput:
+    def __init__(self, owner, execution, claim, secret, *, timeout=60):
+        if (type(timeout) not in (int, float) or not 1 <= timeout <= 60 or type(secret) is not bytes
+                or not 32 <= len(secret) <= 64 or any(value < 32 or value > 126 for value in secret)
+                or not isinstance(claim, dict) or claim.get('scope') != 'installed-storage-fixture'
+                or claim.get('lock', {}).get('uid') != os.getuid() or os.geteuid() != os.getuid() or os.getuid() == 0
+                or not isinstance(claim.get('transaction'), str) or not re.fullmatch('[a-f0-9]{32}', claim['transaction'])
+                or claim.get('source') is not None or claim.get('profile') is not None):
+            raise ValueError('desktop storage input requires its original empty caller fixture and private credential')
+        prefix = Path(STORAGE_FIXTURE_BASE) / claim['transaction']
+        expected = {'source_parent': str(prefix / 'source'), 'mountpoint': str(prefix / 'mnt'), 'image': str(prefix / 'source/image')}
+        if any(claim.get(name) != value for name, value in expected.items()):
+            raise ValueError('desktop storage input changed its original fixture paths')
+        for name in ('source_parent', 'mountpoint'):
+            path = Path(claim[name])
+            info = path.lstat()
+            if (str(path.resolve(strict=True)) != claim[name] or not stat.S_ISDIR(info.st_mode)
+                    or stat.S_IMODE(info.st_mode) != 0o700 or info.st_uid != os.getuid() or info.st_gid != os.getgid()
+                    or mount_root_metadata(info) != claim[name + '_identity'] or list(path.iterdir())):
+                raise ValueError('desktop storage input fixture leaf is not its private empty original directory')
+        paths = [(claim['source_parent'] + '/').encode('ascii'), claim['image'].encode('ascii'), claim['mountpoint'].encode('ascii')]
+        if any(not 1 <= len(value) <= 4096 or any(char < 32 or char > 126 for char in value) for value in paths):
+            raise ValueError('desktop storage input requires bounded printable fixture paths')
+        self.owner, self.execution, self._secret = owner, execution, secret
+        self._location, self._image, self._mount = paths
+        self.timeout, self.next_action, self.failed = timeout, 0, False
+        self.source_activated = False
+        self.phases = []
+
+    def _start(self, action):
+        if self.failed or self._secret is None or self.next_action >= 7 or action != DesktopExecActivity.PHASES[self.next_action]:
+            raise ValueError('desktop storage input cannot skip, repeat, or replace its original action')
+        # A failure after any input must leave this action unavailable for replay.
+        self.failed = True
+
+    def _complete(self, action, before, after):
+        self.phases.append({'phase': action, 'before': before, 'after': after, 'input_completed': True,
+                            'native_storage_verified': False})
+        self.next_action += 1
+        self.failed = False
+        return self.phases[-1].copy()
+
+    def _manage(self, volumes, unlock=None):
+        deadline, consecutive, previous = time.monotonic() + self.timeout, 0, None
+        while time.monotonic() < deadline:
+            state = self.owner.linux_manage_state()
+            matches = (state['light_palette'] is True and state['manage_selected'] is True
+                       and state['volume_state'] in volumes and (unlock is None or state['unlock_state'] == unlock)
+                       and state['lock_enabled'] == (state['volume_state'] == 'one-rw-expanded'))
+            consecutive = consecutive + 1 if matches and state == previous else 1 if matches else 0
+            if consecutive == 2:
+                return state
+            previous = state
+            time.sleep(0.05)
+        raise DesktopInputUnavailable('desktop-storage-controls-did-not-settle')
+
+    def create(self):
+        self._start('create')
+        self.owner.dispatch({'action': 'key', 'key': 'create-view'})
+        _wait(self.owner, 'empty', False, self.timeout)
+        _field(self.owner, 600, 344, self._location)
+        _field(self.owner, 550, 416, b'image')
+        _field(self.owner, 900, 416, b'0.5')
+        _field(self.owner, 600, 658, self._secret)
+        _field(self.owner, 600, 725, self._secret)
+        before = _wait(self.owner, 'matches', True, self.timeout)
+        self.execution.phase('create')
+        self.owner.dispatch({'action': 'click', 'x': 1090, 'y': 788})
+        after = _wait(self.owner, 'empty', False, self.timeout)
+        return self._complete('create', before, after)
+
+    def open(self, phase):
+        action = 'open-' + phase
+        self._start(action)
+        if not self.source_activated:
+            self.owner.dispatch({'action': 'key', 'key': 'manage-view'})
+            self._manage({'empty'}, 'unavailable')
+            self.owner.dispatch({'action': 'click', 'x': 600, 'y': 530})
+            self._manage({'empty'}, 'disabled')
+            self.source_activated = True
+        else:
+            self._manage({'empty'}, 'disabled')
+        _field(self.owner, 600, 492, self._image)
+        _field(self.owner, 600, 630, self._secret)
+        _field(self.owner, 600, 744, self._mount)
+        before = self._manage({'empty'}, 'enabled')
+        self.execution.phase(action)
+        self.owner.dispatch({'action': 'click', 'x': 1070, 'y': 806})
+        after = self._manage({'one-rw-collapsed', 'one-rw-expanded'})
+        return self._complete(action, before, after)
+
+    def close(self, phase):
+        action = 'close-' + phase
+        self._start(action)
+        before = self._manage({'one-rw-collapsed', 'one-rw-expanded'})
+        if before['volume_state'] == 'one-rw-collapsed':
+            self.owner.dispatch({'action': 'click', 'x': 600, 'y': 180})
+        before = self._manage({'one-rw-expanded'})
+        self.execution.phase(action)
+        self.owner.dispatch({'action': 'click', 'x': 1070, 'y': 245})
+        after = self._manage({'empty'}, 'disabled')
+        return self._complete(action, before, after)
+
+    def release_secret(self):
+        self._secret = None
