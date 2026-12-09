@@ -33,6 +33,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.
   Setup creates this standard directory or corrects its ownership and mode. Preserve its contents. Reject a symlink or another file type.
 - **macOS.** Install the Xcode CLI tools, arm64 Homebrew build dependencies, rustup and uv. Set up macFUSE and local FUSE-T according to the [DMG guide](packaging/macos-backends.md). Provide a graphical login for desktop controls. Never reboot or shut down the shared Mac. Assign scratch images and only explicitly identified USB resources.
+  Use the Homebrew `gpatch` formula for GNU patch. Setup selects `/opt/homebrew/bin/gpatch` for native builds and source tests.
 
 On stock NetBSD 11.1 amd64, setup uses the base `/usr/sbin/pkg_add` if pkgin is absent.
 It selects this repository for the initial pkgin installation:
