@@ -25,13 +25,14 @@ from .linux_device_policy_recipe import linux_device_policy_recipe
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "implemented")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "policy-pilot": "policy", "implemented-pilot": "implemented"}
+STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd'}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite not in DEVELOPMENT_SUITES:
         raise ValueError("unknown development suite")
-    if suite == 'storage' and not set(hosts) <= LINUX | {'freebsd'}:
-        raise ValueError('storage development selection currently requires Linux or FreeBSD hosts')
+    if suite == 'storage' and not set(hosts) <= STORAGE_HOSTS:
+        raise ValueError('storage development selection currently requires Linux, FreeBSD, or NetBSD hosts')
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
@@ -41,7 +42,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     for host in sorted({row["host"] for row in rows}):
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
-        if suite in {"storage", "implemented"} and host in LINUX | {'freebsd'}:
+        if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
