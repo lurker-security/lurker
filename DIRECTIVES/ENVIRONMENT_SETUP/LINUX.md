@@ -11,7 +11,7 @@ development interface or the Wayland client interface is available.
 | Debian | Install the native compiler toolchain, dpkg-deb, cryptsetup-bin, btrfs-progs, util-linux, mount and the FUSE 2/3 development libraries. Build/install the corrected UFS2 driver and select a matching HAMMER2 kernel/module for that case. | dpkg-deb is available and the installed helper resolves the corrected host driver. |
 | Ubuntu | Install the DEB tools and dependencies as for Debian. For UFS1, provide the FreeBSD formatter as `makefs-freebsd` on the operator's path. Configure UFS write support for the booted kernel. Use a normal login session with a FUSE mountpoint permitted by the host's policy. | The UFS1 formatter and write-enabled module are available. The external UFS2 driver is usable under its intended identity. |
 | Fedora | Install rpm-build, matching kernel-devel, cryptsetup, btrfs-progs, fuse/fuse3 and their development headers. Configure writable UFS and install the corrected UFS2 driver. | rpmbuild works as the login user and the module vermagic matches the running kernel. |
-| openSUSE Leap | Install rpm-build, cryptsetup, btrfsprogs, libfuse2 and FUSE3 development tools. Select the writable UFS module for the running kernel and install the corrected UFS2 driver. | Zypper identifies the correct Leap package set and both filesystem drivers are available. |
+| openSUSE Leap | Install rpm-build, cryptsetup, btrfsprogs, libfuse2, FUSE3 development tools, and `libboost_filesystem-devel`. Select the writable UFS module for the running kernel and install the corrected UFS2 driver. | Zypper identifies the correct Leap package set and both filesystem drivers are available. |
 | Gentoo | Provide Portage, the native toolchain and kernel sources/config. Enable X and Wayland for libxkbcommon. Register the local package repository and verified distfile as described in [Portage packaging](packaging/linux-native-packaging.md#gentoo-portage). | Portage accepts the package's architecture keyword and USE dependencies. The booted kernel exposes the selected UFS/device route. |
 
 For Ubuntu UFS1, install the FreeBSD formatter in an administrator-controlled
@@ -30,6 +30,14 @@ development files and approved auxiliary packages in its operation record.
 Repeat setup preserves this package list. Verification checks each frozen
 version and architecture. Apply setup to restore a missing managed package.
 An unavailable matching cohort remains blocked. Preserve a custom kernel.
+
+For Leap release builds, keep the runtime license from the selected Go RPM.
+The RPM can put its license in `/usr/share/doc/packages/go/<version>`.
+The release command checks the RPM owner of the compiler and the license.
+For D05, provide `makefs-freebsd` in an administrator-controlled directory on
+the operator's path. Supply a non-root `nobody` account with a different UID
+and GID from the operator. The case uses the native `setpriv` command to check
+access under that identity after reopen. See [distribution check D05](../TEST_SUITES/platforms/LINUX.md#distribution-checks).
 
 For Gentoo bootstrap, resolve the native repository path with `portageq get_repo_path / gentoo`.
 If its profiles are absent, run `emerge-webrsync` before installing the initial packages.
