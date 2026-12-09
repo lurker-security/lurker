@@ -34,6 +34,10 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
         self.assertEqual(sectors, {'btrfs': 512, 'ufs2': 4096, 'xfs': 512})
         install = next(row['key'] for row in rows if row['id'] == 'B05')
         self.assertTrue(all(profile['requires'] == [install] for profile in profiles))
+        reader, = (catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'V03')
+        self.assertEqual(reader['key'], 'freebsd/V03/veracrypt/apfs/inner/file/mixed/cli/passphrase/none/reader')
+        self.assertEqual(reader['requires'], [install])
+        self.assertEqual(reader['fixture'], 'reader-seed')
         self.assertNotIn(OPERATION, supported_operations('debian'))
         with self.assertRaises(ValueError):
             development_catalog(['debian'], 'a'*64, {'debian': supported_operations('debian')},

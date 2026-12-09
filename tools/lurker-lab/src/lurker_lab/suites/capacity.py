@@ -114,7 +114,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
     elif operation == "openbsd-cryfs-authorization":
         allocations["cryfs-fixture"] = ("/tmp", 64 * MIB)
-    elif operation == "openbsd-reader-import":
+    elif operation in {"openbsd-reader-import", "freebsd-reader-import"}:
         allocations["reader-fixture"] = ("/var/db/lurker-lab", 2 * GIB)
         allocations["reader-auxiliary"] = ("/tmp", GIB)
     elif operation == "desktop-storage":

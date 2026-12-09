@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.suites.cases import Case
-from lurker_lab.suites.openbsd_reader_admin import BACKEND, CLI, administrator_source
-from lurker_lab.suites.openbsd_reader_case import openbsd_reader_case, reader_observations
-from lurker_lab.suites.openbsd_reader_recipe import openbsd_reader_recipe
+from lurker_lab.suites.bsd_reader_admin import BACKEND, CLI, administrator_source
+from lurker_lab.suites.bsd_reader_case import bsd_reader_case, reader_observations
+from lurker_lab.suites.bsd_reader_recipe import openbsd_reader_recipe
 
 
 PRODUCT = "1" * 40
@@ -56,10 +56,28 @@ class OpenBSDReaderCaseTests(unittest.TestCase):
                 self.assertFalse(reader_observations(measured, REQUEST, LOCK)["native-reader-open"])
 
     def test_compiled_administrator_program_uses_the_protected_reader_scripts(self):
-        code = administrator_source()
-        compile(code, "openbsd-reader-admin", "exec")
-        self.assertIn("guard_owner(request", code)
-        self.assertIn("lurker_lab/_assets/openbsd-readers/", code)
+        for host in ("openbsd", "freebsd"):
+            with self.subTest(host=host):
+                code = administrator_source(host)
+                compile(code, host + "-reader-admin", "exec")
+                self.assertIn("guard_owner(request", code)
+                self.assertIn("lurker_lab/_assets/bsd-readers/", code)
+
+    def test_freebsd_requires_the_bound_md_provider_and_restored_native_resources(self):
+        request = REQUEST | {"host": "freebsd", "filesystem": "apfs"}
+        lock = LOCK | {"seeds": {"apfs": LOCK["seeds"]["ext4"]}}
+        measured = observation(create_refusal=False)
+        record = measured["record"]
+        record.update(filesystem="apfs", reader_provider="/dev/md11", cli_mount=record["cli_mount_0"],
+                      cli_unmount=record["cli_unmount_0"], readonly_observed=True,
+                      payload_sha256=record["observed_sha256_0"], write_probe={"status": "refused", "errno": "EROFS"},
+                      resources_restored=True)
+        self.assertTrue(all(reader_observations(measured, request, lock).values()))
+        record["reader_provider"] = "/dev/ada1"
+        record["resources_restored"] = False
+        checks = reader_observations(measured, request, lock)
+        self.assertFalse(checks["native-reader-open"])
+        self.assertFalse(checks["reader-closed"])
 
     @unittest.skipIf(os.getuid() == 0, "requires an ordinary login account")
     def test_unchanged_inventory_retires_only_the_original_case(self):
@@ -72,15 +90,16 @@ class OpenBSDReaderCaseTests(unittest.TestCase):
                 row = dict(key=recipe["key"], host="openbsd", recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(),
                            assertions=[item["id"] for item in recipe["assertions"]])
                 case = Case({"round": "reader-control"}, row, recipe, "6" * 64, root / "facts", root / "work", "8" * 64)
-                module = "lurker_lab.suites.openbsd_reader_case."
+                module = "lurker_lab.suites.bsd_reader_case."
                 stack.enter_context(patch(module + "platform.system", return_value="OpenBSD"))
                 stack.enter_context(patch.dict(module + "READER_TOOLS", ext4=str(tool)))
                 stack.enter_context(patch(module + "read_json", return_value={
                     "reader_seeds": {"available": True, "sha256": "7" * 64, "path": "reader-bundle"}}))
                 stack.enter_context(patch(module + "BUNDLE_SHA256", "7" * 64))
                 stack.enter_context(patch(module + "sha256_file", return_value="7" * 64))
-                stack.enter_context(patch(module + "root_path", side_effect=lambda path, **_: path))
-                stack.enter_context(patch(module + "administrator_python", return_value="/usr/local/bin/python3.15"))
+                stack.enter_context(patch(module + "openbsd_guard.root_path", side_effect=lambda path, **_: path))
+                stack.enter_context(patch(module + "openbsd_guard.administrator_python", return_value="/usr/local/bin/python3.15"))
+                stack.enter_context(patch(module + "administrator_source", return_value="fixed administrator program"))
 
                 def installed(current, _state):
                     current.check("installed-artifact-match", True)
@@ -109,8 +128,8 @@ class OpenBSDReaderCaseTests(unittest.TestCase):
                 identity = SimpleNamespace(host_id="openbsd", system="OpenBSD", uid=os.getuid(), sudo="/usr/local/bin/sudo")
                 state = {"installed": {"files": {CLI.lstrip("/"): {"sha256": CLI_SHA},
                                                  BACKEND.lstrip("/"): {"sha256": BACKEND_SHA}}}}
-                receipt = case.run(lambda current: openbsd_reader_case(current, inputs, identity, state,
-                                                                       root / "archive", {"token": "fixture"}))
+                receipt = case.run(lambda current: bsd_reader_case(current, inputs, identity, state,
+                                                                   root / "archive", {"token": "fixture"}))
                 self.assertEqual(receipt["status"], "PASS" if stable else "FAIL")
                 self.assertEqual(len(operations), 2 if stable else 1)
                 if stable:

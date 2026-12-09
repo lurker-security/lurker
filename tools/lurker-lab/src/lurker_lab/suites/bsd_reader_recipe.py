@@ -1,10 +1,11 @@
-"""Freeze an installed OpenBSD reader case or create refusal case."""
+"""Freeze installed BSD reader imports and OpenBSD create refusals."""
 
 from .catalog import assertion, key_for
 from .qualification_scope import READER_SCOPE
 
 
-OPERATION = "openbsd-reader-import"
+OPENBSD = "openbsd-reader-import"
+FREEBSD = "freebsd-reader-import"
 READER_TOOLS = {"ext4": "/sbin/mount_ext2fs",
                 "apfs": "/usr/local/bin/fsapfsmount", "xfs": "/usr/local/bin/fsxfsmount"}
 
@@ -20,9 +21,16 @@ def openbsd_reader_recipe(filesystem, identifier):
     return {
         "schema": 1, "key": f"openbsd/{identifier}/veracrypt/{filesystem}/inner/file/mixed/cli/passphrase/none/reader",
         "id": identifier, "host": "openbsd", "suite": "storage" if identifier == "V03" else "platform",
-        "operation": OPERATION, "artifact_kind": "installed", "timeout_seconds": 3600,
+        "operation": OPENBSD, "artifact_kind": "installed", "timeout_seconds": 3600,
         "requires": [key_for("openbsd", "B05")], "fixture": "reader-seed", "privilege": "mixed",
         "phase": "exercise", "cleanup": "release-owned-storage",
         "parameters": {"reader_seed": filesystem, "try_create": identifier == "O05"},
         "assertions": [assertion(name) for name in checks],
     }
+
+
+def freebsd_reader_recipe():
+    recipe = openbsd_reader_recipe("apfs", "V03")
+    recipe.update(key="freebsd/V03/veracrypt/apfs/inner/file/mixed/cli/passphrase/none/reader",
+                  host="freebsd", operation=FREEBSD, requires=[key_for("freebsd", "B05")])
+    return recipe
