@@ -20,6 +20,8 @@ class StorageCliFrontendControls(unittest.TestCase):
         self.admission=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.installed_candidate',side_effect=self.admit))
         self.source=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.installed_package_unchanged',
                                            return_value={'bytes_match':True,'admin_owned':True}))
+        self.sudo=self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.administrator_file',
+                                         return_value=('/usr/local/bin/sudo','f'*64)))
         self.setup_host('debian','Linux')
 
     def admit(self,case,state):
@@ -28,7 +30,8 @@ class StorageCliFrontendControls(unittest.TestCase):
 
     def setup_host(self,host,system):
         self.system.return_value=system
-        self.identity=SimpleNamespace(host_id=host,system=system,uid=os.getuid(),machine='a'*64,boot='original-boot')
+        self.identity=SimpleNamespace(host_id=host,system=system,uid=os.getuid(),machine='a'*64,boot='original-boot',
+                                      sudo='/usr/local/bin/sudo')
         recipe=storage_smoke_recipe(host,'S03')
         self.case=SimpleNamespace(recipe=recipe,planned={'key':recipe['key']},steps=[],status='PASS',retained=[],
                                   work=self.root,guard=Mock(),add_evidence=Mock())
@@ -79,7 +82,32 @@ class StorageCliFrontendControls(unittest.TestCase):
             self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
             call=self.case.private_terminal_operation.call_args
             self.assertEqual(call.args[5],['Passphrase: ','Confirm passphrase: ']);self.assertNotIn('storage_context',call.kwargs)
-            self.assertEqual(call.args[1],['/admitted/lurker','create','/owned/image','0.5'])
+            prefix=['/usr/local/bin/sudo','-n','--'] if system=='FreeBSD' else []
+            self.assertEqual(call.args[1],prefix+['/admitted/lurker','create','/owned/image','0.5'])
+
+    def test_freebsd_commands_and_failure_cleanup_use_native_noninteractive_sudo(self):
+        self.setup_host('freebsd','FreeBSD')
+        for action in ('create','open-write'):
+            self.complete_until(action+'-installed-source-match')
+            self.frontend.command(action,'/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+            self.assertEqual(self.case.private_terminal_operation.call_args.args[1][:4],
+                             ['/usr/local/bin/sudo','-n','--','/admitted/lurker'])
+        self.case.status='FAIL';self.case.cleanup_private_terminal_operation=Mock(return_value={'exit':0})
+        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',return_value={'bytes_match':True,'admin_owned':True}):
+            self.frontend.cleanup_close('write')
+        self.assertEqual(self.case.cleanup_private_terminal_operation.call_args.args[1],
+                         ['/usr/local/bin/sudo','-n','--','/admitted/lurker','unmount','--type','auto','/protected/mount'])
+        self.assertEqual(self.sudo.call_args.args,('/usr/local/bin/sudo',))
+
+    def test_freebsd_unsafe_or_changed_sudo_refuses_before_dispatch_or_secret_submission(self):
+        self.setup_host('freebsd','FreeBSD');self.complete_until('create-installed-source-match')
+        self.sudo.side_effect=ValueError('unsafe administrator executable')
+        with self.assertRaises(ValueError):
+            self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+        self.identity.sudo='/caller/sudo'
+        with self.assertRaises(ValueError):
+            self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
+        self.case.private_terminal_operation.assert_not_called()
 
     def test_missing_native_assertions_changed_fixture_and_out_of_order_commands_refuse_dispatch(self):
         with self.assertRaises(ValueError):self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')

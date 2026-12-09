@@ -1,7 +1,7 @@
 """One ordinary close of the originally admitted frontend after a payload failure."""
 
 from .installed_helper import installed_package_unchanged
-from .storage_commands import STORAGE_COMMANDS,storage_cli_command,storage_helper_request
+from .storage_commands import STORAGE_COMMANDS,storage_helper_request
 
 
 def cleanup_storage_close(frontend, phase, kind):
@@ -22,7 +22,7 @@ def cleanup_storage_close(frontend, phase, kind):
     # dispatch a second close if that first launch or observation is uncertain.
     frontend.last_dispatched='cleanup-close-'+phase
     if kind=='cli':
-        argv=storage_cli_command(frontend.identity.host_id,frontend.binary,'close-'+phase,image,mountpoint)
+        argv=frontend.command_argv('close-'+phase,image,mountpoint)
         return case.cleanup_private_terminal_operation('close-'+phase,argv,case.work,frontend.environment,frontend.inputs)
     request=storage_helper_request(frontend.identity.host_id,'close-'+phase,image,mountpoint)
     return case.cleanup_private_json_operation('close-'+phase,[frontend.binary,'run'],case.work,frontend.environment,

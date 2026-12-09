@@ -9,6 +9,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .installed import installed_candidate
 from .installed_helper import installed_package_unchanged
+from .pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
 from .storage_prompts import linux_prompt_context
 from .storage_recipe import storage_command_assertions,storage_smoke_recipe
@@ -52,6 +53,15 @@ class CliStorageFrontend:
     def cleanup_close(self,phase):
         return cleanup_storage_close(self,phase,'cli')
 
+    def command_argv(self, action, image, mountpoint):
+        argv=storage_cli_command(self.identity.host_id,self.binary,action,image,mountpoint)
+        if self.identity.system=='FreeBSD':
+            if self.identity.host_id!='freebsd' or self.identity.sudo!='/usr/local/bin/sudo':
+                raise ValueError('FreeBSD CLI storage requires its assigned native sudo')
+            sudo,_=administrator_file(self.identity.sudo)
+            return [sudo,'-n','--',*argv]
+        return argv
+
     def command(self, action, image, mountpoint, passphrase=None, *, source=None):
         self.case.guard()
         if (self.case.status!='PASS' or self.case.retained or self.next_action>=len(STORAGE_COMMANDS)
@@ -60,7 +70,7 @@ class CliStorageFrontend:
         assertions=storage_command_assertions('cli',action);offset=len(self.case.steps)
         if json_bytes(self.case.recipe['assertions'][offset:offset+len(assertions)])!=json_bytes(assertions):
             raise ValueError('CLI storage attempted a command before its required native assertions')
-        argv=storage_cli_command(self.identity.host_id,self.binary,action,image,mountpoint)
+        argv=self.command_argv(action,image,mountpoint)
         paths=(image,mountpoint)
         if self.binding is not None and self.binding!=paths:raise ValueError('CLI storage changed its original fixture paths')
         closing=action.startswith('close-');linux=self.identity.system=='Linux'
