@@ -125,6 +125,24 @@ if not pathlib.Path(sys.argv[1]).exists():pathlib.Path(sys.argv[1]).write_text('
             self.execute("raise SystemExit(0)", extra=[SECRET.decode()])
         self.assertFalse(self.root.exists())
 
+    @unittest.skipUnless(platform.system() == 'Linux', 'Linux retains a terminal held by a detached process')
+    def test_a_short_terminal_release_gap_after_child_exit_can_complete(self):
+        code = HIDDEN + r"""tty.write(b'Passphrase: ');tty.readline()
+reader,writer=os.pipe()
+if os.fork():
+ os.close(writer);os.read(reader,1);os._exit(0)
+os.close(reader);os.setsid()
+os.write(writer,b'R');os.close(writer)
+time.sleep(0.14)
+tty.write(b'\nfinal native output\n')
+os._exit(0)
+"""
+        result = self.execute(code)
+        self.assertEqual((result['status'], result['exit'], result['terminal_eof'], result['retained']),
+                         ('completed', 0, True, False))
+        self.assertIn(b'final native output', Path(result['log']).read_bytes())
+        self.assert_private()
+
     def test_exited_parent_cannot_close_a_terminal_still_held_by_a_detached_descendant(self):
         marker=self.base/'descendant-completion.txt'
         pidfile=self.base/'descendant.pid'

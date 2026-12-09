@@ -190,9 +190,11 @@ def serve(root, credentials):
                 elif event == 'terminal-echo-enabled':
                     failure = event
                     break
-        # Drain only immediately available bytes before freezing the observation.
+        # The original child can exit just before the last terminal handle
+        # closes. Allow a short drain, still requiring kernel EOF.
+        drain_deadline = min(deadline, time.monotonic() + 0.25)
         while child_status is not None and not eof:
-            chunk = read_available(0)
+            chunk = read_available(max(0, drain_deadline - time.monotonic()))
             if not chunk:
                 break
             available = MAX_TRANSCRIPT - len(transcript)
