@@ -13,9 +13,9 @@ class OpenSuseUfs2RecipeTests(unittest.TestCase):
         self.assertEqual(recipe["parameters"]["filesystem_option"], "ufs2")
         self.assertEqual(recipe["parameters"]["profile"]["native_filesystem"], "fuse-ufs")
         identifiers = [step["id"] for step in recipe["assertions"]]
-        self.assertEqual(identifiers[:4], [
+        self.assertEqual(identifiers[:5], [
             "leap-rpm-installed", "ufs-module-cohort-match", "corrected-ufs2-driver-match",
-            "installed-artifact-match",
+            "ufs-formatter-ready", "installed-artifact-match",
         ])
         index = identifiers.index("payload-verify-source-chain-stable")
         self.assertEqual(identifiers[index + 1:index + 4], [
