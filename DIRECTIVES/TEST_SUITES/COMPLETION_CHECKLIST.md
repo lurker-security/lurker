@@ -114,6 +114,8 @@ Standing NetBSD pilot `pilot-20261209T202036Z-773d2b68` passed the V09 CGD metad
 | [DragonFly BSD](platforms/DRAGONFLYBSD.md) | Complete Y01–Y08 for LUKS1, VeraCrypt, HAMMER2, the pinned Go adapters, worker and monitor loss, guest restart, and FAT32 exchange. |
 | [macOS](platforms/MACOS.md) | Complete the eligible M01–M06 checks for Apple images, native APFS vaults, VeraCrypt, directory operations, reopen, and identified devices. Record the optional USB sample separately. Show prohibited cases as blocked on the shared Mac. |
 
+Standing Mac pilots `pilot-20261209T212301Z-06140648` and `pilot-20261209T214924Z-42e61da0` each passed 18 of 19 cases with product `ff6bfb9f` and suite `8b5c5922`. Apple, VeraCrypt UFS2, gocryptfs, CryFS, and Cryptomator passed the final M05 reopen. In both runs, native APFS mounted with root ownership and mode `0755`. The login user could not create the first payload directory. Both runs restored the installed package state, released the host lock, and reproduced all seven report files offline.
+
 ### Complete qualification and verify repeatability
 
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
