@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -22,6 +23,32 @@ class CrossModeTests(unittest.TestCase):
         self.assertEqual(measure.call_args.args[0]["work"], ("/assigned/work", GIB))
         self.assertTrue(record["admission_enforced"])
         self.assertFalse(record["ready"])
+
+    def test_login_mode_binds_a_nested_native_raw_mount_inside_its_session(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runtime = root / "runtime"
+            case = CrossMode("/usr/lib/lurker/bin/lurker", "/usr/bin/sudo", "/usr/bin/losetup", root, runtime)
+            case.source.touch()
+            source = case.source.stat()
+            case.claim = (source.st_dev, source.st_ino)
+            session = runtime / ("lurker-userspace-" + str(os.getuid())) / "volume-control"
+            session.mkdir(parents=True)
+            mount = case.mounts["unprivileged"]
+            (session / "session.json").write_text(json.dumps({
+                "source": str(case.source), "source_device": source.st_dev, "source_inode": source.st_ino,
+                "mountpoint": str(mount), "filesystem_mount_id": 287, "raw_mount_id": 245,
+            }))
+            mounted = (287, "0:74", "fuse.lurker-fs", "lurker-fs", ["rw"])
+            raw = (245, "0:64", "fuse.veracrypt", "veracrypt", ["rw"])
+            with patch.object(case, "loop_records", return_value=[]), \
+                 patch("lurker_lab.suites.linux_cross_mode_control.mount_at", return_value=mounted), \
+                 patch("lurker_lab.suites.linux_cross_mode_control.mounts") as mounts:
+                mounts.return_value = [(session / "raw" / ".veracrypt_aux_mnt1", raw)]
+                self.assertEqual(case.identify("unprivileged"), (287, 245, *case.claim))
+                mounts.return_value = [(session / "raw-foreign" / ".veracrypt_aux_mnt1", raw)]
+                with self.assertRaisesRegex(ValueError, "do not identify"):
+                    case.identify("unprivileged")
 
     def test_native_mapper_slave_must_back_the_exact_source_device_and_inode(self):
         source = SimpleNamespace(st_dev=os.makedev(8, 1), st_ino=396)
