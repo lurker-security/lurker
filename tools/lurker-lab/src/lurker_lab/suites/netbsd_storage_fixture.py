@@ -64,7 +64,8 @@ def netbsd_fixture_source(claim):
             uid, gid = claim["lock"]["uid"], claim["gid"]
             if (image["uid"], image["gid"], image["mode"], image["links"], image["bytes"]) != (uid, gid, 0o100600, 1, 536870912):
                 raise ValueError("NetBSD fixture image is not the expected private caller-owned file")
-            sidecar = read_cgd_sidecar(parent, "image", uid, gid)
+            verifier = "disklabel" if claim.get("filesystem") == "ntfs" else "ffs"
+            sidecar = read_cgd_sidecar(parent, "image", uid, gid, verification=verifier)
             if image != storage_source_record(os.stat("image", dir_fd=parent, follow_symlinks=False)):
                 raise ValueError("NetBSD fixture image pathname changed during observation")
             profile = {"sidecar": sidecar}
@@ -97,7 +98,7 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount):
 
     netbsd_fixture_mounts(claim, query, mounted=True)
     netbsd_fixture_source(claim)
-    chain = observe_mounted_cgd(claim, expected_mount, query)
+    chain = observe_mounted_cgd(claim, expected_mount, query, filesystem=claim.get("filesystem", "ffs"))
     if chain != state["current_chain"]:
         raise ValueError("NetBSD reopened a different source during the mounted payload")
     guard_owner(claim["lock"])
@@ -113,6 +114,11 @@ def netbsd_fixture_operation(request):
         raise ValueError("Invalid NetBSD fixture request")
     action, transaction = request["action"], request["transaction"]
     expected_fields = {"schema", "action", "transaction", "lock"}
+    filesystem = request.get("filesystem", "ffs")
+    if "filesystem" in request:
+        if filesystem != "ntfs":
+            raise ValueError("NetBSD fixture requires its planned filesystem")
+        expected_fields.add("filesystem")
     if action.startswith("observe-open-") or action == "observe-payload":
         expected_fields.add("expected_mount")
     if set(request) != expected_fields:
@@ -134,6 +140,8 @@ def netbsd_fixture_operation(request):
                  "source_parent": str(source), "image": str(source / "image"), "mountpoint": str(mountpoint),
                  "source_parent_identity": mount_root_metadata(source.lstat()), "mountpoint_identity": mount_root_metadata(mountpoint.lstat()),
                  "source": None, "profile": None}
+        if filesystem == "ntfs":
+            claim["filesystem"] = filesystem
         state = {"schema": 1, "status": "prepared", "next_phase": 0, "sequence": 0, "pending_action": None,
                  "ffs_id": None, "current_chain": None}
         save_record(journal / "claim.json", claim)
@@ -147,6 +155,7 @@ def netbsd_fixture_operation(request):
         claim = load_json(root_path(journal / "claim.json", single=True).read_bytes())
         state = load_json(root_path(journal / "state.json", single=True).read_bytes())
         if (claim["lock"] != owner or claim["transaction"] != transaction or claim["scope"] != NETBSD_FIXTURE_SCOPE
+                or claim.get("filesystem", "ffs") != filesystem
                 or claim["image"] != str(prefix / "source/image") or claim["source_parent"] != str(prefix / "source")
                 or claim["mountpoint"] != str(prefix / "mnt") or state["status"] not in {"prepared", "closed", "open", "retired"}
                 or type(state["next_phase"]) is not int or not 0 <= state["next_phase"] <= 3
@@ -189,11 +198,13 @@ def netbsd_fixture_operation(request):
             save_record(journal / "claim.json", claim)
         elif opening:
             netbsd_fixture_source(claim)
-            chain = observe_mounted_cgd(claim, request["expected_mount"], query)
-            fs_id = chain["ffs"]["filesystem_id"]
-            if state["ffs_id"] is not None and state["ffs_id"] != fs_id:
-                raise ValueError("NetBSD reopened a different FFSv2 filesystem")
-            state.update(status="open", ffs_id=fs_id, current_chain=chain)
+            chain = observe_mounted_cgd(claim, request["expected_mount"], query, filesystem=filesystem)
+            if filesystem == "ffs":
+                fs_id = chain["ffs"]["filesystem_id"]
+                if state["ffs_id"] is not None and state["ffs_id"] != fs_id:
+                    raise ValueError("NetBSD reopened a different FFSv2 filesystem")
+                state["ffs_id"] = fs_id
+            state.update(status="open", current_chain=chain)
         elif action.startswith("observe-close-"):
             netbsd_fixture_source(claim)
             release = netbsd_storage_released(claim, state["current_chain"], query)

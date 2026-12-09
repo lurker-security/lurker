@@ -53,11 +53,16 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
                 self.assertEqual(Path(prepared["claim"]["image"]), base / transaction / "source/image")
                 with self.assertRaisesRegex(ValueError, "order"):
                     request("observe-open-write", expected_mount={})
+                with self.assertRaisesRegex(ValueError, "filesystem"):
+                    request("bind-source", filesystem="zfs")
+                with self.assertRaisesRegex(ValueError, "unexpected owner, path, or state"):
+                    request("bind-source", filesystem="ntfs")
                 bound = request("bind-source")
                 self.assertEqual(bound["claim"]["profile"], profile)
                 self.assertEqual(bound["state"]["status"], "closed")
                 opened = request("observe-open-write", expected_mount=observed["mount"])
                 self.assertEqual(opened["state"]["ffs_id"], "123:567")
+                self.assertEqual(mount.call_args.kwargs, {"filesystem": "ffs"})
                 self.assertEqual(request("observe-payload", expected_mount=observed["mount"]), observed)
                 self.assertEqual(request("inspect")["state"]["sequence"], opened["state"]["sequence"])
                 with self.assertRaisesRegex(ValueError, "original open fixture"):
