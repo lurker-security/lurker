@@ -159,6 +159,22 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             self.assertEqual([step['id'] for step in case.steps],[step['id'] for step in case.recipe['assertions']])
             self.assertEqual((case.status,case.cleanup),('PASS','clean'));self.assertEqual(case.retained,[])
 
+    def test_ubuntu_read_only_package_configuration_blocks_before_fixture_creation(self):
+        self.identity.host_id = self.owner["host_id"] = "ubuntu"
+        self.identity.release = "7.3.0-test"
+        case = self.make_case("D03")
+        namespace = "lurker_lab.suites.storage_smoke."
+        selected = {"filename": "/lib/modules/7.3.0-test/kernel/fs/ufs/ufs.ko.zst", "sha256": "a" * 64}
+        with (patch(namespace + "read_ufs_module", return_value={"ready": True, "module": selected}),
+              patch(namespace + "ubuntu_ufs_write_support", return_value={"status": "disabled"}) as probe,
+              patch(namespace + "read_ufs_formatter") as formatter):
+            with self.assertRaises(CaseBlocked):
+                self.run_case(case)
+        probe.assert_called_once_with(self.identity.release, selected)
+        formatter.assert_not_called()
+        self.assertEqual((case.status, case.reason, case.cleanup), ("BLOCKED", "setup", "not-needed"))
+        self.assertFalse(self.native_calls or self.frontend_calls or case.retained)
+
     def test_sqlite_carries_profile_identity_across_reopens_and_releases_the_fixture(self):
         case = self.make_case('R01')
         self.run_case(case)
