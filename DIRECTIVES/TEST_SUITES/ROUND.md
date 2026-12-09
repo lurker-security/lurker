@@ -54,6 +54,8 @@ The controls use a private regular file, confirm slot changes and refusals, and 
 Mounted plaintext checks remain open.
 Use `--suite linux-cross-mode` on a Linux host for the original eight cases plus L02.
 L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
+Provide the installed VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
+The running kernel must support FUSE and dm-crypt. The login user needs access to `/dev/fuse` and passwordless sudo for the native loop inspection and privileged mode.
 Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 Use `--suite implemented` to combine file, frontend, Linux, FreeBSD and NetBSD S03/S04, and all five Linux L08 cases.
