@@ -8,7 +8,9 @@ import subprocess
 import time
 import unittest
 
+from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.x11_input import x11_input_command
+from lurker_lab.suites.x11_input_process import X11InputProcess
 import test_x11_probe_native as controls
 
 
@@ -50,10 +52,24 @@ class NativeX11InputControls(unittest.TestCase):
         self.fail('native control window did not become available')
 
     def input(self,window,request):
-        command=x11_input_command(controls.tool('xdotool'),window,request)
-        result=subprocess.run(command.argv,input=command.stdin,env=self.environment,capture_output=True,timeout=5)
-        self.assertEqual(result.returncode,0)
-        self.assertEqual((result.stdout,result.stderr),(b'',b''))
+        fresh=subprocess.run([self.observer,'identity',str(window['pid'])],env=self.environment,capture_output=True,timeout=3)
+        self.assertEqual(fresh.returncode,0)
+        observed=json.loads(fresh.stdout)
+        self.assertEqual(observed['window'],window['window'])
+        selected=controls.tool('xdotool')
+        environment={key:value for key,value in self.environment.items() if key in {'PATH','DISPLAY','XAUTHORITY'}}
+        child=X11InputProcess({'path':selected,'sha256':sha256_file(selected)},observed,request,
+                              cwd=self.directory,environment=environment)
+        def drain():
+            until=time.monotonic()+5
+            while not child.pump(0.05):
+                if time.monotonic()>=until:
+                    child.process.terminate()  # Native component-control command only.
+                    child.process.wait(timeout=5)
+                    break
+        self.addCleanup(drain)
+        result=child.observe(5)
+        self.assertEqual((result['status'],result['exit'],result['retained'],result['output_bytes']),('passed',0,False,0))
 
     def close(self,process):
         result=subprocess.run([self.observer,'close',str(process.pid)],env=self.environment,capture_output=True,timeout=3)
