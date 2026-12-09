@@ -156,11 +156,11 @@ def parse_args(argv=None):
 
 
 def main():
+    options = parse_args()
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the product pilot as the login user')
     checkout = Path(__file__).resolve().parents[4]
     job = Path(os.environ['LURKER_TEST_JOB_DIR'])
-    options = parse_args()
     backend = options.backend
     helper_only = options.helper_only is not None
     if helper_only:
