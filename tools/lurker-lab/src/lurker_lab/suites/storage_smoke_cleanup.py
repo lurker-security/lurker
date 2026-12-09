@@ -10,7 +10,7 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
     case.guard()
     if (identity.system not in {'Linux','FreeBSD'} or platform.system()!=identity.system or identity.uid!=os.getuid() or os.geteuid()!=os.getuid()
             or os.geteuid()==0 or case.status not in {'PASS','FAIL'}
-            or case.recipe.get('operation') not in {'cli-storage','helper-storage'}
+            or case.recipe.get('operation') not in {'cli-storage','helper-storage','sqlite-profile'}
             or case.recipe.get('cleanup')!='release-owned-storage' or getattr(case,'_storage_cleanup_started',False)):
         raise ValueError('storage cleanup requires one original assigned native smoke case')
     case._storage_cleanup_started=True

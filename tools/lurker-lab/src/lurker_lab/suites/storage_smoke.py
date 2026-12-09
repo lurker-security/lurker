@@ -16,7 +16,7 @@ from .freebsd_storage_smoke import freebsd_backend_matches, freebsd_chain_matche
 from .storage_helper_frontend import HelperStorageFrontend
 from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
-from .storage_recipe import storage_smoke_recipe
+from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import cleanup_storage_smoke
 
 
@@ -91,7 +91,7 @@ def storage_open_chain_matches(chain,claim,identity):
 
 def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     """Run the frozen lifecycle through its installed frontend and native observations."""
-    case.guard();expected=storage_smoke_recipe(identity.host_id,case.recipe.get('id'))
+    case.guard();expected=storage_case_recipe(identity.host_id,case.recipe.get('id'))
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system not in {'Linux','FreeBSD'}
             or platform.system()!=identity.system or case.status!='PASS' or case.retained
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
@@ -100,7 +100,21 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     environment=private_environment(case,inputs);helper=expected['parameters']['frontend']=='helper'
     frontend=(HelperStorageFrontend(case,inputs,identity,state,environment,owner=owner) if helper else
               CliStorageFrontend(case,inputs,identity,state,environment,owner=owner))
-    payloads=prepare_storage_case_inputs(case,archive)
+    sqlite = expected['operation'] == 'sqlite-profile'
+    profile_identity = None
+    if sqlite:
+        runtime = case.operation(
+            'sqlite-runtime', [inputs.tools['python'], '-I', '-S', '-B', '-c', 'import sqlite3'],
+            case.work, environment, timeout_seconds=30,
+        )
+        if runtime['status'] == 'completed' and runtime['exit'] != 0 and not case.retained:
+            case.block('setup', {'capability': 'python.sqlite3', 'problem': 'sqlite-runtime-unavailable'})
+        case.check('sqlite-runtime-ready', runtime['status'] == 'completed' and runtime['exit'] == 0 and not case.retained,
+                   argv=runtime['argv'], exit_value=runtime['exit'], duration_ms=runtime['duration_ms'],
+                   log=runtime['published_log'], failure_reason='timeout' if runtime['status'] == 'timeout' else 'assertion')
+        payloads = None
+    else:
+        payloads = prepare_storage_case_inputs(case, archive)
     _,before=capture_storage(case,inputs,identity,environment,'storage-before')
     if before.get('valid') is not True:
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
@@ -142,8 +156,13 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.check('open-'+phase+'-caller-match',os.getuid()==os.geteuid()==identity.uid
                        and mounted['root']['uid']==identity.uid and mounted['root']['gid']==os.getgid() and mounted['root']['mode']==0o40700)
             case.check('open-'+phase+'-writable',mounted['readonly'] is False)
-            storage_payload_case(case,inputs,fixture,payloads,phase)
-            if phase=='write':storage_payload_case(case,inputs,fixture,payloads,'namespace')
+            if sqlite:
+                receipt = storage_payload_case(case, inputs, fixture, None, phase, expected_profile=profile_identity)
+                profile_identity = receipt['receipt']['profile_identity']
+            else:
+                storage_payload_case(case, inputs, fixture, payloads, phase)
+                if phase == 'write':
+                    storage_payload_case(case, inputs, fixture, payloads, 'namespace')
             closed=frontend.command('close-'+phase,claim['image'],claim['mountpoint'])
             case.check('close-'+phase+'-original-processes-terminal',storage_original_command_terminal(closed) and not case.retained)
             released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')
