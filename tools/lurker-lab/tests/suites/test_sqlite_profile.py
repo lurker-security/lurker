@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from lurker_lab.suites.sqlite_profile import run_sqlite_profile
+from lurker_lab.suites.sqlite_profile import run_sqlite_profile, sqlite_profile_actions
 
 
 class SQLiteProfileControls(unittest.TestCase):
@@ -32,6 +32,7 @@ class SQLiteProfileControls(unittest.TestCase):
             self.assertEqual(result['status'], 'PASS')
             self.assertIsNone(result['first_failure'])
             self.assertTrue(result['connection_closed'])
+            self.assertEqual([row['id'] for row in result['actions']], list(sqlite_profile_actions(phase)))
             self.assertTrue(all(row['status'] == 'PASS' for row in result['actions']))
         connection = sqlite3.connect(self.database)
         try:
@@ -86,7 +87,9 @@ class SQLiteProfileControls(unittest.TestCase):
         result = run_sqlite_profile(connection, 'write')
         self.assertEqual((result['status'], result['first_failure']), ('FAIL', 'wal-mode'))
         self.assertTrue(result['connection_closed'])
-        self.assertEqual(result['actions'][-1]['id'], 'connection-closed')
+        self.assertEqual(result['actions'][-1]['id'], 'wal-mode')
+        self.assertEqual(result['shutdown']['id'], 'connection-closed')
+        self.assertEqual(result['shutdown']['status'], 'PASS')
         with self.assertRaises(sqlite3.ProgrammingError): connection.execute('SELECT 1')
 
     def test_existing_database_is_never_dropped_or_replaced_on_a_repeated_write(self):
@@ -108,3 +111,18 @@ class SQLiteProfileControls(unittest.TestCase):
             self.assertTrue(connection.in_transaction)
         finally:
             connection.close()
+
+    def test_mount_refusal_keeps_the_failed_prefix_and_still_closes_the_original_connection(self):
+        connection = sqlite3.connect(self.database)
+        calls = []
+        def check():
+            calls.append(len(calls))
+            if len(calls) == 2: raise ValueError('original mount changed')
+            return {'mount_id': 'original'}
+        result = run_sqlite_profile(connection, 'write', check=check)
+        self.assertEqual(result['first_failure'], 'main-database-only')
+        self.assertEqual(len(result['actions']), 1)
+        self.assertEqual(result['actions'][0]['status'], 'FAIL')
+        self.assertTrue(result['connection_closed'])
+        self.assertEqual(len(calls), 2)
+        with self.assertRaises(sqlite3.ProgrammingError): connection.execute('SELECT 1')

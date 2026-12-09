@@ -3,24 +3,43 @@
 import sqlite3
 
 
-def run_sqlite_profile(connection, phase):
+def sqlite_profile_actions(phase):
+    if phase not in ('write', 'append', 'verify'):
+        raise ValueError('unknown SQLite profile phase')
+    actions = ['main-database-only', 'original-schema', 'wal-mode', 'synchronous-full', 'begin']
+    if phase == 'write': actions.append('create-profile')
+    actions.append('initial-rows')
+    if phase != 'verify': actions.append('insert-first' if phase == 'write' else 'insert-second')
+    return (*actions, 'commit', 'ordered-rows', 'integrity-check', 'connection-closed')
+
+
+def run_sqlite_profile(connection, phase, *, check=None):
     """Own and close one idle connection; never open a database or repair data."""
-    if (type(connection) is not sqlite3.Connection or phase not in {'write', 'append', 'verify'}
-            or connection.in_transaction):
+    planned = sqlite_profile_actions(phase)
+    if (type(connection) is not sqlite3.Connection or connection.in_transaction
+            or check is not None and not callable(check)):
         raise ValueError('SQLite profile requires one new idle native connection and a fixed phase')
     create = 'CREATE TABLE profile (id INTEGER PRIMARY KEY, value TEXT NOT NULL)'
     first, both = [(1, 'first')], [(1, 'first'), (2, 'second')]
     result = {'schema': 1, 'scope': 'sqlite-profile-workload', 'phase': phase,
               'product_qualification': False, 'status': 'RUNNING', 'actions': [],
-              'first_failure': None, 'connection_closed': False}
+              'first_failure': None, 'connection_closed': False, 'shutdown': None}
 
     def action(name, operation):
         entry = {'id': name, 'status': 'RUNNING'}
-        result['actions'].append(entry)
+        shutdown = name == 'connection-closed' and result['first_failure'] is not None
+        if shutdown:
+            result['shutdown'] = entry
+        else:
+            if name != planned[len(result['actions'])]:
+                raise ValueError('SQLite profile action changed its fixed order')
+            result['actions'].append(entry)
         try:
+            if check is not None and name != 'connection-closed': entry['mount_before'] = check()
             value = operation()
             if value is False:
                 raise ValueError('SQLite profile observation differs from its fixed expectation')
+            if check is not None and name != 'connection-closed': entry['mount_after'] = check()
             entry.update(status='PASS', observation=value)
             return value
         except Exception as error:
