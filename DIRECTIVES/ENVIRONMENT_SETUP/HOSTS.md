@@ -37,6 +37,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
 - **DragonFly BSD.** Install repository Rust, Python, cryptsetup, dmsetup, HAMMER2 tools and stock libfuse2. Build the private tcplay wrapper, patched gocryptfs/Go-FUSE, CryFS and private Cryptomator runtime with the project builders. Keep normal kernel storage settings.
   Install `py312-sqlite3` for the source and SQLite tests. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
   Install native `jextract` for Cryptomator. Setup checks that the executable runs before the suite builds its Java bindings.
+  Before native LUKS1 and VeraCrypt storage tests, verify that `/dev/mapper/control` is available. Run `sudo -n /sbin/dmsetup targets` and check for `crypt` and `linear`. Load the stock `dm`, `dm_target_crypt`, and `dm_target_linear` modules if the driver or either target is missing.
   For login-user Xvfb tests, provide `/tmp/.X11-unix` as a directory owned by root and wheel, with mode `01777`.
   Setup creates this standard directory or corrects its ownership and mode. Preserve its contents. Reject a symlink or another file type.
 - **macOS.** Install the Xcode CLI tools, arm64 Homebrew build dependencies, rustup and uv. Set up macFUSE and local FUSE-T according to the [DMG guide](packaging/macos-backends.md). Provide a graphical login for desktop controls. Never reboot or shut down the shared Mac. Assign scratch images and only explicitly identified USB resources.
