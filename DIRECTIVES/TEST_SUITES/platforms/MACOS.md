@@ -53,9 +53,9 @@ Each M01 case uses a new 256 MiB image file in its private work directory.
 Use the installed CLI as the login user.
 Send the test passphrase through the private console channel.
 
-- For the Apple route, verify that `hdiutil` reports an encrypted image. Verify that the inner APFS volume has no separate encryption.
-- For the APFS route, verify that `hdiutil` reports a plain image. Attach it read-only without mounting the volume. Verify the locked volume with `diskutil` before the first open and after the first close.
-- For both routes, identify the APFS store and volume from the case's image path. Record the volume UUID before each close. Verify the same UUID and payload digest after reopen.
+- For the Apple route, verify that `hdiutil` reports an encrypted image. Verify that the inner APFS volume has no separate encryption. Write the small fixture and verify its digest after reopen.
+- For the APFS route, verify that `hdiutil` reports a plain image. Attach it read-only without mounting the volume. Verify the locked volume with `diskutil` before the first open and after the first close. Record the mounted root permissions before close and after reopen. M05 checks the login user's write access.
+- For both routes, identify the APFS store and volume from the case's image path. Record the volume UUID before each close. Verify the same UUID after reopen.
 - Close only the verified case image. Check the initial disk and attachment inventories before removing the private files. Keep the original evidence and the machine lock if ownership is unresolved.
 
 This selection covers the two file cases. The shared Mac policy excludes physical disks and deliberate failure cases.
