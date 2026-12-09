@@ -18,16 +18,24 @@ from lurker_lab.environment.worker import LocalTransport
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.commands import execute, utc_now, utc_text
 from lurker_lab.suites.linux_exec_watch import linux_exec_watch_source
-from lurker_lab.suites.linux_guard import administrator_python, guard_owner
+from lurker_lab.suites.linux_guard import administrator_python, guard_owner, root_directory
 
 
 CONTROL = r'''
-import errno,fcntl,hashlib,os,pathlib,pwd,select,subprocess,sys,time
+import errno,fcntl,hashlib,os,pathlib,pwd,select,shutil,stat,subprocess,sys,time
 owner=guard_owner(load_json(sys.stdin.buffer.read(16385)))
 assert int(os.environ['SUDO_UID'])==owner['uid']
 uid=owner['uid'];gid=pwd.getpwuid(uid).pw_gid
-path=pathlib.Path('/usr/bin/true').resolve(strict=True)
-digest=hashlib.sha256(path.read_bytes()).hexdigest()
+original=pathlib.Path('/usr/bin/true').resolve(strict=True)
+root_path(original.parent,True)
+info=original.lstat()
+assert stat.S_ISREG(info.st_mode) and info.st_uid==info.st_gid==0 and not info.st_mode&0o022
+assert 0<info.st_size<=64*1024**2
+digest=hashlib.sha256(original.read_bytes()).hexdigest()
+base=root_directory('/var/db/lurker-lab/exec-watch-controls',0o755)
+prefix=base/owner['token'];assert not prefix.exists();prefix.mkdir(mode=0o755);prefix.chmod(0o755)
+path=prefix/'true';shutil.copyfile(original,path);path.chmod(0o755)
+root_path(path);assert hashlib.sha256(path.read_bytes()).hexdigest()==digest
 children=[];watch=None
 def child():
  process=subprocess.Popen([sys.executable,'-I','-S','-B','-c',
@@ -81,6 +89,8 @@ finally:
  for process in children:
   if process.stdin is not None and not process.stdin.closed:process.stdin.close()
   process.wait(timeout=10)
+ assert hashlib.sha256(root_path(path).read_bytes()).hexdigest()==digest
+ path.unlink();prefix.rmdir()
 '''
 
 
@@ -97,7 +107,7 @@ class NativeLinuxExecWatchControls(unittest.TestCase):
         # Preserve failed or uncertain control work and its original lock.
         directory = Path(tempfile.mkdtemp(prefix=operation))
         source = 'import json\n' + '\n'.join(inspect.getsource(value) for value in
-                  (unique_object, reject_constant, load_json, guard_owner)) + '\n' + linux_exec_watch_source() + '\n' + CONTROL
+                  (unique_object, reject_constant, load_json, guard_owner, root_directory)) + '\n' + linux_exec_watch_source() + '\n' + CONTROL
         result = execute([identity.sudo, '-n', administrator_python(), '-I', '-S', '-B', '-c', source],
                          directory, {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin'},
                          directory / 'execution', 30, utc_text(utc_now() + timedelta(seconds=60)), json_bytes(owner))
