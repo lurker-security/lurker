@@ -126,3 +126,21 @@ class SQLiteProfileControls(unittest.TestCase):
         self.assertTrue(result['connection_closed'])
         self.assertEqual(len(calls), 2)
         with self.assertRaises(sqlite3.ProgrammingError): connection.execute('SELECT 1')
+
+    def test_journal_intent_precedes_sql_and_a_recording_failure_still_closes_the_database(self):
+        events = []
+        connection = sqlite3.connect(self.database)
+        def publish(result):
+            events.append(json.loads(json.dumps(result)))
+            if result['actions'][-1] == {'id': 'insert-first', 'status': 'RUNNING'}:
+                raise OSError('journal unavailable')
+        result = run_sqlite_profile(connection, 'write', publish=publish)
+        self.assertEqual(result['first_failure'], 'insert-first')
+        self.assertTrue(result['connection_closed'])
+        self.assertEqual(result['shutdown']['status'], 'PASS')
+        self.assertTrue(any(event['actions'][-1] == {'id': 'insert-first', 'status': 'RUNNING'} for event in events))
+        connection = sqlite3.connect(self.database)
+        try:
+            self.assertEqual(connection.execute('SELECT name FROM sqlite_schema').fetchall(), [])
+        finally:
+            connection.close()

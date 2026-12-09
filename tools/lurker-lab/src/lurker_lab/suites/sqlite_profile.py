@@ -13,11 +13,11 @@ def sqlite_profile_actions(phase):
     return (*actions, 'commit', 'ordered-rows', 'integrity-check', 'connection-closed')
 
 
-def run_sqlite_profile(connection, phase, *, check=None):
+def run_sqlite_profile(connection, phase, *, check=None, publish=None):
     """Own and close one idle connection; never open a database or repair data."""
     planned = sqlite_profile_actions(phase)
     if (type(connection) is not sqlite3.Connection or connection.in_transaction
-            or check is not None and not callable(check)):
+            or check is not None and not callable(check) or publish is not None and not callable(publish)):
         raise ValueError('SQLite profile requires one new idle native connection and a fixed phase')
     create = 'CREATE TABLE profile (id INTEGER PRIMARY KEY, value TEXT NOT NULL)'
     first, both = [(1, 'first')], [(1, 'first'), (2, 'second')]
@@ -35,12 +35,14 @@ def run_sqlite_profile(connection, phase, *, check=None):
                 raise ValueError('SQLite profile action changed its fixed order')
             result['actions'].append(entry)
         try:
+            if publish is not None and name != 'connection-closed': publish(result)
             if check is not None and name != 'connection-closed': entry['mount_before'] = check()
             value = operation()
             if value is False:
                 raise ValueError('SQLite profile observation differs from its fixed expectation')
             if check is not None and name != 'connection-closed': entry['mount_after'] = check()
             entry.update(status='PASS', observation=value)
+            if publish is not None: publish(result)
             return value
         except Exception as error:
             entry.update(status='FAIL', error_type=type(error).__name__)
@@ -49,6 +51,10 @@ def run_sqlite_profile(connection, phase, *, check=None):
             if result['first_failure'] is None:
                 result['first_failure'] = name
             result['status'] = 'FAIL'
+            if publish is not None:
+                try: publish(result)
+                except Exception as recording_error:
+                    result['journal_error_type'] = type(recording_error).__name__
             raise
 
     def rows(expected):
