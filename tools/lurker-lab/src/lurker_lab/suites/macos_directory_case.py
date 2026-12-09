@@ -1,0 +1,236 @@
+"""Run M03 on private macFUSE-backed gocryptfs and CryFS directories."""
+
+import hashlib
+import os
+from pathlib import Path
+import stat
+import time
+
+from lurker_lab.common.jobs import process_identity
+from lurker_lab.common.records import json_bytes, sha256_file
+from .bundles import load_json
+from .catalog import assertion, key_for
+from .macos_backing import DRIVERS, IMAGE_BYTES, backing_file, exact_transport
+from .macos_directory_payload import APPLEDOUBLE
+from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
+from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
+from .mount_paths import open_mount_directory
+from .mount_probe import NativeMountProbe, compile_mount_probe
+from .mounted_namespace import NAMESPACE_ACTIONS
+from .payload_spec import storage_sources
+from .pkg_inputs import administrator_file
+from .private_cleanup import cleanup_private_trees
+from .storage_case_inputs import prepare_storage_case_inputs
+
+
+OPERATION = 'macos-directory-backing'
+ROUTES = {'gocryptfs': 'ext4', 'cryfs': 'exfat'}
+FUSE_T_HELPER = '/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9'
+
+
+def macos_directory_recipe(backend):
+    filesystem = ROUTES[backend]
+    checks = [assertion(name) for name in ('installed-artifact-match', 'pinned-inputs-match', 'directory-drivers-ready',
+                                         'native-inventory-readable', 'raw-backing-identified', 'local-macfuse-backing')]
+    checks.extend((assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
+    for label in ('open', 'reopen'):
+        checks.extend((assertion(label + '-terminal-protocol'), assertion(label + '-exit', 0),
+                       assertion(label + '-local-fskit'), assertion(label + '-payload-matches'),
+                       assertion(label + '-volume-before-close'), assertion(label + '-close-exit', 0),
+                       assertion(label + '-plain-mount-released')))
+    checks.extend((assertion('backing-driver-retired'), assertion('cleanup-complete')))
+    return {'schema': 1, 'key': f'macos/M03/{backend}/{filesystem}/backing/file-backed-dir/login-user/cli/passphrase/none/default',
+            'host': 'macos', 'id': 'M03', 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
+            'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')], 'fixture': 'private-files',
+            'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
+            'parameters': {'backend': backend, 'filesystem': filesystem, 'volume_encrypted': False, 'happy_only': True,
+                           'inputs': storage_sources()}, 'assertions': checks}
+
+
+class MacDirectoryLifecycle(MacImageLifecycle):
+    def __init__(self, case, inputs, state, backend, archive):
+        super().__init__(case, inputs, state, backend)
+        self.filesystem = ROUTES[backend]
+        self.source = self.source.with_name('backing.cdr')
+        self.backing = self.source.with_name('backing')
+        self.vault = self.backing / 'vault'
+        self.launch = None
+        self.backing_mount = None
+        self.mount_before = None
+        self.payload_inputs = prepare_storage_case_inputs(case, archive)
+        try:
+            driver = GUARDIAN_PREFIX.parent / DRIVERS[self.filesystem]
+            self.driver = dict(zip(('path', 'sha256'), administrator_file(driver)))
+            helper = dict(zip(('path', 'sha256'), administrator_file(FUSE_T_HELPER)))
+            self.formatter = HDIUTIL
+            if self.filesystem == 'ext4':
+                self.formatter = str(next(path.resolve(strict=True) for path in (
+                    Path('/opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4'), Path('/usr/local/opt/e2fsprogs/sbin/mkfs.ext4'))
+                    if path.is_file() and os.access(path, os.X_OK)))
+        except (OSError, StopIteration, ValueError):
+            case.block('setup', {'capability': 'host-native-directory-backing', 'problem': 'native formatter or driver unavailable'})
+        case.add_evidence('directory-drivers', {'backing': self.driver, 'fuse-t-1-2-9': helper,
+                                              'formatter': {'path': self.formatter, 'sha256': sha256_file(self.formatter)}})
+        case.check('directory-drivers-ready', True)
+
+    def controlled_worker(self, module, label, request):
+        archive = self.inputs.tools_archive
+        if archive is None or sha256_file(archive) != self.inputs.tools_sha256:
+            raise ValueError('Mac directory worker differs from the frozen suite archive')
+        program = ('import sys;sys.path.insert(0,sys.argv.pop(1));'
+                   'from lurker_lab.suites.' + module + ' import main;raise SystemExit(main())')
+        argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', program, str(archive)]
+        value = self.case.operation(label, argv, self.case.work, self.environment, timeout_seconds=120,
+                                    control_input=json_bytes(request))
+        with Path(value['log']).open('rb') as stream:
+            packet = stream.read(1024**2 + 1)
+        observed = load_json(packet) if packet and len(packet) <= 1024**2 else {}
+        self.case.add_evidence(label + '-observation', observed)
+        return value, observed
+
+    def read_mount(self, path):
+        descriptor = open_mount_directory(str(path))
+        try:
+            return self.probe.identity(str(path), descriptor)
+        finally:
+            os.close(descriptor)
+
+    def mounts(self, label, *, cleanup=False):
+        return self.native(label + '-mounts', ['/sbin/mount'], cleanup=cleanup).decode('utf-8')
+
+    def format_backing(self):
+        if self.filesystem == 'ext4':
+            with self.source.open('xb') as image:
+                image.truncate(IMAGE_BYTES)
+                os.fchmod(image.fileno(), 0o600)
+            seed = self.source.with_name('empty-ext4-root')
+            seed.mkdir(mode=0o700)
+            argv = [self.formatter, '-q', '-F', '-d', str(seed), '-E', f'root_owner={os.getuid()}:{os.getgid()}', str(self.source)]
+            self.native('format-back', argv)
+        else:
+            seed = self.source.with_name('exfat-seed.dmg')
+            self.native('format-back', [HDIUTIL, 'create', '-size', '64m', '-layout', 'NONE', '-fs', 'ExFAT',
+                                        '-volname', 'LURKER', '-type', 'UDIF', str(seed)])
+            self.native('export-back', [HDIUTIL, 'convert', str(seed), '-format', 'UDTO', '-o', str(self.source)])
+            info = self.source.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
+                raise ValueError('exFAT exporter did not create an owned regular file')
+            self.source.chmod(0o600)
+        return backing_file(self.source, self.filesystem)
+
+    def ensure_backing(self, table):
+        mount = self.read_mount(self.backing)
+        if (self.launch is None or backing_file(self.source, self.filesystem) != self.launch['source']
+                or mount_record(table, str(self.backing)) != self.launch['mount'] or mount['root']['device'] != self.launch['device']
+                or mount != self.backing_mount or mount['readonly'] is not False
+                or process_identity(self.launch['child']['pid'], 'UTC') != self.launch['child']['signature']):
+            raise ValueError('private macFUSE backing no longer matches its original native ownership')
+        return mount
+
+    def observe(self, label, *, cleanup=False):
+        table = self.mounts(label, cleanup=cleanup)
+        backing = self.ensure_backing(table)
+        mount = self.read_mount(self.mountpoint)
+        vault = self.vault.lstat()
+        if (not exact_transport(mount_record(table, self.mountpoint), 'fuse-t', 'local', 'fskit')
+                or mount['filesystem'] != 'fuse-t' or mount['readonly'] is not False
+                or mount['root']['device'] == backing['root']['device'] or not stat.S_ISDIR(vault.st_mode)
+                or (vault.st_dev, vault.st_ino) != self.vault_identity):
+            raise ValueError('installed directory vault did not preserve the backing or local FSKit identity')
+        self.case.add_evidence(label + '-native-mount', {'plain': mount, 'ciphertext_backing': backing})
+        return mount
+
+    def retire_backing(self, label, *, cleanup=False):
+        table = self.mounts(label + '-before', cleanup=cleanup)
+        if mount_record(table, self.mountpoint) is not None:
+            raise ValueError('native backing close requires the plaintext mount to be closed')
+        if mount_record(table, str(self.backing)) is not None:
+            self.ensure_backing(table)
+            self.native(label + '-unmount', ['/sbin/umount', str(self.backing)], cleanup=cleanup)
+        if self.launch is not None:
+            until = time.monotonic() + 15
+            child = self.launch['child']
+            while process_identity(child['pid'], 'UTC') == child['signature'] and time.monotonic() < until:
+                time.sleep(0.2)
+            if process_identity(child['pid'], 'UTC') == child['signature']:
+                raise ValueError('native macFUSE backing driver remains live after ordinary unmount')
+        elif (self.case.work / 'backing-driver/intent.json').exists():
+            raise ValueError('native macFUSE backing driver ownership is unresolved')
+        return (self.inventory(label + '-disk-state', cleanup=cleanup) == self.before
+                and sorted(self.mounts(label + '-after', cleanup=cleanup).splitlines()) == self.mount_before)
+
+    def cleanup(self):
+        try:
+            if self.case.retained:
+                return {'clean': False, 'problem': 'retained-command'}
+            if self.mount_before is not None:
+                table = self.mounts('directory-cleanup', cleanup=True)
+                if mount_record(table, self.mountpoint) is not None:
+                    if self.volume is None or self.observe('reconcile', cleanup=True) != self.volume:
+                        return {'clean': False, 'problem': 'plaintext FSKit ownership unresolved'}
+                    self.native('close-owned-vault', self.close_arguments(), cleanup=True)
+                if not self.retire_backing('directory-cleanup-retire', cleanup=True):
+                    return {'clean': False, 'problem': 'native backing release unresolved'}
+            return cleanup_private_trees(self.case)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            return {'clean': False, 'problem': str(error)}
+
+    def exercise(self, passphrase):
+        case = self.case
+        self.mount_before = sorted(self.mounts('directory-before').splitlines())
+        self.compile_probe()
+        source = self.format_backing()
+        case.add_evidence('raw-backing', source)
+        case.check('raw-backing-identified', True)
+        self.backing.mkdir(mode=0o700)
+        request = {'filesystem': self.filesystem, 'image': str(self.source), 'mount': str(self.backing),
+                   'journal': str(case.work / 'backing-driver'), 'driver_sha256': self.driver['sha256']}
+        operation, ready = self.controlled_worker('macos_backing', 'start-backing', request)
+        if operation['exit'] == 0 and ready.get('ready') is True and ready['source'] == source:
+            self.launch = ready
+            self.backing_mount = self.read_mount(self.backing)
+            self.ensure_backing(self.mounts('backing-opened'))
+        case.check('local-macfuse-backing', self.launch is not None)
+        self.terminal('create', 'create', [str(self.vault)], passphrase)
+        vault = self.vault.lstat()
+        case.check('ciphertext-directory-owned', stat.S_ISDIR(vault.st_mode) and vault.st_uid == os.getuid()
+                   and vault.st_dev == self.launch['device'])
+        self.vault_identity = (vault.st_dev, vault.st_ino)
+        Path(self.mountpoint).mkdir(mode=0o700)
+        for label, phase in (('open', 'write'), ('reopen', 'reopen')):
+            self.terminal(label, 'mount', [str(self.vault), self.mountpoint], passphrase)
+            self.volume = self.observe(label + '-mounted')
+            case.check(label + '-local-fskit', True)
+            case.check(label + '-payload-matches', self.verify_payload(label, phase))
+            self.close(label + '-close', label + '-volume-before-close')
+            case.check(label + '-plain-mount-released', mount_record(self.mounts(label + '-released'), self.mountpoint) is None)
+            self.volume = None
+        case.check('backing-driver-retired', self.retire_backing('directory-retire'))
+
+    def compile_probe(self):
+        def query(argv):
+            result = self.case.operation('compile-native-mount-probe', argv, self.case.work, self.environment, timeout_seconds=60)
+            return result | {'stderr': Path(result['log']).read_text().strip()}
+
+        self.compiled = compile_mount_probe(self.case.work / 'mount-probe', self.inputs.tools['cc'], query)
+        self.probe = NativeMountProbe(self.compiled)
+        self.case.add_evidence('mount-observer', self.compiled)
+
+    def verify_payload(self, label, phase):
+        request = {'backend': self.backend, 'phase': phase, 'compiled': self.compiled, 'mount': self.volume,
+                   'inputs': str(self.payload_inputs), 'journal': str(self.case.work / ('mounted-' + label))}
+        operation, observed = self.controlled_worker('macos_directory_payload', label + '-payload', request)
+        if (operation['exit'] != 0 or self.case.retained or observed.get('status') != 'PASS'
+                or any(observed.get(name) != request[name] for name in ('backend', 'phase', 'mount'))
+                or observed.get('files') != {name: record['sha256'] for name, record in storage_sources().items()}):
+            return False
+        if self.backend == 'cryfs':
+            return observed.get('permissions', {}).get('mode') == 0o750
+        return (observed.get('appledouble_sha256') == hashlib.sha256(APPLEDOUBLE).hexdigest()
+                and (phase != 'write' or observed.get('namespace_actions') == list(NAMESPACE_ACTIONS)))
+
+
+def macos_directory_case(case, inputs, identity, state, archive):
+    backend = case.recipe['parameters']['backend']
+    admit_image_case(case, identity, macos_directory_recipe(backend))
+    MacDirectoryLifecycle(case, inputs, state, backend, archive).run()
