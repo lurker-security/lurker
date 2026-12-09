@@ -53,7 +53,34 @@ Do not save a frame after private input starts.
 
 ## Script checks and acceptance
 
+Use `LinuxDesktopStorageInput` with the original empty native fixture claim and a private printable credential of 32 to 64 bytes.
+Use the fixture's fixed `source/image` path and private mount leaf. Refuse changed or nonempty leaves before input.
+The Create action fills Location, Filename `image`, Size `0.5` GB, passphrase, and confirmation.
+Require matching confirmation and an enabled Create button before its only submission.
+Require the empty, disabled form after the operation. The native caller must then verify the 512 MiB source and its LUKS2/Btrfs profile.
+
+Switch to Manage for the first unlock. Activate the empty source field at x=600, y=530.
+Fill these fields before each unlock:
+
+| Field | Click point |
+| --- | --- |
+| Source | x=600, y=492 |
+| Passphrase | x=600, y=630 |
+| Mount point | x=600, y=744 |
+
+Require the empty profile and enabled Unlock button. Click Unlock at x=1070, y=806.
+Require one writable row. Verify the original native source chain and mounted payload before locking.
+If the row is collapsed, expand it at x=600, y=180. Do not toggle an already expanded row.
+Require the expanded row and enabled Unmount button. Click Unmount at x=1070, y=245.
+Require the empty profile and disabled Unlock button. Verify native release independently.
+Repeat unlock and lock for the append and verify phases. Use the seven helper observation phases in DESKTOP_INPUT.md.
+Never replay a failed or partly completed action. Release the script's credential reference when the caller ends the workflow.
+
+The input module returns `native_storage_verified=false` for every phase.
+Its state facts do not replace the caller's native fixture, mounted payload, source identity, or cleanup checks.
+
 Run `test_x11_probe_native.py` for fixed states, refusal of a second or read-only row, and absence of image output.
 Run `test_x11_input_owner_native.py` for original process/window binding and withheld input after an incomplete observation.
+Run `test_linux_desktop_storage_input.py` for action order, fixed fields, private values, and refusal before replay.
 These checks use inert native control windows. They do not provide installed S06 acceptance.
 Use installed Lurker to verify the actual row transitions, native source chain, mounted bytes, and final release.
