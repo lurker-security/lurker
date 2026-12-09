@@ -4,27 +4,47 @@ import hashlib
 from pathlib import Path
 import platform
 import re
+import stat
 import tarfile
 
 from lurker_lab.common.records import sha256_file
-from .gentoo_cache import check_distdir
+from .gentoo_cache import check_distdir, portage_account
 from .gentoo_metadata import repository_files
 from .linux_guard import administrator_python, root_path
 from .pkg_inputs import administrator_file
 
 
-def repository_configuration(reference=None):
-    result = '[DEFAULT]\nmain-repo = gentoo\n[gentoo]\nlocation = /var/db/repos/gentoo\nauto-sync = no\n'
-    if reference is not None:
-        reference = Path(reference)
-        if (reference.parent != Path('/usr/local/share/lurker-lab/gentoo-candidates')
-                or re.fullmatch('[a-f0-9]{32}', reference.name) is None):
-            raise ValueError('Portage repository is outside its fixed candidate namespace')
-        result += '[lurker-local]\nlocation = ' + str(reference/'repository') + '\nmasters = gentoo\nauto-sync = no\n'
-    return result
+def gentoo_repository(value):
+    path_format = r'/[^\x00-\x1f\x7f%]+'
+    if not isinstance(value, str) or re.fullmatch(path_format, value) is None:
+        raise ValueError('Portage did not report one usable Gentoo repository path')
+    path = Path(value).resolve(strict=True)
+    if not re.fullmatch(path_format, str(path)) or str(path).strip() != str(path):
+        raise ValueError('Portage master repository resolves to an unsupported path')
+    uid, _ = portage_account()
+    name = path/'profiles/repo_name'
+    for directory in (name.parent, path, *path.parents):
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid not in {0, uid} or info.st_mode & 0o022:
+            raise ValueError('Portage master repository is writable outside its native owners')
+    info = name.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid not in {0, uid}
+            or info.st_mode & 0o022 or not 0 < info.st_size <= 4096 or name.read_text().strip() != 'gentoo'):
+        raise ValueError('Portage master repository must have the native gentoo identity')
+    return str(path)
 
 
-def portage_command(root, reference, tool, arguments):
+def repository_configuration(reference, master):
+    reference = Path(reference)
+    if (reference.parent != Path('/usr/local/share/lurker-lab/gentoo-candidates')
+            or re.fullmatch('[a-f0-9]{32}', reference.name) is None):
+        raise ValueError('Portage repository is outside its fixed candidate namespace')
+    master = gentoo_repository(master)
+    return ('[DEFAULT]\nmain-repo = gentoo\n[gentoo]\nlocation = ' + master + '\nauto-sync = no\n'
+            '[lurker-local]\nlocation = ' + str(reference/'repository') + '\nmasters = gentoo\nauto-sync = no\n')
+
+
+def portage_command(root, reference, tool, arguments, *, master=None):
     root_path(root, True)
     if tool not in {'portageq', 'emerge'} or not isinstance(arguments, list) or any(not isinstance(value, str) or '\0' in value for value in arguments):
         raise ValueError('Portage command requires a fixed native tool and bounded arguments')
@@ -36,12 +56,14 @@ def portage_command(root, reference, tool, arguments):
     # activate the user SDK, or change /etc/portage to make this repository visible.
     environment = {'HOME': str(root), 'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC',
                    'ROOT': '/', 'SYSROOT': '/', 'PORTAGE_CONFIGROOT': '/', 'NOCOLOR': 'true',
-                   'PORTAGE_REPOSITORIES': repository_configuration(reference), 'EMERGE_LOG_DIR': str(root),
-                   'CLEAN_DELAY': '0', 'EMERGE_WARNING_DELAY': '0'}
+                   'EMERGE_LOG_DIR': str(root), 'CLEAN_DELAY': '0', 'EMERGE_WARNING_DELAY': '0'}
     if reference is not None:
         reference = Path(reference)
         root_path(reference, True)
         cache = check_distdir(root, reference)
+        # Older prepared transactions used this path in their saved native argv.
+        environment['PORTAGE_REPOSITORIES'] = repository_configuration(
+            reference, '/var/db/repos/gentoo' if master is None else master)
         environment['DISTDIR'] = str(cache/'distfiles')
         environment['PORTAGE_TMPDIR'] = str(cache/'tmp')
         environment['PORTAGE_RO_DISTDIRS'] = str(reference/'distfiles')

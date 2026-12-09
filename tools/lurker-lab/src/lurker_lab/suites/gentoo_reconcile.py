@@ -69,7 +69,7 @@ def reconcile_installation(data):
         atom = '=app-crypt/lurker-' + candidate['version'] + '::lurker-local'
         flags = ['--ignore-default-opts', '--ask=n', '--color=n', '--nospinner', '--oneshot', '--nodeps',
                  '--usepkg=n', '--getbinpkg=n', '--buildpkg=n', '--autounmask=n', '--noreplace', '--jobs=1']
-        if process.get('argv') != portage_command(root, reference, 'emerge', [*flags, atom]):
+        if process.get('argv') != portage_command(root, reference, 'emerge', [*flags, atom], master=prepared.get('gentoo_repository')):
             raise ValueError('Gentoo terminal installer differs from the declared native command')
         for name in ('stdout', 'stderr'):
             path = root_path(previous/'install'/name)
