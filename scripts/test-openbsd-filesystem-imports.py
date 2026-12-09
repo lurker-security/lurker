@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -73,12 +74,17 @@ def main():
     parser.add_argument("--seed-sha256", required=True)
     parser.add_argument("--cycles", type=int, choices=[1, 2], default=2)
     args = parser.parse_args()
-    try:
-        seed = verify_seed(args.raw_image, args.seed_sha256)
-    except (OSError, ValueError) as error:
-        parser.error(str(error))
     directory = Path(tempfile.mkdtemp(prefix="import-" + args.filesystem + "-", dir=args.root))
     directory.chmod(0o700)
+    raw_seed = directory / "seed.img"
+    try:
+        if not stat.S_ISREG(args.raw_image.lstat().st_mode):
+            raise ValueError("Reader seed must be a regular file")
+        shutil.copyfile(args.raw_image, raw_seed)
+        raw_seed.chmod(0o600)
+        seed = verify_seed(raw_seed, args.seed_sha256)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     mountpoint = directory / "mount"
     mountpoint.mkdir(mode=0o700)
     native_mount = directory / "native"
@@ -137,9 +143,7 @@ def main():
         run(["/bin/dd", "if=/dev/zero", "of=/dev/r" + name + "c", "bs=1m", "count=1"])
         run(["/sbin/disklabel", "-wAT-", name], b"/ *\n")
         run(["/sbin/disklabel", "-E", name], b"d a\na a\n64\n*\nMSDOS\nw\nq\n")
-        run(["/bin/dd", "if=" + str(args.raw_image), "of=" + mapped, "bs=1m"])
-        if verify_seed(args.raw_image, args.seed_sha256) != seed:
-            raise RuntimeError("Raw seed changed while preparing the encrypted import fixture")
+        run(["/bin/dd", "if=" + str(raw_seed), "of=" + mapped, "bs=1m"])
         tool = "/usr/local/bin/fsapfsmount" if args.filesystem == "apfs" else "/usr/local/bin/fsxfsmount"
         native_command = (["/sbin/mount", "-t", "ext2fs", "-o", "ro", mapped, native_mount]
                           if args.filesystem == "ext4" else [tool, "-X", "ro", "-o", "32768", auxiliary_image, native_mount])
