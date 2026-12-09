@@ -6,10 +6,33 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.inventory import load_site
 from lurker_lab.common.records import read_json
+from lurker_lab.common.ssh import RemoteCommandError
 from lurker_lab.environment.cli import run_host
 
 
 class VerifyBootstrapTests(unittest.TestCase):
+    def test_contended_lock_is_retained_only_when_ownership_is_ours_or_unclear(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
+        identity = SimpleNamespace(home="/home/tester")
+        token = "a" * 32
+        manifest = {"action": "apply", "operation": "20261207T003914Z-46870c06", "tokens": {host.id: token}}
+        for owner, retained in (({"token": "b" * 32}, False), (None, False),
+                                ({"token": token}, True), ({"token": "invalid"}, True), ({}, True)):
+            with self.subTest(owner=owner), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                lock = Mock()
+                lock.acquire.side_effect = RemoteCommandError("machine lock belongs to another operation", 73)
+                lock.inspect.return_value = owner
+                with (patch("lurker_lab.environment.cli.SSH"),
+                      patch("lurker_lab.environment.cli.HostLock", return_value=lock),
+                      patch("lurker_lab.environment.cli.bootstrap") as install):
+                    record = run_host(None, host, identity, {}, root, manifest)
+                self.assertEqual((record["status"], record["lock_retained"]), ("blocked", retained))
+                self.assertEqual(read_json(root / "hosts/debian/result.json"), record)
+                lock.inspect.assert_called_once()
+                lock.release.assert_not_called()
+                install.assert_not_called()
+
     def test_missing_git_or_python_does_not_install_or_start_a_worker(self):
         host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["debian"]
         for tools, missing in (({"python": "", "git": ""}, ["python", "git"]),

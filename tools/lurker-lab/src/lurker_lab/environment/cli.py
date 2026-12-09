@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 import subprocess
 import tempfile
@@ -65,6 +66,7 @@ def run_host(site, host, identity, profile, directory, manifest):
     request_file = local / "request.json"
     roots = host.resolved_roots(identity.home)
     job_root = str(Path(roots["work_root"]) / "operations" / manifest["operation"])
+    acquiring = None
     try:
         if request_file.exists():
             request = read_json(request_file)
@@ -73,7 +75,9 @@ def run_host(site, host, identity, profile, directory, manifest):
         else:
             token = manifest["tokens"][host.id]
             lock = HostLock(transport, identity, token, manifest["operation"])
+            acquiring = lock
             lock.acquire()
+            acquiring = None
             if manifest["action"] == "verify":
                 tools, changes = resolve(transport), []
                 missing = [name for name in ("python", "git") if not tools[name]]
@@ -125,8 +129,19 @@ def run_host(site, host, identity, profile, directory, manifest):
             record = {"status": "blocked", "reason": state.get("reason", "worker has no terminal receipt"),
                       "remote_root": job_root, "lock_retained": True}
     except RemoteCommandError as error:
+        retained = True
+        if acquiring is not None and error.returncode == 73:
+            try:
+                owner = acquiring.inspect()
+            except (OSError, ValueError, RuntimeError):
+                pass
+            else:
+                owner_token = owner.get("token") if isinstance(owner, dict) else None
+                if owner is None or (isinstance(owner_token, str) and re.fullmatch(r"[0-9a-f]{32}", owner_token)
+                                     and owner_token != token):
+                    retained = False
         record = {"status": "blocked" if error.returncode in (69, 73) else "failed", "reason": str(error),
-                  "remote_root": job_root, "lock_retained": True}
+                  "remote_root": job_root, "lock_retained": retained}
     except (OSError, ValueError, RuntimeError) as error:
         record = {"status": "blocked", "reason": str(error), "remote_root": job_root, "lock_retained": True}
     atomic_json(local / "result.json", record)
