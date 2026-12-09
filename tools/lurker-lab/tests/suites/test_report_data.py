@@ -71,6 +71,26 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(context["exceptions"][0]["status"], "FAIL")
         self.assertEqual(results["counts"]["planned"], len(context["cases"]))
 
+    def test_empty_scope_and_blocked_case_without_a_log_render_status(self):
+        original_plan = self.plan["plan"]
+        self.plan["plan"] = []
+        original_evidence = self.evidence[0]
+        self.evidence[0] = replace(original_evidence, cases=())
+        _, context = self.data()
+        empty = render_views(report_template(), context)
+        self.assertIn(b"No cases", empty["index.html"])
+        self.assertNotIn(b"<progress", empty["index.html"])
+        self.plan["plan"] = original_plan
+        blocked = CaseResult(original_plan[0]["key"], "BLOCKED", "setup")
+        self.evidence[0] = replace(original_evidence, cases=(blocked,))
+        _, context = self.data()
+        views = render_views(report_template(), context)
+        self.assertIn(b"A required setup capability prevented execution.", views["detail.html"])
+        self.assertNotIn(b"Full log", views["detail.html"])
+        anchor = context["cases"][0]["anchor"].encode()
+        self.assertIn(b"detail.html#" + anchor, views["index.html"])
+        self.assertIn(b'id="' + anchor + b'"', views["detail.html"])
+
     def test_links_cannot_leave_archive_and_reserved_url_characters_are_quoted(self):
         name = "logs/digest#name?.txt"
         (self.bundle_root / name).write_text("fixed evidence")
