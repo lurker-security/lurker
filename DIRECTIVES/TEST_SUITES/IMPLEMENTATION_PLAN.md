@@ -13,6 +13,8 @@ Record the tools commit as the suite commit. Permit the product commit and the s
 
 ## Host administration boundary
 
+Use the shared [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). When a test needs a new capability on the coordinator, add it to that list. Identify the cases that need it and state what the administrator must provide. If it is missing, report the requirement and block the affected work.
+
 Apply the [host administration boundary](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md#host-administration-boundary) to every suite command and campaign. Use the eleven SSH hosts and the passwordless sudo accounts supplied by the site administrator. The coordinator plans runs and collects results. Native workers may change the target OS and assigned fixtures as specified by each case. Keep VM provisioning, hypervisor operations, and root disk resizing outside the suite.
 
 If a case needs more space, record the path, required space, and available space. Mark the affected case blocked. If a campaign needs an external event, such as a power cut, the administrator or an authorized lab agent supplies that event separately. Record the campaign as blocked if the event is unavailable.

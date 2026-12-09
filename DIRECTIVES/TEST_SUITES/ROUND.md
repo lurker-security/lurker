@@ -1,7 +1,7 @@
 # Round procedure
 
 The following commands specify the interface for the future coordinator.
-Run them from a clean clone with the project Python, Git, and OpenSSH.
+Before a live run, have the site administrator provide the [coordinator requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Run the following commands from a clean clone as the operator.
 
 ```sh
 python scripts/test-round.py run --config site.toml --commit HEAD
