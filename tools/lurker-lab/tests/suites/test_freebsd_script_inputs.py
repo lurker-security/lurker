@@ -29,6 +29,7 @@ class FreeBSDSourceInputControls(unittest.TestCase):
             'tools/lkl/lklfuse.c': b'fixed native client',
             'tools/lkl/include/lkl.h': b'fixed interface',
             'tools/lkl/include/lkl_host.h': b'fixed host interface',
+            'tools/lkl/include/lkl_autoconf.h': b'#define LKL_HOST_CONFIG_BSD y\n' * 2,
             'tools/lkl/include/lkl/linux/types.h': b'generated native header',
         }
         for name, content in self.guardian_files.items():
@@ -43,9 +44,10 @@ class FreeBSDSourceInputControls(unittest.TestCase):
                               'build_command': [str(self.source / 'tools/lkl/lklfuse')]})
         atomic_json(self.protected / 'kernel-inputs.json', {
             'base_manifest_sha256': sha256_file(manifest), 'base_binary_sha256': self.installation['sha256'],
-            'source_files': {name: {'sha256': checksum}
-                             for name, checksum in self.digests.items() if 'include/lkl/' not in name},
+            'source_files': {name: {'sha256': checksum} for name, checksum in self.digests.items()
+                             if 'include/lkl/' not in name and not name.endswith('/lkl_autoconf.h')},
             'compiled_files': {'headers/linux/types.h': self.digests['tools/lkl/include/lkl/linux/types.h']},
+            'host_configuration': '  export LKL_HOST_CONFIG_BSD=y\n',
         })
 
     def test_guardian_source_and_generated_headers_are_copied_from_audited_bytes(self):
@@ -56,6 +58,11 @@ class FreeBSDSourceInputControls(unittest.TestCase):
         (self.source / 'tools/lkl/include/lkl/linux/types.h').write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'audited native build'):
             guardian_inputs(self.installation, self.root / 'changed')
+
+    def test_generated_host_header_must_match_the_audited_native_configuration(self):
+        (self.source / 'tools/lkl/include/lkl_autoconf.h').write_bytes(b'#define LKL_HOST_CONFIG_BSD n\n')
+        with self.assertRaisesRegex(ValueError, 'audited configuration'):
+            guardian_inputs(self.installation, self.root / 'foreign-header')
 
     def test_missing_guardian_input_blocks_before_download_or_source_tests(self):
         case = SimpleNamespace(work=self.root, block=Mock(side_effect=Blocked), operation=Mock())
