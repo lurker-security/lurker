@@ -41,6 +41,14 @@ For a selected compiler with a separate notice directory, set
 `LURKER_GO_LICENSE_DIR` in the target build environment. Setup records the
 selected compiler and license digests.
 
+For a Gentoo Cryptomator package, use a JDK 25 or later that can create the
+required runtime image. Setup runs `jlink` and checks the modules in this image.
+If the native JDK fails this check, setup installs a verified Eclipse Temurin
+JDK 25 in the login user's cache. Setup records the archive digest and the
+linker result. An explicit `java` executable in the host inventory stays
+selected. If this executable fails the check, select a JDK that can create
+the image, or remove the selection and run setup again.
+
 For Gentoo D06, provide the FreeBSD formatter as `makefs-freebsd` in an
 administrator-controlled directory. Supply the UFS module for the running
 Gentoo kernel. Build the module with `CONFIG_UFS_FS_WRITE` and follow the
