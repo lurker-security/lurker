@@ -116,6 +116,8 @@ Standing NetBSD pilot `pilot-20261209T202036Z-773d2b68` passed the V09 CGD metad
 
 Standing Mac pilots `pilot-20261209T212301Z-06140648` and `pilot-20261209T214924Z-42e61da0` each passed 18 of 19 cases with product `ff6bfb9f` and suite `8b5c5922`. Apple, VeraCrypt UFS2, gocryptfs, CryFS, and Cryptomator passed the final M05 reopen. In both runs, native APFS mounted with root ownership and mode `0755`. The login user could not create the first payload directory. Both runs restored the installed package state, released the host lock, and reproduced all seven report files offline.
 
+Standing Mac platform pilots `pilot-20261209T222131Z-d499df8a` and `pilot-20261209T224419Z-28b9e0b8` used product `ff6bfb9f` and suite `a226af8b`. Each run passed VeraCrypt Btrfs and XFS, CryFS on exFAT, gocryptfs on ext4, and VeraCrypt UFS2 with the test paths in the same parent directory. Thirteen of the seventeen cases passed. The shared-Mac policy blocked four cases. The runs had the same settings, fixture lock, verdicts, and recorded assertions. Both restored the initial package state, released the host lock, and reproduced all seven report files offline. The two DMG digests differed.
+
 ### Complete qualification and verify repeatability
 
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
