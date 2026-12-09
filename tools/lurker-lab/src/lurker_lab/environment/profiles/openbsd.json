@@ -18,6 +18,6 @@
     "spdlog", "jsoncpp", "libxkbcommon", "epoll-shim", "wayland", "e2fsprogs", "ntfs_3g",
     "libfsapfs", "libfsxfs",
     "exfat-fuse", "gnupg", "openssl", "pinentry", "curl", "zstd", "bzip2", "xz",
-    "libiconv", "yasm", "xdotool"
+    "libiconv", "pcsc-lite", "yasm", "xdotool"
   ]
 }
