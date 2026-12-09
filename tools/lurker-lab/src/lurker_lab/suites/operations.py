@@ -18,6 +18,7 @@ from .file_dependencies import file_dependencies
 from .helper_smoke import helper_smoke
 from .credential_smoke import credential_smoke
 from .desktop_smoke import desktop_smoke
+from .desktop_mismatch import desktop_mismatch
 from .deb_install import cycle_deb, install_deb
 from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
@@ -56,7 +57,7 @@ def supported_operations(host_id):
     if host_id != "macos":
         result.add("desktop-smoke")
     if host_id in LINUX:
-        result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy"})
+        result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch"})
     return result
 
 
@@ -79,6 +80,8 @@ def execute_case(case, context):
         return credential_smoke(case, inputs, identity, state)
     if operation == "desktop-smoke":
         return desktop_smoke(case, inputs, identity, state)
+    if operation == 'desktop-mismatch':
+        return desktop_mismatch(case, inputs, identity, state, context['lock'])
     if operation == "release-build":
         if identity.host_id == "macos":
             return build_macos(case, inputs, identity, Path(context["roots"]["cache_root"]) / "product-builds", state,

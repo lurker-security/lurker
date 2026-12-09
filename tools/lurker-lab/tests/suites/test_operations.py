@@ -7,10 +7,10 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 25)
+        self.assertEqual(len(supported_operations("debian")), 26)
         self.assertIn("credential-smoke", supported_operations("debian"))
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
-        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy"})
+        self.assertEqual(supported_operations("freebsd"), supported_operations("debian") - {"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch"})
         self.assertEqual(supported_operations("dragonflybsd"), supported_operations("freebsd"))
         self.assertEqual(supported_operations("fedora"), supported_operations("debian"))
         self.assertEqual(supported_operations("opensuse"), supported_operations("debian"))
@@ -29,6 +29,20 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
+
+    def test_desktop_mismatch_keeps_original_lock_and_requires_native_build_tools(self):
+        from lurker_lab.suites.catalog import LINUX
+        from lurker_lab.suites.desktop_mismatch_recipe import desktop_mismatch_recipe
+        from lurker_lab.suites.worker import required_tools
+        for host in LINUX:
+            case = SimpleNamespace(recipe=desktop_mismatch_recipe(host))
+            context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {}, 'lock': object()}
+            with patch('lurker_lab.suites.operations.desktop_mismatch', return_value='fixed-flow') as native:
+                self.assertEqual(execute_case(case, context), 'fixed-flow')
+                native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'], context['lock'])
+            self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
+        for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'):
+            self.assertNotIn('desktop-mismatch', supported_operations(host))
 
     def test_linux_storage_frontends_dispatch_keeps_its_frozen_inputs_and_original_lock(self):
         from lurker_lab.suites.catalog import LINUX
