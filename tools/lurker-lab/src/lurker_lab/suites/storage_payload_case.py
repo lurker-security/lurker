@@ -38,16 +38,25 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         actions=sqlite_mount_actions(phase)
     else:actions=NAMESPACE_ACTIONS if phase=='namespace' else payload_actions(phase)
     prefix='namespace-' if phase=='namespace' else 'payload-'+phase+'-'
-    identifiers=[prefix+name for name in actions]+[prefix+'source-chain-stable']
+    check_worker_exit=case.recipe.get('id')=='D04' and phase=='namespace'
+    identifiers=[prefix+name for name in actions]
+    if check_worker_exit:
+        identifiers.append('namespace-worker-exit')
+    identifiers.append(prefix+'source-chain-stable')
     offset=len(case.steps)
     if [step['id'] for step in case.recipe['assertions'][offset:offset+len(identifiers)]]!=identifiers:
         raise ValueError('encrypted payload case cannot run before its frozen native assertion prefix')
     freebsd=isinstance(fixture,FreeBSDStorageFixture)
     profile='installed-freebsd-storage-v1' if freebsd else 'installed-linux-storage-v1'
+    route=getattr(fixture,'filesystem_route',None)
+    if route is not None:
+        profile='installed-linux-'+route['type']+'-v1'
     if sqlite:profile='installed-freebsd-sqlite-v1' if freebsd else 'installed-linux-sqlite-v1'
     chain=fixture.state['current_chain'];request={'schema':1,'lock':fixture.owner,'image':fixture.claim['image'],
               'expected_image':fixture.claim['source'],('md' if freebsd else 'loop'):(chain['md']['unit'] if freebsd else chain['loop']['loop']),
               'mountpoint':fixture.claim['mountpoint'],'expected_mount':chain['mount']}
+    if route is not None:
+        request['filesystem']=route
     manifest={'schema':1,'profile':profile,'transaction':fixture.transaction,'phase':phase,
               'uid':fixture.identity.uid,'gid':os.getgid(),'sudo':fixture.identity.sudo,
               'journal':str(case.work/('mounted-'+phase)),'chain_request':request,'expected_chain':chain}
@@ -136,6 +145,9 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
     case.add_evidence('mounted-'+phase+'-observation',value)
     case.add_evidence('mounted-'+phase+'-claim',claim)
     for entry,identifier in zip(receipt['actions'],identifiers):case.check(identifier,entry['status']=='PASS')
+    if check_worker_exit:
+        case.check('namespace-worker-exit',operation['exit'],argv=operation['argv'],exit_value=operation['exit'],
+                   duration_ms=operation['duration_ms'],log=operation['published_log'])
     stable=stable_storage_chain
     expected=json_bytes(stable(chain))
     matched=(stable(chain) is not None and value['status']=='PASS' and operation['exit']==0 and value.get('source_after_error_type') is None

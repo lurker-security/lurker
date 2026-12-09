@@ -1,6 +1,9 @@
 """Fixed mounted payload profiles and persistent native source-chain facts."""
 
+from .linux_storage_identity import stable_linux_filesystem
+
 SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1')
+LINUX_UFS_PROFILES = {'installed-linux-ufs1-v1': 'ufs1', 'installed-linux-ufs2-v1': 'ufs2'}
 
 
 def storage_payload_profile(name):
@@ -10,10 +13,15 @@ def storage_payload_profile(name):
         'installed-freebsd-storage-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-linux-sqlite-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-freebsd-sqlite-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
+        'installed-linux-ufs1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
+        'installed-linux-ufs2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
     }
     if not isinstance(name, str) or name not in profiles:
         raise ValueError('encrypted payload profile is not implemented')
-    return dict(zip(('system', 'directory', 'sudo', 'filesystem', 'native_control'), profiles[name]))
+    policy = dict(zip(('system', 'directory', 'sudo', 'filesystem', 'native_control'), profiles[name]))
+    if name in LINUX_UFS_PROFILES:
+        policy['ufs'] = LINUX_UFS_PROFILES[name]
+    return policy
 
 
 def stable_storage_chain(value):
@@ -21,6 +29,15 @@ def stable_storage_chain(value):
     if value.get('system') == 'FreeBSD':
         if not isinstance(value.get('ufs2'), dict) or 'btrfs' in value: return None
         return value
-    if value.get('system') not in (None, 'Linux') or not isinstance(value.get('btrfs'), dict) or 'ufs2' in value:
+    if value.get('system') not in (None, 'Linux'):
         return None
-    return value | {'btrfs': {key: item for key, item in value['btrfs'].items() if key != 'bytes_used'}}
+    native = {'btrfs', 'ufs1', 'ufs2'} & value.keys()
+    if len(native) != 1:
+        return None
+    kind = next(iter(native))
+    if not isinstance(value[kind], dict):
+        return None
+    try:
+        return value | {kind: stable_linux_filesystem(kind, value[kind])}
+    except (KeyError, TypeError, AttributeError):
+        return None
