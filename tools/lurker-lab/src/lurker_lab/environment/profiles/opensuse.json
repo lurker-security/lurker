@@ -12,6 +12,7 @@
     "direnv",
     "gcc", "gcc-c++", "make", "git", "python313", "python3-devel", "curl", "go",
     "java-25-openjdk-devel", "maven", "cmake", "ninja", "pkgconf-pkg-config", "boost-devel",
+    "libboost_filesystem-devel",
     "libfuse2", "fuse-devel", "fuse3", "fuse3-devel", "libopenssl-devel", "pcsc-lite-devel",
     "libxkbcommon-devel", "libxkbcommon-x11-devel", "fontconfig-devel", "libX11-devel", "libXcursor-devel",
     "libXrandr-devel", "libXi-devel", "wayland-devel", "Mesa-libGL-devel", "systemd-devel",
