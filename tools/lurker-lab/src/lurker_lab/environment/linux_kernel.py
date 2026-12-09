@@ -74,7 +74,8 @@ def ufs_boot_configuration(path=Path("/proc/config.gz")):
     keys = ("CONFIG_UFS_FS", "CONFIG_UFS_FS_WRITE")
     observed = dict.fromkeys(keys)
     try:
-        with gzip.open(path, "rb") as stream:
+        open_config = gzip.open if Path(path).suffix == ".gz" else open
+        with open_config(path, "rb") as stream:
             config = stream.read(2 * 1024**2 + 1)
         if len(config) > 2 * 1024**2:
             return {"source": str(path), "available": False, "options": observed}

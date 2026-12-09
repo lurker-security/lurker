@@ -24,6 +24,10 @@ class LinuxKernelTests(unittest.TestCase):
             config.write_bytes(gzip.compress(b"CONFIG_UFS_FS=y\nCONFIG_UFS_FS_WRITE=y\n"))
             self.assertEqual(ufs_boot_configuration(config)["options"],
                              {"CONFIG_UFS_FS": "y", "CONFIG_UFS_FS_WRITE": "y"})
+            plain = Path(temporary) / "config-7.3.0-test"
+            plain.write_text("CONFIG_UFS_FS=m\n# CONFIG_UFS_FS_WRITE is not set\n")
+            self.assertEqual(ufs_boot_configuration(plain)["options"],
+                             {"CONFIG_UFS_FS": "m", "CONFIG_UFS_FS_WRITE": "n"})
 
     def test_vermagic_requires_the_complete_running_release(self):
         self.assertTrue(matching_release("6.12.118-cloud SMP modversions", "6.12.118-cloud"))
