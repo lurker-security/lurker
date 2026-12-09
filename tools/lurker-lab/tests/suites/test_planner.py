@@ -81,7 +81,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         lockfile_sha = sha256_file(self.source / "Cargo.lock")
         self.assertEqual([call.args[0] for call in admission.call_args_list], ["0" * 64, lockfile_sha])
         self.assertEqual(root.parent, self.site.output_root / "rounds")
-        self.assertTrue(root.name.startswith("round-"))
+        self.assertRegex(root.name, r"^round-\d{8}T\d{6}Z-[a-f0-9]{32}$")
         frozen = verify_archive(root)
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
         self.assertEqual(frozen["catalog"]["kind"], "qualification")

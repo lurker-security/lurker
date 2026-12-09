@@ -7,6 +7,7 @@ import hashlib
 from importlib.resources import files
 from pathlib import Path
 import re
+import secrets
 import subprocess
 import tempfile
 import uuid
@@ -94,7 +95,9 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         package_tools(temporary / "tools.zip", version)
         now = utc_now()
         prefix = "round-" if qualification else "pilot-"
-        identifier = identifier or prefix + now.strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+        if identifier is None:
+            suffix = secrets.token_hex(16) if qualification else uuid.uuid4().hex[:8]
+            identifier = prefix + now.strftime("%Y%m%dT%H%M%SZ") + "-" + suffix
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,127}", identifier):
             raise ValueError("invalid round identity")
         plan = {"schema": 1, "round": identifier, "created": utc_text(now), "deadline": utc_text(now + timedelta(days=7)),
