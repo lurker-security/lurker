@@ -15,6 +15,7 @@
     "age",
     "direnv", "bash", "gpatch",
     "git", "python", "rust", "gmake", "cmake-core", "ninja", "boost", "range-v3", "fmt",
+    "gcc", "binutils", "gsed", "coreutils",
     "spdlog", "jsoncpp", "libxkbcommon", "epoll-shim", "wayland", "e2fsprogs", "ntfs_3g",
     "libfsapfs", "libfsxfs",
     "exfat-fuse", "gnupg", "openssl", "pinentry", "curl", "zstd", "bzip2", "xz",
