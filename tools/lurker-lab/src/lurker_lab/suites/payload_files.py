@@ -1,16 +1,55 @@
 """Bounded public payload I/O relative to a held, rechecked mount descriptor."""
 
 import hashlib
+import inspect
 import os
 import stat
+import subprocess
+import sys
 
 from lurker_lab.common.records import json_bytes
+from .bundles import load_json
 from .mount_paths import mount_root_metadata
 from .mounted_identity import MountGuard
 
 
 PAYLOAD_DIRECTORY = 'Lurker test payload'
 MAX_PAYLOAD_FILE = 4*1024*1024
+
+
+def scan_payload_names(descriptor, expected, check_descriptor=None):
+    names = set()
+    scan = os.open('.', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=descriptor)
+    try:
+        if check_descriptor is not None:
+            check_descriptor(scan)
+        if mount_root_metadata(os.fstat(scan)) != expected:
+            raise ValueError('payload inventory descriptor differs from its held directory')
+        with os.scandir(scan) as entries:
+            for entry in entries:
+                if len(names) >= 16:
+                    raise ValueError('payload directory exceeds its fixed entry bound')
+                names.add(entry.name)
+        if mount_root_metadata(os.fstat(scan)) != expected:
+            raise ValueError('payload inventory descriptor changed during enumeration')
+        return names
+    finally:
+        os.close(scan)
+
+
+def scan_freebsd_fuse(descriptor, expected):
+    # FreeBSD FUSE can reuse the directory handle for the same process.
+    # Reopen the inherited directory in a separate process for each scan.
+    source = 'import json,os,sys\n' + inspect.getsource(mount_root_metadata) + inspect.getsource(scan_payload_names)
+    source += '\nprint(json.dumps(sorted(scan_payload_names(int(sys.argv[1]),json.load(sys.stdin)))))\n'
+    result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', source, str(descriptor)],
+                            input=json_bytes(expected), capture_output=True, pass_fds=(descriptor,), timeout=30)
+    if result.returncode != 0 or result.stderr or len(result.stdout) > 65536:
+        raise ValueError('FreeBSD FUSE directory inventory did not complete')
+    names = load_json(result.stdout)
+    if not isinstance(names, list) or len(names) > 16 or any(not isinstance(name, str) for name in names):
+        raise ValueError('FreeBSD FUSE directory inventory is malformed')
+    return set(names)
 
 
 def payload_file_record(info):
@@ -55,21 +94,10 @@ class PayloadDirectory:
 
     def names(self):
         self.check()
-        names=set()
-        # A held directory can retain its opening-time enumeration state.
-        # Open a separate description after writes, without replacing the
-        # original identity guard or changing its directory cursor.
-        scan=os.open('.',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=self.descriptor)
-        try:
-            self.guard.check_descriptor(scan)
-            if mount_root_metadata(os.fstat(scan))!=self.original:
-                raise ValueError('payload inventory descriptor differs from its held directory')
-            with os.scandir(scan) as entries:
-                for entry in entries:
-                    if len(names)>=16:
-                        raise ValueError('payload directory exceeds its fixed entry bound')
-                    names.add(entry.name)
-        finally:os.close(scan)
+        if self.guard.expected['system'] == 'FreeBSD' and self.guard.expected.get('filesystem') == 'fusefs':
+            names = scan_freebsd_fuse(self.descriptor, self.original)
+        else:
+            names = scan_payload_names(self.descriptor, self.original, self.guard.check_descriptor)
         self.check()
         return names
 

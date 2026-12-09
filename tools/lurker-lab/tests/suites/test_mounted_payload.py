@@ -60,6 +60,14 @@ class MountedPayloadControls(unittest.TestCase):
         with self.assertRaises(FileExistsError):self.run_phase('write')
         self.assertEqual(json.loads((self.root/'write/result.json').read_bytes()),original)
 
+    def test_freebsd_fuse_append_scans_again_after_creating_the_fifth_file(self):
+        with patch.dict(self.guard.expected, {'system': 'FreeBSD', 'filesystem': 'fusefs'}):
+            self.run_phase('write')
+            result = self.run_phase('append')
+        inventories = {action['id']: action['observation']['payload_entries'] for action in result['actions']
+                       if action['id'].endswith('-inventory')}
+        self.assertEqual(inventories, {'initial-inventory': 4, 'verify-inventory': 5})
+
     def test_invalid_inputs_fail_before_creating_any_payload_entry(self):
         with patch('lurker_lab.suites.mounted_payload.verified_payloads',side_effect=ValueError('wrong pinned bytes')):
             with self.assertRaises(PayloadFailure) as caught:self.run_phase('write')
