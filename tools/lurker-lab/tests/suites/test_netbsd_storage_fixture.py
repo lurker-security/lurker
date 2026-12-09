@@ -37,7 +37,7 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
             base = Path(temporary) / "fixtures"
             source = {"device": 1, "inode": 10}
             profile = {"sidecar": {"profile": {"verification": "ffs"}}}
-            observed = {"ffs": {"filesystem_id": "123:567"}}
+            observed = {"ffs": {"filesystem_id": "123:567"}, "mount": {"source": "/dev/cgd0d"}}
             with (patch(prefix + "NETBSD_FIXTURE_BASE", str(base)),
                   patch(prefix + "guard_owner", return_value=owner),
                   patch(prefix + "root_path", side_effect=lambda path, *args, **kwargs: path),
@@ -56,8 +56,12 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
                 bound = request("bind-source")
                 self.assertEqual(bound["claim"]["profile"], profile)
                 self.assertEqual(bound["state"]["status"], "closed")
-                opened = request("observe-open-write", expected_mount={})
+                opened = request("observe-open-write", expected_mount=observed["mount"])
                 self.assertEqual(opened["state"]["ffs_id"], "123:567")
+                self.assertEqual(request("observe-payload", expected_mount=observed["mount"]), observed)
+                self.assertEqual(request("inspect")["state"]["sequence"], opened["state"]["sequence"])
+                with self.assertRaisesRegex(ValueError, "original open fixture"):
+                    request("observe-payload", expected_mount={"source": "/dev/cgd1d"})
                 with self.assertRaisesRegex(ValueError, "order"):
                     request("retire")
                 closed = request("observe-close-write")
