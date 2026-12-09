@@ -91,6 +91,8 @@ Stock Fedora file pilot `pilot-20261209T212250Z-0e308033` passed 21 cases with p
 
 Use the [storage cases](STORAGE.md), [fixtures](FIXTURES.md), and [regression cases](REGRESSION.md). Assign a disposable resource before any device operation. Check its identity before each change.
 
+Stock Arch pilot `pilot-20261209T213041Z-63990c7b` passed all 14 cases with product `37e41152` and suite `44eb5e8c`. It passed the LUKS1 file lifecycle on Btrfs, ext4, and XFS. On Btrfs it also passed the wrong-credential, duplicate-open, and busy-close checks. It restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
+
 Stock Debian pilot `pilot-20261209T212946Z-7d8e2efc` passed all nine cases, including the V01 LUKS2/ext4 file lifecycle. It restored the initial package state and released the host lock. It used product `782f51a6` and suite `0e8f183b`. Offline replay reproduced all seven report files.
 
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
