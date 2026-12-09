@@ -67,10 +67,10 @@ class UnixStageTests(unittest.TestCase):
         self.assertEqual(result["products"], sorted(PRODUCTS))
         self.assertEqual(result["manifest"]["files"], manifest["files"])
 
-    @unittest.skipUnless(platform.system() in {'FreeBSD', 'NetBSD'}, 'requires the native BSD dynamic loader')
+    @unittest.skipUnless(platform.system() in {'FreeBSD', 'NetBSD', 'DragonFly'}, 'requires the native BSD dynamic loader')
     def test_bsd_loader_exception_preserves_platform_path_ownership_and_digest_checks(self):
         system = platform.system()
-        loader = Path('/libexec/ld.elf_so' if system == 'NetBSD' else '/libexec/ld-elf.so.1')
+        loader = Path('/libexec') / {'FreeBSD': 'ld-elf.so.1', 'NetBSD': 'ld.elf_so', 'DragonFly': 'ld-elf.so.2'}[system]
         files, manifest = payload()
         manifest.update(os=system, architecture='amd64')
         dependency = {'name': loader.name, 'path': str(loader), 'bundled': False,

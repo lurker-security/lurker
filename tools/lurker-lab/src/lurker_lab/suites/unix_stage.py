@@ -200,7 +200,8 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture):
             raise ValueError("native dependency inventory omits a shipped product")
         library_roots = [Path(name).resolve() for name in ("/lib", "/lib64", "/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/pkg/lib",
                                                           "/usr/local/share/lurker-lab/netbsd-fuse")]
-        system_loader = {"FreeBSD": "/libexec/ld-elf.so.1", "NetBSD": "/libexec/ld.elf_so"}.get(system)
+        system_loader = {"FreeBSD": "/libexec/ld-elf.so.1", "NetBSD": "/libexec/ld.elf_so",
+                         "DragonFly": "/libexec/ld-elf.so.2"}.get(system)
         directories = {str(parent) for name in members for parent in PurePosixPath(name).parents}
         directories.update(name for name, member in members.items() if member.isdir())
         for item in manifest["native_dependencies"]:
