@@ -75,6 +75,8 @@ Use the [frontend cases](FRONTENDS.md) and [file-encryption cases](FILE_CRYPTO.m
 
 Standing Arch pilot `pilot-20261209T204623Z-332ab69b` passed 18 cases. GnuPG E03, E04, E05, E09, and E10 restored the expected bytes with file mode `0644`. The cases require `0600`. The pilot restored the initial package state. It used product `37e41152` and suite `5de908ab`.
 
+Stock Fedora file pilot `pilot-20261209T212250Z-0e308033` passed 21 cases with product `63b6c378` and suite `f3259401`. GnuPG E03, E09, and E10 passed after the suite checked the private parent directory. E04 and E05 remain blocked because the installed GnuPG lacks the required post-quantum recipient support. The pilot restored the package state and released the host lock. Offline replay matched the published report files.
+
 ### Storage and application recovery
 
 | Cases | Work and acceptance |
