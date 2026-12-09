@@ -7,6 +7,7 @@ import re
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from . import cargo_observations
+from .freebsd_script_inputs import freebsd_script_inputs
 from .schema import fields
 from .script_test_tools import script_test_environment
 
@@ -133,6 +134,8 @@ def script_tests(case, inputs):
             case.add_evidence("python-tests-unavailable", {"path": str(output), "reason": str(error)})
 
     environment = script_test_environment(case, inputs)
+    if case.recipe['host'] == 'freebsd':
+        environment = freebsd_script_inputs(case, inputs, environment)
     case.command("unittest-exit", argv, inputs.source, environment, collect=collect)
     case.check("test-count", observed["executed"])
     case.check("unexpected-skips", observed["unexpected_skips"])
