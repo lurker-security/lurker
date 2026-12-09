@@ -8,6 +8,7 @@ import secrets
 import subprocess
 import sys
 
+from backing import backing_capacity
 from pilot import controlled, sha
 
 
@@ -224,6 +225,12 @@ def main():
             engine_uid = 0 if backend == 'cryfs' else os.getuid()
             if any(observed[key] != engine_uid for key in ['uid', 'ruid', 'svuid']):
                 raise RuntimeError('Helper backend does not have the required execution identity')
+            if backend == 'gocryptfs':
+                capacity, valid = backing_capacity(source, target)
+                report.setdefault('backing_capacity', []).append({'phase': phase, 'valid': valid, **capacity})
+                save()
+                if not valid:
+                    raise RuntimeError('Installed Go mount capacity differs from its page-rounded backing capacity')
             run([sys.executable, checkout / 'scripts/test-mounted-payload.py', phase, target, payload])
             helper('unmount', target=str(target))
             if os.path.ismount(target):
