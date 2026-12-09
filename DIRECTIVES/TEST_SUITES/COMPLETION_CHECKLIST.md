@@ -61,6 +61,8 @@ The following pilots passed B01–B06, S01, and E01. Use each round's package an
 
 The Gentoo package cycle passed. D06 remains open. The stock kernel has UFS write support disabled. The standing host has writable UFS and insufficient free space for a fresh release build.
 
+Stock OpenBSD pilot `pilot-20261209T173417Z-4b4f8731` used product `d05832e0` and suite `78fa50cf`. The Rust release build completed. During B04, the private VeraCrypt build used wxWidgets with Secret Service support. This added a runtime dependency chain through `libsecret` and GLib to `/usr/local/lib/libffi.so.2.7`. The product packaging check refused that path. B05, B06, and the installed cases stayed blocked. The host released its lock with clean state. A separate configure check with `--disable-secretstore` removed the Secret Service link flags. The full native package cycle remains open.
+
 ### Installed application cases
 
 | Cases | Work and acceptance |
