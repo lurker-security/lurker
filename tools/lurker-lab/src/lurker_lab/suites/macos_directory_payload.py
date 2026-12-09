@@ -1,6 +1,5 @@
 """Check namespace or mode persistence on one identified local FSKit mount."""
 
-import hashlib
 import os
 from pathlib import Path
 import stat
@@ -16,8 +15,16 @@ from .payload_files import PayloadDirectory
 from .payload_inputs import load_payload_inputs
 
 
-APPLEDOUBLE = bytes.fromhex('0005160700020000' + '00' * 18)
+APPLEDOUBLE_PREFIX = bytes.fromhex('0005160700020000')
 SIDECAR = '._page.txt'
+
+
+def page_sidecar(guard):
+    with PayloadDirectory(guard) as directory:
+        data, record = directory.read(SIDECAR)
+    if not len(APPLEDOUBLE_PREFIX) <= len(data) <= 1024 * 1024 or not data.startswith(APPLEDOUBLE_PREFIX):
+        raise ValueError('gocryptfs page companion is not a bounded AppleDouble v2 file')
+    return {'name': SIDECAR, 'bytes': len(data), 'sha256': record['sha256']}
 
 
 def chmod_directory(guard, prepare):
@@ -62,16 +69,9 @@ def examine(request):
         details = {}
         if request['backend'] == 'gocryptfs':
             if prepare:
-                with PayloadDirectory(guard) as directory:
-                    directory.create(SIDECAR, APPLEDOUBLE)
-                    directory.sync()
                 namespace = run_namespace_phase(guard, inputs, 'write', journal.with_name(journal.name + '-namespace'))
                 details['namespace_actions'] = [action['id'] for action in namespace['actions']]
-            with PayloadDirectory(guard) as directory:
-                sidecar, recorded = directory.read(SIDECAR)
-                if sidecar != APPLEDOUBLE or recorded['sha256'] != hashlib.sha256(APPLEDOUBLE).hexdigest():
-                    raise ValueError('gocryptfs did not preserve the fixed AppleDouble test data')
-                details['appledouble_sha256'] = recorded['sha256']
+            details['appledouble'] = page_sidecar(guard)
         else:
             details['permissions'] = chmod_directory(guard, prepare)
         payload = protected_payload_snapshot(guard, inputs, 'write')

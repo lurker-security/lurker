@@ -1,6 +1,5 @@
 """Run M03 on private macFUSE-backed gocryptfs and CryFS directories."""
 
-import hashlib
 import os
 from pathlib import Path
 import stat
@@ -11,7 +10,7 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .macos_backing import DRIVERS, IMAGE_BYTES, MOUNT_TYPES, backing_file, exact_transport
-from .macos_directory_payload import APPLEDOUBLE
+from .macos_directory_payload import SIDECAR
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
 from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
 from .mount_probe import case_mount_probe
@@ -56,6 +55,7 @@ class MacDirectoryLifecycle(MacImageLifecycle):
         self.launch = None
         self.backing_mount = None
         self.mount_before = None
+        self.initial_sidecar = None
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
         try:
             driver = GUARDIAN_PREFIX.parent / DRIVERS[self.filesystem]
@@ -214,8 +214,13 @@ class MacDirectoryLifecycle(MacImageLifecycle):
             return False
         if self.backend == 'cryfs':
             return observed.get('permissions', {}).get('mode') == 0o750
-        return (observed.get('appledouble_sha256') == hashlib.sha256(APPLEDOUBLE).hexdigest()
-                and (phase != 'write' or observed.get('namespace_actions') == list(NAMESPACE_ACTIONS)))
+        sidecar = observed.get('appledouble', {})
+        if sidecar.get('name') != SIDECAR:
+            return False
+        if phase == 'write':
+            self.initial_sidecar = sidecar
+            return observed.get('namespace_actions') == list(NAMESPACE_ACTIONS)
+        return sidecar == self.initial_sidecar
 
 
 def macos_directory_case(case, inputs, identity, state, archive):
