@@ -33,6 +33,10 @@ from the same source RPM. It verifies the notice digests against the installed
 RPM and supplies that directory to the gocryptfs build. A complete Go SDK can
 supply its own notices.
 
+For the Fedora Cryptomator build, install `java-25-openjdk-jmods` from the
+same source RPM as `java-25-openjdk-devel`. The `jlink` command uses these
+module archives to build the private Java runtime.
+
 The RPM includes public CLI and desktop entries and the private helper under
 `/usr/lib/lurker`. Administrator authorization and FUSE device access follow
 the host policy. Sign release packages through the distribution's normal
