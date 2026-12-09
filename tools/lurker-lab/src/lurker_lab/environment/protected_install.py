@@ -20,6 +20,7 @@ data=json.loads(sys.stdin.buffer.read(2*1024**2))
 assert set(data)=={'schema','role','binary','files','source','lock'} and data['schema']==1
 targets={'linux-filesystem':('/usr/local/libexec/lurker-fs','lurker-fs'),
          'linux-ufs2':('/usr/local/bin/fuse-ufs','fuse-ufs'),
+         'linux-ufs-formatter':('/usr/local/bin/makefs-freebsd','makefs-freebsd'),
          'freebsd-guardian':('/usr/local/sbin/lklfuse-host-guardian','lklfuse')}
 target_name,binary=targets[data['role']]
 assert platform.system()==('FreeBSD' if data['role']=='freebsd-guardian' else 'Linux')
@@ -102,6 +103,8 @@ if target.exists() or target.is_symlink():
  before={'sha256':digest(target),'mode':target.stat().st_mode&0o777,
          'link':os.readlink(target) if target.is_symlink() else None}
 changed=before is None or before['sha256']!=files[binary]['sha256']
+if changed and before and data['role']=='linux-ufs-formatter':
+ raise ValueError('an administrator supplied a UFS formatter before publication')
 backup=None
 if changed:
  if before:
@@ -171,6 +174,7 @@ def trusted_path(path):
 def observe_installation(role, binary):
     paths = {"linux-filesystem": ("/usr/local/libexec/lurker-fs", "lurker-fs"),
              "linux-ufs2": ("/usr/local/bin/fuse-ufs", "fuse-ufs"),
+             "linux-ufs-formatter": ("/usr/local/bin/makefs-freebsd", "makefs-freebsd"),
              "freebsd-guardian": ("/usr/local/sbin/lklfuse-host-guardian", "lklfuse")}
     target, expected = paths[role]
     if binary != expected:
@@ -202,7 +206,8 @@ def observe_installation(role, binary):
 
 
 def install(role, binary, output, lock, identity, journal):
-    expected_system = {"linux-filesystem": "Linux", "linux-ufs2": "Linux", "freebsd-guardian": "FreeBSD"}[role]
+    expected_system = {"linux-filesystem": "Linux", "linux-ufs2": "Linux", "linux-ufs-formatter": "Linux",
+                       "freebsd-guardian": "FreeBSD"}[role]
     if identity.system != expected_system:
         raise ValueError("host artifact role differs from the native operating system")
     python = {"Linux": "/usr/bin/python3", "FreeBSD": "/usr/local/bin/python3.15"}[identity.system]

@@ -21,6 +21,7 @@ from .profiles import check_release, load_profile, select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
 from . import activation, age_probe, build_inputs, cms_probe, freebsd_guardian, gnupg_probe, linux_filesystem, linux_kernel, linux_ufs2, netbsd_fuse, report_runtime, sdks, tool_aliases
+from .linux_ufs_formatter import prepare_formatter
 
 
 class LocalTransport:
@@ -195,6 +196,12 @@ def execute(request, job):
             prerequisites[module.ROLE] = native_record
             changes.extend(native_changes)
             capabilities.append(native_capability)
+    if identity.system == "Linux":
+        formatter_changes, formatter_capability = prepare_formatter(
+            host, identity, roots, environment, lock_owner, job, apply=request["action"] == "apply",
+        )
+        changes.extend(formatter_changes)
+        capabilities.append(formatter_capability)
     capabilities.append(age_probe.probe(host, environment, job))
     capabilities.extend(gnupg_probe.probe(host, environment, job))
     capabilities.extend(cms_probe.probe(host, environment, job))
