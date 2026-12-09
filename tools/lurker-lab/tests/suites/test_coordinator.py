@@ -2,6 +2,8 @@ from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+import subprocess
+import sys
 from threading import Barrier, Lock, Semaphore
 import time
 from types import SimpleNamespace
@@ -10,11 +12,16 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.inventory import HOST_IDS
+from lurker_lab.common.jobs import live_identity, observe_job
+from lurker_lab.common.source import private_directory
+from lurker_lab.suites import worker
+from lurker_lab.suites.commands import retained_children
 from lurker_lab.suites.cli import main
 from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.evidence_transfer import pack_bundle, unpack_bundle
+from test_planner import tool_identity
 import test_worker as fixtures
 
 
@@ -143,6 +150,89 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertEqual((self.root / "launch/debian/owner.json").read_bytes(), owner)
         self.assertEqual(lock.call_args_list[0].args[2], lock.call_args_list[1].args[2])
 
+    def test_live_timeout_retains_the_original_lock_and_collection_does_not_relaunch(self):
+        release = self.fixture.root / 'release-fixture'
+        script = ('import pathlib, sys, time\n'
+                  'end = time.monotonic() + 30\n'
+                  'while not pathlib.Path(sys.argv[1]).exists() and time.monotonic() < end:\n'
+                  '    time.sleep(0.05)\n')
+        operations, launches = [], []
+
+        def release_fixture():
+            release.touch()
+            if operations:
+                identity = operations[0]['process']
+                deadline = time.monotonic() + 5
+                while identity in retained_children() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertNotIn(identity, retained_children())
+
+        self.addCleanup(release_fixture)
+
+        def fixture_case(case, context):
+            inputs = context['inputs']
+            command = [sys.executable, '-I', '-S', '-c', script, str(release)]
+            result = case.operation('guarded-fixture', command, inputs.source, inputs.environment, timeout_seconds=1)
+            operations.append(result)
+            case.check('source-clean', result['exit'] == 0, log=result['published_log'], failure_reason='timeout')
+
+        def remote_job(_transport, _python, _tools, _digest, action, job_root, *arguments):
+            job = Path(job_root)
+            if action == 'launch':
+                self.assertFalse(job.exists())
+                launches.append(arguments[1])
+                request = read_json(self.root / 'launch/debian/request.json')
+                local = self.fixture.request | {'token': request['token']}
+                atomic_json(private_directory(job) / 'terminal.json', worker.execute(local, job))
+            return observe_job(job)
+
+        path = self.fixture.root / 'timeout-transfer.tar.gz'
+
+        def pack(_python, _code, args, **_kwargs):
+            _tools, _digest, bundle, _archive, round_id, host, plan, manifest = args
+            if not path.exists():
+                pack_bundle(bundle, path, round_id, host, plan, manifest)
+            return SimpleNamespace(stdout=json_bytes({'bytes': path.stat().st_size, 'sha256': sha256_file(path),
+                                                      'manifest_sha256': manifest}))
+
+        def copy(_argv, *, stdout, **_kwargs):
+            stdout.write(path.read_bytes())
+            return SimpleNamespace(returncode=0)
+
+        coordinator = 'lurker_lab.suites.coordinator.'
+        with patch(coordinator + 'inspect_hosts', return_value=({'debian': self.identity}, {})), \
+             patch(coordinator + 'SSH', return_value=SimpleNamespace(python=pack)), \
+             patch(coordinator + 'subprocess', SimpleNamespace(run=copy, PIPE=subprocess.PIPE, SubprocessError=subprocess.SubprocessError)), \
+             patch(coordinator + 'resolve', return_value={'python': self.fixture.runtime['python']}), \
+             patch(coordinator + 'transfer_file', side_effect=self.transfer), patch(coordinator + 'remote_job', remote_job), \
+             patch(coordinator + 'HostLock') as dispatch_lock, patch.object(worker, 'HostLock') as worker_lock, \
+             patch.object(worker, 'native_identity', return_value=self.identity), \
+             patch.object(worker, 'tools_identity', side_effect=tool_identity), \
+             patch.object(worker, 'observe_setup', side_effect=lambda *_args: self.fixture.ready_observation()), \
+             patch.object(worker, 'checkout_capacity', return_value={'ready': True}), \
+             patch.object(worker, 'case_capacity', return_value={'ready': True, 'admission_enforced': True}), \
+             patch.object(worker, 'execute_case', side_effect=fixture_case):
+            first = collect_round(self.root, self.site, wait=False)
+            [action] = operations
+            identity = action['process']
+            self.assertTrue(live_identity(identity))
+            self.assertIn(identity, retained_children())
+            terminal = read_json(self.root / 'launch/debian/state.json')['result']
+            self.assertTrue(terminal['lock_retained'])
+            replayed = collect_round(self.root, self.site, wait=False)
+            self.assertEqual(replayed['cases'], first['cases'])
+            self.assertEqual(replayed['counts'], first['counts'])
+            self.assertEqual(replayed['revision'], 2)
+            self.assertTrue(live_identity(identity))
+            request = self.root / 'launch/debian/request.json'
+            self.assertEqual(launches, [sha256_file(request)])
+            dispatch_lock.assert_called_once()
+            worker_lock.assert_called_once()
+            self.assertEqual(dispatch_lock.call_args.args[2], worker_lock.call_args.args[2])
+            worker_lock.return_value.release.assert_not_called()
+        [timeout] = [case for case in first['cases'] if case['status'] == 'FAIL']
+        self.assertEqual(first['verdict'], 'FAIL')
+        self.assertEqual((timeout['reason'], timeout['first_step']), ('timeout', 'source-clean'))
     def test_two_coordinators_cannot_dispatch_the_same_round_concurrently(self):
         with collection_lock(self.root / "launch"), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")):
