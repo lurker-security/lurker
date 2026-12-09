@@ -116,13 +116,15 @@ def script_tests(case, inputs):
             outcomes = [item["outcome"] for item in record["tests"]]
             skipped = [item["id"] for item in record["tests"] if item["outcome"] == "SKIP"]
             skipped.extend(subtest["id"] for item in record["tests"] for subtest in item["subtests"] if subtest["outcome"] == "SKIP")
-            executed = sum(outcome != "SKIP" for outcome in outcomes)
+            executed = sum(item['outcome'] != 'SKIP' and 'fixture' not in item for item in record['tests'])
             failed = sum(outcome in {"FAIL", "ERROR", "XFAIL", "XPASS"} for outcome in outcomes)
             complete = (record["schema"] == 1 and type(record["schema"]) is int and record["complete"] is True
                         and all(type(record[name]) is int and record[name] >= 0 for name in ("discovered", "executed", "passed", "failed", "skipped"))
                         and record["active"] is None and record["discovered"] == len(names) and len(names) == len(set(names))
                         and record["executed"] == executed and record["failed"] == failed and failed == 0
                         and record["passed"] == outcomes.count("PASS") and record["skipped"] == len(skipped)
+                        and all('fixture' not in item or isinstance(item['fixture'], str)
+                                and item['outcome'] in {'ERROR', 'SKIP'} for item in record['tests'])
                         and all(outcome in {"PASS", "FAIL", "ERROR", "SKIP", "XFAIL", "XPASS", "PARTIAL"} for outcome in outcomes))
             observed.update(executed=executed, unexpected_skips=sorted(set(skipped) - set(allowed)), complete=complete)
             case.add_evidence("python-tests", record)

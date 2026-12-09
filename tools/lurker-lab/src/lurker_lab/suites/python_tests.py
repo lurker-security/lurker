@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import time
 import unittest
 
@@ -31,7 +32,8 @@ class RecordingResult(unittest.TextTestResult):
         skipped = sorted([record["id"] for record in self.records if record["outcome"] == "SKIP"] +
                          [item["id"] for record in self.records for item in record["subtests"] if item["outcome"] == "SKIP"])
         value = {"schema": 1, "complete": bool(self.planned) and complete and valid and self.active is None,
-                 "discovered": len(self.planned), "executed": len(outcomes) - outcomes.count("SKIP"),
+                 "discovered": len(self.planned),
+                 "executed": sum(record['outcome'] != 'SKIP' and 'fixture' not in record for record in self.records),
                  "passed": outcomes.count("PASS"), "failed": sum(outcomes.count(status) for status in ("FAIL", "ERROR", "XFAIL", "XPASS")),
                  "skipped": len(skipped), "unexpected_skips": sorted(set(skipped) - self.allowed),
                  "active": self.active["id"] if self.active is not None else None, "tests": self.records}
@@ -66,21 +68,38 @@ class RecordingResult(unittest.TextTestResult):
 
     def addError(self, test, error):
         if self.active is None:
-            self.records.append({"id": test.id(), "outcome": "ERROR", "duration_ms": 0,
-                                 "reason": self._exc_info_to_string(error, test), "subtests": []})
+            reason = self._exc_info_to_string(error, test)
+            if not self.unstarted_fixture(test, 'ERROR', reason):
+                self.records.append({"id": test.id(), "outcome": "ERROR", "duration_ms": 0,
+                                     "reason": reason, "subtests": []})
         else:
             self.active.update(outcome="ERROR", reason=self._exc_info_to_string(error, test))
         super().addError(test, error)
 
     def addSkip(self, test, reason):
         if self.active is None:
-            self.records.append({"id": test.id(), "outcome": "SKIP", "duration_ms": 0, "reason": reason, "subtests": []})
+            if not self.unstarted_fixture(test, 'SKIP', reason):
+                self.records.append({"id": test.id(), "outcome": "SKIP", "duration_ms": 0, "reason": reason, "subtests": []})
         else:
             if test.id() != self.active["id"]:
                 self.active["subtests"].append({"id": test.id(), "outcome": "SKIP", "reason": reason})
             else:
                 self.active.update(outcome="SKIP", reason=reason)
         super().addSkip(test, reason)
+
+    def unstarted_fixture(self, test, outcome, reason):
+        """Keep every discovered test affected by a failed or skipped setup visible."""
+        match = re.fullmatch(r'(?:setUpClass|setUpModule) \(([^()\r\n]+)\)', test.id())
+        if match is None:
+            return False
+        recorded = {record['id'] for record in self.records}
+        affected = [name for name in self.planned if name.startswith(match[1] + '.') and name not in recorded]
+        if not affected:
+            return False
+        self.records.extend({'id': name, 'outcome': outcome, 'duration_ms': 0, 'reason': reason,
+                             'subtests': [], 'fixture': test.id()} for name in affected)
+        self.publish(False)
+        return True
 
     def addExpectedFailure(self, test, error):
         self.active.update(outcome="XFAIL", reason=self._exc_info_to_string(error, test))

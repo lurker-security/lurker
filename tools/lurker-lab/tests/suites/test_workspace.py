@@ -131,6 +131,22 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["steps"][-1]["id"], "unittest-exit")
 
+    def test_script_class_setup_error_publishes_every_unstarted_case(self):
+        self.script_fixture('''import unittest
+class Broken(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls): raise RuntimeError("native prerequisite unavailable")
+ def test_first(self): raise AssertionError("must not run")
+ def test_second(self): raise AssertionError("must not run")
+''')
+        result = self.case('B03').run(lambda item: script_tests(item, self.inputs))
+        self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'unittest-exit'))
+        path = next(name for name in result['evidence'] if name.endswith('-python-tests.json'))
+        record = json.loads((self.root / 'results' / path).read_bytes())
+        self.assertTrue(record['complete'])
+        self.assertEqual((record['discovered'], record['executed'], record['failed']), (2, 0, 2))
+        self.assertTrue(all(row['fixture'] == 'setUpClass (test_fixture.Broken)' for row in record['tests']))
+
     def test_script_process_exit_zero_cannot_hide_an_unfinished_test(self):
         self.script_fixture('import os,unittest\nclass Cases(unittest.TestCase):\n def test_exit(self): os._exit(0)\n')
         result = self.case("B03").run(lambda item: script_tests(item, self.inputs))

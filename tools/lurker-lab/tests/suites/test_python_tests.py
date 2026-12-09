@@ -96,6 +96,72 @@ class Cases(unittest.TestCase):
             run(source, output, [])
         self.assertFalse((self.root / "unrelated.json").exists())
 
+    def test_class_setup_failure_keeps_each_unstarted_test_and_an_independent_class(self):
+        body = '''import unittest
+class Broken(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls): raise RuntimeError("missing native input")
+    def test_first(self): raise AssertionError("must not run")
+    def test_second(self): raise AssertionError("must not run")
+class Independent(unittest.TestCase):
+    def test_pass(self): pass
+'''
+        process, result = self.run_fixture(body)
+        self.assertEqual(process.returncode, 1)
+        self.assertTrue(result['complete'])
+        self.assertEqual((result['discovered'], result['executed'], result['failed'], result['passed']), (3, 1, 2, 1))
+        affected = [row for row in result['tests'] if 'fixture' in row]
+        self.assertEqual([row['id'] for row in affected], ['test_fixture.Broken.test_first', 'test_fixture.Broken.test_second'])
+        self.assertTrue(all(row['outcome'] == 'ERROR' and row['fixture'] == 'setUpClass (test_fixture.Broken)'
+                            and 'missing native input' in row['reason'] for row in affected))
+
+    def test_module_setup_failure_accounts_for_all_discovered_classes_without_execution_credit(self):
+        body = '''import unittest
+def setUpModule(): raise RuntimeError("module prerequisite missing")
+class First(unittest.TestCase):
+    def test_first(self): raise AssertionError("must not run")
+class Second(unittest.TestCase):
+    def test_second(self): raise AssertionError("must not run")
+'''
+        process, result = self.run_fixture(body)
+        self.assertEqual(process.returncode, 1)
+        self.assertTrue(result['complete'])
+        self.assertEqual((result['discovered'], result['executed'], result['failed']), (2, 0, 2))
+        self.assertTrue(all(row['fixture'] == 'setUpModule (test_fixture)' and row['outcome'] == 'ERROR'
+                            for row in result['tests']))
+
+    def test_class_setup_skip_is_checked_against_each_frozen_test_id(self):
+        body = '''import unittest
+class OutsideProfile(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls): raise unittest.SkipTest("another native platform")
+    def test_first(self): raise AssertionError("must not run")
+    def test_second(self): raise AssertionError("must not run")
+class Independent(unittest.TestCase):
+    def test_pass(self): pass
+'''
+        allowed = ['test_fixture.OutsideProfile.test_first']
+        process, result = self.run_fixture(body, allowed)
+        self.assertEqual(process.returncode, 1)
+        self.assertTrue(result['complete'])
+        self.assertEqual((result['executed'], result['passed'], result['skipped']), (1, 1, 2))
+        self.assertEqual(result['unexpected_skips'], ['test_fixture.OutsideProfile.test_second'])
+
+    def test_teardown_error_remains_visible_and_cannot_rewrite_successful_test_bodies(self):
+        body = '''import unittest
+class Cases(unittest.TestCase):
+    def test_pass(self): pass
+    @classmethod
+    def tearDownClass(cls): raise RuntimeError("cleanup failed")
+'''
+        process, result = self.run_fixture(body)
+        self.assertEqual(process.returncode, 1)
+        self.assertFalse(result['complete'])
+        self.assertEqual(result['failed'], 1)
+        self.assertEqual(result['tests'][0]['outcome'], 'PASS')
+        self.assertEqual(result['tests'][1]['id'], 'tearDownClass (test_fixture.Cases)')
+        self.assertNotIn('fixture', result['tests'][0])
+
 
 if __name__ == "__main__":
     unittest.main()
