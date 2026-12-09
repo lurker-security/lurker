@@ -139,6 +139,8 @@ def execute(request, job):
     capabilities.extend(sdk_capabilities)
     capabilities.append(alias_capability)
     exported = {"PATH": environment["PATH"]}
+    if host.id == "gentoo" and environment.get("LURKER_GO_LICENSE_DIR"):
+        exported["LURKER_GO_LICENSE_DIR"] = environment["LURKER_GO_LICENSE_DIR"]
     java = next((record for record in capabilities if record["id"] == "tool.java"), None)
     if java:
         home = java["observed"].get("java_home")
