@@ -118,7 +118,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(sqlite_profile_recipe(host))
         if suite == "linux-btrfs":
             additions.extend((linux_btrfs_recipe(host), linux_luks_refusal_recipe(host),
-                              linux_duplicate_recipe(host), linux_busy_recipe(host)))
+                              linux_duplicate_recipe(host), linux_busy_recipe(host), storage_options_recipe(host)))
         if suite == "linux-create-refusal":
             additions.extend(linux_destination_recipe(host, backend, privilege)
                              for backend, privilege in LINUX_DESTINATION_ROUTES)

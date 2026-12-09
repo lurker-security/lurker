@@ -27,6 +27,14 @@ class StorageOptionControls(unittest.TestCase):
             self.assertEqual(row['requires'], [] if row['host'] == 'macos' else [
                 next(build['key'] for build in rows if build['host'] == row['host'] and build['id'] == 'B05')])
 
+    def test_combined_linux_pilot_reuses_the_same_v08_recipe(self):
+        registry = supported_operations('archlinux')
+        _, combined = development_catalog(['archlinux'], '1' * 64, registry, suite='linux-btrfs')
+        _, separate = development_catalog(['archlinux'], '1' * 64, registry, suite='storage-options')
+        self.assertEqual([row for row in combined if row['id'] == 'V08'],
+                         [row for row in separate if row['id'] == 'V08'])
+        self.assertEqual({row['id'] for row in combined if row['id'].startswith('V')}, {'V01', 'V04', 'V05', 'V06', 'V08'})
+
     @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')
     def test_shared_mac_records_policy_before_creating_or_opening_a_fixture(self):
         recipe = storage_options_recipe('macos')

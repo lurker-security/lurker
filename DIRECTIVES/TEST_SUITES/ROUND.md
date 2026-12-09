@@ -43,7 +43,7 @@ S03 runs the installed CLI create, write, close, append, reopen, and verify sequ
 S04 runs the same sequence through private installed-helper JSON requests.
 Both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
-Use `--suite linux-btrfs` for the V01 and V04–V06 LUKS2 regular-file cases on a Linux host. The cases use Btrfs inside each container.
+Use `--suite linux-btrfs` for the V01, V04–V06, and V08 LUKS2 regular-file cases on a Linux host. The cases use Btrfs inside each container.
 V01 verifies the native source chain and the final payload. It tests access as an unrelated user and records the Btrfs feature observations.
 V04 sends a wrong passphrase only after the first normal close. It verifies that ciphertext is unchanged and no new session remains. It then uses the correct passphrase and verifies the reopened payload.
 V05 holds the first vault open. It requests a second open on the original path and on a hard link to the same file. It verifies that each request refuses duplicate ownership and that the first mount and its files remain unchanged.
