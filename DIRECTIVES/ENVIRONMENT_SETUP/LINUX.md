@@ -52,6 +52,13 @@ file-form `package.use` requires reconciliation before setup can continue.
 The native administrator checks the current machine lock before publication.
 The setup receipt retains this change across a package-stage interpreter restart.
 
+For a Gentoo gocryptfs package, use a Go compiler with its runtime license.
+If the native package omits the license, setup selects a verified Go SDK
+with its own runtime license. Setup preserves an explicit compiler selection.
+For a selected compiler with a separate notice directory, set
+`LURKER_GO_LICENSE_DIR` in the target build environment. Setup records the
+selected compiler and license digests.
+
 For Gentoo D06, provide the FreeBSD formatter as `makefs-freebsd` in an
 administrator-controlled directory. Supply the UFS module for the running
 Gentoo kernel. Build the module with `CONFIG_UFS_FS_WRITE` and follow the
