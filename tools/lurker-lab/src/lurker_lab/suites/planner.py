@@ -81,6 +81,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "frontend": "build, S01, S02, S08, S05, Linux S06/S07 and age passphrase cases",
                      "storage": "build, installed Linux and FreeBSD S03/S04, S01 and age passphrase cases",
                      "freebsd-profile": "build, installed FreeBSD F01 on XFS, Btrfs and UFS2, S01 and age passphrase cases",
+                     "openbsd": "build, installed OpenBSD O04 CryFS authorization, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
                      "regression": "build, installed Linux and FreeBSD R01, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header controls, S01 and age passphrase cases",

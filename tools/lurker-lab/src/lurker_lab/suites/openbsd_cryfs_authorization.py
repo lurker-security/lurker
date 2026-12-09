@@ -10,6 +10,7 @@ import pwd
 import re
 import secrets
 import shlex
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -168,6 +169,9 @@ def exercise(directory, commit, helper_sha256):
                 if os.path.ismount(mountpoint) or owned_listing(source, mountpoint):
                     raise ValueError("The fixture remains in the native mount or session inventory")
                 report["cleanup"] = "closed-fixture-kept"
+                if report["status"] == "passed":
+                    shutil.rmtree(directory)
+                    report["cleanup"] = "closed-fixture-removed"
             except (OSError, ValueError, subprocess.TimeoutExpired, KeyError, TypeError) as error:
                 report["status"] = "failed"
                 report["cleanup_error"] = type(error).__name__ + ": " + str(error)

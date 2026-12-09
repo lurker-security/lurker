@@ -11,9 +11,25 @@ from unittest import mock
 
 
 from lurker_lab.suites import openbsd_cryfs_authorization as AUTH
+from lurker_lab.suites.openbsd_cryfs_case import authorization_accepted
 
 
 class OpenBSDCryFSAuthorization(unittest.TestCase):
+    def test_pilot_requires_product_identity_confinement_foreign_denial_and_cleanup(self):
+        commit, digest = "a" * 40, "b" * 64
+        report = {
+            "commit": commit, "helper_sha256": digest, "status": "passed", "cleanup": "closed-fixture-removed",
+            "fixture": "/tmp/lurker-cryfs-auth-identifier", "vault": {"uid": 1000, "gid": 1000, "mode": "0700"},
+            "access": {"uid": 32767, "public_read_passed": True, "plaintext_read_denied": True},
+            "engine": AUTH.confined_engine(b"53 1000 SU cryfs", 53, 1000),
+        }
+        self.assertTrue(authorization_accepted(report, commit, digest, 1000, 1000, 32767))
+        for delta in ({"commit": "z" * 40}, {"helper_sha256": "c" * 64}, {"cleanup": "retained"},
+                      {"engine": report["engine"] | {"state": "Su"}},
+                      {"access": report["access"] | {"plaintext_read_denied": False}}):
+            with self.subTest(delta=delta):
+                self.assertFalse(authorization_accepted(report | delta, commit, digest, 1000, 1000, 32767))
+
     def test_foreign_reader_does_not_accept_an_absent_or_readable_target(self):
         with tempfile.TemporaryDirectory() as root:
             public = Path(root) / "public"

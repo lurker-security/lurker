@@ -21,7 +21,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("archlinux"), supported_operations("debian") | {"linux-ufs1-file"})
         self.assertEqual(supported_operations("gentoo"), supported_operations("debian") | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"), supported_operations("dragonflybsd"))
-        self.assertEqual(supported_operations("openbsd"), supported_operations("dragonflybsd"))
+        self.assertEqual(supported_operations("openbsd"),
+                         supported_operations("dragonflybsd") | {"openbsd-cryfs-authorization"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
                          (supported_operations("dragonflybsd") - {"desktop-smoke"}) | {"macos-desktop-smoke"})

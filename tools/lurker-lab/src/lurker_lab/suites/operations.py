@@ -34,6 +34,8 @@ from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
 from .netbsd_install import cycle_netbsd, install_netbsd
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from .openbsd_install import cycle_openbsd, install_openbsd
+from .openbsd_cryfs_case import openbsd_cryfs_case
+from .openbsd_cryfs_recipe import OPERATION as OPENBSD_CRYFS_AUTHORIZATION
 from .openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from .pkg_install import cycle_pkg, install_pkg
 from .rpm_install import cycle_rpm, install_rpm
@@ -64,6 +66,8 @@ def supported_operations(host_id):
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE})
+    if host_id == "openbsd":
+        result.add(OPENBSD_CRYFS_AUTHORIZATION)
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "desktop-storage", "sqlite-profile", "linux-keyslots"})
@@ -87,6 +91,8 @@ def execute_case(case, context):
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
+    if operation == OPENBSD_CRYFS_AUTHORIZATION:
+        return openbsd_cryfs_case(case, inputs, identity, state)
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file", "fedora-ufs2-namespace"}:
         if identity.host_id == 'freebsd':
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
