@@ -83,6 +83,11 @@ def prepare_gentoo(data):
                       'reason': 'initial installation requires a verified export or its native namespace is not absent and queryable'}
             save_record(terminal, result)
             return result
+        master = native_query(root, 'gentoo-repository', portage_command(root, None, 'portageq',
+                              ['get_repo_path', '/', 'gentoo']), timeout=30, limit=4096)
+        if master['exit'] != 0 or master['stderr']['bytes'] or not 0 < master['stdout']['bytes'] <= 4096:
+            raise ValueError('native Portage could not determine its Gentoo master repository')
+        master_path = gentoo_repository(root_path(master['stdout']['path']).read_text().removesuffix('\n'))
         root_directory(reference.parent, 0o755)
         reference.mkdir(mode=0o755)
         with os.fdopen(os.open(candidate['package'], os.O_RDONLY | os.O_NOFOLLOW), 'rb') as incoming:
@@ -112,7 +117,7 @@ def prepare_gentoo(data):
         if (selected_packages() != selection or any(category.glob('lurker-*'))
                 or any(os.path.lexists(name) for name in ['/usr/lib/lurker', *sorted('/' + value for value in PUBLIC)])):
             raise ValueError('native Gentoo installation namespace or selected-package state changed during preparation')
-        result = {'schema': 1, 'ready': True, 'transaction': transaction, 'initial': initial,
+        result = {'schema': 1, 'ready': True, 'transaction': transaction, 'initial': initial, 'gentoo_repository': master_path,
                   'candidate': str(protected), 'sha256': inspected['sha256'], 'bytes': inspected['bytes'], 'initial_restored': True}
         save_record(terminal, result)
         return result
