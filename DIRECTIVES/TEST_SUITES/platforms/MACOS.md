@@ -68,3 +68,14 @@ Use a new fixture for M05. Write and sync the first four files. Close and reopen
 Close and reopen the vault to verify all five files. Close it and reopen it again for the M05 check.
 Compare the five hashes and the APFS volume UUID. Check the boot identity before the first open and after the final close.
 Record the last reopen separately from M01. VeraCrypt and the directory engines need separate M05 evidence.
+
+## Native platform console pilot
+
+Use `--suite macos-platform` for M02 through M04 and the M06 policy record.
+Use `--suite macos-directory` to run M03 with the usual build and package checks.
+Use one private regular file for each backing. Provide the native Mac filesystem drivers before setup verification. [Native macOS prerequisites](../../ENVIRONMENT_SETUP/README.md)
+
+- M02 creates separate VeraCrypt files for Btrfs and XFS. It verifies the installed guard driver's protocol, the decrypted provider, and the native macFUSE mount. It checks that normal close releases the provider and process.
+- M03 uses a plain macFUSE ext4 backing for gocryptfs and a plain macFUSE exFAT backing for CryFS. It verifies the local FSKit plaintext mounts. It checks the fixed namespace and AppleDouble files or the directory mode, then verifies the data after reopen. Close the plaintext mount before closing the backing mount.
+- M04 uses a VeraCrypt file with UFS2. It verifies the native macFUSE driver and UFS2 signature. It renames a directory in the same parent and checks the names, inode, and bytes after reopen.
+- The plan records the M02 Apple-image refusals, M04 cross-parent refusal, and M06 device refusals as blocked by the shared Mac policy. The optional USB check needs a separate hardware assignment.
