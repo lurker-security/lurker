@@ -51,6 +51,13 @@ SQLite WAL reference: https://www.sqlite.org/wal.html
 
 SQLite synchronous reference: https://www.sqlite.org/pragma.html#pragma_synchronous
 
+## R02 preferences workload
+
+Use `run_preferences_phase()` in `tools/lurker-lab/src/lurker_lab/suites/mounted_preferences.py`.
+Supply a held native descriptor for the assigned plaintext mount. Run `first`, close and reopen the vault, then run `second`. Close and reopen again for `verify`.
+The write phases sync the temporary file, replace the preferences file by rename, then sync its parent. The second phase first verifies the original bytes and the sentinel. The last phase checks that exactly two files remain and verifies both digests.
+Use `test_mounted_preferences.py` for the file-operation and ordering controls. The installed vault lifecycle and native release evidence remain required for R02.
+
 ## Separate campaigns
 
 The ordinary round uses orderly shutdown on assigned guests.

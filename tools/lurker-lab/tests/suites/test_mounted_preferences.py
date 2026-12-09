@@ -1,0 +1,66 @@
+import os
+from pathlib import Path
+import platform
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.mounted_identity import MountGuard
+from lurker_lab.suites.mounted_preferences import SENTINEL_BYTES, run_preferences_phase
+from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY
+
+
+@unittest.skipIf(os.geteuid() == 0, "mounted workload requires a login user")
+class PreferencesWorkloadTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.path = str(Path(temporary.name).resolve())
+        self.directory = Path(self.path) / PAYLOAD_DIRECTORY
+        self.mount = {"mountpoint": self.path, "system": platform.system(),
+                      "root": mount_root_metadata(os.stat(self.path)), "readonly": False}
+        self.enterContext(patch("lurker_lab.suites.mounted_identity.mounted_identity", return_value=self.mount))
+        self.enterContext(patch.object(MountGuard, "check_descriptor",
+                                      side_effect=lambda fd, writable=False: mount_root_metadata(os.fstat(fd))))
+
+    def phase(self, phase):
+        with MountGuard(self.path, self.mount, os.getuid()) as guard:
+            return run_preferences_phase(guard, phase)
+
+    def test_reopens_keep_new_value_and_sentinel_without_temporary_files(self):
+        initial = self.phase("first")
+        self.assertEqual((self.directory / "preferences").read_bytes(), b"first")
+        second = self.phase("second")
+        last = self.phase("verify")
+        self.assertEqual(second, last | {"file_synced": True, "parent_synced": True})
+        self.assertEqual(initial["sentinel_sha256"], last["sentinel_sha256"])
+        self.assertEqual((self.directory / "preferences").read_bytes(), b"second")
+        self.assertEqual((self.directory / "unrelated").read_bytes(), SENTINEL_BYTES)
+        self.assertEqual({entry.name for entry in self.directory.iterdir()}, {"preferences", "unrelated"})
+
+    def test_sync_order_is_temporary_file_rename_then_parent(self):
+        self.phase("first")
+        calls = []
+        fsync, replace = os.fsync, os.replace
+
+        def record_sync(descriptor):
+            calls.append("directory-sync" if os.path.samestat(os.fstat(descriptor), self.directory.stat())
+                         else "file-sync")
+            fsync(descriptor)
+
+        def record_replace(source, target, **options):
+            calls.append("rename")
+            replace(source, target, **options)
+
+        with patch("os.fsync", side_effect=record_sync), patch("os.replace", side_effect=record_replace):
+            self.phase("second")
+        self.assertEqual(calls, ["file-sync", "rename", "directory-sync"])
+
+    def test_changed_sentinel_stops_replacement(self):
+        self.phase("first")
+        (self.directory / "unrelated").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "differ from the fixed workload"):
+            self.phase("second")
+        self.assertEqual((self.directory / "preferences").read_bytes(), b"first")
+        self.assertFalse((self.directory / "preferences.tmp").exists())
