@@ -19,8 +19,9 @@ int main(int argc, char **argv) {
     Display *display = XOpenDisplay(NULL);
     if (!display) return 2;
     int create = !strncmp(mode, "create-", 7);
+    int manage = !strncmp(mode, "manage-", 7);
     Window window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0,
-                                       create ? 1340 : 640, create ? 860 : 480, 0, 0, create ? 0xffffff : 0x123456);
+                                       create || manage ? 1340 : 640, create || manage ? 860 : 480, 0, 0, create || manage ? 0xffffff : 0x123456);
     XStoreName(display, window, "Lurker");
     unsigned long pid = (unsigned long)getpid() + (!strcmp(mode, "wrong-pid") ? 1 : 0);
     XChangeProperty(display, window, XInternAtom(display, "_NET_WM_PID", False), XA_CARDINAL, 32,
@@ -47,6 +48,33 @@ int main(int argc, char **argv) {
                 if (!strcmp(mode, "create-dark")) {
                     XSetForeground(display, context, 0x222222);
                     XFillRectangle(display, window, context, 1000, 10, 6, 6);
+                }
+            }
+            if (manage) {
+                XSetForeground(display, context, 0xd82038);
+                XFillRectangle(display, window, context, 15, 154, 2, 10);
+                if (!strncmp(mode, "manage-empty", 12)) {
+                    XSetForeground(display, context, 0xeeeeee);
+                    XFillRectangle(display, window, context, 412, 174, 12, 18);
+                    XSetForeground(display, context, 0xffffff);
+                    XFillRectangle(display, window, context, 412, 174, 12, 5);
+                    if (strcmp(mode, "manage-empty-unavailable")) {
+                        XSetForeground(display, context, !strcmp(mode, "manage-empty-enabled") ? 0xd82038 : 0xeeeeee);
+                        XFillRectangle(display, window, context, 986, 798, 6, 16);
+                    }
+                } else {
+                    XSetForeground(display, context, 0xd82038);
+                    XFillRectangle(display, window, context, 412, 174, 12, 18);
+                    XSetForeground(display, context, !strcmp(mode, "manage-readonly") ? 0xe0aa10 : 0x159950);
+                    XFillRectangle(display, window, context, 1094, 166, 8, 8);
+                    if (!strcmp(mode, "manage-expanded")) {
+                        XSetForeground(display, context, 0xd82038);
+                        XFillRectangle(display, window, context, 1008, 234, 6, 16);
+                    }
+                    if (!strcmp(mode, "manage-two-rows")) {
+                        XSetForeground(display, context, 0xd82038);
+                        XFillRectangle(display, window, context, 412, 236, 12, 18);
+                    }
                 }
             }
             XFreeGC(display, context);

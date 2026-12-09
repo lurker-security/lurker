@@ -99,6 +99,41 @@ static int linux_create_state(Display *display, Window window, XWindowAttributes
     return state->light && (state->enabled != state->disabled) && strcmp(state->confirmation, "unrecognized");
 }
 
+typedef struct { int light, selected, lock_enabled; const char *volume, *unlock; } ManageState;
+
+static int linux_manage_state(Display *display, Window window, XWindowAttributes *attributes, ManageState *state) {
+    *state = (ManageState){0, 0, 0, "unrecognized", "unavailable"};
+    if (attributes->visual->class != TrueColor || attributes->width != 1340 || attributes->height != 860) return 0;
+    ColorCounts palette, selected, icon, rw, second, lock, background, unlock;
+    if (!colors(display, window, 1000, 10, 6, 6, &palette)
+            || !colors(display, window, 15, 154, 3, 10, &selected)) return 0;
+    state->light = palette.white == 36;
+    state->selected = selected.red >= 20;
+    if (!state->light || !state->selected) return 0;
+    /* Fixed noneditable row icons, badge, and lock-button fill. The empty
+       tile's exact white/neutral counts also bind the top scroll position. */
+    if (!colors(display, window, 412, 174, 12, 18, &icon)
+            || !colors(display, window, 1094, 166, 8, 8, &rw)
+            || !colors(display, window, 412, 236, 12, 18, &second)
+            || !colors(display, window, 1008, 234, 6, 16, &lock)
+            || !colors(display, window, 1000, 220, 6, 16, &background)) return 0;
+    if (second.red != 0) return 0;
+    if (icon.neutral == 216 && icon.white == 60 && rw.green == 0 && lock.red == 0) {
+        state->volume = "empty";
+        /* Read this fill only in the empty top-position profile. The same
+           coordinates can belong to an editable field in another layout. */
+        if (!colors(display, window, 986, 798, 6, 16, &unlock)) return 0;
+        if (unlock.red >= 90 && unlock.neutral < 90) state->unlock = "enabled";
+        else if (unlock.neutral >= 90 && unlock.white < 12) state->unlock = "disabled";
+    } else if (icon.red >= 32 && rw.green >= 20) {
+        if (lock.red >= 90 && lock.neutral < 90) {
+            state->volume = "one-rw-expanded";
+            state->lock_enabled = 1;
+        } else if (lock.white == 96 && background.white == 96) state->volume = "one-rw-collapsed";
+    }
+    return strcmp(state->volume, "unrecognized") != 0;
+}
+
 static int snapshot(Display *display, Window window, XWindowAttributes *attributes, const char *path) {
     int width = attributes->width, height = attributes->height;
     if (attributes->visual->class != TrueColor || width < 300 || height < 300
@@ -152,9 +187,10 @@ int main(int argc, char **argv) {
     int ready = !strcmp(argv[1], "ready"), close_window = !strcmp(argv[1], "close");
     int identity = !strcmp(argv[1], "identity");
     int create_state = !strcmp(argv[1], "linux-create-state");
-    if ((!ready && !close_window && !identity && !create_state && strcmp(argv[1], "snapshot"))
-            || (ready && argc != 2) || ((close_window || identity || create_state) && argc != 3)
-            || (!ready && !close_window && !identity && !create_state && argc != 4)) return 64;
+    int manage_state = !strcmp(argv[1], "linux-manage-state");
+    if ((!ready && !close_window && !identity && !create_state && !manage_state && strcmp(argv[1], "snapshot"))
+            || (ready && argc != 2) || ((close_window || identity || create_state || manage_state) && argc != 3)
+            || (!ready && !close_window && !identity && !create_state && !manage_state && argc != 4)) return 64;
     unsigned long pid = 0;
     if (!ready) {
         char *end = NULL;
@@ -174,7 +210,9 @@ int main(int argc, char **argv) {
         && XGetWindowAttributes(display, window, &attributes) && attributes.map_state == IsViewable;
     if (!valid) { puts("{\"found\":false}"); XCloseDisplay(display); return 2; }
     CreateState state = {0, 0, 0, "unrecognized"};
+    ManageState manage = {0, 0, 0, "unrecognized", "unavailable"};
     int completed = create_state ? linux_create_state(display, window, &attributes, &state)
+        : manage_state ? linux_manage_state(display, window, &attributes, &manage)
         : identity ? 1 : close_window ? ordinary_close(display, window)
         : snapshot(display, window, &attributes, argv[3]);
     printf("{\"found\":true,\"pid\":%lu,\"window\":\"0x%lx\",\"visible\":true,"
@@ -183,6 +221,9 @@ int main(int argc, char **argv) {
     if (create_state) printf(",\"controls\":{\"light_palette\":%s,\"create_enabled\":%s,\"create_disabled\":%s,\"confirmation\":\"%s\"}",
                              state.light ? "true" : "false", state.enabled ? "true" : "false",
                              state.disabled ? "true" : "false", state.confirmation);
+    if (manage_state) printf(",\"controls\":{\"light_palette\":%s,\"manage_selected\":%s,\"volume_state\":\"%s\",\"unlock_state\":\"%s\",\"lock_enabled\":%s}",
+                             manage.light ? "true" : "false", manage.selected ? "true" : "false", manage.volume,
+                             manage.unlock, manage.lock_enabled ? "true" : "false");
     puts("}");
     XCloseDisplay(display);
     return completed && !xerror ? 0 : 1;
