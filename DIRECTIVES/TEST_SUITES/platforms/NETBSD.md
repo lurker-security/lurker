@@ -9,8 +9,11 @@ Verify the original CGD sidecar, the vnode disk's backing inode, the CGD device,
 Before and after each workload, compare the same source chain. After each ordinary close, verify release of the native devices and process references.
 Use each installed-product receipt as the evidence for its case.
 
-Select `--host netbsd --suite netbsd` to run N05 with the installed pkgsrc candidate.
-On the disposable CryFS mount, verify an ordinary write, a read and an append.
+Select `--host netbsd --suite netbsd` to run N03 and N05 with the installed pkgsrc candidate.
+For N03, verify [the NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs) before you create a fixture.
+Verify the original CGD image, its disklabel recovery sidecar and the mounted NTFS partition.
+Try to change the mode of a new file and add a named ACL. Record each result, the file owner and its mode.
+For N05, verify an ordinary write, a read and an append on the disposable CryFS mount.
 Record the result of a shared writable mapping request separately from ordinary I/O.
 Require clean ordinary close and verify that the host process and mount inventories return to their initial state.
 

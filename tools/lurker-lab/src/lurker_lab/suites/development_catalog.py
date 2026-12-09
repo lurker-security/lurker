@@ -20,6 +20,7 @@ from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebs
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
+from .netbsd_ntfs_recipe import netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .schema import case_key, fields, slug
 from .sqlite_recipe import sqlite_profile_recipe
@@ -77,7 +78,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
         if suite == "netbsd":
-            additions.append(netbsd_mapping_recipe())
+            additions.extend((netbsd_ntfs_recipe(), netbsd_mapping_recipe()))
         if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":
