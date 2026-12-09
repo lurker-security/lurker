@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -429,7 +430,16 @@ class GuestFixture(unittest.TestCase):
                 output.write(b"x")
             before = fixture.stat()
             expected = fixture.read_bytes()
-            observed = VM.netbsd_allocated_diagnostic(fixture)
+            native_stat = Path.stat
+
+            def netbsd_allocation(path, *args, **kwargs):
+                info = native_stat(path, *args, **kwargs)
+                if path.name == "allocated ciphertext temporary":
+                    return SimpleNamespace(st_size=info.st_size, st_blocks=(info.st_size + 511) // 512)
+                return info
+
+            with patch.object(Path, "stat", netbsd_allocation):
+                observed = VM.netbsd_allocated_diagnostic(fixture)
             retained = fixture.with_name("sparse ciphertext evidence")
             self.assertEqual(retained.stat().st_ino, before.st_ino)
             self.assertNotEqual(fixture.stat().st_ino, before.st_ino)
