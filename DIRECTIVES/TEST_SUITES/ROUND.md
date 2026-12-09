@@ -45,6 +45,8 @@ Both cases require B05 and all four frozen storage inputs. An unavailable input 
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
 Use `--suite linux-btrfs` for the V01 LUKS2 regular-file case on a Linux host. It uses Btrfs inside the container.
 The case verifies the native source chain and the final payload. It tests access as an unrelated user and records the Btrfs feature observations.
+Use `--suite linux-create-refusal` for the Linux V07 disk-file cases. It checks LUKS1, LUKS2, and both VeraCrypt privilege modes.
+The cases verify that create without replacement permission preserves an existing file and leaves no live lease.
 Use `--suite policy` on a Linux host for the original eight cases plus four L08 file refusals and one device refusal.
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.

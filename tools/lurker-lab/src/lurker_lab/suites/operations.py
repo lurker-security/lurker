@@ -50,6 +50,8 @@ from .netbsd_storage_smoke import netbsd_storage_smoke
 from .netbsd_mapping_case import netbsd_mapping_case
 from .netbsd_mapping_recipe import OPERATION as NETBSD_CRYFS_MAPPING
 from .linux_create_policy import linux_create_policy
+from .linux_destination_recipe import OPERATION as LINUX_CREATE_REFUSAL
+from .linux_destination_refusal import linux_destination_refusal
 from .linux_device_policy import linux_device_policy
 from .linux_keyslots import linux_keyslots
 from .linux_cross_mode import cross_mode
@@ -77,7 +79,8 @@ def supported_operations(host_id):
         result.add(OPENBSD_CRYFS_AUTHORIZATION)
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
-                       "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount"})
+                       "desktop-storage", "sqlite-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace",
+                       "linux-tagged-mount", LINUX_CREATE_REFUSAL})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -113,6 +116,8 @@ def execute_case(case, context):
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == "linux-create-policy":
         return linux_create_policy(case, inputs, identity, state)
+    if operation == LINUX_CREATE_REFUSAL:
+        return linux_destination_refusal(case, inputs, identity, state)
     if operation == 'linux-device-policy':
         return linux_device_policy(case,inputs,identity,state,context['lock'])
     if operation == "linux-keyslots":
