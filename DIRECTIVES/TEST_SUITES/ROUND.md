@@ -46,10 +46,13 @@ Use `--suite policy` on a Linux host for the original eight cases plus four L08 
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
+Use `--suite linux-keyslots` on a Linux host for the original eight cases plus the LUKS1 and LUKS2 header controls for L01.
+The controls use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
+Mounted plaintext checks remain open.
 Use `--suite implemented` to combine file, frontend, Linux and FreeBSD S03/S04, and all five Linux L08 cases.
 This gives 35 cases per Linux host, 28 on FreeBSD, 26 on each other BSD, and 25 on the Mac.
 Build and install once. Run each case once. Restore the initial package state after the final case.
-All six selections use the same scripted worker, collection, cleanup, and report procedure.
+All development selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
 On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
 The Mac S08 recipe omits the second keyfile create that must fail on a VM.

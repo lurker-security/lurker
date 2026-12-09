@@ -20,11 +20,13 @@ from .schema import case_key, fields, slug
 from .storage_recipe import storage_smoke_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
+from .linux_keyslots_recipe import linux_keyslots_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "implemented")
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "linux-keyslots", "implemented")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
-                  "storage-pilot": "storage", "policy-pilot": "policy", "implemented-pilot": "implemented"}
+                  "storage-pilot": "storage", "policy-pilot": "policy", "keyslots-pilot": "linux-keyslots",
+                  "implemented-pilot": "implemented"}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -34,6 +36,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('storage development selection currently requires Linux or FreeBSD hosts')
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
+    if suite == "linux-keyslots" and not set(hosts) <= LINUX:
+        raise ValueError("keyslot development selection requires Linux hosts")
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
     if suite == "smoke":
         return catalog, rows
@@ -46,6 +50,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))
+        if suite == "linux-keyslots":
+            additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host)])
             if host != "macos":
