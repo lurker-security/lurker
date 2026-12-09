@@ -9,6 +9,7 @@ from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
 from .desktop_storage_recipe import desktop_storage_recipe
+from .dragonfly_abi import dragonfly_abi_recipe
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
                            cms_shared_recipe, gpg_mixed_recipe, gpg_passphrase_recipe,
                            gpg_recipient_recipe)
@@ -22,9 +23,10 @@ from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux
 from .linux_device_policy_recipe import linux_device_policy_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "implemented")
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "implemented", "dragonfly-abi")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
-                  "storage-pilot": "storage", "policy-pilot": "policy", "implemented-pilot": "implemented"}
+                  "storage-pilot": "storage", "policy-pilot": "policy", "implemented-pilot": "implemented",
+                  "dragonfly-abi-pilot": "dragonfly-abi"}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -34,13 +36,22 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('storage development selection currently requires Linux or FreeBSD hosts')
     if suite == 'policy' and not set(hosts) <= LINUX:
         raise ValueError('policy development selection currently requires Linux hosts')
-    catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
+    if suite == "dragonfly-abi":
+        if list(hosts) != ["dragonflybsd"]:
+            raise ValueError("DragonFly Go ABI selection requires the DragonFly host")
+        selected = ["dragonflybsd"]
+        catalog, rows = {"schema": 1, "recipes": {}}, []
+    else:
+        catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
+        selected = sorted({row["host"] for row in rows})
     if suite == "smoke":
         return catalog, rows
     catalog["kind"] = next(kind for kind, selection in CATALOG_SUITES.items() if selection == suite)
-    for host in sorted({row["host"] for row in rows}):
+    for host in selected:
         available = registered.get(host, set()) if isinstance(registered, dict) else registered
         additions = []
+        if suite == "dragonfly-abi":
+            additions.append(dragonfly_abi_recipe(lockfile_sha256))
         if suite in {"storage", "implemented"} and host in LINUX | {'freebsd'}:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
         if suite in {"policy", "implemented"} and host in LINUX:

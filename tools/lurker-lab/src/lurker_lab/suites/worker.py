@@ -23,6 +23,7 @@ from .build_temporary import prepare_temporary, retire_temporary
 from .capacity import case_capacity, checkout_capacity
 from .capacity_settling import capacity_after_retirement
 from .development_catalog import CATALOG_SUITES, development_catalog
+from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
 from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .commands import utc_now, utc_text
@@ -64,6 +65,8 @@ def native_identity(host):
 
 def required_tools(recipe):
     operation = recipe["operation"]
+    if operation == DRAGONFLY_GO_ABI:
+        return {"git", "python", "cc", "go", "patch"}
     if operation == 'file-dependencies':
         if recipe['host'] == 'macos':
             return {'python'}
@@ -134,9 +137,13 @@ def execute(request, job):
         raise ValueError("native launch runtime differs from the frozen setup handoff")
     if frozen["catalog"]["kind"] not in CATALOG_SUITES:
         raise ValueError("this worker requires an implemented qualification catalog before a full round")
-    first = next(recipe for recipe in frozen["catalog"]["recipes"].values() if recipe["id"] == "B01")
+    lockfiles = {recipe["parameters"]["lockfile_sha256"] for recipe in frozen["catalog"]["recipes"].values()
+                 if "lockfile_sha256" in recipe["parameters"]}
+    if len(lockfiles) != 1:
+        raise ValueError("native catalog requires one frozen product lockfile")
+    lockfile_sha256 = lockfiles.pop()
     expected_catalog, expected_rows = development_catalog(
-        plan["hosts"], first["parameters"]["lockfile_sha256"],
+        plan["hosts"], lockfile_sha256,
         {name: supported_operations(name) for name in plan["hosts"]},
         suite=CATALOG_SUITES[frozen["catalog"]["kind"]])
     if expected_catalog != frozen["catalog"] or expected_rows != plan["plan"]:
@@ -171,7 +178,7 @@ def execute(request, job):
     if observed["ready"]:
         private_directory(checkout.parent)
         checkout_source(job / "inputs/source.bundle", checkout, source, git_path=observed["selected"]["git"])
-        if sha256_file(checkout / "Cargo.lock") != first["parameters"]["lockfile_sha256"]:
+        if sha256_file(checkout / "Cargo.lock") != lockfile_sha256:
             raise ValueError("native source lockfile differs from the predefined build input")
     environment = observed["environment"] | {"CARGO_TARGET_DIR": str(job / "cargo-target"),
                                               "TMPDIR": temporary["path"] if temporary else str(job / "temporary-unavailable")}

@@ -55,6 +55,20 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
         self.assertFalse(read_json(root / "fixtures.json")["payloads"]["bitcoin.pdf"]["available"])
 
+    def test_dragonfly_abi_selection_freezes_only_y03_without_file_fixtures(self):
+        with patch('lurker_lab.suites.planner.pilot_fixtures', side_effect=AssertionError('Y03 needs no file fixture')):
+            root = self.prepare(host='dragonflybsd', suite='dragonfly-abi')
+        frozen = verify_archive(root)
+        self.assertEqual(frozen['catalog']['kind'], 'dragonfly-abi-pilot')
+        self.assertEqual([row['id'] for row in frozen['plan']['plan']], ['Y03'])
+        self.assertEqual(read_json(root / 'fixtures.json')['payloads'], {})
+        self.assertIn('Y03', frozen['presentation']['limits'][0])
+
+    def test_dragonfly_abi_rejects_other_hosts_before_bundling(self):
+        with patch('lurker_lab.suites.planner.bundle_source', side_effect=AssertionError('must not read source')):
+            with self.assertRaisesRegex(ValueError, 'requires the DragonFly host'):
+                self.prepare(host='debian', suite='dragonfly-abi')
+
     def test_frontend_selection_freezes_only_the_implemented_frontend_cases(self):
         root = self.prepare(suite="frontend")
         frozen = verify_archive(root)

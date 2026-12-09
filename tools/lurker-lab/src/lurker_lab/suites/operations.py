@@ -25,6 +25,7 @@ from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
 from .freebsd_smoke import cli_smoke as freebsd_cli_smoke
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
+from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
 from .linux_smoke import cli_smoke
 from .macos_release import build_macos
 from .macos_install import cycle_macos, install_macos
@@ -55,6 +56,8 @@ def supported_operations(host_id):
     if host_id not in HOST_IDS:
         raise ValueError("unknown native case host")
     result = set(SOURCE) | set(FILE) | {"release-build"}
+    if host_id == "dragonflybsd":
+        result.add(DRAGONFLY_GO_ABI)
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     if host_id != "macos":
         result.add("desktop-smoke")
@@ -72,6 +75,8 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
+    if operation == DRAGONFLY_GO_ABI:
+        return run_dragonfly_abi(case, inputs, identity, context["roots"])
     if operation in {"cli-storage", "helper-storage"}:
         if identity.host_id == 'freebsd':
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])

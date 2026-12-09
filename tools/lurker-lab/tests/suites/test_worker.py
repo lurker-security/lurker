@@ -52,13 +52,24 @@ class NativeWorkerControlTests(unittest.TestCase):
         frozen = verify_archive(archive)
         transfer = archive.parent / (archive.name + "-inputs.tar.gz")
         packed = pack_inputs(archive, transfer)
-        return {"schema": 1, "round": frozen["plan"]["round"], "host": read_json(archive / "inventory.json")["hosts"]["debian"],
+        return {"schema": 1, "round": frozen["plan"]["round"], "host": read_json(archive / "inventory.json")["hosts"][self.identity.host_id],
                 "identity": self.identity.record(), "token": "1" * 32, "plan_sha256": frozen["plan_sha256"],
                 "archive": str(transfer), "archive_sha256": packed["sha256"], "tools_path": str(archive / "tools.zip"),
                 "tools_sha256": sha256_file(archive / "tools.zip"), "python": sys.executable, "report_runtime": self.runtime}
 
     def test_stale_setup_produces_all_predefined_receipts_and_an_offline_incomplete_report(self):
         self.check_stale_setup(self.request, 8)
+
+    def test_dragonfly_abi_worker_accepts_a_round_without_a_workspace_check(self):
+        self.identity = Identity('dragonflybsd', 'DragonFly', 'x86_64', '6.5-DEVELOPMENT', 'dragonfly', '6.5',
+                                 os.getuid(), str(self.root / 'dragonfly-home'), 'e' * 64, 'native-control-boot',
+                                 '/usr/local/bin/sudo')
+        receipt = setup_receipt() | {'host_id': self.identity.host_id, 'identity': self.identity.record(),
+                                     'profile_sha256': load_profile('dragonflybsd')['sha256'],
+                                     'prerequisites': {'report-runtime': self.runtime}}
+        atomic_json(self.fixture.site.output_root / 'setup/001/hosts/dragonflybsd/receipt.json', receipt)
+        archive = self.fixture.prepare(identifier='pilot-dragonfly-abi-control', host='dragonflybsd', suite='dragonfly-abi')
+        self.check_stale_setup(self.packet(archive), 1)
 
     def test_file_selection_produces_every_receipt_and_both_reports_without_a_model(self):
         archive = self.fixture.prepare(identifier="pilot-file-control", suite="file")
@@ -119,7 +130,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                 lock.return_value.release.assert_called_once()
         self.assertEqual((result["status"], result["lock_retained"]), ("INCOMPLETE", expected_retained))
         bundle = Path(result["bundle"])
-        results = read_json(bundle / "native" / result["round"] / "reports/1/hosts/debian/results.json")
+        results = read_json(bundle / "native" / result["round"] / "reports/1/hosts" / self.identity.host_id / "results.json")
         self.assertEqual(results["counts"], {"planned": planned, "PASS": 0, "FAIL": 0, "BLOCKED": planned, "MISSING": 0, "INVALID": 0})
         self.assertTrue(Path(result["report"]).is_file())
         self.assertEqual(read_json(bundle / "host.json")["cleanup"], "retained" if expected_retained else "clean")
