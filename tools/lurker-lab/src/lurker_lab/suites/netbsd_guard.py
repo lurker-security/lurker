@@ -3,15 +3,18 @@
 from .bundles import load_json
 
 
-def root_path(value, directory=False, single=False):
+def root_path(value, directory=False, single=False, *, file_gid=0):
     from pathlib import Path
     import stat
     path = Path(value)
     if not path.is_absolute() or path != path.resolve(strict=True):
         raise ValueError('administrator NetBSD path is not canonical')
+    if type(file_gid) is not int or file_gid < 0 or (directory and file_gid != 0):
+        raise ValueError('administrator NetBSD path has an invalid expected file group')
     for entry in (path, *path.parents):
         info = entry.lstat()
-        if info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
+        expected_gid = file_gid if entry == path else 0
+        if info.st_uid != 0 or info.st_gid != expected_gid or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError('administrator NetBSD path has an unsafe owner, group, mode or link')
     info = path.stat()
     if not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode)) or (single and info.st_nlink != 1):

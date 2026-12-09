@@ -7,10 +7,15 @@ from .netbsd_storage import device_units
 
 
 def netbsd_storage_released(claim, chain, query):
+    import grp
+    import os
     root_path("/sbin/cgdconfig")
     root_path("/usr/sbin/vndconfig")
-    root_path("/usr/bin/fstat")
-    root_path("/usr/bin/pmap")
+    for tool in ("/usr/bin/fstat", "/usr/bin/pmap"):
+        gid = os.lstat(tool).st_gid
+        if gid and grp.getgrgid(gid).gr_name != "kmem":
+            raise ValueError("NetBSD process observer does not have the native kmem group")
+        root_path(tool, file_gid=gid)
     root_path("/bin/ps")
 
     def configured(program, unit):
