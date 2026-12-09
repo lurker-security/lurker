@@ -1,7 +1,11 @@
 """Read the fresh FreeBSD GELI password profile without returning private metadata."""
 
 
-def decode_geli_smoke_profile(packet, source_bytes, *, sector_size=4096):
+def freebsd_geli_image_bytes(filesystem):
+    return 4 * 1024**3 if filesystem == 'btrfs' else 512 * 1024**2
+
+
+def decode_geli_smoke_profile(packet, source_bytes, *, sector_size=4096, expected_bytes=536870912):
     import hashlib
     import hmac
     import struct
@@ -9,7 +13,9 @@ def decode_geli_smoke_profile(packet, source_bytes, *, sector_size=4096):
     # https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli.h
     if sector_size is not None and (type(sector_size) is not int or sector_size not in (512, 4096)):
         raise ValueError('GELI profile requires an expected encrypted sector size of 512 or 4096 bytes')
-    if type(packet) is not bytes or len(packet) != 512 or type(source_bytes) is not int or source_bytes != 536870912:
+    if (type(packet) is not bytes or len(packet) != 512 or type(source_bytes) is not int
+            or type(expected_bytes) is not int or expected_bytes not in (536870912, 4294967296)
+            or source_bytes != expected_bytes):
         raise ValueError('GELI profile requires the fixed smoke image and final 512-byte provider sector')
     if packet[:16] != b'GEOM::ELI\0\0\0\0\0\0\0' or struct.unpack_from('<I', packet, 16)[0] != 7:
         raise ValueError('GELI profile has a different native format or metadata version')
@@ -33,17 +39,18 @@ def decode_geli_smoke_profile(packet, source_bytes, *, sector_size=4096):
             'invocation_policy_proven': False}
 
 
-def read_geli_smoke_profile(descriptor, *, sector_size=4096):
+def read_geli_smoke_profile(descriptor, *, sector_size=4096, expected_bytes=536870912):
     import fcntl
     import os
     import stat
     if type(descriptor) is not int or descriptor < 0 or fcntl.fcntl(descriptor, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDONLY:
         raise ValueError('GELI profile requires an original read-only file descriptor')
     before = os.fstat(descriptor)
-    if not stat.S_ISREG(before.st_mode) or before.st_size != 536870912 or before.st_nlink != 1:
+    if (type(expected_bytes) is not int or expected_bytes not in (536870912, 4294967296)
+            or not stat.S_ISREG(before.st_mode) or before.st_size != expected_bytes or before.st_nlink != 1):
         raise ValueError('GELI profile requires the held fixed-size single-link regular smoke image')
     packet = os.pread(descriptor, 512, before.st_size - 512)
-    profile = decode_geli_smoke_profile(packet, before.st_size, sector_size=sector_size)
+    profile = decode_geli_smoke_profile(packet, before.st_size, sector_size=sector_size, expected_bytes=expected_bytes)
     fields = lambda info: (info.st_dev, info.st_ino, info.st_uid, info.st_gid, info.st_mode, info.st_nlink, info.st_size)
     if fields(os.fstat(descriptor)) != fields(before) or os.pread(descriptor, 512, before.st_size - 512) != packet:
         raise ValueError('GELI source identity or metadata changed during read-only observation')

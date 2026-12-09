@@ -27,7 +27,8 @@ def freebsd_geli_recipe(filesystem):
         'schema': 1, 'key': key, 'id': 'F01', 'host': 'freebsd', 'suite': 'platform', 'operation': OPERATION,
         'artifact_kind': 'installed', 'timeout_seconds': 900, 'requires': [key_for('freebsd', 'B05')],
         'fixture': 'encrypted-file', 'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-        'parameters': {'filesystem': filesystem, 'size_gb': '0.5', 'frontend': 'cli', 'force': False,
+        'parameters': {'filesystem': filesystem, 'size_gb': '4' if filesystem == 'btrfs' else '0.5',
+                       'frontend': 'cli', 'force': False,
                        'input_channel': 'private-hidden-terminal', 'output_policy': 'withhold',
                        'private_diagnostics': {'create': dict(CREATE_DIAGNOSTICS)}},
         'assertions': [

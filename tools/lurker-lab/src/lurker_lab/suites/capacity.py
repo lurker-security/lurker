@@ -5,6 +5,7 @@ from pathlib import Path
 import stat
 
 from lurker_lab.environment.resources import volume
+from .freebsd_geli_profile import freebsd_geli_image_bytes
 
 
 GIB = 1024**3
@@ -116,7 +117,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
     elif operation in {"cli-storage", "helper-storage", "freebsd-geli-profile"}:
         fixture = "freebsd-storage-fixtures" if host_id == "freebsd" else "storage-fixtures"
-        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, GIB)
+        needed = freebsd_geli_image_bytes(recipe['parameters']['filesystem']) if operation == 'freebsd-geli-profile' else GIB
+        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, max(GIB, needed))
     elif operation == "linux-create-policy":
         work = GIB
     elif operation == 'linux-device-policy':

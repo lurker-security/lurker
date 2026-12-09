@@ -97,6 +97,13 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertFalse(self.measure("workspace-tests", free=2 * GIB)["ready"])
         self.assertTrue(self.measure("script-tests", free=2 * GIB)["ready"])
 
+    def test_btrfs_profile_reserves_its_full_fixture_extent(self):
+        recipe = {"operation": "freebsd-geli-profile", "phase": "exercise", "parameters": {"filesystem": "btrfs"}}
+        with patch("lurker_lab.suites.capacity.volume", side_effect=lambda path: observed(path, 3 * GIB)):
+            result = case_capacity(self.roots, "/lab/job", self.environment, "freebsd", recipe)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], 4 * GIB)
+
     def test_existing_target_is_credited_against_total_source_phase_budget(self):
         result = self.measure("workspace-tests", free=3 * GIB, target=7 * GIB)
         self.assertTrue(result["ready"])

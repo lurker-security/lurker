@@ -1,6 +1,7 @@
 """Require original MD and process references to be absent before source removal."""
 
 from .freebsd_md_backing import freebsd_md_backing
+from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_md_identity import freebsd_md_units
 from .freebsd_fstat import freebsd_fstat_empty
 from .linux_loop_identity import storage_source_record
@@ -20,7 +21,7 @@ def freebsd_storage_unreferenced(claim, query):
     if (not isinstance(source, dict) or set(source) != {'device', 'inode', 'mode', 'uid', 'gid', 'links', 'bytes'}
             or any(type(value) is not int or not 0 <= value < 2**64 for value in source.values())
             or not source['inode'] or source['mode'] != stat.S_IFREG | 0o600 or source['links'] != 1
-            or source['uid'] != owner['uid'] or source['bytes'] != 536870912):
+            or source['uid'] != owner['uid'] or source['bytes'] != freebsd_geli_image_bytes(claim.get('profile_filesystem'))):
         raise ValueError('FreeBSD source retirement lacks its original private regular file')
     paths = [claim[name] for name in ('image', 'source_parent', 'mountpoint')]
     for path in paths:

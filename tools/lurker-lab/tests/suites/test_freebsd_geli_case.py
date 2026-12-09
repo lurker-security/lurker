@@ -68,7 +68,8 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
             inputs, state, owner = object(), object(), object()
             claim = {'source_parent': '/private/source', 'source_parent_identity': {},
                      'image': '/private/source/image', 'source': None}
-            source = {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o100600, 'links': 1, 'bytes': 536870912}
+            size_gb, size_bytes = ('4', 4294967296) if filesystem == 'btrfs' else ('0.5', 536870912)
+            source = {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o100600, 'links': 1, 'bytes': size_bytes}
             profile = {'sector_bytes': observed_sector, 'cipher': 'aes-xts', 'key_bits': 256,
                        'iterations': 600000, 'metadata_checksum_valid': True}
             installed = {'bytes_match': True, 'admin_owned': True}
@@ -85,7 +86,7 @@ class FreeBSDGeliCaseControls(unittest.TestCase):
             def private_terminal(label, argv, cwd, environment, build, prompts, secrets, **kwargs):
                 self.assertEqual(label, 'create')
                 self.assertEqual(argv, [identity.sudo, '-n', '--', '/usr/local/bin/lurker', 'create',
-                                        '--type', 'geli', '--filesystem', filesystem, claim['image'], '0.5'])
+                                        '--type', 'geli', '--filesystem', filesystem, claim['image'], size_gb])
                 self.assertEqual(prompts, ['Passphrase: ', 'Confirm passphrase: '])
                 self.assertEqual(secrets[0], secrets[1])
                 self.assertNotIn(secrets[0].decode(), argv)
