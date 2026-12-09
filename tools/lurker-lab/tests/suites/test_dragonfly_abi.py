@@ -1,6 +1,9 @@
 import hashlib
+import json
+from datetime import timedelta
 from pathlib import Path
 import re
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -9,6 +12,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites import dragonfly_abi as abi
 from lurker_lab.suites.assertions import validate_expected
 from lurker_lab.suites.cases import CaseBlocked
+from lurker_lab.suites.commands import execute, utc_now, utc_text
 from lurker_lab.suites.schema import case_key
 
 
@@ -75,6 +79,17 @@ class DragonFlyABITests(unittest.TestCase):
         self.case.add_log.assert_called_once_with('native-go-tests', data)
         log.write_bytes(b'replaced')
         self.assertIsNone(abi.native_test_log(self.case, {'commands': [command]}, self.case.work))
+
+    def test_component_bridge_uses_argv_with_a_normal_command_environment(self):
+        script = self.root / 'component.py'
+        script.write_text("import json, os, sys\nprint(json.dumps([sys.argv, *[os.environ[name] for name in "
+                          "('LURKER_NATIVE_CACHE_DIR', 'LURKER_TEST_JOB_DIR', 'LURKER_TEST_SOURCE_COMMIT')]]))\n")
+        values = [str(self.root / 'cache path'), str(self.case.work), 'a' * 40]
+        argv = [sys.executable, '-I', '-B', '-c', abi.RUN_BUILD_COMPONENT, str(script), *values]
+        run = execute(argv, self.root, {'HOME': str(self.root), 'PATH': '/usr/bin:/bin'}, self.root / 'invocation',
+                      5, utc_text(utc_now() + timedelta(seconds=10)))
+        self.assertEqual(run['exit'], 0)
+        self.assertEqual(json.loads(Path(run['log']).read_text()), [[str(script)], *values])
 
 
 if __name__ == '__main__':
