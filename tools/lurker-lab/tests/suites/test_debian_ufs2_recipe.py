@@ -17,12 +17,18 @@ class DebianUfs2RecipeTests(unittest.TestCase):
         self.assertEqual(parameters["driver_capability"], "host.linux-ufs2")
         self.assertEqual(parameters["formatter"], "makefs-freebsd")
         self.assertEqual(parameters["profile"]["native_filesystem"], "fuse-ufs")
+        self.assertEqual(parameters["create_selection"], "explicit-native-cli")
+        self.assertEqual(parameters["create_input_channel"], "private-hidden-terminal")
         self.assertEqual(parameters["input_channel"], "private-json-pipe")
 
     def test_reopen_and_caller_assertions_are_inherited_from_s04(self):
         assertions = [step["id"] for step in debian_ufs2_recipe()["assertions"]]
         original = [step["id"] for step in storage_smoke_recipe("debian", "S04")["assertions"]]
-        self.assertEqual(assertions, original[:1] + ["installed-deb-match", "corrected-ufs2-driver-match"] + original[1:])
+        helper_response = {"create-response-json-valid", "create-response-ok",
+                           "create-response-error-absent", "create-stderr-empty"}
+        self.assertEqual(assertions, original[:1] + [
+            "installed-deb-match", "corrected-ufs2-driver-match", "ufs-formatter-ready",
+        ] + [name for name in original[1:] if name not in helper_response])
         self.assertIn("open-append-caller-match", assertions)
         self.assertIn("open-verify-source-chain-match", assertions)
         self.assertIn("close-verify-native-resources-released", assertions)
