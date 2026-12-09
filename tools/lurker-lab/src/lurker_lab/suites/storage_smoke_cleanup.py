@@ -8,7 +8,7 @@ from .storage_inventory import capture_storage
 
 def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,before):
     case.guard()
-    if (identity.system not in {'Linux','FreeBSD'} or platform.system()!=identity.system or identity.uid!=os.getuid() or os.geteuid()!=os.getuid()
+    if (identity.system not in {'Linux','FreeBSD','NetBSD'} or platform.system()!=identity.system or identity.uid!=os.getuid() or os.geteuid()!=os.getuid()
             or os.geteuid()==0 or case.status not in {'PASS','FAIL'}
             or case.recipe.get('operation') not in {'cli-storage','helper-storage','sqlite-profile',
                                                       'linux-ufs1-file','fedora-ufs2-namespace','freebsd-geli-profile','debian-ufs2-helper'}

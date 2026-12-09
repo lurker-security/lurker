@@ -17,6 +17,8 @@ from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .freebsd_storage_smoke import freebsd_backend_matches, freebsd_chain_matches
+from .netbsd_fixture_case import NetBSDStorageFixture
+from .netbsd_storage_smoke import netbsd_backend_matches, netbsd_chain_matches
 from .storage_helper_frontend import HelperStorageFrontend
 from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
@@ -51,6 +53,7 @@ def storage_original_command_terminal(result):
 
 def storage_default_backend_matches(profile,system='Linux'):
     if system=='FreeBSD':return freebsd_backend_matches(profile)
+    if system=='NetBSD':return netbsd_backend_matches(profile)
     return (isinstance(profile,dict) and profile.get('format')=='luks2' and profile.get('cipher')=='aes-xts-plain64'
             and profile.get('key_bits')==512 and profile.get('kdf')=='argon2id'
             and profile.get('metadata_copies')==2 and profile.get('metadata_checksums_valid') is True)
@@ -81,6 +84,7 @@ def helper_opened_source_matches(result,chain,phase):
 
 def storage_open_chain_matches(chain,claim,identity):
     if identity.system=='FreeBSD':return freebsd_chain_matches(chain,claim,identity)
+    if identity.system=='NetBSD':return netbsd_chain_matches(chain,claim,identity.boot)
     try:
         route=claim.get('filesystem',{'type':'btrfs'})
         kind=route['type'];filesystem=chain[kind];mount=chain['mount'];mapper=chain['mapper']
@@ -109,7 +113,7 @@ def storage_open_chain_matches(chain,claim,identity):
 def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     """Run the frozen lifecycle through its installed frontend and native observations."""
     case.guard();expected=storage_case_recipe(identity.host_id,case.recipe.get('id'))
-    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system not in {'Linux','FreeBSD'}
+    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system not in {'Linux','FreeBSD','NetBSD'}
             or platform.system()!=identity.system or case.status!='PASS' or case.retained
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
         raise ValueError('installed storage lifecycle requires its original frozen assigned native recipe')
@@ -166,7 +170,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
     fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 else {}
-    try:fixture=(LinuxStorageFixture if linux else FreeBSDStorageFixture)(case,inputs,identity,environment,owner,**fixture_options)
+    fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture}
+    try:fixture=fixtures[identity.system](case,inputs,identity,environment,owner,**fixture_options)
     except (OSError,ValueError):
         case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
     ready=False;secret=None;cleanup=None
@@ -220,9 +225,11 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             closed=frontend.command('close-'+phase,claim['image'],claim['mountpoint'])
             case.check('close-'+phase+'-original-processes-terminal',storage_original_command_terminal(closed) and not case.retained)
             released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')
+            release = released['state']['release']
+            resources = {'Linux': ('kernel_loops',), 'FreeBSD': ('kernel_mds',),
+                         'NetBSD': ('kernel_vnodes', 'kernel_cgd')}[identity.system]
             case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
-                       and released['state']['release']['kernel_loops' if linux else 'kernel_mds']==0
-                       and released['state']['release']['process_references']==0)
+                       and all(release[name] == 0 for name in (*resources, 'process_references')))
         final=observe('verify-closed','source-identity-stable')
         case.check('source-identity-stable',final['claim']['source']==original and final['claim']['profile']==profile
                    and final['state']['status']=='closed' and final['state']['next_phase']==3)
