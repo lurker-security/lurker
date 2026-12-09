@@ -2,13 +2,15 @@
 
 import hashlib
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.suites.freebsd_script_inputs import CRYPTOMATOR_ARCHIVES, freebsd_script_inputs, guardian_inputs
+from lurker_lab.suites.freebsd_script_inputs import CRYPTOMATOR_ARCHIVES, DOWNLOAD_ARCHIVES, freebsd_script_inputs, guardian_inputs
 
 
 class Blocked(Exception):
@@ -62,6 +64,16 @@ class FreeBSDSourceInputControls(unittest.TestCase):
                 freebsd_script_inputs(case, None, {})
         self.assertEqual(case.block.call_args.args[1]['capability'], 'freebsd-guardian-source-tests')
         case.operation.assert_not_called()
+
+    def test_archive_preparation_executes_only_the_requested_product_verifier_inputs(self):
+        builder, lock, cache = self.root / 'builder.py', self.root / 'pin.json', self.root / 'cache'
+        builder.write_text("def verified_download(record, cache, offline):\n"
+                           "    assert not offline\n"
+                           "    (cache / record['name']).write_text('verifier invoked')\n")
+        atomic_json(lock, {'archives': {name: {'name': name} for name in (*CRYPTOMATOR_ARCHIVES, 'unrequested')}})
+        subprocess.run([sys.executable, '-B', '-c', DOWNLOAD_ARCHIVES, str(builder), str(lock), str(cache),
+                        *CRYPTOMATOR_ARCHIVES], check=True, timeout=10)
+        self.assertEqual({item.name for item in cache.iterdir()}, set(CRYPTOMATOR_ARCHIVES))
 
     def test_pinned_archives_and_native_profile_reach_child_only_after_verification(self):
         case = SimpleNamespace(work=self.root / 'case', retained=[], block=Mock(side_effect=Blocked),
