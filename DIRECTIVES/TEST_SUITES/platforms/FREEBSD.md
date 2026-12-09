@@ -135,4 +135,4 @@ Use the four fixed files from [the storage fixture specification](../FIXTURES.md
   < "$reopened_mount_receipt" > "$verify_result"
 ```
 
-Close normally after the write phase. Reopen before append. Use the service rehearsal and reopen before the assigned reboot. After the reboot check, mount the same image normally and run the verify phase. Require the five fixed lengths and hashes before and after reboot. Verify normal close and resource release at the end.
+Close normally after the write phase. Reopen before append. Use the service rehearsal and reopen before the assigned reboot. After the reboot check, mount the same image normally and run the verify phase. Require the five fixed lengths and hashes before and after reboot. After the final normal close, run the cohort script with `--closed --source "$image"`. It requires an empty underlay, no memory disk attached to the image, and no Lurker session for the image. Save the release record with the payload results.

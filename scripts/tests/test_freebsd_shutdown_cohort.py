@@ -14,6 +14,7 @@ NATIVE = runpy.run_path(str(SCRIPT))
 CONFIGURE = NATIVE["configured_cohort"]
 BUDGET = NATIVE["measured_budget"]
 MEASURE = NATIVE["measure_cohort"]
+CLOSED = NATIVE["closed_fixture"]
 AFTER_REBOOT = NATIVE["reopened_guest"]
 
 
@@ -103,8 +104,8 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
             return self.query(argv, diagnostics=diagnostics)
 
         md_query = ("/sbin/geom", "md", "list", "md9999")
-        with (patch.dict(MEASURE.__globals__, {"FIXTURE": root, "administrator_path": Mock()}),
-              patch.dict(self.commands, {command: "root\t" + str(target) + "\n"}),
+        with (patch.dict(MEASURE.__globals__, {"FIXTURE": root, "administrator_path": Mock(), "SESSIONS": root / "sessions"}),
+              patch.dict(self.commands, {command: "root\t" + str(target) + "\n", ("/sbin/geom", "md", "list"): ""}),
               patch("pwd.getpwnam", return_value=SimpleNamespace(pw_uid=os.getuid()))):
             with patch.dict(self.commands, {md_query: geom.replace(f"-INO{info.st_ino}", "-INO0")}):
                 with self.assertRaisesRegex(ValueError, "differs from the assigned backing file"):
@@ -122,6 +123,27 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "assigned shutdown fixture"):
             MEASURE("root", Path("/another/image"), Path("/another/mountpoint"), query)
         query.assert_not_called()
+
+    def test_closed_fixture_refuses_an_original_live_memory_disk_or_session(self):
+        root = self.service.parent
+        mount = root / "mount"
+        mount.mkdir()
+        sessions = root / "sessions"
+        sessions.mkdir()
+        source = root / "vault.img"
+        source.touch()
+        backing = {"path": str(source), "device": 9, "inode": 17, "bytes": 512 * 1024**2}
+        commands = {("/sbin/mount", "-p"): root_table(), ("/sbin/geom", "md", "list"): "ident: MD-DEV9-INO72\n"}
+        query = lambda argv: commands[tuple(argv)]
+        with patch.dict(CLOSED.__globals__, {"SESSIONS": sessions, "administrator_path": Mock(),
+                                             "backing_file": Mock(return_value=backing)}):
+            self.assertEqual(CLOSED("root", source, mount, query), backing)
+            with patch.dict(commands, {("/sbin/geom", "md", "list"): "  ident: MD-DEV9-INO17\n"}):
+                with self.assertRaisesRegex(ValueError, "memory disk is still attached"):
+                    CLOSED("root", source, mount, query)
+            (sessions / "active.json").write_text('{"source": "' + str(source) + '"}')
+            with self.assertRaisesRegex(ValueError, "session still refers"):
+                CLOSED("root", source, mount, query)
 
     def test_reopen_requires_a_new_boot_and_the_same_guest_service_and_backing(self):
         config = CONFIGURE("root", self.target, self.query)

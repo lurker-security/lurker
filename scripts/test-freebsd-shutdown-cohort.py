@@ -18,6 +18,7 @@ SERVICE = Path("/usr/local/etc/rc.d/lurker_shutdown")
 PACKAGE_SCRIPT = Path("/usr/local/share/lurker/host-setup/freebsd/lurker_shutdown")
 CLI = Path("/usr/local/bin/lurker")
 FIXTURE = Path("/var/db/lurker-lab/freebsd-shutdown-fixture")
+SESSIONS = Path("/var/run/lurker-bsd")
 BOOT = re.compile(r"\{ sec = ([1-9][0-9]*), usec = ([0-9]{1,6}) \} .+")
 
 
@@ -152,6 +153,26 @@ def mounted_fixture(account, source, mountpoint, query=native):
     return provider, backing
 
 
+def closed_fixture(account, source, mountpoint, query=native):
+    backing = backing_file(account, source, mountpoint)
+    if (mount_rows(query(["/sbin/mount", "-p"]), mountpoint) or not mountpoint.is_dir()
+            or any(mountpoint.iterdir())):
+        raise ValueError("The original mountpoint is not an empty unmounted directory")
+    md = query(["/sbin/geom", "md", "list"])
+    identity = f"ident: MD-DEV{backing['device']}-INO{backing['inode']}"
+    if any(line.strip() == identity for line in md.splitlines()):
+        raise ValueError("The original FreeBSD memory disk is still attached to this image")
+    if os.path.lexists(SESSIONS):
+        administrator_path(SESSIONS)
+        for path in SESSIONS.glob("*.json"):
+            session = json.loads(administrator_file(path))
+            if any(session.get(key) == str(source) for key in ("source", "create_target")):
+                raise ValueError("A Lurker session still refers to the original image")
+    if backing_file(account, source, mountpoint) != backing:
+        raise ValueError("The original image changed during the closed fixture observation")
+    return backing
+
+
 def measure_cohort(account, source, mountpoint, query=native):
     provider, backing = mounted_fixture(account, source, mountpoint, query)
     config = configured_cohort(account, mountpoint, query)
@@ -161,6 +182,8 @@ def measure_cohort(account, source, mountpoint, query=native):
     if (mount_rows(query(["/sbin/mount", "-p"]), mountpoint)
             or os.path.lexists(provider) or os.path.lexists(provider.with_suffix(""))):
         raise ValueError("The rehearsal left the original mount or a GELI provider active")
+    if closed_fixture(account, source, mountpoint, query) != backing:
+        raise ValueError("The original backing file changed during the measured close")
     if configured_cohort(account, mountpoint, query) != config:
         raise ValueError("The configured shutdown cohort changed during the measured close")
     record = {"status": "completed", "exit": 0, "boot": config["boot"], "cohort_sha256": config["cohort_sha256"],
@@ -206,10 +229,12 @@ def main():
     mode.add_argument("--rehearsal", type=Path, help="Administrator-owned timing receipt from the original cohort close")
     mode.add_argument("--measure", action="store_true", help="Close the assigned test fixture normally and measure the cohort")
     mode.add_argument("--observe-mount", action="store_true", help="Identify the assigned live GELI payload fixture")
+    mode.add_argument("--closed", action="store_true", help="Verify normal release of the assigned GELI payload fixture")
     mode.add_argument("--after-reboot", type=Path, help="Administrator-owned original ready receipt from --rehearsal")
     args = parser.parse_args()
-    if bool(args.source) != (args.measure or args.observe_mount or args.rehearsal is not None or args.after_reboot is not None):
-        parser.error("Use --source with --measure, --observe-mount, --rehearsal, or --after-reboot")
+    if bool(args.source) != (args.measure or args.observe_mount or args.closed
+                            or args.rehearsal is not None or args.after_reboot is not None):
+        parser.error("Use --source with --measure, --observe-mount, --closed, --rehearsal, or --after-reboot")
     try:
         if platform.system() != "FreeBSD" or os.geteuid() != 0:
             raise ValueError("The shutdown cohort check requires a FreeBSD administrator")
@@ -225,15 +250,16 @@ def main():
             else:
                 result["status"] = "mounted"
             result |= {"mounted_provider": str(provider), "backing": backing, "guest": guest_identity()}
-        if args.after_reboot:
-            receipt = json.loads(administrator_file(args.after_reboot))
-            backing = backing_file(args.account, args.source, args.mountpoint)
-            if (mount_rows(native(["/sbin/mount", "-p"]), args.mountpoint) or not args.mountpoint.is_dir()
-                    or any(args.mountpoint.iterdir())):
-                raise ValueError("The original mountpoint is not an empty unmounted directory after reboot")
-            result = reopened_guest(result, receipt, backing, guest_identity())
+        if args.closed or args.after_reboot:
+            backing = closed_fixture(args.account, args.source, args.mountpoint)
+            guest = guest_identity()
+            if args.after_reboot:
+                receipt = json.loads(administrator_file(args.after_reboot))
+                result = reopened_guest(result, receipt, backing, guest)
+            else:
+                result |= {"status": "closed", "backing": backing, "guest": guest}
         print(json.dumps(result, sort_keys=True))
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
         parser.exit(2, str(error) + "\n")
 
 
