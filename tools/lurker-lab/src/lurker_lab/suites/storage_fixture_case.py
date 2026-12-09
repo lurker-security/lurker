@@ -11,6 +11,7 @@ from .linux_guard import administrator_python
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE,administrator_storage_fixture_source
 from .mounted_identity import MountGuard
 from .storage_recipe import storage_smoke_recipe
+from .desktop_storage_recipe import desktop_storage_recipe
 
 
 class StorageFixtureFailure(ValueError):
@@ -21,14 +22,15 @@ class StorageFixtureFailure(ValueError):
 
 class LinuxStorageFixture:
     def __init__(self,case,inputs,identity,environment,owner):
-        identifier=case.recipe.get('id');expected=storage_smoke_recipe(identity.host_id,identifier)
+        identifier=case.recipe.get('id')
+        expected=desktop_storage_recipe(identity.host_id) if identifier=='S06' else storage_smoke_recipe(identity.host_id,identifier)
         if (platform.system()!='Linux' or identity.system!='Linux' or os.geteuid()==0
                 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
                 or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)
                 or case.planned['key']!=expected['key'] or not isinstance(owner,dict)
                 or owner.get('uid')!=identity.uid or owner.get('host_id')!=identity.host_id
                 or owner.get('machine')!=identity.machine or owner.get('boot')!=identity.boot):
-            raise ValueError('installed storage fixture requires its original assigned Linux S03/S04 case')
+            raise ValueError('installed storage fixture requires its original assigned Linux S03/S04/S06 case')
         case.guard()
         self.case,self.inputs,self.identity=case,inputs,identity
         self.environment=dict(environment);self.owner=load_json(json_bytes(owner))
