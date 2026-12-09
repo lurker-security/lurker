@@ -3,10 +3,12 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import nullcontext
 import hashlib
+import os
 from pathlib import Path
 import shlex
 import subprocess
 import tarfile
+from tempfile import TemporaryDirectory
 import time
 from threading import Lock
 import uuid
@@ -64,15 +66,38 @@ def frozen_for_site(root, site):
 
 def prepare_transfer(root):
     root = Path(root)
-    path, record_path = root / "launch/inputs.tar.gz", root / "launch/inputs.json"
-    if record_path.exists():
+    launch = root / "launch"
+    path, record_path = launch / "inputs.tar.gz", launch / "inputs.json"
+
+    def check_published():
+        if path.is_symlink() or record_path.is_symlink():
+            raise ValueError("frozen input transfer cannot use a symbolic link")
         record = read_json(record_path)
         if sha256_file(path) != record["sha256"] or path.stat().st_size != record["bytes"]:
             raise ValueError("frozen input transfer changed after preparation")
         return record
-    record = pack_inputs(root, path)
-    atomic_json(record_path, record)
-    return record
+
+    if record_path.exists() or record_path.is_symlink():
+        return check_published()
+    with collection_lock(launch / ".input-transfer", wait=True):
+        if record_path.exists() or record_path.is_symlink():
+            return check_published()
+        if path.is_symlink() or path.exists() and not path.is_file():
+            raise ValueError("frozen input transfer requires a regular archive")
+        with TemporaryDirectory(prefix=".inputs-", dir=launch) as staging:
+            staged = Path(staging) / path.name
+            record = pack_inputs(root, staged)
+            for request in launch.glob("*/request.json"):
+                if read_json(request)["archive_sha256"] != record["sha256"]:
+                    raise ValueError("rebuilt input transfer differs from a frozen host request")
+            if path.exists() and sha256_file(path) != record["sha256"]:
+                path.rename(launch / ("interrupted-inputs-" + uuid.uuid4().hex + ".tar.gz"))
+            if not path.exists():
+                with staged.open("rb") as stream:
+                    os.fsync(stream.fileno())
+                staged.rename(path)
+            atomic_json(record_path, record)
+            return record
 
 
 def observe_host(root, site, host, identity, *, wait):

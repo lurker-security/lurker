@@ -21,6 +21,7 @@ from lurker_lab.suites.coordinator import collect_host, collect_round, observe_h
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.evidence_transfer import pack_bundle, unpack_bundle
+from lurker_lab.suites.inputs_transfer import pack_inputs
 from test_planner import tool_identity
 import test_worker as fixtures
 
@@ -107,6 +108,44 @@ class DurableCoordinatorTests(unittest.TestCase):
         path.write_bytes(path.read_bytes() + b"changed transfer")
         with self.assertRaisesRegex(ValueError, "changed after preparation"):
             prepare_transfer(self.root)
+
+    def test_parallel_collection_prepares_one_input_archive(self):
+        concurrent = 4
+        start = Barrier(concurrent)
+
+        def request(_index):
+            start.wait(timeout=10)
+            return prepare_transfer(self.root)
+
+        with patch('lurker_lab.suites.coordinator.pack_inputs', wraps=pack_inputs) as pack:
+            with ThreadPoolExecutor(max_workers=concurrent) as executor:
+                records = list(executor.map(request, range(concurrent)))
+            pack.assert_called_once()
+        self.assertEqual(records, [records[0]] * concurrent)
+        self.assertEqual(sha256_file(self.root / 'launch/inputs.tar.gz'), records[0]['sha256'])
+
+    def test_interrupted_unpublished_transfer_rebuilds_without_changing_the_host_claim(self):
+        original = prepare_transfer(self.root)
+        launch = self.root / 'launch'
+        archive, stamp = launch / 'inputs.tar.gz', launch / 'inputs.json'
+        request = launch / 'debian/request.json'
+        atomic_json(request, {'archive_sha256': original['sha256']})
+        request_bytes = request.read_bytes()
+        stamp.unlink()
+        archive.write_bytes(b'interrupted archive')
+        self.assertEqual(prepare_transfer(self.root), original)
+        self.assertEqual(request.read_bytes(), request_bytes)
+        self.assertEqual(sha256_file(archive), original['sha256'])
+        [retained] = launch.glob('interrupted-inputs-*.tar.gz')
+        self.assertEqual(retained.read_bytes(), b'interrupted archive')
+
+    def test_unpublished_transfer_refuses_a_different_original_host_digest(self):
+        launch = self.root / 'launch'
+        atomic_json(launch / 'debian/request.json', {'archive_sha256': 'a' * 64})
+        with self.assertRaisesRegex(ValueError, 'differs from a frozen host request'):
+            prepare_transfer(self.root)
+        self.assertFalse((launch / 'inputs.json').exists())
+        self.assertFalse((launch / 'inputs.tar.gz').exists())
 
     def test_lost_launch_reply_observes_the_accepted_worker_without_retransferring(self):
         accepted = None
