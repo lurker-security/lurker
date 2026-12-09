@@ -13,6 +13,11 @@ UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 
 
 def storage_case_recipe(host, identifier):
+    if identifier == 'D04':
+        from .fedora_ufs2_recipe import fedora_ufs2_recipe
+        if host != 'fedora':
+            raise ValueError('D04 requires its assigned Fedora host')
+        return fedora_ufs2_recipe()
     if identifier == 'R01':
         from .sqlite_recipe import sqlite_profile_recipe
         return sqlite_profile_recipe(host)

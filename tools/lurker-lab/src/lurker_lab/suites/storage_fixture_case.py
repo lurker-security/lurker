@@ -9,6 +9,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .linux_guard import administrator_python
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE,administrator_storage_fixture_source
+from .linux_storage_identity import linux_storage_route
 from .mounted_identity import MountGuard
 from .storage_recipe import storage_case_recipe
 from .desktop_storage_recipe import desktop_storage_recipe
@@ -91,7 +92,7 @@ class StorageFixture:
 
 
 class LinuxStorageFixture(StorageFixture):
-    def __init__(self,case,inputs,identity,environment,owner):
+    def __init__(self,case,inputs,identity,environment,owner,*,ufs2_driver_sha256=None):
         identifier=case.recipe.get('id')
         expected=desktop_storage_recipe(identity.host_id) if identifier=='S06' else storage_case_recipe(identity.host_id,identifier)
         if (platform.system()!='Linux' or identity.system!='Linux' or os.geteuid()==0
@@ -100,8 +101,20 @@ class LinuxStorageFixture(StorageFixture):
                 or case.planned['key']!=expected['key'] or not isinstance(owner,dict)
                 or owner.get('uid')!=identity.uid or owner.get('host_id')!=identity.host_id
                 or owner.get('machine')!=identity.machine or owner.get('boot')!=identity.boot):
-            raise ValueError('installed storage fixture requires its original assigned Linux S03/S04/S06 case')
+            raise ValueError('installed storage fixture requires its original assigned Linux case')
         case.guard()
+        selected=expected['parameters']['profile']['filesystem']
+        if selected=='btrfs':
+            if ufs2_driver_sha256 is not None:
+                raise ValueError('default Linux storage case cannot select a UFS2 driver')
+            self.filesystem_route=None
+        elif selected in {'ufs1','ufs2'}:
+            route={'type':selected}
+            if selected=='ufs2' or ufs2_driver_sha256 is not None:
+                route['driver_sha256']=ufs2_driver_sha256
+            self.filesystem_route=linux_storage_route({'filesystem':route},owner,allow_ufs=True)
+        else:
+            raise ValueError('installed Linux storage requires a supported frozen filesystem')
         self.case,self.inputs,self.identity=case,inputs,identity
         self.environment=dict(environment);self.owner=load_json(json_bytes(owner))
         self.transaction=hashlib.sha256((case.plan_sha256+'/'+case.planned['key']).encode()).hexdigest()[:32]
@@ -110,4 +123,11 @@ class LinuxStorageFixture(StorageFixture):
         self.base,self.scope=STORAGE_FIXTURE_BASE,'installed-storage-fixture'
 
     def source_program(self):
-        return administrator_storage_fixture_source()
+        return administrator_storage_fixture_source(allow_ufs=self.filesystem_route is not None)
+
+    def request_extra(self, action):
+        return {} if self.filesystem_route is None else {'filesystem':self.filesystem_route}
+
+    def validate_response(self, action, value):
+        if value['claim'].get('filesystem') != self.filesystem_route:
+            raise ValueError('installed Linux storage fixture changed its assigned filesystem')
