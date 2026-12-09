@@ -1,6 +1,7 @@
 """Read native mount and block identity without changing storage."""
 
 from pathlib import Path
+import re
 
 
 def mount_inventory(content):
@@ -47,3 +48,46 @@ def storage_state(proc="/proc", sys="/sys"):
     if not devices:
         raise ValueError("native block inventory is empty")
     return {"schema": 1, "mount_namespace": (proc / "self/ns/mnt").readlink().as_posix(), "mounts": mounts, "devices": devices}
+
+
+def _unattached_loop(device, sys):
+    name = device["name"]
+    number = device["device"]
+    if (re.fullmatch(r"loop(?:0|[1-9][0-9]{0,6})", name) is None
+            or re.fullmatch(r"7:(?:0|[1-9][0-9]{0,6})", number) is None
+            or device["sectors_512"] != 0 or device["partition"] is not None):
+        return False
+    native = sys / "devices/virtual/block" / name
+    if (device["native_path"] != str(native)
+            or (sys / "class/block" / name).resolve(strict=True) != native
+            or (sys / "dev/block" / number).resolve(strict=True) != native
+            or (native / "dev").read_text().strip() != number
+            or (native / "size").read_text().strip() != "0"
+            or (native / "ro").read_text().strip() != str(int(device["read_only"]))
+            or any((native / "holders").iterdir()) or any((native / "slaves").iterdir())):
+        return False
+    # Linux publishes this attribute group only while a loop backing is configured.
+    try:
+        (native / "loop").lstat()
+    except FileNotFoundError:
+        return True
+    return False
+
+
+def storage_restored(before, after, sys="/sys"):
+    """Keep native storage unchanged except for newly registered idle loop devices."""
+    if before.get("valid") is not True or after.get("valid") is not True:
+        return False
+    if before == after:
+        return True
+    sys = Path(sys)
+    try:
+        names = {row["name"] for row in before["devices"]}
+        existing = [row for row in after["devices"] if row["name"] in names]
+        if before != (after | {"devices": existing}):
+            return False
+        mounted = {row["device"] for row in after["mounts"]}
+        return all(row["device"] not in mounted and _unattached_loop(row, sys)
+                   for row in after["devices"] if row["name"] not in names)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False

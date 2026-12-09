@@ -4,6 +4,7 @@ import os
 import platform
 
 from .freebsd_state import storage_restored as freebsd_storage_restored
+from .linux_state import storage_restored as linux_storage_restored
 from .storage_inventory import capture_storage
 
 
@@ -53,6 +54,8 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
                 _,after=capture_storage(case,inputs,identity,environment,'storage-after',cleanup=True)
                 if identity.system == 'FreeBSD':
                     facts['inventory_restored'] = freebsd_storage_restored(before, after)
+                elif identity.system == 'Linux':
+                    facts['inventory_restored'] = linux_storage_restored(before, after)
                 else:
                     facts['inventory_restored'] = before.get('valid') is True and after.get('valid') is True and after == before
                 facts['clean']=facts['inventory_restored'] and (unused or facts['retired'])
