@@ -13,8 +13,10 @@ from pathlib import Path
 import platform
 import re
 import stat
+import struct
 import subprocess
 import sys
+import uuid
 
 SPEC = importlib.util.spec_from_file_location("keyfile_conformance", Path(__file__).with_name("test-veracrypt-keyfiles.py"))
 KEYFILES = importlib.util.module_from_spec(SPEC)
@@ -47,6 +49,58 @@ def clear_overrides():
     for name in list(os.environ):
         if name.startswith("LURKER_") or name in names:
             os.environ.pop(name, None)
+
+
+def dragonfly_luks1_profile(source, expected_cipher):
+    header_bytes = 592
+    sector_bytes = 512
+
+    def identity(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_uid, info.st_gid,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+    descriptor = os.open(source, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    try:
+        before = os.fstat(descriptor)
+        if (not stat.S_ISREG(before.st_mode) or stat.S_IMODE(before.st_mode) != 0o600
+                or before.st_uid != os.geteuid() or before.st_nlink != 1 or before.st_size % sector_bytes):
+            raise AssertionError("LUKS1 profile requires the fresh owned regular test image")
+        packet = os.pread(descriptor, header_bytes, 0)
+        if (len(packet) != header_bytes or identity(os.fstat(descriptor)) != identity(before)
+                or identity(source.lstat()) != identity(before)):
+            raise AssertionError("LUKS1 test image changed during metadata observation")
+    finally:
+        os.close(descriptor)
+    if packet[:8] != b"LUKS\xba\xbe\x00\x01":
+        raise AssertionError("The fresh image does not use LUKS1")
+
+    cipher, mode, digest = (packet[offset:offset + 32].split(b"\0", 1)[0] for offset in (8, 40, 72))
+    payload_sectors, key_bytes = struct.unpack_from(">II", packet, 104)
+    payload_offset = payload_sectors * sector_bytes
+    if (expected_cipher not in {"aes", "serpent", "twofish"} or cipher != expected_cipher.encode("ascii")
+            or mode != b"xts-plain64" or digest != b"sha256" or key_bytes != 64
+            or not 0 < payload_offset < before.st_size or payload_offset > 16 * 1024**2):
+        raise AssertionError("LUKS1 cipher, PBKDF2 digest or payload geometry differs")
+
+    try:
+        identifier = packet[168:208].split(b"\0", 1)[0].decode("ascii")
+        parsed_uuid = uuid.UUID(identifier)
+    except ValueError as error:
+        raise AssertionError("The LUKS1 image UUID is invalid") from error
+    if str(parsed_uuid) != identifier or not parsed_uuid.int:
+        raise AssertionError("The LUKS1 image UUID is invalid")
+    active_slots = []
+    for index in range(8):
+        state, iterations = struct.unpack_from(">II", packet, 208 + 48 * index)
+        if state == 0x00AC71F3 and 1 <= iterations <= 0x7FFFFFFF:
+            active_slots.append(index)
+        elif state != 0x0000DEAD:
+            raise AssertionError("The LUKS1 image has an invalid keyslot state")
+    if len(active_slots) != 1:
+        raise AssertionError("The fresh LUKS1 image must have one active keyslot")
+    return {"format": "luks1", "cipher": expected_cipher, "mode": "xts-plain64", "key_bits": 512,
+            "kdf": "pbkdf2", "digest": "sha256", "uuid": identifier, "active_slots": active_slots,
+            "payload_offset_bytes": payload_offset, "payload_bytes": before.st_size - payload_offset}
 
 
 class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
@@ -117,6 +171,8 @@ class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
             raise AssertionError("Create left native resources or an incomplete ownership journal")
         self.result["published_permissions"] = {"uid": os.geteuid(), "gid": os.getegid(),
                                                 "mode": oct(expected_mode)}
+        if self.options.backend == "luks1":
+            self.result["native_luks1_profile"] = dragonfly_luks1_profile(self.source, self.options.cipher)
         self.save()
 
     @staticmethod
