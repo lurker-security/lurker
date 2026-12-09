@@ -1,8 +1,5 @@
 """Fixed R01 SQL workload; the caller must admit its generated mounted file."""
 
-import sqlite3
-
-
 def sqlite_profile_actions(phase):
     if phase not in ('write', 'append', 'verify'):
         raise ValueError('unknown SQLite profile phase')
@@ -15,6 +12,7 @@ def sqlite_profile_actions(phase):
 
 def run_sqlite_profile(connection, phase, *, check=None, publish=None):
     """Own and close one idle connection; never open a database or repair data."""
+    import sqlite3
     planned = sqlite_profile_actions(phase)
     if (type(connection) is not sqlite3.Connection or connection.in_transaction
             or check is not None and not callable(check) or publish is not None and not callable(publish)):

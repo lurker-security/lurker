@@ -3,7 +3,6 @@
 import hashlib
 import os
 from pathlib import Path
-import sqlite3
 
 from lurker_lab.common.records import atomic_json, json_bytes
 from .bundles import load_json
@@ -41,6 +40,7 @@ def sqlite_file_identity(directory, descriptor):
 
 
 def run_mounted_sqlite(guard, phase, journal, expected_profile=None):
+    import sqlite3
     planned = sqlite_mount_actions(phase)
     if (not isinstance(guard, MountGuard) or os.geteuid() == 0 or os.getuid() != os.geteuid()
             or phase == 'write' and expected_profile is not None

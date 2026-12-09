@@ -144,3 +144,16 @@ class SQLiteProfileControls(unittest.TestCase):
             self.assertEqual(connection.execute('SELECT name FROM sqlite_schema').fetchall(), [])
         finally:
             connection.close()
+
+    def test_case_action_definitions_load_without_a_native_sqlite_runtime(self):
+        code = '''import builtins
+original=builtins.__import__
+def guarded(name,*args,**kwargs):
+ if name in {'sqlite3','_sqlite3'}:raise ImportError('SQLite runtime is unavailable')
+ return original(name,*args,**kwargs)
+builtins.__import__=guarded
+from lurker_lab.suites.sqlite_profile import sqlite_profile_actions
+from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
+assert sqlite_profile_actions('write') and sqlite_mount_actions('verify')
+'''
+        subprocess.run([sys.executable, '-B', '-c', code], check=True)
