@@ -130,6 +130,7 @@ class MirrorSuite(BASE.Suite):
         self.peer = self.member_parent / "peer 密碼 with spaces.img"
         self.descriptor = Path(str(self.source) + ".raid1c.json")
         self.held = None
+        self.held_member = None
         self.result.update(suite="openbsd-raid1c-cli", harness_sha256=BASE.file_hash(Path(__file__)), profile="two members; native AES-XTS/bcrypt_pbkdf; FFS2",
                            size_gb_per_member=options.size_gb,
                            long_parent=options.long_parent, member_parent=str(self.member_parent),
@@ -310,6 +311,7 @@ class MirrorSuite(BASE.Suite):
 
     def degraded_survivor(self):
         self.held = self.root / "held missing primary.img"
+        self.held_member = self.source
         self.source.rename(self.held)
         self.guarded_rejection(self.command("mount", mountpoint=self.mountpoint), password=self.password)
         self.guarded_rejection(self.command("mount", kind="raid1c", peer=self.peer, degraded=True, mountpoint=self.mountpoint),
@@ -322,7 +324,7 @@ class MirrorSuite(BASE.Suite):
         # The documented survivor-only recovery route also remains usable.
         self.mount(source=self.peer, kind="raid1c", degraded=True)
         self.verify(); self.degraded_status("secondary-survives-primary-missing"); self.close()
-        self.held.rename(self.source); self.held = None
+        self.restore_held_member()
         # Qualified OpenBSD8 behavior: recovering lone secondary1 renumbers it
         # to index0. Returning stale primary0 conflicts (observed generations
         # 12 versus8); reject it without writes, never normalize native headers.
@@ -336,6 +338,13 @@ class MirrorSuite(BASE.Suite):
         self.mount(source=self.peer, kind="raid1c", degraded=True)
         self.verify(); self.degraded_status("survivor-still-readable-after-conflicting-return-refused"); self.close()
         self.result["native_member_headers"] = native_headers([self.source, self.peer]); self.save()
+
+    def restore_held_member(self):
+        if self.held is None or self.held_member not in {self.source, self.peer} or os.path.lexists(self.held_member):
+            raise AssertionError("Held member has no vacant original pathname; preserve it for inspection")
+        self.held.rename(self.held_member)
+        self.held = None
+        self.held_member = None
 
     def normal_cleanup(self):
         errors = []
@@ -354,12 +363,12 @@ class MirrorSuite(BASE.Suite):
                     self.cli(self.command("unmount", Path(source)))
                 except Exception as error:
                     errors.append(str(error))
-        if self.held is not None and self.held.exists() and not self.source.exists():
-            self.held.rename(self.source); self.held = None
         self.result["cleanup_errors"] = errors
         if errors or self.records() or any(os.path.ismount(p) for p in [self.mountpoint, self.other_mount]):
             raise AssertionError("Normal CLI cleanup incomplete; owned artifacts/journals preserved")
         require_idle(self.footprint())
+        if self.held is not None and self.held.exists():
+            self.restore_held_member()
 
     def run(self):
         try:
@@ -504,15 +513,18 @@ class InvokingOwnerSuite(MirrorSuite):
         records.append({"argv": argv, "log": str(log), "proof": value})
 
     def degraded_primary(self):
-        held = self.root / "held missing secondary.img"
-        self.peer.rename(held)
+        self.held = self.root / "held missing secondary.img"
+        self.held_member = self.peer
+        self.peer.rename(self.held)
+        self.guarded_rejection(self.command("mount", mountpoint=self.mountpoint), password=self.password)
         # Primary0 survives, so the missing secondary1 can later be identified
         # as offline without the secondary-only role conflict tested separately.
         self.mount(kind="raid1c", degraded=True)
+        self.user("read", "initial")
         self.user("write", "degraded-primary-newest")
         self.user("read", "degraded-primary-newest")
         self.degraded_status("primary-online-secondary-missing"); self.close()
-        held.rename(self.peer)
+        self.restore_held_member()
         self.mount(kind="raid1c", peer=self.peer, degraded=True)
         self.user("read", "degraded-primary-newest")
         self.degraded_status("stale-secondary-returned-offline")

@@ -106,6 +106,26 @@ class Raid1cHarnessTests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "changed member/descriptor bytes or identity"):
                 suite.crypto_keyfile()
 
+    def test_o02_restores_either_held_member_only_at_its_vacant_path(self):
+        with tempfile.TemporaryDirectory() as root:
+            suite = object.__new__(SUITE.MirrorSuite)
+            suite.source = Path(root) / "primary"
+            suite.peer = Path(root) / "secondary"
+            for member in (suite.source, suite.peer):
+                with self.subTest(member=member):
+                    suite.held = Path(root) / "held"
+                    suite.held.write_bytes(b"member")
+                    suite.held_member = member
+                    member.symlink_to(Path(root) / "absent")
+                    with self.assertRaisesRegex(AssertionError, "no vacant original pathname"):
+                        suite.restore_held_member()
+                    self.assertEqual(suite.held.read_bytes(), b"member")
+                    member.unlink()
+                    suite.restore_held_member()
+                    self.assertIsNone(suite.held)
+                    self.assertIsNone(suite.held_member)
+                    self.assertEqual(member.read_bytes(), b"member")
+
     def test_failure_preservation_does_not_launch_cleanup_commands(self):
         suite = object.__new__(SUITE.MirrorSuite)
         suite.options = SimpleNamespace(preserve_failure=True)
