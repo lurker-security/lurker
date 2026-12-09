@@ -12,6 +12,7 @@ from lurker_lab.environment.linux_kernel import ufs_boot_configuration
 from .bundles import load_json
 from .capacity import allocation_capacity
 from .gentoo_device_recipe import gentoo_device_recipe
+from .gentoo_ufs_module import gentoo_ufs_write_support
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_guard import administrator_python, root_path
@@ -111,12 +112,17 @@ def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
     binary = installed_candidate(case, state)
     verify_portage_installation(case, inputs, identity, state)
     driver = read_ufs_module(identity)
-    case.add_evidence('ufs-boot-configuration', ufs_boot_configuration())
+    boot = ufs_boot_configuration()
+    case.add_evidence('ufs-boot-configuration', boot)
     case.add_evidence('ufs-selected-driver', driver)
     if not driver['ready']:
         case.block('setup', {'capability': 'boot-kernel-ufs-driver', 'kernel': identity.release})
     if not driver['module'].get('srcversion') and not driver['selected_build_id']:
         case.block('setup', {'capability': 'verify-loaded-ufs-driver', 'kernel': identity.release})
+    write_support = gentoo_ufs_write_support(identity.release, driver['module'], boot)
+    case.add_evidence('ufs-write-support', write_support)
+    if write_support['status'] == 'disabled':
+        case.block('setup', {'capability': 'kernel.ufs-write-support', 'package': write_support['package']})
     case.check('ufs-driver-selected', True)
     formatter = shutil.which('makefs-freebsd', path='/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin')
     try:

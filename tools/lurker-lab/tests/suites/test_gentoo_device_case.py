@@ -21,6 +21,35 @@ class GentooDeviceControls(unittest.TestCase):
             d06.verify_portage_installation(case, None, None, {'candidate': candidate})
         case.check.assert_any_call('portage-distfile-match', False)
 
+    def test_confirmed_read_only_kernel_blocks_before_device_preparation(self):
+        identity = SimpleNamespace(host_id='gentoo', system='Linux', uid=1401, boot='boot', machine='gentoo',
+                                   release='release')
+        owner = {name: getattr(identity, name) for name in ('host_id', 'uid', 'boot', 'machine')}
+        case = SimpleNamespace(recipe=d06.gentoo_device_recipe(), add_evidence=Mock(),
+                               block=Mock(side_effect=RuntimeError('blocked')))
+        module = {'sha256': 'a'*64, 'srcversion': 'DEADBEEF'}
+        boot = {'options': {'CONFIG_UFS_FS_WRITE': 'n'}}
+        proof = {'status': 'disabled', 'package': 'sys-kernel/gentoo-kernel-6.18.65'}
+        with (
+            patch.object(d06.os, 'getuid', return_value=identity.uid),
+            patch.object(d06.os, 'geteuid', return_value=identity.uid),
+            patch.object(d06, 'installed_candidate'),
+            patch.object(d06, 'verify_portage_installation') as package,
+            patch.object(d06, 'read_ufs_module', return_value={'ready': True, 'module': module}),
+            patch.object(d06, 'ufs_boot_configuration', return_value=boot),
+            patch.object(d06, 'gentoo_ufs_write_support', return_value=proof) as verify,
+            patch.object(d06, 'UfsDeviceFixture') as fixture,
+        ):
+            state = {'package_transaction': {'kind': 'gentoo'}}
+            with self.assertRaisesRegex(RuntimeError, 'blocked'):
+                d06.gentoo_ufs1_device(case, None, identity, state, None, owner)
+        package.assert_called_once()
+        verify.assert_called_once_with(identity.release, module, boot)
+        fixture.assert_not_called()
+        case.add_evidence.assert_any_call('ufs-write-support', proof)
+        case.block.assert_called_once_with('setup', {'capability': 'kernel.ufs-write-support',
+                                                      'package': proof['package']})
+
     def test_original_device_reopens_for_each_payload_phase_before_retirement(self):
         identity = SimpleNamespace(host_id='gentoo', system='Linux', uid=1401, boot='boot', machine='gentoo',
                                    release='release', sudo='/usr/bin/sudo')
