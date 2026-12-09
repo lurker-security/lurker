@@ -102,6 +102,30 @@ class PublicationTests(unittest.TestCase):
             replay_snapshot(self.root)
         self.assertEqual(results.read_bytes(), original)
 
+    def test_changed_terminal_receipt_is_quarantined_and_original_snapshot_replays(self):
+        accepted = self.native_input()
+        original = publish_snapshot(self.root, [accepted], self.plan['created'])
+        report = self.root / 'reports/1'
+        before = {path: path.read_bytes() for path in report.rglob('*') if path.is_file()}
+        name = case_path(key())
+        incoming = self.incoming_path()
+        original_bytes = (incoming / name).read_bytes()
+        receipt = read_json(incoming / name)
+        atomic_json(incoming / name, receipt | {'duration_ms': receipt['duration_ms'] + 1})
+        changed = publish_manifest(incoming, self.plan['round'], 'debian', self.frozen['plan_sha256'])
+        rejected = self.native_input()
+        self.assertEqual(rejected, {'host': 'debian', 'reason': 'integrity', 'transfer': 'invalid',
+                                   'manifest_sha256': changed.manifest_sha256})
+        [event] = (self.root / 'quarantine/debian').glob('*/event.json')
+        self.assertIn('changed terminal case evidence', read_json(event)['reason'])
+        self.assertEqual(read_json(self.root / 'collection/debian.json'), accepted)
+        stored = self.root / 'hosts/debian' / accepted['manifest_sha256'] / name
+        self.assertEqual(stored.read_bytes(), original_bytes)
+        latest = publish_snapshot(self.root, [rejected], self.plan['deadline'])
+        self.assertEqual((latest['verdict'], latest['counts']['INVALID']), ('INCOMPLETE', 1))
+        self.assertEqual(replay_snapshot(self.root, 1), original)
+        self.assertEqual({path: path.read_bytes() for path in report.rglob('*') if path.is_file()}, before)
+
     def test_unexpected_report_files_and_unknown_scopes_are_rejected(self):
         publish_snapshot(self.root, [self.missing], self.plan["created"])
         with self.assertRaisesRegex(ValueError, "unknown report scope"):
