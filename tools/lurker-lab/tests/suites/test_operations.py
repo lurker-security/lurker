@@ -7,11 +7,12 @@ from lurker_lab.suites.operations import execute_case, supported_operations
 
 class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
-        self.assertEqual(len(supported_operations("debian")), 28)
+        self.assertEqual(len(supported_operations("debian")), 29)
         self.assertIn("credential-smoke", supported_operations("debian"))
         self.assertEqual(supported_operations("ubuntu"), supported_operations("debian"))
         self.assertEqual(supported_operations("freebsd"),
-                         (supported_operations("debian") - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage"})
+                         (supported_operations("debian") - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage",
+                                                            "linux-keyslots"})
                          | {"freebsd-geli-profile"})
         self.assertEqual(supported_operations("dragonflybsd"),
                          supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile"})

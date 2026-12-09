@@ -28,6 +28,22 @@ class DevelopmentCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Linux or FreeBSD'):
             development_catalog(['netbsd'], '1' * 64, registered, suite='regression')
 
+    def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
+        registry = supported_operations("archlinux")
+        catalog, rows = development_catalog(["archlinux"], "1" * 64, registry, suite="linux-keyslots")
+        value = plan()
+        value.update(hosts=["archlinux"], plan=rows)
+        round_plan(value)
+        self.assertEqual(catalog["kind"], "keyslots-pilot")
+        self.assertEqual(len(rows), 10)
+        variants = [row for row in rows if row["id"] == "L01"]
+        self.assertEqual({row["key"].split("/")[2] for row in variants}, {"luks1", "luks"})
+        self.assertTrue(all(row["requires"][0].split("/")[:2] == ["archlinux", "B05"] for row in variants))
+        with self.assertRaisesRegex(ValueError, "linux-keyslots"):
+            development_catalog(["archlinux"], "1" * 64, registry - {"linux-keyslots"}, suite="linux-keyslots")
+        with self.assertRaisesRegex(ValueError, "requires Linux"):
+            development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="linux-keyslots")
+
     def test_each_host_must_admit_its_own_adapters_before_dispatch(self):
         registry = {host: supported_operations(host) for host in HOST_IDS}
         expected = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian") | supported_operations("macos"), suite="implemented")

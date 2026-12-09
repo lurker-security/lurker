@@ -22,12 +22,14 @@ from .sqlite_recipe import sqlite_profile_recipe
 from .storage_recipe import storage_smoke_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
+from .linux_keyslots_recipe import linux_keyslots_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "regression", "implemented", "freebsd-profile")
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "policy", "regression", "implemented", "freebsd-profile", "linux-keyslots")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "policy-pilot": "policy", "regression-pilot": "regression",
-                  "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile"}
+                  "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
+                  "keyslots-pilot": "linux-keyslots"}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -41,6 +43,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('regression development selection currently requires Linux or FreeBSD hosts')
     if suite == 'freebsd-profile' and set(hosts) != {'freebsd'}:
         raise ValueError('FreeBSD GELI profile development requires the FreeBSD host')
+    if suite == "linux-keyslots" and not set(hosts) <= LINUX:
+        raise ValueError("keyslot development selection requires Linux hosts")
     catalog, rows = pilot_catalog(hosts, lockfile_sha256, registered)
     if suite == "smoke":
         return catalog, rows
@@ -57,6 +61,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))
+        if suite == "linux-keyslots":
+            additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
             if host in LINUX:
