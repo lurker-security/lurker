@@ -26,7 +26,7 @@ class PublicationTests(unittest.TestCase):
         self.freeze_hosts(["debian"], "round")
         self.missing = {"host": "debian", "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
 
-    def freeze_hosts(self, hosts, name):
+    def freeze_hosts(self, hosts, name, *, baseline=None):
         self.root = Path(self.temporary.name) / name
         self.plan, inputs = frozen_inputs(report_template())
         row = self.plan["plan"][0]
@@ -35,12 +35,15 @@ class PublicationTests(unittest.TestCase):
             {"schema": 1, "kind": "pilot", "platforms": {host: host for host in hosts},
              "matrix": {host: ["outside the profile"] * 10 for host in hosts}, "limits": []})
         inputs["profiles.json"] = json_bytes({"schema": 1, "hosts": {host: {"id": host} for host in hosts}})
+        if baseline is not None:
+            inputs["baseline.json"] = json_bytes(baseline)
+            self.plan["baseline_sha256"] = hashlib.sha256(inputs["baseline.json"]).hexdigest()
         self.frozen = freeze_archive(self.root, self.plan, inputs)
 
     def incoming_path(self, host_id='debian'):
         return self.root.parent / ("incoming-" + self.root.name + "-" + host_id)
 
-    def native_input(self, host_id='debian', *, expected=0):
+    def native_input(self, host_id='debian', *, expected=0, observed=0):
         incoming = self.incoming_path(host_id)
         if incoming.exists():
             return ingest(self.root, self.plan, self.frozen["plan_sha256"], host_id, incoming)
@@ -55,8 +58,8 @@ class PublicationTests(unittest.TestCase):
         planned = next(row for row in self.plan["plan"] if row["host"] == host_id)
         value.update(host=host_id, key=planned["key"], plan_sha256=self.frozen["plan_sha256"],
                      recipe_sha256=planned["recipe_sha256"])
-        value["steps"][0].update(expected=expected, observed=0)
-        if expected != 0:
+        value["steps"][0].update(expected=expected, observed=observed)
+        if expected != observed:
             value.update(status="FAIL", reason="assertion")
             value["steps"][0]["status"] = "FAIL"
         atomic_json(incoming / "host.json", host)
@@ -157,6 +160,27 @@ class PublicationTests(unittest.TestCase):
         old_root.rename(old_root.with_name("unavailable"))
         self.assertEqual(replay_snapshot(self.root), current)
         self.assertEqual(view.read_bytes(), rendered)
+
+    def test_compatible_regression_and_recovery_use_the_host_report_scope(self):
+        hosts = ['debian', 'ubuntu']
+        self.freeze_hosts(hosts, 'old')
+        publish_snapshot(self.root, [self.native_input('debian'), self.native_input('ubuntu', observed=1)], self.plan['deadline'])
+        baseline = freeze_baseline(self.root / 'reports/1/snapshot.json')
+        self.freeze_hosts(hosts, 'current', baseline=baseline)
+        current = publish_snapshot(self.root, [self.native_input('debian', observed=1), self.native_input('ubuntu')], self.plan['deadline'])
+        self.assertEqual(current['verdict'], 'FAIL')
+        self.assertEqual((current['counts']['PASS'], current['counts']['FAIL']), (1, 1))
+        report = self.root / 'reports/1'
+        summary = (report / 'index.html').read_bytes()
+        self.assertIn(b'Regression: 1', summary)
+        self.assertIn(b'Recovered: 1', summary)
+        for host, included, excluded in (('debian', b'Regression: 1', b'Recovered:'), ('ubuntu', b'Recovered: 1', b'Regression:')):
+            with self.subTest(host=host):
+                view = (report / 'hosts' / host / 'index.html').read_bytes()
+                self.assertIn(included, view)
+                self.assertNotIn(excluded, view)
+                self.assertNotIn(b'Incomparable:', view)
+                self.assertEqual(replay_snapshot(self.root, scope=host)['counts']['planned'], 1)
 
 
 if __name__ == "__main__":
