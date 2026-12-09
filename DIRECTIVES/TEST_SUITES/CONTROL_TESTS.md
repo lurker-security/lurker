@@ -32,3 +32,20 @@ For each template test, render the host summary, host detail, round summary and 
 Open the output with the network disabled. Check local links and fragment targets.
 Check a 375-pixel viewport and a desktop viewport. Keep wide tables inside their scroll area.
 A renderer check provides report evidence only. It supplies no native build or product result.
+
+## Existing automated checks
+
+Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/) and [setup tests](../../tools/lurker-lab/tests/environment/). Use the full observations above for acceptance.
+
+| IDs | Existing checks | Acceptance work open |
+| --- | --- | --- |
+| T01–T03 | `test_inventory.py`, `test_ssh.py`, `test_planner.py` | Verify all changed aliases and tool paths, exit 64 for invalid inputs, and collection from unaffected hosts. |
+| T04–T05 | `test_bootstrap.py`, `test_source.py`, `test_bootstrap_jobs.py`, `test_coordinator.py` | Verify current stock bootstrap and a lost reply with exactly one build and one terminal receipt per key. |
+| T06–T07 | `test_publication.py` verifies the missing result, late transfer, duplicate ingest, exit codes, and unchanged first report for eleven hosts. | Run the same fixture through console launch and collection. |
+| T08–T10 | `test_collection.py`, `test_bundles.py`, `test_receipts.py`, `test_classification.py` | Verify all damaged input types through collection. Check the first failed assertion, one driver block, and independent host progress. |
+| T11–T12 | `test_storage_smoke.py`, `test_coordinator.py`, `test_collection.py`, `test_publication.py` | Verify timeout, original lock retention and recollection in one test. Verify quarantined receipt changes and replay of the original bytes in one test. |
+| T13–T14 | `test_report_data.py`, `test_rendering.py`, `test_bundles.py` | Check the specified long key, both viewport widths, and all four invalid manifest inputs. |
+| T15 | `test_report_data.py` renders 1,111 case rows and verifies the totals, 20 exceptions, and remaining 788. | Check both viewport widths. |
+| T16 | The report displays “No comparable baseline”. | Read a verified baseline and test a changed recipe. |
+| T17–T18 | `test_stage_capacity.py`, `test_report_data.py`, `test_rendering.py` | Verify both hosts and the measured shortfall in one round. Add the exact empty scope and a blocked case without a log. |
+| T19 | `test_coordinator.py` plans eleven hosts. `test_publication.py` replays with network and process calls disabled. | Run the passing fixture with eleven scripted workers, verify the event trace, and compare replay bytes. |
