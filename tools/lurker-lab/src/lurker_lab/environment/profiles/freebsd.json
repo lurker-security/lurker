@@ -12,7 +12,7 @@
     "age",
     "direnv", "bash",
     "git", "python315", "uv", "rustup-init", "gmake", "pkgconf", "cmake-core", "ninja",
-    "binutils", "bison", "boost-libs", "range-v3", "spdlog", "jsoncpp", "libuuid",
+    "binutils", "bison", "patch", "yasm", "boost-libs", "range-v3", "spdlog", "jsoncpp", "libuuid",
     "go", "openjdk25", "maven39", "fusefs-libs", "fusefs-libs3", "libxkbcommon",
     "fontconfig", "libX11", "libXcursor", "libXrandr", "libXi", "wayland", "dejavu",
     "xorg-vfbserver", "xauth", "xdotool", "pefs-kmod", "e2fsprogs", "fusefs-ext2",
