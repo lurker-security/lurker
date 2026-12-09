@@ -11,6 +11,7 @@ from .macos_guardian_case import MacVeraCryptLifecycle
 from .macos_guardian_evidence import GUARDIAN_PREFIX, private_session, veracrypt_session
 from .macos_image_case import admit_image_case
 from .mount_paths import open_mount_directory
+from .payload_files import payload_file_record
 from .pkg_inputs import administrator_file
 
 
@@ -19,6 +20,8 @@ DATA = b'Lurker M04 same-parent UFS2 rename\n'
 SOURCE_NAME = 'before-rename'
 TARGET_NAME = 'after-rename'
 CHECKED_MAGIC = {bytes.fromhex('19015419'), bytes.fromhex('19540119')}
+PAYLOAD = 'contents.txt'
+SIDECAR = '._' + PAYLOAD
 
 
 def macos_ufs_rename_recipe(negative=False):
@@ -42,6 +45,21 @@ def macos_ufs_rename_recipe(negative=False):
                            'volume_encrypted': False, 'negative': negative, 'happy_only': True}, 'assertions': checks}
 
 
+def read_renamed_file(parent, name, device, limit):
+    descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+    with os.fdopen(descriptor, 'rb') as file:
+        info = os.fstat(file.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_dev != device or info.st_uid != os.getuid()
+                or info.st_nlink != 1 or not 0 < info.st_size <= limit):
+            raise ValueError('renamed UFS2 file is not an owned bounded regular file')
+        data = file.read(limit + 1)
+        named = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if (len(data) != info.st_size or payload_file_record(os.fstat(file.fileno())) != payload_file_record(info)
+                or payload_file_record(named) != payload_file_record(info)):
+            raise ValueError('renamed UFS2 file changed during its byte observation')
+    return data, info
+
+
 def renamed_payload(mountpoint, device, *, prepare=False):
     root = open_mount_directory(mountpoint)
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -55,7 +73,7 @@ def renamed_payload(mountpoint, device, *, prepare=False):
                 before = os.fstat(parent)
                 if before.st_dev != device or before.st_uid != os.getuid():
                     raise ValueError('new rename source is not the owned UFS2 directory')
-                descriptor = os.open('contents.txt', os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                descriptor = os.open(PAYLOAD, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                                      0o600, dir_fd=parent)
                 with os.fdopen(descriptor, 'wb') as file:
                     file.write(DATA)
@@ -75,17 +93,22 @@ def renamed_payload(mountpoint, device, *, prepare=False):
         parent = os.open(TARGET_NAME, flags, dir_fd=root)
         try:
             info = os.fstat(parent)
-            if info.st_dev != device or info.st_uid != os.getuid() or os.listdir(parent) != ['contents.txt']:
+            if info.st_dev != device or info.st_uid != os.getuid():
                 raise ValueError('renamed UFS2 directory does not own its original payload')
-            descriptor = os.open('contents.txt', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
-            with os.fdopen(descriptor, 'rb') as file:
-                payload = os.fstat(file.fileno())
-                if (not stat.S_ISREG(payload.st_mode) or payload.st_dev != device or payload.st_uid != os.getuid()
-                        or payload.st_nlink != 1 or stat.S_IMODE(payload.st_mode) != 0o600):
-                    raise ValueError('renamed UFS2 payload differs from its original ownership')
-                data = file.read(len(DATA) + 1)
+            names = set(os.listdir(parent))
+            if names not in ({PAYLOAD}, {PAYLOAD, SIDECAR}):
+                raise ValueError('renamed UFS2 directory has an unexpected payload inventory')
+            data, payload = read_renamed_file(parent, PAYLOAD, device, len(DATA))
+            if stat.S_IMODE(payload.st_mode) != 0o600:
+                raise ValueError('renamed UFS2 payload differs from its original mode')
+            sidecar = None
+            if SIDECAR in names:
+                companion, _ = read_renamed_file(parent, SIDECAR, device, 1024 * 1024)
+                if not companion.startswith(bytes.fromhex('0005160700020000')):
+                    raise ValueError('renamed UFS2 companion is not an AppleDouble v2 file')
+                sidecar = {'bytes': len(companion), 'sha256': hashlib.sha256(companion).hexdigest()}
             return {'directory_inode': info.st_ino, 'payload_inode': payload.st_ino, 'payload_bytes': len(data),
-                    'payload_sha256': hashlib.sha256(data).hexdigest()}
+                    'payload_sha256': hashlib.sha256(data).hexdigest(), 'appledouble': sidecar}
         finally:
             os.close(parent)
     finally:

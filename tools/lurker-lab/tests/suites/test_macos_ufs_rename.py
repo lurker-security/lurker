@@ -30,3 +30,21 @@ class MacUfsRenameControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'admitted UFS2 mount'):
                 renamed_payload(str(mount), mount.stat().st_dev + 1, prepare=True)
             self.assertFalse(list(mount.iterdir()))
+
+    def test_accepts_only_the_matching_native_companion_and_observes_its_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            mount = Path(directory).resolve()
+            device = mount.stat().st_dev
+            renamed_payload(str(mount), device, prepare=True)
+            metadata = bytes.fromhex('0005160700020000') + b'fixture'
+            companion = mount / 'after-rename/._contents.txt'
+            companion.write_bytes(metadata)
+            self.assertEqual(renamed_payload(str(mount), device)['appledouble'],
+                             {'bytes': len(metadata), 'sha256': hashlib.sha256(metadata).hexdigest()})
+            companion.write_bytes(b'wrong AppleDouble header')
+            with self.assertRaisesRegex(ValueError, 'AppleDouble v2'):
+                renamed_payload(str(mount), device)
+            companion.unlink()
+            (mount / 'after-rename/._unrelated').write_bytes(metadata)
+            with self.assertRaisesRegex(ValueError, 'unexpected payload inventory'):
+                renamed_payload(str(mount), device)
