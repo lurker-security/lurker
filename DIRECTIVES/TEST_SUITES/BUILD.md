@@ -15,7 +15,7 @@ Do not reserve the full round before an independent case can run.
 | B04 | Cargo target up to 4 GiB total; Cargo downloads 1 GiB; native cache growth 6 GiB; other work 1 GiB; temporary files 1 GiB; results 512 MiB. |
 | B05 | Work 2 GiB; temporary files 256 MiB; results 256 MiB; installation 1 GiB; package records 64 MiB. Add 64 MiB for Linux desktop integration and 16 MiB for Linux launchers. |
 | E11 | Work 2 GiB; temporary files 64 MiB; results 64 MiB. |
-| Unix S05 | Work 256 MiB; private temporary files 64 MiB; native X11 global temporary files 64 MiB; results 64 MiB. |
+| X11 S05 | Work 256 MiB; private temporary files 64 MiB; native X11 global temporary files 64 MiB; results 64 MiB. |
 | Other executable cases | Work 256 MiB; temporary files 64 MiB; results 64 MiB. |
 | B06 | Record the free-space observation. Do not block final restoration because of low space. |
 
@@ -29,7 +29,7 @@ Record its path, device, inode, and owner in the worker journal and host evidenc
 Measure the temporary directory's actual filesystem before each case.
 After all owned native resources close, remove only that same private directory and record the result.
 Preserve it and retain the machine lock if its identity or removal is unverified.
-For Unix S05, also measure global `/tmp`. Native X servers can write compiled keyboard files there despite `TMPDIR`.
+For X11 S05, also measure global `/tmp`. Native X servers can write compiled keyboard files there despite `TMPDIR`.
 
 If checkout space is unavailable, block execution before checkout and publish all planned receipts.
 If a case budget does not fit, block that case and continue independent cases.

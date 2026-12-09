@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. The combined development selection defines 341 case keys. Arch has passing console pilots. FreeBSD has a separate passing installed-storage run. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. The combined development selection defines 342 case keys. Arch has passing console pilots. FreeBSD has a separate passing installed-storage run. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
@@ -51,7 +51,7 @@ Development pilots, collection, and offline reports already work. The combined d
 | Cases | Work and acceptance |
 | --- | --- |
 | S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Extend CLI and helper storage tests to NetBSD, OpenBSD, DragonFly BSD, and macOS. Check creation, mount identity, writes, close, reopen, and final release. |
-| S05 | Check the installed desktop window and its normal close. Complete native Mac coverage on an eligible graphical session. **OCR is deferred.** Keep font readability marked **unverified**. A window-only pass leaves full S05 acceptance open. |
+| S05 | Check the installed desktop window and its normal close. Run the native Mac window variant on an approved graphical session. **OCR is deferred.** Keep font readability marked **unverified**. A window-only pass leaves full S05 acceptance open. |
 | S06–S07 | Extend installed desktop coverage beyond the passing Arch pilot. Use scripted input to create, unlock, lock, reopen, and cancel. Verify the helper identity, mounted bytes, and the result of unequal password confirmation. Apply the site's restrictions to negative cases. |
 | E01–E08 | Verify installed age, GnuPG, and OpenSSL encryption and decryption with the specified passphrases, recipients, shared keys, and combinations. Compare restored bytes with the fixed input. |
 | E09–E11 | Test existing output files, truncated ciphertext, and missing optional encryption tools. Verify preserved files and expected errors for each backend. Record a policy block for prohibited negative tests on the physical Mac. |

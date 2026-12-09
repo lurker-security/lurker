@@ -30,9 +30,9 @@ lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian
 Replace `debian` with the assigned host ID. This selection plans 23 cases on each host:
 B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two variants for E11.
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
-Use `--suite frontend` for the original eight cases plus S02, S08, Unix S05, and Linux S06/S07.
-This gives thirteen cases per Linux host, eleven per BSD host, and ten on the Mac. Native Mac S05 remains unimplemented.
-The Unix S05 development variant checks window lifecycle only. Font readability remains unverified; no OCR is used.
+Use `--suite frontend` for the original eight cases plus S02, S05, S08, and Linux S06/S07.
+This gives thirteen cases per Linux host and eleven per BSD or Mac host.
+S05 checks window lifecycle. Font readability remains unverified. The Mac variant requires a graphical login and Accessibility approval.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
 Linux S07 checks the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
 Non-Linux S07 remains unimplemented. See [the Linux mismatch contract](DESKTOP_CREATE_MISMATCH.md).
@@ -47,7 +47,7 @@ Require the installed host filesystem helper before the file requests. A missing
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
 Use `--suite implemented` to combine file, frontend, Linux and FreeBSD S03/S04, and all five Linux L08 cases.
-This gives 35 cases per Linux host, 28 on FreeBSD, 26 on each other BSD, and 25 on the Mac.
+This gives 35 cases per Linux host, 28 on FreeBSD, and 26 on each other host.
 Build and install once. Run each case once. Restore the initial package state after the final case.
 All six selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
@@ -61,7 +61,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 341 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes all 342 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.

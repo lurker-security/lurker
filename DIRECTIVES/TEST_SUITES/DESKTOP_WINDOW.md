@@ -1,14 +1,12 @@
 # Installed desktop window check
 
-Use `desktop_recipe.py`, `desktop_smoke.py`, and `x11_desktop.py` for Unix S05.
 Run the installed desktop as the assigned login user. Use the package inventory from B05.
 Do not use a development binary or import a product test module.
-The native Mac window adapter remains required. Do not run its checks through X11.
-The development recipe uses the `x11-window-only` variant. It does not complete full S05 acceptance.
-Font readability remains required by S05 and unverified by this recipe. Do not treat a window-only pass as font evidence.
+The development variants check the window lifecycle. Full S05 acceptance requires a separate check for font readability.
 
-## Prerequisites
+## X11 prerequisites
 
+Use `desktop_recipe.py`, `desktop_smoke.py`, and `x11_desktop.py` for the `x11-window-only` variant.
 Require a native C compiler, X11 headers and libraries, Xvfb, and xauth.
 Record the executable digests. Verify these bytes before launch.
 The scripts use no OCR or language data. No agent selects an outcome.
@@ -65,6 +63,33 @@ Record any new native resource as a cleanup failure.
 Use the X Consortium close protocol:
 https://xorg.freedesktop.org/releases/current/doc/xorg-docs/icccm/icccm.html
 
+## macOS window lifecycle
+
+Use `macos-desktop-smoke` for the `macos-window-only` variant.
+Use the protected copy of `Lurker.app` installed by B05 after the DMG is detached.
+Verify the desktop binary against the app file inventory.
+
+Provide an active graphical session for the test login and grant Accessibility approval for the suite Python that runs in that session.
+The native worker checks the console user, WindowServer session, and Accessibility approval before launch.
+If a check fails, block S05 and report the failed prerequisite. Approval is an operator action.
+
+Run the desktop with a private home and temporary directory.
+Set `SLINT_BACKEND=winit-software` and verify the software-renderer selection in the frozen build inputs.
+Keep the original process handle and record its start signature.
+Use the native window list to observe one visible window from that process.
+Verify the executable path and observe the same window again after the first paint.
+Record its window number and dimensions. Keep application output in private case work.
+
+Recheck the original process and window identity before pressing its Accessibility close button.
+Require the original process to exit with status zero.
+If it remains active, retain its identity and the host lock. Do not send it a signal.
+After a verified exit, compare the installed app bytes and the native storage inventory with their initial values.
+Record font readability as unverified.
+
+Use these native interfaces:
+https://developer.apple.com/documentation/coregraphics/cgwindowlistcopywindowinfo%28_%3A_%3A%29?changes=_9&language=objc
+https://developer.apple.com/documentation/applicationservices/1460720-axisprocesstrusted
+
 ## Script controls
 
 Run `test_x11_probe_native.py` on the ten disposable Unix hosts.
@@ -74,3 +99,4 @@ Reject a capture destination for that command. Reject a PID that does not own th
 Run `test_x11_desktop_native.py` to check the window script's cleanup with an inert native window.
 Those controls do not give installed Lurker acceptance credit.
 Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.
+Run `test_macos_window_lifecycle.py` and `test_macos_desktop_smoke.py` for macOS process ownership, approval, normal close, and receipts.
