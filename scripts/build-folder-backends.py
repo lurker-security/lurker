@@ -94,6 +94,7 @@ def capture(args: list[str], cwd: Path, env=None) -> str:
 
 def copy_notice(source: Path, destination: Path) -> None:
     """Module caches use readonly licenses; replace old copies atomically."""
+    destination = Path(destination)
     descriptor, name = tempfile.mkstemp(prefix=".notice-", dir=destination.parent)
     os.close(descriptor)
     temporary = Path(name)
@@ -103,6 +104,14 @@ def copy_notice(source: Path, destination: Path) -> None:
         temporary.replace(destination)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def copy_conan_notices(cache: Path, destination: Path, system: str) -> None:
+    """Publish the dependency notices shipped beside the statically linked backend."""
+    copy_file = copy_notice if system == "Darwin" else shutil.copy2
+    for licenses in (cache / "conan/p").glob("**/p/licenses"):
+        package = destination / licenses.parent.parent.name
+        shutil.copytree(licenses, package, dirs_exist_ok=True, copy_function=copy_file)
 
 
 def go_module_notices(src: Path, destination: Path, module_flags=()) -> list[dict]:
@@ -781,9 +790,7 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
             dependencies = json.loads((license_dir / "conan.lock").read_text())
             # Conan packages preserve dependency licenses separately from their
             # compiled archives. Retain those notices for the static linkage.
-            for path in (cache / "conan/p").glob("**/p/licenses"):
-                dest = license_dir / "dependencies" / path.parent.parent.name
-                shutil.copytree(path, dest, dirs_exist_ok=True)
+            copy_conan_notices(cache, license_dir / "dependencies", build_system)
         if platform.system() == "Linux":
             probe = subprocess.run(["ldd", str(output / name)], capture_output=True, text=True)
             native_dependencies = probe.stdout + probe.stderr
