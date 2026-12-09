@@ -13,6 +13,7 @@ from .installed_helper import installed_package_unchanged
 from .schema import digest
 from .storage_inventory import capture_storage
 from .x11_probe import compile_x11_probe
+from .bundles import load_json
 
 
 def installed_desktop(case, state):
@@ -47,6 +48,28 @@ def desktop_prerequisites(environment):
     return tools
 
 
+def prepare_linux_inventory(case, inputs, environment):
+    code = ("import sys;sys.path.insert(0,sys.argv.pop(1));"
+            "from lurker_lab.suites.linux_desktop_ready import main;raise SystemExit(main())")
+    result = case.operation("desktop-inventory-preparation", [inputs.tools["python"], "-I", "-B", "-c", code,
+                            str(inputs.tools_archive)], case.work, environment, timeout_seconds=30)
+    try:
+        with Path(result["log"]).open("rb") as stream:
+            data = stream.read(4097)
+        value = load_json(data) if len(data) <= 4096 else None
+        valid = (isinstance(value, dict) and set(value) == {"schema", "ready", "binfmt_automount", "binfmt_status"}
+                 and type(value["schema"]) is int and value["schema"] == 1 and value["ready"] is True
+                 and type(value["binfmt_automount"]) is bool
+                 and (value["binfmt_status"] in {"enabled", "disabled"} if value["binfmt_automount"] else value["binfmt_status"] is None))
+    except (OSError, ValueError, TypeError):
+        value, valid = None, False
+    case.add_evidence("desktop-inventory-preparation", value if valid else {"ready": False})
+    if case.retained:
+        case.check("storage-inventory-readable", False, failure_reason="timeout")
+    if result["status"] != "completed" or result["exit"] != 0 or not valid:
+        case.block("setup", {"capability": "desktop-native-inventory", "reason": "native-preparation-unavailable"})
+
+
 def desktop_smoke(case, inputs, identity, state):
     expected = desktop_smoke_recipe(identity.host_id)
     if (identity.system != platform.system() or identity.system != expected["parameters"]["system"]
@@ -59,15 +82,17 @@ def desktop_smoke(case, inputs, identity, state):
     case.add_evidence("desktop-prerequisites", {"tools": tools})
     if any(value is None for value in tools.values()):
         case.block("display", {"capability": "desktop-display-tools", "missing": sorted(name for name, value in tools.items() if value is None)})
+    if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
+        raise ValueError("desktop driver differs from the frozen suite archive")
     environment = private_environment(case, inputs)
+    if identity.system == "Linux":
+        prepare_linux_inventory(case, inputs, environment)
     _, before = capture_storage(case, inputs, identity, environment, "storage-before")
     if case.retained:
         case.check("storage-inventory-readable", False, failure_reason="timeout")
     if before.get("valid") is not True:
         case.block("setup", {"capability": "native-storage-inventory", "error": before.get("error", "unavailable")})
     case.check("storage-inventory-readable", True)
-    if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
-        raise ValueError("desktop driver differs from the frozen suite archive")
 
     def compile_query(argv):
         result = case.operation("compile-display-observer", argv, case.work, environment, timeout_seconds=60)

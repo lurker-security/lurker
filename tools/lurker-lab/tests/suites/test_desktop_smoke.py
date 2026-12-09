@@ -15,7 +15,7 @@ from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.desktop_recipe import desktop_smoke_recipe
-from lurker_lab.suites.desktop_smoke import desktop_smoke, software_build
+from lurker_lab.suites.desktop_smoke import desktop_smoke, prepare_linux_inventory, software_build
 from lurker_lab.suites.schema import case_key
 from test_schema import plan
 
@@ -92,6 +92,7 @@ class DesktopSmokeTests(unittest.TestCase):
         with patch("lurker_lab.suites.desktop_smoke.platform.system", return_value="Linux"), \
              patch("lurker_lab.suites.desktop_smoke.installed_desktop", side_effect=admitted), \
              patch("lurker_lab.suites.desktop_smoke.desktop_prerequisites", return_value=tools), \
+             patch("lurker_lab.suites.desktop_smoke.prepare_linux_inventory"), \
              patch("lurker_lab.suites.desktop_smoke.capture_storage", side_effect=inventory) as capture, \
              patch("lurker_lab.suites.desktop_smoke.compile_x11_probe", return_value=descriptor), \
              patch("lurker_lab.suites.desktop_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
@@ -144,3 +145,22 @@ class DesktopSmokeTests(unittest.TestCase):
         self.assertTrue(software_build(self.source))
         (self.source / "Cargo.toml").write_text('[workspace.dependencies]\nslint = { default-features = false, features = ["renderer-software", "renderer-skia"] }\n')
         self.assertFalse(software_build(self.source))
+
+    def test_native_inventory_preparation_uses_the_frozen_tool_archive(self):
+        case = self.case()
+        log = self.root / "preparation-output.json"
+        atomic_json(log, {"schema": 1, "ready": True, "binfmt_automount": False, "binfmt_status": None})
+        with patch.object(case, "operation", return_value={"log": str(log), "status": "completed", "exit": 0}) as operation:
+            prepare_linux_inventory(case, self.inputs, self.inputs.environment)
+        argv = operation.call_args.args[1]
+        self.assertEqual(argv[:4], [self.inputs.tools["python"], "-I", "-B", "-c"])
+        self.assertEqual(argv[-1], str(self.inputs.tools_archive))
+        self.assertIn("linux_desktop_ready", argv[-2])
+
+    def test_ready_payload_cannot_hide_a_failed_native_preparation_command(self):
+        case = self.case()
+        log = self.root / "preparation-output.json"
+        atomic_json(log, {"schema": 1, "ready": True, "binfmt_automount": True, "binfmt_status": "enabled"})
+        with patch.object(case, "operation", return_value={"log": str(log), "status": "completed", "exit": 5}):
+            result = case.run(lambda current: prepare_linux_inventory(current, self.inputs, self.inputs.environment))
+        self.assertEqual((result["status"], result["reason"], result["steps"]), ("BLOCKED", "setup", []))

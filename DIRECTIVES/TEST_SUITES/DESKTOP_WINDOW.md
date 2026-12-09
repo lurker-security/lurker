@@ -18,6 +18,13 @@ Some X servers write compiled keyboard data there even when `TMPDIR` selects a p
 Do not remove unrelated temporary files or change the system X server configuration.
 Block S05 before application launch when a prerequisite is unavailable.
 
+On Linux, run the frozen `linux_desktop_ready.py` command before the initial storage inventory.
+If the native `systemd-1` autofs entry already exists at `/proc/sys/fs/binfmt_misc`, read its kernel status.
+Require the resulting native `binfmt_misc` mount and an enabled or disabled status.
+This read lets the existing OS automount settle before the baseline. Do not create a service or change its configuration.
+Do not read another automount or enable a missing service. Keep strict comparison of all mounts and block devices after the desktop closes.
+Run this preparation as a tracked command. Block the desktop case if its completion or observation is unavailable.
+
 ## Window and renderer
 
 1. Verify the complete installed package and the desktop executable digest.
