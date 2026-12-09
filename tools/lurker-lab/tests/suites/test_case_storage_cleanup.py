@@ -81,6 +81,17 @@ class CaseStorageCleanupControls(unittest.TestCase):
             with self.assertRaises(ValueError):self.close(argv)
         self.native.assert_not_called()
 
+    def test_netbsd_cleanup_requires_the_exact_native_sudo_and_installed_cli(self):
+        self.set_case('netbsd')
+        native = ['/usr/pkg/bin/sudo', '-n', '--', '/usr/pkg/bin/lurker', *self.argv[1:]]
+        for invalid in (native[3:], native[:2] + ['-E'] + native[3:],
+                        native[:3] + ['/other/lurker'] + native[4:]):
+            with self.subTest(argv=invalid), self.assertRaises(ValueError):
+                self.close(invalid)
+        with patch('lurker_lab.suites.netbsd_guard.root_path', return_value=Path(native[0])) as protect:
+            self.assertEqual(self.close(native)['argv'], native)
+        protect.assert_called_once_with(native[0], single=True)
+
     def test_blocked_case_or_wrong_operation_cannot_dispatch_cleanup(self):
         self.case.status='BLOCKED'
         with self.assertRaises(ValueError):self.close()
