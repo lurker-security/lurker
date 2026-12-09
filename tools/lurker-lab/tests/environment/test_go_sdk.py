@@ -1,4 +1,6 @@
 from dataclasses import replace
+import hashlib
+import os
 from pathlib import Path
 import io
 import tarfile
@@ -51,6 +53,69 @@ class GoTests(unittest.TestCase):
         self.assertEqual(changes, [])
         self.assertEqual(records[0]["status"], "blocked")
         resolve.assert_not_called()
+
+    def test_gentoo_keeps_the_same_verified_compiler_and_license_on_a_repeat(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["gentoo"]
+        identity = SimpleNamespace(uid=1401)
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            root = Path(directory)
+            archive = root / "go.tar.gz"
+            native = root / "native"
+            (native / "bin").mkdir(parents=True)
+            binary = (
+                b"#!/bin/sh\n"
+                b"case \"$1\" in\n"
+                b"  version) printf 'go version go1.27.4 linux/amd64\\n';;\n"
+                b"  env) cd \"$(dirname \"$0\")/..\" && pwd;;\n"
+                b"esac\n"
+            )
+            executable = native / "bin/go"
+            executable.write_bytes(binary)
+            executable.chmod(0o755)
+            license_text = b"Go SDK license\n"
+            with tarfile.open(archive, "w:gz") as output:
+                for name, data, mode in (("go/bin/go", binary, 0o755), ("go/LICENSE", license_text, 0o644)):
+                    member = tarfile.TarInfo(name)
+                    member.size, member.mode = len(data), mode
+                    output.addfile(member, io.BytesIO(data))
+            with (
+                patch("lurker_lab.environment.go_sdk.resolve_tool", return_value=str(executable)),
+                patch("lurker_lab.environment.go_sdk.go_input", return_value={"version": "1.27.4"}) as resolve,
+                patch("lurker_lab.environment.go_sdk.fetch_pinned", return_value=archive),
+            ):
+                tools, changes, records = prepare(host, identity, {}, root/"cache", root, apply=True)
+                repeat_tools, repeat_changes, repeat_records = prepare(host, identity, {}, root/"cache", root, apply=True)
+                resolve.assert_called_once_with(identity)
+            self.assertEqual((len(changes), repeat_changes), (1, []))
+            self.assertEqual((repeat_tools, repeat_records), (tools, records))
+            destination = root/"cache/sdks/go/1.27.4"
+            self.assertEqual(tools["go"], str(destination/"bin/go"))
+            self.assertEqual(records[1]["observed"]["runtime_license"],
+                             {"path": str(destination/"LICENSE"), "sha256": hashlib.sha256(license_text).hexdigest()})
+
+    def test_gentoo_preserves_an_explicit_compiler_and_license_override(self):
+        host = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml").hosts["gentoo"]
+        host = replace(host, tools={"go": "/configured/go"})
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("lurker_lab.environment.go_sdk.resolve_tool", return_value="/configured/go"),
+            patch("lurker_lab.environment.go_sdk.observe", return_value={
+                "path": "/configured/go", "exit": 0, "version": "go version go1.27.4 linux/amd64"}) as probe,
+            patch("lurker_lab.environment.go_sdk.go_input") as resolve,
+        ):
+            notice = Path(directory)/"LICENSE"
+            notice.write_text("Operator-selected Go runtime license\n")
+            with patch.dict(os.environ, {"LURKER_GO_LICENSE_DIR": directory}):
+                tools, changes, records = prepare(host, None, {}, directory, directory, apply=True)
+                self.assertEqual((tools, changes), ({"go": "/configured/go"}, []))
+                self.assertEqual(records[1]["status"], "ready")
+                self.assertEqual(records[1]["observed"]["runtime_license"]["path"], str(notice))
+                notice.unlink()
+                tools, changes, records = prepare(host, None, {}, directory, directory, apply=True)
+                self.assertEqual((tools, changes), ({"go": "/configured/go"}, []))
+                self.assertEqual(records[1]["status"], "blocked")
+            resolve.assert_not_called()
+            self.assertTrue(all(call.args[1] == ["version"] for call in probe.call_args_list))
 
 
 if __name__ == "__main__":

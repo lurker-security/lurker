@@ -1,4 +1,4 @@
-"""Install an exact verified Go SDK when the native compiler is too old."""
+"""Select a native Go compiler or an exact verified SDK for the build."""
 
 from pathlib import Path
 import re
@@ -16,22 +16,57 @@ def suitable(record):
     return record.get("exit") == 0 and bool(match) and (int(match[1]), int(match[2])) >= (1, 26)
 
 
+def runtime_license(directory):
+    directory = Path(directory)
+    if not directory.is_absolute():
+        return None
+    for name in ("LICENSE", "LICENSE.txt", "copyright"):
+        path = directory / name
+        try:
+            if path.is_file() and 0 < path.stat().st_size <= 1024**2:
+                return {"path": str(path), "sha256": sha256_file(path)}
+        except OSError:
+            continue
+    return None
+
+
+def observe_go(path, environment, require_license):
+    record = observe(path, ["version"], environment)
+    if not require_license or not suitable(record):
+        return record
+    override = environment.get("LURKER_GO_LICENSE_DIR")
+    if override:
+        return record | {"license_override": override, "runtime_license": runtime_license(override)}
+    root = observe(path, ["env", "GOROOT"], environment)
+    goroot = root.get("version") if root.get("exit") == 0 else None
+    license_file = runtime_license(goroot) if goroot and "\n" not in goroot else None
+    return record | {"goroot": goroot, "runtime_license": license_file}
+
+
+def usable(record, require_license):
+    return suitable(record) and (not require_license or record.get("runtime_license") is not None)
+
+
 def prepare(host, identity, profile, cache, journal, *, apply):
     engines = profile.get("directory_engines", ["gocryptfs", "cryfs", "cryptomator"])
     if "gocryptfs" not in engines:
         return {}, [], []
     environment = tool_environment(host, profile)
+    require_license = host.id == "gentoo"
+    configured = "go" in host.tools or (require_license and bool(environment.get("LURKER_GO_LICENSE_DIR")))
     selected = Path(cache) / "sdks/go-selected.json"
     prior = read_json(selected) if selected.exists() else None
     path = resolve_tool("go", host, environment)
-    before = observe(path, ["version"], environment)
-    if "go" not in host.tools and not suitable(before) and prior:
+    before = observe_go(path, environment, require_license)
+    if not configured and not usable(before, require_license) and prior:
         path = prior["path"]
         if not Path(path).is_file() or sha256_file(path) != prior["sha256"]:
             raise ValueError("managed Go compiler digest mismatch")
-        before = observe(path, ["version"], environment)
+        before = observe_go(path, environment, require_license)
+        if require_license and prior.get("runtime_license") and before.get("runtime_license") != prior["runtime_license"]:
+            raise ValueError("managed Go runtime license digest or path mismatch")
     changes = []
-    if not suitable(before) and apply and "go" not in host.tools:
+    if not usable(before, require_license) and apply and not configured:
         source = go_input(identity)
         if tuple(map(int, source["version"].split(".")[:2])) < (1, 26):
             raise ValueError("vendor Go release is below the project requirement")
@@ -44,15 +79,23 @@ def prepare(host, identity, profile, cache, journal, *, apply):
             extract_sdk(archive, destination)
         verify_sdk(archive, destination)
         path = str(destination / "bin/go")
-        after = observe(path, ["version"], environment)
-        if not suitable(after):
-            raise RuntimeError("installed Go compiler failed its native version check")
+        after = observe_go(path, environment, require_license)
+        if not usable(after, require_license):
+            raise RuntimeError("installed Go SDK failed its native version or runtime license check")
+        if require_license and Path(after["goroot"]).resolve() != destination.resolve():
+            raise RuntimeError("installed Go compiler did not select its verified SDK root")
         atomic_json(selected, after | {"source": source})
         step.update(status="ready", observed=after)
         atomic_json(Path(journal) / "sdk-go.json", step)
         changes.append(step)
-    actual = observe(path, ["version"], environment)
+    actual = observe_go(path, environment, require_license)
     ready = suitable(actual)
     record = capability("sdk.go", {"minimum_version": "1.26", "exit": 0}, actual, ready,
                         "Install Go 1.26 or later, or configure its exact executable path.")
-    return ({"go": path} if ready else {}), changes, [record]
+    records = [record]
+    if require_license:
+        records.append(capability(
+            "sdk.go-runtime-license", {"compiler_license_present": True}, actual,
+            actual.get("runtime_license") is not None,
+            "Select a Go SDK with its runtime license, supply the matching notice directory, or apply setup."))
+    return ({"go": path} if ready else {}), changes, records
