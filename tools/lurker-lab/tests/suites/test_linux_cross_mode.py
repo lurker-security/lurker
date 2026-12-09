@@ -1,15 +1,33 @@
+import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.linux_cross_mode_control import CrossMode
+from lurker_lab.suites.linux_cross_mode_control import CrossMode, prove_kernel_backing
 from lurker_lab.suites.operations import supported_operations
 
 
 class CrossModeTests(unittest.TestCase):
+    def test_native_mapper_slave_must_back_the_exact_source_device_and_inode(self):
+        source = SimpleNamespace(st_dev=os.makedev(8, 1), st_ino=396)
+        mount = (9, "253:7", "ext4", "/dev/mapper/lurker-test", ["rw"])
+        loop = {"name": "/dev/loop12", "back-ino": 396, "back-maj:min": "8:1", "offset": 0, "ro": False}
+        with patch.object(Path, "resolve", return_value=Path("/dev/dm-7")), \
+             patch.object(Path, "read_text", return_value="253:7\n"), \
+             patch.object(Path, "iterdir", return_value=iter((Path("/sys/class/block/dm-7/slaves/loop12"),))):
+            self.assertEqual(prove_kernel_backing(source, mount, [loop]), ("253:7", "/dev/loop12", "8:1", 396))
+        for change in ({"back-ino": 397}, {"back-maj:min": "8:2"}, {"name": "/dev/loop11"}):
+            with self.subTest(change=change), \
+                 patch.object(Path, "resolve", return_value=Path("/dev/dm-7")), \
+                 patch.object(Path, "read_text", return_value="253:7\n"), \
+                 patch.object(Path, "iterdir", return_value=iter((Path("/sys/class/block/dm-7/slaves/loop12"),))):
+                with self.assertRaisesRegex(ValueError, "does not back"):
+                    prove_kernel_backing(source, mount, [loop | change])
+
     def test_new_pilot_uses_the_standard_installed_package_dependency(self):
         registry = supported_operations("archlinux")
         catalog, rows = development_catalog(["archlinux"], "1" * 64, registry, suite="linux-cross-mode")
