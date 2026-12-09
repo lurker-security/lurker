@@ -92,6 +92,8 @@ def run_namespace_phase(guard, inputs, payload_phase, journal):
             return entry['observation']
         except BaseException as error:
             entry.update(status='FAIL',error_type=type(error).__name__)
+            if isinstance(error,OSError) and type(error.errno) is int and 0<error.errno<=4095:
+                entry['errno']=error.errno
             if isinstance(error,PayloadMismatch):entry['observation']=error.observation
             receipt.update(status='FAIL',first_failure=identifier,preserve_fixture=True)
             atomic_json(journal/'state.json',receipt);atomic_json(journal/'result.json',receipt)
