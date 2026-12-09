@@ -42,6 +42,15 @@ The recorded ext4 procedure reproduced the locked bytes.
 For OpenBSD ext4, disable 64bit, metadata_csum_seed and orphan_file during fixture preparation.
 Require the XFS and APFS partition extent to end at the verified auxiliary image boundary on OpenBSD.
 
+Prepare the sealed bundle on the coordinator before a reader run.
+
+```sh
+lurker-test prepare-reader-seeds --config site.toml --bundle reader-seeds-v1.tar.gz
+```
+
+The command checks the archive and each raw image. It stores the compressed bundle in the site fixture cache.
+Keep the same bundle for repeat runs. For a planned reader case, the planner records availability and binds the verified bytes to the round.
+
 On the test host, copy the verified seed into a new disposable VeraCrypt fixture with a private case credential.
 Keep seed preparation and encryption separate from the product import test.
 Open through the installed CLI with no access-mode option. Check the expected two hashes.
