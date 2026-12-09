@@ -20,6 +20,23 @@ HELPER = Path("/usr/local/bin/lurker-helper")
 SUDO = "/usr/local/bin/sudo"
 PAYLOAD = b"Lurker OpenBSD CryFS authorization check.\n"
 ENVIRONMENT = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin", "LC_ALL": "C", "TZ": "UTC"}
+FOREIGN_READ = """
+import os
+from pathlib import Path
+import sys
+
+uid, public, target = sys.argv[1:]
+if os.getuid() != int(uid) or os.geteuid() != int(uid):
+    raise SystemExit(1)
+data = Path(public).read_bytes()
+try:
+    fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW)
+except PermissionError:
+    sys.stdout.buffer.write(data)
+else:
+    os.close(fd)
+    raise SystemExit(1)
+"""
 
 
 def run(argv, credentials=None):
@@ -99,10 +116,10 @@ def foreign_access(directory, target):
     public = directory / "public.txt"
     public.write_bytes(PAYLOAD)
     public.chmod(0o644)
-    # Confirm the identity and a successful read beside the protected mount.
-    command = f'/usr/bin/id -u && /bin/cat {shlex.quote(str(public))} && ! /bin/test -r {shlex.quote(str(target))}'
-    expected = f"{foreign}\n".encode("ascii") + PAYLOAD
-    if run([SUDO, "-n", "/usr/bin/su", "-m", "nobody", "-c", command]) != expected:
+    # Require an actual open to fail after a successful read beside the mount.
+    command = shlex.join(["/usr/local/bin/python3", "-I", "-S", "-B", "-c", FOREIGN_READ,
+                          str(foreign), str(public), str(target)])
+    if run([SUDO, "-n", "/usr/bin/su", "-m", "nobody", "-c", command]) != PAYLOAD:
         raise ValueError("The unrelated account did not prove denied plaintext access")
     return {"uid": foreign, "public_read_passed": True, "plaintext_read_denied": True}
 
