@@ -176,7 +176,7 @@ class MacImageLifecycle:
             case.add_evidence('image-cleanup', cleaned)
         case.check('cleanup-complete', cleaned['clean'])
 
-    def exercise(self, passphrase):
+    def create_image(self, passphrase):
         case, expected = self.case, self.case.recipe['parameters']
         self.terminal('create', 'create', ['--filesystem', 'apfs', str(self.source), expected['size_gb']], passphrase)
         try:
@@ -190,6 +190,11 @@ class MacImageLifecycle:
         locked_uuid = self.probe_locked('created') if self.encrypted_volume else None
         if self.encrypted_volume:
             case.check('new-apfs-volume-locked', bool(locked_uuid))
+        return locked_uuid
+
+    def exercise(self, passphrase):
+        case, expected = self.case, self.case.recipe['parameters']
+        locked_uuid = self.create_image(passphrase)
         operands = [str(self.source), self.mountpoint]
         self.terminal('open', 'mount', operands, passphrase)
         self.volume = self.observe('opened')
@@ -212,10 +217,14 @@ class MacImageLifecycle:
         case.check('final-close-detached', self.detached('after-final-close'))
 
 
-def macos_image_case(case, inputs, identity, state):
-    backend = case.recipe['parameters']['backend']
+def admit_image_case(case, identity, expected):
     if (platform.system() != 'Darwin' or identity.system != 'Darwin' or identity.host_id != 'macos'
             or identity.uid <= 0 or os.getuid() != identity.uid or os.geteuid() != identity.uid
-            or case.recipe != macos_image_recipe(backend) or case.planned['key'] != case.recipe['key']):
-        raise ValueError('M01 requires the assigned macOS login user and frozen regular-file recipe')
+            or case.recipe != expected or case.planned['key'] != expected['key']):
+        raise ValueError('Mac image case requires the assigned login user and frozen regular-file recipe')
+
+
+def macos_image_case(case, inputs, identity, state):
+    backend = case.recipe['parameters']['backend']
+    admit_image_case(case, identity, macos_image_recipe(backend))
     MacImageLifecycle(case, inputs, state, backend).run()
