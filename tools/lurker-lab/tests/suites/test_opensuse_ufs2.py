@@ -1,5 +1,6 @@
 import unittest
 from copy import deepcopy
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -18,7 +19,7 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
             "id": "kernel.module.ufs", "status": "ready", "observed": {
                 "filename": "/usr/lib/modules/test-default/kernel/fs/ufs/ufs.ko.zst",
                 "vermagic": "test-default SMP", "srcversion": "source-version", "sha256": "a" * 64,
-                "loaded": False,
+                "loaded": False, "modinfo": "/sbin/modinfo",
             },
         }
         self.driver = {
@@ -33,10 +34,11 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
     def test_checks_module_bytes_and_corrected_driver_against_setup(self):
         live = deepcopy(self.module)
         live["observed"].update(loaded=True, loaded_srcversion="source-version")
-        with patch("lurker_lab.suites.opensuse_ufs2.module", return_value=live), patch(
+        with patch("lurker_lab.suites.opensuse_ufs2.module", return_value=live) as observe, patch(
             "lurker_lab.suites.opensuse_ufs2.observe_installation", return_value=self.driver
         ):
             self.assertEqual(verify_ufs_drivers(self.case, self.identity, self.providers), "c" * 64)
+            observe.assert_called_once_with("ufs", self.identity.release, Path("/sbin/modinfo"))
         self.assertEqual(
             [call.args for call in self.case.check.call_args_list],
             [("ufs-module-cohort-match", True), ("corrected-ufs2-driver-match", True)],

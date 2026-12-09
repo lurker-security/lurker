@@ -51,8 +51,10 @@ def verify_ufs_drivers(case, identity, providers):
     if not original_driver:
         case.block("setup", {"capability": "host.linux-ufs2", "problem": "Missing protected setup installation"})
 
-    modinfo = Path("/usr/sbin/modinfo")
-    current = module("ufs", identity.release, modinfo)
+    modinfo = original.get("modinfo")
+    if modinfo not in ("/usr/sbin/modinfo", "/sbin/modinfo", "/usr/bin/modinfo"):
+        case.block("setup", {"capability": "kernel.module.ufs", "problem": "Missing native modinfo path"})
+    current = module("ufs", identity.release, Path(modinfo))
     case.add_evidence("ufs-module-cohort", current)
     stable_fields = ("filename", "vermagic", "srcversion", "sha256", "builtin_inventory_sha256")
     actual = current["observed"]
