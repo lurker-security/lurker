@@ -115,7 +115,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
     elif operation in {"cli-storage", "helper-storage"}:
-        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
+        fixture = "freebsd-storage-fixtures" if host_id == "freebsd" else "storage-fixtures"
+        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, GIB)
     elif operation == "linux-create-policy":
         work = GIB
     elif operation == 'linux-device-policy':
