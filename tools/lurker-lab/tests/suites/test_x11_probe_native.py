@@ -123,10 +123,21 @@ class NativeX11ProbeTests(unittest.TestCase):
         self.assertEqual(process.wait(timeout=5), 0)
         self.assertEqual(self.marker.read_text(), "WM_DELETE_WINDOW\n")
 
+    def test_identity_reports_the_live_window_without_capturing_pixels_or_closing_it(self):
+        process = self.launch()
+        before = set(self.directory.iterdir())
+        code, value = self.observe(process, "identity")
+        self.assertEqual((code, value["pid"], value["visible"], value["width"], value["height"], value["completed"]),
+                         (0, process.pid, True, 640, 480, True))
+        self.assertRegex(value["window"], r"^0x[1-9a-f][0-9a-f]*$")
+        self.assertEqual(set(self.directory.iterdir()), before)
+        self.assertIsNone(process.poll())
+        self.assertFalse(self.marker.exists())
+
     def test_wrong_pid_cannot_be_read_or_closed(self):
         process = self.launch("wrong-pid")
         time.sleep(0.1)
-        for action in ("snapshot", "close"):
+        for action in ("snapshot", "identity", "close"):
             code, value = self.observe(process, action, wait=False)
             self.assertEqual((code, value), (2, {"found": False}))
         self.assertIsNone(process.poll())
@@ -152,3 +163,10 @@ class NativeX11ProbeTests(unittest.TestCase):
         for pid in ("0", "-1", "2x", "999999999999999999999"):
             result = subprocess.run([self.observer, "close", pid], env=self.environment, capture_output=True, timeout=3)
             self.assertEqual((result.returncode, result.stdout), (64, b""))
+
+    def test_identity_rejects_a_capture_destination(self):
+        frame = self.directory / "unexpected.ppm"
+        result = subprocess.run([self.observer, "identity", "2", str(frame)], env=self.environment,
+                                capture_output=True, timeout=3)
+        self.assertEqual((result.returncode, result.stdout), (64, b""))
+        self.assertFalse(frame.exists())

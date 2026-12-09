@@ -1,4 +1,4 @@
-/* Read one owned Lurker window, or send its ordinary WM_DELETE_WINDOW event. */
+/* Identify or read one owned Lurker window, or send its ordinary close event. */
 #define _POSIX_C_SOURCE 200809L
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
@@ -108,9 +108,10 @@ static int ordinary_close(Display *display, Window window) {
 int main(int argc, char **argv) {
     if (argc != 2 && argc != 3 && argc != 4) return 64;
     int ready = !strcmp(argv[1], "ready"), close_window = !strcmp(argv[1], "close");
-    if ((!ready && !close_window && strcmp(argv[1], "snapshot"))
-            || (ready && argc != 2) || (close_window && argc != 3)
-            || (!ready && !close_window && argc != 4)) return 64;
+    int identity = !strcmp(argv[1], "identity");
+    if ((!ready && !close_window && !identity && strcmp(argv[1], "snapshot"))
+            || (ready && argc != 2) || ((close_window || identity) && argc != 3)
+            || (!ready && !close_window && !identity && argc != 4)) return 64;
     unsigned long pid = 0;
     if (!ready) {
         char *end = NULL;
@@ -129,7 +130,8 @@ int main(int argc, char **argv) {
     int valid = matches == 1 && visited <= 4096 && !xerror
         && XGetWindowAttributes(display, window, &attributes) && attributes.map_state == IsViewable;
     if (!valid) { puts("{\"found\":false}"); XCloseDisplay(display); return 2; }
-    int completed = close_window ? ordinary_close(display, window) : snapshot(display, window, &attributes, argv[3]);
+    int completed = identity ? 1 : close_window ? ordinary_close(display, window)
+        : snapshot(display, window, &attributes, argv[3]);
     printf("{\"found\":true,\"pid\":%lu,\"window\":\"0x%lx\",\"visible\":true,"
            "\"width\":%d,\"height\":%d,\"completed\":%s}\n", pid, window, attributes.width,
            attributes.height, completed && !xerror ? "true" : "false");
