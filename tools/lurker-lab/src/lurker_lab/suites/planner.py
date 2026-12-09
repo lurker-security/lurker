@@ -77,6 +77,7 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
                      "frontend": "build, S01, S02, S08, Unix S05, Linux S06/S07 and age passphrase cases",
                      "storage": "build, installed Linux and FreeBSD S03/S04, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
+                     "regression": "build, installed Linux and FreeBSD R01, S01 and age passphrase cases",
                      "implemented": "B01 through B06, S01, S02, Linux and FreeBSD S03/S04, S08, Unix S05, Linux S06/S07, E01 through E11 and Linux L08 file and device refusals"}[suite]
         presentation = {"schema": 1, "kind": "pilot", "platforms": {host: PLATFORMS[host] for host in hosts},
                         "matrix": {host: ["not selected"] * 10 for host in hosts},

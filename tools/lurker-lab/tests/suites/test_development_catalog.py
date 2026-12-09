@@ -11,6 +11,23 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
+    def test_regression_selection_freezes_r01_only_on_admitted_native_hosts(self):
+        hosts = sorted(LINUX | {'freebsd'})
+        registered = {host: supported_operations(host) for host in HOST_IDS}
+        catalog, rows = development_catalog(hosts, '1' * 64, registered, suite='regression')
+        self.assertEqual(catalog['kind'], 'regression-pilot')
+        sqlite = [row for row in rows if row['id'] == 'R01']
+        self.assertEqual([row['host'] for row in sqlite], hosts)
+        for row in sqlite:
+            self.assertEqual(len(row['requires']), 1)
+            self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
+        self.assertEqual(len(rows), 9 * len(hosts))
+        registered['freebsd'].remove('sqlite-profile')
+        with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
+            development_catalog(hosts, '1' * 64, registered, suite='regression')
+        with self.assertRaisesRegex(ValueError, 'Linux or FreeBSD'):
+            development_catalog(['netbsd'], '1' * 64, registered, suite='regression')
+
     def test_each_host_must_admit_its_own_adapters_before_dispatch(self):
         registry = {host: supported_operations(host) for host in HOST_IDS}
         expected = development_catalog(list(HOST_IDS), "1" * 64, supported_operations("debian"), suite="implemented")
