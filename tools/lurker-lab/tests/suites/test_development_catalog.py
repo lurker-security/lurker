@@ -32,20 +32,20 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 339)
+        self.assertEqual(len(rows), 341)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
             _, subset = development_catalog(list(HOST_IDS), "1" * 64, registered, suite=suite)
             expected.update(row["key"] for row in subset)
-        _, storage = development_catalog(sorted(LINUX), "1" * 64, registered, suite="storage")
+        _, storage = development_catalog(sorted(LINUX | {'freebsd'}), "1" * 64, registered, suite="storage")
         expected.update(row["key"] for row in storage)
         _, policy = development_catalog(sorted(LINUX), "1" * 64, registered, suite="policy")
         expected.update(row["key"] for row in policy)
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             35 if host in LINUX else 25 if host == "macos" else 26)
+                             35 if host in LINUX else 28 if host == 'freebsd' else 25 if host == "macos" else 26)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -99,12 +99,25 @@ class DevelopmentCatalogTests(unittest.TestCase):
             if row["id"] in {"S03","S04"}:
                 self.assertEqual(row["requires"][0].split("/")[1], "B05")
                 self.assertEqual(catalog["recipes"][row["recipe_sha256"]]["operation"], "cli-storage" if row["id"]=="S03" else "helper-storage")
-        for host in set(HOST_IDS) - LINUX:
+        for host in set(HOST_IDS) - (LINUX | {'freebsd'}):
             with self.subTest(host=host), self.assertRaisesRegex(ValueError, "requires Linux"):
                 development_catalog([host], "1" * 64, supported_operations(host), suite="storage")
         for operation in ("cli-storage","helper-storage"):
             with self.assertRaisesRegex(ValueError, operation):
                 development_catalog(["debian"], "1" * 64, supported_operations("debian") - {operation}, suite="storage")
+
+    def test_freebsd_storage_selection_keeps_b05_dependencies_and_rejects_missing_native_adapters(self):
+        registry = {'freebsd': supported_operations('freebsd')}
+        catalog, rows = development_catalog(['freebsd'], '1'*64, registry, suite='storage')
+        self.assertEqual((catalog['kind'], len(rows)), ('storage-pilot', 10))
+        for identifier in ('S03', 'S04'):
+            row = next(row for row in rows if row['id'] == identifier)
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['parameters']['profile']['system'], 'FreeBSD')
+            self.assertEqual(recipe['parameters']['profile']['backend'], 'geli')
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            with self.assertRaisesRegex(ValueError, recipe['operation']):
+                development_catalog(['freebsd'], '1'*64, {'freebsd': registry['freebsd'] - {recipe['operation']}}, suite='storage')
 
     def test_file_selection_includes_every_file_case_and_backend_on_all_eleven_hosts(self):
         catalog, rows = development_catalog(list(reversed(HOST_IDS)), "1" * 64,

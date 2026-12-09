@@ -63,7 +63,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
         self.assertIn("Linux S06/S07", frozen["presentation"]["limits"][0])
         self.assertTrue(any("Linux S06 uses the installed desktop" in item for item in frozen["presentation"]["limits"]))
-        self.assertTrue(any("non-Linux S03/S04/S06/S07 remain unimplemented" in item for item in frozen["presentation"]["limits"]))
+        self.assertTrue(any("non-Linux S06/S07 remain unimplemented" in item for item in frozen["presentation"]["limits"]))
         from lurker_lab.suites.payload_spec import storage_sources
         fixtures = read_json(root / "fixtures.json")
         self.assertEqual(fixtures['kind'], 'qualification')
@@ -78,7 +78,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 339)
+        self.assertEqual(len(frozen["plan"]["plan"]), 341)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -115,7 +115,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 339)
+        self.assertEqual(len(frozen["plan"]["plan"]), 341)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item
@@ -132,6 +132,23 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertTrue(lock["payloads"]["page.txt"]["available"])
         self.assertFalse(lock["payloads"]["ethereum.pdf"]["available"])
         self.assertTrue({"S03","S04"}<={row["id"] for row in frozen["plan"]["plan"]})
+
+    def test_freebsd_storage_freezes_native_recipes_and_payloads_without_linux_policy_cases(self):
+        from lurker_lab.suites.payload_spec import storage_sources
+        frozen = verify_archive(self.prepare(host='freebsd', suite='storage'))
+        self.assertEqual(len(frozen['plan']['plan']), 10)
+        self.assertEqual({row['host'] for row in frozen['plan']['plan']}, {'freebsd'})
+        self.assertEqual({row['id'] for row in frozen['plan']['plan']},
+                         {'B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'S01', 'S03', 'S04', 'E01'})
+        import json
+        lock = json.loads(frozen['files']['fixtures.json'])
+        self.assertEqual((lock['kind'], set(lock['payloads'])), ('qualification', set(storage_sources())))
+        for row in frozen['plan']['plan']:
+            if row['id'] in {'S03', 'S04'}:
+                recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
+                self.assertEqual(recipe['parameters']['profile']['filesystem'], 'ufs2')
+                self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+        self.assertTrue(any('Linux and FreeBSD' in limit for limit in frozen['presentation']['limits']))
 
     def test_unknown_suite_is_rejected_before_source_or_host_operations(self):
         with patch("lurker_lab.suites.planner.bundle_source", side_effect=AssertionError("invalid selection must not read source")):
