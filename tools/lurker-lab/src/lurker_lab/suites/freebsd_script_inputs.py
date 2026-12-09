@@ -2,6 +2,7 @@
 
 import hashlib
 from pathlib import Path
+import re
 
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.environment.protected_install import observe_installation
@@ -31,6 +32,19 @@ def copy_verified_guardian_file(source, destination, expected):
         stream.write(content)
 
 
+def guardian_host_configuration(source, configuration):
+    # Makefile.autoconf emits these defines whenever it evaluates the saved
+    # host configuration. The protected audit preserves the configuration.
+    assignments = re.findall(r'^\s*export (LKL_HOST_CONFIG_[A-Z0-9_]+)=([A-Za-z0-9_]+)\s*$', configuration, re.M)
+    expected = ''.join(f'#define {name} {value}\n' for name, value in assignments).encode('ascii')
+    with source.open('rb') as stream:
+        observed = stream.read(65537)
+    if (not expected or not observed or len(observed) > 65536
+            or observed != expected * (len(observed) // len(expected))):
+        raise ValueError('FreeBSD guardian generated host header differs from its audited configuration')
+    return hashlib.sha256(observed).hexdigest()
+
+
 def guardian_inputs(installation, destination):
     if installation is None:
         raise ValueError('the approved FreeBSD guardian is unavailable')
@@ -55,6 +69,8 @@ def guardian_inputs(installation, destination):
     if ('tools/lkl/lklfuse.c' not in static or 'tools/lkl/include/lkl.h' not in static
             or 'tools/lkl/include/lkl_host.h' not in static or not generated):
         raise ValueError('FreeBSD guardian native test input inventory is incomplete')
+    host_header = 'tools/lkl/include/lkl_autoconf.h'
+    generated[host_header] = guardian_host_configuration(source / host_header, receipt['host_configuration'])
     files = static | generated
     for name, checksum in files.items():
         relative = Path(name)
