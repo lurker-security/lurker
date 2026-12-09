@@ -54,6 +54,7 @@ class CliStorageFrontend:
         self.binary=installed_candidate(case,state)
         self.filesystem=expected["parameters"]["filesystem_option"]
         self.create_profile=expected["parameters"].get("create_profile")
+        self.open_backend=self.create_profile['backend'] if self.create_profile is not None else None
         self.lease_tools=linux_installed_lease_tools(state,self.binary) if identity.system=='Linux' else None
         self.package_state=deepcopy({name:state.get(name) for name in ('installed','candidate','package_transaction')})
         self.next_action=0;self.binding=None;self.source_binding=None;self.last_dispatched=None
@@ -62,9 +63,9 @@ class CliStorageFrontend:
         return cleanup_storage_close(self,phase,'cli')
 
     def command_argv(self, action, image, mountpoint):
-        profile=self.create_profile if action in ('create', 'open-write') else None
         argv=storage_cli_command(self.identity.host_id,self.binary,action,image,mountpoint,
-                                 filesystem=self.filesystem,create_profile=profile)
+                                 filesystem=self.filesystem,create_profile=self.create_profile if action=='create' else None,
+                                 open_backend=self.open_backend if action=='open-write' else None)
         if self.identity.system=='FreeBSD':
             if self.identity.host_id!='freebsd' or self.identity.sudo!='/usr/local/bin/sudo':
                 raise ValueError('FreeBSD CLI storage requires its assigned native sudo')
@@ -103,7 +104,8 @@ class CliStorageFrontend:
         if linux and not closing:
             context=linux_prompt_context(self.identity.host_id,action,image,mountpoint,self.owner,source,
                                          lease_tools=self.lease_tools,filesystem=self.filesystem if action=="create" else None,
-                                         create_profile=self.create_profile if action=="create" else None)
+                                         create_profile=self.create_profile if action=="create" else None,
+                                         open_backend=self.open_backend if action=='open-write' else None)
             if source is not None:
                 if self.source_binding is not None and self.source_binding!=json_bytes(source):
                     raise ValueError('CLI storage changed its original encrypted source identity')

@@ -94,7 +94,8 @@ def serve(root, credentials):
                 or intent['argv']!=storage_cli_command(context['host'],intent['argv'][0],context['action'],
                                                        context['image'],context['mountpoint'],
                                                        filesystem=context.get("filesystem"),
-                                                       create_profile=context.get('create_profile'))):
+                                                       create_profile=context.get('create_profile'),
+                                                       open_backend=context.get('open_backend'))):
             raise ValueError('native storage prompt sequence or credential differs from the frozen policy')
     pid, master = pty.fork()
     if pid == 0:

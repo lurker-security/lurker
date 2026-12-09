@@ -20,7 +20,7 @@ def storage_prompt_sequence(context):
 
 
 def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None, filesystem=None,
-                         wrong_passphrase=False, create_profile=None):
+                         wrong_passphrase=False, create_profile=None, open_backend=None):
     storage_paths(image,mountpoint)
     if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
             or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
@@ -46,16 +46,19 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
         if action != 'create' or lease_tools is None or filesystem is not None:
             raise ValueError('explicit Linux LUKS prompts require the installed create command and default filesystem')
         linux_create_cipher(create_profile)
+    if open_backend is not None and (action != 'open-write' or open_backend != 'luks1' or lease_tools is None):
+        raise ValueError('explicit LUKS1 prompts require the first installed open and its lease proof')
     return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,
                                  'lock':owner,'source':source,**({'lease_tools':lease_tools} if lease_tools is not None else {}),
                                  **({"filesystem": filesystem} if filesystem is not None else {}),
                                  **({'create_profile': create_profile} if create_profile is not None else {}),
+                                 **({'open_backend': open_backend} if open_backend is not None else {}),
                                  **({"wrong_passphrase": True} if wrong_passphrase else {})}))
 
 
 def validate_linux_prompt_context(context):
     required={'schema','host','action','image','mountpoint','lock','source'}
-    optional = {"lease_tools", "filesystem", "wrong_passphrase", 'create_profile'}
+    optional = {"lease_tools", "filesystem", "wrong_passphrase", 'create_profile', 'open_backend'}
     if (not isinstance(context,dict) or not required <= set(context) <= required | optional
             or any(key in context and context[key] is None for key in optional)
             or ("wrong_passphrase" in context and context["wrong_passphrase"] is not True)
@@ -64,7 +67,7 @@ def validate_linux_prompt_context(context):
     return linux_prompt_context(context['host'],context['action'],context['image'],context['mountpoint'],
                                 context['lock'],context['source'],lease_tools=context.get('lease_tools'),
                                 filesystem=context.get("filesystem"), wrong_passphrase=context.get("wrong_passphrase", False),
-                                create_profile=context.get('create_profile'))
+                                create_profile=context.get('create_profile'), open_backend=context.get('open_backend'))
 
 
 class LinuxStoragePrompts:

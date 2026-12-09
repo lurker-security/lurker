@@ -1,15 +1,20 @@
 """Frozen cryptsetup prompt controls; mock kernel facts never supply product evidence."""
 
+from datetime import timedelta
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock,patch
 
+from lurker_lab.common.records import atomic_json
+from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,
                                                validate_linux_prompt_context)
 from lurker_lab.suites.terminal_protocol import terminal_prompt
+from lurker_lab.suites.terminal import execute_terminal
+from lurker_lab.suites.terminal_worker import serve
 
 
 class StoragePromptControls(unittest.TestCase):
@@ -33,7 +38,7 @@ class StoragePromptControls(unittest.TestCase):
         base = self.context()
         valid = base | {"lease_tools": {"cli_sha256": "a" * 64, "helper_sha256": "b" * 64}, "filesystem": "ufs1"}
         self.assertEqual(validate_linux_prompt_context(valid), valid)
-        for malformed in (base | {"filesystem": "ufs1"}, valid | {"filesystem": "ext4"},
+        for malformed in (base | {"filesystem": "ufs1"}, valid | {"filesystem": "zfs"},
                           valid | {"filesystem": None}, self.context("open-write") | {"filesystem": "ufs1"}):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(malformed)
@@ -49,6 +54,39 @@ class StoragePromptControls(unittest.TestCase):
                         self.context('open-write') | {'lease_tools': lease, 'create_profile': profile}):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(changed)
+
+    def test_luks1_first_open_is_bound_at_both_terminal_dispatch_checks(self):
+        base = self.context('open-write')
+        lease = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
+        context = base | {'lease_tools': lease, 'open_backend': 'luks1'}
+        self.assertEqual(validate_linux_prompt_context(context), context)
+        for changed in (base | {'open_backend': 'luks1'}, context | {'open_backend': 'auto'},
+                        context | {'action': 'open-append'}):
+            with self.assertRaises(ValueError):
+                validate_linux_prompt_context(changed)
+
+        argv = ['/usr/lib/lurker/bin/lurker', 'mount', '--type', 'luks1', self.image, self.mountpoint]
+        prompts, credentials = ['linux-open'], [b'Assigned original test passphrase']
+        deadline = utc_text(utc_now() + timedelta(seconds=30))
+        intent = {'argv': argv, 'prompts': prompts, 'deadline': deadline,
+                  'storage_context': context, 'output_policy': 'withhold'}
+        terminal_args = dict(prompts=prompts, credentials=credentials, python='/usr/bin/python3',
+                             tools_archive=self.root/'tools.zip', tools_sha256='c'*64,
+                             storage_context=context, withhold_output=True)
+        with (patch('lurker_lab.suites.terminal.sha256_file', side_effect=InterruptedError('archive check')),
+              patch('lurker_lab.suites.terminal_worker.pty.fork', side_effect=InterruptedError('dispatch'))):
+            with self.assertRaisesRegex(InterruptedError, 'archive check'):
+                execute_terminal(argv, self.root, {}, self.root/'terminal', 5, deadline, **terminal_args)
+            atomic_json(self.root/'intent.json', intent)
+            with self.assertRaisesRegex(InterruptedError, 'dispatch'):
+                serve(self.root, credentials)
+
+            foreign = [*argv[:3], 'luks', *argv[4:]]
+            with self.assertRaisesRegex(ValueError, 'exact frozen command'):
+                execute_terminal(foreign, self.root, {}, self.root/'terminal', 5, deadline, **terminal_args)
+            atomic_json(self.root/'intent.json', intent | {'argv': foreign})
+            with self.assertRaisesRegex(ValueError, 'frozen policy'):
+                serve(self.root, credentials)
 
     def prompt(self,path):return b'Enter passphrase for '+os.fsencode(path)+b': '
 

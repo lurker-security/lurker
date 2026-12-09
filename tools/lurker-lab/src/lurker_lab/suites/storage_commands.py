@@ -45,7 +45,8 @@ def linux_create_cipher(profile):
     return profile['backend'], profile['cipher']
 
 
-def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=None, create_profile=None):
+def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=None, create_profile=None,
+                        open_backend=None):
     profile=default_storage_profile(host);storage_paths(image,mountpoint)
     if (not isinstance(binary,str) or not binary.startswith('/') or binary.startswith('//')
             or str(PurePosixPath(binary))!=binary or '..' in PurePosixPath(binary).parts
@@ -54,12 +55,15 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     filesystems = LINUX_STORAGE_FILESYSTEMS if host in LINUX else ("ntfs",) if host == "netbsd" else ()
     if filesystem is not None and filesystem not in filesystems:
         raise ValueError("unknown installed storage filesystem")
+    if open_backend is not None:
+        if (host not in LINUX or action != 'open-write' or open_backend != 'luks1'
+                or filesystem is not None or create_profile is not None):
+            raise ValueError('explicit LUKS1 open requires the first Linux default filesystem mount')
+        return [binary, 'mount', '--type', open_backend, image, mountpoint]
     if create_profile is not None:
-        if host not in LINUX or action not in ('create', 'open-write') or filesystem is not None:
+        if host not in LINUX or action != 'create' or filesystem is not None:
             raise ValueError('explicit Linux LUKS create profile requires the default filesystem')
         backend, cipher = linux_create_cipher(create_profile)
-        if action == 'open-write':
-            return [binary, 'mount', '--type', backend, image, mountpoint]
         return [binary, 'create', '--type', backend, '--cipher', cipher, image, profile['size_gb']]
     if action=='create':
         options = ["--type", profile["backend"], "--filesystem", filesystem] if filesystem is not None else []

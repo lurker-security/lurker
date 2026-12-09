@@ -53,7 +53,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
                 or argv!=storage_cli_command(storage_context['host'],argv[0],storage_context['action'],
                                             storage_context['image'],storage_context['mountpoint'],
                                             filesystem=storage_context.get("filesystem"),
-                                            create_profile=storage_context.get('create_profile'))):
+                                            create_profile=storage_context.get('create_profile'),
+                                            open_backend=storage_context.get('open_backend'))):
             raise ValueError('Linux storage terminal requires its exact frozen command, private output and prompt sequence')
         encoded_context=json_bytes(storage_context)
         if any(form in encoded_context for secret in credentials for form in
