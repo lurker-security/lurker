@@ -135,7 +135,7 @@ def run(source, output, allowed_skips):
         runner = unittest.TextTestRunner(verbosity=2, resultclass=factory)
         result = runner.run(suite)
         record = result.publish(True)
-        return 0 if record["complete"] and not record["failed"] and not record["unexpected_skips"] else 1
+        return 0 if record["complete"] and record['executed'] > 0 and not record["failed"] and not record["unexpected_skips"] else 1
     finally:
         os.chdir(previous)
 

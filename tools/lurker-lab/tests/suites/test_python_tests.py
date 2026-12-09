@@ -162,6 +162,22 @@ class Cases(unittest.TestCase):
         self.assertEqual(result['tests'][1]['id'], 'tearDownClass (test_fixture.Cases)')
         self.assertNotIn('fixture', result['tests'][0])
 
+    def test_allowed_module_skip_cannot_pass_without_an_executed_test(self):
+        body = '''import unittest
+def setUpModule(): raise unittest.SkipTest("another platform")
+class First(unittest.TestCase):
+    def test_first(self): raise AssertionError("must not run")
+class Second(unittest.TestCase):
+    def test_second(self): raise AssertionError("must not run")
+'''
+        allowed = ['test_fixture.First.test_first', 'test_fixture.Second.test_second']
+        process, result = self.run_fixture(body, allowed)
+        self.assertEqual(process.returncode, 1)
+        self.assertTrue(result['complete'])
+        self.assertEqual((result['discovered'], result['executed'], result['failed'], result['skipped']), (2, 0, 0, 2))
+        self.assertEqual(result['unexpected_skips'], [])
+        self.assertTrue(all(row['fixture'] == 'setUpModule (test_fixture)' for row in result['tests']))
+
 
 if __name__ == "__main__":
     unittest.main()
