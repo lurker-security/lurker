@@ -39,6 +39,12 @@ These are admission estimates. They do not establish measured peaks or replace r
 Before B04, remove the closed worker's source-test Cargo target. This prevents debug and release output from accumulating together.
 Block B04 and retain the lock if removal cannot be verified. Do not repeat uncertain removal.
 
+For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `bsd_build_prerequisites.py` before the product builder.
+Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
+Block B04 for a missing prerequisite. Keep the probe log. A timed-out probe remains a failed operation and retains its process.
+Do not install packages during this check. These observations give no product acceptance credit.
+Run `test_bsd_build_prerequisites.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
+
 After all cases finish, remove only that worker's remaining disposable `cargo-target` directory.
 Require a private job directory and closed native resources before removal.
 Keep the source checkout, case journals, staged artifacts, package evidence, and reports.
