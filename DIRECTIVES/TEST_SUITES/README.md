@@ -21,13 +21,15 @@ The selection contains 23 cases per host, including separate backend variants fo
 The physical Mac permits happy paths only; E10 and E11 remain planned and blocked by that policy.
 See [development runs](ROUND.md#development-runs) for the complete console command and exit codes.
 
-Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S08, Unix S05, and Linux S07.
-This selection has twelve cases per Linux host, eleven per BSD host, and ten on the physical Mac.
+Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S08, Unix S05, and Linux S06/S07.
+This selection has thirteen cases per Linux host, eleven per BSD host, and ten on the physical Mac.
 The Unix S05 development variant checks window identity, the software renderer, and normal close.
 It records font readability as unverified. It does not complete the full S05 requirement.
 Its native Mac adapter remains required. See [the desktop window contract](DESKTOP_WINDOW.md).
 Linux S07 checks unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
 See [the Linux mismatch contract](DESKTOP_CREATE_MISMATCH.md). Non-Linux S07 remains unavailable.
+Linux S06 checks create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
+See [the Linux desktop storage contract](DESKTOP_STORAGE.md). Non-Linux S06 remains unavailable.
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
 
@@ -42,8 +44,8 @@ Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced lo
 This selection gives no physical-device qualification credit.
 
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 34 cases per Linux host, 26 per BSD host, and 25 on the Mac.
-The coordinator writes one development round report and eleven host reports for the 333 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 26 per BSD host, and 25 on the Mac.
+The coordinator writes one development round report and eleven host reports for the 339 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
@@ -77,7 +79,8 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Installed desktop window](DESKTOP_WINDOW.md) | Unix S05 development window identity, software renderer, normal close, and private display cleanup; font readability remains unverified. |
 | [Scripted desktop input](DESKTOP_INPUT.md) | Fixed native X11 input commands, private typed stdin, and S06/S07 acceptance boundaries. |
 | [Linux create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux S07 input, control states, helper execution observation, normal cancellation, and cleanup. |
-| [Linux Manage controls](DESKTOP_MANAGE.md) | Fixed volume-row and button states for S06 input development; complete S06 remains unregistered. |
+| [Linux Manage controls](DESKTOP_MANAGE.md) | Fixed volume-row and button states for S06 input. |
+| [Linux desktop storage](DESKTOP_STORAGE.md) | Installed S06 create, unlock, mounted payload, lock, helper, and final release checks. |
 | [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
 | [File dependency isolation](FILE_ISOLATION.md) | E11 discovery paths, native runtime inputs, isolated copies, and required execution boundary. |
 | [Storage fixtures](FIXTURES.md) | Prepare the pinned payload, reader seeds and identified devices. |
