@@ -59,6 +59,12 @@ Supply a held native descriptor for the assigned plaintext mount. Run `first`, c
 The write phases sync the temporary file, replace the preferences file by rename, then sync its parent. The second phase first verifies the original bytes and the sentinel. The last phase checks that exactly two files remain and verifies both digests.
 Use `test_mounted_preferences.py` for the file-operation and ordering controls. The installed vault lifecycle and native release evidence remain required for R02.
 
+## R05 bounded close control
+
+Select `--suite regression` on Linux or BSD. Run the exact Rust test `session_close::tests::timeout_leaves_worker_alive_to_complete` from the frozen product checkout. The test starts an isolated child, observes that the deadline expires, then waits for the same child to exit successfully.
+
+The receipt requires one completed test with the expected name and a successful Cargo result. Keep its command, output and binary observations with the case. The public `session-close` command reserves exit 124 for an unfinished close. The component control observes the child wait behavior. Use R04 for installed native close evidence.
+
 ## Separate campaigns
 
 The ordinary round uses orderly shutdown on assigned guests.
