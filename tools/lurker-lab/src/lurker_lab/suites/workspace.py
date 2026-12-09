@@ -7,6 +7,7 @@ import re
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from . import cargo_observations
+from .dragonfly_workspace import dragonfly_test_argv
 from .schema import fields
 from .script_test_tools import script_test_environment
 
@@ -85,13 +86,16 @@ def workspace_check(case, inputs):
 
 def workspace_tests(case, inputs):
     source_clean(case, inputs)
+    argv = cargo_argv(inputs, "test")
+    if case.recipe["host"] == "dragonflybsd":
+        argv = dragonfly_test_argv(case, inputs, argv)
     observed = {}
 
     def collect(result):
         observed.update(cargo_observations.tests(Path(result["log"]).read_bytes(), inputs.source))
         case.add_evidence("cargo-test-programs", observed)
 
-    case.command("cargo-test-exit", cargo_argv(inputs, "test"), inputs.source, inputs.environment, collect=collect)
+    case.command("cargo-test-exit", argv, inputs.source, inputs.environment, collect=collect)
     case.check("test-count", observed["executed"])
     case.check("test-records-complete", observed["complete"])
     case.check("test-failure-count", observed["failed"])

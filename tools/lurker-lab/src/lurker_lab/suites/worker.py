@@ -68,6 +68,8 @@ def required_tools(recipe):
         if recipe['host'] == 'macos':
             return {'python'}
         return {'python', 'gpg' if recipe['parameters']['retained_backend'] == 'gnupg' else 'openssl'}
+    if operation == "workspace-tests" and recipe["host"] == "dragonflybsd":
+        return {"git", "cargo", "rustc", "cc"}
     if operation in {"workspace-check", "workspace-tests"}:
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
