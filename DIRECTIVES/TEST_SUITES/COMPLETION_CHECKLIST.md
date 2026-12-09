@@ -1,0 +1,94 @@
+# Completion checklist for Environment Setup and Test Suites
+
+Start with one stock Debian guest. Use the operator's SSH connection and login account with passwordless sudo. Run setup, build the DEB, install it, test the installed CLI, and restore the initial package state. Use this run to verify the handoff between the two tools. Then repeat on FreeBSD and arm64 macOS before extending qualification to the remaining hosts.
+
+The checklist describes work open at suite revision `ebc749ae`. A checkbox applies to the full item. Some items already have working code or a passing result on one host. Reuse that evidence when its revision and scope match. Keep run logs and private site files outside Git.
+
+## Goal 1 — Environment Setup
+
+The independent `lurker-env` tool has eleven host profiles and the commands `inspect`, `apply`, and `verify`. Earlier Debian tests preserved a developer edit, repeated setup with zero changes, and restored a missing package. Use the [setup implementation plan](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md) and [host and packaging specifications](../ENVIRONMENT_SETUP/README.md) to close the following items.
+
+### Host work
+
+| Host | Work and acceptance |
+| --- | --- |
+| Debian | Check the missing HAMMER2 module and the two missing OpenSSL ML-KEM functions. Record each unavailable capability and the cases that need it. Use a current setup record for the full DEB pilot. |
+| Ubuntu | Check the required GnuPG post-quantum function and the writable UFS module for the running kernel. Build and install the Ubuntu DEB. |
+| Arch Linux | Preserve the existing package and pilot results. Verify the running kernel and matching headers. Resolve or document the missing GnuPG post-quantum function. |
+| Fedora | Check the GnuPG post-quantum function. On the stock guest, verify the kernel headers and required filesystem modules. Complete the RPM build and installation. |
+| openSUSE | Match the headers to the running kernel. Check the GnuPG and OpenSSL capabilities that blocked earlier runs. Complete the Leap RPM build and installation. |
+| Gentoo | Compare the configured host with the stock guest. The stock guest reported missing headers, modules, and encryption functions. Verify the source downloads, Portage settings, distfile, and package installation. |
+| FreeBSD | Verify the tools and backends needed for a fresh native package. Install it through the normal console procedure. An earlier storage test used a saved package. A later fresh build stopped at the space check. |
+| NetBSD | Use the successful stock bootstrap and repeat-setup checks. Build and install the native package. Verify that the installed product can use the specified FUSE libraries. |
+| OpenBSD | Use the successful stock setup checks. Verify the selected OpenSSL tools, X sets, and native permissions. Diagnose the invalid setup record from an earlier multi-host run. Build and install the native package. |
+| DragonFly BSD | Check the two missing OpenSSL ML-KEM functions. Obtain and build the pinned native backend inputs with an empty cache. Complete the native package run. |
+| arm64 macOS | Verify setup on a clean Mac when one is available. Cover missing Xcode tools, Homebrew, FUSE components, the graphical login, and operator approvals. Build the DMG, copy the application, detach the DMG, and check the installed copy. Keep the clean-Mac check open until a suitable host is available. |
+
+### Acceptance for another operator's hosts
+
+- [ ] Install the tool outside the product checkout. Use an external site file, different SSH aliases, login accounts, tool paths, and remote roots. Transfer a local product commit that is absent from the Git server. Verify the commit and tree on the host.
+- [ ] For each supported release, record the stock image identity, first setup, repeat setup, and verification result. The repeat must make zero configuration changes and preserve the developer's branch and local edits. Test initial installation of Git and Python where the stock image permits.
+- [ ] Check recovery on a disposable guest. Remove a managed prerequisite. Verify that setup detects and restores it. Interrupt SSH after an installation starts. Resume the original operation and verify that the installer ran once.
+- [ ] Verify capacity errors. Report the affected filesystem, required space, and available space. Stop the affected operation. The host administrator supplies the space. Keep VM disk expansion and partition changes outside both public tools.
+- [ ] Bind the setup record to the host, boot, profile, tool versions, and product revision. Record what changed and which capabilities are available. Link the record to the native package result from Goal 2.
+
+**Completion condition.** An operator with the documented starting system can obtain an editable clone, prepare build and packaging tools, repeat setup safely, and identify each outstanding prerequisite. Each of the eleven profiles has release evidence or an explicit outstanding item.
+
+## Goal 2 — Test Suites
+
+Development pilots, collection, and offline reports already work. The combined development selection defines 341 case keys. Arch has passing console pilots. FreeBSD has a separate passing installed-storage run. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+
+### Build, install, and restore
+
+- [ ] Complete B01–B06 on stock Debian. Check and test the Rust workspace, run the source-script tests, build a full DEB, and install it. Run S01 and E01 with the installed CLI. Restore the initial package state.
+- [ ] Repeat on FreeBSD and arm64 macOS. On FreeBSD, supply missing source-test inputs, check the GNU patch selection in the normal run, and record genuine source failures. On macOS, check the installed application after detaching the DMG. Record missing display access or approvals.
+- [ ] Complete the normal package cycle on the other eight hosts. Record the package digest, installed executable paths, case results, and final package state. Keep every result tied to its product and suite revisions.
+- [ ] Fix defects in the suite scripts. Report application defects against the tested Lurker revision. Keep a missing prerequisite, a failed product assertion, and invalid evidence distinct in the report.
+
+### Installed application cases
+
+| Cases | Work and acceptance |
+| --- | --- |
+| S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Extend CLI and helper storage tests to NetBSD, OpenBSD, DragonFly BSD, and macOS. Check creation, mount identity, writes, close, reopen, and final release. |
+| S05 | Check the installed desktop window and its normal close. Complete native Mac coverage on an eligible graphical session. **OCR is deferred.** Keep font readability marked **unverified**. A window-only pass leaves full S05 acceptance open. |
+| S06–S07 | Extend installed desktop coverage beyond the passing Arch pilot. Use scripted input to create, unlock, lock, reopen, and cancel. Verify the helper identity, mounted bytes, and the result of unequal password confirmation. Apply the site's restrictions to negative cases. |
+| E01–E08 | Verify installed age, GnuPG, and OpenSSL encryption and decryption with the specified passphrases, recipients, shared keys, and combinations. Compare restored bytes with the fixed input. |
+| E09–E11 | Test existing output files, truncated ciphertext, and missing optional encryption tools. Verify preserved files and expected errors for each backend. Record a policy block for prohibited negative tests on the physical Mac. |
+
+Use the [frontend cases](FRONTENDS.md) and [file-encryption cases](FILE_CRYPTO.md) for the exact actions and expected results.
+
+### Storage and application recovery
+
+| Cases | Work and acceptance |
+| --- | --- |
+| V01–V02 | Cover each specified backend, filesystem, source, and privilege mode. Identify the decrypted device and inner filesystem for disk encryption. Prove that directory encryption uses plain backing. Write, rename, move, close, reopen, append, and verify final hashes and access rights. |
+| V03 | Prepare repeatable APFS, XFS, and compatible ext4 seed images. Record the formatter settings, layout, size, and hash. Test APFS on FreeBSD and OpenBSD, and XFS and ext4 on OpenBSD. Check read-only mount flags, expected bytes, and a refused write. |
+| V04–V08 | Test wrong credentials, duplicate opens through source aliases, a busy mount, an existing destination, and invalid mount or filesystem options. Verify that each refusal preserves the original data and resources. |
+| V09–V10 | Inspect encryption metadata for each specified cipher and credential. On assigned disposable guests, reboot normally with the test vault open. Reopen it and verify the committed data. Exclude the shared Mac from reboot cases. |
+| R01 | Finish the SQLite case. Connect the existing workload to the installed CLI, native fixture, cleanup, case selector, and report. Commit one row in the vault, close and reopen, commit a second row, then close and reopen again. Verify both rows in order and check database integrity. Cover each default native file backend. |
+| R02–R05 | Verify atomic replacement of preferences, loss of an identified directory worker, normal and busy session close, and close timeout. Check retained data, process state, and the expected exit status. |
+| R06–R08 | Reopen a CLI-created vault from the desktop and verify its updated contents through the CLI. Exercise spaces and Unicode in passwords, cancellation, identical binary keyfiles, and changed keyfiles. |
+
+Use the [storage cases](STORAGE.md), [fixtures](FIXTURES.md), and [regression cases](REGRESSION.md). Assign a disposable resource before any device operation. Check its identity before each change.
+
+### Platform cases
+
+| Platform | Work and acceptance |
+| --- | --- |
+| [Linux](platforms/LINUX.md) | Finish L01–L08 for keyslots, privilege, overwrite rules, ownership, namespace changes, tagged mappings, Wayland, and create policy. Reuse the existing L08 implementation. Run D01–D06 on their assigned distributions. Verify the native package and each required UFS1 or UFS2 workload. |
+| [FreeBSD](platforms/FREEBSD.md) | Complete F01–F06 for GELI profiles, filesystem worker shutdown, CryFS, PEFS, busy Cryptomator close, and orderly guest shutdown. |
+| [NetBSD](platforms/NETBSD.md) | Complete N01–N06 for CGD recovery parameters, identified GPT wedges, NTFS permissions, CryFS namespace and mapping behavior, and orderly ZFS restart. |
+| [OpenBSD](platforms/OPENBSD.md) | Complete O01–O05 for RAID1C member identity, degraded reopen, invalid member and credential inputs, authorized CryFS operation, and read-only imports. |
+| [DragonFly BSD](platforms/DRAGONFLYBSD.md) | Complete Y01–Y08 for LUKS1, VeraCrypt, HAMMER2, the pinned Go adapters, worker and monitor loss, guest restart, and FAT32 exchange. |
+| [macOS](platforms/MACOS.md) | Complete the eligible M01–M06 checks for Apple images, native APFS vaults, VeraCrypt, directory operations, reopen, and identified devices. Record the optional USB sample separately. Show prohibited cases as blocked on the shared Mac. |
+
+### Complete qualification and verify repeatability
+
+1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
+2. Map existing coordinator tests to [T01–T19](CONTROL_TESTS.md). Close gaps for alternate inventory, SSH interruption, duplicate launch, late or missing results, damaged evidence, timeouts, capacity checks, cleanup, and report counts. Verify unattended execution without a model or agent.
+3. Execute ordinary cases more than once on the same hardware with the same product, suite, tools, fixtures, and settings. Compare each verdict and its required observations. Timestamps and process IDs can differ. Separately verify that an offline replay of the same snapshot reproduces the report bytes.
+4. Finish the [separate campaigns](CAMPAIGNS.md) for full storage and injected I/O errors, abrupt power loss, a browser profile, release signatures, OpenBSD RAID1C descriptor recovery, and macOS Cryptomator mountpoint recovery. Run destructive cases only on assigned disposable fixtures.
+5. Review and commit the unfinished SQLite fixture work in small changes with its required tests. Build and install the suite from a clean revision. Record the product revision and suite revision separately.
+6. Run the full eleven-host console command. Verify that independent hosts continue after a host failure. Resume collection without repeating cases. Publish machine-readable results, summary HTML, and detailed HTML. Show every failed, blocked, missing, and invalid case, its cause, and the final cleanup state. Apply the [report contract](REPORT.md).
+
+**Completion condition.** The operator starts one console command and receives a result for every planned case. A suite that correctly reports a product defect can complete its run. A passing product qualification requires all mandatory cases and their cleanup to pass.
