@@ -1,0 +1,32 @@
+"""Frozen F01 cases for the installed FreeBSD GELI password profile."""
+
+from .catalog import assertion, key_for
+from .schema import case_key
+from .storage_recipe import storage_command_assertions
+
+
+FILESYSTEMS = {'xfs': 512, 'btrfs': 512, 'ufs2': 4096}
+OPERATION = 'freebsd-geli-profile'
+
+
+def freebsd_geli_recipe(filesystem):
+    if filesystem not in FILESYSTEMS:
+        raise ValueError('F01 requires XFS, Btrfs or UFS2')
+    key = f'freebsd/F01/geli/{filesystem}/container/file/mixed/cli/passphrase/aes/profile'
+    case_key(key)
+    return {
+        'schema': 1, 'key': key, 'id': 'F01', 'host': 'freebsd', 'suite': 'platform', 'operation': OPERATION,
+        'artifact_kind': 'installed', 'timeout_seconds': 900, 'requires': [key_for('freebsd', 'B05')],
+        'fixture': 'encrypted-file', 'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
+        'parameters': {'filesystem': filesystem, 'size_gb': '0.5', 'frontend': 'cli', 'force': False,
+                       'input_channel': 'private-hidden-terminal', 'output_policy': 'withhold'},
+        'assertions': [
+            assertion('installed-artifact-match'), assertion('storage-inventory-readable'),
+            assertion('source-parent-admitted'), *storage_command_assertions('cli', 'create'),
+            assertion('created-source-owned'), assertion('geli-sector-bytes', FILESYSTEMS[filesystem]),
+            assertion('geli-cipher', 'aes-xts'), assertion('geli-key-bits', 256),
+            assertion('geli-iterations', 600000), assertion('geli-metadata-checksum-valid'),
+            assertion('closed-source-release'), assertion('installed-source-unchanged'),
+            assertion('native-inventory-restored'), assertion('cleanup-complete'),
+        ],
+    }
