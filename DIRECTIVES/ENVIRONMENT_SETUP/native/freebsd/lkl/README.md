@@ -42,6 +42,12 @@ satisfy this contract. The driver and native FUSE remain external dependencies,
 not private Lurker encryption engines. Every privileged executable and ancestor
 must be administrator-controlled. No user-owned build executable is elevated.
 
+Setup installs the guardian as a root-owned regular executable at
+`/usr/local/sbin/lklfuse-host-guardian`. Setup keeps the audited source and binary
+records in its protected artifact directory. If a previous setup used a
+symbolic link at the executable path, `verify` reports the guardian as blocked.
+Use `apply` to replace that link with the verified copy when the guardian is idle.
+
 Provision a new, empty mountpoint leaf owned by the login account, mode0700,
 below a root-owned0711 or0755 parent with protected root-owned ancestry. All
 ancestors must permit the login account to traverse them. A direct `/tmp` leaf
