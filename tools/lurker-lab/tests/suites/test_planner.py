@@ -117,6 +117,16 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires the macOS host'):
             self.prepare(host='freebsd', suite='macos-images')
 
+    def test_macos_reopen_selection_freezes_full_inputs_and_uses_matching_m01_dependencies(self):
+        root = self.prepare(host='macos', suite='macos-reopen')
+        frozen = verify_archive(root)
+        self.assertEqual(frozen['catalog']['kind'], 'macos-reopen-pilot')
+        self.assertEqual(len(frozen['plan']['plan']), 12)
+        cases = [row for row in frozen['plan']['plan'] if row['id'] == 'M05']
+        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'apfs', 'apple'})
+        self.assertTrue(all(row['requires'] == [row['key'].replace('/M05/', '/M01/')] for row in cases))
+        self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'qualification')
+
     def test_distribution_plan_freezes_the_registered_recipes_storage_fixtures(self):
         root = self.prepare(host="gentoo", suite="distribution")
         frozen = verify_archive(root)
