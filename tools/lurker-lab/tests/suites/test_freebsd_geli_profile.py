@@ -15,10 +15,10 @@ from lurker_lab.suites.freebsd_geli_profile import decode_geli_smoke_profile, fr
 IMAGE_BYTES = 536870912
 
 
-def sector(sector_bytes=4096, image_bytes=IMAGE_BYTES):
+def sector(sector_bytes=4096, image_bytes=IMAGE_BYTES, *, iterations=600000):
     packet = bytearray(512)
     packet[:16] = b'GEOM::ELI\0\0\0\0\0\0\0'
-    struct.pack_into('<IIHHHQIBi', packet, 16, 7, 0x200, 22, 256, 0, image_bytes, sector_bytes, 1, 600000)
+    struct.pack_into('<IIHHHQIBi', packet, 16, 7, 0x200, 22, 256, 0, image_bytes, sector_bytes, 1, iterations)
     packet[47:495] = bytes((index % 251) + 1 for index in range(448))
     return seal(packet)
 
@@ -29,6 +29,16 @@ def seal(packet):
 
 
 class GeliProfileControls(unittest.TestCase):
+    def test_keyfile_header_requires_its_own_native_credential_policy(self):
+        keyfile = sector(iterations=-1)
+        profile = decode_geli_smoke_profile(keyfile, IMAGE_BYTES, credential='keyfile')
+        self.assertEqual((profile['kdf'], profile['iterations'], profile['keyslots']), ('keyfile', -1, 1))
+        with self.assertRaises(ValueError):
+            decode_geli_smoke_profile(keyfile, IMAGE_BYTES)
+        for iterations in (0, 600000):
+            with self.subTest(iterations=iterations), self.assertRaises(ValueError):
+                decode_geli_smoke_profile(sector(iterations=iterations), IMAGE_BYTES, credential='keyfile')
+
     def test_larger_btrfs_fixture_requires_its_exact_declared_extent(self):
         size = freebsd_geli_image_bytes('btrfs')
         self.assertEqual(size, 4294967296)
