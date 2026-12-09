@@ -62,6 +62,15 @@ python3 /absolute/path/to/test-filesystem-cli.py \
 
 Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal. Keep all three close results and the reopened payload hashes.
 
+For an F02 partition, supply an assigned disk with a stable serial and an idle GPT data partition. Put its `kind`, `serial`, `bytes`, `transport`, and `partition_uuid` from the site file in a JSON object. Use an administrator-owned copy of `scripts/test-freebsd-partition-identity.py` to check the assignment before a partition test.
+
+```sh
+sudo -n /absolute/path/to/native-python /absolute/path/to/test-freebsd-partition-identity.py \
+  --filesystem "$filesystem" < assigned-partition.json
+```
+
+Keep the returned disk, partition, and geometry record. If the observer refuses the assignment, stop the partition test. Ask the host administrator for an eligible disposable disk.
+
 For the independent V03 reader, use an assigned FreeBSD guest with the verified native package and FUSE access. Put an administrator-owned copy of the import script beside its support scripts. Supply the raw APFS image and its receipt from the native formatter. Use a private scratch directory on the assigned host.
 
 ```sh
