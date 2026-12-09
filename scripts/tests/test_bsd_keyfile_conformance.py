@@ -151,6 +151,25 @@ class BSDKeyfileSafetyTests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "mapper inventory is unavailable"):
                 HARNESS.dragonfly_mapper_inventory()
 
+    def test_dragonfly_luks1_mount_matches_the_native_mapper_and_ufs(self):
+        suite = self.suite("luks1")
+        suite.source.write_bytes(b"test image")
+        status = suite.source.stat()
+        mapper = "/dev/mapper/lurker_luks1_123_456_0"
+        target = str(suite.mountpoint)
+        record = {"id": "123-456-0", "version": 1, "backend": "luks1", "source": str(suite.source),
+                  "identity": {"dev": status.st_dev, "ino": status.st_ino}, "mapped": mapper, "readonly": False,
+                  "mounted": {"source": mapper, "target": target, "filesystem": "ufs", "readonly": False}}
+        line = f"{mapper} on {target} (ufs, local, nosuid, nodev, noexec)\n"
+        observe = HARNESS.dragonfly_luks1_mount
+        self.assertEqual(observe(suite.source, suite.mountpoint, record, line),
+                         {"native_filesystem": "ufs", "mapper": mapper, "target": target, "readonly": False})
+        with self.assertRaisesRegex(AssertionError, "owned writable UFS mount"):
+            observe(suite.source, suite.mountpoint, record | {"identity": {"dev": status.st_dev, "ino": 0}}, line)
+        for changed in (line.replace("ufs, local", "hammer2, local"), line.replace("local", "read-only"), line * 2):
+            with self.subTest(changed=changed), self.assertRaisesRegex(AssertionError, "Live native DragonFly mount differs"):
+                observe(suite.source, suite.mountpoint, record, changed)
+
     def test_binary_and_ancestors_require_root_control_except_sticky_tmp(self):
         binary = Path("/tmp/owned-runtime/bin/lurker")
         def trusted(path, **_kwargs):

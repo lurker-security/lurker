@@ -118,6 +118,28 @@ def dragonfly_mapper_inventory():
     raise AssertionError("Native DragonFly mapper inventory is unavailable")
 
 
+def dragonfly_luks1_mount(source, target, record, mount_table):
+    image = source.lstat()
+    identifier = record.get("id", "")
+    if not isinstance(identifier, str) or not re.fullmatch(r"[0-9]{1,24}-[0-9]{1,24}-[0-9]{1,24}", identifier):
+        raise AssertionError("Native DragonFly LUKS1 session identity is invalid")
+    mapper = "/dev/mapper/lurker_luks1_" + identifier.replace("-", "_")
+    mounted = record.get("mounted") or {}
+    if (not stat.S_ISREG(image.st_mode) or record.get("version") != 1
+            or record.get("backend") != "luks1" or record.get("source") != str(source)
+            or record.get("identity") != {"dev": image.st_dev, "ino": image.st_ino}
+            or record.get("physical") is not None or record.get("readonly") is not False
+            or record.get("mapped") != mapper or mounted.get("readonly") is not False
+            or mounted.get("source") != mapper or mounted.get("target") != str(target)
+            or mounted.get("filesystem") != "ufs"):
+        raise AssertionError("Native DragonFly LUKS1 session does not identify the owned writable UFS mount")
+    prefix = f"{mapper} on {target} (ufs"
+    rows = [line for line in mount_table.splitlines() if line.startswith((prefix + ",", prefix + ")"))]
+    if len(rows) != 1 or "read-only" in rows[0][len(prefix):]:
+        raise AssertionError("Live native DragonFly mount differs from its owned LUKS1 session")
+    return {"native_filesystem": "ufs", "mapper": mapper, "target": str(target), "readonly": False}
+
+
 class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
     def __init__(self, options):
         super().__init__(options)
@@ -207,8 +229,13 @@ class BSDKeyfileSuite(KEYFILES.KeyfileSuite):
 
     def mount(self, password=None, target=None, expected=True):
         super().mount(password=password, target=target, expected=expected)
-        if expected and len(self.records()) != 1:
-            raise AssertionError("Successful mount lacks exactly one recoverable owned session")
+        if expected:
+            records = list(self.records().values())
+            if len(records) != 1:
+                raise AssertionError("Successful mount lacks exactly one recoverable owned session")
+            if self.options.backend == "luks1":
+                self.result["cases"][-1]["native_mount"] = dragonfly_luks1_mount(
+                    self.source, target or self.mountpoint, records[0], self.native(["/sbin/mount"]))
 
     def incorrect(self):
         before = BASE.snapshot(self.source)
