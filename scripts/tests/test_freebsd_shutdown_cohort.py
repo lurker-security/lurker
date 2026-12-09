@@ -49,15 +49,17 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
         return self.commands[tuple(argv)]
 
     def test_admits_exactly_the_enabled_ordered_cohort(self):
-        config = CONFIGURE("root", self.target, self.query)
+        config = CONFIGURE("test-login", self.target, self.query)
         self.assertEqual((config["status"], config["account"], config["mountpoint"], config["watchdog_seconds"],
-                          config["shutdown_order_index"]), ("configured", "root", str(self.target), 90, 0))
+                          config["shutdown_order_index"]), ("configured", "test-login", str(self.target), 90, 0))
+        self.assertEqual(config["shutdown_account"], "root")
         self.assertEqual(len(config["cohort_sha256"]), 64)
         self.assertEqual(len(config["service_sha256"]), 64)
 
     def test_refuses_a_disabled_unordered_or_different_cohort(self):
         for command, response in ((("/usr/sbin/service", "-e"), ""),
                                   (("/sbin/rcorder", "-k", "shutdown"), ""),
+                                  (("/usr/sbin/service", "lurker_shutdown", "oneplan"), "test-login\t" + str(self.target) + "\n"),
                                   (("/usr/sbin/service", "lurker_shutdown", "oneplan"), "root\t/another\n"),
                                   (("/usr/sbin/sysrc", "-n", "rcshutdown_timeout"), "0\n")):
             with self.subTest(command=command), patch.dict(self.commands, {command: response}):

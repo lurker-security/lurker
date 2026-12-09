@@ -110,7 +110,7 @@ The script holds an open PDF in the mounted vault. It verifies the busy refusal,
 
 ## F06 console run
 
-Use a disposable FreeBSD guest with `reboot_guest = true` in the site file. Install the verified native package. Use the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md) to set a cohort with just the SSH login and one assigned mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. Give the login an empty `0700` mountpoint in an administrator-owned parent. Keep `vault.img` absent from that parent. Use the product commit and installed CLI digest from the package evidence. Supply the time needed by the other shutdown services.
+Use a disposable FreeBSD guest with `reboot_guest = true` in the site file. Install the verified native package. Use the [shutdown service configuration](../../ENVIRONMENT_SETUP/native/freebsd/README.md) to set a cohort with one entry. Use the `root` account and an assigned mountpoint below `/var/db/lurker-lab/freebsd-shutdown-fixture/`. The native GELI close requires root. Give the SSH login ownership of the empty `0700` mountpoint in an administrator-owned parent. Keep `vault.img` absent from that parent. Use the product commit and installed CLI digest from the package evidence. Supply the time needed by the other shutdown services.
 
 ```sh
 lurker-test freebsd-shutdown --config site.toml --mountpoint "$mountpoint" \

@@ -20,6 +20,7 @@ PACKAGE_SCRIPT = Path("/usr/local/share/lurker/host-setup/freebsd/lurker_shutdow
 CLI = Path("/usr/local/bin/lurker")
 FIXTURE = Path("/var/db/lurker-lab/freebsd-shutdown-fixture")
 SESSIONS = Path("/var/run/lurker-bsd")
+SHUTDOWN_ACCOUNT = "root"
 BOOT = re.compile(r"\{ sec = ([1-9][0-9]*), usec = ([0-9]{1,6}) \} .+")
 
 
@@ -61,7 +62,8 @@ def checked_target(account, mountpoint):
 
 
 def configured_cohort(account, mountpoint, query=native):
-    target = checked_target(account, mountpoint)
+    checked_target(account, mountpoint)
+    target = checked_target(SHUTDOWN_ACCOUNT, mountpoint)
     installed = administrator_file(SERVICE)
     if installed != administrator_file(PACKAGE_SCRIPT) or not SERVICE.stat().st_mode & 0o111:
         raise ValueError("The enabled shutdown service differs from the installed package copy")
@@ -88,7 +90,8 @@ def configured_cohort(account, mountpoint, query=native):
     cohort = json.dumps({"service_sha256": service_digest, "plan": plan}, sort_keys=True).encode()
     return {"status": "configured", "boot": boot, "service_sha256": service_digest,
             "cohort_sha256": hashlib.sha256(cohort).hexdigest(), "account": account, "mountpoint": str(mountpoint),
-            "watchdog_seconds": int(watchdog), "shutdown_order_index": order[::-1].index(str(SERVICE))}
+            "shutdown_account": SHUTDOWN_ACCOUNT, "watchdog_seconds": int(watchdog),
+            "shutdown_order_index": order[::-1].index(str(SERVICE))}
 
 
 def measured_budget(config, rehearsal, backing):
@@ -250,7 +253,7 @@ def retire_fixture(source, current, receipt):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--account", required=True)
+    parser.add_argument("--account", required=True, help="Assigned login that owns the GELI test image")
     parser.add_argument("--mountpoint", required=True, type=Path)
     parser.add_argument("--source", type=Path, help="Original private GELI file for the measured close")
     mode = parser.add_mutually_exclusive_group()
