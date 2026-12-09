@@ -8,6 +8,7 @@ from lurker_lab.suites.netbsd_fixture_case import NetBSDStorageFixture
 class NetBSDStorageCaseTests(unittest.TestCase):
     def test_mount_observation_requires_original_closed_fixture(self):
         fixture = NetBSDStorageFixture.__new__(NetBSDStorageFixture)
+        fixture.closed_metadata = False
         fixture.filesystem = "ffs"
         fixture.claim = {"mountpoint": "/private/mnt"}
         fixture.state = {"status": "closed", "sequence": 2}
@@ -27,6 +28,7 @@ class NetBSDStorageCaseTests(unittest.TestCase):
 
     def test_ntfs_request_and_claim_must_match_each_other(self):
         fixture = NetBSDStorageFixture.__new__(NetBSDStorageFixture)
+        fixture.closed_metadata = False
         fixture.filesystem, fixture.state = "ntfs", None
         self.assertEqual(fixture.request_extra("prepare"), {"filesystem": "ntfs"})
         state = {"schema": 1, "status": "prepared", "next_phase": 0, "sequence": 1, "pending_action": None,
@@ -34,3 +36,11 @@ class NetBSDStorageCaseTests(unittest.TestCase):
         fixture.validate_response("prepare", {"claim": {"filesystem": "ntfs"}, "state": state})
         with self.assertRaisesRegex(ValueError, "original fixture"):
             fixture.validate_response("prepare", {"claim": {}, "state": state})
+
+    def test_closed_metadata_fixture_cannot_observe_a_mount(self):
+        fixture = NetBSDStorageFixture.__new__(NetBSDStorageFixture)
+        fixture.closed_metadata = True
+        fixture.filesystem = "ffs"
+        self.assertEqual(fixture.request_extra("bind-source"), {})
+        with self.assertRaisesRegex(ValueError, "closed fixture"):
+            fixture.request_extra("observe-open-write")

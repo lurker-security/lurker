@@ -9,6 +9,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .installed import installed_candidate
 from .installed_helper import installed_package_unchanged
+from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import root_path as netbsd_root_path
 from .pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
@@ -33,7 +34,7 @@ def linux_installed_lease_tools(state,binary):
 
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
-        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','R01','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
+        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         expected=storage_case_recipe(identity.host_id,case.recipe['id'])
         if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
@@ -77,6 +78,8 @@ class CliStorageFrontend:
             raise ValueError('D02 opens and closes storage through the installed helper')
         if self.case.recipe['id'] == 'V08' and action != 'create':
             raise ValueError('V08 uses only credential-free refusal requests after creation')
+        if self.case.recipe['operation'] == CGD_METADATA and action != 'create':
+            raise ValueError('NetBSD CGD metadata requires the original closed CLI image')
         if (self.case.status!='PASS' or self.case.retained or self.next_action>=len(STORAGE_COMMANDS)
                 or action!=STORAGE_COMMANDS[self.next_action]):
             raise ValueError('CLI storage command changed its admitted lifecycle order')

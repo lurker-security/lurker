@@ -5,6 +5,7 @@ import platform
 
 from .freebsd_state import storage_restored as freebsd_storage_restored
 from .linux_state import storage_restored as linux_storage_restored
+from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
 from .storage_inventory import capture_storage
 
 
@@ -15,7 +16,7 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
             or case.recipe.get('operation') not in {'cli-storage','helper-storage','sqlite-profile',
                                                       'linux-ufs1-file','fedora-ufs2-namespace','freebsd-geli-profile',
                                                       'debian-ufs2-helper','linux-ufs2-namespace','linux-luks-metadata',
-                                                      'storage-option-refusal'}
+                                                      'storage-option-refusal', NETBSD_CGD_METADATA}
             or case.recipe.get('cleanup')!='release-owned-storage' or getattr(case,'_storage_cleanup_started',False)):
         raise ValueError('storage cleanup requires one original assigned native smoke case')
     case._storage_cleanup_started=True

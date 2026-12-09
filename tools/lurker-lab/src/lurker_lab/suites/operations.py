@@ -36,6 +36,8 @@ from .macos_image_case import macos_image_case
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .netbsd_install import cycle_netbsd, install_netbsd
+from .netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
+from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from .openbsd_install import cycle_openbsd, install_openbsd
 from .openbsd_cryfs_case import openbsd_cryfs_case
@@ -90,7 +92,7 @@ def supported_operations(host_id):
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT})
     if host_id == 'netbsd':
-        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING})
+        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA})
     if host_id == "openbsd":
         result.update({OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT})
     if host_id in LINUX:
@@ -127,6 +129,8 @@ def execute_case(case, context):
         return bsd_reader_case(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == NETBSD_CRYFS_MAPPING:
         return netbsd_mapping_case(case, inputs, identity, state)
+    if operation == NETBSD_CGD_METADATA:
+        return netbsd_cgd_metadata_case(case, inputs, identity, state, context["lock"])
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
                      "debian-ufs2-helper", "fedora-ufs2-namespace", "linux-ufs2-namespace"}:
         if identity.host_id == 'freebsd':

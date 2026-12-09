@@ -28,6 +28,9 @@ def storage_case_recipe(host, identifier):
     if identifier == 'V08':
         from .storage_options_recipe import storage_options_recipe
         return storage_options_recipe(host)
+    if identifier == 'V09' and host == 'netbsd':
+        from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
+        return netbsd_cgd_metadata_recipe()
     if identifier == 'L05':
         from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)

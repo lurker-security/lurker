@@ -1,0 +1,70 @@
+"""Inspect the installed CLI's freshly created CGD sidecar while it is closed."""
+
+import os
+import secrets
+
+from .installed import private_environment
+from .installed_helper import installed_package_unchanged
+from .netbsd_cgd_metadata_recipe import SIDECAR_FIELDS
+from .netbsd_fixture_case import NetBSDStorageFixture
+from .storage_cli_frontend import CliStorageFrontend
+from .storage_fixture_case import StorageFixtureFailure
+from .storage_inventory import capture_storage
+from .storage_smoke import storage_leaf_matches
+from .storage_smoke_cleanup import cleanup_storage_smoke
+
+
+def observe_fixture(case, fixture, action, assertion):
+    try:
+        return fixture.call(action)
+    except StorageFixtureFailure as error:
+        result = error.result
+        case.check(assertion, False, argv=result.get("argv", []), exit_value=result.get("exit"),
+                   duration_ms=result.get("duration_ms", 0), log=result.get("published_log"),
+                   failure_reason="timeout" if result.get("status") in {"timeout", "observer-timeout"} else "assertion")
+
+
+def netbsd_cgd_metadata_case(case, inputs, identity, package, owner):
+    environment = private_environment(case, inputs)
+    try:
+        fixture = NetBSDStorageFixture(case, inputs, identity, environment, owner)
+    except (OSError, ValueError):
+        case.block("setup", {"capability": "protected-os-python", "problem": "native-storage-authority-unavailable"})
+    frontend = CliStorageFrontend(case, inputs, identity, package, environment, owner=owner)
+    command, before = capture_storage(case, inputs, identity, environment, "storage-before")
+    if case.retained:
+        case.check("storage-inventory-readable", False, argv=command["argv"], exit_value=command["exit"],
+                   duration_ms=command["duration_ms"], log=command["published_log"], failure_reason="timeout")
+    if before.get("valid") is not True:
+        case.block("setup", {"capability": "native-storage-inventory"})
+    case.check("storage-inventory-readable", True)
+    try:
+        claim = observe_fixture(case, fixture, "prepare", "source-parent-admitted")["claim"]
+        case.check("source-parent-admitted", claim["source"] is None and storage_leaf_matches(
+            claim["source_parent"], claim["source_parent_identity"], identity.uid, os.getgid()))
+        frontend.command("create", claim["image"], claim["mountpoint"], secrets.token_urlsafe(32).encode("ascii"))
+        bound = observe_fixture(case, fixture, "bind-source", "created-source-owned")
+        source = bound["claim"]["source"]
+        sidecar = bound["claim"]["profile"]["sidecar"]
+        case.check("created-source-owned", source["uid"] == identity.uid and source["gid"] == os.getgid()
+                   and source["links"] == 1 and source["mode"] == 0o100600 and source["bytes"] == 536870912)
+        case.check("cgd-sidecar-bound", sidecar["device"] == source["device"] and sidecar["inode"] != source["inode"]
+                   and sidecar["uid"] == source["uid"] and sidecar["gid"] == source["gid"]
+                   and sidecar["mode"] == 0o100600 and 0 < sidecar["size"] <= 4096)
+        facts = sidecar["profile"]
+        for name in SIDECAR_FIELDS:
+            case.check("cgd-" + name.replace("_", "-"), facts.get(name))
+        state = bound["state"]
+        release = state["release"]
+        case.check("closed-source-release", state["status"] == "closed" and state["next_phase"] == 0
+                   and all(release[name] == 0 for name in ("kernel_vnodes", "kernel_cgd", "process_references")))
+        try:
+            observed = installed_package_unchanged(package)
+        except (KeyError, OSError, TypeError, ValueError):
+            observed = {}
+        case.add_evidence("installed-source-final", observed)
+        case.check("installed-source-unchanged", observed.get("bytes_match") is True and observed.get("admin_owned") is True)
+    finally:
+        cleanup = cleanup_storage_smoke(case, inputs, identity, environment, None, fixture, before)
+    case.check("native-inventory-restored", cleanup["inventory_restored"])
+    case.check("cleanup-complete", cleanup["clean"])

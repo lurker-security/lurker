@@ -9,6 +9,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .mount_paths import open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
+from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import administrator_python
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE, administrator_netbsd_fixture_source
 from .storage_fixture_case import StorageFixture, StorageFixtureFailure
@@ -19,7 +20,7 @@ class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         expected = storage_case_recipe(identity.host_id, case.recipe.get("id"))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04", "R01", "V08"}
+                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04", "R01", "V08", "V09"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
                 or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
@@ -36,6 +37,9 @@ class NetBSDStorageFixture(StorageFixture):
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None
+        self.closed_metadata = expected["operation"] == CGD_METADATA
+        if self.closed_metadata:
+            return
 
         def query(argv):
             result = case.operation("compile-storage-mount-probe", argv, case.work, self.environment, timeout_seconds=120)
@@ -55,6 +59,8 @@ class NetBSDStorageFixture(StorageFixture):
         return administrator_netbsd_fixture_source()
 
     def request_extra(self, action):
+        if self.closed_metadata and action not in {"prepare", "inspect", "bind-source", "verify-closed", "retire"}:
+            raise ValueError("NetBSD CGD metadata only permits a closed fixture")
         request = {"filesystem": self.filesystem} if self.filesystem == "ntfs" else {}
         if not action.startswith("observe-open-"):
             return request
