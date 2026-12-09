@@ -3,7 +3,6 @@
 import os
 import secrets
 
-from lurker_lab.common.records import atomic_bytes
 from .credential_smoke import keyfile_snapshot
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .freebsd_geli_profile import freebsd_geli_image_bytes
@@ -93,7 +92,13 @@ def freebsd_geli_profile_case(case, inputs, identity, state, owner):
             payload = case.work / 'payload'
             payload.mkdir(mode=0o700)
             key_path = payload / 'credential.bin'
-            atomic_bytes(key_path, b'\0\n' + secrets.token_bytes(30))
+            # A direct exclusive create avoids a second ctime update when
+            # FreeBSD UFS finishes removing the temporary name after a rename.
+            descriptor = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(descriptor, 'wb') as stream:
+                stream.write(b'\0\n' + secrets.token_bytes(30))
+                stream.flush()
+                os.fsync(stream.fileno())
             key = keyfile_snapshot(key_path)
             case.check('create-keyfile-private', key is not None)
             result = case.private_operation('create', [*argv, '--key-file', str(key_path), *target],
