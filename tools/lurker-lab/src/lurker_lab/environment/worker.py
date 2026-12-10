@@ -93,9 +93,14 @@ def execute(request, job):
         native_changes, settings = freebsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
     if host.id == "dragonflybsd":
-        from . import dragonfly, x11_directory
+        from . import dragonfly, dragonfly_mapper, x11_directory
         native_changes, settings = dragonfly.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
+        mapper_changes, mapper = dragonfly_mapper.prepare(identity, job, apply=request['action'] == 'apply')
+        changes.extend(mapper_changes)
+        native_configuration_capabilities.append(capability(
+            'setting.dragonfly.device-mapper', dragonfly_mapper.EXPECTED, mapper, mapper == dragonfly_mapper.EXPECTED,
+            'Supply the stock DragonFly device mapper and its crypt and linear kernel targets.'))
         x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=request['action'] == 'apply')
         changes.extend(x11_changes)
         native_configuration_capabilities.append(capability(

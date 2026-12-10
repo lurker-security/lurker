@@ -89,7 +89,7 @@ class WorkerTests(unittest.TestCase):
                 self.assertFalse((Path(host.roots["result_root"]) / "latest-setup.json").exists())
 
     def test_dragonfly_verifies_the_x11_directory_and_publishes_its_own_capability(self):
-        from lurker_lab.environment import dragonfly, x11_directory
+        from lurker_lab.environment import dragonfly, dragonfly_mapper, x11_directory
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             root = Path(directory)
             host, identity, request = self.inputs(root, 'dragonflybsd')
@@ -112,10 +112,14 @@ class WorkerTests(unittest.TestCase):
                 {'site': '/private/report-site'}, [], {'id': 'report.runtime', 'status': 'ready'})))
             stack.enter_context(patch.object(dragonfly, 'prepare', return_value=([], dragonfly.EXPECTED)))
             prepare = stack.enter_context(patch.object(x11_directory, 'prepare', return_value=([], x11_directory.EXPECTED)))
+            mapper = stack.enter_context(patch.object(dragonfly_mapper, 'prepare', return_value=([], dragonfly_mapper.EXPECTED)))
             result = execute(request, root)
             prepare.assert_called_once_with(identity, root, apply=False)
+            mapper.assert_called_once_with(identity, root, apply=False)
             capability = next(row for row in result['receipt']['capabilities'] if row['id'] == 'setting.dragonfly.x11-directory')
             self.assertEqual(capability['status'], 'ready'); self.assertEqual(capability['observed'], x11_directory.EXPECTED)
+            capability = next(row for row in result['receipt']['capabilities'] if row['id'] == 'setting.dragonfly.device-mapper')
+            self.assertEqual(capability['status'], 'ready')
 
     def test_mac_development_activation_keeps_its_verified_python_site_free_of_bytecode(self):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
