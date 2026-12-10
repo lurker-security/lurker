@@ -277,6 +277,8 @@ Stock FreeBSD repeat `pilot-20261210T114701Z-9d071503` used the same product and
 
 Stock FreeBSD directory metadata pilot `pilot-20261210T121402Z-f9998fcc` used the same product and suite `1e77a2ea`. B04 found 12.94 GiB available and required 13.75 GiB. It stopped before the release build, and all four installed metadata cases stayed blocked. Three source checks passed. The host released its lock. Offline replay reproduced all seven report files.
 
+Stock FreeBSD repeat `pilot-20261210T123509Z-2425c3cc` used the same product and suite after the lab archived completed build artifacts. All twelve cases passed. Both PEFS V09 cases verified `aes256-xts`, the declared password iteration setting, the original verifier, and unchanged metadata across three opens. The gocryptfs and Cryptomator profiles also passed. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files.
+
 The lab archived two old Cargo target directories from completed FreeBSD runs outside the guest. This increased free space on the guest from 12.83 GiB to 16.05 GiB before the metadata repeat. The original report and package records stayed in place.
 
 Stock NetBSD pilot `pilot-20261210T010507Z-c89ddee2` used product `29af1edf` and suite `257cacb7`. R01 passed. In R04, the mounted payload script used the ordinary CGD fixture settings for the configured-close mount. The observer refused the request before the suite tried the close. Eight cases passed, two failed, and one was blocked. The lab verified the original CGD mount, closed and retired its fixture, restored the initial package state, and released the host lock.
