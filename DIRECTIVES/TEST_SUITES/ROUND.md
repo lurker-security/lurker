@@ -81,6 +81,8 @@ The directory-engine procedures on plain UFS2 remain open.
 Use `--suite linux-tagged-mount` on a Linux host for the original eight cases plus L06.
 L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
 Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
+Use `--suite linux-wayland` for L07. The script starts a private Sway compositor with software rendering. It identifies the installed Lurker window, verifies a shared-memory buffer, sends one Tab press and release, and verifies that the window receives both. It checks the normal Wayland close, application exit, and display release.
+Provide `sway`, `swaymsg`, and `wtype` on the selected Linux host.
 Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.
