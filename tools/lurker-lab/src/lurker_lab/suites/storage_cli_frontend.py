@@ -9,9 +9,11 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .installed import installed_candidate
 from .installed_helper import installed_package_unchanged
+from .linux_guard import root_path as linux_root_path
 from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_guard import root_path as openbsd_root_path
+from .pkg_guard import root_path as freebsd_root_path
 from .pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
 from .storage_prompts import linux_prompt_context
@@ -70,8 +72,12 @@ class CliStorageFrontend:
                                    open_backend=self.open_backend if action == 'open-write' else None)
         if configured_close and self.case.recipe['id'] == 'R04' and action.startswith('close-'):
             backend = self.case.recipe['parameters']['profile']['backend']
-            sudo, _ = administrator_file(self.identity.sudo)
-            return [sudo, '-n', '--', self.binary, 'session-close', '--type', backend, '--', image]
+            root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path,
+                         'NetBSD': netbsd_root_path, 'OpenBSD': openbsd_root_path}[self.identity.system]
+            sudo = root_path(self.identity.sudo)
+            if not os.access(sudo, os.X_OK):
+                raise ValueError('Configured close requires an executable administrator sudo')
+            return [str(sudo), '-n', '--', self.binary, 'session-close', '--type', backend, '--', image]
         if self.identity.system=='FreeBSD':
             if self.identity.host_id!='freebsd' or self.identity.sudo!='/usr/local/bin/sudo':
                 raise ValueError('FreeBSD CLI storage requires its assigned native sudo')

@@ -102,6 +102,14 @@ class LinuxBusyControls(unittest.TestCase):
         self.assertEqual(os.getcwd(), self.cwd)
         self.assertTrue(self.fixture.uncertain)
 
+    def test_command_admission_error_leaves_the_original_mount_available_for_cleanup(self):
+        self.frontend.command_argv.side_effect = PermissionError('command not executable')
+        with self.assertRaisesRegex(CaseFailed, 'busy-close-fixture-ready'):
+            self.run_case()
+        self.assertEqual(os.getcwd(), self.cwd)
+        self.case.private_operation.assert_not_called()
+        self.assertFalse(self.fixture.uncertain)
+
     def test_configured_close_uses_the_absolute_source_with_explicit_backend_and_noninteractive_sudo(self):
         for host, system, binary, sudo, backend, recipe in (
             ('debian', 'Linux', '/usr/lib/lurker/bin/lurker', '/usr/bin/sudo', 'luks',
@@ -124,9 +132,13 @@ class LinuxBusyControls(unittest.TestCase):
         expected = [sudo, '-n', '--', self.frontend.binary, 'session-close', '--type', backend,
                     '--', self.fixture.claim['image']]
         self.case.private_operation.return_value = self.terminal | {'argv': expected}
-        with patch('lurker_lab.suites.storage_cli_frontend.administrator_file', return_value=(sudo, None)):
+        module = 'lurker_lab.suites.storage_cli_frontend.'
+        with (patch(module + system.lower() + '_root_path', return_value=Path(sudo)),
+              patch(module + 'os.access', return_value=True) as access,
+              patch(module + 'administrator_file', side_effect=PermissionError('execute-only sudo'))):
             self.run_case()
             clean_argv = self.frontend.command_argv('close-verify', self.fixture.claim['image'], str(self.mountpoint))
+        access.assert_called_with(Path(sudo), os.X_OK)
         self.assertEqual(self.case.private_operation.call_args.args[1], expected)
         self.assertEqual(clean_argv, expected)
         self.assertFalse(self.fixture.uncertain)

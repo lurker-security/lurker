@@ -29,18 +29,24 @@ def observe_busy_close(case, frontend, fixture, input_directory):
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('busy-close-installed-source', installed)
     case.check(BUSY_CLOSE_ASSERTIONS[0], installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+    try:
+        argv = frontend.command_argv('close-write', fixture.claim['image'], fixture.claim['mountpoint'])
+    except (OSError, ValueError) as error:
+        case.add_evidence('busy-close-command-error', {'error_type': type(error).__name__})
+        case.check('busy-close-fixture-ready', False)
+        return
     payloads = load_payload_inputs(str(input_directory))
     original_cwd = open_mount_directory(os.getcwd())
     try:
         with fixture.mount_guard() as guard:
-            check_busy_close(case, frontend, fixture, guard, original_cwd, payloads)
+            check_busy_close(case, fixture, guard, original_cwd, payloads, argv)
         released = mount_root_metadata(os.stat('.')) == mount_root_metadata(os.fstat(original_cwd))
     finally:
         os.close(original_cwd)
     case.check('busy-close-consumer-released', released)
 
 
-def check_busy_close(case, frontend, fixture, guard, original_cwd, payloads):
+def check_busy_close(case, fixture, guard, original_cwd, payloads, argv):
     claim = fixture.claim
     mount = guard.check(writable=True)
     original = storage_source_record(os.stat(claim['image'], follow_symlinks=False))
@@ -59,7 +65,6 @@ def check_busy_close(case, frontend, fixture, guard, original_cwd, payloads):
         active = os.getcwd() == claim['mountpoint'] and cwd == mount['root'] and guard.check(writable=True) == mount
         case.add_evidence('busy-close-consumer', {'pid': os.getpid(), 'cwd_is_owned_mount': active, 'root': cwd})
         case.check('busy-close-consumer-admitted', active)
-        argv = frontend.command_argv('close-write', claim['image'], claim['mountpoint'])
         result = case.private_operation('busy-close', argv, case.work, fixture.environment, fixture.inputs, timeout_seconds=90)
         if result['status'] == 'completed' and not case.retained:
             _, after = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, 'busy-close-after')
