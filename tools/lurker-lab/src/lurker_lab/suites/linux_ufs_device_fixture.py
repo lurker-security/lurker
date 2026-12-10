@@ -1,4 +1,4 @@
-"""Own and observe a disposable Linux loop for a writable UFS1 device case."""
+"""Own and observe a disposable Linux loop with a writable native filesystem."""
 
 import inspect
 import os
@@ -7,8 +7,10 @@ import pwd
 import re
 
 from .bundles import load_json
+from .catalog import LINUX
 from .encrypted_control import (encrypted_control_attach, encrypted_control_release_loop,
                                 encrypted_control_source_check, encrypted_control_unreferenced)
+from .linux_btrfs_identity import linux_btrfs_identity
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import observe_linux_loop, storage_source_record
 from .linux_luks2_profile import read_luks2_profile
@@ -22,6 +24,7 @@ from .mounted_identity import linux_mount_identity, mount_unescape
 
 UFS_DEVICE_BASE = '/var/db/lurker-lab/ufs1-devices'
 UFS_DEVICE_BYTES = 536870912
+BTRFS_DEVICE_BASE = '/var/db/lurker-lab/btrfs-devices'
 
 
 def ufs_device_loop(claim):
@@ -44,7 +47,7 @@ def ufs_device_profile(claim):
         os.close(descriptor)
 
 
-def ufs_device_observation(claim, mounted):
+def ufs_device_observation(claim, mounted, *, filesystem='ufs1'):
     loop = ufs_device_loop(claim)
     rows = mount_inventory(Path('/proc/self/mountinfo').read_text())
     matches = [row for row in rows if mount_unescape(row['mountpoint']) == claim['mountpoint']]
@@ -52,24 +55,34 @@ def ufs_device_observation(claim, mounted):
     holders = sorted((loop_sysfs/'holders').iterdir())
     if mounted:
         if len(holders) != 1 or len(matches) != 1:
-            raise ValueError('UFS1 device requires one dependent mapper and one exact mount')
+            raise ValueError('Device fixture requires one dependent mapper and one exact mount')
         mapper = linux_mapper_identity('/dev/' + holders[0].name)
         descriptor = open_mount_directory(claim['mountpoint'])
         try:
             mount = linux_mount_identity(claim['mountpoint'], descriptor)
-            filesystem = linux_ufs1_identity(mount, mapper)
+            if filesystem == 'ufs1':
+                identity = linux_ufs1_identity(mount, mapper)
+            else:
+                if mount['filesystem'] != 'btrfs' or mount['readonly'] is not False:
+                    raise ValueError('The Btrfs device fixture is not mounted writable')
+                identity = linux_btrfs_identity(descriptor)
+                if (identity['device_bytes'] != mapper['bytes']
+                        or linux_mapper_identity(identity['device_path']) != mapper):
+                    raise ValueError('The Btrfs root does not belong to the original mapper')
         finally:
             os.close(descriptor)
         profile = ufs_device_profile(claim)
         if (mapper['loop'] != loop['loop'] or mapper['bytes'] != profile['payload_bytes']
-                or profile['sector_bytes'] != 512
+                or filesystem == 'ufs1' and profile['sector_bytes'] != 512
                 or mapper['uuid'] != 'CRYPT-LUKS2-' + profile['uuid'].replace('-', '') + '-' + mapper['name']
                 or mount['root']['uid'] != claim['lock']['uid'] or mount['root']['gid'] != claim['gid']
                 or mount['root']['mode'] != 0o40700):
-            raise ValueError('mounted UFS1 device does not match its LUKS2 profile and private caller root')
+            raise ValueError('Mounted device does not match its LUKS2 profile and private caller root')
         if ufs_device_loop(claim) != loop:
             raise ValueError('UFS1 device loop changed during mount verification')
-        return {'loop': loop, 'profile': profile, 'mapper': mapper, 'mount': mount, 'ufs1': filesystem}
+        if filesystem == 'btrfs':
+            identity = {name: value for name, value in identity.items() if name != 'bytes_used'}
+        return {'loop': loop, 'profile': profile, 'mapper': mapper, 'mount': mount, filesystem: identity}
     loop_number = '7:' + str(loop['number'])
     if holders or matches or any(row['device'] == loop_number for row in rows):
         raise ValueError('UFS1 device or its owned mountpoint is still in use')
@@ -82,7 +95,7 @@ def ufs_device_observation(claim, mounted):
     return {'loop': loop}
 
 
-def ufs_device_operation(request):
+def ufs_device_operation(request, *, filesystem='ufs1'):
     import fcntl
 
     actions = {'prepare', 'closed', 'profile', 'mounted', 'retire'}
@@ -90,14 +103,17 @@ def ufs_device_operation(request):
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[0-9a-f]{32}', request['transaction']) is None
             or request['action'] not in actions):
-        raise ValueError('UFS1 device request does not match its fixed operation')
+        raise ValueError('Device fixture request does not match its fixed operation')
     owner = guard_owner(request['lock'])
-    if owner['host_id'] != 'gentoo':
-        raise ValueError('D06 requires the assigned native Gentoo host')
+    if (filesystem == 'ufs1' and owner['host_id'] != 'gentoo'
+            or filesystem == 'btrfs' and owner['host_id'] not in LINUX
+            or filesystem not in {'ufs1', 'btrfs'}):
+        raise ValueError('Device fixture requires its assigned native Linux host and filesystem')
     transaction, action = request['transaction'], request['action']
-    prefix = Path(UFS_DEVICE_BASE)/transaction
+    base = UFS_DEVICE_BASE if filesystem == 'ufs1' else BTRFS_DEVICE_BASE
+    prefix = Path(base)/transaction
     if action == 'prepare':
-        root_directory(UFS_DEVICE_BASE, 0o755)
+        root_directory(base, 0o755)
         # The login-user observer opens each component as a directory. The
         # journal and mounted payload have their own mode 0700 boundaries.
         prefix.mkdir(mode=0o755)
@@ -126,6 +142,8 @@ def ufs_device_operation(request):
                 os.close(image_fd)
             claim = {'schema': 1, 'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source,
                      'mountpoint': str(mountpoint), 'leaf': mount_root_metadata(mountpoint.lstat()), 'gid': user.pw_gid}
+            if filesystem == 'btrfs':
+                claim['filesystem'] = filesystem
             save_record(state_path, {'status': 'preparing'})
             units = policy_loop_units()
             path = encrypted_control_attach(claim, journal)
@@ -135,15 +153,16 @@ def ufs_device_operation(request):
                 raise ValueError('UFS1 device needs its original whole persistent writable loop')
             claim.update(loop=loop, node=policy_device_node(path), new_unit=loop['number'] not in units)
             save_record(claim_path, claim)
-            observed = ufs_device_observation(claim, False)
+            observed = ufs_device_observation(claim, False, filesystem=filesystem)
             save_record(state_path, {'status': 'ready'})
         else:
             state = load_json(root_path(state_path).read_bytes())
             claim = load_json(root_path(claim_path).read_bytes())
             if (state != {'status': 'ready'} or claim['lock'] != owner or claim['transaction'] != transaction
+                    or claim.get('filesystem', 'ufs1') != filesystem
                     or claim['image'] != str(journal/'image') or claim['mountpoint'] != str(prefix/'mnt')):
                 raise ValueError('UFS1 device changed its protected original claim')
-            observed = ufs_device_observation(claim, action == 'mounted')
+            observed = ufs_device_observation(claim, action == 'mounted', filesystem=filesystem)
             if action == 'profile':
                 observed['profile'] = ufs_device_profile(claim)
             if action == 'retire':
@@ -160,22 +179,25 @@ def ufs_device_operation(request):
         os.close(descriptor)
 
 
-def administrator_ufs_device_source():
+def administrator_ufs_device_source(*, filesystem='ufs1'):
+    if filesystem not in {'ufs1', 'btrfs'}:
+        raise ValueError('Unknown owned device fixture filesystem')
     source = administrator_storage_source().rsplit('\ntry:\n raw=', 1)[0]
     source += '\nimport os,pwd,re\nfrom pathlib import Path\n'
     source += 'UFS_DEVICE_BASE=' + repr(UFS_DEVICE_BASE) + '\nUFS_DEVICE_BYTES=' + repr(UFS_DEVICE_BYTES) + '\n'
+    source += f'BTRFS_DEVICE_BASE={BTRFS_DEVICE_BASE!r}\nLINUX={tuple(sorted(LINUX))!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
         root_directory, save_record, encrypted_control_source_check, encrypted_control_attach,
         encrypted_control_release_loop, encrypted_control_unreferenced, policy_device_node, policy_loop_units,
         remove_new_policy_loop, check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity,
         ufs_device_loop, ufs_device_profile, ufs_device_observation, ufs_device_operation))
-    source += '''
+    source += f'''
 try:
  raw=sys.stdin.buffer.read(16385)
- if len(raw)>16384:raise ValueError('UFS1 device request exceeds its byte limit')
- print(json.dumps(ufs_device_operation(load_json(raw)),sort_keys=True,allow_nan=False))
+ if len(raw)>16384:raise ValueError('Device fixture request exceeds its byte limit')
+ print(json.dumps(ufs_device_operation(load_json(raw), filesystem={filesystem!r}),sort_keys=True,allow_nan=False))
 except Exception as error:
- print(json.dumps({'schema':1,'state':'refused','error':str(error)}))
+ print(json.dumps({{'schema':1,'state':'refused','error':str(error)}}))
  raise SystemExit(1)
 '''
     if len(source.encode()) >= 128 * 1024:
