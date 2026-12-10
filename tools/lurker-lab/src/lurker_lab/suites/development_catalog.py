@@ -67,7 +67,7 @@ from .linux_cross_mode import cross_mode_recipe
 from .linux_tagged_mount import tagged_mount_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-create-refusal",
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
@@ -75,7 +75,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
-                  "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs",
+                  "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs",
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
@@ -109,6 +109,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("ext4 development selection requires Linux hosts")
     if suite == "linux-xfs" and not set(hosts) <= LINUX:
         raise ValueError("XFS development selection requires Linux hosts")
+    if suite == "linux-ntfs" and not set(hosts) <= LINUX:
+        raise ValueError("NTFS development selection requires Linux hosts")
     if suite == "linux-create-refusal" and not set(hosts) <= LINUX:
         raise ValueError("Destination refusal development selection requires Linux hosts")
     if suite == 'policy' and not set(hosts) <= LINUX:
@@ -252,6 +254,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(storage_case_recipe(host, "L05"))
         if suite == "linux-tagged-mount":
             additions.append(tagged_mount_recipe(host))
+        if suite == "linux-ntfs":
+            additions.append(storage_case_recipe(host, 'L04'))
         if suite == "distribution":
             additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
         if suite in {"frontend", "implemented"}:
