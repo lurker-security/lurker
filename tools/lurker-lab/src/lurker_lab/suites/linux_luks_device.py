@@ -38,7 +38,7 @@ OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_featur
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
     if (host not in LINUX or filesystem not in OBSERVE_FEATURES or backend not in FORMATS
-            or backend == 'veracrypt' and filesystem != 'btrfs'
+            or backend == 'veracrypt' and filesystem == 'ufs1'
             or filesystem == 'ufs1' and host not in UFS1_DEVICE_HOSTS):
         raise ValueError('Encrypted device storage requires an assigned native Linux filesystem and backend')
     luks_format = FORMATS[backend]

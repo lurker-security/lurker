@@ -271,9 +271,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for filesystem in ('btrfs', 'ext4', 'xfs'))
         if suite in ("linux-ext4", "linux-xfs"):
             filesystem = suite.removeprefix("linux-")
-            additions.extend(linux_block_file_recipe(host, filesystem, backend=backend)
-                             for backend in ('luks', 'veracrypt'))
-            additions.append(luks_device_recipe(host, filesystem))
+            for backend in ('luks', 'veracrypt'):
+                additions.extend((linux_block_file_recipe(host, filesystem, backend=backend),
+                                  luks_device_recipe(host, filesystem, backend=backend)))
         if suite == "linux-create-refusal":
             additions.extend(linux_destination_recipe(host, backend, privilege)
                              for backend, privilege in LINUX_DESTINATION_ROUTES)
@@ -437,7 +437,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {'linux-ntfs', 'linux-exfat'}:
             filesystem = suite.removeprefix('linux-')
             additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem) for backend in DIRECTORY_ENGINES)
-            additions.extend(luks_device_recipe(host, filesystem, backend=backend) for backend in ('luks', 'luks1'))
+            additions.extend(luks_device_recipe(host, filesystem, backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
         if suite == "linux-wayland":
             additions.append(wayland_recipe(host))
         if suite == "distribution":

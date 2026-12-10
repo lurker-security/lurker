@@ -193,7 +193,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_linux_veracrypt_block_file_selections_keep_the_frozen_filesystem(self):
         for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
             catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite=f'linux-{filesystem}')
-            routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/' in row['key']]
+            routes = [row for row in rows if row['id'] == 'V01' and f'/veracrypt/{filesystem}/inner/file/' in row['key']]
             self.assertEqual({row['key'] for row in routes}, {
                 f'{host}/V01/veracrypt/{filesystem}/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
             for row in routes:
@@ -210,7 +210,7 @@ class QualificationCandidateTests(unittest.TestCase):
         for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
             catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite=f'linux-{filesystem}')
             routes = [row for row in rows if row['id'] == 'V01' and '/device/' in row['key']]
-            backends = ('luks', 'luks1') if filesystem in ('exfat', 'ntfs') else ('luks',)
+            backends = ('luks', 'luks1', 'veracrypt') if filesystem in ('exfat', 'ntfs') else ('luks', 'veracrypt')
             self.assertEqual({row['key'] for row in routes}, {
                 f'{host}/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
                 for host in LINUX for backend in backends})
@@ -220,6 +220,8 @@ class QualificationCandidateTests(unittest.TestCase):
                 kernel = set() if filesystem == 'ntfs' else {f'kernel.module.{filesystem}'}
                 self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt'} | kernel)
                 self.assertIs(recipe['parameters']['profile']['physical_device_credit'], False)
+                if '/veracrypt/' in row['key']:
+                    self.assertIn('device-tcrypt-profile-match', row['assertions'])
                 if filesystem == 'ntfs':
                     self.assertIn('native-ntfs-ready', row['assertions'])
                     for phase in ('write', 'append', 'verify'):
