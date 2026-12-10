@@ -8,13 +8,14 @@ import secrets
 import stat
 import sys
 
-from lurker_lab.common.records import json_bytes, sha256_file
+from lurker_lab.common.records import atomic_bytes, json_bytes, sha256_file
 from .age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .directory_credential_recipe import REFUSALS, credential_entry_secret
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
+from .file_objects import object_snapshot
 from .installed import installed_candidate, private_environment
 from .mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
@@ -44,6 +45,19 @@ def directory_preferences_recipe(host, backend, filesystem, operation):
             'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')], 'fixture': 'encrypted-directory',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': backend}, 'assertions': checks}
+
+
+def directory_destination_recipe(preferences):
+    if preferences['id'] != 'R02':
+        raise ValueError('Directory create refusal requires its assigned preferences fixture')
+    original = preferences['assertions']
+    checks = original[:3] + [assertion('fixture-ready'), assertion('refuse-terminal-protocol'), assertion('refuse-exit', 1)]
+    checks.extend(assertion(name) for name in ('refuse-diagnostic', 'destination-unchanged', 'no-active-create-session'))
+    parameters = preferences['parameters'] | {'force': False, 'private_diagnostics': {
+        'refuse': {'existing-destination': 'Vault target must not already exist.'},
+    }}
+    return preferences | {'id': 'V07', 'suite': 'storage', 'key': preferences['key'].replace('/R02/', '/V07/'),
+                          'parameters': parameters, 'assertions': checks + original[-3:]}
 
 
 def writable_fuse(mount):
@@ -313,6 +327,32 @@ class DirectoryPreferences:
                        and not self.session_remains() and mount_root_metadata(self.point.lstat()) == underlay
                        and mount_root_metadata(self.vault.lstat()) == self.cipher)
 
+    def exercise_destination_refusal(self):
+        case = self.case
+        self.vault = Path(self.backing['directory']['path']) / 'vault'
+        self.vault.mkdir(mode=0o700)
+        target = self.vault / 'protected-content'
+        sentinel = b'Lurker V07 protected directory contents\n'
+        atomic_bytes(target, sentinel)
+        before = {'directory': object_snapshot(self.vault), 'file': object_snapshot(target)}
+        directory, entry = before['directory'], before['file']
+        case.check('fixture-ready', directory.get('valid') is True and entry.get('valid') is True
+                   and directory.get('kind') == 'directory' and directory.get('entries') == 1
+                   and entry.get('kind') == 'regular' and entry.get('links') == 1 and entry.get('bytes') == len(sentinel)
+                   and all(item['uid'] == self.identity.uid and item['gid'] == os.getgid()
+                           and item['device'] == self.backing['directory']['device'] for item in before.values())
+                   and directory['mode'] == 0o40700 and entry['mode'] == 0o100600)
+        argv = self.cli_argv('create', [self.vault])
+        result = case.private_terminal_operation('refuse', argv, case.work, self.environment, self.inputs,
+                                                 [], [], timeout_seconds=60)
+        terminal_check(case, 'refuse-terminal-protocol', result)
+        case.check('refuse-exit', result['exit'])
+        case.check('refuse-diagnostic', result['diagnostics'].get('existing-destination') is True)
+        after = {'directory': object_snapshot(self.vault), 'file': object_snapshot(target)}
+        case.add_evidence('destination-identity', {'before': before, 'after': after})
+        case.check('destination-unchanged', before == after and self.backing_action('observe', 'refusal-backing') == self.backing)
+        case.check('no-active-create-session', not self.session_remains() and not os.path.ismount(self.point))
+
     def cleanup(self, before):
         case = self.case
         retired, stable = False, False
@@ -353,6 +393,8 @@ class DirectoryPreferences:
             case.check(f'plain-{self.filesystem}-backing', self.backing['status'] == 'ready')
             if case.recipe['id'] == 'R07':
                 self.exercise_credentials()
+            elif case.recipe['id'] == 'V07':
+                self.exercise_destination_refusal()
             else:
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'))
         finally:

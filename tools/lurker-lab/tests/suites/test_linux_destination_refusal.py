@@ -11,7 +11,7 @@ from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.file_objects import object_snapshot
-from lurker_lab.suites.linux_directory_refusal import LinuxDirectoryRefusal
+from lurker_lab.suites.linux_preferences import LinuxPreferences
 from lurker_lab.suites.linux_destination_recipe import linux_destination_recipe
 from lurker_lab.suites.linux_destination_refusal import SENTINEL, linux_destination_refusal, original_lease_released
 from lurker_lab.suites.operations import supported_operations
@@ -32,7 +32,7 @@ class DestinationScopeControls(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             backing = Path(root)
             case = Mock(work=backing, retained=[])
-            fixture = LinuxDirectoryRefusal.__new__(LinuxDirectoryRefusal)
+            fixture = LinuxPreferences.__new__(LinuxPreferences)
             fixture.case, fixture.identity = case, SimpleNamespace(uid=os.getuid())
             fixture.backing = {'directory': {'path': root, 'device': backing.stat().st_dev}}
             fixture.cli = '/usr/lib/lurker/bin/lurker'
@@ -48,8 +48,8 @@ class DestinationScopeControls(unittest.TestCase):
                 return {'exit': 1, 'diagnostics': {'existing-destination': True}}
 
             case.private_terminal_operation.side_effect = terminal
-            with patch('lurker_lab.suites.linux_directory_refusal.terminal_check'):
-                fixture.exercise(None)
+            with patch('lurker_lab.suites.directory_preferences.terminal_check'):
+                fixture.exercise_destination_refusal()
             case.check.assert_any_call('fixture-ready', True)
             case.check.assert_any_call('destination-unchanged', False)
 
