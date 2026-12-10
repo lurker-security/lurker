@@ -25,7 +25,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")
         linux_common = debian - {"debian-ufs2-helper"}
-        self.assertEqual(len(debian), 40)
+        self.assertEqual(len(debian), 41)
         self.assertIn("debian-ufs2-helper", debian)
         self.assertIn("credential-smoke", linux_common)
         self.assertEqual(supported_operations("ubuntu"), linux_common | {"linux-ufs1-file"})
@@ -33,7 +33,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          (linux_common - {"linux-create-policy", "linux-device-policy", "desktop-mismatch", "desktop-storage",
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
                                           "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", "linux-create-refusal",
-                                          "linux-luks-metadata", "linux-folder-recovery", "linux-preferences"})
+                                          "linux-luks-metadata", "linux-folder-recovery", "linux-preferences",
+                                          "linux-directory-lifecycle"})
                          | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
                             "bsd-veracrypt-keyfile"})
@@ -70,6 +71,17 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
+
+    def test_linux_directory_lifecycle_dispatches_with_the_original_lock_and_fixtures(self):
+        from lurker_lab.suites.linux_directory_lifecycle import linux_directory_lifecycle_recipe
+
+        case = SimpleNamespace(recipe=linux_directory_lifecycle_recipe('debian', 'cryfs', 'ext4'))
+        context = {'inputs': object(), 'identity': SimpleNamespace(host_id='debian'), 'state': {},
+                   'archive': object(), 'lock': object()}
+        with patch('lurker_lab.suites.operations.linux_directory_lifecycle_case') as native:
+            self.assertIs(execute_case(case, context), native.return_value)
+            native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
+                                           context['lock'], context['archive'])
 
     def test_macos_fuse_reopen_dispatches_with_the_native_mount_compiler(self):
         from lurker_lab.suites.macos_fuse_reopen import BACKENDS, macos_fuse_reopen_recipe
