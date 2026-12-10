@@ -100,7 +100,7 @@ from .linux_destination_refusal import linux_destination_refusal
 from .linux_device_policy import linux_device_policy
 from .linux_keyslot_payload import OPERATION as LINUX_KEYSLOT_PAYLOAD, keyslot_payload
 from .linux_keyslots import linux_keyslots
-from .linux_luks2_device import OPERATION as LINUX_LUKS2_DEVICE, linux_luks2_device
+from .linux_luks_device import OPERATION as LINUX_LUKS_DEVICE, linux_luks_device
 from .linux_metadata import linux_metadata
 from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION
 from .storage_options import storage_option_refusal
@@ -154,7 +154,7 @@ def supported_operations(host_id):
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
                        LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE, USERSPACE_VERACRYPT_REFUSAL, USERSPACE_VERACRYPT_FILE,
-                       LINUX_LUKS2_DEVICE})
+                       LINUX_LUKS_DEVICE})
     if host_id in {"archlinux", "gentoo", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -181,8 +181,8 @@ def execute_case(case, context):
         return dragonfly_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == "gentoo-ufs1-device":
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
-    if operation == LINUX_LUKS2_DEVICE:
-        return linux_luks2_device(case, inputs, identity, state, context["archive"], context["lock"])
+    if operation == LINUX_LUKS_DEVICE:
+        return linux_luks_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:
         return freebsd_geli_profile_case(case, inputs, identity, state, context['lock'])
     if operation in {FREEBSD_PEFS, FREEBSD_CRYFS}:

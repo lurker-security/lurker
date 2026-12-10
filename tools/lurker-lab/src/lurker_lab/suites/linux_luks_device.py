@@ -1,4 +1,4 @@
-"""Exercise installed LUKS2 and the inner filesystem on an owned Linux loop."""
+"""Exercise installed LUKS and the inner filesystem on an owned Linux loop."""
 
 import os
 from pathlib import Path
@@ -25,19 +25,20 @@ from .storage_inventory import capture_storage
 from .storage_smoke import storage_default_backend_matches
 
 
-OPERATION = 'linux-luks2-device'
+OPERATION = 'linux-luks-device'
 PHASES = ('write', 'append', 'verify')
 OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features}
 
 
-def luks2_device_recipe(host, filesystem):
-    if host not in LINUX or filesystem not in OBSERVE_FEATURES:
-        raise ValueError('LUKS2 device storage requires an assigned native Linux filesystem')
+def luks_device_recipe(host, filesystem, *, backend='luks'):
+    if host not in LINUX or filesystem not in OBSERVE_FEATURES or backend not in {'luks', 'luks1'}:
+        raise ValueError('LUKS device storage requires an assigned native Linux filesystem and backend')
+    luks_format = 'luks1' if backend == 'luks1' else 'luks2'
     steps = [assertion(name) for name in (
         'installed-artifact-match', 'sqlite-runtime-ready', 'pinned-inputs-match', 'storage-inventory-readable',
         'device-fixture-ready', 'device-identity-before-create', 'create-terminal-protocol',
     )]
-    steps += [assertion('create-exit', 0), assertion('device-luks2-profile-match')]
+    steps += [assertion('create-exit', 0), assertion(f'device-{luks_format}-profile-match')]
     for phase in PHASES:
         steps += [assertion('device-identity-before-open-' + phase),
                   assertion('open-' + phase + '-terminal-protocol'),
@@ -55,11 +56,11 @@ def luks2_device_recipe(host, filesystem):
     steps += [assertion(name) for name in ('installed-source-unchanged', 'device-released',
                                            'native-inventory-restored', 'cleanup-complete')]
     return {
-        'schema': 1, 'key': f'{host}/V01/luks/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
+        'schema': 1, 'key': f'{host}/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
         'id': 'V01', 'host': host, 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
         'timeout_seconds': 7200, 'requires': [key_for(host, 'B05')], 'fixture': 'owned-loop',
         'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-device',
-        'parameters': {'profile': {'backend': 'luks', 'filesystem': filesystem, 'source': 'device',
+        'parameters': {'profile': {'backend': backend, 'filesystem': filesystem, 'source': 'device',
                                     'cipher': 'aes', 'fixture_bytes': UFS_DEVICE_BYTES, 'physical_device_credit': False},
                        'inputs': storage_sources()},
         'assertions': steps,
@@ -97,24 +98,26 @@ def exercise_access(case, fixture, chain, account):
     case.check(filesystem + '-feature-observations-recorded', features.keys() == {'journal', 'copy-on-write', 'acl'})
 
 
-def linux_luks2_device(case, inputs, identity, state, archive, owner):
-    filesystem = case.recipe['parameters']['profile']['filesystem']
+def linux_luks_device(case, inputs, identity, state, archive, owner):
+    selection = case.recipe['parameters']['profile']
+    filesystem, backend = selection['filesystem'], selection['backend']
+    luks_format = 'luks1' if backend == 'luks1' else 'luks2'
     if (identity.system != 'Linux' or os.getuid() != identity.uid or os.geteuid() != identity.uid or identity.uid <= 0
-            or case.recipe != luks2_device_recipe(identity.host_id, filesystem)
+            or case.recipe != luks_device_recipe(identity.host_id, filesystem, backend=backend)
             or any(owner.get(name) != getattr(identity, name) for name in ('host_id', 'uid', 'boot', 'machine'))):
-        raise ValueError('LUKS2 device storage requires its original native login, recipe and host lock')
+        raise ValueError('LUKS device storage requires its original native login, recipe and host lock')
     binary = installed_candidate(case, state)
     if not Path('/dev/loop-control').is_char_device():
         case.block('device', {'capability': 'native-loop-control', 'available': False})
     base = DEVICE_BASES[filesystem]
-    capacity = allocation_capacity({'luks2-device-image': (base, UFS_DEVICE_BYTES)})
-    case.add_evidence('luks2-device-capacity', capacity)
+    capacity = allocation_capacity({'luks-device-image': (base, UFS_DEVICE_BYTES)})
+    case.add_evidence('luks-device-capacity', capacity)
     if not capacity['ready']:
-        case.block('setup', {'capability': 'luks2-device-capacity', 'path': base})
+        case.block('setup', {'capability': 'luks-device-capacity', 'path': base})
     try:
         python, account = administrator_python(), unrelated_account()
     except (KeyError, OSError, ValueError) as error:
-        case.block('setup', {'capability': 'native-luks2-device-caller-access', 'error': str(error)})
+        case.block('setup', {'capability': 'native-luks-device-caller-access', 'error': str(error)})
     environment = private_environment(case, inputs)
     require_sqlite_runtime(case, inputs, environment)
     payload = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
@@ -122,7 +125,7 @@ def linux_luks2_device(case, inputs, identity, state, archive, owner):
     if initial.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory'})
     case.check('storage-inventory-readable', True)
-    fixture = UfsDeviceFixture(case, identity, owner, environment, python, filesystem=filesystem)
+    fixture = UfsDeviceFixture(case, identity, owner, environment, python, filesystem=filesystem, luks_format=luks_format)
     cli = [identity.sudo, '-n', '--', binary]
     secret = secrets.token_urlsafe(32).encode('ascii')
 
@@ -143,16 +146,16 @@ def linux_luks2_device(case, inputs, identity, state, archive, owner):
         loop, point = expected_loop['loop'], fixture.claim['mountpoint']
         closed = {'loop': expected_loop}
         passphrase_prompt = f'Enter passphrase for {loop}:'
-        release = [*cli, 'unmount', '--type', 'luks', point]
+        release = [*cli, 'unmount', '--type', backend, point]
         case.check('device-identity-before-create', fixture.observe('closed') == closed)
-        terminal('create', ['create', '--type', 'luks', '--cipher', 'aes', '--filesystem', filesystem, '--force', loop],
+        terminal('create', ['create', '--type', backend, '--cipher', 'aes', '--filesystem', filesystem, '--force', loop],
                  [passphrase_prompt, 'Verify passphrase:', passphrase_prompt])
         profile = (fixture.observe('profile') or {}).get('profile')
-        case.check('device-luks2-profile-match', storage_default_backend_matches(profile))
+        case.check(f'device-{luks_format}-profile-match', storage_default_backend_matches(profile, luks_format=luks_format))
         for index, phase in enumerate(PHASES):
             case.check('device-identity-before-open-' + phase, fixture.observe('closed') == closed)
-            backend = 'luks' if phase == 'write' else 'auto'
-            terminal('open-' + phase, ['mount', '--type', backend, loop, point], [passphrase_prompt])
+            open_type = backend if phase == 'write' else 'auto'
+            terminal('open-' + phase, ['mount', '--type', open_type, loop, point], [passphrase_prompt])
             mounted = fixture.observe('mounted')
             current_fs = {name: value for name, value in (mounted or {}).get(filesystem, {}).items()
                           if name not in {'device', 'device_path'}}

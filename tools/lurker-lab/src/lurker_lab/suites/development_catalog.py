@@ -42,7 +42,7 @@ from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from .linux_block_file_recipe import linux_block_file_recipe
 from .linux_btrfs_recipe import linux_btrfs_recipe
-from .linux_luks2_device import luks2_device_recipe
+from .linux_luks_device import luks_device_recipe
 from .storage_busy_recipe import bsd_busy_recipe, linux_busy_recipe
 from .storage_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
@@ -251,7 +251,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             for backend in ('luks', 'veracrypt'):
                 additions.extend((linux_btrfs_recipe(host, backend=backend), linux_duplicate_recipe(host, backend=backend),
                                   linux_busy_recipe(host, backend=backend), linux_luks_refusal_recipe(host, backend=backend)))
-            additions.append(luks2_device_recipe(host, 'btrfs'))
+            additions.append(luks_device_recipe(host, 'btrfs'))
             additions.append(storage_options_recipe(host))
         if suite == "linux-luks1":
             additions.extend((linux_btrfs_recipe(host, backend="luks1"),
@@ -264,7 +264,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             filesystem = suite.removeprefix("linux-")
             additions.extend(linux_block_file_recipe(host, filesystem, backend=backend)
                              for backend in ('luks', 'veracrypt'))
-            additions.append(luks2_device_recipe(host, filesystem))
+            additions.append(luks_device_recipe(host, filesystem))
         if suite == "linux-create-refusal":
             additions.extend(linux_destination_recipe(host, backend, privilege)
                              for backend, privilege in LINUX_DESTINATION_ROUTES)

@@ -45,12 +45,13 @@ def verify_portage_installation(case, inputs, identity, state):
 
 
 class UfsDeviceFixture:
-    def __init__(self, case, identity, owner, environment, python, *, filesystem='ufs1'):
+    def __init__(self, case, identity, owner, environment, python, *, filesystem='ufs1', luks_format='luks2'):
         self.case, self.identity, self.environment = case, identity, environment
         self.owner = load_json(json_bytes(owner))
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.python = python
         self.filesystem = filesystem
+        self.luks_format = luks_format
         self.base = DEVICE_BASES[filesystem]
         self.claim = None
         self.state = None
@@ -65,7 +66,7 @@ class UfsDeviceFixture:
         request = {'schema': 1, 'lock': self.owner, 'transaction': self.transaction, 'action': action}
         operation = self.case.cleanup_operation if cleanup else self.case.operation
         result = operation(label, [self.identity.sudo, '-n', self.python, '-I', '-S', '-B',
-                                  '-c', administrator_ufs_device_source(filesystem=self.filesystem)],
+                                  '-c', administrator_ufs_device_source(filesystem=self.filesystem, luks_format=self.luks_format)],
                            self.case.work, self.environment,
                            timeout_seconds=120, control_input=json_bytes(request))
         if result['status'] != 'completed' or result['exit'] != 0 or self.case.retained:
@@ -81,6 +82,7 @@ class UfsDeviceFixture:
             public_claim = (claim.get('lock') == self.owner if self.filesystem == 'ufs1' else 'lock' not in claim)
             if (value['schema'] != 1 or value['action'] != action or not public_claim
                     or claim.get('filesystem', 'ufs1') != self.filesystem
+                    or claim.get('luks_format', 'luks2') != self.luks_format
                     or claim['transaction'] != self.transaction or claim['mountpoint'] != expected_root + '/mnt'
                     or claim['image'] != expected_root + '/journal/image'
                     or not re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})', claim['loop']['loop'])
