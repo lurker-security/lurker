@@ -12,6 +12,7 @@ from .dragonfly_luks1_chain import dragonfly_chain_matches
 from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
+from .linux_block_file_recipe import require_exfat_formatter
 from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features,
                                    observe_ntfs_features, observe_xfs_features)
 from .linux_duplicate import observe_linux_duplicate_opens
@@ -171,6 +172,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     ntfs = linux and filesystem == 'ntfs'
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
     ntfs_driver = require_native_ntfs(case, identity, environment) if ntfs else None
+    if v01 and linux and filesystem == 'exfat':
+        require_exfat_formatter(case)
     driver_sha256 = None
     if d02:
         driver_sha256 = admit_debian_ufs2(case,inputs,identity,state)

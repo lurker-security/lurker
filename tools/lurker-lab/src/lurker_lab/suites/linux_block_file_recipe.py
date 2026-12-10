@@ -1,6 +1,8 @@
 """Freeze Linux LUKS ext4, XFS and exFAT regular-file lifecycles."""
 
+from lurker_lab.common.records import sha256_file
 from .catalog import LINUX, assertion
+from .linux_plain_btrfs import plain_tool
 from .storage_recipe import storage_smoke_recipe
 
 
@@ -24,3 +26,12 @@ def linux_block_file_recipe(host, filesystem, *, backend="luks"):
         assertion(f"{filesystem}-feature-observations-recorded"),
     ]
     return recipe
+
+
+def require_exfat_formatter(case):
+    try:
+        path = plain_tool('mkfs.exfat')
+        observed = {'path': path, 'sha256': sha256_file(path)}
+    except (OSError, ValueError) as error:
+        case.block('setup', {'capability': 'tool.mkfs.exfat', 'problem': str(error)})
+    case.add_evidence('native-exfat-formatter', observed)
