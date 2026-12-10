@@ -175,7 +175,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
             self.assertEqual((case.status,case.cleanup),('PASS','clean'));self.assertEqual(case.retained,[])
 
     def test_read_only_package_configuration_blocks_before_fixture_creation(self):
-        namespace = "lurker_lab.suites.storage_smoke."
+        namespace = "lurker_lab.suites.linux_ufs_module."
         selected = {"filename": "/lib/modules/7.3.0-test/kernel/fs/ufs/ufs.ko.zst", "sha256": "a" * 64}
         for host, identifier, adapter in (("archlinux", "D01", "arch"), ("ubuntu", "D03", "ubuntu")):
             with self.subTest(host=host):
@@ -184,7 +184,7 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
                 case = self.make_case(identifier)
                 with (patch(namespace + "read_ufs_module", return_value={"ready": True, "module": selected}),
                       patch(namespace + adapter + "_ufs_write_support", return_value={"status": "disabled"}) as probe,
-                      patch(namespace + "read_ufs_formatter") as formatter):
+                      patch("lurker_lab.suites.storage_smoke.read_ufs_formatter") as formatter):
                     with self.assertRaises(CaseBlocked):
                         self.run_case(case)
                 probe.assert_called_once_with(self.identity.release, selected)

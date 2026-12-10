@@ -190,3 +190,26 @@ def read_ufs_module(identity, *, require_loaded=False):
         "loaded_build_id_matches": matching_build,
         "ready": module_selected and (not require_loaded or matching_loaded or matching_build),
     }
+
+
+def admit_writable_ufs1(case, identity):
+    selected = read_ufs_module(identity)
+    if not selected['ready']:
+        case.block('setup', {'capability': 'kernel.module.ufs', 'observed': selected})
+    case.add_evidence('ufs-module-selection', selected)
+    case.check('ufs-module-selected', True)
+    module = selected['module']
+    if identity.host_id == 'gentoo':
+        from .gentoo_ufs_module import gentoo_ufs_write_support
+
+        if not module.get('srcversion') and not selected['selected_build_id']:
+            case.block('setup', {'capability': 'verify-loaded-ufs-driver', 'kernel': identity.release})
+        support = gentoo_ufs_write_support(identity.release, module, ufs_boot_configuration())
+    else:
+        probe = {'archlinux': arch_ufs_write_support, 'ubuntu': ubuntu_ufs_write_support}[identity.host_id]
+        support = probe(identity.release, module)
+    case.add_evidence('ufs-write-support', support)
+    if support['status'] == 'disabled':
+        case.block('setup', {'capability': 'kernel.module.ufs-write',
+                             'problem': 'the verified kernel package disabled CONFIG_UFS_FS_WRITE'})
+    return module['sha256']

@@ -5,7 +5,6 @@ import platform
 import secrets
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.environment.linux_kernel import ufs_boot_configuration
 from .bsd_file_lifecycle import observe_bsd_file_lifecycle
 from .bsd_passphrase_refusal import observe_bsd_passphrase_refusal
 from .credential_smoke import keyfile_snapshot
@@ -13,7 +12,6 @@ from .debian_ufs2_admission import admit_debian_ufs2
 from .dragonfly_fixture_case import DragonFlyStorageFixture
 from .dragonfly_luks1_chain import dragonfly_chain_matches
 from .fedora_ufs2_admission import admit_fedora_ufs2
-from .gentoo_ufs_module import gentoo_ufs_write_support
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter
@@ -48,8 +46,7 @@ from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import cleanup_storage_smoke
 from .linux_ntfs_case import require_native_ntfs
-from .linux_ufs_module import (admit_corrected_ufs2_driver, arch_ufs_write_support, read_ufs_formatter,
-                               read_ufs_module, ubuntu_ufs_write_support)
+from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
 
 
 def storage_leaf_matches(path,expected,uid,gid,*,mode=0o40700):
@@ -198,22 +195,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if ufs2_namespace:
         driver_sha256=admit_corrected_ufs2_driver(case,inputs)
     if ufs1:
-        module=read_ufs_module(identity)
-        if not module['ready']:
-            case.block('setup',{'capability':'kernel.module.ufs','observed':module})
-        case.add_evidence('ufs-module-selection',module)
-        case.check('ufs-module-selected',True)
-        if identity.host_id == 'gentoo':
-            if not module['module'].get('srcversion') and not module['selected_build_id']:
-                case.block('setup', {'capability': 'verify-loaded-ufs-driver', 'kernel': identity.release})
-            support = gentoo_ufs_write_support(identity.release, module['module'], ufs_boot_configuration())
-        else:
-            write_probe = {'archlinux': arch_ufs_write_support, 'ubuntu': ubuntu_ufs_write_support}[identity.host_id]
-            support = write_probe(identity.release, module['module'])
-        case.add_evidence("ufs-write-support", support)
-        if support["status"] == "disabled":
-            case.block("setup", {"capability": "kernel.module.ufs-write",
-                                 "problem": "the verified kernel package disabled CONFIG_UFS_FS_WRITE"})
+        module_sha256 = admit_writable_ufs1(case, identity)
     if ufs1 or d02 or d04 or d05 or ufs2_namespace:
         formatter=read_ufs_formatter(environment)
         if not formatter['ready']:
@@ -307,7 +289,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                 loaded=read_ufs_module(identity,require_loaded=True)
                 case.add_evidence('open-'+phase+'-ufs-module',loaded)
                 case.check('open-'+phase+'-ufs-module-match',loaded['ready']
-                           and loaded['module'].get('sha256')==module['module'].get('sha256'))
+                           and loaded['module'].get('sha256')==module_sha256)
             if sqlite:
                 receipt = storage_payload_case(case, inputs, fixture, None, phase, expected_profile=profile_identity)
                 profile_identity = receipt['receipt']['profile_identity']
