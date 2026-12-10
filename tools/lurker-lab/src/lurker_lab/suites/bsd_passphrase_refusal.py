@@ -13,6 +13,7 @@ ROUTES = {
     'freebsd': ('geli', 'Wrong key for md', ('kernel_mds',)),
     'dragonflybsd': ('luks1', 'No key available with this passphrase.', ('kernel_vnodes', 'kernel_mappers')),
     'netbsd': ('cgd', 'verification failed', ('kernel_cgd', 'kernel_vnodes')),
+    'openbsd': ('softraid', 'softraid0: incorrect key or passphrase', ('kernel_softraid', 'kernel_vnodes')),
 }
 
 
