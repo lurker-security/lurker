@@ -81,7 +81,7 @@ def required_capabilities(recipe):
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
         filesystem = recipe['parameters']['filesystem_option']
-        if filesystem in ('ext4', 'xfs'):
+        if filesystem in ('ext4', 'xfs', 'exfat'):
             return {'kernel.module.dm_crypt', 'kernel.module.' + filesystem}
     if (recipe['operation'] == 'linux-luks-metadata'
             or recipe['operation'] == 'storage-option-refusal' and recipe['host'] in LINUX

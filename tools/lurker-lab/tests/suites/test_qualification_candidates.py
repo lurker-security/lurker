@@ -38,7 +38,7 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertTrue(set(row["requires"]) <= available)
 
     def test_uncovered_procedures_and_distinct_file_recipes_are_reported(self):
-        _, rows = qualification_candidates("1" * 64, self.registered)
+        catalog, rows = qualification_candidates("1" * 64, self.registered)
         keys = {row["key"] for row in rows}
         for host in HOST_IDS:
             expected_file = {key for key in required_fixed_keys(host) if key.split("/")[1].startswith("E")}
@@ -58,6 +58,9 @@ class QualificationCandidateTests(unittest.TestCase):
                     key = f'{host}/V01/{backend}/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'
                     [case] = [row for row in rows if row['key'] == key]
                     self.assertIn(f'{filesystem}-feature-observations-recorded', case['assertions'])
+                    if filesystem == 'exfat':
+                        recipe = catalog['recipes'][case['recipe_sha256']]
+                        self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.exfat'})
         self.assertEqual({row['host'] for row in rows if row['id'] == 'L07'}, LINUX)
         self.assertNotIn("R02 default directory routes", gaps)
         default_hammer2 = "dragonflybsd/R02/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
