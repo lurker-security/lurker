@@ -53,7 +53,11 @@ class UfsDeviceFixture:
         self.filesystem = filesystem
         self.base = {'ufs1': UFS_DEVICE_BASE, 'btrfs': BTRFS_DEVICE_BASE}[filesystem]
         self.claim = None
+        self.state = None
         self.sequence = 0
+
+    def mount_guard(self):
+        return MountGuard(self.claim['mountpoint'], self.state['current_chain']['mount'], self.identity.uid)
 
     def observe(self, action, *, cleanup=False):
         self.sequence += 1
