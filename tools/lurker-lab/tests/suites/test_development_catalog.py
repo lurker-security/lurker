@@ -234,6 +234,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(["openbsd"], "1" * 64, registry, suite="linux-ufs2-namespace")
 
     def test_hammer2_selection_freezes_the_native_driver_and_formatter(self):
+        from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-hammer2')
         routes = [row for row in rows if row['id'] == 'V01']
@@ -245,6 +247,15 @@ class DevelopmentCatalogTests(unittest.TestCase):
         for row in routes:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.hammer2'})
+            self.assertIn('hammer2-formatter-ready', row['assertions'])
+        directories = [row for row in rows if row['id'] == 'V02']
+        self.assertEqual({row['key'] for row in directories}, {
+            f'{host}/V02/{backend}/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+            for host in LINUX for backend in DIRECTORY_ENGINES
+        })
+        for row in directories:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'kernel.module.hammer2'})
             self.assertIn('hammer2-formatter-ready', row['assertions'])
         with self.assertRaisesRegex(ValueError, 'requires Linux hosts'):
             development_catalog(['dragonflybsd'], '1' * 64, registry, suite='linux-hammer2')

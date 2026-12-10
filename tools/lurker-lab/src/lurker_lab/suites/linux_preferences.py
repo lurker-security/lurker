@@ -8,6 +8,7 @@ from .directory_credential_recipe import directory_credential_recipe
 
 from .catalog import LINUX
 from .directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe, writable_fuse
+from .linux_block_file_recipe import require_hammer2_formatter
 from .linux_guard import administrator_python, root_path
 from .linux_ntfs_case import require_native_ntfs
 from .linux_plain_btrfs import FORMATTERS, administrator_plain_btrfs_source, plain_tool
@@ -38,7 +39,7 @@ class LinuxPreferences(DirectoryPreferences):
         try:
             self.sudo = str(root_path(Path(identity.sudo).resolve(strict=True)))
             self.admin = administrator_python()
-            if self.filesystem == 'ufs1':
+            if self.filesystem in {'ufs1', 'hammer2'}:
                 names = ('mount', 'umount')
             elif self.filesystem == 'ufs2':
                 names = ('umount',)
@@ -48,6 +49,8 @@ class LinuxPreferences(DirectoryPreferences):
                 plain_tool(name)
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'linux.plain-{self.filesystem}-tools', 'problem': str(error)})
+        if self.filesystem == 'hammer2':
+            require_hammer2_formatter(case)
         if self.filesystem in {'ufs1', 'ufs2'}:
             driver_sha256 = (admit_writable_ufs1(case, identity) if self.filesystem == 'ufs1'
                              else admit_corrected_ufs2_driver(case, inputs))

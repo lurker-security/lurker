@@ -198,7 +198,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite == "linux-ufs2-namespace" and not set(hosts) <= LINUX:
         raise ValueError("UFS2 namespace development selection requires Linux hosts")
     if suite == "linux-hammer2" and not set(hosts) <= LINUX:
-        raise ValueError("HAMMER2 device development selection requires Linux hosts")
+        raise ValueError("HAMMER2 development selection requires Linux hosts")
     if suite == "linux-tagged-mount" and not set(hosts) <= LINUX:
         raise ValueError("tagged mount development selection requires Linux hosts")
     if suite == "linux-wayland" and not set(hosts) <= LINUX:
@@ -447,6 +447,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'linux-hammer2':
             additions.extend(linux_block_file_recipe(host, 'hammer2', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
             additions.extend(luks_device_recipe(host, 'hammer2', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
+            additions.extend(linux_directory_lifecycle_recipe(host, backend, 'hammer2') for backend in DIRECTORY_ENGINES)
         if suite == "linux-wayland":
             additions.append(wayland_recipe(host))
         if suite == "distribution":

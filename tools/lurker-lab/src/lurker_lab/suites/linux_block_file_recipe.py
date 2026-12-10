@@ -1,10 +1,6 @@
 """Freeze Linux ext4, XFS, exFAT and HAMMER2 regular-file lifecycles."""
 
-from pathlib import Path
-import shutil
-
 from lurker_lab.common.records import sha256_file
-from lurker_lab.environment.protected_install import trusted_path
 from .catalog import LINUX, assertion
 from .linux_plain_btrfs import plain_tool
 from .storage_recipe import storage_smoke_recipe
@@ -44,11 +40,8 @@ def require_exfat_formatter(case):
 
 
 def require_hammer2_formatter(case):
-    path = shutil.which('newfs_hammer2', path='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin')
     try:
-        if path is None:
-            raise ValueError('newfs_hammer2 is absent from the native system paths')
-        trusted_path(Path(path))
+        path = plain_tool('newfs_hammer2')
         observed = {'path': path, 'sha256': sha256_file(path)}
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': 'tool.newfs_hammer2', 'problem': str(error)})

@@ -416,10 +416,10 @@ class QualificationCandidateTests(unittest.TestCase):
         _, linux = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-directory')
         self.assertEqual([row for row in profiles if row['host'] in LINUX], [row for row in linux if row['id'] == 'V09'])
 
-    def test_ntfs_and_exfat_pilots_use_the_same_directory_lifecycle(self):
+    def test_native_filesystem_pilots_use_the_same_directory_lifecycle(self):
         hosts = ['fedora']
         _, combined = development_catalog(hosts, '1' * 64, self.registered, suite='linux-directory')
-        for filesystem in ('ntfs', 'exfat'):
+        for filesystem in ('ntfs', 'exfat', 'hammer2'):
             with self.subTest(filesystem=filesystem):
                 _, rows = development_catalog(hosts, '1' * 64, self.registered, suite=f'linux-{filesystem}')
                 routes = [row for row in rows if row['id'] == 'V02']

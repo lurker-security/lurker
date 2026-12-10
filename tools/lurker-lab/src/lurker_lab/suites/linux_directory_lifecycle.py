@@ -1,4 +1,4 @@
-"""Check the installed Linux directory vault on a verified plain Btrfs fixture."""
+"""Check the installed Linux directory vault on a verified native backing."""
 
 import os
 import platform
@@ -37,6 +37,8 @@ def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, ident
         names.extend(('corrected-ufs2-driver-match', 'ufs-formatter-ready'))
     if filesystem == 'ufs1':
         names.extend(('ufs-module-selected', 'ufs-formatter-ready'))
+    if filesystem == 'hammer2':
+        names.append('hammer2-formatter-ready')
     recipe['assertions'] = directory_lifecycle_assertions(filesystem, names)
     if filesystem == 'ufs1':
         index = next(i for i, step in enumerate(recipe['assertions']) if step['id'] == 'create-terminal-protocol')

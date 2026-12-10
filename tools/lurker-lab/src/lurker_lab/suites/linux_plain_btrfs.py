@@ -16,6 +16,7 @@ from .linux_loop_identity import administrator_loop_source, observe_linux_loop, 
 from .linux_btrfs_identity import decode_btrfs_identity, linux_btrfs_identity
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
+from .linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_state import mount_inventory
 from .linux_ufs1_identity import decode_ufs1_superblock
@@ -28,12 +29,16 @@ from .storage_native_command import storage_native_command
 PLAIN_BASE = Path('/var/db/lurker-lab/plain-btrfs')
 IMAGE_BYTES = 512 * 1024**2
 FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F', '-t', 'ext4'),
-              'xfs': ('mkfs.xfs', '-q', '-f'), 'exfat': ('mkfs.exfat',), 'ntfs': ('mkntfs', '-F', '-Q')}
+              'xfs': ('mkfs.xfs', '-q', '-f'), 'exfat': ('mkfs.exfat',), 'ntfs': ('mkntfs', '-F', '-Q'),
+              'hammer2': ('newfs_hammer2', '-L', 'DATA')}
 PROJECTED_OWNERS = ('exfat', 'ntfs')
 
 
 def plain_tool(name):
-    path = shutil.which(name, path='/usr/sbin:/usr/bin:/sbin:/bin')
+    system_paths = '/usr/sbin:/usr/bin:/sbin:/bin'
+    if name == 'newfs_hammer2':
+        system_paths = '/usr/local/sbin:/usr/local/bin:' + system_paths
+    path = shutil.which(name, path=system_paths)
     if path is None:
         raise ValueError(f'Plain Linux backing requires the native {name} tool')
     return str(root_path(Path(path).resolve(strict=True), single=False))
@@ -52,6 +57,7 @@ def plain_block_identity(claim, mount, loop, filesystem):
         raise ValueError('Plain Linux mount uses a different whole loop device')
     decoder, offset, size = {'ext4': (decode_ext4_superblock, 1024, 1024), 'xfs': (decode_xfs_superblock, 0, 512),
                              'exfat': (decode_exfat_boot_sector, 0, 512), 'ntfs': (decode_ntfs_boot_sector, 0, 512),
+                             'hammer2': (decode_hammer2_superblock, 0, 512),
                              'ufs1': (plain_ufs1_geometry, 8192, 1376)}[filesystem]
     source = Path(claim['image'])
     parent = open_mount_directory(str(source.parent))
@@ -207,7 +213,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 mount_options += ',ufstype=44bsd'
             if filesystem in PROJECTED_OWNERS:
                 mount_options += f",uid={owner['uid']},gid={gid},umask=0077"
-            mount_command = [mount, '-i'] if filesystem == 'ntfs' else [mount]
+            mount_command = [mount, '-i'] if filesystem in {'ntfs', 'hammer2'} else [mount]
             storage_native_command(journal, 'mount-' + filesystem, [*mount_command, '-t', native_filesystem, '-o', mount_options,
                                                                     str(image), str(mountpoint)])
             if filesystem == 'ntfs':
@@ -251,7 +257,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 raise ValueError('Plain Btrfs backing has no native mount')
             backing = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem)
             if action == 'prepare':
-                if filesystem == 'ufs1':
+                if filesystem in {'ufs1', 'hammer2'}:
                     mountpoint.chmod(0o711)
                     backing = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem)
                 directory = mountpoint / 'data'
@@ -299,7 +305,8 @@ def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=No
         plain_ufs1_formatter, plain_btrfs_operation)
     if filesystem != 'btrfs':
         functions += (decode_ext4_superblock, decode_xfs_superblock, decode_exfat_boot_sector, decode_ntfs_boot_sector,
-                      decode_ufs1_superblock, plain_ufs1_geometry, plain_block_identity)
+                      hammer2_header_crc, decode_hammer2_superblock, decode_ufs1_superblock, plain_ufs1_geometry,
+                      plain_block_identity)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += f'''
 try:
