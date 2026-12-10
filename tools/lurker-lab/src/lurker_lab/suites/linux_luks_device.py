@@ -12,11 +12,12 @@ from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter, require_hammer2_formatter
 from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
                                    observe_ntfs_features, observe_ufs1_features, observe_ufs2_features,
-                                   observe_xfs_features)
+                                   observe_xfs_features, observe_zfs_features)
 from .linux_guard import administrator_python
 from .linux_ntfs_case import require_native_ntfs
 from .linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BYTES
 from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
+from .linux_zfs_identity import require_zfs_tools
 from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions
 from .native_probe import NativeProbeTimeout
@@ -34,7 +35,7 @@ PHASES = ('write', 'append', 'verify')
 FORMATS = {'luks': 'luks2', 'luks1': 'luks1', 'veracrypt': 'tcrypt'}
 OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features,
                     'exfat': observe_exfat_features, 'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features,
-                    'ufs2': observe_ufs2_features, 'hammer2': observe_hammer2_features}
+                    'ufs2': observe_ufs2_features, 'hammer2': observe_hammer2_features, 'zfs': observe_zfs_features}
 
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
@@ -50,6 +51,8 @@ def luks_device_recipe(host, filesystem, *, backend='luks'):
         steps += [assertion('corrected-ufs2-driver-match'), assertion('ufs-formatter-ready')]
     if filesystem == 'hammer2':
         steps.append(assertion('hammer2-formatter-ready'))
+    if filesystem == 'zfs':
+        steps.append(assertion('native-openzfs-tools-ready'))
     steps += [assertion(name) for name in (
         'sqlite-runtime-ready', 'pinned-inputs-match', 'storage-inventory-readable',
         'device-fixture-ready', 'device-identity-before-create', 'create-terminal-protocol',
@@ -163,6 +166,8 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
         case.check('ufs-formatter-ready', True)
     if filesystem == 'hammer2':
         require_hammer2_formatter(case)
+    if filesystem == 'zfs':
+        require_zfs_tools(case)
     require_sqlite_runtime(case, inputs, environment)
     payload = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, initial = capture_storage(case, inputs, identity, environment, 'storage-before')

@@ -260,6 +260,19 @@ class DevelopmentCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires Linux hosts'):
             development_catalog(['dragonflybsd'], '1' * 64, registry, suite='linux-hammer2')
 
+    def test_linux_openzfs_cases_require_the_native_driver_and_tools(self):
+        registry = {host: supported_operations(host) for host in LINUX}
+        catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-zfs')
+        routes = [row for row in rows if row['id'] == 'V01']
+        self.assertEqual({row['key'] for row in routes}, {
+            f'{host}/V01/{backend}/zfs/inner/device/mixed/cli/passphrase/aes/default'
+            for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')
+        })
+        for row in routes:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.zfs'})
+            self.assertLess(row['assertions'].index('native-openzfs-tools-ready'), row['assertions'].index('device-fixture-ready'))
+
     def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
         registry = supported_operations("archlinux")
         catalog, rows = development_catalog(["archlinux"], "1" * 64, registry, suite="linux-keyslots")

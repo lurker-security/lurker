@@ -102,7 +102,7 @@ from .linux_tagged_mount import tagged_mount_recipe
 from .wayland_recipe import wayland_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-hammer2", "linux-create-refusal",
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-hammer2", "linux-zfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-force", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "dragonfly-platform", "macos-images", "macos-reopen", "macos-platform",
@@ -114,7 +114,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
                   "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs", "exfat-pilot": "linux-exfat",
-                  "linux-hammer2-pilot": "linux-hammer2",
+                  "linux-hammer2-pilot": "linux-hammer2", "linux-zfs-pilot": "linux-zfs",
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
@@ -199,6 +199,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("UFS2 namespace development selection requires Linux hosts")
     if suite == "linux-hammer2" and not set(hosts) <= LINUX:
         raise ValueError("HAMMER2 development selection requires Linux hosts")
+    if suite == "linux-zfs" and not set(hosts) <= LINUX:
+        raise ValueError("OpenZFS development selection requires Linux hosts")
     if suite == "linux-tagged-mount" and not set(hosts) <= LINUX:
         raise ValueError("tagged mount development selection requires Linux hosts")
     if suite == "linux-wayland" and not set(hosts) <= LINUX:
@@ -452,6 +454,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_block_file_recipe(host, 'hammer2', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
             additions.extend(luks_device_recipe(host, 'hammer2', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
             additions.extend(linux_directory_lifecycle_recipe(host, backend, 'hammer2') for backend in DIRECTORY_ENGINES)
+        if suite == 'linux-zfs':
+            additions.extend(luks_device_recipe(host, 'zfs', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
         if suite == "linux-wayland":
             additions.append(wayland_recipe(host))
         if suite == "distribution":

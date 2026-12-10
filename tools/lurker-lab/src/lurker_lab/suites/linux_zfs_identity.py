@@ -1,5 +1,6 @@
 """Verify the original single-device Linux OpenZFS pool and its root dataset."""
 
+from lurker_lab.common.records import sha256_file
 from .linux_guard import root_path
 
 
@@ -77,3 +78,15 @@ def linux_zfs_identity(mount, mapper):
         raise ValueError('The OpenZFS mount is outside its original writable mapper')
     facts = read_linux_zfs_pool(mount['source'], mapper['path'], mapper['bytes'], mapper['block_device'])
     return facts | {'device': mapper['device']}
+
+
+def require_zfs_tools(case):
+    tools = {}
+    try:
+        for name in ('zpool', 'zfs', 'zdb'):
+            path = protected_zfs_tool(name)
+            tools[name] = {'path': path, 'sha256': sha256_file(path)}
+    except (OSError, ValueError) as error:
+        case.block('setup', {'capability': 'native-openzfs-tools', 'problem': str(error)})
+    case.add_evidence('native-openzfs-tools', tools)
+    case.check('native-openzfs-tools-ready', True)

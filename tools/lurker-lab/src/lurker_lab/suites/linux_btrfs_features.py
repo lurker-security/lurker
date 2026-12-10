@@ -124,6 +124,14 @@ def observe_hammer2_features(guard, native_hammer2, unrelated_uid):
     return observe_block_features(guard, native_hammer2, unrelated_uid, 'hammer2', journal)
 
 
+def observe_zfs_features(guard, native_zfs, unrelated_uid):
+    mount = guard.check(writable=True)
+    if mount['filesystem'] != 'zfs' or native_zfs['filesystem'] != 'zfs' or unrelated_uid in {0, os.getuid()}:
+        raise ValueError('OpenZFS features require the original pool and an unrelated caller')
+    return {'journal': {'status': 'unknown', 'pool_guid': native_zfs['pool_guid']},
+            **observe_file_features(guard, unrelated_uid)}
+
+
 def observe_ntfs_features(guard, native_ntfs, unrelated_uid):
     mount = guard.check(writable=True)
     if (mount['filesystem'] not in {'ntfs3', 'ntfs'} or native_ntfs['filesystem'] != 'ntfs'

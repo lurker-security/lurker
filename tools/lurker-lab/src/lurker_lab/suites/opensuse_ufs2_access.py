@@ -131,7 +131,7 @@ def unrelated_command(sudo, python, account, *paths):
 def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="verify"):
     admitted_phases = ("write", "append", "verify") if filesystem == "ntfs" else ("verify",)
     native_filesystem = 'ufs' if filesystem == 'ufs1' else filesystem
-    if (filesystem not in {"ufs1", "ufs2", "btrfs", "ext4", "xfs", "ntfs", "exfat", "hammer2"} or phase not in admitted_phases
+    if (filesystem not in {"ufs1", "ufs2", "btrfs", "ext4", "xfs", "ntfs", "exfat", "hammer2", "zfs"} or phase not in admitted_phases
             or fixture.state["status"] != "open" or fixture.state["next_phase"] != ("write", "append", "verify").index(phase)
             or (filesystem == 'ufs2' and fixture.identity.host_id != 'opensuse'
                 and case.recipe.get('operation') not in {'linux-ufs2-namespace', 'linux-luks-device'})
