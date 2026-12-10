@@ -84,6 +84,8 @@ On NetBSD, the suite creates the CGD vault in an administrator-owned source dire
 
 On OpenBSD, the suite creates the CRYPTO vault in an administrator-owned source directory. Use `sudo -n -- /usr/local/bin/lurker session-close --type softraid -- "$source"` for both close attempts. After the busy refusal, check the original FFSv2 mount, vnode member, CRYPTO volume, and payload. After each successful close, check that the original CRYPTO disk is absent and that no vnode or process uses the container.
 
+On DragonFly BSD, use the default LUKS1 file vault with UFS1. Use a canonical mountpoint with fewer than 80 bytes. Verify that the two original vnodes hold the container and its private LUKS1 metadata. Check the dependencies and segment lengths of the linear and crypt mappings. Match the mounted filesystem ID to the UFS1 superblock. The stock component run verified these observations and the ordinary close with product `223bfa40`. The installed `session-close` procedure is still open.
+
 ## R05 bounded close control
 
 Select `--suite regression` on Linux or BSD. Run the exact Rust test `session_close::tests::timeout_leaves_worker_alive_to_complete` from the frozen product checkout. The test starts an isolated child, observes that the deadline expires, then waits for the same child to exit successfully.
