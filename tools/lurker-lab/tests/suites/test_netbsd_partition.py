@@ -104,3 +104,9 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertLess(checks.index('bsd-filesystem-features-recorded'), checks.index('verify-identity-before-close'))
         self.assertEqual(required_capabilities(lifecycle), set())
         self.assertEqual(required_tools(lifecycle), {'python', 'cc'})
+        ffs1 = netbsd_partition_recipe('V01', filesystem='ufs1')
+        self.assertIn(ffs1['key'], storage_scope_keys('netbsd'))
+        self.assertEqual(ffs1['assertions'], lifecycle['assertions'])
+        self.assertIn("filesystem='ufs1'", administrator_wedge_source('ufs1'))
+        with self.assertRaises(ValueError):
+            netbsd_partition_recipe(filesystem='ufs1')

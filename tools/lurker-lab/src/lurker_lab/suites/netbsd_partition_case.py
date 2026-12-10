@@ -35,8 +35,8 @@ OPERATION = 'netbsd-cgd-partition'
 PHASES = ('write', 'append', 'verify')
 
 
-def netbsd_partition_recipe(identifier='N02'):
-    if identifier not in {'N02', 'V01'}:
+def netbsd_partition_recipe(identifier='N02', *, filesystem='ufs2'):
+    if identifier not in {'N02', 'V01'} or filesystem not in ('ufs1', 'ufs2') or identifier == 'N02' and filesystem != 'ufs2':
         raise ValueError('NetBSD CGD requires its assigned partition case')
     checks = [assertion(name) for name in ('installed-artifact-match', 'pinned-inputs-match', 'storage-inventory-readable',
                                          'assigned-gpt-wedge-ready', 'private-mountpoint-ready', 'create-terminal-protocol')]
@@ -53,17 +53,21 @@ def netbsd_partition_recipe(identifier='N02'):
         checks.extend((assertion(phase + '-identity-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-native-mapping-released')))
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'native-inventory-restored', 'cleanup-complete'))
-    return {'schema': 1, 'key': f'netbsd/{identifier}/cgd/ufs2/inner/device/mixed/cli/passphrase/aes/default',
+    parameters = {'inputs': storage_sources()}
+    if filesystem == 'ufs1':
+        parameters['filesystem'] = filesystem
+    return {'schema': 1, 'key': f'netbsd/{identifier}/cgd/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
             'id': identifier, 'host': 'netbsd', 'suite': 'storage' if identifier == 'V01' else 'platform',
             'operation': OPERATION, 'artifact_kind': 'installed',
             'timeout_seconds': 3600, 'requires': [key_for('netbsd', 'B05')], 'fixture': 'assigned-gpt-wedge',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-            'parameters': {'inputs': storage_sources()}, 'assertions': checks}
+            'parameters': parameters, 'assertions': checks}
 
 
 class NetBsdPartitionCase:
     def __init__(self, case, inputs, identity, state, owner, assignment):
         self.case, self.inputs, self.identity, self.state = case, inputs, identity, state
+        self.filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
         self.assignment = assignment
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.owner = owner
@@ -71,7 +75,7 @@ class NetBsdPartitionCase:
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
         self.sudo = [str(root_path(identity.sudo, single=True)), '-n', '--']
-        self.admin = [*self.sudo, administrator_python(), '-I', '-S', '-B', '-c', administrator_wedge_source()]
+        self.admin = [*self.sudo, administrator_python(), '-I', '-S', '-B', '-c', administrator_wedge_source(self.filesystem)]
 
     def observe(self, action, label, *, cleanup=False):
         request = {'schema': 1, 'action': action, 'lock': self.owner, 'transaction': self.transaction,
@@ -141,7 +145,7 @@ class NetBsdPartitionCase:
     def exercise(self, inputs):
         case = self.case
         secret = secrets.token_urlsafe(32).encode('ascii')
-        self.terminal('create', ['create', '--type', 'cgd', '--filesystem', 'ufs2', '--force', self.partition['source']],
+        self.terminal('create', ['create', '--type', 'cgd', '--filesystem', self.filesystem, '--force', self.partition['source']],
                       ['Passphrase:', 'Confirm passphrase:'], secret)
         closed = self.observe('closed', 'created-wedge')
         self.parameters = (closed or {}).get('parameters')
@@ -196,8 +200,10 @@ class NetBsdPartitionCase:
 
 
 def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignments):
+    filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
     if (identity.system != platform.system() or identity.system != 'NetBSD' or identity.host_id != 'netbsd'
-            or not 0 < os.getuid() == os.geteuid() == identity.uid or case.recipe != netbsd_partition_recipe(case.recipe['id'])
+            or not 0 < os.getuid() == os.geteuid() == identity.uid
+            or case.recipe != netbsd_partition_recipe(case.recipe['id'], filesystem=filesystem)
             or case.planned['key'] != case.recipe['key'] or identity.sudo != '/usr/pkg/bin/sudo'):
         raise ValueError('the CGD partition case requires its original NetBSD login and recipe')
     selected = [device for device in assignments if 'partition_uuid' in device and device['transport'] in {'ata', 'sata'}]

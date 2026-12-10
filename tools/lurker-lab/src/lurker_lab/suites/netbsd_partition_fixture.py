@@ -46,9 +46,9 @@ def wedge_parameters(path):
     return facts, data
 
 
-def wedge_fixture(request):
+def wedge_fixture(request, *, filesystem='ufs2'):
     required = {'schema', 'action', 'lock', 'transaction', 'assignment', 'partition', 'parameters'}
-    if (set(request) != required or request['schema'] != 1
+    if (filesystem not in ('ufs1', 'ufs2') or set(request) != required or request['schema'] != 1
             or request['action'] not in {'admit', 'prepare', 'closed', 'open', 'access', 'retire'}
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
         raise ValueError('the CGD fixture requires its exact native request')
@@ -102,7 +102,7 @@ def wedge_fixture(request):
         raw_device = node_identity(raw)
         if identity.st_dev != device['rdev'] or os.minor(device['rdev']) != os.minor(raw_device['rdev']):
             raise ValueError('the mounted FFS device differs from its native CGD nodes')
-        mapping['ffs'] = ffs_superblock_identity(native_output('/usr/sbin/dumpfs', '-s', raw), raw)
+        mapping['ffs'] = ffs_superblock_identity(native_output('/usr/sbin/dumpfs', '-s', raw), raw, filesystem=filesystem)
     if action == 'retire':
         if parameters is not None:
             if request['parameters'] != parameters:
@@ -141,7 +141,9 @@ def wedge_fixture(request):
     return result
 
 
-def administrator_wedge_source():
+def administrator_wedge_source(filesystem='ufs2'):
+    if filesystem not in ('ufs1', 'ufs2'):
+        raise ValueError('The NetBSD wedge requires its assigned FFS format')
     source = ('import base64,grp,hashlib,json,os,platform,pwd,re,stat,subprocess,sys\nfrom pathlib import Path\n'
               'from uuid import UUID\n'
               f'DISK={DISK!r}\nWEDGE={WEDGE!r}\nMAX_BYTES={MAX_BYTES!r}\nBASE={BASE!r}\n'
@@ -153,13 +155,13 @@ def administrator_wedge_source():
                  mount_root_metadata, open_mount_directory, drop_control_user, bsd_access_record,
                  wedge_parameters, wedge_fixture)
     source += '\n'.join(inspect.getsource(function) for function in functions)
-    return source + '''
+    return source + f'''
 try:
     raw = sys.stdin.buffer.read(65537)
     if len(raw) > 65536:
         raise ValueError('the CGD fixture request exceeds its byte limit')
-    print(json.dumps(wedge_fixture(load_json(raw)), sort_keys=True, allow_nan=False), flush=True)
+    print(json.dumps(wedge_fixture(load_json(raw), filesystem={filesystem!r}), sort_keys=True, allow_nan=False), flush=True)
 except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
-    print(json.dumps({'refused': str(error)}), flush=True)
+    print(json.dumps({{'refused': str(error)}}), flush=True)
     raise SystemExit(1)
 '''
