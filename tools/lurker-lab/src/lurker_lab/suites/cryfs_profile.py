@@ -23,13 +23,13 @@ def cryfs_profile_recipe(preferences, *, cleanup_checks=3):
     return recipe
 
 
-def native_cryfs_profile(runner, secret, backend, env, vault, target, *, fuse_options='ro'):
+def native_cryfs_profile(runner, secret, backend, env, vault, target, *, platform_options=()):
     case = runner.case
     state_dir = Path(runner.environment['HOME']) / 'cryfs-profile'
     state_dir.mkdir(mode=0o700)
     argv = [str(env), 'CRYFS_FRONTEND=noninteractive', 'CRYFS_NO_UPDATE_CHECK=1',
             f'CRYFS_LOCAL_STATE_DIR={state_dir}', str(backend), '--foreground', '--unmount-idle', '0.05',
-            '-o', fuse_options, str(vault), str(target)]
+            '-o', 'ro', *platform_options, str(vault), str(target)]
     result = case.private_terminal_operation('cryfs-profile', argv, case.work, runner.environment, runner.inputs,
                                              ['Password: '], [secret], timeout_seconds=120)
     terminal_check(case, 'cryfs-profile-terminal-protocol', result)

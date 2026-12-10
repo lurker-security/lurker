@@ -318,7 +318,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             elif host == 'netbsd':
                 additions.append(netbsd_cryfs_profile_recipe())
             elif host == 'macos':
-                additions.extend(macos_directory_profile_recipe(backend) for backend in PROFILE_READERS)
+                additions.extend(macos_directory_profile_recipe(backend) for backend in DIRECTORY_PROFILE_READERS)
             elif host == 'freebsd':
                 additions.extend(freebsd_directory_profile_recipe(backend) for backend in DIRECTORY_PROFILE_READERS)
                 additions.extend(freebsd_pefs_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))

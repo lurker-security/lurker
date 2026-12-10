@@ -9,10 +9,12 @@ import sys
 from lurker_lab.common.records import json_bytes, sha256_file
 from .bundles import load_json
 from .catalog import assertion, key_for
+from .cryfs_profile import CRYFS_PROFILE_LINES, cryfs_profile_recipe, native_cryfs_profile
 from .directory_credential_recipe import credential_entry_secret, directory_credential_recipe, macos_credential_refusal_recipe
 from .directory_profile import directory_profile_recipe, read_directory_profile
 from .macos_backing import exact_transport
 from .macos_guardian_evidence import mount_record
+from .macos_guard import trusted_path
 from .macos_image_case import MacImageLifecycle, admit_image_case
 from .mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe, case_mount_probe
@@ -24,6 +26,7 @@ from .qualification_scope import DIRECTORY_ENGINES
 
 OPERATION = 'macos-preferences'
 PHASES = ('first', 'second', 'verify')
+CRYFS_BINARY = 'Contents/Helpers/cryfs'
 
 
 def macos_preferences_recipe(backend):
@@ -46,7 +49,8 @@ def macos_preferences_recipe(backend):
 
 
 def macos_directory_profile_recipe(backend):
-    return directory_profile_recipe(macos_preferences_recipe(backend), cleanup_checks=1)
+    profile_recipe = cryfs_profile_recipe if backend == 'cryfs' else directory_profile_recipe
+    return profile_recipe(macos_preferences_recipe(backend), cleanup_checks=1)
 
 
 def containing_mount(output):
@@ -82,6 +86,7 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         self.source = self.source.with_name('vault')
         self.identity = identity
         self.initial_mounts = None
+        self.installed = state['installed']
 
     def mounts(self, label, *, cleanup=False):
         return self.native(label, ['/sbin/mount'], cleanup=cleanup).decode('utf-8')
@@ -150,6 +155,32 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         case.check(phase + '-preferences-match', matched,
                    argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'], log=result['published_log'])
 
+    def profile(self, cipher, backing_directory, secret):
+        case = self.case
+        before = read_directory_profile(self.source, cipher, backing_directory, self.backend)
+        if self.backend != 'cryfs':
+            case.add_evidence('directory-create-profile', before)
+            case.check('native-create-profile-match', before['format'] == self.backend)
+            case.check('created-vault-closed', self.closed('profile-closed'))
+            return
+
+        target = Path(self.mountpoint)
+        target.mkdir(mode=0o700)
+        underlay = mount_root_metadata(target.lstat())
+        backend = trusted_path(Path(self.binary).parents[2] / CRYFS_BINARY)
+        native = self.installed['files'].get(CRYFS_BINARY, {})
+        case.check('cryfs-profile-source-ready', underlay['mode'] == 0o40700 and underlay['uid'] == self.identity.uid
+                   and native.get('mode') == 0o755 and sha256_file(backend) == native['sha256']
+                   and self.closed('profile-before'))
+        env = trusted_path('/usr/bin/env')
+        confirmed = native_cryfs_profile(self, secret, backend, env, self.source, target,
+                                         platform_options=('-o', 'backend=fskit'))
+        after = read_directory_profile(self.source, cipher, backing_directory, self.backend)
+        case.add_evidence('directory-create-profile', {'config_before': before, 'config_after': after,
+                                                       'confirmed_native_fields': confirmed})
+        case.check('native-create-profile-match', before == after and confirmed == CRYFS_PROFILE_LINES)
+        case.check('created-vault-closed', self.closed('profile-closed') and mount_root_metadata(target.lstat()) == underlay)
+
     def exercise(self, passphrase):
         case = self.case
         credential_entry = case.recipe['id'] == 'R07'
@@ -171,10 +202,7 @@ class MacPreferencesLifecycle(MacImageLifecycle):
                    and cipher.st_dev == self.backing['device'])
         self.source_identity = (cipher.st_dev, cipher.st_ino)
         if case.recipe['id'] == 'V09':
-            profile = read_directory_profile(self.source, mount_root_metadata(cipher), backing_directory, self.backend)
-            case.add_evidence('directory-create-profile', profile)
-            case.check('native-create-profile-match', profile['format'] == self.backend)
-            case.check('created-vault-closed', self.closed('profile-closed'))
+            self.profile(mount_root_metadata(cipher), backing_directory, passphrase)
             return
         Path(self.mountpoint).mkdir(mode=0o700)
         for phase in ('credential-open',) if credential_entry else PHASES:

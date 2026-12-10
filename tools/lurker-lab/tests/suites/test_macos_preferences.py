@@ -10,15 +10,17 @@ from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class MacPreferencesTests(unittest.TestCase):
-    def test_profile_cases_read_the_original_apfs_vault_without_opening_fuse(self):
+    def test_profile_cases_require_fs_kit_for_cryfs_authentication(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='directory-metadata')
         cases = [row for row in rows if row['id'] == 'V09']
-        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'gocryptfs', 'cryptomator'})
+        self.assertEqual({row['key'].split('/')[2] for row in cases}, {'gocryptfs', 'cryfs', 'cryptomator'})
         for row in cases:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], OPERATION)
             self.assertEqual(required_tools(recipe), {'python', 'cc'})
-            self.assertEqual(required_capabilities(recipe), set())
+            cryfs = recipe['parameters']['backend'] == 'cryfs'
+            self.assertEqual(required_capabilities(recipe), {'macos.fuse-t-installation'} if cryfs else set())
+            self.assertEqual('cryfs-profile-terminal-protocol' in row['assertions'], cryfs)
             self.assertEqual(row['assertions'][-3:], ['native-create-profile-match', 'created-vault-closed', 'cleanup-complete'])
 
     def test_mac_pilot_selects_every_directory_engine_on_default_apfs_backing(self):
