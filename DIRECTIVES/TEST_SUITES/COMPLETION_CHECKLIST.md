@@ -119,6 +119,8 @@ Stock Arch distribution pilot `pilot-20261210T105859Z-9e55e76f` used product `37
 
 Stock Arch repeat `pilot-20261210T112309Z-3742caa4` used the same product and suite `266c4661`. Eight cases passed. The verified stock kernel disabled UFS write support. D01 and both V01 cases reported a setup block before vault creation. The worker restored the package and released the lock. Offline replay reproduced all seven report files.
 
+Standing Arch pilot `pilot-20261210T112421Z-5f25a30a` used the same product and suite `266c4661` with the existing site UFS module. D01 passed. Both V01 cases verified the final file hashes and checked access for the owner and a separate account. Both recorded the filesystem features, then stopped because the recipe expected a different assertion name. The worker closed the original fixtures, restored the package, and released the lock. Offline replay reproduced all seven report files. Suite `5b7c12ac` uses the assertion name that the worker emits.
+
 Stock Debian pilot `pilot-20261209T212946Z-7d8e2efc` passed all nine cases, including the V01 LUKS2/ext4 file lifecycle. It restored the initial package state and released the host lock. It used product `782f51a6` and suite `0e8f183b`. Offline replay reproduced all seven report files.
 
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
