@@ -13,8 +13,9 @@ def mapper():
             'block_device':os.makedev(253,3),'bytes':520093696}
 
 
-def status_packet():
-    value=mapper();packet=bytearray(4096)
+def status_packet(value=None):
+    value=mapper() if value is None else value
+    packet=bytearray(4096)
     device=(os.minor(value['block_device'])&255)|(os.major(value['block_device'])<<8)|((os.minor(value['block_device'])&~255)<<12)
     struct.pack_into('=IIIIIIiIIIQ',packet,0,4,50,0,353,312,1,2,32,7,0,device)
     for offset,name in ((48,'name'),(176,'uuid')):
@@ -46,18 +47,19 @@ class LinuxCryptTargetControls(unittest.TestCase):
 
     def test_one_info_ioctl_has_zero_flags_and_no_table_or_measurement_request(self):
         info=SimpleNamespace(st_mode=stat.S_IFCHR|0o600,st_uid=0,st_gid=0,st_dev=5,st_ino=19,st_rdev=os.makedev(10,236))
-        calls=[]
-        def ioctl(fd,operation,packet,mutate):
-            calls.append(operation)
-            self.assertEqual((fd,operation,mutate),(91,0xc138fd0c,True))
-            expected=bytearray(4096);struct.pack_into('=IIIII',expected,0,4,0,0,4096,312);expected[48:53]=b'owned'
-            self.assertEqual(packet,expected);packet[:]=status_packet()
-        with patch('os.geteuid',return_value=0),patch('platform.system',return_value='Linux'), \
-             patch('lurker_lab.suites.linux_crypt_target.root_path'),patch('os.open',return_value=91), \
-             patch('os.fstat',return_value=info),patch('os.lstat',return_value=info),patch('os.close') as close, \
-             patch('fcntl.ioctl',side_effect=ioctl):
-            self.assertEqual(linux_crypt_target(mapper())['target'],'crypt');close.assert_called_once_with(91)
-        self.assertEqual(calls,[0xc138fd0c])
+        for value in (mapper(), mapper() | {'uuid':'CRYPT-TCRYPT-owned'}):
+            with self.subTest(uuid=value['uuid']):
+                def ioctl(fd,operation,packet,mutate):
+                    self.assertEqual((fd,operation,mutate),(91,0xc138fd0c,True))
+                    expected=bytearray(4096);struct.pack_into('=IIIII',expected,0,4,0,0,4096,312);expected[48:53]=b'owned'
+                    self.assertEqual(packet,expected);packet[:]=status_packet(value)
+                with patch('os.geteuid',return_value=0),patch('platform.system',return_value='Linux'), \
+                     patch('lurker_lab.suites.linux_crypt_target.root_path'),patch('os.open',return_value=91), \
+                     patch('os.fstat',return_value=info),patch('os.lstat',return_value=info),patch('os.close') as close, \
+                     patch('fcntl.ioctl',side_effect=ioctl) as query:
+                    self.assertEqual(linux_crypt_target(value)['target'],'crypt')
+                    close.assert_called_once_with(91)
+                    self.assertEqual(query.call_count,1)
 
     def test_unassigned_runtime_or_invalid_mapper_refuses_before_control_open(self):
         for uid,system,value in ((1000,'Linux',mapper()),(0,'FreeBSD',mapper()),

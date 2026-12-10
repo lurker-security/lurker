@@ -46,8 +46,8 @@ def linux_mapper_identity(path, *, luks_format='luks2'):
     from pathlib import Path
     import re
     import stat
-    if luks_format not in {'luks1','luks2'}:
-        raise ValueError('unknown native LUKS mapper format')
+    if luks_format not in {'luks1','luks2','tcrypt'}:
+        raise ValueError('unknown native encrypted mapper format')
     canonical=Path(path).resolve(strict=True)
     if re.fullmatch(r'/dev/dm-(?:0|[1-9][0-9]{0,6})',str(canonical)) is None:
         raise ValueError('decrypted filesystem is not on a whole native mapper device')
@@ -66,10 +66,11 @@ def linux_mapper_identity(path, *, luks_format='luks2'):
             if len(value)>4096:raise ValueError('native mapper observation exceeds its byte bound')
             return value.decode('ascii','strict').strip()
         dev,size,readonly,name,identifier=(read(key) for key in ('dev','size','ro','dm/name','dm/uuid'))
+        uuid_prefix = 'CRYPT-TCRYPT-' if luks_format == 'tcrypt' else 'CRYPT-'+luks_format.upper()+r'-[a-f0-9]{32}-'
         if (dev!=str(os.major(info.st_rdev))+':'+str(os.minor(info.st_rdev))
                 or not size.isascii() or not size.isdecimal() or int(size)<=0 or readonly not in {'0','1'}
                 or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.+-]{0,126}',name) is None
-                or re.fullmatch('CRYPT-'+luks_format.upper()+r'-[a-f0-9]{32}-'+re.escape(name),identifier) is None):
+                or re.fullmatch(uuid_prefix+re.escape(name),identifier) is None):
             raise ValueError('native mapper UUID, geometry, name or access is malformed')
         slaves=list((root/'slaves').iterdir())
         if len(slaves)!=1 or re.fullmatch(r'loop(?:0|[1-9][0-9]{0,6})',slaves[0].name) is None:
