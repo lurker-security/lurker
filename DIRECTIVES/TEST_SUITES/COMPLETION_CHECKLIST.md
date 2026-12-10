@@ -161,7 +161,9 @@ Stock Fedora control `fedora-native-luks-ext4-xfs-device.21CqID` used suite `4f7
 
 Stock Fedora installed pilot `pilot-20261210T181737Z-c92f3604` used product `63b6c378` and suite `13b2f134`. The ext4 device case stopped at the same prompt check as the first Debian pilot. It sent no credential. Seven cases passed, two failed, and two stayed blocked. The lab stopped the original waiting format process, retired the verified loop, restored the initial package state, and released the host lock. Offline replay reproduced all seven report files. The repeat uses the corrected prompt check.
 
-Stock openSUSE control `opensuse-native-luks1-btrfs-device.VrpDAd` used suite `d52e3fb3`. The worker matched the LUKS1 header UUID to the active mapper and verified a Btrfs filesystem on the original loop. It matched the 534773760-byte mapped extent to the native filesystem device. The mount and loop closed normally. The worker released its host lock. The installed LUKS1 pilot is in progress.
+Stock openSUSE control `opensuse-native-luks1-btrfs-device.VrpDAd` used suite `d52e3fb3`. The worker matched the LUKS1 header UUID to the active mapper and verified a Btrfs filesystem on the original loop. It matched the 534773760-byte mapped extent to the native filesystem device. The mount and loop closed normally. The worker released its host lock.
+
+Stock openSUSE installed pilot `pilot-20261210T182434Z-42c2c64e` used product `a9086a00` and suite `86a809d5`. It stopped at the original device prompt check during LUKS1 creation. It sent no credential. Seven cases passed, two failed, and eight stayed blocked. The lab stopped the original waiting format process, retired the verified loop, restored the initial package state, and released the host lock. Offline replay reproduced all seven report files. The repeat uses the corrected prompt check.
 
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
