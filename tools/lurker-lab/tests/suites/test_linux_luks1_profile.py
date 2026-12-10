@@ -27,6 +27,22 @@ def header(cipher):
 
 
 class LinuxLuks1ProfileControls(unittest.TestCase):
+    def test_dragonfly_requires_sha256_and_permits_padding_after_the_uuid(self):
+        packet = header('aes')
+        with self.assertRaises(ValueError):
+            decode_luks1_profile(bytes(packet), 536870912, 'aes', system='DragonFly')
+        packet[72:78] = b'sha256'
+        packet[205:208] = b'pad'
+        result = decode_luks1_profile(bytes(packet), 536870912, 'aes', system='DragonFly')
+        self.assertEqual(result['kdf_hash'], 'sha256')
+        self.assertEqual(result['uuid'], '12345678-9abc-def0-1234-56789abcdef0')
+        self.assertNotIn('pad', json.dumps(result))
+        with self.assertRaises(ValueError):
+            decode_luks1_profile(bytes(packet), 536870912, 'aes')
+        packet[20] = 0xff
+        with self.assertRaises(ValueError):
+            decode_luks1_profile(bytes(packet), 536870912, 'aes', system='DragonFly')
+
     def test_each_native_cipher_projects_only_observable_profile_fields(self):
         for cipher in ('aes', 'serpent', 'twofish'):
             with self.subTest(cipher=cipher):

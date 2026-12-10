@@ -1,17 +1,18 @@
-"""Read the fixed native Linux LUKS1 profile without exporting private metadata."""
+"""Read native LUKS1 fixture profiles without exporting private metadata."""
 
 
-def decode_luks1_profile(header, source_bytes, cipher):
+def decode_luks1_profile(header, source_bytes, cipher, *, system='Linux'):
     import struct
     import uuid
 
-    if (cipher not in ('aes', 'serpent', 'twofish') or type(header) is not bytes or len(header) != 592
+    digest = {'Linux': 'sha512', 'DragonFly': 'sha256'}.get(system)
+    if (digest is None or cipher not in ('aes', 'serpent', 'twofish') or type(header) is not bytes or len(header) != 592
             or type(source_bytes) is not int or source_bytes != 536870912 or header[:8] != b'LUKS\xba\xbe\x00\x01'):
         raise ValueError('LUKS1 metadata requires its fixed fresh file profile')
 
-    def text(start, stop):
+    def text(start, stop, *, allow_padding=False):
         name, terminator, padding = header[start:stop].partition(b'\0')
-        if not terminator or any(padding):
+        if not terminator or (not allow_padding and any(padding)):
             raise ValueError('LUKS1 profile string is not canonically terminated')
         try:
             return name.decode('ascii', 'strict')
@@ -22,13 +23,14 @@ def decode_luks1_profile(header, source_bytes, cipher):
     payload_sector, key_bytes = struct.unpack_from('>II', header, 104)
     payload_offset = 512 * payload_sector
     digest_iterations = struct.unpack_from('>I', header, 164)[0]
-    identifier = text(168, 208)
+    # DragonFly's installed cryptsetup leaves native bytes after the UUID NUL.
+    identifier = text(168, 208, allow_padding=system == 'DragonFly')
     try:
         parsed = uuid.UUID(identifier)
     except ValueError:
         raise ValueError('LUKS1 profile lacks its canonical UUID') from None
     if (str(parsed) != identifier or not parsed.int or text(8, 40) != cipher or mode != 'xts-plain64'
-            or digest_hash != 'sha512' or key_bytes != 64 or not 4096 <= payload_offset < source_bytes
+            or digest_hash != digest or key_bytes != 64 or not 4096 <= payload_offset < source_bytes
             or digest_iterations < 1000 or not any(header[112:132]) or not any(header[132:164])):
         raise ValueError('LUKS1 payload cipher, volume key or digest profile differs')
 
@@ -47,7 +49,7 @@ def decode_luks1_profile(header, source_bytes, cipher):
             'uuid': identifier, 'invocation_policy_proven': False}
 
 
-def read_luks1_profile(descriptor, *, cipher):
+def read_luks1_profile(descriptor, *, cipher, system='Linux'):
     import os
     import stat
 
@@ -55,7 +57,7 @@ def read_luks1_profile(descriptor, *, cipher):
     if not stat.S_ISREG(before.st_mode):
         raise ValueError('LUKS1 profile requires its held regular image')
     header = os.pread(descriptor, 592, 0)
-    profile = decode_luks1_profile(header, before.st_size, cipher)
+    profile = decode_luks1_profile(header, before.st_size, cipher, system=system)
     if os.pread(descriptor, 592, 0) != header:
         raise ValueError('LUKS1 metadata changed during its read')
     after = os.fstat(descriptor)
