@@ -120,8 +120,9 @@ class CliStorageFrontend:
             if passphrase is not None or source is not None or keyfile is not None:
                 raise ValueError('normal CLI close must not carry a credential or source claim')
         elif self.case.recipe['id'] == 'R08':
-            if not linux or passphrase is not None or keyfile is None or (action != 'create' and not isinstance(source, dict)):
-                raise ValueError('Linux keyfile regression requires its exact private keyfile input')
+            if (self.identity.system not in {'Linux', 'FreeBSD'} or passphrase is not None or keyfile is None
+                    or linux and action != 'create' and not isinstance(source, dict)):
+                raise ValueError('Storage keyfile regression requires its exact private keyfile input')
             argv = keyfile_arguments(argv, self.case, action, keyfile)
         elif keyfile is not None:
             raise ValueError('CLI storage did not admit binary keyfile input')
@@ -143,7 +144,7 @@ class CliStorageFrontend:
                 prompts=[]
         else:
             if source is not None:raise ValueError('this CLI storage action does not accept a Linux loop source claim')
-            prompts=[] if closing else ['Passphrase: ','Confirm passphrase: '] if action=='create' else ['Passphrase: ']
+            prompts=[] if closing or keyfile is not None else ['Passphrase: ','Confirm passphrase: '] if action=='create' else ['Passphrase: ']
         self.binding=paths
         bound={name:self.state.get(name) for name in ('installed','candidate','package_transaction')}==self.package_state
         try:observed=installed_package_unchanged(self.state) if bound else {'bytes_match':False,'admin_owned':False}

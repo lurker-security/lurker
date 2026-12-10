@@ -13,7 +13,8 @@ from .storage_fixture_case import LinuxStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
-from .storage_payload_profile import DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, OPENBSD_CONFIGURED_CLOSE, stable_storage_chain
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, FREEBSD_KEYFILE, NETBSD_CONFIGURED_CLOSE,
+                                      OPENBSD_CONFIGURED_CLOSE, stable_storage_chain)
 
 
 def storage_payload_bootstrap():
@@ -69,6 +70,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, FreeBSDStorageFixture):
         profile = 'installed-freebsd-sqlite-v1' if sqlite else 'installed-freebsd-storage-v1'
+        if case.recipe.get('id') == 'R08':
+            profile = FREEBSD_KEYFILE
         native = {'md': chain['md']['unit']}
     else:
         profile = 'installed-linux-sqlite-v1' if sqlite else 'installed-linux-storage-v1'

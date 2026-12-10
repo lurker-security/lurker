@@ -93,6 +93,7 @@ def storage_payload_manifest(path):
         if kind=='ufs2' and expected[kind].get('driver',{}).get('executable',{}).get('sha256')!=route['driver_sha256']:
             raise ValueError('encrypted UFS2 payload driver differs from the setup digest')
     elif policy['system'] == 'FreeBSD':
+        keyfile = policy.get('credential') == 'keyfile'
         if (not all(isinstance(expected.get(name),dict) for name in ('md','geli','ufs2','profile','mount','geli_node'))
                 or not isinstance(request['md'],str) or re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})',request['md']) is None
                 or expected['md'].get('unit')!=request['md'] or expected['geli'].get('consumer')!=request['md']
@@ -102,7 +103,9 @@ def storage_payload_manifest(path):
                 or expected['mount'].get('filesystem')!='ufs' or not isinstance(expected['mount'].get('root'),dict)
                 or expected['geli_node'].get('rdevice')!=expected['mount']['root'].get('device')
                 or expected['profile'].get('format')!='geli' or expected['profile'].get('cipher')!='aes-xts'
-                or expected['profile'].get('iterations')!=600000 or expected['profile'].get('metadata_checksum_valid') is not True):
+                or expected['profile'].get('iterations') != (-1 if keyfile else 600000)
+                or keyfile and expected['profile'].get('kdf') != 'keyfile'
+                or expected['profile'].get('metadata_checksum_valid') is not True):
             raise ValueError('encrypted mounted payload lacks its original FreeBSD GELI/UFS2 source chain')
     else:
         claim = {'source': request['expected_image'], 'profile': expected.get('profile'),
@@ -138,7 +141,7 @@ def run_storage_payload(manifest,result):
                                                luks_format=policy.get('luks_format','luks2'))
     elif system == 'FreeBSD':
         python = freebsd_administrator_python()
-        program = administrator_freebsd_storage_source()
+        program = administrator_freebsd_storage_source(credential=policy.get('credential', 'passphrase'))
     elif system == 'NetBSD':
         python = netbsd_administrator_python()
         program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE)

@@ -10,6 +10,7 @@ from .installed_helper import installed_package_unchanged
 from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
 from .linux_create_policy import no_private_sessions
 from .mount_paths import mount_root_metadata, open_mount_directory
+from .schema import case_key
 from .storage_source_digest import storage_fixture_image_hash
 
 
@@ -21,11 +22,23 @@ def linux_keyfile_regression_recipe(host, backend):
     return keyfile_lifecycle_recipe(recipe, 'No key available with this passphrase.')
 
 
+def freebsd_keyfile_regression_recipe():
+    from .storage_recipe import storage_smoke_recipe
+    recipe = storage_smoke_recipe('freebsd', 'S03')
+    recipe['key'] = recipe['key'].replace('/S03/geli/ufs2/container/', '/R08/geli/ufs2/inner/')
+    recipe['id'] = 'R08'
+    return keyfile_lifecycle_recipe(recipe, 'Wrong key for md')
+
+
 def keyfile_lifecycle_recipe(recipe, wrong_key_message):
     recipe['key'] = recipe['key'].replace('/passphrase/', '/keyfile/')
+    case_key(recipe['key'])
     recipe['suite'] = 'regression'
-    recipe['parameters']['profile']['credential'] = 'keyfile'
-    recipe['parameters']['private_diagnostics'] = {
+    parameters = recipe['parameters']
+    parameters['profile'].update(credential='keyfile', cli_prompt_policy='no-prompt')
+    parameters.update(credential_generation='random-binary-32-bytes', credential_storage='private-files',
+                      input_channel='private-binary-keyfile')
+    parameters['private_diagnostics'] = {
         'changed-keyfile': {'no-key': wrong_key_message},
     }
     checks = []
@@ -78,10 +91,13 @@ def keyfile_arguments(argv, case, action, keyfile):
 
 def observe_changed_keyfile(case, frontend, fixture, keyfile):
     claim, phase = fixture.claim, fixture.state
-    if (case.recipe != linux_keyfile_regression_recipe(fixture.identity.host_id, case.recipe['parameters']['profile']['backend'])
+    from .storage_recipe import storage_case_recipe
+    identity = fixture.identity
+    expected = storage_case_recipe(identity.host_id, 'R08', backend=case.recipe['parameters']['profile']['backend'])
+    if (case.recipe != expected or identity.system not in {'Linux', 'FreeBSD'}
             or fixture.case is not case or case.retained or fixture.uncertain or phase['status'] != 'closed'
             or phase['next_phase'] != 1 or frontend.next_action != 3 or frontend.last_dispatched != 'close-write'):
-        raise ValueError('Changed keyfile requires the original closed Linux LUKS fixture')
+        raise ValueError('Changed keyfile requires the original closed native storage fixture')
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('changed-keyfile-installed-source', installed)
     case.check('changed-keyfile-original-installed', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
@@ -99,9 +115,11 @@ def observe_changed_keyfile(case, frontend, fixture, keyfile):
             if result['status'] == 'completed' and not case.retained:
                 observed = fixture.call('verify-closed')
                 release = observed['state']['release']
+                devices_key = 'kernel_loops' if identity.system == 'Linux' else 'kernel_mds'
                 closed = (observed['state']['status'] == 'closed' and observed['state']['next_phase'] == 1
-                          and release['kernel_loops'] == release['process_references'] == 0
-                          and no_private_sessions(fixture.environment['TMPDIR']))
+                          and release.get(devices_key) == release.get('process_references') == 0
+                          and (no_private_sessions(fixture.environment['TMPDIR']) if identity.system == 'Linux'
+                               else release.get('native_sessions') == 0))
                 after = storage_fixture_image_hash(directory, claim['source'])
         except (OSError, ValueError) as error:
             case.add_evidence('changed-keyfile-observation-error', {'error_type': type(error).__name__})

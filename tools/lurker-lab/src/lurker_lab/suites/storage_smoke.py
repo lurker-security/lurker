@@ -67,8 +67,8 @@ def storage_original_command_terminal(result):
     return True
 
 
-def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2'):
-    if system=='FreeBSD':return freebsd_backend_matches(profile)
+def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2',credential='passphrase'):
+    if system=='FreeBSD':return freebsd_backend_matches(profile, credential=credential)
     if system=='NetBSD':return netbsd_backend_matches(profile)
     if (not isinstance(profile,dict) or profile.get('format')!=luks_format
             or profile.get('cipher')!='aes-xts-plain64' or profile.get('key_bits')!=512):
@@ -253,7 +253,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         # OpenBSD identifies the actual CRYPTO backend when the native disk is open.
         if identity.system != 'OpenBSD':
             case.check('created-backend-match',storage_default_backend_matches(
-                profile,identity.system,luks_format=bound.get('luks_format','luks2')))
+                profile,identity.system,luks_format=bound.get('luks_format','luks2'),
+                credential=expected['parameters']['profile']['credential']))
         if configured_close:
             root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path, 'NetBSD': netbsd_root_path,
                          'OpenBSD': openbsd_root_path, 'DragonFly': freebsd_root_path}[identity.system]

@@ -68,6 +68,27 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
         self.value['profile'] = 'installed-linux-storage-v1'
         with self.assertRaises(ValueError): self.load()
 
+    def test_keyfile_payload_uses_the_original_geli_credential_kind_for_both_observations(self):
+        self.value['profile'] = 'installed-freebsd-keyfile-v1'
+        with self.assertRaises(ValueError):
+            self.load()
+        self.value['expected_chain']['profile'].update(iterations=-1, kdf='keyfile')
+        self.assertEqual(self.load(), self.value)
+        response = self.response('native-keyfile', self.value['expected_chain'])
+        with patch.object(control, 'load_payload_inputs', return_value={}), \
+             patch.object(control, 'freebsd_administrator_python', return_value='/usr/local/bin/python3.15'), \
+             patch.object(control.native_probe, 'native_query', side_effect=[response, response]) as query, \
+             patch.object(control, 'compile_mount_probe', return_value={'system': 'FreeBSD'}), \
+             patch.object(control, 'NativeMountProbe', return_value=Mock()), \
+             patch.object(control, 'MountGuard', return_value=MagicMock()), \
+             patch.object(control, 'run_payload_phase', return_value={'status': 'PASS'}):
+            result = {}
+            control.run_storage_payload(self.value, result)
+        self.assertEqual(result['status'], 'PASS')
+        self.assertEqual(query.call_count, 2)
+        for probe in query.call_args_list:
+            self.assertIn("FREEBSD_CREDENTIAL='keyfile'", probe.args[2][-1])
+
     def test_sqlite_uses_the_same_complete_native_chain_and_preserves_first_failure(self):
         self.value.update(profile='installed-freebsd-sqlite-v1',expected_profile=None)
         self.value.pop('inputs')

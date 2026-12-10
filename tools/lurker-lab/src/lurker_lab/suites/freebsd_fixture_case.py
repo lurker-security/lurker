@@ -46,6 +46,7 @@ class FreeBSDStorageFixture(StorageFixture):
         self.case, self.inputs, self.identity = case, inputs, identity
         self.environment, self.owner = dict(environment), load_json(json_bytes(owner))
         self.configured_close = expected['id'] == 'R04'
+        self.keyfile_lifecycle = expected['id'] == 'R08'
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.python = administrator_python()
         self.base, self.scope = FREEBSD_STORAGE_FIXTURE_BASE, 'installed-freebsd-storage-fixture'
@@ -55,7 +56,8 @@ class FreeBSDStorageFixture(StorageFixture):
         return administrator_freebsd_fixture_source(configured_close=self.configured_close)
 
     def request_extra(self, action):
-        if not action.startswith('observe-open-'): return {}
+        policy = {'profile_credential': 'keyfile'} if self.keyfile_lifecycle else {}
+        if not action.startswith('observe-open-'): return policy
         if self.claim is None or self.state is None or self.state['status'] != 'closed':
             raise ValueError('FreeBSD mounted observation requires its original closed source')
         try:
@@ -63,7 +65,7 @@ class FreeBSDStorageFixture(StorageFixture):
             try: mounted = self.probe.identity(self.claim['mountpoint'], descriptor)
             finally: os.close(descriptor)
             self.observed_mount = load_json(json_bytes(mounted))
-            return {'expected_mount': self.observed_mount}
+            return policy | {'expected_mount': self.observed_mount}
         except BaseException:
             self.uncertain = True
             raise
@@ -72,6 +74,8 @@ class FreeBSDStorageFixture(StorageFixture):
         state = value['state']
         if value['claim'].get('configured_close', False) is not self.configured_close:
             raise ValueError('FreeBSD fixture changed its configured close policy')
+        if self.keyfile_lifecycle and value['claim'].get('profile_credential') != 'keyfile':
+            raise ValueError('FreeBSD fixture changed its GELI keyfile policy')
         required = {'schema', 'status', 'next_phase', 'sequence', 'pending_action', 'original_chain', 'current_chain'}
         if (not required <= set(state) <= required | {'release'} or type(state['schema']) is not int or state['schema'] != 1
                 or type(state.get('sequence')) is not int or not 1 <= state['sequence'] < 1000000

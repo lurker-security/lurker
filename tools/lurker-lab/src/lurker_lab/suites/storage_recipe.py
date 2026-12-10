@@ -57,7 +57,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
         from .sqlite_recipe import sqlite_profile_recipe
         return sqlite_profile_recipe(host)
     if identifier == 'R08':
-        from .storage_keyfile_regression import linux_keyfile_regression_recipe
+        from .storage_keyfile_regression import freebsd_keyfile_regression_recipe, linux_keyfile_regression_recipe
+        if host == 'freebsd':
+            if filesystem is not None or backend not in (None, 'geli'):
+                raise ValueError('FreeBSD keyfile regression requires the fixed native GELI UFS2 route')
+            return freebsd_keyfile_regression_recipe()
         return linux_keyfile_regression_recipe(host, linux_backend)
     if identifier == 'N01':
         from .netbsd_recovery_recipe import netbsd_recovery_recipe

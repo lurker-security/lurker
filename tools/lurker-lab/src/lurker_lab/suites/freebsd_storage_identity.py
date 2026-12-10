@@ -121,7 +121,7 @@ def observe_freebsd_storage(request, query, *, credential='passphrase'):
         os.close(parent)
 
 
-def freebsd_storage_observation(request):
+def freebsd_storage_observation(request, *, credential='passphrase'):
     from pathlib import Path
     import uuid
     owner = guard_owner(request['lock'])
@@ -134,10 +134,12 @@ def freebsd_storage_observation(request):
         value = native_query(journal, 'read-' + str(sequence), argv, timeout=60, limit=1024**2)
         return {'exit': value['exit'], 'stdout': Path(value['stdout']['path']).read_bytes(),
                 'stderr': Path(value['stderr']['path']).read_bytes()}
-    return observe_freebsd_storage(request, query)
+    return observe_freebsd_storage(request, query, credential=credential)
 
 
-def administrator_freebsd_storage_source():
+def administrator_freebsd_storage_source(*, credential='passphrase'):
+    if credential not in ('passphrase', 'keyfile'):
+        raise ValueError('FreeBSD storage observer requires a fixed credential policy')
     functions = (unique_object, reject_constant, json_bytes, load_json, root_path, root_directory,
                  boot_fields, boot_matches, guard_owner, open_mount_directory, mount_root_metadata,
                  storage_source_record, parse_mounts, mount_unescape, freebsd_md_identity,
@@ -145,11 +147,12 @@ def administrator_freebsd_storage_source():
                  NativeProbeTimeout, native_query, observe_freebsd_storage, freebsd_storage_observation)
     source = 'import json,os,re,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
+    source += '\nFREEBSD_CREDENTIAL=' + repr(credential) + '\n'
     source += '''
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('FreeBSD storage request exceeds its bound')
- print(json.dumps(freebsd_storage_observation(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(freebsd_storage_observation(load_json(raw),credential=FREEBSD_CREDENTIAL),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)
