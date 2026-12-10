@@ -1,0 +1,187 @@
+"""Identify an assigned idle NetBSD GPT data wedge without opening it for writes."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import stat
+import subprocess
+from uuid import UUID
+
+from .bsd_mounts import parse_native_mounts
+from .netbsd_guard import root_path
+
+
+DISK = r'wd(?:0|[1-9][0-9]{0,4})'
+WEDGE = r'dk(?:0|[1-9][0-9]{0,4})'
+MAX_BYTES = (1 << 63) - 1
+
+
+def wedge_extent(listing, wedge):
+    if re.fullmatch(WEDGE, wedge) is None:
+        raise ValueError('invalid native NetBSD wedge name')
+    match = re.fullmatch(
+        rf'{wedge} at ({DISK}): [^\r\n]+\n{wedge}: ([0-9]{{1,19}}) blocks at ([0-9]{{1,19}}), type: ffs\n',
+        listing,
+    )
+    if match is None:
+        raise ValueError('the native device is not an FFS data wedge on an ATA disk')
+    blocks, offset = int(match[2]), int(match[3])
+    if min(blocks, offset) <= 0 or blocks + offset > MAX_BYTES:
+        raise ValueError('the native wedge extent is invalid')
+    return match[1], offset, blocks
+
+
+def wedge_geometry(listing, wedge, blocks):
+    match = re.fullmatch(rf'/dev/r{wedge}: ([0-9]{{1,19}}) bytes in ([0-9]{{1,19}}) blocks of ([0-9]{{1,5}}) bytes\n',
+                         listing)
+    if match is None:
+        raise ValueError('the native wedge geometry is unavailable')
+    size, count, sector = map(int, match.groups())
+    if count != blocks or not 512 <= sector <= 65536 or sector & (sector - 1) or size != count * sector:
+        raise ValueError('the wedge size does not match its native sector count')
+    return size, sector
+
+
+def ata_identity(listing):
+    serials = re.findall(r'^Model: [^\r\n]+?, Rev: [^\r\n]*?, Serial #: ([ -~]{1,40})$', listing, re.MULTILINE)
+    media = re.findall(r'^Capacity [^\r\n]+?, ([0-9]{1,19}) sectors, ([0-9]{1,5}) bytes/sector$', listing, re.MULTILINE)
+    if len(serials) != 1 or len(media) != 1 or not serials[0].strip():
+        raise ValueError('the ATA disk did not report a unique serial and geometry')
+    sectors, sector = map(int, media[0])
+    if sectors <= 0 or not 512 <= sector <= 65536 or sector & (sector - 1) or sectors * sector > MAX_BYTES:
+        raise ValueError('the ATA disk geometry is invalid')
+    return serials[0].strip(), 'sata' if '\nSerial ATA capabilities:\n' in listing else 'ata', sectors * sector, sector
+
+
+def gpt_data_partition(listing, partition_uuid, offset, blocks, disk_sectors):
+    header = re.findall(r'^\s*([0-9]+)\s+1\s+(Pri|Sec) GPT header - ([A-Fa-f0-9-]{36})$', listing, re.MULTILINE)
+    if (len(header) != 2 or [row[:2] for row in header] != [('1', 'Pri'), (str(disk_sectors - 1), 'Sec')]
+            or UUID(header[0][2]).int == 0 or UUID(header[0][2]) != UUID(header[1][2])):
+        raise ValueError('the primary and secondary NetBSD GPT headers do not agree')
+    rows = re.findall(r'^\s*([0-9]+)\s+([0-9]+)\s+([1-9][0-9]*)\s+GPT part - ([A-Fa-f0-9-]{36})$',
+                      listing, re.MULTILINE)
+    matches = [(int(start), int(length), int(index)) for start, length, index, value in rows
+               if UUID(value) == partition_uuid]
+    if len(matches) != 1 or matches[0][:2] != (offset, blocks) or not 1 < offset < offset + blocks < disk_sectors - 1:
+        raise ValueError('the GPT UUID does not bind the original wedge extent')
+    return matches[0][2]
+
+
+def native_output(program, *args):
+    path = str(root_path(program))
+    result = subprocess.run([path, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=20,
+                            env={'LC_ALL': 'C', 'PATH': '/sbin:/bin:/usr/sbin:/usr/bin'})
+    if result.returncode != 0 or result.stderr or len(result.stdout) > 1024**2:
+        raise ValueError(f'NetBSD could not read {Path(program).name} inventory')
+    return result.stdout.decode('ascii')
+
+
+def node_identity(path, *, block=False):
+    target = Path(path)
+    info = target.lstat()
+    kind = stat.S_ISBLK if block else stat.S_ISCHR
+    if target.resolve(strict=True) != target or not kind(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        raise ValueError('the assigned wedge requires canonical administrator device nodes')
+    return {'device': info.st_dev, 'inode': info.st_ino, 'rdev': info.st_rdev}
+
+
+def assigned_partition(assignment):
+    if platform.system() != 'NetBSD' or os.geteuid() != 0:
+        raise ValueError('the assigned wedge check requires a native NetBSD administrator')
+    partition_uuid = UUID(assignment['partition_uuid'])
+    if (partition_uuid.int == 0 or assignment['transport'] not in {'ata', 'sata'}
+            or type(assignment['bytes']) is not int or not 0 < assignment['bytes'] <= MAX_BYTES
+            or not isinstance(assignment['serial'], str) or re.fullmatch(r'[ -~]{1,40}', assignment['serial']) is None
+            or not assignment['serial'].strip()):
+        raise ValueError('provide the serial, size and GPT partition UUID of an assigned ATA or SATA disk')
+
+    def read_topology():
+        names = native_output('/sbin/sysctl', '-n', 'hw.disknames').split()
+        if len(names) > 1024 or len(set(names)) != len(names) or not all(re.fullmatch('[a-z][a-z0-9]{0,15}', n) for n in names):
+            raise ValueError('the native NetBSD disk inventory is invalid')
+        return [name for name in names if re.fullmatch(DISK, name)], [name for name in names if re.fullmatch(WEDGE, name)]
+
+    def snapshot():
+        disks, wedges = read_topology()
+        matches = []
+        for disk in disks:
+            identity = ata_identity(native_output('/sbin/atactl', '/dev/r' + disk + 'd', 'identify'))
+            if identity[0] == assignment['serial']:
+                matches.append((disk, identity))
+        if len(matches) != 1:
+            raise ValueError('the assigned serial does not identify one NetBSD ATA disk')
+        [(disk, (serial, transport, disk_bytes, disk_sector))] = matches
+        disk_path = '/dev/r' + disk + 'd'
+        if (transport, disk_bytes) != (assignment['transport'], assignment['bytes']):
+            raise ValueError('the selected ATA disk differs from its site assignment')
+        gpt = native_output('/sbin/gpt', 'show', '-g', disk_path)
+        siblings, selected = [], []
+        for wedge in wedges:
+            raw = '/dev/r' + wedge
+            listing = native_output('/sbin/dkctl', raw, 'getwedgeinfo')
+            if not listing.startswith(f'{wedge} at {disk}: '):
+                continue
+            siblings.append(wedge)
+            try:
+                _, offset, blocks = wedge_extent(listing, wedge)
+                index = gpt_data_partition(gpt, partition_uuid, offset, blocks, disk_bytes // disk_sector)
+            except ValueError:
+                continue
+            size, sector = wedge_geometry(native_output('/sbin/dkctl', raw, 'getgeometry'), wedge, blocks)
+            if sector != disk_sector or size < 64 * 1024**2:
+                raise ValueError('the assigned FFS data wedge lacks usable CGD geometry')
+            selected.append({'source': '/dev/' + wedge, 'raw': raw, 'partition_uuid': str(partition_uuid),
+                             'index': index, 'offset_bytes': offset * sector, 'length_bytes': size, 'sector_bytes': sector})
+        if len(selected) != 1:
+            raise ValueError('the assigned GPT UUID does not identify one native FFS data wedge')
+        related = {disk, *siblings}
+        related_paths = {'/dev/' + item for name in related for item in (name, 'r' + name)}
+        related_paths.update('/dev/' + prefix + disk + suffix for prefix in ('', 'r') for suffix in 'abcdefghijklmnop')
+        root = native_output('/sbin/sysctl', '-n', 'kern.root_device').strip()
+        mounts = parse_native_mounts(native_output('/sbin/mount'), 'NetBSD')
+        swaps = native_output('/sbin/swapctl', '-s')
+        if swaps != 'no swap devices configured\n':
+            swaps = native_output('/sbin/swapctl', '-l')
+        mappings = native_output('/sbin/cgdconfig', '-lv')
+        mapped_sources = {field.rstrip(',').removeprefix('/dev/') for field in mappings.split()}
+        if (not root or root in related or root in related_paths or sum(row['target'] == '/' for row in mounts) != 1
+                or any(row['source'] in related_paths for row in mounts)
+                or any(row.split() and row.split()[0] in related_paths for row in swaps.splitlines())
+                or related & mapped_sources or any(path.removeprefix('/dev/') in mapped_sources for path in related_paths)):
+            raise ValueError('the assigned disk or one of its wedges is active')
+        result, = selected
+        nodes = [disk_path, *sorted('/dev/' + prefix + sibling for sibling in siblings for prefix in ('', 'r'))]
+        references = native_output('/usr/bin/fstat', *nodes).splitlines()
+        if len(references) != 1 or references[0].split()[:3] != ['USER', 'CMD', 'PID']:
+            raise ValueError('a process still holds a device node on the assigned disk')
+        return result | {'disk': disk_path, 'serial': serial, 'transport': transport, 'disk_bytes': disk_bytes,
+                         'disk_node': node_identity(disk_path), 'source_node': node_identity(result['source'], block=True),
+                         'raw_node': node_identity(result['raw'])}
+
+    original = snapshot()
+    if snapshot() != original:
+        raise ValueError('the assigned NetBSD wedge changed during native inspection')
+    return original
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--serial', required=True)
+    parser.add_argument('--bytes', required=True, type=int)
+    parser.add_argument('--transport', required=True, choices=('ata', 'sata'))
+    parser.add_argument('--partition-uuid', required=True)
+    arguments = parser.parse_args(argv)
+    try:
+        result = assigned_partition(vars(arguments))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(json.dumps({'status': 'blocked', 'reason': str(error)}))
+        return 2
+    print(json.dumps({'status': 'ready', 'partition': result}, sort_keys=True))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

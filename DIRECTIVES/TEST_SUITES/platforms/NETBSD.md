@@ -39,6 +39,18 @@ Keep VeraCrypt, gocryptfs and Cryptomator outside the positive matrix.
 | N05 | Test the documented shared writable mapping limit on a disposable CryFS mount. | Verify ordinary file writes and reads. Record the unavailable shared writable mapping separately. Give no application WAL credit. |
 | N06 | Reboot an assigned guest with a CGD/ZFS fixture under the documented graceful pool-export configuration. | Match the pool GUID, recovery parameters, new boot identity and five reopened hashes. Forced import fails this case. |
 
+## Assigned wedge check for N02
+
+Supply an idle ATA or SATA disk with an assigned FFS GPT data partition. Record the disk serial, full disk size in bytes, transport, and partition UUID in the site inventory. Run the installed suite Python as an administrator and give it the same values.
+
+```sh
+sudo -n "$suite_python" -m lurker_lab.suites.netbsd_partition \
+  --serial "$serial" --bytes "$disk_bytes" --transport "$transport" \
+  --partition-uuid "$partition_uuid"
+```
+
+The command reads the native disk and wedge geometry twice. It checks the GPT identity, the root device, mounts, swap, CGD mappings, and open device references. It prints `ready` or `blocked` and makes no disk changes. Stock NetBSD 11.1 had only its Virtio system disk and returned `blocked` for the test assignment. The CGD create, reopen, and recovery record checks remain open.
+
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
 Use `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md` for the exact host prerequisites.
 Never classify a missing sidecar, forced import or successful retry as a clean first open or close.

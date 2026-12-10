@@ -1,0 +1,67 @@
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.suites.netbsd_partition import assigned_partition
+
+
+PARTITION = '480a1c02-d6db-11f1-8000-000000000000'
+DISK = '480a1c00-d6db-11f1-8000-000000000000'
+ASSIGNMENT = {'serial': 'qa-disk-1', 'transport': 'sata', 'bytes': 1073741824, 'partition_uuid': PARTITION}
+GPT = (f'  1        1     Pri GPT header - {DISK}\n'
+       f'4096  1048576  1  GPT part - {PARTITION}\n'
+       f'2097151    1     Sec GPT header - {DISK}\n')
+ATA = ('Model: QA fixture, Rev: 1, Serial #: qa-disk-1\nDevice type: ATA, fixed\n'
+       'Capacity 1 GB, 2097152 sectors, 512 bytes/sector\nSerial ATA capabilities:\n')
+
+
+class NetBsdPartitionControls(unittest.TestCase):
+    def setUp(self):
+        self.native = {
+            ('/sbin/sysctl', '-n', 'hw.disknames'): 'ld0 dk0 dk1 wd0 dk2 dk3\n',
+            ('/sbin/sysctl', '-n', 'kern.root_device'): 'dk1\n',
+            ('/sbin/atactl', '/dev/rwd0d', 'identify'): ATA,
+            ('/sbin/gpt', 'show', '-g', '/dev/rwd0d'): GPT,
+            ('/sbin/dkctl', '/dev/rdk0', 'getwedgeinfo'): 'dk0 at ld0: EFI\ndk0: 128 blocks at 2048, type: msdos\n',
+            ('/sbin/dkctl', '/dev/rdk1', 'getwedgeinfo'): 'dk1 at ld0: system\ndk1: 1024 blocks at 4096, type: ffs\n',
+            ('/sbin/dkctl', '/dev/rdk2', 'getwedgeinfo'): 'dk2 at wd0: scratch\ndk2: 1048576 blocks at 4096, type: ffs\n',
+            ('/sbin/dkctl', '/dev/rdk3', 'getwedgeinfo'): 'dk3 at wd0: sibling\ndk3: 4096 blocks at 1536000, type: ffs\n',
+            ('/sbin/dkctl', '/dev/rdk2', 'getgeometry'): '/dev/rdk2: 536870912 bytes in 1048576 blocks of 512 bytes\n',
+            ('/sbin/mount',): '/dev/dk1 on / type ffs (local)\n',
+            ('/sbin/swapctl', '-s'): 'no swap devices configured\n',
+            ('/sbin/cgdconfig', '-lv'): '',
+            ('/usr/bin/fstat', '/dev/rwd0d', '/dev/dk2', '/dev/dk3', '/dev/rdk2', '/dev/rdk3'):
+                'USER     CMD          PID  FD MOUNT INUM MODE SZ|DV R/W\n',
+        }
+        self.lookups = []
+        scope = 'lurker_lab.suites.netbsd_partition.'
+        self.enterContext(patch(scope + 'platform.system', return_value='NetBSD'))
+        self.enterContext(patch(scope + 'os.geteuid', return_value=0))
+        self.enterContext(patch(scope + 'node_identity', side_effect=lambda path, **_: {'path': path}))
+        self.enterContext(patch(scope + 'native_output', side_effect=self.read))
+
+    def read(self, *argv):
+        self.lookups.append(argv)
+        return self.native[argv]
+
+    def test_returns_only_the_serial_and_gpt_bound_native_wedge(self):
+        partition = assigned_partition(ASSIGNMENT)
+        self.assertEqual((partition['source'], partition['raw'], partition['disk']), ('/dev/dk2', '/dev/rdk2', '/dev/rwd0d'))
+        self.assertEqual((partition['partition_uuid'], partition['offset_bytes'], partition['length_bytes']),
+                         (PARTITION, 2097152, 536870912))
+        self.assertEqual(self.lookups.count(('/sbin/gpt', 'show', '-g', '/dev/rwd0d')), 2)
+
+    def test_wrong_gpt_extent_and_bad_secondary_header_refuse_before_use(self):
+        key = ('/sbin/gpt', 'show', '-g', '/dev/rwd0d')
+        for text in (GPT.replace('4096 ', '4097 '), GPT.replace('Sec', 'Bad'), GPT + f'4096 1048576 2 GPT part - {PARTITION}\n'):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, 'one native FFS data wedge'):
+                self.native[key] = text
+                assigned_partition(ASSIGNMENT)
+
+    def test_a_mounted_sibling_or_cgd_mapping_excludes_the_disk(self):
+        self.native['/sbin/mount',] += '/dev/dk3 on /scratch type ffs (local)\n'
+        with self.assertRaisesRegex(ValueError, 'active'):
+            assigned_partition(ASSIGNMENT)
+        self.native['/sbin/mount',] = '/dev/dk1 on / type ffs (local)\n'
+        self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: aes-xts, 512 bits, backing disk: dk2\n'
+        with self.assertRaisesRegex(ValueError, 'active'):
+            assigned_partition(ASSIGNMENT)
