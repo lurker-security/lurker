@@ -24,6 +24,17 @@ Read `result.json` under the fixture directory. Keep the result and the backing 
 
 Campaign `debian-full-backing.7rPwpu` used product `782f51a6` and the installed DEB from pilot `pilot-20261210T160136Z-03e36715`. All six create and append cases passed across gocryptfs, CryFS, and Cryptomator. Each reported `ENOSPC` and preserved both the original and resumed commits. All three append cases preserved the original file prefix after reopen. CryFS accepted the append bytes, reported `ENOSPC` at `fsync`, and reported an unsuccessful close while full. The test recorded the backend exit evidence and verified a subsequent clean close. All native mounts closed. The original package inventory was restored and the host lock was released. The separate injected I/O error campaign remains open.
 
+## Browser profile
+
+For the gocryptfs route on Linux, run this command as the login user on a disposable guest. Use a verified installed CLI, its full source revision, and the path to the installed Firefox executable. Set `root` to an existing private directory for the test fixture and result.
+
+```sh
+python3 scripts/test-backends.py --binary "$binary" --commit "$commit" \
+  --backend gocryptfs --root "$root" --firefox "$firefox"
+```
+
+Campaign `debian-browser-profile.u9cTT2` ran Firefox ESR 153.9.0 on stock Debian with the installed DEB for product `782f51a6`. All 14 cases passed. The first browser process stored the test value. After a normal vault close and reopen, the second process returned the same value. The final native mount check found no fixture mounts. The lab operator removed the temporary Firefox packages and restored the initial package inventory. The host released its lock.
+
 ## Release signature console procedure
 
 Supply at least two original release artifacts with different file names. Select the file name for the single-download check. Set the output path to a new directory on a filesystem that can hold the input copies and one extra copy of the selected artifact. Provide Python, `gpg`, `gpgv`, and `gpgconf`.
