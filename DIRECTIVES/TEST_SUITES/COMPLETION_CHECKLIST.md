@@ -121,6 +121,8 @@ Stock Fedora pilot `pilot-20261210T005333Z-d9f585a4` used product `63b6c378` and
 
 Stock FreeBSD pilot `pilot-20261210T004110Z-4796cf18` used product `ff6bfb9f` and suite `29088492`. The suite expected `fusefs` for the R02 CryFS mount. FreeBSD reported `fusefs.cryfs`. The worker stopped before it published the host report, so the 31 planned case results remain missing in that report. The lab verified the original mount, retired its backing image, restored the initial package state, detached the assigned test disk, and released the host lock. Suite `fb8cbc8d` accepts the assigned FUSE subtype and records an unverified mount as a case failure. Native results are still open.
 
+Stock NetBSD pilot `pilot-20261210T010507Z-c89ddee2` used product `29af1edf` and suite `257cacb7`. R01 passed. In R04, the mounted payload script used the ordinary CGD fixture settings for the configured-close mount. The observer refused the request before the suite tried the close. Eight cases passed, two failed, and one was blocked. The lab verified the original CGD mount, closed and retired its fixture, restored the initial package state, and released the host lock. Suite `7a4f9c7a` passes the configured-close settings to the mounted payload script. Native R04 acceptance remains open.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
