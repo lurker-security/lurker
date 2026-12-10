@@ -11,7 +11,7 @@ import stat
 from .age_passphrase import terminal_check
 from .installed import installed_candidate, private_environment
 from .macos_image_evidence import apfs_volume, disk_image_encryption, image_topology, mounted_volume
-from .macos_image_recipe import macos_image_recipe, PAYLOAD
+from .macos_image_recipe import PAYLOAD, macos_apfs_metadata_recipe, macos_image_recipe
 from .macos_smoke import capture_state
 from .mount_paths import open_mount_directory
 from .private_cleanup import cleanup_private_trees
@@ -82,6 +82,7 @@ class MacImageLifecycle:
         self.encrypted_volume = case.recipe['parameters']['volume_encrypted']
         self.source_identity = self.volume = None
         self.inspection = None
+        self.apfs_create_profile = None
 
     def inventory(self, label, *, cleanup=False):
         _, value = capture_state(self.case, self.inputs, self.environment, label, cleanup=cleanup)
@@ -117,7 +118,8 @@ class MacImageLifecycle:
         if locked and topology['mount'] is not None:
             raise ValueError('locked test APFS volume has an unexpected mount')
         apfs = self.native(label + '-apfs', [DISKUTIL, 'apfs', 'list', '-plist', topology['container']], cleanup=cleanup)
-        identity = apfs_volume(apfs, topology, encrypted=self.encrypted_volume, locked=locked)
+        identity = apfs_volume(apfs, topology, encrypted=self.encrypted_volume, locked=locked,
+                               include_profile=self.case.recipe['id'] == 'V09')
         if locked:
             observed = topology | identity
         else:
@@ -135,6 +137,8 @@ class MacImageLifecycle:
         self.native(label + '-attach', [HDIUTIL, 'attach', '-nomount', '-nobrowse', '-readonly', '-plist', str(self.source)])
         observed = self.observe(label + '-locked', locked=True)
         self.inspection = observed
+        if label == 'created':
+            self.apfs_create_profile = observed.get('profile')
         self.native(label + '-detach', [HDIUTIL, 'detach', observed['carrier']])
         if not self.detached(label + '-after'):
             raise ValueError('native APFS inspection did not restore the initial topology')
@@ -213,6 +217,10 @@ class MacImageLifecycle:
     def exercise(self, passphrase):
         case, expected = self.case, self.case.recipe['parameters']
         locked_uuid = self.create_image(passphrase)
+        if case.recipe['id'] == 'V09':
+            case.check('native-apfs-create-profile-match', self.apfs_create_profile == expected['native_profile']
+                       and self.source_unchanged())
+            return
         operands = [str(self.source), self.mountpoint]
         self.terminal('open', 'mount', operands, passphrase)
         self.volume = self.observe('opened')
@@ -254,5 +262,6 @@ def admit_image_case(case, identity, expected):
 
 def macos_image_case(case, inputs, identity, state):
     backend = case.recipe['parameters']['backend']
-    admit_image_case(case, identity, macos_image_recipe(backend))
+    expected = macos_apfs_metadata_recipe() if case.recipe['id'] == 'V09' else macos_image_recipe(backend)
+    admit_image_case(case, identity, expected)
     MacImageLifecycle(case, inputs, state, backend).run()

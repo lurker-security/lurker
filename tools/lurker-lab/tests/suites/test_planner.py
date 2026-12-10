@@ -184,12 +184,16 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         images = [row for row in rows if row['id'] == 'M01']
         install = next(row for row in rows if row['id'] == 'B05')
         self.assertEqual(frozen['catalog']['kind'], 'macos-images-pilot')
-        self.assertEqual(len(rows), 10)
+        self.assertEqual(len(rows), 11)
         self.assertEqual({row['key'].split('/')[2] for row in images}, {'apfs', 'apple'})
         for row in images:
             self.assertEqual(row['requires'], [install['key']])
             self.assertEqual(row['key'].split('/')[5], 'file')
             self.assertIn('macos-native-image', supported_operations('macos'))
+        [metadata] = [row for row in rows if row['id'] == 'V09']
+        self.assertEqual(metadata['key'], 'macos/V09/apfs/apfs/inner/file/login-user/cli/passphrase/aes/default')
+        self.assertEqual(metadata['requires'], [install['key']])
+        self.assertEqual(metadata['assertions'][-3:], ['new-apfs-volume-locked', 'native-apfs-create-profile-match', 'cleanup-complete'])
         self.assertNotIn('macos-native-image', supported_operations('freebsd'))
         self.assertIn('M01 Apple and APFS file cases', frozen['presentation']['limits'][0])
         with self.assertRaisesRegex(ValueError, 'requires the macOS host'):

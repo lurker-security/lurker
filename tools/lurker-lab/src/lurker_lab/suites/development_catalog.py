@@ -47,7 +47,7 @@ from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, fr
                                          linux_keyfile_regression_recipe)
 from .bsd_veracrypt_keyfile import ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_recipe
 from .bsd_destination_refusal import ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_recipe
-from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
+from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_apfs_metadata_recipe, macos_image_recipe
 from .macos_keyfile_case import macos_keyfile_recipe
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
 from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
@@ -255,6 +255,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                               netbsd_cgd_metadata_recipe()))
         if suite in {"macos-images", "macos-reopen"}:
             additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
+        if suite == 'macos-images':
+            additions.append(macos_apfs_metadata_recipe())
         if suite == "macos-reopen":
             additions.extend(macos_reopen_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
             additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)

@@ -9,6 +9,7 @@ OPERATION = 'macos-native-image'
 BACKENDS = ('apple', 'apfs')
 PAYLOAD = b'Lurker M01 native image persistence\n'
 SIZE_GB = '0.25'
+APFS_CREATE_PROFILE = {'encrypted': True, 'locked': True, 'encryption_migration': False, 'roles': []}
 
 
 def macos_image_recipe(backend):
@@ -42,3 +43,12 @@ def macos_image_recipe(backend):
             'artifact_kind': 'installed', 'timeout_seconds': 600, 'requires': [key_for('macos', 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': parameters, 'assertions': assertions}
+
+
+def macos_apfs_metadata_recipe():
+    recipe = macos_image_recipe('apfs')
+    checks = recipe['assertions'][:8]
+    checks.extend((assertion('native-apfs-create-profile-match'), assertion('cleanup-complete')))
+    parameters = recipe['parameters'] | {'native_profile': dict(APFS_CREATE_PROFILE)}
+    return recipe | {'id': 'V09', 'key': recipe['key'].replace('/M01/', '/V09/'), 'assertions': checks,
+                     'parameters': parameters}

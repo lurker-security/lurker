@@ -36,7 +36,7 @@ def image_topology(inventory, before, source):
             'volume': volume_id, 'mount': volumes[0].get('MountPoint')}
 
 
-def apfs_volume(data, topology, *, encrypted, locked):
+def apfs_volume(data, topology, *, encrypted, locked, include_profile=False):
     containers = native_plist(data).get('Containers')
     if not isinstance(containers, list) or len(containers) != 1 or not isinstance(containers[0], dict):
         raise ValueError('diskutil returned an ambiguous test APFS container')
@@ -51,7 +51,12 @@ def apfs_volume(data, topology, *, encrypted, locked):
     if (disk_identity(volume.get('DeviceIdentifier')) != topology['volume'] or volume.get('Roles') != []
             or volume.get('FileVault') is not encrypted or volume.get('Locked') is not locked):
         raise ValueError('test APFS volume encryption, lock or role differs from the recipe')
-    return {'uuid': uuid_identity(volume.get('APFSVolumeUUID')), 'encrypted': encrypted, 'locked': locked}
+    result = {'uuid': uuid_identity(volume.get('APFSVolumeUUID')), 'encrypted': encrypted, 'locked': locked}
+    if include_profile:
+        migration = volume.get('CryptoMigrationOn')
+        result['profile'] = {'encrypted': volume.get('Encryption') is True, 'locked': volume['Locked'],
+                             'encryption_migration': migration if type(migration) is bool else None, 'roles': volume['Roles']}
+    return result
 
 
 def mounted_volume(data, topology, volume, mountpoint):

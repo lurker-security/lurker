@@ -56,3 +56,17 @@ class MacImageEvidenceControls(unittest.TestCase):
             apfs_volume(raw, topology, encrypted=False, locked=False)
         with self.assertRaises(ValueError):
             apfs_volume(raw, topology, encrypted=True, locked=True)
+
+    def test_reads_the_native_apfs_encryption_and_migration_fields(self):
+        topology = image_topology(self.current, self.before, self.source) | {'mount': None}
+        volume, = self.apfs['Containers'][0]['Volumes']
+        volume.update(Locked=True, Encryption=True, CryptoMigrationOn=False)
+        def profile():
+            return apfs_volume(plistlib.dumps(self.apfs), topology, encrypted=True, locked=True,
+                               include_profile=True)['profile']
+
+        self.assertEqual(profile(), {'encrypted': True, 'locked': True, 'encryption_migration': False, 'roles': []})
+        volume.pop('CryptoMigrationOn')
+        self.assertIsNone(profile()['encryption_migration'])
+        volume['Encryption'] = False
+        self.assertIs(profile()['encrypted'], False)
