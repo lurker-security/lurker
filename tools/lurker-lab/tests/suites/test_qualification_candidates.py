@@ -60,13 +60,22 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_openbsd_softraid_metadata_binds_the_native_profile_to_ffs2(self):
         host = 'openbsd'
         catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='openbsd-softraid-metadata')
-        row, = (row for row in rows if row['id'] == 'V09')
+        profiles = {row['key'].split('/')[2]: row for row in rows if row['id'] == 'V09'}
+        self.assertEqual(set(profiles), {'softraid', 'raid1c'})
+        row = profiles['softraid']
         self.assertIn(row['key'], metadata_scope_keys(host))
         recipe = catalog['recipes'][row['recipe_sha256']]
         self.assertEqual(recipe['parameters']['native_profile']['kdf'], 'bcrypt-pbkdf')
         self.assertEqual(required_capabilities(recipe), {'setting.openbsd.memory-maps'})
         self.assertLess(row['assertions'].index('native-profile-match'), row['assertions'].index('original-ffs2-authenticated'))
         self.assertLess(row['assertions'].index('original-ffs2-authenticated'), row['assertions'].index('native-profile-stable'))
+        mirror = profiles['raid1c']
+        self.assertIn(mirror['key'], metadata_scope_keys(host))
+        mirror_recipe = catalog['recipes'][mirror['recipe_sha256']]
+        self.assertEqual(mirror_recipe['parameters']['native_profile']['member_count'], 2)
+        self.assertEqual(required_capabilities(mirror_recipe), {'setting.openbsd.memory-maps'})
+        self.assertLess(mirror['assertions'].index('original-ffs2-and-both-members-authenticated'),
+                        mirror['assertions'].index('native-profiles-stable'))
 
     def test_login_user_veracrypt_refuses_wrong_input_before_the_verified_reopen(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-userspace-veracrypt')

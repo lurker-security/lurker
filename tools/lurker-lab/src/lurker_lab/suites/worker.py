@@ -36,6 +36,7 @@ from .execution_order import execution_order
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
 from .native_report import publish_host_report
+from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
 from .qualification_scope import filesystem_scope
@@ -62,7 +63,7 @@ def required_capabilities(recipe):
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'macos':
         return set()
-    if recipe['operation'] in {'openbsd-preferences', OPENBSD_SOFTRAID_METADATA}:
+    if recipe['operation'] in {'openbsd-preferences', OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA}:
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'dragonfly-preferences':
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
@@ -165,6 +166,8 @@ def required_tools(recipe):
     if operation == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'python'}
     if operation == 'macos-veracrypt-profile':
+        return {'python'}
+    if operation == OPENBSD_RAID1C_METADATA:
         return {'python'}
     if operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile', 'bsd-file-destination-refusal',
                      'linux-userspace-veracrypt-refusal',

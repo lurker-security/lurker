@@ -1,0 +1,25 @@
+"""Freeze the OpenBSD RAID1C native metadata case."""
+
+from .catalog import assertion, key_for
+from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
+
+
+OPERATION = 'openbsd-raid1c-metadata'
+
+
+def openbsd_raid1c_metadata_recipe():
+    host = 'openbsd'
+    checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable',
+                                           'create-terminal-protocol')]
+    checks.extend((assertion('create-exit', 0), assertion('created-members-and-descriptor'),
+                   assertion('created-native-resources-released'), assertion('native-profiles-match'),
+                   assertion('open-terminal-protocol'), assertion('open-exit', 0),
+                   assertion('original-ffs2-and-both-members-authenticated'), assertion('close-exit', 0),
+                   assertion('native-resources-released'), assertion('native-profiles-stable'), assertion('cleanup-complete')))
+    profile = {name: value for name, value in CRYPTO_PROFILE.items() if name != 'member_index'}
+    profile.update(format='raid1c', member_count=2)
+    return {'schema': 1, 'key': 'openbsd/V09/raid1c/ufs2/inner/file/mixed/cli/passphrase/aes/default',
+            'host': host, 'id': 'V09', 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
+            'timeout_seconds': 1200, 'requires': [key_for(host, 'B05')], 'fixture': 'private-files',
+            'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
+            'parameters': {'native_profile': profile}, 'assertions': checks}

@@ -75,6 +75,7 @@ from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_preferences_
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_preferences_recipe
+from .openbsd_raid1c_recipe import openbsd_raid1c_metadata_recipe
 from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
@@ -337,7 +338,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(dragonfly_luks1_profile_recipe(cipher, credential) for cipher in DRAGONFLY_LUKS1_CIPHERS
                              for credential in DRAGONFLY_LUKS1_CREDENTIALS)
         if suite == 'openbsd-softraid-metadata':
-            additions.append(openbsd_softraid_metadata_recipe())
+            additions.extend((openbsd_softraid_metadata_recipe(), openbsd_raid1c_metadata_recipe()))
         if suite == 'linux-veracrypt-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in VERACRYPT_METADATA_PROFILES)
         if suite == 'bsd-veracrypt-metadata':

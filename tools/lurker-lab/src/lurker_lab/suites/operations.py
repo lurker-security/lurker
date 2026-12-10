@@ -74,6 +74,8 @@ from .openbsd_install import cycle_openbsd, install_openbsd
 from .openbsd_cryfs_case import openbsd_cryfs_case
 from .openbsd_cryfs_recipe import OPERATION as OPENBSD_CRYFS_AUTHORIZATION
 from .openbsd_preferences import OPERATION as OPENBSD_PREFERENCES, openbsd_preferences_case
+from .openbsd_raid1c_case import openbsd_raid1c_metadata_case
+from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA
 from .openbsd_softraid_case import openbsd_softraid_metadata_case
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .bsd_reader_case import bsd_reader_case
@@ -143,7 +145,7 @@ def supported_operations(host_id):
                        NETBSD_PREFERENCES})
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
-                       OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA})
+                       OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
@@ -197,6 +199,8 @@ def execute_case(case, context):
         return openbsd_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == OPENBSD_SOFTRAID_METADATA:
         return openbsd_softraid_metadata_case(case, inputs, identity, state, context["lock"])
+    if operation == OPENBSD_RAID1C_METADATA:
+        return openbsd_raid1c_metadata_case(case, inputs, identity, state, context["lock"])
     if operation in {OPENBSD_READER_IMPORT, FREEBSD_READER_IMPORT}:
         return bsd_reader_case(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == NETBSD_CRYFS_MAPPING:
