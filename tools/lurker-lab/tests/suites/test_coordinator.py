@@ -1,4 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -8,7 +9,7 @@ from threading import Barrier, Lock, Semaphore
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.inventory import HOST_IDS
@@ -17,7 +18,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.suites import worker
 from lurker_lab.suites.commands import retained_children
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.coordinator import collect_host, collect_round, observe_host, prepare_transfer, run_pilot, start_round
+from lurker_lab.suites.coordinator import collect_host, collect_round, host_clock_problem, observe_host, prepare_transfer, run_pilot, start_round
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.evidence_transfer import pack_bundle, unpack_bundle
@@ -36,6 +37,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.host = self.site.hosts["debian"]
         self.identity = self.fixture.identity
         self.frozen = self.fixture.frozen
+        self.clock = self.enterContext(patch("lurker_lab.suites.coordinator.host_clock_problem", return_value=None))
 
     def transfer(self, transport, python, path, remote_root):
         return str(Path(remote_root) / (sha256_file(path) + Path(path).suffix))
@@ -80,6 +82,25 @@ class DurableCoordinatorTests(unittest.TestCase):
                 start_round(self.root, self.site)
             collect.assert_not_called()
         self.assertEqual(output.getvalue(), f'qualification_round={self.root.name}\n')
+
+    def test_unsynchronized_target_clock_blocks_before_the_host_lock(self):
+        self.clock.return_value = "Synchronize both clocks."
+        with patch("lurker_lab.suites.coordinator.HostLock") as lock, redirect_stdout(StringIO()) as output:
+            result = observe_host(self.root, self.site, self.host, self.identity, wait=False)
+        self.assertEqual(result, {"status": "blocked", "reason": "Synchronize both clocks.", "lock_retained": False})
+        self.assertIn("Synchronize both clocks.", output.getvalue())
+        self.assertFalse((self.root / "launch/debian/owner.json").exists())
+        lock.assert_not_called()
+
+    def test_clock_comparison_allows_request_time_and_rejects_large_skew_in_both_directions(self):
+        transport = Mock()
+        publish = "lurker_lab.suites.coordinator.utc_now"
+        earlier = datetime.fromtimestamp(1796896000, timezone.utc)
+        later = datetime.fromtimestamp(1796896015, timezone.utc)
+        for target, blocked in ((1796895940, False), (1796896075, False), (1796895939, True), (1796896076, True)):
+            with self.subTest(target=target), patch(publish, side_effect=[earlier, later]):
+                transport.run.return_value.stdout = f"{target}\n".encode()
+                self.assertEqual(host_clock_problem(transport) is not None, blocked)
 
     def start(self):
         def observation(*args):

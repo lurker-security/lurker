@@ -5,6 +5,7 @@ from contextlib import nullcontext
 import hashlib
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import tarfile
@@ -54,6 +55,21 @@ with (path.parent/'guard').open('a+b') as guard:
  assert record['manifest_sha256']==manifest_sha
  print(json.dumps(record))
 '''
+
+
+def host_clock_problem(transport):
+    before = utc_now().timestamp()
+    try:
+        observed = transport.run(["/bin/date", "+%s"], timeout=15).stdout.strip()
+    except (OSError, RuntimeError):
+        return "Cannot read the target clock over SSH. Check the SSH connection and /bin/date."
+    after = utc_now().timestamp()
+    if re.fullmatch(rb"[0-9]{1,11}", observed) is None or after < before:
+        return "Cannot compare the coordinator and target clocks. Check the system time on both hosts."
+    target = int(observed)
+    if target < before - 60 or target > after + 60:
+        return f"Target clock differs by more than 60 seconds. Coordinator epoch {int(after)}, target epoch {target}. Synchronize both clocks."
+    return None
 
 
 def frozen_for_site(root, site):
@@ -131,6 +147,12 @@ def observe_host(root, site, host, identity, *, wait):
                         raise ValueError("qualification lock claim has a different identity")
                     token = claim["token"]
                 else:
+                    problem = host_clock_problem(transport)
+                    if problem:
+                        record = {"status": "blocked", "reason": problem, "lock_retained": False}
+                        atomic_json(local / "state.json", record)
+                        print(host.id + " qualification blocked. " + problem, flush=True)
+                        return record
                     token = uuid.uuid4().hex
                     atomic_json(claim_path, {"schema": 1, "token": token, "round": plan["round"], "identity": identity.record()})
                 HostLock(transport, identity, token, plan["round"]).acquire()
