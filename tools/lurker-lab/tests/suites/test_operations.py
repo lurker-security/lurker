@@ -47,7 +47,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                        "bsd-veracrypt-refusal", "bsd-veracrypt-profile"}
         self.assertEqual(supported_operations("dragonflybsd"),
                          bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences",
-                                     "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "storage-option-refusal"})
+                                     "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "storage-option-refusal",
+                                     "dragonfly-luks1-profile"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})

@@ -20,11 +20,17 @@ from .storage_recipe import storage_case_recipe
 
 class DragonFlyStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
-        expected = storage_case_recipe('dragonflybsd', case.recipe['id'])
+        identifier = case.recipe['id']
+        if identifier == 'V09':
+            profile = case.recipe['parameters']['profile']
+            expected = storage_case_recipe('dragonflybsd', identifier, backend=profile['backend'],
+                                           credential=profile['credential'], cipher=profile['cipher'])
+        else:
+            expected = storage_case_recipe('dragonflybsd', identifier)
         if (identity.host_id != 'dragonflybsd' or identity.system != 'DragonFly' or platform.system() != 'DragonFly'
                 or platform.machine() != 'x86_64' or identity.sudo != '/usr/local/bin/sudo'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid or case.status != 'PASS' or case.retained
-                or case.recipe['id'] not in {'S03', 'S04', 'R01', 'R04', 'R08', 'V01', 'V04', 'V05', 'V06', 'V08'}
+                or identifier not in {'S03', 'S04', 'R01', 'R04', 'R08', 'V01', 'V04', 'V05', 'V06', 'V08', 'V09'}
                 or case.recipe != expected
                 or case.planned['key'] != expected['key'] or not isinstance(owner, dict)
                 or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
@@ -46,6 +52,7 @@ class DragonFlyStorageFixture(StorageFixture):
         self.environment, self.owner = dict(environment), load_json(json_bytes(owner))
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.configured_close = expected['id'] == 'R04'
+        self.profile_cipher = expected['parameters']['profile']['cipher']
         self.base, self.scope = DRAGONFLY_FIXTURE_BASE, DRAGONFLY_FIXTURE_SCOPE
         self.python = administrator_python()
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
@@ -54,7 +61,7 @@ class DragonFlyStorageFixture(StorageFixture):
         self.probe.dragonfly_authority = self.observe_mount_as_administrator
 
     def source_program(self):
-        return administrator_dragonfly_fixture_source(configured_close=self.configured_close)
+        return administrator_dragonfly_fixture_source(configured_close=self.configured_close, profile_cipher=self.profile_cipher)
 
     def observe_mount_as_administrator(self, path):
         if self.claim is None or path != self.claim['mountpoint']:
@@ -87,6 +94,7 @@ class DragonFlyStorageFixture(StorageFixture):
     def validate_response(self, action, value):
         claim, state = value['claim'], value['state']
         if (claim.get('configured_close') is not self.configured_close or claim.get('luks_format') != 'luks1'
+                or claim.get('profile_cipher', 'aes') != self.profile_cipher
                 or type(state.get('sequence')) is not int or not 1 <= state['sequence'] < 1000000):
             raise ValueError('DragonFly fixture changed its close policy or native state')
         if action != 'inspect' and (state['pending_action'] is not None

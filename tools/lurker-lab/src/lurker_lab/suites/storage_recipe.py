@@ -12,7 +12,14 @@ from .storage_commands import default_storage_profile
 UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 
 
-def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, credential=None):
+def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, credential=None, cipher=None):
+    if identifier == 'V09' and host == 'dragonflybsd':
+        from .dragonfly_luks1_recipe import dragonfly_luks1_profile_recipe
+        if filesystem is not None or backend != 'luks1':
+            raise ValueError('DragonFly V09 requires LUKS1 on its default UFS1')
+        return dragonfly_luks1_profile_recipe(cipher, credential)
+    if cipher is not None:
+        raise ValueError('This CLI storage recipe has no selectable cipher')
     linux_backend = 'luks' if backend is None else backend
     if identifier == 'L03':
         from .linux_force_recipe import linux_force_recipe

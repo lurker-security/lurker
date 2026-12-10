@@ -5,6 +5,8 @@ from pathlib import Path
 import stat
 
 from lurker_lab.environment.resources import volume
+from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
+from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
 
@@ -135,6 +137,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
+    elif operation == DRAGONFLY_LUKS1_PROFILE:
+        allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
     elif operation in {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",
                       "linux-luks-metadata", "linux-veracrypt-metadata"} or (operation == 'storage-option-refusal' and host_id != 'macos'):

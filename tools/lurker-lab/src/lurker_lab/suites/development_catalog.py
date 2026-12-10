@@ -31,6 +31,8 @@ from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_abi import dragonfly_abi_recipe
+from .dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
+from .dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
                            cms_shared_recipe, gpg_mixed_recipe, gpg_passphrase_recipe,
                            gpg_recipient_recipe)
@@ -97,7 +99,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
-                      "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata")
+                      "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
@@ -118,6 +120,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "directory-metadata-pilot": "directory-metadata", "userspace-veracrypt-pilot": "linux-userspace-veracrypt",
                   "storage-options-pilot": "storage-options", "bsd-file-refusals-pilot": "bsd-file-refusals",
                   "bsd-veracrypt-metadata-pilot": "bsd-veracrypt-metadata",
+                  "dragonfly-luks1-metadata-pilot": "dragonfly-luks1-metadata",
                   "bsd-file-storage-pilot": "bsd-file-storage", "bsd-directory-storage-pilot": "bsd-directory-storage"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
@@ -166,6 +169,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('VeraCrypt metadata development selection requires Linux hosts')
     if suite == 'bsd-veracrypt-metadata' and not set(hosts) <= BSD_VERACRYPT_PROFILE_HOSTS:
         raise ValueError('Native VeraCrypt metadata requires FreeBSD or OpenBSD hosts')
+    if suite == 'dragonfly-luks1-metadata' and set(hosts) != {'dragonflybsd'}:
+        raise ValueError('DragonFly LUKS1 metadata requires the DragonFly BSD host')
     if suite == 'linux-userspace-veracrypt' and not set(hosts) <= LINUX:
         raise ValueError('Login-user VeraCrypt selection requires Linux hosts')
     if suite == 'directory-metadata' and not set(hosts) <= DIRECTORY_METADATA_HOSTS:
@@ -323,6 +328,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(keyslot_payload_recipe(host, backend) for backend in ("luks1", "luks"))
         if suite == 'linux-luks-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
+        if suite == 'dragonfly-luks1-metadata':
+            additions.extend(dragonfly_luks1_profile_recipe(cipher, credential) for cipher in DRAGONFLY_LUKS1_CIPHERS
+                             for credential in DRAGONFLY_LUKS1_CREDENTIALS)
         if suite == 'linux-veracrypt-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in VERACRYPT_METADATA_PROFILES)
         if suite == 'bsd-veracrypt-metadata':

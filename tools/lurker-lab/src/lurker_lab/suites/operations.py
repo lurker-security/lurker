@@ -35,6 +35,8 @@ from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE, freebsd_g
 from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
+from .dragonfly_luks1_case import dragonfly_luks1_profile_case
+from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .linux_smoke import cli_smoke
 from .macos_release import build_macos
 from .macos_install import cycle_macos, install_macos
@@ -119,7 +121,7 @@ def supported_operations(host_id):
     if host_id in BSD_VERACRYPT_PROFILE_HOSTS:
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
-        result.update({DRAGONFLY_GO_ABI, DRAGONFLY_PREFERENCES, 'cli-storage', 'helper-storage', 'sqlite-profile'})
+        result.update({DRAGONFLY_GO_ABI, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_PREFERENCES, 'cli-storage', 'helper-storage', 'sqlite-profile'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id in STORAGE_OPTION_HOSTS:
@@ -167,6 +169,8 @@ def execute_case(case, context):
         return SOURCE[operation](case, inputs)
     if operation == DRAGONFLY_GO_ABI:
         return run_dragonfly_abi(case, inputs, identity, context["roots"])
+    if operation == DRAGONFLY_LUKS1_PROFILE:
+        return dragonfly_luks1_profile_case(case, inputs, identity, state, context["lock"])
     if operation == DRAGONFLY_PREFERENCES:
         return dragonfly_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == "gentoo-ufs1-device":

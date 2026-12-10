@@ -19,6 +19,7 @@ from lurker_lab.suites.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
 from lurker_lab.suites.qualification_scope import metadata_scope_keys, refusal_scope_keys, storage_scope_keys
+from lurker_lab.suites.storage_commands import storage_cli_command
 from lurker_lab.suites.storage_recipe import storage_case_recipe
 from lurker_lab.suites.terminal_worker import output_options
 from lurker_lab.suites.worker import required_capabilities
@@ -27,6 +28,22 @@ from lurker_lab.suites.worker import required_capabilities
 class QualificationCandidateTests(unittest.TestCase):
     def setUp(self):
         self.registered = {host: supported_operations(host) for host in HOST_IDS}
+
+    def test_dragonfly_luks1_profiles_freeze_the_native_cipher_and_authenticate_ufs1(self):
+        host = 'dragonflybsd'
+        catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='dragonfly-luks1-metadata')
+        rows = [row for row in rows if row['id'] == 'V09']
+        self.assertEqual({row['key'] for row in rows}, {key for key in metadata_scope_keys(host) if '/luks1/' in key})
+        self.assertEqual(len(rows), 6)
+        for row in rows:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            cipher = recipe['parameters']['profile']['cipher']
+            argv = storage_cli_command(host, '/usr/local/bin/lurker', 'create', '/private/image', '/private/mnt',
+                                       create_profile=recipe['parameters']['create_profile'])
+            self.assertEqual(argv, ['/usr/local/bin/lurker', 'create', '--type', 'luks1', '--cipher', cipher, '/private/image', '0.5'])
+            self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
+            self.assertLess(row['assertions'].index('original-ufs1-authenticated'),
+                            row['assertions'].index('original-resources-released'))
 
     def test_bsd_veracrypt_profiles_cover_all_ciphers_and_both_credential_types(self):
         hosts = ['freebsd', 'openbsd']
