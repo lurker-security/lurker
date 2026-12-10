@@ -29,6 +29,22 @@ class UfsDeviceFixtureControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unknown owned device fixture filesystem'):
             administrator_ufs_device_source(filesystem='ufs1', luks_format='unknown')
 
+    def test_ufs2_fixture_freezes_driver_digest_before_accepting_a_request(self):
+        digest = 'a' * 64
+        for luks_format in ('luks1', 'luks2', 'tcrypt'):
+            with self.subTest(luks_format=luks_format):
+                program = administrator_ufs_device_source(filesystem='ufs2', luks_format=luks_format,
+                                                          ufs2_driver_sha256=digest)
+                self.assertIn(f"ufs2_driver_sha256={digest!r}", program)
+                self.assertIn('def linux_original_process_absence(', program)
+                result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{}',
+                                        capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(json.loads(result.stdout)['state'], 'refused')
+        for filesystem, invalid_digest in [('ufs2', None), ('ufs2', 'a' * 63), ('ufs1', digest), ('btrfs', '')]:
+            with self.subTest(filesystem=filesystem, digest=invalid_digest), self.assertRaises(ValueError):
+                administrator_ufs_device_source(filesystem=filesystem, ufs2_driver_sha256=invalid_digest)
+
     def test_tcrypt_profile_requires_distinct_original_header_bytes_at_both_ends(self):
         with tempfile.NamedTemporaryFile() as image:
             image.truncate(UFS_DEVICE_BYTES)
