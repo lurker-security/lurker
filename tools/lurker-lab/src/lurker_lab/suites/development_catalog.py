@@ -17,6 +17,7 @@ from .linux_directory_wrong_credential import linux_directory_wrong_credential_r
 from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
 from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
 from .dragonfly_preferences import dragonfly_preferences_recipe
+from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
 from .directory_preferences import directory_destination_recipe, directory_wrong_credential_recipe
 from .credential_recipe import credential_smoke_recipe
@@ -299,7 +300,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             elif host == 'dragonflybsd':
                 directory_fixtures = [dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES]
             for fixture in directory_fixtures:
-                additions.extend((directory_wrong_credential_recipe(fixture), directory_destination_recipe(fixture)))
+                additions.extend((directory_wrong_credential_recipe(fixture), directory_busy_recipe(fixture),
+                                  directory_destination_recipe(fixture)))
         if suite == "linux-cross-mode":
             additions.append(cross_mode_recipe(host))
         if suite == "linux-ufs2-namespace":

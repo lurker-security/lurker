@@ -3,6 +3,7 @@
 import os
 import platform
 
+from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
 
 from .directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
@@ -78,6 +79,8 @@ def openbsd_preferences_case(case, inputs, identity, state, owner):
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
         expected = directory_wrong_credential_recipe(expected)
+    elif case.recipe['id'] == 'V06':
+        expected = directory_busy_recipe(expected)
     elif case.recipe['id'] == 'V07':
         expected = directory_destination_recipe(expected)
     if (identity.system != 'OpenBSD' or platform.system() != 'OpenBSD' or identity.host_id != 'openbsd'

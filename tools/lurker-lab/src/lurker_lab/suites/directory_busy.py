@@ -23,7 +23,8 @@ def directory_busy_recipe(preferences):
               assertion('busy-terminal-protocol'), assertion('busy-exit', 1), assertion('busy-diagnostic'),
               assertion('busy-source-and-mount-unchanged'), assertion('busy-payload-unchanged'),
               assertion('busy-consumer-released')]
-    parameters = preferences['parameters'] | {'private_diagnostics': {'busy': {'busy-close-refused': DIAGNOSTIC}}}
+    diagnostic = 'Device busy' if preferences['parameters']['backend'] == 'pefs' else DIAGNOSTIC
+    parameters = preferences['parameters'] | {'private_diagnostics': {'busy': {'busy-close-refused': diagnostic}}}
     return preferences | {'id': 'V06', 'suite': 'storage', 'key': preferences['key'].replace('/R02/', '/V06/'),
                           'parameters': parameters, 'assertions': original[:offset] + checks + original[offset:]}
 

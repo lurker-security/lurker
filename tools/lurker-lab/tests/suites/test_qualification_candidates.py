@@ -55,6 +55,24 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('wrong-native-resources-absent'), checks.index('second-preferences-match'))
             self.assertIn('native-inventory-restored', checks)
 
+    def test_bsd_directory_busy_close_releases_the_consumer_before_reopen(self):
+        hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
+        catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
+        routes = [row for row in rows if row['id'] == 'V06']
+        self.assertEqual(len(routes), 9)
+        for host in hosts:
+            expected = {key for key in refusal_scope_keys(host) if '/V06/' in key and '/file-backed-dir/' in key}
+            self.assertEqual({row['key'] for row in routes if row['host'] == host}, expected)
+        for route in routes:
+            checks = route['assertions']
+            self.assertLess(checks.index('busy-consumer-admitted'), checks.index('busy-exit'))
+            self.assertLess(checks.index('busy-payload-unchanged'), checks.index('busy-consumer-released'))
+            self.assertLess(checks.index('busy-consumer-released'), checks.index('first-close-exit'))
+            self.assertIn('native-inventory-restored', checks)
+            if '/pefs/' in route['key']:
+                recipe = catalog['recipes'][route['recipe_sha256']]
+                self.assertEqual(recipe['parameters']['private_diagnostics'], {'busy': {'busy-close-refused': 'Device busy'}})
+
     def test_round_contains_platform_and_regression_recipes_with_their_dependencies(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)
         self.assertEqual(catalog["kind"], "qualification")
