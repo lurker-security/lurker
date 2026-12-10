@@ -167,6 +167,20 @@ class PrivateX11InputProcessTests(unittest.TestCase):
                                 {'action': 'focus'}, cwd=self.root, environment=self.environment | {'LD_PRELOAD': '/tmp/other'})
             launch.assert_not_called()
 
+    def test_fixed_size_text_can_match_a_tool_version_in_the_search_path(self):
+        self.environment['PATH'] += ':/opt/jdk-25.0.5/bin'
+        child = self.launch('import sys\nassert sys.stdin.buffer.read() == b"0.5"',
+                            {'action': 'text', 'text': b'0.5'})
+        result = child.observe(5)
+        self.assertEqual((result['status'], result['input_complete'], result['exit']), ('passed', True, 0))
+
+    def test_a_private_credential_in_the_search_path_is_still_refused(self):
+        self.environment['PATH'] += ':/opt/' + self.secret.decode()
+        with patch('lurker_lab.suites.x11_input_process.subprocess.Popen') as launch:
+            with self.assertRaisesRegex(ValueError, 'occurs in public launch inputs'):
+                self.launch('raise SystemExit(0)')
+            launch.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

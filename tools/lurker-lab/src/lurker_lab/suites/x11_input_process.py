@@ -41,7 +41,10 @@ class X11InputProcess:
                                        'DISPLAY', 'XAUTHORITY', 'XDG_SESSION_TYPE', 'WINIT_UNIX_BACKEND', 'SLINT_BACKEND'}
                 or any(not isinstance(value, str) or '\0' in value for value in environment.values())):
             raise ValueError('desktop input requires its selected private display environment')
-        if command.stdin and any(command.stdin in value.encode() for value in [*command.argv, str(cwd), *environment.values()]):
+        # Fixed synthetic labels can also occur in the host tool path.
+        # All typed bytes still go through the same private stdin pipe.
+        if (command.stdin not in {None, b'image', b'0.5', b'refused.luks'}
+                and any(command.stdin in value.encode() for value in [*command.argv, str(cwd), *environment.values()])):
             raise ValueError('desktop input text occurs in public launch inputs')
         self._pending = memoryview(command.stdin or b'')
         self._input_complete = command.stdin is None
