@@ -41,6 +41,24 @@ NetBSD and FreeBSD reported ready. NetBSD passed the package cycle with product 
 
 OpenBSD reported ready. The package cycle stays open because the native packaging check rejected a VeraCrypt runtime dependency. See the [OpenBSD results in the completion checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md).
 
+## Setup and package handoff
+
+Each native pilot below records the SHA-256 digest of its Apply receipt. The archived native recheck verified the host and boot, profile, package versions, selected tools, and capabilities. The recorded product commit and tree match the detached build input. The editable checkout can stay on the developer's branch. Apply records the changes it made. Use the receipt and the pilot to inspect the complete observations.
+
+| Host | Apply operation | Apply digest prefix | Native pilot | Build, install, and restore |
+| --- | --- | --- | --- | --- |
+| Debian | `20261210T190651Z-adc45318` | `3a3da86d319f` | `pilot-20261210T190709Z-153e4f28` | Pass |
+| Ubuntu | `20261209T183658Z-54f33daa` | `772573ff66d3` | `pilot-20261209T183756Z-0b84b582` | Pass |
+| Arch Linux | `20261209T192319Z-a22bd14d` | `a79e36b5c57f` | `pilot-20261209T192516Z-de50906d` | Pass |
+| Fedora | `20261209T190505Z-119b0d32` | `996155929519` | `pilot-20261209T190538Z-729b0666` | Pass |
+| openSUSE Leap | `20261209T183825Z-f492f103` | `60e46cf550d4` | `pilot-20261209T183951Z-edd1ec28` | Pass |
+| Gentoo | `20261209T194837Z-f1ca43a1` | `595c56e4be84` | `pilot-20261209T194948Z-fec820e6` | Pass |
+| FreeBSD | `20261209T200302Z-f9b882c4` | `29094181077d` | `pilot-20261209T200317Z-a789c455` | Pass |
+| NetBSD | `20261210T094246Z-6eb82d0d` | `57123c1c224c` | `pilot-20261210T094303Z-9b12be25` | Pass |
+| OpenBSD | `20261210T021845Z-7cc04dc5` | `29adf6bc7f1b` | `pilot-20261210T021923Z-025fcf3a` | B04 stopped at the VeraCrypt dependency. B05 and B06 were blocked. |
+| DragonFly BSD | `20261209T183821Z-c09a5680` | `64657371ee4b` | `pilot-20261209T183914Z-2d681928` | Pass |
+| arm64 macOS | `20261209T173344Z-87825401` | `abfbe6ba0814` | `pilot-20261209T173440Z-bdbb9edc` | Pass on the standing Mac |
+
 ## Capacity
 
 Stock Debian Apply `20261210T163639Z-b980a374` used tool revision `dfba5a32`. The lab operator assigned a temporary source filesystem with 134,217,728 available bytes. Setup required 2,147,483,648 bytes on that filesystem. It reported the source path, both byte counts, the host and boot identities, and the requested product revision. It exited 2 before it cloned or changed packages. The package inventory hash stayed the same, and the host lock was released. The lab operator removed the temporary filesystem.
