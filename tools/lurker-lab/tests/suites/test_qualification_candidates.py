@@ -11,7 +11,7 @@ from lurker_lab.suites.development_catalog import DIRECTORY_METADATA_HOSTS, deve
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
-from lurker_lab.suites.qualification_scope import metadata_scope_keys
+from lurker_lab.suites.qualification_scope import metadata_scope_keys, refusal_scope_keys
 from lurker_lab.suites.worker import required_capabilities
 
 
@@ -40,6 +40,20 @@ class QualificationCandidateTests(unittest.TestCase):
                 routes = [row for row in rows if row['id'] == 'V02']
                 self.assertEqual(len(routes), 3)
                 self.assertEqual(routes, [row for row in combined if row['id'] == 'V02' and f'/{filesystem}/' in row['key']])
+
+    def test_bsd_directory_wrong_passphrase_checks_default_backings_and_reopens(self):
+        hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
+        _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
+        routes = [row for row in rows if row['id'] == 'V04']
+        self.assertEqual(len(routes), 9)
+        for host in hosts:
+            expected = {key for key in refusal_scope_keys(host) if '/V04/' in key and '/file-backed-dir/' in key}
+            self.assertEqual({row['key'] for row in routes if row['host'] == host}, expected)
+        for route in routes:
+            checks = route['assertions']
+            self.assertLess(checks.index('first-detached'), checks.index('wrong-exit'))
+            self.assertLess(checks.index('wrong-native-resources-absent'), checks.index('second-preferences-match'))
+            self.assertIn('native-inventory-restored', checks)
 
     def test_round_contains_platform_and_regression_recipes_with_their_dependencies(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)

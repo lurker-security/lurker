@@ -18,7 +18,7 @@ from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
 from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
 from .dragonfly_preferences import dragonfly_preferences_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
-from .directory_preferences import directory_destination_recipe
+from .directory_preferences import directory_destination_recipe, directory_wrong_credential_recipe
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
@@ -289,16 +289,17 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(bsd_destination_recipe(host, backend) for backend in BSD_DESTINATION_ROUTES[host])
             if host == 'macos':
                 additions.extend(macos_storage_refusal_recipe(key) for key in refusal_scope_keys(host) if '/V08/' not in key)
-            elif host == 'freebsd':
-                additions.extend(directory_destination_recipe(freebsd_preferences_recipe(backend))
-                                 for backend in FREEBSD_PREFERENCES_BACKENDS)
+            directory_fixtures = []
+            if host == 'freebsd':
+                directory_fixtures = [freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS]
             elif host == 'netbsd':
-                additions.append(directory_destination_recipe(netbsd_preferences_recipe()))
+                directory_fixtures = [netbsd_preferences_recipe()]
             elif host == 'openbsd':
-                additions.append(directory_destination_recipe(openbsd_preferences_recipe()))
+                directory_fixtures = [openbsd_preferences_recipe()]
             elif host == 'dragonflybsd':
-                additions.extend(directory_destination_recipe(dragonfly_preferences_recipe(backend))
-                                 for backend in DIRECTORY_ENGINES)
+                directory_fixtures = [dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES]
+            for fixture in directory_fixtures:
+                additions.extend((directory_wrong_credential_recipe(fixture), directory_destination_recipe(fixture)))
         if suite == "linux-cross-mode":
             additions.append(cross_mode_recipe(host))
         if suite == "linux-ufs2-namespace":

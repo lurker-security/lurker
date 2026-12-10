@@ -5,7 +5,8 @@ import platform
 
 from .directory_credential_recipe import directory_credential_recipe
 
-from .directory_preferences import DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe
+from .directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
+                                    directory_wrong_credential_recipe)
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .openbsd_guard import administrator_python, root_path
@@ -75,6 +76,8 @@ def openbsd_preferences_case(case, inputs, identity, state, owner):
     expected = openbsd_preferences_recipe()
     if case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
+    elif case.recipe['id'] == 'V04':
+        expected = directory_wrong_credential_recipe(expected)
     elif case.recipe['id'] == 'V07':
         expected = directory_destination_recipe(expected)
     if (identity.system != 'OpenBSD' or platform.system() != 'OpenBSD' or identity.host_id != 'openbsd'

@@ -6,7 +6,8 @@ import platform
 from .directory_credential_recipe import directory_credential_recipe
 from .directory_profile import directory_profile_recipe
 
-from .directory_preferences import DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe
+from .directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
+                                    directory_wrong_credential_recipe)
 from .dragonfly_plain_hammer2 import administrator_dragonfly_plain_hammer2_source
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .mount_paths import mount_root_metadata
@@ -83,6 +84,8 @@ def dragonfly_preferences_case(case, inputs, identity, state, owner):
     expected = dragonfly_preferences_recipe(case.recipe['parameters']['backend'])
     if case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
+    elif case.recipe['id'] == 'V04':
+        expected = directory_wrong_credential_recipe(expected)
     elif case.recipe['id'] == 'V07':
         expected = directory_destination_recipe(expected)
     elif case.recipe['id'] == 'V09':
