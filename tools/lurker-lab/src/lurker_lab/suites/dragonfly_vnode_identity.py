@@ -15,32 +15,24 @@ def decode_dragonfly_vnode(packet, expected_unit, source, identity):
     return {'unit': unit, 'source': source, 'device': device, 'inode': inode}
 
 
-def dragonfly_vnode_identity(vnode, source):
+def read_dragonfly_vnode(vnode):
     import fcntl
     import os
-    from pathlib import Path
     import platform
     import re
     import stat
     import struct
 
     name = re.fullmatch(r'/dev/vn(0|[1-9][0-9]{0,7})', vnode)
-    path = Path(source)
     if (platform.system() != 'DragonFly' or platform.machine() != 'x86_64' or os.geteuid() != 0
-            or name is None or not path.is_absolute() or path != path.resolve(strict=True)):
-        raise ValueError('DragonFly vnode identity requires its native administrator, unit, and source path')
-
-    def file_binding(info):
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-            raise ValueError('DragonFly vnode source must be a single-link regular file')
-        return {'device': info.st_dev, 'inode': info.st_ino}
+            or name is None):
+        raise ValueError('DragonFly vnode identity requires its native administrator and unit')
 
     def node_binding(info):
         if not stat.S_ISCHR(info.st_mode) or info.st_uid != 0:
             raise ValueError('DragonFly vnode is not an administrator-owned character device')
         return info.st_dev, info.st_ino, info.st_rdev
 
-    identity = file_binding(path.lstat())
     original = node_binding(os.lstat(vnode))
     descriptor = os.open(vnode, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     try:
@@ -51,10 +43,30 @@ def dragonfly_vnode_identity(vnode, source):
         command = 0xc0000000 | (len(packet) << 16) | (ord('F') << 8) | 6
         if node_binding(os.fstat(descriptor)) != original or fcntl.ioctl(descriptor, command, packet, True) != 0:
             raise ValueError('DragonFly vnode descriptor observation failed')
-        observed = decode_dragonfly_vnode(packet, int(name[1]), str(path), identity)
-        if (node_binding(os.fstat(descriptor)) != original or node_binding(os.lstat(vnode)) != original
-                or file_binding(path.lstat()) != identity):
-            raise ValueError('DragonFly vnode or backing file changed during observation')
-        return observed | {'path': vnode, 'rdev': original[2]}
+        unit = struct.unpack_from('@i', packet)[0]
+        if unit != int(name[1]) or node_binding(os.fstat(descriptor)) != original or node_binding(os.lstat(vnode)) != original:
+            raise ValueError('DragonFly vnode changed during observation')
+        return unit, original[2], packet
     finally:
         os.close(descriptor)
+
+
+def dragonfly_vnode_identity(vnode, source):
+    from pathlib import Path
+    import stat
+
+    path = Path(source)
+    if not path.is_absolute() or path != path.resolve(strict=True):
+        raise ValueError('DragonFly vnode requires its original canonical source path')
+
+    def file_binding(info):
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError('DragonFly vnode source must be a single-link regular file')
+        return {'device': info.st_dev, 'inode': info.st_ino}
+
+    identity = file_binding(path.lstat())
+    unit, rdev, packet = read_dragonfly_vnode(vnode)
+    observed = decode_dragonfly_vnode(packet, unit, str(path), identity)
+    if file_binding(path.lstat()) != identity:
+        raise ValueError('DragonFly vnode backing file changed during observation')
+    return observed | {'path': vnode, 'rdev': rdev}
