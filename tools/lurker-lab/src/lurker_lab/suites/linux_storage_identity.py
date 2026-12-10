@@ -4,6 +4,7 @@ import inspect
 
 from lurker_lab.common.records import json_bytes,reject_constant,unique_object
 from .bundles import load_json
+from .linux_apfs_identity import apfs_object_checksum, decode_apfs_superblock, linux_apfs_identity
 from .linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
 from .linux_crypt_target import decode_crypt_status,linux_crypt_target
 from .linux_exfat_identity import decode_exfat_boot_sector, linux_exfat_identity
@@ -191,6 +192,8 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
             filesystem = linux_hammer2_identity(mount, mapper)
         elif kind == 'zfs':
             filesystem = linux_zfs_identity(mount, mapper)
+        elif kind == 'apfs':
+            filesystem = linux_apfs_identity(mount, mapper)
         else:
             raise ValueError("unknown native storage filesystem")
     return filesystem, mapper
@@ -325,6 +328,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
         functions += [observe_mapper_superblock, hammer2_header_crc, decode_hammer2_superblock, linux_hammer2_identity]
     if native_filesystem == 'zfs':
         functions += [decode_zfs_pool, protected_zfs_tool, read_linux_zfs_pool, linux_zfs_identity]
+    if native_filesystem == 'apfs':
+        functions += [observe_mapper_superblock, apfs_object_checksum, decode_apfs_superblock, linux_apfs_identity]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+f'TCRYPT_BLOCK_FILESYSTEMS = {TCRYPT_BLOCK_FILESYSTEMS!r}\n'
     source+='\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
