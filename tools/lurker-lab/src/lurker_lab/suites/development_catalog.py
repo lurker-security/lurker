@@ -262,7 +262,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_preferences_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == "linux-directory":
             additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem)
-                             for backend in DIRECTORY_ENGINES for filesystem in DIRECTORY_BACKINGS)
+                             for backend in DIRECTORY_ENGINES for filesystem in (*DIRECTORY_BACKINGS, 'ufs2'))
             additions.extend(linux_directory_wrong_credential_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_duplicate_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_busy_recipe(host, backend) for backend in DIRECTORY_ENGINES)
@@ -308,6 +308,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-ufs2-namespace":
             additions.append(storage_case_recipe(host, "L05"))
             additions.extend(storage_case_recipe(host, 'V01', filesystem='ufs2', backend=backend) for backend in ('luks', 'luks1'))
+            additions.extend(linux_directory_lifecycle_recipe(host, backend, 'ufs2', identifier='L05')
+                             for backend in DIRECTORY_ENGINES)
         if suite == "linux-tagged-mount":
             additions.append(tagged_mount_recipe(host))
         if suite == "linux-ntfs":

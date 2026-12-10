@@ -146,7 +146,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertLess(checks.index('busy-consumer-admitted'), checks.index('busy-exit'))
                 self.assertLess(checks.index('busy-payload-unchanged'), checks.index('busy-consumer-released'))
                 self.assertLess(checks.index('busy-consumer-released'), checks.index('first-close-exit'))
-                for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat', 'ntfs'):
+                for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'ufs2'):
                     key = f'{host}/V02/{backend}/{filesystem}/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                     [row] = [item for item in rows if item['key'] == key]
                     self.assertIn('namespace-payload-move-file-between-parents', row['assertions'])
@@ -156,6 +156,9 @@ class QualificationCandidateTests(unittest.TestCase):
                     if filesystem == 'ntfs':
                         self.assertIn('native-ntfs-ready', row['assertions'])
                         self.assertEqual(required_capabilities(recipe), {'fuse.device-access'})
+                    elif filesystem == 'ufs2':
+                        self.assertIn('corrected-ufs2-driver-match', row['assertions'])
+                        self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'host.linux-ufs2'})
                     else:
                         self.assertEqual(required_capabilities(recipe), {'fuse.device-access', f'kernel.module.{filesystem}'})
             for backend in ('luks', 'luks1'):
@@ -192,7 +195,11 @@ class QualificationCandidateTests(unittest.TestCase):
                      for row in rows]
         self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
         self.assertIn("platform procedures, starting with archlinux/L03", gaps)
-        self.assertIn("18 Linux L05 UFS2 routes, starting with archlinux/L05/cryfs/ufs2/backing/", gaps)
+        self.assertNotIn('Linux L05 UFS2 routes', gaps)
+        missing_ufs2_directory = 'archlinux/L05/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+        without_ufs2_directory = [row for row in rows if row['key'] != missing_ufs2_directory]
+        self.assertIn('1 Linux L05 UFS2 routes, starting with ' + missing_ufs2_directory,
+                      other_qualification_gaps(without_ufs2_directory))
 
     def test_qualification_returns_the_frozen_catalog_when_all_declared_gates_are_met(self):
         lockfile = "1" * 64

@@ -22,17 +22,21 @@ OPERATION = 'linux-directory-lifecycle'
 PHASES = ('write', 'append', 'verify')
 
 
-def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs'):
-    if host not in LINUX or backend not in DIRECTORY_ENGINES or filesystem not in FORMATTERS:
+def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, identifier='V02'):
+    if (host not in LINUX or backend not in DIRECTORY_ENGINES or filesystem not in {*FORMATTERS, 'ufs2'}
+            or identifier not in ('V02', 'L05') or identifier == 'L05' and filesystem != 'ufs2'):
         raise ValueError('Directory lifecycle requires its assigned Linux host and engine')
     recipe = directory_preferences_recipe(host, backend, filesystem, OPERATION)
-    recipe.update(id='V02', suite='storage', key=recipe['key'].replace('/R02/', '/V02/'))
+    recipe.update(id=identifier, suite='platform' if identifier == 'L05' else 'storage',
+                  key=recipe['key'].replace('/R02/', f'/{identifier}/'))
     recipe['parameters']['inputs'] = storage_sources()
     if filesystem != 'btrfs':
         recipe['parameters']['filesystem'] = filesystem
     names = ['installed-artifact-match']
     if filesystem == 'ntfs':
         names.append('native-ntfs-ready')
+    if filesystem == 'ufs2':
+        names.extend(('corrected-ufs2-driver-match', 'ufs-formatter-ready'))
     names.extend(('pinned-inputs-match', 'native-inventory-readable', f'plain-{filesystem}-backing', 'create-terminal-protocol'))
     checks = [assertion(name) for name in names]
     checks.extend((assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
@@ -148,7 +152,8 @@ runpy.run_module('lurker_lab.suites.linux_directory_payload',run_name='__main__'
 
 def linux_directory_lifecycle_case(case, inputs, identity, state, owner, archive):
     parameters = case.recipe['parameters']
-    expected = linux_directory_lifecycle_recipe(identity.host_id, parameters['backend'], parameters.get('filesystem', 'btrfs'))
+    expected = linux_directory_lifecycle_recipe(identity.host_id, parameters['backend'], parameters.get('filesystem', 'btrfs'),
+                                                identifier=case.recipe['id'])
     if (identity.system != platform.system() or identity.system != 'Linux'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):

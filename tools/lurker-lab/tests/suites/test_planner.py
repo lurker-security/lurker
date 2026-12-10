@@ -333,17 +333,24 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
         self.assertTrue(any('Linux, FreeBSD and NetBSD' in limit for limit in frozen['presentation']['limits']))
 
-    def test_ufs2_freezes_input_lock_for_luks1_and_luks2_file_cases(self):
+    def test_ufs2_freezes_input_lock_for_file_and_directory_cases(self):
         from lurker_lab.suites.payload_spec import storage_sources
         root = self.prepare(host="fedora", suite="linux-ufs2-namespace")
         frozen = verify_archive(root)
         lock = read_json(root / "fixtures.json")
         self.assertEqual((lock["kind"], set(lock["payloads"])), ("qualification", set(storage_sources())))
         rows = {(row['id'], row['key'].split('/')[2]): row for row in frozen['plan']['plan'] if row['id'] in {'L05', 'V01'}}
-        self.assertEqual(len(frozen['plan']['plan']), 11)
-        self.assertEqual(set(rows), {('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1')})
+        self.assertEqual(len(frozen['plan']['plan']), 14)
+        directory = {'cryfs', 'gocryptfs', 'cryptomator'}
+        self.assertEqual(set(rows), {('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1')}
+                         | {('L05', backend) for backend in directory})
         for (identifier, backend), row in rows.items():
             self.assertEqual(row['requires'][0].split('/')[:2], ['fedora', 'B05'])
+            if backend in directory:
+                self.assertIn('corrected-ufs2-driver-match', row['assertions'])
+                self.assertIn('namespace-payload-move-file-between-parents', row['assertions'])
+                self.assertIn('plain-ufs2-retired', row['assertions'])
+                continue
             self.assertIn('namespace-worker-exit', row['assertions'])
             self.assertIn('close-verify-ufs2-driver-terminal', row['assertions'])
             if identifier == 'V01':

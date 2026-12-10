@@ -11,7 +11,9 @@ from .directory_preferences import DirectoryPreferences, case_sessions, director
 from .linux_guard import administrator_python, root_path
 from .linux_ntfs_case import require_native_ntfs
 from .linux_plain_btrfs import FORMATTERS, administrator_plain_btrfs_source, plain_tool
+from .linux_plain_ufs2 import administrator_plain_ufs2_source
 from .linux_state import mount_inventory, storage_restored
+from .linux_ufs_module import admit_corrected_ufs2_driver, read_ufs_formatter
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 from .qualification_scope import DIRECTORY_ENGINES
@@ -36,10 +38,20 @@ class LinuxPreferences(DirectoryPreferences):
         try:
             self.sudo = str(root_path(Path(identity.sudo).resolve(strict=True)))
             self.admin = administrator_python()
-            for name in (FORMATTERS[self.filesystem][0], 'mount', 'umount'):
+            names = ('umount',) if self.filesystem == 'ufs2' else (FORMATTERS[self.filesystem][0], 'mount', 'umount')
+            for name in names:
                 plain_tool(name)
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'linux.plain-{self.filesystem}-tools', 'problem': str(error)})
+        if self.filesystem == 'ufs2':
+            driver_sha256 = admit_corrected_ufs2_driver(case, inputs)
+            formatter = read_ufs_formatter(self.environment)
+            if not formatter['ready']:
+                case.block('setup', {'capability': 'tool.makefs-freebsd', 'observed': formatter})
+            case.add_evidence('ufs-formatter', formatter)
+            case.check('ufs-formatter-ready', True)
+            self.program = administrator_plain_ufs2_source(formatter, driver_sha256)
+            return
         driver = require_native_ntfs(case, identity, self.environment) if self.filesystem == 'ntfs' else self.filesystem
         self.program = administrator_plain_btrfs_source(self.filesystem, native_filesystem=driver)
 
