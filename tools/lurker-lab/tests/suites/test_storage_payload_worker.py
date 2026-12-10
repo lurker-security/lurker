@@ -108,7 +108,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
 
     def test_luks1_native_block_profiles_check_both_format_and_filesystem(self):
         original = self.value
-        for filesystem in ('ext4', 'xfs', 'ntfs', 'exfat', 'hammer2', 'zfs'):
+        for filesystem in ('ext4', 'xfs', 'ntfs', 'exfat', 'hammer2', 'zfs', 'apfs'):
             self.value = json.loads(json.dumps(original))
             self.value['profile'] = f'installed-linux-luks1-{filesystem}-v1'
             request = self.value['chain_request']
@@ -137,7 +137,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
 
     def test_tcrypt_native_block_profiles_bind_the_exact_filesystem(self):
         original = self.value
-        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs', 'hammer2', 'zfs'):
+        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs', 'hammer2', 'zfs', 'apfs'):
             self.value = json.loads(json.dumps(original))
             self.value['profile'] = f'installed-linux-tcrypt-{filesystem}-v1'
             request = self.value['chain_request']

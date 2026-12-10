@@ -124,6 +124,11 @@ def observe_hammer2_features(guard, native_hammer2, unrelated_uid):
     return observe_block_features(guard, native_hammer2, unrelated_uid, 'hammer2', journal)
 
 
+def observe_apfs_features(guard, native_apfs, unrelated_uid):
+    journal = {'status': 'unknown', 'observation': 'APFS container identity does not report journal state'}
+    return observe_block_features(guard, native_apfs, unrelated_uid, 'apfs', journal)
+
+
 def observe_zfs_features(guard, native_zfs, unrelated_uid):
     mount = guard.check(writable=True)
     if (mount['filesystem'] != 'zfs' or native_zfs['filesystem'] != 'zfs'

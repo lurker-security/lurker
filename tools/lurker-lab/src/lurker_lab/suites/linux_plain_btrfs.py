@@ -11,6 +11,7 @@ import shutil
 from .bundles import load_json
 from .catalog import LINUX
 from .encrypted_control import encrypted_control_unreferenced
+from .linux_apfs_identity import apfs_object_checksum, decode_apfs_superblock
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import administrator_loop_source, observe_linux_loop, storage_source_record
 from .linux_btrfs_identity import decode_btrfs_identity, linux_btrfs_identity
@@ -31,14 +32,14 @@ PLAIN_BASE = Path('/var/db/lurker-lab/plain-btrfs')
 IMAGE_BYTES = 512 * 1024**2
 FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F', '-t', 'ext4'),
               'xfs': ('mkfs.xfs', '-q', '-f'), 'exfat': ('mkfs.exfat',), 'ntfs': ('mkntfs', '-F', '-Q'),
-              'hammer2': ('newfs_hammer2', '-L', 'DATA')}
+              'hammer2': ('newfs_hammer2', '-L', 'DATA'), 'apfs': ('mkapfs',)}
 DIRECTORY_FILESYSTEMS = (*FORMATTERS, 'zfs', 'ufs1', 'ufs2')
 PROJECTED_OWNERS = ('exfat', 'ntfs')
 
 
 def plain_tool(name):
     system_paths = '/usr/sbin:/usr/bin:/sbin:/bin'
-    if name == 'newfs_hammer2':
+    if name in {'newfs_hammer2', 'mkapfs'}:
         system_paths = '/usr/local/sbin:/usr/local/bin:' + system_paths
     path = shutil.which(name, path=system_paths)
     if path is None:
@@ -60,6 +61,7 @@ def plain_block_identity(claim, mount, loop, filesystem):
     decoder, offset, size = {'ext4': (decode_ext4_superblock, 1024, 1024), 'xfs': (decode_xfs_superblock, 0, 512),
                              'exfat': (decode_exfat_boot_sector, 0, 512), 'ntfs': (decode_ntfs_boot_sector, 0, 512),
                              'hammer2': (decode_hammer2_superblock, 0, 512),
+                             'apfs': (decode_apfs_superblock, 0, 4096),
                              'ufs1': (plain_ufs1_geometry, 8192, 1376)}[filesystem]
     source = Path(claim['image'])
     parent = open_mount_directory(str(source.parent))
@@ -256,9 +258,11 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
             if filesystem == 'ufs1':
                 seed.rmdir()
                 mount_options += ',ufstype=44bsd'
+            if filesystem == 'apfs':
+                mount_options += ',readwrite'
             if filesystem in PROJECTED_OWNERS:
                 mount_options += f",uid={owner['uid']},gid={gid},umask=0077"
-            mount_command = [mount, '-i'] if filesystem in {'ntfs', 'hammer2'} else [mount]
+            mount_command = [mount, '-i'] if filesystem in {'ntfs', 'hammer2', 'apfs'} else [mount]
             mount_source = plain_zfs_name(claim) if filesystem == 'zfs' else str(image)
             storage_native_command(journal, 'mount-' + filesystem, [*mount_command, '-t', native_filesystem, '-o', mount_options,
                                                                     mount_source, str(mountpoint)])
@@ -313,7 +317,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 raise ValueError('Plain Btrfs backing has no native mount')
             backing = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem)
             if action == 'prepare':
-                if filesystem in {'ufs1', 'hammer2'}:
+                if filesystem in {'ufs1', 'hammer2', 'apfs'}:
                     mountpoint.chmod(0o711)
                     backing = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem)
                 directory = mountpoint / 'data'
@@ -361,7 +365,8 @@ def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=No
         plain_ufs1_formatter, plain_btrfs_operation)
     if filesystem != 'btrfs':
         functions += (decode_ext4_superblock, decode_xfs_superblock, decode_exfat_boot_sector, decode_ntfs_boot_sector,
-                      hammer2_header_crc, decode_hammer2_superblock, decode_ufs1_superblock, plain_ufs1_geometry,
+                      hammer2_header_crc, decode_hammer2_superblock, apfs_object_checksum, decode_apfs_superblock,
+                      decode_ufs1_superblock, plain_ufs1_geometry,
                       plain_block_identity)
     if filesystem == 'zfs':
         functions += (decode_zfs_pool, protected_zfs_tool, read_linux_zfs_pool, plain_zfs_name, plain_zfs_observation, plain_zfs_present)

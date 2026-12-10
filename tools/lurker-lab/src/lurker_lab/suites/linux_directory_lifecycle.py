@@ -40,6 +40,8 @@ def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, ident
         names.append('hammer2-formatter-ready')
     if filesystem == 'zfs':
         names.append('native-openzfs-tools-ready')
+    if filesystem == 'apfs':
+        names.append('apfs-formatter-ready')
     recipe['assertions'] = directory_lifecycle_assertions(filesystem, names)
     if filesystem == 'ufs1':
         index = next(i for i, step in enumerate(recipe['assertions']) if step['id'] == 'create-terminal-protocol')

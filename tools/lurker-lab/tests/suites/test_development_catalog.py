@@ -285,6 +285,20 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'kernel.module.zfs'})
             self.assertLess(row['assertions'].index('native-openzfs-tools-ready'), row['assertions'].index('plain-zfs-backing'))
 
+    def test_linux_apfs_cases_require_the_native_module_and_formatter(self):
+        from lurker_lab.suites.qualification_scope import storage_scope_keys
+
+        registry = {host: supported_operations(host) for host in LINUX}
+        catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-apfs')
+        cases = [row for row in rows if row['id'] in ('V01', 'V02')]
+        self.assertEqual({row['key'] for row in cases},
+                         {key for host in LINUX for key in storage_scope_keys(host) if '/apfs/' in key})
+        for row in cases:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            driver = 'kernel.module.dm_crypt' if row['id'] == 'V01' else 'fuse.device-access'
+            self.assertEqual(required_capabilities(recipe), {'kernel.module.apfs', driver})
+            self.assertLess(row['assertions'].index('apfs-formatter-ready'), row['assertions'].index('pinned-inputs-match'))
+
     def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
         registry = supported_operations("archlinux")
         catalog, rows = development_catalog(["archlinux"], "1" * 64, registry, suite="linux-keyslots")

@@ -9,8 +9,8 @@ from .catalog import LINUX, assertion, key_for
 from .gentoo_device_case import UfsDeviceFixture, exercise_payload
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_block_file_recipe import require_exfat_formatter, require_hammer2_formatter
-from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
+from .linux_block_file_recipe import require_apfs_formatter, require_exfat_formatter, require_hammer2_formatter
+from .linux_btrfs_features import (observe_apfs_features, observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
                                    observe_ntfs_features, observe_ufs1_features, observe_ufs2_features,
                                    observe_xfs_features, observe_zfs_features)
 from .linux_guard import administrator_python
@@ -35,7 +35,8 @@ PHASES = ('write', 'append', 'verify')
 FORMATS = {'luks': 'luks2', 'luks1': 'luks1', 'veracrypt': 'tcrypt'}
 OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features,
                     'exfat': observe_exfat_features, 'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features,
-                    'ufs2': observe_ufs2_features, 'hammer2': observe_hammer2_features, 'zfs': observe_zfs_features}
+                    'ufs2': observe_ufs2_features, 'hammer2': observe_hammer2_features, 'zfs': observe_zfs_features,
+                    'apfs': observe_apfs_features}
 
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
@@ -53,6 +54,8 @@ def luks_device_recipe(host, filesystem, *, backend='luks'):
         steps.append(assertion('hammer2-formatter-ready'))
     if filesystem == 'zfs':
         steps.append(assertion('native-openzfs-tools-ready'))
+    if filesystem == 'apfs':
+        steps.append(assertion('apfs-formatter-ready'))
     steps += [assertion(name) for name in (
         'sqlite-runtime-ready', 'pinned-inputs-match', 'storage-inventory-readable',
         'device-fixture-ready', 'device-identity-before-create', 'create-terminal-protocol',
@@ -168,6 +171,8 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
         require_hammer2_formatter(case)
     if filesystem == 'zfs':
         require_zfs_tools(case)
+    if filesystem == 'apfs':
+        require_apfs_formatter(case)
     require_sqlite_runtime(case, inputs, environment)
     payload = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, initial = capture_storage(case, inputs, identity, environment, 'storage-before')
