@@ -18,11 +18,13 @@ MODULES = '''Id Refs Address                Size Name
 class DragonFlyStorageParsers(unittest.TestCase):
     def test_disks_and_loaded_kernel_modules_have_stable_unique_identities(self):
         self.assertEqual(parse_disks('ad0 vn3 vn1 vn0 md0\n'), ['ad0', 'md0', 'vn0', 'vn1', 'vn3'])
+        active = 'mapper/lurker_luks1_63723_1796872504634138697_0 mapper/lurker_linear_63723_1796872504634138697_0 vn5 vbd0'
+        self.assertEqual(parse_disks(active), sorted(active.split()))
         records = parse_modules(MODULES)
         self.assertIn({'kind': 'module', 'id': 164, 'name': 'vn'}, records)
         self.assertIn({'kind': 'image', 'id': 4, 'name': 'fuse.ko'}, records)
         self.assertEqual(records, parse_modules(MODULES.replace('1    6', '1    7')))
-        for invalid in ('', 'ad0 ad0', 'ad0 /dev/vn0', 'ad0 vn-1'):
+        for invalid in ('', 'ad0 ad0', 'ad0 /dev/vn0', 'ad0 vn-1', 'ad0 mapper/../vn0', 'ad0 mapper//vn0'):
             with self.assertRaises(ValueError):
                 parse_disks(invalid)
         for invalid in ('', MODULES + 'unrecognized diagnostic\n', MODULES + '\t\t164 vn\n'):

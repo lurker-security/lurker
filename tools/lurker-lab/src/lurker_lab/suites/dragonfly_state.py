@@ -13,7 +13,9 @@ from .macos_pipeline import native_command
 
 def parse_disks(content):
     names = content.split()
-    if not names or len(names) > 65536 or len(set(names)) != len(names) or any(re.fullmatch(r'[A-Za-z][A-Za-z0-9]*', name) is None for name in names):
+    # kern.disks also includes active providers as mapper/<native name>.
+    pattern = r'(?:[A-Za-z][A-Za-z0-9]*|mapper/[A-Za-z0-9][A-Za-z0-9_.+-]{0,127})'
+    if not names or len(names) > 65536 or len(set(names)) != len(names) or any(re.fullmatch(pattern, name) is None for name in names):
         raise ValueError('native DragonFly disk inventory is empty or ambiguous')
     return sorted(names)
 
