@@ -195,7 +195,7 @@ def required_tools(recipe):
         return {'python'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
-                     "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "openbsd-preferences",
+                     "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "netbsd-cgd-partition", "openbsd-preferences",
                      "dragonfly-preferences", DRAGONFLY_LUKS1_PROFILE, OPENBSD_SOFTRAID_METADATA}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':

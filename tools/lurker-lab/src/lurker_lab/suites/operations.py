@@ -72,6 +72,7 @@ from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_ca
 from .netbsd_install import cycle_netbsd, install_netbsd
 from .netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
 from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
+from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION, netbsd_partition_case
 from .netbsd_smoke import cli_smoke as netbsd_cli_smoke
 from .openbsd_install import cycle_openbsd, install_openbsd
 from .openbsd_cryfs_case import openbsd_cryfs_case
@@ -150,7 +151,7 @@ def supported_operations(host_id):
                        FREEBSD_PREFERENCES})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
-                       NETBSD_PREFERENCES})
+                       NETBSD_PREFERENCES, NETBSD_CGD_PARTITION})
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
                        OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL})
@@ -224,6 +225,9 @@ def execute_case(case, context):
         return netbsd_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == NETBSD_CGD_METADATA:
         return netbsd_cgd_metadata_case(case, inputs, identity, state, context["lock"])
+    if operation == NETBSD_CGD_PARTITION:
+        return netbsd_partition_case(case, inputs, identity, state, context['archive'], context['lock'],
+                                     context['assigned_devices'])
     if operation == LINUX_FOLDER_RECOVERY:
         return linux_folder_recovery_case(case, inputs, identity, state)
     if operation == LINUX_PREFERENCES:

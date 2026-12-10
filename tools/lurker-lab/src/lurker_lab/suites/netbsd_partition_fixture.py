@@ -1,0 +1,142 @@
+"""Bind a NetBSD CGD recovery record to the suite's assigned GPT partition."""
+
+import inspect
+import os
+from pathlib import Path
+import pwd
+import re
+import stat
+
+from lurker_lab.common.records import reject_constant, unique_object
+from .bsd_mounts import parse_native_mounts
+from .bundles import load_json
+from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters
+from .netbsd_ffs_identity import ffs_superblock_identity
+from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
+from .netbsd_partition import (DISK, MAX_BYTES, WEDGE, assigned_partition, ata_identity, gpt_data_partition,
+                               native_output, node_identity, wedge_extent, wedge_geometry)
+
+
+BASE = '/var/db/lurker-lab/netbsd-wedge-fixtures'
+
+
+def wedge_parameters(path):
+    if not os.path.lexists(path):
+        return None
+    target = root_path(path, single=True)
+
+    def signature(info):
+        return (info.st_dev, info.st_ino, info.st_uid, info.st_gid, info.st_mode, info.st_nlink,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+    descriptor = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(descriptor, 'rb') as stream:
+        before = os.fstat(stream.fileno())
+        if stat.S_IMODE(before.st_mode) != 0o600 or not 0 < before.st_size <= 4096:
+            raise ValueError('CGD parameters are outside their private mode or size')
+        data = stream.read(4097)
+        if (len(data) != before.st_size or signature(os.fstat(stream.fileno())) != signature(before)
+                or signature(target.lstat()) != signature(before)):
+            raise ValueError('CGD parameters changed during inspection')
+    facts = {'device': before.st_dev, 'inode': before.st_ino, 'profile': cgd_parameters(data)}
+    return facts, data
+
+
+def wedge_fixture(request):
+    required = {'schema', 'action', 'lock', 'transaction', 'assignment', 'partition', 'parameters'}
+    if (set(request) != required or request['schema'] != 1 or request['action'] not in {'admit', 'prepare', 'closed', 'open', 'retire'}
+            or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
+        raise ValueError('the CGD fixture requires its exact native request')
+    owner = guard_owner(request['lock'])
+    action, assignment = request['action'], request['assignment']
+    prefix = Path(BASE) / request['transaction']
+    target = prefix / 'mount'
+    partition = assigned_partition(assignment, mounted_on=str(target) if action == 'open' else None)
+    mapping = partition.pop('mapping', None)
+    if (action == 'admit' and request['partition'] is not None
+            or action != 'admit' and request['partition'] != partition):
+        raise ValueError('the assigned CGD partition changed')
+    path = Path('/var/db/lurker-cgd') / (partition['partition_uuid'] + '.cgdparams')
+    params = wedge_parameters(path)
+    if action in {'admit', 'prepare'}:
+        if params is not None:
+            raise ValueError('the assigned GPT UUID already has CGD recovery parameters')
+        if action == 'admit':
+            return {'partition': partition, 'parameters': None, 'mapping': None, 'mountpoint': str(target)}
+        root_directory(prefix.parent, 0o755)
+        prefix.mkdir(mode=0o711)
+        prefix.chmod(0o711)
+        account = pwd.getpwuid(owner['uid'])
+        target.mkdir(mode=0o700)
+        os.chown(target, owner['uid'], account.pw_gid)
+        target.chmod(0o700)
+        identity = target.lstat()
+        marker = prefix / 'identity'
+        with marker.open('x') as stream:
+            stream.write(f'{identity.st_dev}:{identity.st_ino}\n')
+            os.fchmod(stream.fileno(), 0o600)
+    else:
+        root_path(prefix, True)
+        marker = root_path(prefix / 'identity', single=True)
+        identity = target.lstat()
+        if (not stat.S_ISDIR(identity.st_mode) or identity.st_uid != owner['uid']
+                or identity.st_gid != pwd.getpwuid(owner['uid']).pw_gid or stat.S_IMODE(identity.st_mode) != 0o700):
+            raise ValueError('the CGD fixture lost its private mount directory')
+        if mapping is None and (marker.read_text() != f'{identity.st_dev}:{identity.st_ino}\n' or os.listdir(target)):
+            raise ValueError('the closed CGD fixture mount directory changed')
+    parameters = params[0] if params is not None else None
+    if request['parameters'] is not None and request['parameters'] != parameters:
+        raise ValueError('the original CGD recovery record changed after creation')
+    if action == 'open':
+        if parameters is None or request['parameters'] is None:
+            raise ValueError('the active CGD mount requires its original recovery record')
+        unit = mapping['unit']
+        raw = '/dev/r' + unit + 'd'
+        device = node_identity(mapping['path'], block=True)
+        raw_device = node_identity(raw)
+        if identity.st_dev != device['rdev'] or os.minor(device['rdev']) != os.minor(raw_device['rdev']):
+            raise ValueError('the mounted FFS device differs from its native CGD nodes')
+        mapping['ffs'] = ffs_superblock_identity(native_output('/usr/sbin/dumpfs', '-s', raw), raw)
+    if action == 'retire':
+        if parameters is not None:
+            if request['parameters'] != parameters:
+                raise ValueError('retirement requires the original CGD recovery record')
+            saved = prefix / 'original.cgdparams'
+            with saved.open('xb') as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(params[1])
+                stream.flush()
+                os.fsync(stream.fileno())
+            directory = os.open(prefix, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+            if wedge_parameters(path) != params:
+                raise ValueError('the CGD recovery record changed before retirement')
+            path.unlink()
+        target.rmdir()
+    guard_owner(owner)
+    return {'partition': partition, 'parameters': parameters, 'mapping': mapping, 'mountpoint': str(target)}
+
+
+def administrator_wedge_source():
+    source = ('import base64,grp,hashlib,json,os,platform,pwd,re,stat,subprocess,sys\nfrom pathlib import Path\n'
+              'from uuid import UUID\n'
+              f'DISK={DISK!r}\nWEDGE={WEDGE!r}\nMAX_BYTES={MAX_BYTES!r}\nBASE={BASE!r}\n'
+              f'CGD_PARAMETERS=re.compile({CGD_PARAMETERS.pattern!r})\n')
+    functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
+                 parse_native_mounts, wedge_extent, wedge_geometry, ata_identity, gpt_data_partition,
+                 native_output, node_identity, assigned_partition, cgd_parameters, ffs_superblock_identity,
+                 wedge_parameters, wedge_fixture)
+    source += '\n'.join(inspect.getsource(function) for function in functions)
+    return source + '''
+try:
+    raw = sys.stdin.buffer.read(65537)
+    if len(raw) > 65536:
+        raise ValueError('the CGD fixture request exceeds its byte limit')
+    print(json.dumps(wedge_fixture(load_json(raw)), sort_keys=True, allow_nan=False), flush=True)
+except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
+    print(json.dumps({'refused': str(error)}), flush=True)
+    raise SystemExit(1)
+'''

@@ -73,6 +73,7 @@ from .freebsd_guardian_file import BACKENDS as FREEBSD_GUARDIAN_BACKENDS, FILE_S
 from .freebsd_guardian_file import freebsd_guardian_file_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
+from .netbsd_partition_case import netbsd_partition_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
 from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_preferences_recipe
@@ -295,7 +296,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for filesystem in READER_TOOLS for identifier in ("V03", "O05"))
         if suite == "netbsd":
             additions.extend((netbsd_ntfs_recipe(), netbsd_cryfs_namespace_recipe(), netbsd_mapping_recipe(),
-                              netbsd_cgd_metadata_recipe()))
+                              netbsd_cgd_metadata_recipe(), netbsd_partition_recipe()))
         if suite in {"macos-images", "macos-reopen"}:
             additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
         if suite == 'macos-images':

@@ -1,0 +1,184 @@
+"""Exercise the installed NetBSD CGD CLI on its assigned GPT data wedge."""
+
+import hashlib
+import os
+from pathlib import Path
+import platform
+import secrets
+
+from lurker_lab.common.records import json_bytes
+from .age_passphrase import terminal_check
+from .bsd_reader_admin import bounded_regular_file
+from .bundles import load_json
+from .catalog import assertion, key_for
+from .installed import installed_candidate, private_environment
+from .installed_helper import installed_package_unchanged
+from .mount_probe import case_mount_probe
+from .mounted_identity import MountGuard
+from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
+from .native_probe import NativeProbeTimeout
+from .netbsd_guard import administrator_python, root_path
+from .netbsd_partition_fixture import administrator_wedge_source
+from .payload_inputs import load_payload_inputs
+from .payload_spec import storage_sources
+from .private_cleanup import cleanup_private_trees
+from .storage_case_inputs import prepare_storage_case_inputs
+from .storage_inventory import capture_storage
+
+
+OPERATION = 'netbsd-cgd-partition'
+PHASES = ('write', 'append', 'verify')
+
+
+def netbsd_partition_recipe():
+    checks = [assertion(name) for name in ('installed-artifact-match', 'pinned-inputs-match', 'storage-inventory-readable',
+                                         'assigned-gpt-wedge-ready', 'private-mountpoint-ready', 'create-terminal-protocol')]
+    checks.extend((assertion('create-exit', 0), assertion('uuid-recovery-record-bound')))
+    for phase in PHASES:
+        checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
+                       assertion(phase + '-original-wedge-mounted')))
+        checks.extend(assertion(phase + '-payload-' + action) for action in payload_actions(phase))
+        checks.extend((assertion(phase + '-identity-before-close'), assertion(phase + '-close-exit', 0),
+                       assertion(phase + '-native-mapping-released')))
+    checks.extend(assertion(name) for name in ('installed-source-unchanged', 'native-inventory-restored', 'cleanup-complete'))
+    return {'schema': 1, 'key': 'netbsd/N02/cgd/ufs2/inner/device/mixed/cli/passphrase/aes/default',
+            'id': 'N02', 'host': 'netbsd', 'suite': 'platform', 'operation': OPERATION, 'artifact_kind': 'installed',
+            'timeout_seconds': 3600, 'requires': [key_for('netbsd', 'B05')], 'fixture': 'assigned-gpt-wedge',
+            'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
+            'parameters': {'inputs': storage_sources()}, 'assertions': checks}
+
+
+class NetBsdPartitionCase:
+    def __init__(self, case, inputs, identity, state, owner, assignment):
+        self.case, self.inputs, self.identity, self.state = case, inputs, identity, state
+        self.assignment = assignment
+        self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
+        self.owner = owner
+        self.partition = self.parameters = self.mapping = None
+        self.binary = installed_candidate(case, state)
+        self.environment = private_environment(case, inputs)
+        self.sudo = [str(root_path(identity.sudo, single=True)), '-n', '--']
+        self.admin = [*self.sudo, administrator_python(), '-I', '-S', '-B', '-c', administrator_wedge_source()]
+
+    def observe(self, action, label, *, cleanup=False):
+        request = {'schema': 1, 'action': action, 'lock': self.owner, 'transaction': self.transaction,
+                   'assignment': self.assignment, 'partition': self.partition, 'parameters': self.parameters}
+        operation = self.case.cleanup_operation if cleanup else self.case.operation
+        result = operation(label + '-observation', self.admin, self.case.work, self.environment,
+                           timeout_seconds=90, control_input=json_bytes(request))
+        try:
+            observation = load_json(bounded_regular_file(result['log'], 65536))
+        except (OSError, ValueError):
+            observation = {}
+        self.case.add_evidence(label, observation)
+        return observation if result['exit'] == 0 and not self.case.retained else None
+
+    def terminal(self, label, operands, prompts, credential):
+        result = self.case.private_terminal_operation(label, [*self.sudo, self.binary, *operands], self.case.work,
+                                                      self.environment, self.inputs, prompts, [credential] * len(prompts),
+                                                      timeout_seconds=600)
+        terminal_check(self.case, label + '-terminal-protocol', result)
+        self.case.check(label + '-exit', result['exit'])
+
+    def exercise_payload(self, phase, mount, inputs):
+        case = self.case
+        try:
+            with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
+                receipt = run_payload_phase(guard, inputs, phase, case.work / ('mounted-' + phase))
+        except PayloadFailure as error:
+            receipt = error.receipt
+        except NativeProbeTimeout as error:
+            case.retained.append({'kind': 'process', **error.activity, 'reason': 'timeout'})
+            case.check(phase + '-payload-' + payload_actions(phase)[0], False, failure_reason='timeout')
+        case.add_evidence(phase + '-payload', receipt)
+        entries = receipt['actions']
+        for index, action in enumerate(payload_actions(phase)):
+            case.check(phase + '-payload-' + action, index < len(entries) and entries[index]['id'] == action
+                       and entries[index]['status'] == 'PASS')
+
+    def exercise(self, inputs):
+        case = self.case
+        secret = secrets.token_urlsafe(32).encode('ascii')
+        self.terminal('create', ['create', '--type', 'cgd', '--filesystem', 'ufs2', '--force', self.partition['source']],
+                      ['Passphrase:', 'Confirm passphrase:'], secret)
+        closed = self.observe('closed', 'created-wedge')
+        self.parameters = (closed or {}).get('parameters')
+        case.check('uuid-recovery-record-bound', self.parameters is not None)
+        original_fs = None
+        for phase in PHASES:
+            backend = 'cgd' if phase == 'write' else 'auto'
+            self.terminal(phase, ['mount', '--type', backend, self.partition['source'], self.mountpoint], ['Passphrase:'], secret)
+            observed = self.observe('open', phase + '-mapped-wedge')
+            self.mapping = (observed or {}).get('mapping')
+            mount = self.probe.read_mount(self.mountpoint) if self.mapping else {}
+            case.check(phase + '-original-wedge-mounted', self.mapping is not None and mount['source'] == self.mapping['path']
+                       and mount['filesystem'] == 'ffs' and mount['readonly'] is False
+                       and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
+                       and mount['root']['mode'] == 0o40700 and original_fs in (None, self.mapping['ffs']))
+            original_fs = self.mapping['ffs']
+            self.exercise_payload(phase, mount, inputs)
+            case.check(phase + '-identity-before-close', self.observe('open', phase + '-before-close') == observed
+                       and self.probe.read_mount(self.mountpoint) == mount)
+            case.command(phase + '-close-exit', self.close_command, case.work, self.environment)
+            case.check(phase + '-native-mapping-released', self.observe('closed', phase + '-closed') is not None)
+            self.mapping = None
+        installed = installed_package_unchanged(self.state)
+        case.add_evidence('installed-source-final', installed)
+        case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
+
+    def finish(self, before):
+        case = self.case
+        clean = restored = False
+        if not case.retained:
+            closed = self.observe('closed', 'cleanup-wedge', cleanup=True)
+            if closed is None and self.mapping is not None and not case.retained:
+                active = self.observe('open', 'cleanup-original-mapping', cleanup=True)
+                if active is not None and active['mapping'] == self.mapping:
+                    result = case.cleanup_operation('cleanup-normal-cgd-close', self.close_command, case.work, self.environment)
+                    if result['exit'] == 0:
+                        closed = self.observe('closed', 'cleanup-closed-wedge', cleanup=True)
+            if closed is not None and not case.retained:
+                retired = self.observe('retire', 'cleanup-retired-wedge', cleanup=True)
+                if retired:
+                    _, after = capture_storage(case, self.inputs, self.identity, self.environment, 'storage-after', cleanup=True)
+                    restored = before == after
+                    clean = restored and cleanup_private_trees(case)['clean']
+        case.cleanup = 'clean' if clean else 'retained'
+        if not clean and not case.retained:
+            case.retained.append({'kind': OPERATION, 'transaction': self.transaction, 'reason': 'protocol'})
+        return restored, clean
+
+
+def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignments):
+    if (identity.system != platform.system() or identity.system != 'NetBSD' or identity.host_id != 'netbsd'
+            or not 0 < os.getuid() == os.geteuid() == identity.uid or case.recipe != netbsd_partition_recipe()
+            or case.planned['key'] != case.recipe['key'] or identity.sudo != '/usr/pkg/bin/sudo'):
+        raise ValueError('the CGD partition case requires its original NetBSD login and recipe')
+    selected = [device for device in assignments if 'partition_uuid' in device and device['transport'] in {'ata', 'sata'}]
+    if len(selected) != 1:
+        case.block('device', {'capability': 'assigned-netbsd-ata-gpt-wedge', 'assignments': len(selected)})
+    try:
+        fixture = NetBsdPartitionCase(case, inputs, identity, state, owner, selected[0])
+    except (OSError, ValueError):
+        case.block('setup', {'capability': 'native-netbsd-administrator-tools'})
+    payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
+    _, before = capture_storage(case, inputs, identity, fixture.environment, 'storage-before')
+    if before.get('valid') is not True:
+        case.block('setup', {'capability': 'native-storage-inventory'})
+    case.check('storage-inventory-readable', True)
+    _, fixture.probe = case_mount_probe(case, inputs.tools['cc'], fixture.environment)
+    prepared = fixture.observe('admit', 'assigned-wedge')
+    if prepared is None and not case.retained:
+        case.cleanup = 'clean'
+        case.block('device', {'capability': 'verified-idle-netbsd-gpt-wedge'})
+    case.check('assigned-gpt-wedge-ready', prepared is not None)
+    fixture.partition, fixture.mountpoint = prepared['partition'], prepared['mountpoint']
+    fixture.close_command = [*fixture.sudo, fixture.binary, 'unmount', '--type', 'cgd', fixture.mountpoint]
+    case.cleanup = 'unknown'
+    try:
+        case.check('private-mountpoint-ready', fixture.observe('prepare', 'private-mountpoint') == prepared)
+        fixture.exercise(payloads)
+    finally:
+        restored, clean = fixture.finish(before)
+    case.check('native-inventory-restored', restored)
+    case.check('cleanup-complete', clean)

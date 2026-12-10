@@ -1,7 +1,11 @@
+import json
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.netbsd_partition import assigned_partition
+from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source
 
 
 PARTITION = '480a1c02-d6db-11f1-8000-000000000000'
@@ -75,3 +79,11 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.native['/sbin/cgdconfig', '-lv'] += 'cgd1: dk3 aes-xts\n'
         with self.assertRaisesRegex(ValueError, 'active'):
             assigned_partition(ASSIGNMENT, mounted_on='/fixture')
+
+    def test_administrator_fixture_rejects_an_unbound_native_request(self):
+        program = administrator_wedge_source()
+        result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{"source":"/dev/dk1"}',
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, b'')
+        self.assertIn('exact native request', json.loads(result.stdout)['refused'])

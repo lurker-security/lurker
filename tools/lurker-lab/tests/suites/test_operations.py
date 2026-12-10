@@ -57,7 +57,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("gentoo"), linux_common | {"gentoo-ufs1-device"})
         self.assertEqual(supported_operations("netbsd"),
                          bsd_base | {"cli-storage", "helper-storage", "sqlite-profile", "netbsd-cgd-metadata", "netbsd-cryfs-mapping",
-                                     "netbsd-preferences", "storage-option-refusal"})
+                                     "netbsd-cgd-partition", "netbsd-preferences", "storage-option-refusal"})
         self.assertEqual(supported_operations("openbsd"),
                          bsd_base | {"openbsd-cryfs-authorization", "openbsd-reader-import", "cli-storage",
                                      "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
