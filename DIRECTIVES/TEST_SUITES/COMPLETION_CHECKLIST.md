@@ -349,6 +349,8 @@ Stock DragonFly repeat `pilot-20261210T104039Z-3941d4b7` used the same product a
 
 Stock DragonFly repeat `pilot-20261210T114652Z-59a8f25c` used the same product and suite `af1082b7`. V05 refused both duplicate opens and closed normally. The installed CLI reopened the vault, but the suite stopped before the append because the kernel still displayed the removed hard link. Eight cases passed, two failed, and three were blocked. The lab verified the exact original inode, filesystem, and four file hashes. It closed the vault normally, released both vnodes and mappers, restored the package state, and released the host lock. Offline replay reproduced all seven files from the original report. Suite `460fcdf8` verifies the original inode when the kernel still displays the absent test alias.
 
+Stock DragonFly repeat `pilot-20261210T125403Z-f7bc8dbb` used the same product and suite `460fcdf8`. All thirteen cases passed. The LUKS1 V05 case refused both duplicates, closed, reopened the original inode after alias removal, and verified the final payload. V04, V06, and both V07 cases also passed. The worker restored the package state and released the host lock. Offline replay reproduced all seven report files.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
