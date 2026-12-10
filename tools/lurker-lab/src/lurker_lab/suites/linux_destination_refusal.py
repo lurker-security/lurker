@@ -4,6 +4,7 @@ import fcntl
 import os
 import platform
 import secrets
+from operator import eq
 
 from lurker_lab.common.records import atomic_bytes
 from .age_passphrase import terminal_check
@@ -19,16 +20,16 @@ from .storage_inventory import capture_storage
 SENTINEL = b"Lurker V07 existing destination\n"
 
 
-def original_lease_released(target, original):
+def original_lease_released(target, original, *, same_snapshot=eq):
     descriptor = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     try:
-        if descriptor_snapshot(descriptor) != original:
+        if not same_snapshot(original, descriptor_snapshot(descriptor)):
             return False
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return False
-        return object_snapshot(target) == original
+        return same_snapshot(original, object_snapshot(target))
     finally:
         os.close(descriptor)
 

@@ -15,6 +15,12 @@ def identity(info):
             'bytes': info.st_size, 'mtime_ns': info.st_mtime_ns, 'ctime_ns': info.st_ctime_ns}
 
 
+def same_protected_object(before, after):
+    """Compare refusal fixtures while preserving their recorded change times in evidence."""
+    return {name: value for name, value in before.items() if name != 'ctime_ns'} == {
+        name: value for name, value in after.items() if name != 'ctime_ns'}
+
+
 def descriptor_snapshot(descriptor):
     """Read an already owned regular inode without changing its file offset."""
     before = os.fstat(descriptor)

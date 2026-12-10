@@ -8,7 +8,7 @@ from .age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
 from .bsd_veracrypt_evidence import native_session_listing
 from .catalog import assertion, key_for
-from .file_objects import object_snapshot
+from .file_objects import object_snapshot, same_protected_object
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_destination_refusal import original_lease_released
@@ -97,9 +97,9 @@ def bsd_destination_refusal(case, inputs, identity, state):
         case.check('refuse-diagnostic', result['diagnostics'].get('existing-destination') is True)
         after = object_snapshot(target)
         case.add_evidence('destination-identity', {'before': original, 'after': after})
-        case.check('destination-unchanged', after == original and os.listdir(payload) == [target.name])
+        case.check('destination-unchanged', same_protected_object(original, after) and os.listdir(payload) == [target.name])
         case.check('native-state-restored', observe('after') == before)
-        case.check('no-active-create-lease', original_lease_released(target, original))
+        case.check('no-active-create-lease', original_lease_released(target, original, same_snapshot=same_protected_object))
         installed = installed_package_unchanged(state)
         case.add_evidence('installed-source-final', installed)
         case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
@@ -107,7 +107,7 @@ def bsd_destination_refusal(case, inputs, identity, state):
         if not case.retained:
             try:
                 if (observe('cleanup', cleanup=True) == before and os.listdir(payload) == [target.name]
-                        and original_lease_released(target, original)):
+                        and original_lease_released(target, original, same_snapshot=same_protected_object)):
                     clean = cleanup_private_trees(case)
             except (OSError, ValueError, TypeError, KeyError) as error:
                 case.add_evidence('destination-cleanup-error', {'error_type': type(error).__name__})

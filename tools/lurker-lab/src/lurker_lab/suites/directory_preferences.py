@@ -18,7 +18,7 @@ from .directory_credential_recipe import REFUSALS, credential_entry_secret
 from .directory_duplicate import exercise_duplicate_opens
 from .directory_profile import read_directory_profile
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
-from .file_objects import object_snapshot
+from .file_objects import object_snapshot, same_protected_object
 from .installed import installed_candidate, private_environment
 from .mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
@@ -377,10 +377,9 @@ class DirectoryPreferences:
         case.check('refuse-diagnostic', result['diagnostics'].get('existing-destination') is True)
         after = {'directory': object_snapshot(self.vault), 'file': object_snapshot(target)}
         case.add_evidence('destination-identity', {'before': before, 'after': after})
-        # UFS2 can advance ctime after the sentinel read settles. Keep recording
-        # the timestamp, and compare the identity, permissions and data separately.
-        unchanged = all((original | {'ctime_ns': after[name].get('ctime_ns')}) == after[name]
-                        for name, original in before.items())
+        # UFS2 can advance ctime after the sentinel read settles. The refused
+        # operation must preserve the original identity, mode, and contents.
+        unchanged = all(same_protected_object(original, after[name]) for name, original in before.items())
         case.check('destination-unchanged', unchanged and self.backing_action('observe', 'refusal-backing') == self.backing)
         case.check('no-active-create-session', not self.session_remains() and not os.path.ismount(self.point))
 

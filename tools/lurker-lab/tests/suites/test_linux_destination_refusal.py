@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.file_objects import object_snapshot
+from lurker_lab.suites.file_objects import object_snapshot, same_protected_object
 from lurker_lab.suites.linux_directory_refusal import linux_directory_refusal_recipe
 from lurker_lab.suites.linux_preferences import LinuxPreferences
 from lurker_lab.suites.linux_destination_recipe import linux_destination_recipe
@@ -123,3 +123,15 @@ class DestinationRefusalControls(unittest.TestCase):
             fcntl.flock(held.fileno(), fcntl.LOCK_EX)
             self.assertFalse(original_lease_released(target, original))
         self.assertTrue(original_lease_released(target, original))
+
+    def test_bsd_refusal_ignores_change_time_and_still_requires_the_original_lease_and_bytes(self):
+        target = self.work / 'target'
+        target.write_bytes(SENTINEL)
+        original = object_snapshot(target) | {'ctime_ns': 1}
+        self.assertFalse(original_lease_released(target, original))
+        self.assertTrue(original_lease_released(target, original, same_snapshot=same_protected_object))
+        with target.open('rb') as held:
+            fcntl.flock(held.fileno(), fcntl.LOCK_EX)
+            self.assertFalse(original_lease_released(target, original, same_snapshot=same_protected_object))
+        changed = original | {'sha256': '0' * 64}
+        self.assertFalse(original_lease_released(target, changed, same_snapshot=same_protected_object))
