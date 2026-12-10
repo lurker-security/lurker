@@ -11,7 +11,7 @@ from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphr
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS, linux_force_recipe
 from .linux_preferences import linux_preferences_recipe
-from .directory_profile import LINUX_PROFILE_READERS, PROFILE_READERS, directory_profile_recipe
+from .directory_profile import DIRECTORY_PROFILE_READERS, PROFILE_READERS, directory_profile_recipe
 from .linux_directory_profile import linux_directory_profile_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
 from .linux_directory_busy import linux_directory_busy_recipe
@@ -64,7 +64,7 @@ from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
-from .netbsd_preferences import netbsd_preferences_recipe
+from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_preferences_recipe
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_preferences_recipe
@@ -114,7 +114,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | BSD_STORAGE_HOSTS
-DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'dragonflybsd', 'macos'}
+DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'netbsd', 'dragonflybsd', 'macos'}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -157,7 +157,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite == 'linux-veracrypt-metadata' and not set(hosts) <= LINUX:
         raise ValueError('VeraCrypt metadata development selection requires Linux hosts')
     if suite == 'directory-metadata' and not set(hosts) <= DIRECTORY_METADATA_HOSTS:
-        raise ValueError('Directory metadata selection requires a Linux, FreeBSD, DragonFly or macOS host')
+        raise ValueError('Directory metadata selection requires a Linux, FreeBSD, NetBSD, DragonFly or macOS host')
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
         raise ValueError("cross-mode development selection requires Linux hosts")
     if suite == "linux-force" and not set(hosts) <= LINUX:
@@ -285,7 +285,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_wrong_credential_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_duplicate_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_busy_recipe(host, backend) for backend in DIRECTORY_ENGINES)
-            additions.extend(linux_directory_profile_recipe(host, backend) for backend in LINUX_PROFILE_READERS)
+            additions.extend(linux_directory_profile_recipe(host, backend) for backend in DIRECTORY_PROFILE_READERS)
         if suite in {"storage", "implemented"}:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":
@@ -313,7 +313,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_metadata_recipe(host, *profile) for profile in VERACRYPT_METADATA_PROFILES)
         if suite == 'directory-metadata':
             if host in LINUX:
-                additions.extend(linux_directory_profile_recipe(host, backend) for backend in LINUX_PROFILE_READERS)
+                additions.extend(linux_directory_profile_recipe(host, backend) for backend in DIRECTORY_PROFILE_READERS)
+            elif host == 'netbsd':
+                additions.append(netbsd_cryfs_profile_recipe())
             elif host == 'macos':
                 additions.extend(macos_directory_profile_recipe(backend) for backend in PROFILE_READERS)
             else:

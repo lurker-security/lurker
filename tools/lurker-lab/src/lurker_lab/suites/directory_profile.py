@@ -5,7 +5,7 @@ import os
 import stat
 import struct
 
-from .catalog import LINUX, assertion
+from .catalog import assertion
 from .cryptomator_profile import cryptomator_create_profile
 from .file_objects import identity as file_identity
 from .gocryptfs_profile import gocryptfs_create_profile
@@ -30,12 +30,12 @@ def cryfs_create_profile(packet):
             'r': 4, 'p': 8, 'salt_bytes': 32, 'config_sha256': hashlib.sha256(packet).hexdigest()}
 
 
-LINUX_PROFILE_READERS = PROFILE_READERS | {'cryfs': (cryfs_create_profile, ('cryfs.config',))}
+DIRECTORY_PROFILE_READERS = PROFILE_READERS | {'cryfs': (cryfs_create_profile, ('cryfs.config',))}
 
 
-def directory_profile_recipe(preferences, *, cleanup_checks=3):
-    readers = LINUX_PROFILE_READERS if preferences['host'] in LINUX else PROFILE_READERS
-    if preferences['id'] != 'R02' or preferences['parameters']['backend'] not in readers:
+def directory_profile_recipe(preferences, *, cleanup_checks=3, authenticated_cryfs=False):
+    backends = {'cryfs'} if authenticated_cryfs else PROFILE_READERS
+    if preferences['id'] != 'R02' or preferences['parameters']['backend'] not in backends:
         raise ValueError('Directory create profile requires an assigned fixture and metadata reader')
     checks = preferences['assertions']
     profile_checks = [assertion('native-create-profile-match'), assertion('created-vault-closed')]
@@ -62,7 +62,7 @@ def read_profile_file(directory, metadata, leaf):
 
 
 def read_directory_profile(vault, expected, backing, backend):
-    reader, leaves = LINUX_PROFILE_READERS[backend]
+    reader, leaves = DIRECTORY_PROFILE_READERS[backend]
     parent_path = vault.parent
     if not parent_path.is_absolute() or '..' in parent_path.parts or str(parent_path) != backing['path']:
         raise ValueError('Create profile requires its assigned backing directory path')

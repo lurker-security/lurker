@@ -1,9 +1,11 @@
 """Run R02 with the installed NetBSD CryFS engine on plain FFSv2."""
 
 import os
+from pathlib import Path
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
 from .directory_duplicate import directory_duplicate_recipe
@@ -18,10 +20,15 @@ from .netbsd_plain_ffs import administrator_netbsd_plain_ffs_source
 
 
 OPERATION = 'netbsd-preferences'
+CRYFS_BINARY = Path('/usr/pkg/libexec/lurker/backends/cryfs')
 
 
 def netbsd_preferences_recipe():
     return directory_preferences_recipe('netbsd', 'cryfs', 'ufs2', OPERATION)
+
+
+def netbsd_cryfs_profile_recipe():
+    return cryfs_profile_recipe(netbsd_preferences_recipe())
 
 
 class NetBSDPreferences(DirectoryPreferences):
@@ -40,6 +47,10 @@ class NetBSDPreferences(DirectoryPreferences):
             case.block('setup', {'capability': 'netbsd.ffs2-preferences-tools', 'problem': str(error)})
         self.program = administrator_netbsd_plain_ffs_source()
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
+        self.installed = state['installed']
+
+    def exercise_create_profile(self, secret):
+        inspect_cryfs_create_profile(self, secret, CRYFS_BINARY, self.installed, root_path)
 
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
@@ -75,6 +86,8 @@ def netbsd_preferences_case(case, inputs, identity, state, owner, archive=None):
         expected = directory_busy_recipe(expected)
     elif case.recipe['id'] == 'V07':
         expected = directory_destination_recipe(expected)
+    elif case.recipe['id'] == 'V09':
+        expected = netbsd_cryfs_profile_recipe()
     if (identity.system != 'NetBSD' or platform.system() != 'NetBSD' or identity.host_id != 'netbsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):

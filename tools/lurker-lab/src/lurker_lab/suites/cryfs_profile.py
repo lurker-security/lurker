@@ -15,7 +15,7 @@ CRYFS_PROFILE_LINES = {'filesystem-version': '- Filesystem format version: 0.10'
 
 
 def cryfs_profile_recipe(preferences):
-    recipe = directory_profile_recipe(preferences)
+    recipe = directory_profile_recipe(preferences, authenticated_cryfs=True)
     recipe['parameters'] = recipe['parameters'] | {
         'private_diagnostics': {'cryfs-profile': {name: {'line': line} for name, line in CRYFS_PROFILE_LINES.items()}}}
     recipe['assertions'][6:6] = [assertion('cryfs-profile-source-ready'), assertion('cryfs-profile-terminal-protocol'),
