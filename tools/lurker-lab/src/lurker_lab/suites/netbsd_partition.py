@@ -153,7 +153,7 @@ def assigned_partition(assignment, *, mounted_on=None):
         if mounted_on is not None:
             wedge = Path(result['source']).name
             matches = [(row, match[1]) for row in mappings
-                       if (match := re.fullmatch(rf'(cgd(?:0|[1-9][0-9]{{0,4}})): {wedge} aes-xts', row))]
+                       if (match := re.fullmatch(rf'(cgd(?:0|[1-9][0-9]{{0,4}})): {wedge} aes-xts[ \t]*', row))]
             if len(matches) != 1:
                 raise ValueError('the original GPT wedge lacks its one native AES-XTS mapping')
             row, unit = matches[0]
