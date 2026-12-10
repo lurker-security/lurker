@@ -1,4 +1,4 @@
-"""Exercise installed LUKS2 and Btrfs on a disposable Linux block device."""
+"""Exercise installed LUKS2 and the inner filesystem on an owned Linux loop."""
 
 import os
 from pathlib import Path
@@ -10,9 +10,9 @@ from .catalog import LINUX, assertion, key_for
 from .gentoo_device_case import UfsDeviceFixture, exercise_payload
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_btrfs_features import observe_btrfs_features
+from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features, observe_xfs_features
 from .linux_guard import administrator_python
-from .linux_ufs_device_fixture import BTRFS_DEVICE_BASE, UFS_DEVICE_BYTES
+from .linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BYTES
 from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions
 from .native_probe import NativeProbeTimeout
@@ -25,13 +25,14 @@ from .storage_inventory import capture_storage
 from .storage_smoke import storage_default_backend_matches
 
 
-OPERATION = 'linux-btrfs-device'
+OPERATION = 'linux-luks2-device'
 PHASES = ('write', 'append', 'verify')
+OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features}
 
 
-def btrfs_device_recipe(host):
-    if host not in LINUX:
-        raise ValueError('LUKS2/Btrfs device storage requires native Linux')
+def luks2_device_recipe(host, filesystem):
+    if host not in LINUX or filesystem not in OBSERVE_FEATURES:
+        raise ValueError('LUKS2 device storage requires an assigned native Linux filesystem')
     steps = [assertion(name) for name in (
         'installed-artifact-match', 'sqlite-runtime-ready', 'pinned-inputs-match', 'storage-inventory-readable',
         'device-fixture-ready', 'device-identity-before-create', 'create-terminal-protocol',
@@ -47,17 +48,18 @@ def btrfs_device_recipe(host):
             steps += [assertion('namespace-' + action) for action in NAMESPACE_ACTIONS]
             steps.append(assertion('namespace-source-chain-stable'))
         if phase == 'verify':
-            steps += [assertion(name) for name in ('reopened-btrfs-owner-access', 'reopened-btrfs-unrelated-access-denied',
-                                                   'btrfs-feature-observations-recorded')]
+            steps += [assertion(name) for name in (f'reopened-{filesystem}-owner-access',
+                                                   f'reopened-{filesystem}-unrelated-access-denied',
+                                                   f'{filesystem}-feature-observations-recorded')]
         steps += [assertion('close-' + phase + '-exit', 0), assertion('close-' + phase + '-native-resources-released')]
     steps += [assertion(name) for name in ('installed-source-unchanged', 'device-released',
                                            'native-inventory-restored', 'cleanup-complete')]
     return {
-        'schema': 1, 'key': f'{host}/V01/luks/btrfs/inner/device/mixed/cli/passphrase/aes/default',
+        'schema': 1, 'key': f'{host}/V01/luks/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
         'id': 'V01', 'host': host, 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
         'timeout_seconds': 7200, 'requires': [key_for(host, 'B05')], 'fixture': 'owned-loop',
         'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-device',
-        'parameters': {'profile': {'backend': 'luks', 'filesystem': 'btrfs', 'source': 'device',
+        'parameters': {'profile': {'backend': 'luks', 'filesystem': filesystem, 'source': 'device',
                                     'cipher': 'aes', 'fixture_bytes': UFS_DEVICE_BYTES, 'physical_device_credit': False},
                        'inputs': storage_sources()},
         'assertions': steps,
@@ -67,7 +69,7 @@ def btrfs_device_recipe(host):
 def exercise_namespace(case, fixture, chain, payload):
     try:
         with fixture.mount_guard() as guard:
-            receipt = run_namespace_phase(guard, payload, 'write', case.work / 'btrfs-device-namespace')
+            receipt = run_namespace_phase(guard, payload, 'write', case.work / 'device-namespace')
     except PayloadFailure as error:
         receipt = error.receipt
     except NativeProbeTimeout as error:
@@ -84,32 +86,35 @@ def exercise_namespace(case, fixture, chain, payload):
 
 
 def exercise_access(case, fixture, chain, account):
-    verify_reopened_access(case, fixture, account, filesystem='btrfs')
+    filesystem = fixture.filesystem
+    verify_reopened_access(case, fixture, account, filesystem=filesystem)
     try:
         with fixture.mount_guard() as guard:
-            features = observe_btrfs_features(guard, chain['btrfs'], account.pw_uid)
+            features = OBSERVE_FEATURES[filesystem](guard, chain[filesystem], account.pw_uid)
     except (OSError, ValueError) as error:
         features = {'error_type': type(error).__name__, 'errno': getattr(error, 'errno', None)}
-    case.add_evidence('btrfs-filesystem-features', features)
-    case.check('btrfs-feature-observations-recorded', features.keys() == {'journal', 'copy-on-write', 'acl'})
+    case.add_evidence(filesystem + '-filesystem-features', features)
+    case.check(filesystem + '-feature-observations-recorded', features.keys() == {'journal', 'copy-on-write', 'acl'})
 
 
-def linux_btrfs_device(case, inputs, identity, state, archive, owner):
+def linux_luks2_device(case, inputs, identity, state, archive, owner):
+    filesystem = case.recipe['parameters']['profile']['filesystem']
     if (identity.system != 'Linux' or os.getuid() != identity.uid or os.geteuid() != identity.uid or identity.uid <= 0
-            or case.recipe != btrfs_device_recipe(identity.host_id)
+            or case.recipe != luks2_device_recipe(identity.host_id, filesystem)
             or any(owner.get(name) != getattr(identity, name) for name in ('host_id', 'uid', 'boot', 'machine'))):
-        raise ValueError('Btrfs device storage requires its original native login, recipe and host lock')
+        raise ValueError('LUKS2 device storage requires its original native login, recipe and host lock')
     binary = installed_candidate(case, state)
     if not Path('/dev/loop-control').is_char_device():
         case.block('device', {'capability': 'native-loop-control', 'available': False})
-    capacity = allocation_capacity({'btrfs-device-image': (BTRFS_DEVICE_BASE, UFS_DEVICE_BYTES)})
-    case.add_evidence('btrfs-device-capacity', capacity)
+    base = DEVICE_BASES[filesystem]
+    capacity = allocation_capacity({'luks2-device-image': (base, UFS_DEVICE_BYTES)})
+    case.add_evidence('luks2-device-capacity', capacity)
     if not capacity['ready']:
-        case.block('setup', {'capability': 'btrfs-device-capacity', 'path': BTRFS_DEVICE_BASE})
+        case.block('setup', {'capability': 'luks2-device-capacity', 'path': base})
     try:
         python, account = administrator_python(), unrelated_account()
     except (KeyError, OSError, ValueError) as error:
-        case.block('setup', {'capability': 'native-btrfs-device-caller-access', 'error': str(error)})
+        case.block('setup', {'capability': 'native-luks2-device-caller-access', 'error': str(error)})
     environment = private_environment(case, inputs)
     require_sqlite_runtime(case, inputs, environment)
     payload = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
@@ -117,7 +122,7 @@ def linux_btrfs_device(case, inputs, identity, state, archive, owner):
     if initial.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory'})
     case.check('storage-inventory-readable', True)
-    fixture = UfsDeviceFixture(case, identity, owner, environment, python, filesystem='btrfs')
+    fixture = UfsDeviceFixture(case, identity, owner, environment, python, filesystem=filesystem)
     cli = [identity.sudo, '-n', '--', binary]
     secret = secrets.token_urlsafe(32).encode('ascii')
 
@@ -140,7 +145,7 @@ def linux_btrfs_device(case, inputs, identity, state, archive, owner):
         passphrase_prompt = f'Enter passphrase for {loop}:'
         release = [*cli, 'unmount', '--type', 'luks', point]
         case.check('device-identity-before-create', fixture.observe('closed') == closed)
-        terminal('create', ['create', '--type', 'luks', '--cipher', 'aes', '--filesystem', 'btrfs', '--force', loop],
+        terminal('create', ['create', '--type', 'luks', '--cipher', 'aes', '--filesystem', filesystem, '--force', loop],
                  [passphrase_prompt, 'Verify passphrase:', passphrase_prompt])
         profile = (fixture.observe('profile') or {}).get('profile')
         case.check('device-luks2-profile-match', storage_default_backend_matches(profile))
@@ -149,7 +154,8 @@ def linux_btrfs_device(case, inputs, identity, state, archive, owner):
             backend = 'luks' if phase == 'write' else 'auto'
             terminal('open-' + phase, ['mount', '--type', backend, loop, point], [passphrase_prompt])
             mounted = fixture.observe('mounted')
-            current_fs = {name: value for name, value in (mounted or {}).get('btrfs', {}).items() if name != 'device_path'}
+            current_fs = {name: value for name, value in (mounted or {}).get(filesystem, {}).items()
+                          if name not in {'device', 'device_path'}}
             case.check('open-' + phase + '-mounted-chain-match', mounted is not None and mounted['profile'] == profile
                        and bool(current_fs) and first_fs in (None, current_fs))
             first_fs = current_fs

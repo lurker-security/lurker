@@ -17,7 +17,7 @@ from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_guard import administrator_python, root_path
 from .linux_install import native_action
-from .linux_ufs_device_fixture import BTRFS_DEVICE_BASE, UFS_DEVICE_BASE, UFS_DEVICE_BYTES, administrator_ufs_device_source
+from .linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BASE, UFS_DEVICE_BYTES, administrator_ufs_device_source
 from .linux_ufs_module import read_ufs_module
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
@@ -51,7 +51,7 @@ class UfsDeviceFixture:
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.python = python
         self.filesystem = filesystem
-        self.base = {'ufs1': UFS_DEVICE_BASE, 'btrfs': BTRFS_DEVICE_BASE}[filesystem]
+        self.base = DEVICE_BASES[filesystem]
         self.claim = None
         self.state = None
         self.sequence = 0
@@ -78,7 +78,7 @@ class UfsDeviceFixture:
             value = load_json(packet)
             claim, observed = value['claim'], value['observation']
             expected_root = self.base + '/' + self.transaction
-            public_claim = ('lock' not in claim if self.filesystem == 'btrfs' else claim.get('lock') == self.owner)
+            public_claim = (claim.get('lock') == self.owner if self.filesystem == 'ufs1' else 'lock' not in claim)
             if (value['schema'] != 1 or value['action'] != action or not public_claim
                     or claim.get('filesystem', 'ufs1') != self.filesystem
                     or claim['transaction'] != self.transaction or claim['mountpoint'] != expected_root + '/mnt'

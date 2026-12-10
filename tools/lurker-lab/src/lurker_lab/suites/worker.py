@@ -106,8 +106,8 @@ def required_capabilities(recipe):
         return set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
-    if recipe['operation'] == 'linux-btrfs-device':
-        return {'kernel.module.dm_crypt', 'kernel.module.btrfs'}
+    if recipe['operation'] == 'linux-luks2-device':
+        return {'kernel.module.dm_crypt', 'kernel.module.' + recipe['parameters']['profile']['filesystem']}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
         filesystem = recipe['parameters']['filesystem_option']
         if filesystem in ('ext4', 'xfs', 'exfat'):
