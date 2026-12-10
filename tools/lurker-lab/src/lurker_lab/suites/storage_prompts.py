@@ -10,7 +10,7 @@ from .catalog import LINUX
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
 from .native_probe import NativeProbeTimeout
-from .storage_commands import (LINUX_STORAGE_FILESYSTEMS, TCRYPT_BLOCK_FILESYSTEMS, linux_explicit_create_profile,
+from .storage_commands import (LINUX_STORAGE_FILESYSTEMS, TCRYPT_STORAGE_FILESYSTEMS, linux_explicit_create_profile,
                                linux_veracrypt_create_cipher, storage_paths)
 
 
@@ -55,7 +55,7 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
     if create_profile is not None:
         if veracrypt:
             if (action != 'create' or lease_tools is not None
-                    or filesystem is not None and filesystem not in TCRYPT_BLOCK_FILESYSTEMS):
+                    or filesystem is not None and filesystem not in TCRYPT_STORAGE_FILESYSTEMS):
                 raise ValueError('Linux VeraCrypt prompts require the fixed closed file create command')
             linux_veracrypt_create_cipher(create_profile)
         else:

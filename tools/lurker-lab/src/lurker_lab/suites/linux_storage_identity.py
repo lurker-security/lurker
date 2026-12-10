@@ -106,9 +106,10 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
         return route
     if not allow_ufs:
         raise ValueError("native storage route is outside its frozen observer")
-    if kind == "ufs1" and set(route) == {"type"} and owner.get("host_id") in {"archlinux", "ubuntu"}:
+    if (kind == "ufs1" and native_filesystem is None and set(route) == {"type"}
+            and owner.get("host_id") in {"archlinux", "ubuntu"}):
         return route
-    if (kind == "ufs2" and set(route) == {"type", "driver_sha256"}
+    if (kind == "ufs2" and native_filesystem in (None, "ufs2") and set(route) == {"type", "driver_sha256"}
             and owner.get("host_id") in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}
             and isinstance(route["driver_sha256"], str)
             and re.fullmatch("[a-f0-9]{64}", route["driver_sha256"])):
@@ -270,14 +271,16 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
 
 
 def require_storage_format(luks_format, native_filesystem, allow_ufs):
-    if (luks_format not in {'luks1', 'luks2', 'tcrypt'} or luks_format == 'tcrypt'
-            and (allow_ufs or native_filesystem not in (None, *TCRYPT_BLOCK_FILESYSTEMS))):
+    if luks_format == 'tcrypt' and native_filesystem == 'ufs2' and allow_ufs:
+        return
+    if (luks_format not in {'luks1', 'luks2', 'tcrypt'}
+            or luks_format == 'tcrypt' and (allow_ufs or native_filesystem not in (None, *TCRYPT_BLOCK_FILESYSTEMS))):
         raise ValueError('native storage format is outside its frozen filesystem route')
 
 
 def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
-    if native_filesystem not in (None, "ext4", "xfs", "ntfs", "exfat"):
-        raise ValueError("unknown native Linux block filesystem")
+    if native_filesystem not in (None, "ext4", "xfs", "ntfs", "exfat", "ufs2"):
+        raise ValueError("unknown native Linux storage filesystem")
     require_storage_format(luks_format, native_filesystem, allow_ufs)
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,

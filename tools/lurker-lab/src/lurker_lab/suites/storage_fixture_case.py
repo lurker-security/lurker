@@ -121,6 +121,9 @@ class LinuxStorageFixture(StorageFixture):
                    else expected['parameters'].get('create_profile', {}).get('backend'))
         self.luks_format = {'luks1': 'luks1', 'veracrypt': 'tcrypt'}.get(backend, 'luks2')
         selected = 'btrfs' if self.metadata_profile is not None else expected['parameters']['profile']['filesystem']
+        self.native_filesystem = selected if selected in {'ext4', 'xfs', 'ntfs', 'exfat'} else None
+        if selected == 'ufs2' and self.luks_format == 'tcrypt':
+            self.native_filesystem = selected
         if selected=='btrfs':
             if ufs2_driver_sha256 is not None:
                 raise ValueError('default Linux storage case cannot select a UFS2 driver')
@@ -131,7 +134,7 @@ class LinuxStorageFixture(StorageFixture):
                 route['driver_sha256']=ufs2_driver_sha256
             self.filesystem_route=linux_storage_route({'filesystem':route},owner,
                                                        allow_ufs=selected in {'ufs1','ufs2'},
-                                                       native_filesystem=selected if selected in {'ext4','xfs','ntfs','exfat'} else None)
+                                                       native_filesystem=self.native_filesystem)
         else:
             raise ValueError('installed Linux storage requires a supported frozen filesystem')
         self.case,self.inputs,self.identity=case,inputs,identity
@@ -144,7 +147,7 @@ class LinuxStorageFixture(StorageFixture):
     def source_program(self):
         kind = self.filesystem_route['type'] if self.filesystem_route else None
         return administrator_storage_fixture_source(allow_ufs=kind in {'ufs1','ufs2'},
-                                                    native_filesystem=kind if kind in {'ext4','xfs','ntfs','exfat'} else None,
+                                                    native_filesystem=self.native_filesystem,
                                                     allow_metadata=self.metadata_profile is not None,
                                                     luks_format=self.luks_format, configured_close=self.configured_close)
 

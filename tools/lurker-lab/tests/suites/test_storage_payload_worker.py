@@ -152,6 +152,21 @@ class StoragePayloadManifestControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.load()
 
+    def test_tcrypt_ufs2_payload_binds_the_original_driver_digest(self):
+        self.value['profile'] = 'installed-linux-tcrypt-ufs2-v1'
+        request = self.value['chain_request']
+        request['lock']['host_id'] = 'debian'
+        digest = 'a' * 64
+        request['filesystem'] = {'type': 'ufs2', 'driver_sha256': digest}
+        chain = self.value['expected_chain']
+        del chain['btrfs']
+        chain['ufs2'] = {'filesystem': 'ufs2', 'driver': {'executable': {'sha256': digest}}}
+        chain['profile'] = {'format': 'tcrypt', 'payload_bytes': 512 * 1024**2 - 256 * 1024}
+        self.assertEqual(self.load(), self.value)
+        request['filesystem']['driver_sha256'] = 'b' * 64
+        with self.assertRaisesRegex(ValueError, 'UFS2 payload driver'):
+            self.load()
+
     def test_worker_waits_original_probe_handles_before_printing_terminal_failure(self):
         first,second=Mock(),Mock();events=[]
         first.wait.side_effect=lambda:events.append('first');second.wait.side_effect=lambda:events.append('second')

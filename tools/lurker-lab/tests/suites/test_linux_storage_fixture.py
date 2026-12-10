@@ -203,7 +203,7 @@ class StorageFixtureControls(unittest.TestCase):
               patch(prefix+'observe_linux_storage', return_value=chain) as observe,
               patch(prefix+'linux_process_stat', return_value=process | {'state': 'S'}) as driver):
             action('observe-open-write')
-            self.assertEqual(observe.call_args.kwargs, {'allow_ufs': True, 'luks_format': 'luks1'})
+            self.assertEqual(observe.call_args.kwargs, {'allow_ufs': True, 'native_filesystem': None, 'luks_format': 'luks1'})
             with self.assertRaisesRegex(ValueError, 'driver remains'):
                 action('observe-close-write')
             self.assertEqual(action('inspect')['state']['status'], 'open')
