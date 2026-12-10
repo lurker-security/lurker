@@ -11,6 +11,19 @@ Select these independently of the ordinary eleven-host round. Use the installed 
 | OpenBSD RAID1C descriptor | Remove only the descriptor on a closed fixture. Auto must refuse without changing either member. Reopen with explicit membership, restore the private descriptor, then verify Auto and both payload reads. |
 | macOS Cryptomator mountpoint | On unexpected FSKit detach require plaintext writes to the underlying directory to fail. Verify explicit recovery preserves a replacement and restores permissions only on the verified original. Use `scripts/test-cryptomator-fence.py`. |
 
+## Full backing store
+
+On a disposable Linux guest, install the verified candidate. For each case, create a new `/tmp/lurker-folder-fault-*` directory that belongs to the login user and has mode `0700`. Mount a separate empty tmpfs of at most 16 MiB at `backing` in that directory. Give its root the same owner and mode. Set `binary`, `commit`, and `fixture` to the installed CLI, its full source revision, and the assigned directory. Select the backend and fault for this run.
+
+```sh
+python3 scripts/test-folder-fault.py "$binary" "$fixture" \
+  --commit "$commit" --type "$backend" --fault "$fault" --runtime-tests
+```
+
+Read `result.json` under the fixture directory. Keep the result and the backing files until you verify that the original vault closed. Remove the private tmpfs only after you verify that it has no active vault mount.
+
+Campaign `debian-full-backing.7rPwpu` used product `782f51a6` and the installed DEB from pilot `pilot-20261210T160136Z-03e36715`. All six create and append cases passed across gocryptfs, CryFS, and Cryptomator. Each reported `ENOSPC` and preserved both the original and resumed commits. All three append cases preserved the original file prefix after reopen. CryFS accepted the append bytes, reported `ENOSPC` at `fsync`, and reported an unsuccessful close while full. The test recorded the backend exit evidence and verified a subsequent clean close. All native mounts closed. The original package inventory was restored and the host lock was released. The separate injected I/O error campaign remains open.
+
 ## Release signature console procedure
 
 Supply at least two original release artifacts with different file names. Select the file name for the single-download check. Set the output path to a new directory on a filesystem that can hold the input copies and one extra copy of the selected artifact. Provide Python, `gpg`, `gpgv`, and `gpgconf`.
