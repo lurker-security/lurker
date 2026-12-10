@@ -260,6 +260,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                               linux_busy_recipe(host, backend="luks1")))
             additions.extend(linux_block_file_recipe(host, filesystem, backend="luks1")
                              for filesystem in ("ext4", "xfs"))
+            additions.extend(luks_device_recipe(host, filesystem, backend='luks1')
+                             for filesystem in ('btrfs', 'ext4', 'xfs'))
         if suite in ("linux-ext4", "linux-xfs"):
             filesystem = suite.removeprefix("linux-")
             additions.extend(linux_block_file_recipe(host, filesystem, backend=backend)

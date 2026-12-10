@@ -556,10 +556,16 @@ class QualificationCandidateTests(unittest.TestCase):
                     for host in LINUX for identifier in ('V01', 'V04', 'V05', 'V06')}
         expected.update(f'{host}/V01/luks1/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'
                         for host in LINUX for filesystem in ('ext4', 'xfs'))
+        expected.update(f'{host}/V01/luks1/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
+                        for host in LINUX for filesystem in ('btrfs', 'ext4', 'xfs'))
         self.assertEqual(set(selected), expected)
         for row in selected.values():
             recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['parameters']['create_profile'], {'backend': 'luks1', 'cipher': 'aes'})
+            if '/device/' in row['key']:
+                self.assertEqual(recipe['parameters']['profile']['backend'], 'luks1')
+                self.assertIn('device-luks1-profile-match', row['assertions'])
+            else:
+                self.assertEqual(recipe['parameters']['create_profile'], {'backend': 'luks1', 'cipher': 'aes'})
             filesystem = recipe['parameters']['profile']['filesystem']
             self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.' + filesystem})
         _, qualification = qualification_candidates('1' * 64, self.registered)
