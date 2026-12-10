@@ -1,9 +1,17 @@
 import unittest
 
 from lurker_lab.suites.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
+from lurker_lab.suites.bsd_veracrypt_filesystem import administrator_openbsd_veracrypt_source
 
 
 class BSDVeraCryptEvidenceTests(unittest.TestCase):
+    def test_openbsd_superblock_probe_is_a_standalone_read_only_program(self):
+        source = administrator_openbsd_veracrypt_source()
+        compile(source, '<openbsd-veracrypt-superblock>', 'exec')
+        self.assertIn('def observe_openbsd_veracrypt(', source)
+        self.assertIn('os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW', source)
+        self.assertNotIn('from lurker_lab', source)
+
     def test_the_installed_listing_must_add_the_original_source_and_target_only(self):
         old = native_session_listing(b'"/old image" mounted at "/old mount"\n')
         new = native_session_listing(b'"/old image" mounted at "/old mount"\n"/our image" mounted at "/our mount"\n')

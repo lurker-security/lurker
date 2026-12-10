@@ -1,0 +1,73 @@
+"""Read the native filesystem identity of one mounted BSD VeraCrypt file."""
+
+import inspect
+import os
+import re
+import stat
+import uuid
+
+from .bundles import load_json
+from .freebsd_ufs2_identity import freebsd_ufs2_identity
+from .openbsd_crypto_devices import (FFS2_OFFSET, SUPERBLOCK_SIZE, ffs2_identity, node_identity,
+                                     raw_ffs2_identity, raw_node)
+from .openbsd_guard import administrator_python
+from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
+
+
+def observe_openbsd_veracrypt(request):
+    if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path', 'source'}
+            or not isinstance(request['source'], str)
+            or re.fullmatch(r'/dev/vnd(?:0|[1-9][0-9]{0,4})a', request['source']) is None):
+        raise ValueError('The FFSv2 observation requires its assigned native provider')
+    mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
+    mount = observe_openbsd_mount(mount_request)
+    node = os.lstat(request['source'])
+    if (mount['source'] != request['source'] or mount['filesystem'] != 'ffs' or mount['readonly'] is not False
+            or not stat.S_ISBLK(node.st_mode) or node.st_uid != 0 or mount['root']['device'] != node.st_rdev):
+        raise ValueError('The original OpenBSD mount differs from its writable FFSv2 provider')
+    unit = request['source'].removeprefix('/dev/').removesuffix('a')
+    filesystem = raw_ffs2_identity(unit, node.st_rdev, provider='vnd')
+    if observe_openbsd_mount(mount_request) != mount:
+        raise ValueError('The original OpenBSD mount changed during its FFSv2 observation')
+    return filesystem
+
+
+def administrator_openbsd_veracrypt_source():
+    source = administrator_mount_source().rsplit('\ntry:\n', 1)[0]
+    source += f'\nfrom contextlib import contextmanager\nimport os,platform,re,stat,struct\nFFS2_OFFSET={FFS2_OFFSET}\n'
+    source += f'SUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\n'
+    functions = (node_identity, raw_node, ffs2_identity, raw_ffs2_identity, observe_openbsd_veracrypt)
+    source += '\n'.join(inspect.getsource(function) for function in functions)
+    source += '''
+try:
+ raw=sys.stdin.buffer.read(16385)
+ if len(raw)>16384:raise ValueError('FFSv2 observation request exceeds its bound')
+ print(json.dumps(observe_openbsd_veracrypt(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+except (OSError, ValueError, KeyError, TypeError):
+ raise SystemExit(1)
+'''
+    return source
+
+
+def native_veracrypt_filesystem(lifecycle, label, volume):
+    from lurker_lab.common.records import json_bytes
+    system = lifecycle.identity.system
+    if system == 'FreeBSD':
+        result = lifecycle.native(label, [*lifecycle.sudo, '/sbin/dumpfs', '-s', volume['source']])
+        record = freebsd_ufs2_identity(result.decode('utf-8', 'strict'), 536608768, veracrypt=True)
+        return {'filesystem': 'ufs2', 'id': record['filesystem_id']}
+    if system == 'OpenBSD':
+        request = {'schema': 1, 'lock': lifecycle.owner, 'path': volume['mountpoint'], 'source': volume['source']}
+        argv = [*lifecycle.sudo, administrator_python(), '-I', '-S', '-B', '-c', administrator_openbsd_veracrypt_source()]
+        facts = load_json(lifecycle.native(label, argv, control_input=json_bytes(request)))
+        if facts.get('filesystem') != 'ufs2' or re.fullmatch(r'[a-f0-9]{8}:[a-f0-9]{8}', facts.get('id', '')) is None:
+            raise ValueError('Native FFSv2 observation omitted the original filesystem identity')
+        return {'filesystem': 'ufs2', 'id': facts['id']}
+    if system == 'DragonFly':
+        result = lifecycle.native(label, [*lifecycle.sudo, '/sbin/hammer2', '-s', volume['mountpoint'], 'pfs-fsid', 'DATA'])
+        identifier = result.decode('ascii', 'strict').strip()
+        parsed = uuid.UUID(identifier)
+        if str(parsed) != identifier or parsed.int == 0:
+            raise ValueError('Native HAMMER2 DATA filesystem lacks a persistent identity')
+        return {'filesystem': 'hammer2', 'id': identifier}
+    raise ValueError('Filesystem observation requires the assigned BSD')

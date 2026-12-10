@@ -45,6 +45,13 @@ class FreeBSDUfs2IdentityControls(unittest.TestCase):
             with self.subTest(size=size), self.assertRaises(ValueError):
                 freebsd_ufs2_identity(content, size, plain=True)
 
+    def test_veracrypt_ufs2_requires_the_exact_decrypted_extent(self):
+        unit = LISTING.replace('size\t131071', 'size\t131008')
+        observed = freebsd_ufs2_identity(unit, 536608768, veracrypt=True)
+        self.assertEqual((observed['bytes'], observed['fragments']), (536608768, 131008))
+        with self.assertRaises(ValueError):
+            freebsd_ufs2_identity(LISTING, 536608768, veracrypt=True)
+
     def test_different_format_or_zero_filesystem_id_is_refused(self):
         for before, after in [('19540119 (UFS2)', '11954 (UFS1)'), ('6b18db9c', '00000000'),
                               ('12b32089', '00000000'), ('65536', '8192')]:
