@@ -8,6 +8,7 @@ NETBSD_CONFIGURED_CLOSE = 'installed-netbsd-configured-close-v1'
 OPENBSD_CONFIGURED_CLOSE = 'installed-openbsd-configured-close-v1'
 DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
+LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
 LINUX_UFS_PROFILES = {'installed-linux-ufs1-v1': 'ufs1', 'installed-linux-ufs2-v1': 'ufs2'}
 
 
@@ -15,6 +16,7 @@ def storage_payload_profile(name):
     profiles = {
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-linux-luks1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
+        LINUX_TCRYPT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-linux-luks1-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
         'installed-linux-luks1-xfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'xfs', False),
         'native-linux-encrypted-control-v1': ('Linux', 'encrypted-controls', '/usr/bin/sudo', 'btrfs', True),
@@ -43,6 +45,8 @@ def storage_payload_profile(name):
         policy['ufs'] = LINUX_UFS_PROFILES[name]
     if name.startswith('installed-linux-luks1-'):
         policy['luks_format'] = 'luks1'
+    if name == LINUX_TCRYPT:
+        policy['luks_format'] = 'tcrypt'
     if name == FREEBSD_KEYFILE:
         policy['credential'] = 'keyfile'
     if policy['filesystem'] in ('ext4', 'xfs'):

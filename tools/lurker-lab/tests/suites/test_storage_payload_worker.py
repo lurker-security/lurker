@@ -91,6 +91,16 @@ class StoragePayloadManifestControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.load()
 
+    def test_tcrypt_payload_requires_its_fixed_native_extent(self):
+        self.value['profile'] = 'installed-linux-tcrypt-v1'
+        with self.assertRaises(ValueError):
+            self.load()
+        self.value['expected_chain']['profile'] = {'format': 'tcrypt', 'payload_bytes': 512 * 1024**2 - 256 * 1024}
+        self.assertEqual(self.load(), self.value)
+        self.value['expected_chain']['profile']['payload_bytes'] -= 512
+        with self.assertRaises(ValueError):
+            self.load()
+
     def test_worker_waits_original_probe_handles_before_printing_terminal_failure(self):
         first,second=Mock(),Mock();events=[]
         first.wait.side_effect=lambda:events.append('first');second.wait.side_effect=lambda:events.append('second')

@@ -13,7 +13,7 @@ from .storage_fixture_case import LinuxStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, FREEBSD_KEYFILE, NETBSD_CONFIGURED_CLOSE,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, FREEBSD_KEYFILE, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
                                       OPENBSD_CONFIGURED_CLOSE, stable_storage_chain)
 
 
@@ -79,6 +79,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         luks1 = fixture.claim.get('luks_format') == 'luks1'
         if luks1:
             profile = 'installed-linux-luks1-v1'
+        elif fixture.claim.get('luks_format') == 'tcrypt':
+            profile = LINUX_TCRYPT
         if route is not None:
             if not sqlite:
                 prefix = 'installed-linux-luks1-' if luks1 else 'installed-linux-'

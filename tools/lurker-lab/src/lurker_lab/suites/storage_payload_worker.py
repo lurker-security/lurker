@@ -84,10 +84,15 @@ def storage_payload_manifest(path):
         route=linux_storage_route(request,request['lock'],allow_ufs='ufs' in policy,
                                   native_filesystem=policy.get('native_filesystem'))
         kind=route['type']
+        storage_format = policy.get('luks_format', 'luks2')
+        profile = expected.get('profile', {})
+        if storage_format == 'tcrypt':
+            profile_matches = profile == {'format': 'tcrypt', 'payload_bytes': 512 * 1024**2 - 256 * 1024}
+        else:
+            profile_matches = profile.get('format') == storage_format and profile.get('cipher') == 'aes-xts-plain64'
         if (kind!=policy.get('ufs',policy['filesystem']) or expected.get('loop',{}).get('loop')!=request['loop']
                 or expected.get(kind,{}).get('filesystem')!=kind
-                or expected.get('profile',{}).get('format')!=policy.get('luks_format','luks2')
-                or expected.get('profile',{}).get('cipher')!='aes-xts-plain64'
+                or not profile_matches
                 or expected.get('mapper',{}).get('target',{}).get('target')!='crypt'):
             raise ValueError('encrypted mounted payload lacks its original Linux crypt source chain')
         if kind=='ufs2' and expected[kind].get('driver',{}).get('executable',{}).get('sha256')!=route['driver_sha256']:
