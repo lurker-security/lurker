@@ -76,6 +76,28 @@ def kill_recorded_daemon(record):
     return {"pid": pid, "birth": process["birth"], "uid": os.geteuid(), "signal": "SIGKILL", "pidfd": True}
 
 
+def verify_failed_close(outcome, session_path, record, mounts):
+    if outcome.returncode <= 0 or "backend close failed" not in outcome.stderr:
+        raise ValueError("Normal close did not report the abnormal backend exit")
+    if record["mount_identity"] in mounts:
+        raise ValueError("The original mount remains after the failed close")
+    archive = session_path.parent.with_name("failed-" + session_path.parent.name)
+    saved = json.loads((archive / "session.json").read_text())
+    identity = ("backend", "source", "source_identity", "mountpoint", "process")
+    if any(saved[name] != record[name] for name in identity):
+        raise ValueError("The failed close archive does not identify the original session")
+    receipt = {"unclean_close_reported": True, "backend_exit_evidence": str(archive)}
+    try:
+        terminal = json.loads((archive / "backend-result.json").read_text())
+    except FileNotFoundError:
+        if "Backend exit result is unavailable" not in outcome.stderr:
+            raise ValueError("Normal close did not explain the missing backend exit result") from None
+        return receipt | {"backend_terminal_result": "unavailable"}
+    if type(terminal.get("signal")) is not int or terminal["signal"] != signal.SIGKILL or terminal["code"] is not None:
+        raise ValueError("The archived backend result does not show the assigned SIGKILL")
+    return receipt | {"backend_terminal_result": "signaled", "backend_exit_signal": terminal["signal"]}
+
+
 def fsync_path(path):
     descriptor = os.open(path, os.O_RDONLY)
     try:
@@ -116,7 +138,7 @@ def check(cli, backend, root):
         phase = "mount"
         CLI_TEST.terminal([cli, "mount", "--type", backend, str(vault), str(mountpoint)], [secret])
         phase = "committed-workload"
-        payload = secrets.token_bytes(8192)
+        payload = bytes(range(256)) * 32
         result["committed_sha256"] = hashlib.sha256(payload).hexdigest()
         (mountpoint / "atomic.tmp").write_bytes(payload)
         fsync_path(mountpoint / "atomic.tmp")
@@ -130,7 +152,7 @@ def check(cli, backend, root):
         result["before_kill_sizes"] = json.loads(readiness)
         result["fsync_complete"] = True
         phase = "verified-daemon-kill"
-        _, record = owned_session(vault, mountpoint)
+        session_path, record = owned_session(vault, mountpoint)
         assert record["backend"] == backend
         result["killed"] = kill_recorded_daemon(record)
         # A live SQLite SHM mapping can SIGBUS after its FUSE server dies.
@@ -146,30 +168,14 @@ def check(cli, backend, root):
         except OSError as error:
             result["dead_mount_stat_errno"] = error.errno
         phase = "normal-unmount"
-        # Source remains inspectable after a daemon dies. Mountpoint lookup may
-        # itself be ENOTCONN; record both paths without bypassing CLI checks.
-        first = subprocess.run([cli, "unmount", str(mountpoint)], capture_output=True, text=True, timeout=45)
-        if first.returncode:
-            result["mountpoint_unmount_error"] = first.stderr[-1500:]
-            failure = first
-            if "backend close failed" not in first.stderr:
-                failure = subprocess.run([cli, "unmount", str(vault)], capture_output=True, text=True, timeout=45)
-            if failure.returncode:
-                # A supervised backend killed by this test must report an
-                # unclean exit. Accept only exact retained identity/status
-                # evidence after ordinary detach, never a generic CLI error.
-                assert "backend close failed" in failure.stderr, failure.stderr[-1500:]
-                assert record["mount_identity"] not in Path("/proc/self/mountinfo").read_text().splitlines()
-                matches = []
-                for directory in Path(f"/tmp/lurker-folders-{os.geteuid()}").glob("failed-session-*"):
-                    saved = json.loads((directory / "session.json").read_text())
-                    if saved["source"] == str(vault) and saved["process"] == record["process"]:
-                        status = json.loads((directory / "backend-result.json").read_text())
-                        assert status["signal"] == signal.SIGKILL and status["code"] is None
-                        matches.append(str(directory))
-                assert len(matches) == 1, "Owned daemon crash must retain its actual SIGKILL result"
-                result["unclean_close_reported"] = True
-                result["backend_exit_evidence"] = matches[0]
+        # A dead FUSE mount may return ENOTCONN when its path is inspected.
+        # The original ciphertext path remains available for normal close.
+        close = subprocess.run([cli, "unmount", "--type", backend, str(vault)],
+                               capture_output=True, text=True, timeout=45)
+        result["normal_close_exit"] = close.returncode
+        result["normal_close_diagnostic"] = close.stderr.replace(secret, "<redacted>")[-1500:]
+        mounts = Path("/proc/self/mountinfo").read_text().splitlines()
+        result.update(verify_failed_close(close, session_path, record, mounts))
         phase = "reopen-durability"
         CLI_TEST.terminal([cli, "mount", "--type", backend, str(vault), str(mountpoint)], [secret])
         # Preserve the raw test database before SQLite's normal WAL recovery
