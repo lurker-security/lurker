@@ -133,6 +133,9 @@ class DesktopStorageControls(unittest.TestCase):
         display_result = {'status': 'passed', 'cleanup': 'clean', 'retained': [],
                           'observations': {'normal_close_sent': True, 'desktop_exit': 0}}
         def display(request, *, workflow):
+            if fault == 'display-ready':
+                return {'status': 'failed', 'cleanup': 'clean', 'retained': [], 'processes': [{'role': 'server'}],
+                        'observations': {'display_clean': True}}
             try:
                 workflow(SimpleNamespace(application=None))
             except ValueError:
@@ -195,6 +198,15 @@ class DesktopStorageControls(unittest.TestCase):
         self.cli.cleanup_close.assert_not_called()
         flow.close.assert_called_once_with('append')
         self.assertTrue(case.retained)
+
+    def test_failed_display_startup_retires_the_already_closed_cli_fixture(self):
+        result, case, fixture, flow, client = self.execute('display-ready', handoff=True)
+        self.assertEqual((result['status'], result['steps'][-1]['id'], result['cleanup']),
+                         ('FAIL', 'open-append-input-completed', 'clean'))
+        self.assertFalse(case.retained)
+        client.start.assert_not_called()
+        flow.open.assert_not_called()
+        self.assertEqual(fixture.call.call_args_list[-1].args, ('retire',))
 
     def test_failed_create_fails_current_assertion_without_replay_or_private_output(self):
         result, case, fixture, flow, client = self.execute('create-input')

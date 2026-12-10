@@ -232,10 +232,13 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         if value is None and (request_root / 'result.json').is_file():
             value = read_json(request_root / 'result.json')
             case.add_evidence('desktop-failed-input', value)
-        closed = not display_started or (value is not None and value.get('cleanup') == 'clean' and not value.get('retained')
-                  and value.get('observations', {}).get('desktop_exit') == 0
-                  and value.get('observations', {}).get('normal_close_sent') is True
-                  and (execution is None or helper_processes_closed(execution)))
+        closed = not display_started
+        if value is not None and value.get('cleanup') == 'clean' and not value.get('retained'):
+            display_processes = value.get('processes')
+            no_application = isinstance(display_processes, list) and all(row.get('role') != 'desktop' for row in display_processes)
+            display_observed = value.get('observations', {})
+            normal_close = display_observed.get('desktop_exit') == 0 and display_observed.get('normal_close_sent') is True
+            closed = (no_application or normal_close) and (execution is None or helper_processes_closed(execution))
         if home_before is not None:
             try:
                 closed = closed and private_home_state(request_root / 'home') == home_before
