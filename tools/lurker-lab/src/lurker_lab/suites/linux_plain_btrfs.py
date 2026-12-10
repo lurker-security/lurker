@@ -106,7 +106,7 @@ def plain_login_directory(claim, observed):
     info = directory.lstat()
     if (info.st_mode != 0o40700 or info.st_dev != observed['mount']['root']['device']
             or info.st_uid != claim['lock']['uid'] or info.st_gid != claim['gid']):
-        raise ValueError('Btrfs data directory changed its caller or filesystem identity')
+        raise ValueError('Plain Linux data directory changed its caller or filesystem identity')
     return {'path': str(directory), **mount_root_metadata(info)}
 
 
@@ -208,7 +208,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
             if action == 'prepare':
                 directory = mountpoint / 'data'
                 directory.mkdir(mode=0o700)
-                if filesystem not in PROJECTED_OWNERS:
+                if filesystem != 'exfat':
                     os.chown(directory, owner['uid'], claim['gid'])
                 if filesystem == 'ntfs':
                     directory.chmod(0o700)
