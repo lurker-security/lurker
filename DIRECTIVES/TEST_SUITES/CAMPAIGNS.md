@@ -35,6 +35,10 @@ python3 scripts/test-backends.py --binary "$binary" --commit "$commit" \
 
 Campaign `debian-browser-profile.u9cTT2` ran Firefox ESR 153.9.0 on stock Debian with the installed DEB for product `782f51a6`. All 14 cases passed. The first browser process stored the test value. After a normal vault close and reopen, the second process returned the same value. The final native mount check found no fixture mounts. The lab operator removed the temporary Firefox packages and restored the initial package inventory. The host released its lock.
 
+## Abrupt power loss
+
+Campaign `freebsd-abrupt-poweroff.ygA6WH` used an isolated FreeBSD 15.1 guest copy and the staged artifact for product `ff6bfb9f` from pilot `pilot-20261210T145126Z-8385d079`. The worker committed a file and one SQLite row inside a GELI vault. It confirmed file and directory syncs and kept SQLite open. The lab operator cut power to that copy and verified a different boot time after restart. Normal reopen recovered the expected file hash and SQLite row hash. SQLite integrity was `ok`. The uncommitted row was absent. The vault closed normally. The original guest stayed online with the same definition and disk. The lab operator shut down the copy and removed its isolated network after the checks. The copy and the recorded evidence remain available for review.
+
 ## Release signature console procedure
 
 Supply at least two original release artifacts with different file names. Select the file name for the single-download check. Set the output path to a new directory on a filesystem that can hold the input copies and one extra copy of the selected artifact. Provide Python, `gpg`, `gpgv`, and `gpgconf`.
