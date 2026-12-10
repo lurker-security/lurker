@@ -285,12 +285,14 @@ class Case:
         atomic_json(destination, value)
         return value
 
-    def run(self, operation):
+    def run(self, operation, *, report_script_errors=False):
         try:
             operation(self)
         except (CaseFailed, CaseBlocked):
             pass
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, SubprocessError) as error:
+            if not report_script_errors:
+                raise
             self.guard()
             trace = error.__traceback__
             while trace.tb_next is not None:

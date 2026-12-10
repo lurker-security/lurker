@@ -60,7 +60,9 @@ class CaseExecutionTests(unittest.TestCase):
             raise ValueError('test diagnostic text')
 
         case = self.case()
-        result = case.run(fail)
+        with self.assertRaises(ValueError):
+            case.run(fail)
+        result = case.run(fail, report_script_errors=True)
         self.assertEqual((result['status'], result['reason'], result['steps']), ('FAIL', 'script-error', []))
         self.assertEqual(result['cleanup'], 'unknown')
         self.assertTrue(case.retained)
@@ -77,7 +79,7 @@ class CaseExecutionTests(unittest.TestCase):
                 case.cleanup = 'unknown'
                 raise OSError('test cleanup error')
 
-        result = self.case().run(run)
+        result = self.case().run(run, report_script_errors=True)
         self.assertEqual((result['status'], result['reason']), ('FAIL', 'assertion'))
         self.assertEqual(result['steps'][0]['observed'], 1)
         self.assertTrue(any(path.endswith('-script-error.json') for path in result['evidence']))

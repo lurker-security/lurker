@@ -335,7 +335,7 @@ def execute(request, job):
                     current.block("setup", {"capability": "private-cargo-target", "path": str(target)})
             execute_case(current, context)
 
-        outcome = case.run(run)
+        outcome = case.run(run, report_script_errors=True)
         outcomes[row["key"]] = outcome
         state["retained"].extend(case.retained)
         if case.cleanup in {"unknown", "retained"}:
