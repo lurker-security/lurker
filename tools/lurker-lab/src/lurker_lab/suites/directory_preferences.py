@@ -15,6 +15,7 @@ from .bundles import load_json
 from .catalog import assertion, key_for
 from .directory_busy import exercise_busy_close
 from .directory_credential_recipe import REFUSALS, credential_entry_secret
+from .directory_duplicate import exercise_duplicate_opens
 from .directory_profile import read_directory_profile
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .file_objects import object_snapshot
@@ -238,6 +239,12 @@ class DirectoryPreferences:
     def close_argv(self):
         return self.cli_argv('unmount', [self.point])
 
+    def duplicate_mountpoint(self):
+        return self.case.work / 'duplicate-mount'
+
+    def original_duplicate_mount(self, other, native):
+        return self.observe_mount() == native
+
     def prepare_mountpoint(self):
         if 'payload' in self.backing:
             expected = {'path': str(self.point.parent), **mount_root_metadata(self.point.parent.lstat())}
@@ -456,6 +463,9 @@ class DirectoryPreferences:
                 self.exercise_create_profile(secrets.token_urlsafe(24).encode('ascii'))
             elif case.recipe['id'] == 'V04':
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'), after_first_close=self.wrong_passphrase)
+            elif case.recipe['id'] == 'V05':
+                self.exercise(secrets.token_urlsafe(24).encode('ascii'),
+                              after_first_payload=lambda secret, native: exercise_duplicate_opens(self, secret, native))
             elif case.recipe['id'] == 'V06':
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'),
                               after_first_payload=lambda _secret, native: exercise_busy_close(self, native))
