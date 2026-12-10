@@ -43,6 +43,15 @@ class LinuxBtrfsIdentityControls(unittest.TestCase):
         for left,right in ((filesystem[:-1],device),(filesystem,device[:-1]),(memoryview(filesystem),device)):
             with self.assertRaises(ValueError):decode_btrfs_identity(left,right)
 
+    def test_plain_backing_requires_the_original_whole_loop_node(self):
+        loop = '/dev/loop19'
+        self.assertEqual(decode_btrfs_identity(*packets(path=loop.encode()), expected_loop=loop)['device_path'], loop)
+        for path in ('/dev/loop20', '/dev/loop19p1', '/dev/mapper/owned-image'):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, 'assigned whole loop'):
+                decode_btrfs_identity(*packets(path=path.encode()), expected_loop=loop)
+        with self.assertRaisesRegex(ValueError, 'assigned whole loop'):
+            decode_btrfs_identity(*packets(), expected_loop='/dev/mapper/owned-image')
+
     def test_only_the_two_read_only_zero_initialized_ioctls_are_dispatched(self):
         filesystem,device=packets();calls=[]
         def ioctl(descriptor,operation,buffer,mutate):

@@ -1,7 +1,7 @@
 """Read the native single-device Btrfs identity independently of mountinfo devices."""
 
 
-def decode_btrfs_identity(filesystem, device):
+def decode_btrfs_identity(filesystem, device, *, expected_loop=None):
     import re
     import struct
     import uuid
@@ -20,14 +20,17 @@ def decode_btrfs_identity(filesystem, device):
     raw=bytes(device[3072:4096])
     if b'\0' not in raw:raise ValueError('native Btrfs device path is not terminated')
     path=raw.split(b'\0',1)[0].decode('utf-8','strict')
-    if re.fullmatch(r'/dev/(?:dm-[0-9]+|mapper/[A-Za-z0-9][A-Za-z0-9_.+-]{0,126})',path) is None:
-        raise ValueError('native Btrfs device is not a whole mapper node')
+    if expected_loop is None:
+        if re.fullmatch(r'/dev/(?:dm-[0-9]+|mapper/[A-Za-z0-9][A-Za-z0-9_.+-]{0,126})',path) is None:
+            raise ValueError('native Btrfs device is not a whole mapper node')
+    elif path != expected_loop or re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})', path) is None:
+        raise ValueError('native Btrfs device is not the assigned whole loop node')
     return {'schema':1,'filesystem':'btrfs','filesystem_uuid':str(uuid.UUID(bytes=fsid)),
             'device_id':identifier,'device_uuid':str(uuid.UUID(bytes=device_uuid)),
             'device_path':path,'device_bytes':total,'bytes_used':used,'nodesize':nodesize,'sectorsize':sectorsize}
 
 
-def linux_btrfs_identity(descriptor):
+def linux_btrfs_identity(descriptor, *, expected_loop=None):
     import fcntl
     import os
     import platform
@@ -41,4 +44,4 @@ def linux_btrfs_identity(descriptor):
     device=bytearray(4096)
     struct.pack_into('=Q',device,0,1)
     fcntl.ioctl(descriptor,0xd000941e,device,True)  # BTRFS_IOC_DEV_INFO, device ID 1.
-    return decode_btrfs_identity(filesystem,device)
+    return decode_btrfs_identity(filesystem,device,expected_loop=expected_loop)
