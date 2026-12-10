@@ -13,6 +13,7 @@ from .age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import assertion, key_for
+from .directory_busy import exercise_busy_close
 from .directory_credential_recipe import REFUSALS, credential_entry_secret
 from .directory_profile import read_directory_profile
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
@@ -188,6 +189,7 @@ def case_sessions(vault, point):
 
 class DirectoryPreferences:
     compiled = None
+    probe = None
 
     def __init__(self, case, inputs, identity, state, owner):
         self.case, self.inputs, self.identity = case, inputs, identity
@@ -454,6 +456,9 @@ class DirectoryPreferences:
                 self.exercise_create_profile(secrets.token_urlsafe(24).encode('ascii'))
             elif case.recipe['id'] == 'V04':
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'), after_first_close=self.wrong_passphrase)
+            elif case.recipe['id'] == 'V06':
+                self.exercise(secrets.token_urlsafe(24).encode('ascii'),
+                              after_first_payload=lambda _secret, native: exercise_busy_close(self, native))
             else:
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'))
         finally:
