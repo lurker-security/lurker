@@ -56,8 +56,9 @@ def dragonfly_hammer2_operation(request):
             return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(base.parent.parent),
                     'required_bytes': HAMMER2_IMAGE_BYTES, 'available_bytes': free}
         root_directory(base.parent, 0o755)
-        base.mkdir(mode=0o711)
-        base.chmod(0o711)
+        # The login's descriptor observer opens every ancestor read-only.
+        base.mkdir(mode=0o755)
+        base.chmod(0o755)
     root_path(base, True)
     journal = root_directory(base / 'journal')
     image, backing, payload = journal / 'plain.img', base / 'backing', base / 'payload'
