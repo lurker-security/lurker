@@ -35,7 +35,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", "linux-create-refusal",
                                           "linux-luks-metadata", "linux-folder-recovery", "linux-preferences",
                                           "linux-directory-lifecycle", "linux-directory-refusal", "linux-directory-wrong-credential",
-                                          "linux-directory-duplicate", "linux-directory-busy-close", "linux-gocryptfs-profile"})
+                                          "linux-directory-duplicate", "linux-directory-busy-close", "linux-directory-create-profile"})
                          | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
                             "bsd-veracrypt-keyfile"})

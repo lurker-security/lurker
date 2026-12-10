@@ -53,6 +53,11 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
         for host in LINUX:
+            for backend in ('gocryptfs', 'cryptomator'):
+                key = f'{host}/V09/{backend}/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+                [row] = [item for item in rows if item['key'] == key]
+                self.assertIn('native-create-profile-match', row['assertions'])
+                self.assertIn('created-vault-closed', row['assertions'])
             for backend in ('cryfs', 'gocryptfs', 'cryptomator'):
                 key = f'{host}/V04/{backend}/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                 [row] = [item for item in rows if item['key'] == key]

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from lurker_lab.suites.gocryptfs_profile import gocryptfs_create_profile
-from lurker_lab.suites.linux_gocryptfs_profile import read_linux_gocryptfs_profile
+from lurker_lab.suites.linux_directory_profile import read_linux_directory_profile
 from lurker_lab.suites.mount_paths import mount_root_metadata
 
 
@@ -45,11 +45,11 @@ class GocryptfsProfileTests(unittest.TestCase):
             original.chmod(0o600)
             config.symlink_to(original)
             with self.assertRaises(OSError):
-                read_linux_gocryptfs_profile(vault, expected, os.getuid(), os.getgid())
+                read_linux_directory_profile(vault, expected, os.getuid(), os.getgid(), 'gocryptfs')
             config.unlink()
             original.rename(config)
-            observed = read_linux_gocryptfs_profile(vault, expected, os.getuid(), os.getgid())
+            observed = read_linux_directory_profile(vault, expected, os.getuid(), os.getgid(), 'gocryptfs')
             self.assertEqual(observed['format'], 'gocryptfs')
-            config.chmod(0o644)
-            with self.assertRaisesRegex(ValueError, 'private regular file'):
-                read_linux_gocryptfs_profile(vault, expected, os.getuid(), os.getgid())
+            config.chmod(0o664)
+            with self.assertRaisesRegex(ValueError, 'protected regular file'):
+                read_linux_directory_profile(vault, expected, os.getuid(), os.getgid(), 'gocryptfs')

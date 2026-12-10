@@ -7,7 +7,7 @@ from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
-from .linux_gocryptfs_profile import linux_gocryptfs_profile_recipe
+from .linux_directory_profile import PROFILE_READERS, linux_directory_profile_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
 from .linux_directory_busy import linux_directory_busy_recipe
 from .linux_directory_duplicate import linux_directory_duplicate_recipe
@@ -256,7 +256,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_wrong_credential_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_duplicate_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_busy_recipe(host, backend) for backend in DIRECTORY_ENGINES)
-            additions.append(linux_gocryptfs_profile_recipe(host))
+            additions.extend(linux_directory_profile_recipe(host, backend) for backend in PROFILE_READERS)
         if suite in {"storage", "implemented"}:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":
