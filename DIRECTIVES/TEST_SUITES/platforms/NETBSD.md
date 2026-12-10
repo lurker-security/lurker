@@ -49,7 +49,7 @@ sudo -n "$suite_python" -m lurker_lab.suites.netbsd_partition \
   --partition-uuid "$partition_uuid"
 ```
 
-The command reads the native disk and wedge geometry twice. It checks the GPT identity, the root device, mounts, swap, CGD mappings, and open device references. It prints `ready` or `blocked` and makes no disk changes. Stock NetBSD 11.1 had only its Virtio system disk and returned `blocked` for the test assignment. The CGD create, reopen, and recovery record checks remain open.
+The command reads the native disk and wedge geometry twice. It checks the GPT identity, the root device, mounts, swap, CGD mappings, and open device references. It prints `ready` or `blocked` and makes no disk changes. Stock NetBSD 11.1 returned `blocked` before the lab supplied a separate ATA disk. After assignment, the check matched the original serial, GPT UUID, device nodes, and geometry and returned `ready`. The CGD create, reopen, and recovery record checks remain open.
 
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
 Use `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md` for the exact host prerequisites.

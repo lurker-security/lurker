@@ -1,6 +1,7 @@
 """Identify an assigned idle NetBSD GPT data wedge without opening it for writes."""
 
 import argparse
+import grp
 import json
 import os
 from pathlib import Path
@@ -71,7 +72,8 @@ def gpt_data_partition(listing, partition_uuid, offset, blocks, disk_sectors):
 
 
 def native_output(program, *args):
-    path = str(root_path(program))
+    group = grp.getgrnam('kmem').gr_gid if program == '/usr/bin/fstat' else 0
+    path = str(root_path(program, file_gid=group))
     result = subprocess.run([path, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=20,
                             env={'LC_ALL': 'C', 'PATH': '/sbin:/bin:/usr/sbin:/usr/bin'})
     if result.returncode != 0 or result.stderr or len(result.stdout) > 1024**2:
@@ -176,7 +178,7 @@ def main(argv=None):
     arguments = parser.parse_args(argv)
     try:
         result = assigned_partition(vars(arguments))
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
         print(json.dumps({'status': 'blocked', 'reason': str(error)}))
         return 2
     print(json.dumps({'status': 'ready', 'partition': result}, sort_keys=True))
