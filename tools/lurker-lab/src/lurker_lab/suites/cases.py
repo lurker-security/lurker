@@ -127,7 +127,7 @@ class Case:
                                                output_profile=output_profile)
 
     def private_terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None, *,
-                                   storage_context=None, output_profile=None, credential_mode=None):
+                                   storage_context=None, output_profile=None, credential_mode=None, owned_quick_format_image=None):
         """Use the private prompt channel and withhold all native command output."""
         self.guard()
         diagnostics = self.recipe.get('parameters', {}).get('private_diagnostics', {}).get(label, {})
@@ -138,6 +138,11 @@ class Case:
             if credential_mode != self.recipe.get('parameters', {}).get('terminal_input'):
                 raise ValueError('Private terminal input differs from the frozen case')
             options['credential_mode'] = credential_mode
+        if owned_quick_format_image is not None:
+            if (self.recipe.get('operation') != 'linux-luks-device' or label != 'create'
+                    or self.recipe.get('parameters', {}).get('profile', {}).get('backend') != 'veracrypt'):
+                raise ValueError('Quick format input requires the frozen owned VeraCrypt device create case')
+            options['owned_quick_format_image'] = owned_quick_format_image
         return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds,options)
 
     def cleanup_private_terminal_operation(self, label, argv, cwd, environment, inputs, timeout_seconds=600):

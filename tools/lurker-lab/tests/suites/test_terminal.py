@@ -9,12 +9,14 @@ import time
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.records import read_json
+from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.terminal import execute_terminal, retained_guardians
 from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
+from lurker_lab.suites.terminal_worker import serve
 from lurker_lab.suites.tcrypt_header import expected_tcrypt_header, tcrypt_header_profile
+from lurker_lab.suites.veracrypt_device_confirmation import QUICK_FORMAT_PROMPT, veracrypt_quick_format_loop
 
 
 SECRET = b"Native-Fixture-Secret-864031"
@@ -57,6 +59,40 @@ class PrivateTerminalTests(unittest.TestCase):
                 return read_json(self.root / "eventual.json")
             time.sleep(0.02)
         self.fail("native fixture did not finish its retained process naturally")
+
+    def test_quick_format_accepts_only_the_exact_owned_linux_loop_command(self):
+        image = '/var/db/lurker-lab/btrfs-devices/' + 'a' * 32 + '/journal/image'
+        argv = ['/usr/bin/sudo', '-n', '--', '/usr/lib/lurker/bin/lurker', 'create', '--type', 'veracrypt',
+                '--cipher', 'aes', '--filesystem', 'btrfs', '--force', '/dev/loop5']
+        self.assertEqual(veracrypt_quick_format_loop(argv, image), ('loop5', 5))
+        for command, target in ((argv[:-1] + ['/dev/vda'], image), (argv, '/tmp/image'),
+                                (argv[:10] + ['xfs', *argv[11:]], image), (argv[:11] + argv[-1:], image)):
+            with self.subTest(command=command, target=target), self.assertRaises(ValueError):
+                veracrypt_quick_format_loop(command, target)
+
+    def test_quick_format_sends_a_public_reply_before_private_password_input(self):
+        code = f"""import termios
+tty=open('/dev/tty','r+b',buffering=0)
+tty.write({QUICK_FORMAT_PROMPT!r} + b' ')
+assert tty.readline() == b'y\\n'
+flags=termios.tcgetattr(tty.fileno());flags[3]&=~(termios.ECHO|termios.ECHONL)
+termios.tcsetattr(tty.fileno(),termios.TCSANOW,flags)
+tty.write(b'Enter password: ')
+assert len(tty.readline().strip()) >= 16
+"""
+        self.root.mkdir(mode=0o700)
+        atomic_json(self.root / 'intent.json', {'argv': [sys.executable, '-c', code], 'cwd': str(self.base),
+                    'environment': {'LC_ALL': 'C', 'TZ': 'UTC'}, 'prompts': ['Enter password: '],
+                    'deadline': utc_text(utc_now() + timedelta(seconds=5)), 'output_policy': 'withhold',
+                    'owned_quick_format_image': '/fixture/image'})
+        with patch('lurker_lab.suites.terminal_worker.verify_veracrypt_quick_format_loop') as verify:
+            serve(self.root, [SECRET])
+        self.assertEqual(verify.call_count, 2)
+        result = read_json(self.root / 'result.json')
+        self.assertTrue(result['protocol_valid'], result)
+        self.assertEqual((result['exit'], result['prompts']), (0, 1))
+        self.assertNotIn(QUICK_FORMAT_PROMPT, (self.root / 'terminal.log').read_bytes())
+        self.assert_private()
 
     def assert_private(self):
         for path in self.root.rglob("*"):

@@ -16,6 +16,7 @@ from .terminal_credentials import TERMINAL_INPUT_ERROR, encode_terminal_credenti
 from .storage_commands import storage_cli_command
 from .storage_prompts import storage_prompt_sequence, validate_linux_prompt_context
 from .tcrypt_header import TCRYPT_CIPHERS, expected_tcrypt_header
+from .veracrypt_device_confirmation import verify_veracrypt_quick_format_loop
 
 
 _guardians = {}
@@ -33,7 +34,7 @@ def retained_guardians():
 
 def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadline, *, prompts, credentials, python,
                      tools_archive, tools_sha256, withhold_output=False, diagnostics=None, storage_context=None,
-                     output_profile=None, credential_mode=None):
+                     output_profile=None, credential_mode=None, owned_quick_format_image=None):
     sequence(argv, text)
     sequence(prompts, text)
     integer(timeout_seconds, 1)
@@ -45,6 +46,10 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         raise ValueError(TERMINAL_INPUT_ERROR)
     if any(not prompt.isascii() or len(prompt) > 256 for prompt in prompts):
         raise ValueError("terminal prompts must be bounded ASCII literals")
+    if owned_quick_format_image is not None:
+        if not withhold_output or storage_context is not None or credential_mode is not None:
+            raise ValueError('VeraCrypt quick format requires the private owned-device terminal')
+        verify_veracrypt_quick_format_loop(argv, owned_quick_format_image)
     if storage_context is not None:
         if credential_mode is not None:
             raise ValueError('Linux storage terminal requires its ordinary credential input')
@@ -87,6 +92,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
               "credentials": "private-control-pipe" if credentials else "none", "tools_sha256": tools_sha256, **options}
     if storage_context is not None:intent['storage_context']=storage_context
     if credential_mode is not None:intent['credential_mode']=credential_mode
+    if owned_quick_format_image is not None:intent['owned_quick_format_image']=owned_quick_format_image
     atomic_json(root / "intent.json", intent)
     code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.terminal_worker import main;raise SystemExit(main())"
     with (root / "guardian.log").open("xb") as output:

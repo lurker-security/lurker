@@ -24,6 +24,7 @@ from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_pro
 from .terminal_credentials import PASSPHRASE_ENTRY, decode_terminal_credentials
 from .generated_passphrase import generated_passphrase_valid
 from .tcrypt_header import tcrypt_header_profile
+from .veracrypt_device_confirmation import QUICK_FORMAT_PROMPT, verify_veracrypt_quick_format_loop
 
 
 MAX_TRANSCRIPT = 1024**2
@@ -85,6 +86,12 @@ def serve(root, credentials):
         raise ValueError("terminal credentials differ from the declared prompt count")
     secrets = [secret for secret in credentials if secret]
     cancellation = intent.get('credential_mode') == PASSPHRASE_ENTRY and credentials == [None]
+    quick_image = intent.get('owned_quick_format_image')
+    confirmed = False
+    if quick_image is not None:
+        if not options or intent.get('storage_context') is not None or intent.get('credential_mode') is not None:
+            raise ValueError('VeraCrypt quick format requires the private owned-device terminal')
+        verify_veracrypt_quick_format_loop(intent['argv'], quick_image)
     matcher=authority=None;lease_required=False
     if intent.get('storage_context') is not None:
         if not options or intent.get('credential_mode') is not None:
@@ -152,7 +159,25 @@ def serve(root, credentials):
                 if event not in {'prompt','waiting'}:
                     failure = event
                     break
+                if quick_image is not None and bytes(transcript[consumed:]).rstrip(b' \t').splitlines()[-1:] == [QUICK_FORMAT_PROMPT]:
+                    if confirmed or supplied or pending is not None or event != 'waiting':
+                        failure = 'unexpected-veracrypt-quick-format-confirmation'
+                        break
+                    try:
+                        verify_veracrypt_quick_format_loop(intent['argv'], quick_image)
+                    except (OSError, ValueError):
+                        failure = 'veracrypt-quick-format-loop-changed'
+                        break
+                    if time.monotonic() >= deadline:
+                        failure = 'deadline'
+                        break
+                    os.write(master, b'y\n')
+                    consumed = len(transcript)
+                    confirmed = True
                 if event == 'prompt':
+                    if quick_image is not None and not confirmed:
+                        failure = 'veracrypt-quick-format-confirmation-missing'
+                        break
                     pending, hidden_since = time.monotonic(), None
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
@@ -220,7 +245,7 @@ def serve(root, credentials):
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
                 child_status = status
-        attempts_complete = supplied == len(prompts)
+        attempts_complete = supplied == len(prompts) and (quick_image is None or confirmed)
         if matcher is not None and matcher.context.get("wrong_passphrase") and child_status is not None:
             attempts_complete = 1 <= supplied <= len(prompts)
         if not failure and not attempts_complete:
