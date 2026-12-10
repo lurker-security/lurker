@@ -5,6 +5,7 @@ import signal
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "test-folder-crash.py"
@@ -56,3 +57,18 @@ class FolderCrashCloseTests(unittest.TestCase):
         self.failure.stderr += " Backend exit result is unavailable."
         self.assertEqual(CRASH.verify_failed_close(self.failure, self.session, self.record, [])[
             "backend_terminal_result"], "unavailable")
+
+    def test_worker_admits_only_the_private_mounted_fixture_in_an_assigned_root(self):
+        work = self.archive.parent.resolve()
+        parent = work / "lurker-folder-crash-cryfs-a12_"
+        parent.mkdir(mode=0o700)
+        mount = parent / "mounted vault"
+        mount.mkdir(mode=0o700)
+        self.assertEqual(CRASH.private_work_root(work), work)
+        with self.assertRaisesRegex(ValueError, "mounted disposable folder vault"):
+            CRASH.sqlite_worker_mount(mount)
+        with patch("os.path.ismount", return_value=True):
+            self.assertEqual(CRASH.sqlite_worker_mount(mount), mount)
+            parent.chmod(0o755)
+            with self.assertRaisesRegex(ValueError, "must have mode 0700"):
+                CRASH.sqlite_worker_mount(mount)

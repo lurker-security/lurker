@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in Linux daemon SIGKILL recovery tests on private /tmp vaults.
+"""Opt-in Linux daemon SIGKILL recovery tests on private disposable vaults.
 
 Kills only the verified foreground backend recorded for this disposable vault.
 Uses normal CLI unmount, never force/lazy detach or filesystem repair. Retains
@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import secrets
 import select
 import resource
@@ -22,6 +23,7 @@ import sys
 import signal
 import sqlite3
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
@@ -104,6 +106,23 @@ def fsync_path(path):
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
+
+
+def private_work_root(path):
+    if not path.is_absolute() or path.resolve(strict=True) != path:
+        raise ValueError("Use an absolute canonical directory for the private test work")
+    info = path.lstat()
+    if info.st_uid != os.getuid() or info.st_mode != stat.S_IFDIR | 0o700:
+        raise ValueError("The private test work directory must have mode 0700 and belong to the test login")
+    return path
+
+
+def sqlite_worker_mount(path):
+    private_work_root(path.parent)
+    if (path.name != "mounted vault" or path.resolve(strict=True) != path or not os.path.ismount(path)
+            or re.fullmatch(r"lurker-folder-crash-(gocryptfs|cryfs|cryptomator)-[a-z0-9_]+", path.parent.name) is None):
+        raise ValueError("The SQLite worker requires the mounted disposable folder vault")
+    return path
 
 
 def sqlite_worker(mountpoint):
@@ -225,15 +244,20 @@ def main():
     parser.add_argument("backends", nargs="+", choices=["gocryptfs", "cryfs", "cryptomator"])
     parser.add_argument("--runtime-tests", action="store_true", required=True)
     parser.add_argument("--source-commit")
+    parser.add_argument("--work-root", type=Path, help="Assigned private work directory with mode 0700")
     args = parser.parse_args()
-    if platform.system() != "Linux" or os.geteuid() == 0 or platform.node().split(".")[0] == "endeavour":
+    if platform.system() != "Linux" or not 0 < os.getuid() == os.geteuid():
         parser.error("Use a dedicated Linux test host as its ordinary user")
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
         parser.error("Verified process signalling requires Linux pidfd support")
+    try:
+        work = private_work_root(args.work_root) if args.work_root is not None else Path("/tmp")
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     cli = str(args.cli.resolve())
     failed = False
     for backend in args.backends:
-        root = Path(tempfile.mkdtemp(prefix=f"lurker-folder-crash-{backend}-", dir="/tmp"))
+        root = Path(tempfile.mkdtemp(prefix=f"lurker-folder-crash-{backend}-", dir=work))
         start = time.monotonic()
         result = check(cli, backend, root)
         result.update(source_commit=args.source_commit, cli_sha256=hashlib.sha256(Path(cli).read_bytes()).hexdigest(),
@@ -246,8 +270,11 @@ def main():
 if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if len(sys.argv) == 3 and sys.argv[1] == "--sqlite-worker":
-        mountpoint = Path(sys.argv[2])
-        if platform.system() != "Linux" or platform.node().split(".")[0] == "endeavour" or not str(mountpoint).startswith("/tmp/lurker-folder-crash-"):
-            raise SystemExit("Invalid disposable SQLite worker target")
+        if platform.system() != "Linux" or not 0 < os.getuid() == os.geteuid():
+            raise SystemExit("Use the assigned Linux login for the SQLite worker")
+        try:
+            mountpoint = sqlite_worker_mount(Path(sys.argv[2]))
+        except (OSError, ValueError) as error:
+            raise SystemExit(str(error)) from None
         sqlite_worker(mountpoint)
     raise SystemExit(main())
