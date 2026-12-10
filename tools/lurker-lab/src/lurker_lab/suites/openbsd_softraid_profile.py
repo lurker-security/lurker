@@ -1,5 +1,10 @@
 """Decode public encryption fields from OpenBSD softraid metadata version 6."""
 
+import os
+
+from .file_objects import identity as file_identity
+from .linux_loop_identity import storage_source_record
+
 
 def decode_softraid_profile(packet, backend):
     import hashlib
@@ -37,3 +42,21 @@ def decode_softraid_profile(packet, backend):
             'member_index': index, 'sector_bytes': sector, 'cipher': 'aes-xts', 'key_bits': 512,
             'masking_cipher': 'aes-256-ecb', 'key_check': 'hmac-sha1', 'kdf': 'bcrypt-pbkdf',
             'kdf_rounds': rounds, 'salt_bytes': 128}
+
+
+def read_softraid_file_profile(directory, name, expected, backend):
+    """Read the RAID partition at byte zero of the original file fixture."""
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC
+    descriptor = os.open(name, flags, dir_fd=directory)
+    try:
+        before = os.fstat(descriptor)
+        if storage_source_record(before) != expected:
+            raise ValueError('Softraid profile source differs from the original file')
+        original = file_identity(before)
+        packet = os.pread(descriptor, 4096, 8192)
+        if (os.pread(descriptor, 4096, 8192) != packet or file_identity(os.fstat(descriptor)) != original
+                or file_identity(os.stat(name, dir_fd=directory, follow_symlinks=False)) != original):
+            raise ValueError('Softraid metadata changed during its read')
+        return decode_softraid_profile(packet, backend)
+    finally:
+        os.close(descriptor)

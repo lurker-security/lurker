@@ -4,13 +4,11 @@ import os
 from pathlib import Path
 import secrets
 
-from .file_objects import identity as file_identity
 from .installed import private_environment
-from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture
-from .openbsd_softraid_profile import decode_softraid_profile
+from .openbsd_softraid_profile import read_softraid_file_profile
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import StorageFixtureFailure
 from .storage_inventory import capture_storage
@@ -29,27 +27,14 @@ def observe_fixture(case, fixture, action, assertion):
 
 
 def read_original_profile(claim):
-    """The regular-file fixture has its RAID partition at byte zero."""
     parent = open_mount_directory(claim['source_parent'])
     try:
         if mount_root_metadata(os.fstat(parent)) != claim['source_parent_identity']:
             raise ValueError('Softraid profile source directory changed')
-        flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC
-        descriptor = os.open('image', flags, dir_fd=parent)
-        try:
-            before = os.fstat(descriptor)
-            if storage_source_record(before) != claim['source']:
-                raise ValueError('Softraid profile source differs from the original file')
-            original = file_identity(before)
-            packet = os.pread(descriptor, 4096, 8192)
-            if (os.pread(descriptor, 4096, 8192) != packet
-                    or file_identity(os.fstat(descriptor)) != original
-                    or file_identity(os.stat('image', dir_fd=parent, follow_symlinks=False)) != original
-                    or mount_root_metadata(Path(claim['source_parent']).lstat()) != claim['source_parent_identity']):
-                raise ValueError('Softraid metadata changed during its read')
-            return decode_softraid_profile(packet, 'softraid')
-        finally:
-            os.close(descriptor)
+        result = read_softraid_file_profile(parent, 'image', claim['source'], 'softraid')
+        if mount_root_metadata(Path(claim['source_parent']).lstat()) != claim['source_parent_identity']:
+            raise ValueError('Softraid profile source directory changed')
+        return result
     finally:
         os.close(parent)
 
