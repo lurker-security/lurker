@@ -1,9 +1,29 @@
 import unittest
 
-from lurker_lab.suites.dragonfly_luks1_chain import dragonfly_luks1_session
+from lurker_lab.suites.dragonfly_luks1_chain import dragonfly_chain_matches, dragonfly_luks1_session
 
 
 class DragonFlyLuks1SessionTests(unittest.TestCase):
+    def test_source_chain_uses_cipher_bound_in_the_original_claim(self):
+        image, target = '/owned/source/image', '/owned/mnt'
+        source = {'device': 65280, 'inode': 515566}
+        for cipher in ('aes', 'serpent', 'twofish'):
+            with self.subTest(cipher=cipher):
+                profile = {'format': 'luks1', 'kdf_hash': 'sha256', 'cipher': f'{cipher}-xts-plain64',
+                           'payload_offset': 512, 'payload_bytes': 1024}
+                mount = {'system': 'DragonFly', 'mountpoint': target, 'filesystem': 'ufs', 'readonly': False,
+                         'mount_id': 'fsid:aa', 'source': '/dev/mapper/crypt'}
+                filesystem = {'system': 'DragonFly', 'filesystem': 'ufs1', 'mount_id': 'fsid:aa', 'bytes': 1024}
+                chain = {'system': 'DragonFly', 'boot': 'boot', 'image': image, 'source': source, 'profile': profile,
+                         'mount': mount, 'filesystem': filesystem, 'vnode': source | {'source': image, 'rdev': 1},
+                         'metadata_vnode': {'rdev': 2}, 'linear': {'rdev': 3}, 'crypt': {'path': mount['source']},
+                         'mappings': {'linear': {'devices': [1, 2], 'metadata_sectors': 1},
+                                      'crypt': {'devices': [3], 'payload_sectors': 2}}}
+                claim = {'image': image, 'source': source, 'profile': profile, 'mountpoint': target}
+                self.assertEqual(dragonfly_chain_matches(chain, claim, 'boot'), cipher == 'aes')
+                self.assertTrue(dragonfly_chain_matches(chain, claim | {'profile_cipher': cipher}, 'boot'))
+                self.assertFalse(dragonfly_chain_matches(chain, claim | {'profile_cipher': 'camellia'}, 'boot'))
+
     def test_original_file_mount_and_native_fsid_are_required(self):
         name = '46418-1796867215113369716-0'
         crypt = '/dev/mapper/lurker_luks1_' + name.replace('-', '_')

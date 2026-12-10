@@ -133,9 +133,11 @@ def dragonfly_chain_matches(chain, claim, boot):
         source, mount, profile, filesystem = (chain[key] for key in ('source', 'mount', 'profile', 'filesystem'))
         vnode, metadata, linear, crypt = (chain[key] for key in ('vnode', 'metadata_vnode', 'linear', 'crypt'))
         mappings = chain['mappings']
+        cipher = claim.get('profile_cipher', 'aes')
         return (chain['system'] == mount['system'] == filesystem['system'] == 'DragonFly' and chain['boot'] == boot
                 and chain['image'] == vnode['source'] == claim['image'] and source == claim['source'] and profile == claim['profile']
-                and profile['format'] == 'luks1' and profile['kdf_hash'] == 'sha256' and profile['cipher'] == 'aes-xts-plain64'
+                and profile['format'] == 'luks1' and profile['kdf_hash'] == 'sha256'
+                and cipher in ('aes', 'serpent', 'twofish') and profile['cipher'] == f'{cipher}-xts-plain64'
                 and mount['mountpoint'] == claim['mountpoint'] and mount['source'] == crypt['path']
                 and mount['filesystem'] == 'ufs' and mount['readonly'] is False and filesystem['filesystem'] == 'ufs1'
                 and mount['mount_id'] == filesystem['mount_id']
