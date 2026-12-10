@@ -1,5 +1,6 @@
 """Record the selected UFS module and verify its loaded native identity."""
 
+import gzip
 import hashlib
 import os
 from pathlib import Path
@@ -54,6 +55,49 @@ def ubuntu_ufs_write_support(release, selected):
         return {"status": {"y": "configured", "n": "disabled"}.get(write, "unknown"),
                 "package": package, "configuration": boot}
     except (OSError, ValueError, KeyError, TypeError):
+        return unknown
+
+
+def arch_ufs_write_support(release, selected):
+    """Use the running kernel config after verifying the Arch package's selected module."""
+    if re.fullmatch(r"[A-Za-z0-9_.+-]+", release) is None:
+        raise ValueError("invalid Arch kernel release")
+    unknown = {"status": "unknown", "reason": "selected module is not a verified Arch kernel package file"}
+    pacman = Path("/usr/bin/pacman")
+    config = Path("/proc/config.gz")
+    try:
+        module_path = Path(selected["filename"]).resolve(strict=True)
+        expected = (Path("/usr/lib/modules") / release / "kernel/fs/ufs").resolve(strict=True)
+        if module_path.parent != expected or module_path.name not in ("ufs.ko", "ufs.ko.xz", "ufs.ko.zst", "ufs.ko.gz"):
+            return unknown
+        for path in (pacman, module_path, config):
+            trusted_path(path)
+        native = [str(pacman), "--dbpath", "/var/lib/pacman"]
+        options = {"timeout": 30, "env": {"LC_ALL": "C", "PATH": "/usr/bin"}}
+        package = subprocess.check_output([*native, "-Qqo", "--", str(module_path)], **options).decode("ascii").strip()
+        if re.fullmatch(r"[a-z0-9@_+.-]+", package) is None:
+            return unknown
+        installed = subprocess.check_output([*native, "-Q", "--", package], **options).decode("ascii").split()
+        if (len(installed) != 2 or installed[0] != package
+                or re.fullmatch(r"[A-Za-z0-9_+.:-]+", installed[1]) is None):
+            return unknown
+        manifest = Path("/var/lib/pacman/local") / f"{package}-{installed[1]}" / "mtree"
+        trusted_path(manifest)
+        target = b"." + os.fsencode(module_path)
+        with gzip.open(manifest, "rb") as stream:
+            packet = stream.read(16 * 1024**2 + 1)
+        if len(packet) > 16 * 1024**2:
+            return unknown
+        rows = [line.split() for line in packet.splitlines() if line.startswith(target + b" ")]
+        checksum = digest(selected["sha256"])
+        if (len(rows) != 1 or [item for item in rows[0] if item.startswith(b"sha256digest=")]
+                != [b"sha256digest=" + checksum.encode("ascii")] or sha256_file(module_path) != checksum):
+            return unknown
+        boot = ufs_boot_configuration(config)
+        write = boot["options"]["CONFIG_UFS_FS_WRITE"]
+        return {"status": {"y": "configured", "n": "disabled"}.get(write, "unknown"),
+                "package": package, "package_version": installed[1], "module_sha256": checksum, "configuration": boot}
+    except (OSError, ValueError, KeyError, TypeError, EOFError, subprocess.SubprocessError):
         return unknown
 
 

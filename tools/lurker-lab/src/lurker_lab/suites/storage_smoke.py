@@ -46,7 +46,8 @@ from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import cleanup_storage_smoke
 from .linux_ntfs_case import require_native_ntfs
-from .linux_ufs_module import admit_corrected_ufs2_driver, read_ufs_formatter, read_ufs_module, ubuntu_ufs_write_support
+from .linux_ufs_module import (admit_corrected_ufs2_driver, arch_ufs_write_support, read_ufs_formatter,
+                               read_ufs_module, ubuntu_ufs_write_support)
 
 
 def storage_leaf_matches(path,expected,uid,gid,*,mode=0o40700):
@@ -200,12 +201,12 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.block('setup',{'capability':'kernel.module.ufs','observed':module})
         case.add_evidence('ufs-module-selection',module)
         case.check('ufs-module-selected',True)
-        if identity.host_id == 'ubuntu':
-            support = ubuntu_ufs_write_support(identity.release, module["module"])
-            case.add_evidence("ufs-write-support", support)
-            if support["status"] == "disabled":
-                case.block("setup", {"capability": "kernel.module.ufs-write",
-                                     "problem": "the verified Ubuntu kernel package disabled CONFIG_UFS_FS_WRITE"})
+        write_probe = {'archlinux': arch_ufs_write_support, 'ubuntu': ubuntu_ufs_write_support}[identity.host_id]
+        support = write_probe(identity.release, module["module"])
+        case.add_evidence("ufs-write-support", support)
+        if support["status"] == "disabled":
+            case.block("setup", {"capability": "kernel.module.ufs-write",
+                                 "problem": "the verified kernel package disabled CONFIG_UFS_FS_WRITE"})
     if ufs1 or d02 or d04 or d05 or ufs2_namespace:
         formatter=read_ufs_formatter(environment)
         if not formatter['ready']:

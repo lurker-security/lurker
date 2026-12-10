@@ -1,3 +1,4 @@
+import gzip
 import hashlib
 from pathlib import Path
 import struct
@@ -7,7 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.linux_ufs_module import (
-    loaded_build_id, module_build_id, read_ufs_formatter, read_ufs_module, ubuntu_ufs_write_support,
+    arch_ufs_write_support, loaded_build_id, module_build_id, read_ufs_formatter, read_ufs_module,
+    ubuntu_ufs_write_support,
 )
 
 
@@ -166,3 +168,35 @@ class UbuntuUfsConfigurationTests(unittest.TestCase):
         self.packaged_config("CONFIG_UFS_FS=m\nCONFIG_UFS_FS_WRITE=y\n")
         self.config.write_text("CONFIG_UFS_FS=m\n# CONFIG_UFS_FS_WRITE is not set\n")
         self.assertEqual(ubuntu_ufs_write_support(self.release, self.selected)["status"], "unknown")
+
+
+class ArchUfsConfigurationTests(unittest.TestCase):
+    def test_requires_the_native_package_record_and_exact_module_digest(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        release = "7.3.7-arch1-1"
+        module_name = f"/usr/lib/modules/{release}/kernel/fs/ufs/ufs.ko.zst"
+
+        def local(path):
+            return root / str(path).lstrip("/")
+
+        module = local(module_name)
+        config = local("/proc/config.gz")
+        manifest = local("/var/lib/pacman/local/linux-7.3.7.arch1-1/mtree")
+        for path in (module, config, manifest):
+            path.parent.mkdir(parents=True)
+        module.write_bytes(b"original kernel module")
+        checksum = hashlib.sha256(module.read_bytes()).hexdigest()
+        selection = {"filename": module_name, "sha256": checksum}
+        row = f".{module} time=1796402490.0 size=22 sha256digest={checksum}\n".encode("ascii")
+        manifest.write_bytes(gzip.compress(row))
+        config.write_bytes(gzip.compress(b"CONFIG_UFS_FS=m\n# CONFIG_UFS_FS_WRITE is not set\n"))
+        namespace = "lurker_lab.suites.linux_ufs_module."
+        with (patch(namespace + "Path", side_effect=local), patch(namespace + "trusted_path"),
+              patch(namespace + "subprocess.check_output", side_effect=[b"linux\n", b"linux 7.3.7.arch1-1\n"] * 3)):
+            result = arch_ufs_write_support(release, selection)
+            self.assertEqual((result["status"], result["package"], result["module_sha256"]), ("disabled", "linux", checksum))
+            manifest.write_bytes(gzip.compress(row + row))
+            self.assertEqual(arch_ufs_write_support(release, selection)["status"], "unknown")
+            manifest.write_bytes(gzip.compress(row))
+            module.write_bytes(b"local replacement")
+            self.assertEqual(arch_ufs_write_support(release, selection)["status"], "unknown")
