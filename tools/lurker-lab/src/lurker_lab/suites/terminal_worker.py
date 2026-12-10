@@ -23,7 +23,7 @@ from .storage_commands import storage_cli_command
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
 from .terminal_credentials import PASSPHRASE_ENTRY, decode_terminal_credentials
 from .generated_passphrase import generated_passphrase_valid
-from .tcrypt_header import tcrypt_header_cipher
+from .tcrypt_header import tcrypt_header_profile
 
 
 MAX_TRANSCRIPT = 1024**2
@@ -249,8 +249,8 @@ def serve(root, credentials):
             result['generated_passphrase_valid'] = bool(not failure and child_status is not None and eof
                                                        and generated_passphrase_valid(transcript))
         if options.get('output_profile') == 'tcrypt-header':
-            result['tcrypt_header_cipher'] = (
-                tcrypt_header_cipher(transcript) if not failure and result['exit'] == 0 and eof else None
+            result['tcrypt_header'] = (
+                tcrypt_header_profile(transcript) if not failure and result['exit'] == 0 and eof else None
             )
         if authority is not None:result['loop_proof_processes']=authority.active()
         if lease_required:

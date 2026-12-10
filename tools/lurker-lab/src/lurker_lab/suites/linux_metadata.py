@@ -21,6 +21,7 @@ from .storage_prompts import linux_prompt_context, storage_prompt_sequence
 from .storage_refusal_observation import closed_ciphertext_digest
 from .storage_smoke import storage_leaf_matches
 from .storage_smoke_cleanup import cleanup_storage_smoke
+from .tcrypt_header import expected_tcrypt_header
 from .terminal_credentials import PASSPHRASE_ENTRY
 
 
@@ -103,12 +104,13 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
     admission_check = 'metadata-ciphertext-readable' if veracrypt else 'metadata-header-matches'
     original = observe_metadata(case, fixture, 'bind-source', admission_check)
     header = original['claim']['profile']
-    case.add_evidence('metadata-native-header', header)
     if veracrypt:
         original_hash = closed_ciphertext_digest(fixture)
+        case.add_evidence('metadata-closed-geometry', header)
         case.check(admission_check, original_hash is not None and header['format'] == 'tcrypt')
     else:
         version = 'luks1' if profile['backend'] == 'luks1' else 'luks2'
+        case.add_evidence('metadata-native-header', header)
         case.check(admission_check, header['format'] == version and header['cipher'] == profile['cipher'] + '-xts-plain64'
                    and header['key_bits'] == 512 and header['keyslots'] == 1)
 
@@ -131,7 +133,9 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
     terminal_check(case, 'metadata-authenticate-terminal-protocol', result)
     case.check('metadata-authenticate-exit', result['exit'])
     if veracrypt:
-        case.check('metadata-header-matches', result['tcrypt_header_cipher'] == profile['cipher'])
+        native_header = result['tcrypt_header']
+        case.add_evidence('metadata-native-header', native_header)
+        case.check('metadata-header-matches', native_header == expected_tcrypt_header(profile['cipher']))
     after = observe_metadata(case, fixture, 'verify-closed', 'metadata-closed-source-preserved')
     release = after['state']['release']
     ciphertext_unchanged = True

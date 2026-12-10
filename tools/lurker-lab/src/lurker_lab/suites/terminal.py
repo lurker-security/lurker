@@ -15,7 +15,7 @@ from .terminal_worker import WITHHELD_LOG, output_options, redact
 from .terminal_credentials import TERMINAL_INPUT_ERROR, encode_terminal_credentials
 from .storage_commands import storage_cli_command
 from .storage_prompts import storage_prompt_sequence, validate_linux_prompt_context
-from .tcrypt_header import TCRYPT_CIPHERS
+from .tcrypt_header import TCRYPT_CIPHERS, expected_tcrypt_header
 
 
 _guardians = {}
@@ -114,7 +114,11 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     if output_profile == 'generated-passphrase' and valid:
         valid = type(result.get('generated_passphrase_valid')) is bool
     if output_profile == 'tcrypt-header' and valid:
-        valid = 'tcrypt_header_cipher' in result and result['tcrypt_header_cipher'] in (None, *TCRYPT_CIPHERS)
+        header = result.get('tcrypt_header')
+        valid = 'tcrypt_header' in result and (header is None or (
+            isinstance(header, dict) and header.get('cipher') in TCRYPT_CIPHERS
+            and json_bytes(header) == json_bytes(expected_tcrypt_header(header['cipher']))
+        ))
     if not valid:
         result = {"schema": 1, "status": "observer-timeout", "exit": None, "protocol_valid": False,
                   "protocol_error": "guardian-observation-unavailable", "prompts": 0, "started": intent["started"],
@@ -131,7 +135,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         if output_profile == 'generated-passphrase':
             result.setdefault('generated_passphrase_valid', False)
         if output_profile == 'tcrypt-header':
-            result.setdefault('tcrypt_header_cipher', None)
+            result.setdefault('tcrypt_header', None)
     if not result["retained"]:
         try:
             process.wait(timeout=3)

@@ -14,7 +14,7 @@ from lurker_lab.common.source import package_tools
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.terminal import execute_terminal, retained_guardians
 from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
-from lurker_lab.suites.tcrypt_header import tcrypt_header_cipher
+from lurker_lab.suites.tcrypt_header import expected_tcrypt_header, tcrypt_header_profile
 
 
 SECRET = b"Native-Fixture-Secret-864031"
@@ -63,7 +63,7 @@ class PrivateTerminalTests(unittest.TestCase):
             if path.is_file():
                 self.assertNotIn(SECRET, path.read_bytes(), str(path))
 
-    def test_native_header_is_withheld_with_only_the_cipher_published(self):
+    def test_native_header_transcript_is_withheld_with_only_metadata_published(self):
         transcript = self.base / 'native-header-output'
         transcript.write_bytes(TCRYPT_TRANSCRIPT)
         code = HIDDEN + """tty.write(b'Passphrase: ');tty.readline()
@@ -71,7 +71,10 @@ with open(sys.argv[1], 'rb') as source: tty.write(b'\\n' + source.read())
 """
         result = self.execute(code, extra=[transcript], output_profile='tcrypt-header', withhold_output=True)
         self.assertTrue(result['protocol_valid'], result)
-        self.assertEqual(result['tcrypt_header_cipher'], 'aes')
+        self.assertEqual(result['tcrypt_header'], {'format': 'veracrypt', 'cipher': 'aes', 'header_version': 5,
+                                                   'flags': 0, 'sector_bytes': 512, 'payload_offset_bytes': 131072,
+                                                   'payload_bytes': 536608768, 'pbkdf2_hash': 'sha512',
+                                                   'cipher_mode': 'xts-plain64', 'key_bits': 512})
         for path in self.root.rglob('*'):
             if path.is_file():
                 self.assertNotIn(b'VERACRYPT header information', path.read_bytes(), str(path))
@@ -79,7 +82,8 @@ with open(sys.argv[1], 'rb') as source: tty.write(b'\\n' + source.read())
 
     def test_native_header_rejects_wrong_format_geometry_cipher_and_duplicate_fields(self):
         for cipher in (b'aes', b'serpent', b'twofish'):
-            self.assertEqual(tcrypt_header_cipher(TCRYPT_TRANSCRIPT.replace(b'\taes', b'\t' + cipher)), cipher.decode())
+            self.assertEqual(tcrypt_header_profile(TCRYPT_TRANSCRIPT.replace(b'\taes', b'\t' + cipher)),
+                             expected_tcrypt_header(cipher.decode()))
         for transcript in (
             TCRYPT_TRANSCRIPT.replace(b'VERACRYPT', b'TCRYPT'),
             TCRYPT_TRANSCRIPT.replace(b'0x0', b'0x1'),
@@ -89,7 +93,7 @@ with open(sys.argv[1], 'rb') as source: tty.write(b'\\n' + source.read())
             TCRYPT_TRANSCRIPT + b'Cipher chain:\taes\r\n',
         ):
             with self.subTest(transcript=transcript):
-                self.assertIsNone(tcrypt_header_cipher(transcript))
+                self.assertIsNone(tcrypt_header_profile(transcript))
 
     def test_real_controlling_terminal_supplies_only_the_declared_hidden_prompts(self):
         code = HIDDEN + """tty.write(b'Passphrase: ');first=tty.readline()

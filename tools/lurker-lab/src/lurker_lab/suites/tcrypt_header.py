@@ -3,19 +3,25 @@
 
 TCRYPT_CIPHERS = ('aes', 'serpent', 'twofish')
 HEADER_FIELDS = {
-    b'Version': b'5',
-    b'Flags': b'0x0',
-    b'Sector size': b'512 [bytes]',
-    b'MK offset': b'131072 [bytes]',
-    b'Volume size': b'536608768 [bytes]',
-    b'PBKDF2 hash': b'sha512',
-    b'Cipher mode': b'xts-plain64',
-    b'MK bits': b'512',
+    b'Version': ('header_version', 5, b'5'),
+    b'Flags': ('flags', 0, b'0x0'),
+    b'Sector size': ('sector_bytes', 512, b'512 [bytes]'),
+    b'MK offset': ('payload_offset_bytes', 131072, b'131072 [bytes]'),
+    b'Volume size': ('payload_bytes', 536608768, b'536608768 [bytes]'),
+    b'PBKDF2 hash': ('pbkdf2_hash', 'sha512', b'sha512'),
+    b'Cipher mode': ('cipher_mode', 'xts-plain64', b'xts-plain64'),
+    b'MK bits': ('key_bits', 512, b'512'),
 }
 
 
-def tcrypt_header_cipher(transcript):
-    """Return an admitted cipher only after the header and all fixed fields match."""
+def expected_tcrypt_header(cipher):
+    if cipher not in TCRYPT_CIPHERS:
+        raise ValueError('unknown fixed VeraCrypt cipher')
+    return {'format': 'veracrypt', 'cipher': cipher} | {name: value for name, value, _ in HEADER_FIELDS.values()}
+
+
+def tcrypt_header_profile(transcript):
+    """Return only the admitted public metadata fields from one closed header."""
     if len(transcript) > 16 * 1024:
         return None
     lines = bytes(transcript).splitlines()
@@ -32,6 +38,9 @@ def tcrypt_header_cipher(transcript):
         if name in fields:
             return None
         fields[name] = value.strip(b' \t')
-    if any(fields.get(name) != value for name, value in HEADER_FIELDS.items()):
+    if any(fields.get(label) != raw for label, (_, _, raw) in HEADER_FIELDS.items()):
         return None
-    return next((cipher for cipher in TCRYPT_CIPHERS if fields.get(b'Cipher chain') == cipher.encode('ascii')), None)
+    for cipher in TCRYPT_CIPHERS:
+        if fields.get(b'Cipher chain') == cipher.encode('ascii'):
+            return expected_tcrypt_header(cipher)
+    return None

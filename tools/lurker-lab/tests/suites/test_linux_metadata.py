@@ -13,6 +13,7 @@ from lurker_lab.suites.linux_metadata_recipe import linux_metadata_recipe
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_scope import metadata_scope_keys
+from lurker_lab.suites.tcrypt_header import expected_tcrypt_header
 from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
 
 
@@ -106,7 +107,7 @@ class LinuxMetadataControls(unittest.TestCase):
 
     def test_veracrypt_authenticates_the_original_keyfile_without_opening_a_mapper(self):
         case, fixture = self.make_case('keyfile', 'veracrypt')
-        case.private_terminal_operation.return_value['tcrypt_header_cipher'] = 'twofish'
+        case.private_terminal_operation.return_value['tcrypt_header'] = expected_tcrypt_header('twofish')
         with patch('lurker_lab.suites.linux_metadata.closed_ciphertext_digest', side_effect=['a'*64, 'a'*64]):
             self.exercise('keyfile', case, fixture)
         create = case.private_operation.call_args.args[1]
@@ -124,7 +125,7 @@ class LinuxMetadataControls(unittest.TestCase):
 
     def test_veracrypt_retains_a_changed_ciphertext_image(self):
         case, fixture = self.make_case('keyfile', 'veracrypt')
-        case.private_terminal_operation.return_value['tcrypt_header_cipher'] = 'twofish'
+        case.private_terminal_operation.return_value['tcrypt_header'] = expected_tcrypt_header('twofish')
         with patch('lurker_lab.suites.linux_metadata.closed_ciphertext_digest', side_effect=['a'*64, 'b'*64]):
             with self.assertRaisesRegex(CaseFailed, 'metadata-closed-source-preserved'):
                 self.exercise('keyfile', case, fixture)
