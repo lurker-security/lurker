@@ -39,11 +39,12 @@ def linux_installed_lease_tools(state,binary):
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
         if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','R04','R06','R08','D02','D04','D05',
-                                         'L04','L05','N01','N03','N04',*UFS1_FILE_CASES}:
+                                         'L03','L04','L05','N01','N03','N04',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         expected=storage_case_recipe(identity.host_id,case.recipe['id'],
                                      filesystem=case.recipe['parameters'].get('filesystem_option'),
-                                     backend=case.recipe['parameters']['profile']['backend'])
+                                     backend=case.recipe['parameters']['profile']['backend'],
+                                     credential=case.recipe['parameters']['profile']['credential'])
         if (case.status!='PASS' or case.retained or os.geteuid()==0 or os.getuid()!=identity.uid or os.geteuid()!=identity.uid
                 or identity.system!=platform.system() or identity.system!=expected['parameters']['profile']['system']
                 or case.planned['key']!=expected['key'] or json_bytes(case.recipe)!=json_bytes(expected)
@@ -61,6 +62,7 @@ class CliStorageFrontend:
         self.create_profile=expected["parameters"].get("create_profile")
         self.open_backend=self.create_profile['backend'] if self.create_profile is not None else None
         self.lease_tools=linux_installed_lease_tools(state,self.binary) if identity.system=='Linux' else None
+        self.binary_keyfile = expected['parameters']['profile']['credential'] == 'keyfile'
         self.package_state=deepcopy({name:state.get(name) for name in ('installed','candidate','package_transaction')})
         self.next_action=0;self.binding=None;self.source_binding=None;self.last_dispatched=None
 
@@ -120,7 +122,7 @@ class CliStorageFrontend:
         if closing:
             if passphrase is not None or source is not None or keyfile is not None:
                 raise ValueError('normal CLI close must not carry a credential or source claim')
-        elif self.case.recipe['id'] == 'R08':
+        elif self.binary_keyfile:
             if (self.identity.system not in {'Linux', 'FreeBSD', 'DragonFly'} or passphrase is not None or keyfile is None
                     or linux and action != 'create' and not isinstance(source, dict)):
                 raise ValueError('Storage keyfile regression requires its exact private keyfile input')

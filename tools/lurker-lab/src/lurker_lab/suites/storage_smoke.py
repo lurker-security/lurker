@@ -19,6 +19,7 @@ from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_feature
 from .storage_duplicate import observe_file_duplicate_opens
 from .linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
+from .linux_force import refuse_open_replacement, replace_closed_image
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .netbsd_guard import root_path as netbsd_root_path
@@ -152,7 +153,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     """Run the frozen lifecycle through its installed frontend and native observations."""
     case.guard();expected=storage_case_recipe(identity.host_id,case.recipe.get('id'),
                                              filesystem=case.recipe['parameters'].get('filesystem_option'),
-                                             backend=case.recipe['parameters']['profile']['backend'])
+                                             backend=case.recipe['parameters']['profile']['backend'],
+                                             credential=case.recipe['parameters']['profile']['credential'])
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
             or identity.system not in {'Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'}
             or platform.system()!=identity.system or case.status!='PASS' or case.retained
@@ -168,7 +170,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     d05 = expected['id'] == 'D05'
     ufs2_namespace = expected['operation'] == 'linux-ufs2-namespace'
     v01 = expected['id'] == 'V01'
-    binary_keyfiles = expected['id'] == 'R08'
+    force = expected['id'] == 'L03'
+    binary_keyfiles = expected['parameters']['profile']['credential'] == 'keyfile'
     filesystem = expected['parameters']['profile']['filesystem']
     ntfs = linux and filesystem == 'ntfs'
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
@@ -245,13 +248,15 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.check('mountpoint-admitted',storage_leaf_matches(claim['mountpoint'],claim['mountpoint_identity'],identity.uid,os.getgid()))
         if helper:frontend.capabilities()
         if binary_keyfiles:
-            keys, original_keys = prepare_binary_keyfiles(case)
+            keys, original_keys = prepare_binary_keyfiles(case, negative=not force)
             original_key = {'keyfile': (keys['original.bin'], original_keys['original.bin'])}
             copied_key = {'keyfile': (keys['clone.bin'], original_keys['clone.bin'])}
         else:
             secret=secrets.token_urlsafe(32).encode('ascii')
             original_key = copied_key = {}
         created=frontend.command('create',claim['image'],claim['mountpoint'],secret,**original_key)
+        if force:
+            replace_closed_image(case, frontend, fixture, secret, original_key.get('keyfile'), before)
         bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
                    and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
@@ -305,6 +310,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                         observe_file_duplicate_opens(case, frontend, fixture, payloads)
                     elif expected['id'] in {'V06', 'R04'}:
                         observe_busy_close(case, frontend, fixture, payloads)
+                    elif force:
+                        refuse_open_replacement(case, frontend, fixture, original_key.get('keyfile'), payloads)
                 if d05 and phase=='verify':
                     verify_reopened_access(case,fixture,unrelated)
                 if ntfs:
@@ -341,7 +348,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     observe_wrong_luks_passphrase(case, frontend, fixture, secret)
                 else:
                     observe_bsd_passphrase_refusal(case, frontend, fixture, secret)
-            if phase == 'write' and binary_keyfiles:
+            if phase == 'write' and expected['id'] == 'R08':
                 observe_changed_keyfile(case, frontend, fixture, (keys['changed.bin'], original_keys['changed.bin']))
         final=observe('verify-closed','source-identity-stable')
         case.check('source-identity-stable',final['claim']['source']==original and final['claim']['profile']==profile

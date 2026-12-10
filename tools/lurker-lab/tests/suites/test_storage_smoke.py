@@ -14,6 +14,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.suites.catalog import pilot_recipes,qualification_catalog
 from lurker_lab.suites.commands import utc_now,utc_text
+from lurker_lab.suites.linux_force_recipe import CLOSED_ASSERTIONS, OPEN_ASSERTIONS
 from lurker_lab.suites.mounted_sqlite import sqlite_mount_actions
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
@@ -50,12 +51,13 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.admit_cli(case,state);case.check('installed-helper-admitted',True);return '/usr/lib/lurker/bin/lurker-helper'
     def prepare_inputs(self,case,archive):case.check('pinned-inputs-match',True);return self.root/'pinned-inputs'
 
-    def make_case(self,identifier,*,filesystem=None,backend=None):
-        recipe=storage_case_recipe(self.identity.host_id,identifier,filesystem=filesystem,backend=backend)
+    def make_case(self,identifier,*,filesystem=None,backend=None,credential=None):
+        recipe=storage_case_recipe(self.identity.host_id,identifier,filesystem=filesystem,backend=backend,credential=credential)
         planned={'key':recipe['key'],'recipe_sha256':hashlib.sha256(json_bytes(recipe)).hexdigest(),
                  'assertions':[entry['id'] for entry in recipe['assertions']]}
+        case_root = self.root / (identifier if credential is None else f'{identifier}-{credential}')
         case=Case({'deadline':utc_text(utc_now()+timedelta(minutes=10))},planned,recipe,'1'*64,
-                  self.root/identifier/'results',self.root/identifier/'work')
+                  case_root/'results',case_root/'work')
         case.private_terminal_operation=lambda label,*args,**kwargs:self.command(case,label,args[0])
         case.private_json_operation=lambda label,*args,**kwargs:self.command(case,label,args[0])
         case.cleanup_private_terminal_operation=lambda label,*args,**kwargs:self.command(case,'cleanup-'+label,args[0])
@@ -197,6 +199,41 @@ class StorageSmokeOrchestrationControls(unittest.TestCase):
         self.assertEqual(self.sqlite_identities, [None, profile, profile])
         self.assertEqual([step['id'] for step in case.steps], [step['id'] for step in case.recipe['assertions']])
         self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
+
+    def test_force_lifecycle_replaces_before_binding_and_refuses_after_writing_for_both_credentials(self):
+        module = 'lurker_lab.suites.storage_smoke.'
+        for credential in ('passphrase', 'keyfile'):
+            with self.subTest(credential=credential):
+                case = self.make_case('L03', credential=credential)
+                self.frontend_calls.clear()
+                self.native_calls.clear()
+                self.payload_calls.clear()
+
+                def replace(current, frontend, fixture, secret, key, baseline):
+                    self.assertIs(current, case)
+                    self.assertEqual(self.native_calls, ['prepare'])
+                    self.assertEqual(self.frontend_calls, ['create'])
+                    self.assertEqual((secret is None, key is not None), (credential == 'keyfile',) * 2)
+                    for name in CLOSED_ASSERTIONS:
+                        current.check(name, 0 if name == 'force-closed-exit' else True)
+
+                def refuse(current, frontend, fixture, key, directory):
+                    self.assertIs(current, case)
+                    self.assertEqual(self.native_calls, ['prepare', 'bind-source', 'observe-open-write'])
+                    self.assertEqual(self.payload_calls, ['write', 'namespace'])
+                    self.assertEqual(key is not None, credential == 'keyfile')
+                    for name in OPEN_ASSERTIONS:
+                        current.check(name, True)
+
+                with patch(module + 'replace_closed_image', side_effect=replace) as force, \
+                     patch(module + 'refuse_open_replacement', side_effect=refuse) as refuse_attached:
+                    self.run_case(case)
+                force.assert_called_once()
+                refuse_attached.assert_called_once()
+                self.assertEqual([step['id'] for step in case.steps], case.planned['assertions'])
+                self.assertEqual((case.status, case.cleanup, self.native_calls[-1]), ('PASS', 'clean', 'retire'))
+                create = next(step for step in case.steps if step['id'] == 'create-completed')
+                self.assertEqual('--key-file' in create['argv'], credential == 'keyfile')
 
     def test_btrfs_observations_use_the_final_reopen_before_normal_release(self):
         self.check_btrfs_lifecycle('luks')

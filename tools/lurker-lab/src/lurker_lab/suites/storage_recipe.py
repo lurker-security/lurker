@@ -12,8 +12,13 @@ from .storage_commands import default_storage_profile
 UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 
 
-def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
+def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, credential=None):
     linux_backend = 'luks' if backend is None else backend
+    if identifier == 'L03':
+        from .linux_force_recipe import linux_force_recipe
+        if filesystem is not None or linux_backend != 'luks':
+            raise ValueError('L03 requires the default native LUKS2 file profile')
+        return linux_force_recipe(host, 'passphrase' if credential is None else credential)
     if identifier == 'V01':
         if filesystem == 'ufs2':
             from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe

@@ -25,6 +25,7 @@ SELECTION_HOSTS = {
     "freebsd-profile": {"freebsd"},
     "linux-keyslots": LINUX,
     "linux-cross-mode": LINUX,
+    "linux-force": LINUX,
     "linux-ufs2-namespace": LINUX,
     "linux-tagged-mount": LINUX,
     "linux-wayland": LINUX,

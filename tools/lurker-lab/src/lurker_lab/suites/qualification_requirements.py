@@ -4,6 +4,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
 from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
+from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS
 from .qualification_scope import (DIRECTORY_ENGINES, credential_scope_keys, keyfile_regression_keys,
                                   linux_worker_loss_key, preferences_scope_keys)
 from .storage_recipe import storage_smoke_key
@@ -61,6 +62,9 @@ def other_qualification_gaps(rows):
     linux_ufs2.update(f"{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
                       for host in LINUX for backend in DIRECTORY_ENGINES)
     platforms.difference_update(f"{host}/L05" for host in LINUX)
+    linux_force = {f"{host}/L03/luks/btrfs/inner/file/mixed/cli/{credential}/aes/default"
+                   for host in LINUX for credential in FORCE_CREDENTIALS}
+    platforms.difference_update(f"{host}/L03" for host in LINUX)
     gaps = []
     for label, missing in (
         ("B01–B06, S01–S04, S08 or E01–E11 recipes", fixed - admitted),
@@ -73,6 +77,7 @@ def other_qualification_gaps(rows):
         ("Linux R03 worker-loss routes", worker_loss - admitted),
         ("R04 configured-close routes", configured_close - admitted),
         ("platform procedures", platforms - procedures),
+        ("Linux L03 force-create routes", linux_force - admitted),
         ("Linux L05 UFS2 routes", linux_ufs2 - admitted),
         ("FreeBSD F02 routes", guardian - admitted),
     ):

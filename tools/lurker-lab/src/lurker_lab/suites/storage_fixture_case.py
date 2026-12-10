@@ -104,7 +104,8 @@ class LinuxStorageFixture(StorageFixture):
             expected=(desktop_storage_recipe(identity.host_id) if identifier=='S06' else
                       storage_case_recipe(identity.host_id,identifier,
                                           filesystem=case.recipe['parameters'].get('filesystem_option'),
-                                          backend=case.recipe['parameters']['profile']['backend']))
+                                          backend=case.recipe['parameters']['profile']['backend'],
+                                          credential=case.recipe['parameters']['profile']['credential']))
         if (platform.system()!='Linux' or identity.system!='Linux' or os.geteuid()==0
                 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
                 or case.status!='PASS' or case.retained or json_bytes(case.recipe)!=json_bytes(expected)

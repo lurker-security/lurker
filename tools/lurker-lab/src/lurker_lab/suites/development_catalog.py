@@ -7,6 +7,7 @@ from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
 from .linux_folder_recovery import linux_folder_recovery_recipe
+from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS, linux_force_recipe
 from .linux_preferences import linux_preferences_recipe
 from .directory_profile import PROFILE_READERS, directory_profile_recipe
 from .linux_directory_profile import linux_directory_profile_recipe
@@ -83,7 +84,7 @@ from .wayland_recipe import wayland_recipe
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-create-refusal",
                       "policy", "regression", "implemented",
-                      "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
+                      "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-force", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "directory-metadata", "storage-options", "bsd-file-refusals")
@@ -95,7 +96,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
-                  "cross-mode-pilot": "linux-cross-mode", "ufs2-namespace-pilot": "linux-ufs2-namespace",
+                  "cross-mode-pilot": "linux-cross-mode", "force-pilot": "linux-force", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform",
@@ -151,6 +152,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('Directory metadata selection requires a Linux, FreeBSD or DragonFly host')
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
         raise ValueError("cross-mode development selection requires Linux hosts")
+    if suite == "linux-force" and not set(hosts) <= LINUX:
+        raise ValueError("Force-create development selection requires Linux hosts")
     if suite == "linux-ufs2-namespace" and not set(hosts) <= LINUX:
         raise ValueError("UFS2 namespace development selection requires Linux hosts")
     if suite == "linux-tagged-mount" and not set(hosts) <= LINUX:
@@ -277,6 +280,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))
+        if suite == 'linux-force':
+            additions.extend(linux_force_recipe(host, credential) for credential in FORCE_CREDENTIALS)
         if suite == "linux-keyslots":
             additions.extend(linux_keyslots_recipe(host, backend) for backend in ("luks1", "luks"))
             additions.extend(keyslot_payload_recipe(host, backend) for backend in ("luks1", "luks"))

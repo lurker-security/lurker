@@ -19,6 +19,22 @@ class QualificationCandidateTests(unittest.TestCase):
     def setUp(self):
         self.registered = {host: supported_operations(host) for host in HOST_IDS}
 
+    def test_linux_force_requires_both_credentials_and_the_closed_and_attached_checks(self):
+        _, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-force')
+        cases = [row for row in rows if row['id'] == 'L03']
+        self.assertEqual({row['key'] for row in cases},
+                         {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{credential}/aes/default'
+                          for host in LINUX for credential in ('passphrase', 'keyfile')})
+        for row in cases:
+            steps = row['assertions']
+            self.assertLess(steps.index('force-closed-atomic-publication'), steps.index('created-source-owned'))
+            self.assertLess(steps.index('namespace-source-chain-stable'), steps.index('force-open-refused'))
+            self.assertLess(steps.index('force-open-payload-unchanged'), steps.index('close-write-completed'))
+        _, combined = qualification_candidates('1' * 64, self.registered)
+        self.assertFalse(any('Linux L03' in gap for gap in other_qualification_gaps(combined)))
+        missing = [row for row in combined if row['key'] != cases[0]['key']]
+        self.assertTrue(any('1 Linux L03' in gap for gap in other_qualification_gaps(missing)))
+
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
@@ -231,7 +247,7 @@ class QualificationCandidateTests(unittest.TestCase):
         alternate = [row | {"key": dragonfly_key.replace("/ufs1/", "/hammer2/")} if row["key"] == dragonfly_key else row
                      for row in rows]
         self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
-        self.assertIn("platform procedures, starting with archlinux/L03", gaps)
+        self.assertIn("platform procedures, starting with dragonflybsd/Y01", gaps)
         self.assertNotIn('Linux L05 UFS2 routes', gaps)
         missing_ufs2_directory = 'archlinux/L05/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
         without_ufs2_directory = [row for row in rows if row['key'] != missing_ufs2_directory]
