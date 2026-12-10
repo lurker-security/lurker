@@ -107,7 +107,8 @@ def required_capabilities(recipe):
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe['operation'] == 'linux-luks-device':
-        return {'kernel.module.dm_crypt', 'kernel.module.' + recipe['parameters']['profile']['filesystem']}
+        filesystem = recipe['parameters']['profile']['filesystem']
+        return {'kernel.module.dm_crypt'} if filesystem == 'ntfs' else {'kernel.module.dm_crypt', 'kernel.module.' + filesystem}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
         filesystem = recipe['parameters']['filesystem_option']
         if filesystem in ('ext4', 'xfs', 'exfat'):

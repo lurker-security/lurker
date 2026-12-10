@@ -10,8 +10,11 @@ from .catalog import LINUX, assertion, key_for
 from .gentoo_device_case import UfsDeviceFixture, exercise_payload
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features, observe_xfs_features
+from .linux_block_file_recipe import require_exfat_formatter
+from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features,
+                                   observe_ntfs_features, observe_xfs_features)
 from .linux_guard import administrator_python
+from .linux_ntfs_case import require_native_ntfs
 from .linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BYTES
 from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions
@@ -27,15 +30,19 @@ from .storage_smoke import storage_default_backend_matches
 
 OPERATION = 'linux-luks-device'
 PHASES = ('write', 'append', 'verify')
-OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features}
+OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features,
+                    'exfat': observe_exfat_features, 'ntfs': observe_ntfs_features}
 
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
     if host not in LINUX or filesystem not in OBSERVE_FEATURES or backend not in {'luks', 'luks1'}:
         raise ValueError('LUKS device storage requires an assigned native Linux filesystem and backend')
     luks_format = 'luks1' if backend == 'luks1' else 'luks2'
-    steps = [assertion(name) for name in (
-        'installed-artifact-match', 'sqlite-runtime-ready', 'pinned-inputs-match', 'storage-inventory-readable',
+    steps = [assertion('installed-artifact-match')]
+    if filesystem == 'ntfs':
+        steps.append(assertion('native-ntfs-ready'))
+    steps += [assertion(name) for name in (
+        'sqlite-runtime-ready', 'pinned-inputs-match', 'storage-inventory-readable',
         'device-fixture-ready', 'device-identity-before-create', 'create-terminal-protocol',
     )]
     steps += [assertion('create-exit', 0), assertion(f'device-{luks_format}-profile-match')]
@@ -48,10 +55,12 @@ def luks_device_recipe(host, filesystem, *, backend='luks'):
         if phase == 'write':
             steps += [assertion('namespace-' + action) for action in NAMESPACE_ACTIONS]
             steps.append(assertion('namespace-source-chain-stable'))
+        if phase == 'verify' or filesystem == 'ntfs':
+            stage = phase if filesystem == 'ntfs' else 'reopened'
+            steps += [assertion(f'{stage}-{filesystem}-owner-access'),
+                      assertion(f'{stage}-{filesystem}-unrelated-access-denied')]
         if phase == 'verify':
-            steps += [assertion(name) for name in (f'reopened-{filesystem}-owner-access',
-                                                   f'reopened-{filesystem}-unrelated-access-denied',
-                                                   f'{filesystem}-feature-observations-recorded')]
+            steps.append(assertion(f'{filesystem}-feature-observations-recorded'))
         steps += [assertion('close-' + phase + '-exit', 0), assertion('close-' + phase + '-native-resources-released')]
     steps += [assertion(name) for name in ('installed-source-unchanged', 'device-released',
                                            'native-inventory-restored', 'cleanup-complete')]
@@ -86,9 +95,8 @@ def exercise_namespace(case, fixture, chain, payload):
     case.check('namespace-source-chain-stable', fixture.observe('mounted') == chain)
 
 
-def exercise_access(case, fixture, chain, account):
+def exercise_features(case, fixture, chain, account):
     filesystem = fixture.filesystem
-    verify_reopened_access(case, fixture, account, filesystem=filesystem)
     try:
         with fixture.mount_guard() as guard:
             features = OBSERVE_FEATURES[filesystem](guard, chain[filesystem], account.pw_uid)
@@ -119,6 +127,9 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
     except (KeyError, OSError, ValueError) as error:
         case.block('setup', {'capability': 'native-luks-device-caller-access', 'error': str(error)})
     environment = private_environment(case, inputs)
+    driver = require_native_ntfs(case, identity, environment) if filesystem == 'ntfs' else filesystem
+    if filesystem == 'exfat':
+        require_exfat_formatter(case)
     require_sqlite_runtime(case, inputs, environment)
     payload = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, initial = capture_storage(case, inputs, identity, environment, 'storage-before')
@@ -161,14 +172,16 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
             current_fs = {name: value for name, value in (mounted or {}).get(filesystem, {}).items()
                           if name not in {'device', 'device_path'}}
             case.check('open-' + phase + '-mounted-chain-match', mounted is not None and mounted['profile'] == profile
-                       and bool(current_fs) and first_fs in (None, current_fs))
+                       and mounted['mount']['filesystem'] == driver and bool(current_fs) and first_fs in (None, current_fs))
             first_fs = current_fs
             fixture.state = {'status': 'open', 'next_phase': index, 'current_chain': mounted}
             exercise_payload(case, phase, fixture, mounted, payload)
             if phase == 'write':
                 exercise_namespace(case, fixture, mounted, payload)
+            if phase == 'verify' or filesystem == 'ntfs':
+                verify_reopened_access(case, fixture, account, filesystem=filesystem, phase=phase)
             if phase == 'verify':
-                exercise_access(case, fixture, mounted, account)
+                exercise_features(case, fixture, mounted, account)
             case.command('close-' + phase + '-exit', release, case.work, environment)
             case.check('close-' + phase + '-native-resources-released', fixture.observe('closed') == closed)
             mounted = None
