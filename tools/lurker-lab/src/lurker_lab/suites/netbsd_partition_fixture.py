@@ -9,12 +9,16 @@ import stat
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
+from .bsd_storage_access import ACTIONS, bsd_access_record
 from .bundles import load_json
+from .mount_paths import mount_root_metadata, open_mount_directory
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters
 from .netbsd_ffs_identity import ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_partition import (DISK, MAX_BYTES, WEDGE, assigned_partition, ata_identity, gpt_data_partition,
                                native_output, node_identity, wedge_extent, wedge_geometry)
+from .payload_files import PAYLOAD_DIRECTORY
+from .payload_fixture import drop_control_user
 
 
 BASE = '/var/db/lurker-lab/netbsd-wedge-fixtures'
@@ -44,14 +48,16 @@ def wedge_parameters(path):
 
 def wedge_fixture(request):
     required = {'schema', 'action', 'lock', 'transaction', 'assignment', 'partition', 'parameters'}
-    if (set(request) != required or request['schema'] != 1 or request['action'] not in {'admit', 'prepare', 'closed', 'open', 'retire'}
+    if (set(request) != required or request['schema'] != 1
+            or request['action'] not in {'admit', 'prepare', 'closed', 'open', 'access', 'retire'}
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
         raise ValueError('the CGD fixture requires its exact native request')
     owner = guard_owner(request['lock'])
     action, assignment = request['action'], request['assignment']
     prefix = Path(BASE) / request['transaction']
     target = prefix / 'mount'
-    partition = assigned_partition(assignment, mounted_on=str(target) if action == 'open' else None)
+    mounted = action in {'open', 'access'}
+    partition = assigned_partition(assignment, mounted_on=str(target) if mounted else None)
     mapping = partition.pop('mapping', None)
     if (action == 'admit' and request['partition'] is not None
             or action != 'admit' and request['partition'] != partition):
@@ -87,7 +93,7 @@ def wedge_fixture(request):
     parameters = params[0] if params is not None else None
     if request['parameters'] is not None and request['parameters'] != parameters:
         raise ValueError('the original CGD recovery record changed after creation')
-    if action == 'open':
+    if mounted:
         if parameters is None or request['parameters'] is None:
             raise ValueError('the active CGD mount requires its original recovery record')
         unit = mapping['unit']
@@ -117,17 +123,34 @@ def wedge_fixture(request):
             path.unlink()
         target.rmdir()
     guard_owner(owner)
-    return {'partition': partition, 'parameters': parameters, 'mapping': mapping, 'mountpoint': str(target)}
+    result = {'partition': partition, 'parameters': parameters, 'mapping': mapping, 'mountpoint': str(target)}
+    if action == 'access':
+        observer = pwd.getpwnam('nobody')
+        if observer.pw_uid in {0, owner['uid']} or observer.pw_gid in {0, identity.st_gid}:
+            raise ValueError('CGD access requires a distinct unprivileged account')
+        descriptor = open_mount_directory(str(prefix))
+        try:
+            parent = mount_root_metadata(os.fstat(descriptor))
+            if (parent != mount_root_metadata(prefix.lstat()) or parent['mode'] != 0o40711
+                    or not os.path.samestat(identity, os.stat(target.name, dir_fd=descriptor, follow_symlinks=False))):
+                raise ValueError('CGD access lost its original parent or mount')
+            drop_control_user(observer)
+            result['access'] = bsd_access_record(descriptor, 'mount', parent)
+        finally:
+            os.close(descriptor)
+    return result
 
 
 def administrator_wedge_source():
     source = ('import base64,grp,hashlib,json,os,platform,pwd,re,stat,subprocess,sys\nfrom pathlib import Path\n'
               'from uuid import UUID\n'
               f'DISK={DISK!r}\nWEDGE={WEDGE!r}\nMAX_BYTES={MAX_BYTES!r}\nBASE={BASE!r}\n'
+              f'ACTIONS={ACTIONS!r}\nPAYLOAD_DIRECTORY={PAYLOAD_DIRECTORY!r}\n'
               f'CGD_PARAMETERS=re.compile({CGD_PARAMETERS.pattern!r})\n')
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  parse_native_mounts, wedge_extent, wedge_geometry, ata_identity, gpt_data_partition,
                  native_output, node_identity, assigned_partition, cgd_parameters, ffs_superblock_identity,
+                 mount_root_metadata, open_mount_directory, drop_control_user, bsd_access_record,
                  wedge_parameters, wedge_fixture)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + '''
