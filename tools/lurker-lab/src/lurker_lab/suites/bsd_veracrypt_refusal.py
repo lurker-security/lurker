@@ -86,8 +86,22 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
                     terminal_check(case, 'busy-terminal-protocol', result)
                     case.check('busy-close-refused', type(result['exit']) is int and result['exit'] > 0
                                and any(result['diagnostics'].values()))
-                    case.check('busy-mount-and-payload-stable', self.observe('busy-after') == self.volume
-                               and mount_root_metadata(os.stat('.')) == root and self.payload(self.volume, write=False) == digest)
+                    observed = {}
+                    step = 'native-mount'
+                    try:
+                        observed['mount_matches'] = self.observe('busy-after') == self.volume
+                        step = 'held-directory'
+                        observed['root_matches'] = (mount_root_metadata(os.fstat(mounted)) == root
+                                                    and mount_root_metadata(os.stat('.')) == root)
+                        if observed['mount_matches'] and observed['root_matches']:
+                            step = 'payload-reopen'
+                            observed['payload_sha256'] = self.payload(self.volume, write=False)
+                    except OSError as error:
+                        observed.update(operation=step, native_errno=error.errno,
+                                        leaf=Path(error.filename).name if error.filename else None)
+                    case.add_evidence('busy-after-refusal', observed)
+                    case.check('busy-mount-and-payload-stable', observed == {
+                        'mount_matches': True, 'root_matches': True, 'payload_sha256': digest})
                 finally:
                     os.fchdir(original)
             finally:
