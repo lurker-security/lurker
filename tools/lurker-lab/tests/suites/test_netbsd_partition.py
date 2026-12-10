@@ -1,12 +1,15 @@
 import json
+import os
+from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.netbsd_partition import assigned_partition
 from lurker_lab.suites.netbsd_partition_case import netbsd_partition_recipe
-from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source
+from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source, wedge_fixture
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
@@ -22,6 +25,23 @@ ATA = ('Model: QA fixture, Rev: 1, Serial #: qa-disk-1\nDevice type: ATA, fixed\
 
 
 class NetBsdPartitionControls(unittest.TestCase):
+    def test_wedge_parent_can_be_opened_without_exposing_its_private_files(self):
+        module = 'lurker_lab.suites.netbsd_partition_fixture.'
+        owner = {'uid': os.getuid()}
+        partition = {'partition_uuid': PARTITION}
+        request = {'schema': 1, 'action': 'prepare', 'lock': owner, 'transaction': 'a' * 32,
+                   'assignment': ASSIGNMENT, 'partition': partition, 'parameters': None}
+        with (
+            tempfile.TemporaryDirectory() as base,
+            patch(module + 'BASE', base), patch(module + 'root_directory'),
+            patch(module + 'guard_owner', return_value=owner), patch(module + 'wedge_parameters', return_value=None),
+            patch(module + 'assigned_partition', return_value=partition.copy()),
+        ):
+            mountpoint = Path(wedge_fixture(request)['mountpoint'])
+            self.assertEqual(mountpoint.parent.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(mountpoint.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((mountpoint.parent / 'identity').stat().st_mode & 0o777, 0o600)
+
     def setUp(self):
         self.native = {
             ('/sbin/sysctl', '-n', 'hw.disknames'): 'ld0 dk0 dk1 wd0 dk2 dk3\n',

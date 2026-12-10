@@ -70,8 +70,9 @@ def wedge_fixture(request, *, filesystem='ufs2'):
         if action == 'admit':
             return {'partition': partition, 'parameters': None, 'mapping': None, 'mountpoint': str(target)}
         root_directory(prefix.parent, 0o755)
-        prefix.mkdir(mode=0o711)
-        prefix.chmod(0o711)
+        # The login user's descriptor walk needs to open each parent for reading.
+        prefix.mkdir(mode=0o755)
+        prefix.chmod(0o755)
         account = pwd.getpwuid(owner['uid'])
         target.mkdir(mode=0o700)
         os.chown(target, owner['uid'], account.pw_gid)
@@ -131,7 +132,7 @@ def wedge_fixture(request, *, filesystem='ufs2'):
         descriptor = open_mount_directory(str(prefix))
         try:
             parent = mount_root_metadata(os.fstat(descriptor))
-            if (parent != mount_root_metadata(prefix.lstat()) or parent['mode'] != 0o40711
+            if (parent != mount_root_metadata(prefix.lstat()) or parent['mode'] != 0o40755
                     or not os.path.samestat(identity, os.stat(target.name, dir_fd=descriptor, follow_symlinks=False))):
                 raise ValueError('CGD access lost its original parent or mount')
             drop_control_user(observer)
