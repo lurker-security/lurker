@@ -67,6 +67,8 @@ Stock DragonFly BSD pilot `pilot-20261210T185905Z-42e4af22` used product `223bfa
 
 Stock DragonFly BSD pilot `pilot-20261210T200932Z-438f9d71` used product `223bfa40` and suite `5d71ba8d`. The lab supplied separate work storage before the pilot. B04 and B05 passed. Both Y01 cases passed with their original filesystems and five reopened hashes. Y05 counted the root-owned operation lock as a new session after the helper refused the public source. The worker retained the fixture, B06 could not restore the package, and Y08 stayed blocked. The lab found the same native storage inventory and no reference to the fixture. It retired the fixture, restored the package, and released the lock. Offline replay reproduced all seven original report files. Suite `afad1c1c` excludes only the verified operation lock from the session count.
 
+Stock DragonFly BSD repeat `pilot-20261210T211135Z-16b27c89` used product `223bfa40` and suite `1be969c7`. All twelve cases passed. Y05 verified replacement of the installed folder engine and refusal of the public source. Both Y01 cases passed again. Y08 verified the FAT32 exchange image and its reopened data. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
+
 ### Build, install, and restore
 
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
