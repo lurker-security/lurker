@@ -101,10 +101,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'cli-storage')
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
-            self.assertIn('configured-source-protected', {check['id'] for check in recipe['assertions']})
+            checks = {check['id'] for check in recipe['assertions']}
+            self.assertIn('configured-source-protected', checks)
             capabilities = {'kernel.module.dm_crypt', 'kernel.module.btrfs'} if row['host'] in LINUX else set()
             if row['host'] == 'openbsd':
                 capabilities = {'setting.openbsd.memory-maps'}
+                self.assertNotIn('created-backend-match', checks)
+                self.assertIn('open-write-source-chain-match', checks)
             self.assertEqual(required_capabilities(recipe), capabilities)
         preferences = [row for row in rows if row['id'] == 'R02']
         self.assertEqual(len(preferences), 4)

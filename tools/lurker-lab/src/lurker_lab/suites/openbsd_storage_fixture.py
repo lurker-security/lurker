@@ -171,7 +171,6 @@ def openbsd_fixture_operation(request, *, configured_close=False):
                 raise ValueError('OpenBSD new fixture source directory is not empty')
         elif action == 'bind-source':
             claim['source'] = openbsd_fixture_image(claim)
-            claim['profile'] = {'backend': 'softraid', 'image_bytes': claim['source']['bytes']}
             state.update(status='closed', release=openbsd_crypto_released(claim, None, query))
             save_record(journal / 'claim.json', claim)
         elif action in opens:

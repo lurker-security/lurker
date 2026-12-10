@@ -65,7 +65,6 @@ def storage_original_command_terminal(result):
 def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2'):
     if system=='FreeBSD':return freebsd_backend_matches(profile)
     if system=='NetBSD':return netbsd_backend_matches(profile)
-    if system=='OpenBSD':return profile == {'backend': 'softraid', 'image_bytes': 536870912}
     if (not isinstance(profile,dict) or profile.get('format')!=luks_format
             or profile.get('cipher')!='aes-xts-plain64' or profile.get('key_bits')!=512):
         return False
@@ -237,8 +236,10 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
                    and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
                    and (not helper or d02 or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
-        case.check('created-backend-match',storage_default_backend_matches(
-            profile,identity.system,luks_format=bound.get('luks_format','luks2')))
+        # OpenBSD identifies the actual CRYPTO backend when the native disk is open.
+        if identity.system != 'OpenBSD':
+            case.check('created-backend-match',storage_default_backend_matches(
+                profile,identity.system,luks_format=bound.get('luks_format','luks2')))
         if configured_close:
             root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path, 'NetBSD': netbsd_root_path,
                          'OpenBSD': openbsd_root_path}[identity.system]

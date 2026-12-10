@@ -36,6 +36,7 @@ def busy_close_recipe(recipe, unmount_refused, target_busy):
     recipe['assertions'][offset:offset] = [assertion(name) for name in BUSY_CLOSE_ASSERTIONS]
     if recipe['id'] == 'R04':
         recipe['suite'] = 'regression'
-        offset = next(index for index, item in enumerate(recipe['assertions']) if item['id'] == 'created-backend-match') + 1
+        preceding = 'created-source-owned' if recipe['host'] == 'openbsd' else 'created-backend-match'
+        offset = next(index for index, item in enumerate(recipe['assertions']) if item['id'] == preceding) + 1
         recipe['assertions'].insert(offset, assertion('configured-source-protected'))
     return recipe

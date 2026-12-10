@@ -131,7 +131,9 @@ def storage_smoke_recipe(host, identifier):
         steps += [assertion('capabilities-completed'),assertion('capabilities-exit',0),
                   assertion('capabilities-json-valid'),assertion('capabilities-match')]
     steps += storage_command_assertions(frontend,'create')
-    steps += [assertion('created-source-owned'),assertion('created-backend-match')]
+    steps.append(assertion('created-source-owned'))
+    if host != 'openbsd':
+        steps.append(assertion('created-backend-match'))
     for phase in ('write','append','verify'):
         steps += storage_command_assertions(frontend,'open-'+phase)
         steps += [assertion('open-'+phase+'-'+name) for name in
