@@ -4,7 +4,9 @@ from .catalog import DIMENSIONS, LINUX, assertion, key_for
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .payload_spec import storage_sources
+from .schema import case_key
 from .storage_commands import default_storage_profile
+from .storage_recipe import storage_smoke_recipe
 
 
 def desktop_storage_recipe(host):
@@ -40,3 +42,27 @@ def desktop_storage_recipe(host):
                 'credential_storage': 'memory-only', 'input_channel': 'private-x11-stdin', 'output_policy': 'withhold',
                 'helper_observation': 'exact-inode-fanotify-seven-phases', 'namespace': True,
                 'payload_phases': ['write', 'append', 'verify'], 'application_signals': 'forbidden'}}
+
+
+def desktop_handoff_recipe(host):
+    desktop = desktop_storage_recipe(host)
+    cli = storage_smoke_recipe(host, 'S03')
+    desktop_steps, cli_steps = desktop['assertions'], cli['assertions']
+    display, installed = ({step['id']: offset for offset, step in enumerate(steps)}
+                          for steps in (desktop_steps, cli_steps))
+    steps = desktop_steps[:display['display-observer-compiled']]
+    steps += cli_steps[installed['create-installed-source-match']:installed['open-append-installed-source-match']]
+    steps.append(desktop_steps[display['display-observer-compiled']])
+    steps += desktop_steps[display['open-append-input-completed']:display['open-verify-input-completed']]
+    steps += desktop_steps[display['desktop-input-workflow-completed']:display['installed-source-unchanged']]
+    steps.append(assertion('frontend-handoff-bound'))
+    steps += cli_steps[installed['open-verify-installed-source-match']:]
+    key = '/'.join((host, 'R06', 'luks', 'btrfs', 'container', 'file', 'mixed', 'cli-desktop-cli',
+                    'passphrase', 'aes', 'x11-default'))
+    case_key(key)
+    parameters = cli['parameters'] | desktop['parameters'] | {
+        'frontend': 'cli-desktop-cli', 'input_channel': 'private-hidden-terminal-and-x11-stdin',
+        'helper_observation': 'exact-inode-fanotify-desktop-open-close',
+    }
+    return desktop | {'id': 'R06', 'key': key, 'suite': 'regression', 'timeout_seconds': 3600,
+                      'parameters': parameters, 'assertions': steps}

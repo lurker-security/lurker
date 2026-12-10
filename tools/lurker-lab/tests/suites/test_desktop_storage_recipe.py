@@ -4,7 +4,7 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.catalog import LINUX
-from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+from lurker_lab.suites.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
 from lurker_lab.suites.schema import case_key
@@ -47,3 +47,17 @@ class DesktopStorageRecipeControls(unittest.TestCase):
                 LinuxStorageFixture(control.case, control.fixture.inputs, control.identity, {}, control.owner)
         finally:
             control.doCleanups()
+
+    def test_handoff_checks_cli_and_desktop_in_order_on_each_linux_host(self):
+        for host in LINUX:
+            recipe = desktop_handoff_recipe(host)
+            self.assertEqual(case_key(recipe['key'])[7], 'cli-desktop-cli')
+            self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
+            ids = [step['id'] for step in recipe['assertions']]
+            self.assertEqual(len(ids), len(set(ids)))
+            boundaries = ('close-write-native-resources-released', 'open-append-input-completed',
+                          'payload-append-source-chain-stable', 'close-append-native-resources-released',
+                          'helper-executions-proven', 'frontend-handoff-bound', 'open-verify-installed-source-match',
+                          'payload-verify-source-chain-stable', 'close-verify-native-resources-released', 'cleanup-complete')
+            self.assertEqual([name for name in ids if name in boundaries], list(boundaries))
+            self.assertNotIn('create-input-completed', ids)
