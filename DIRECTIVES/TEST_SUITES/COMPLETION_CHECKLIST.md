@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `a0791ab8`, `--suite implemented` selects 351 case keys. The full set of development selections registers 739 unique keys. It includes S03 and S04 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, ten installed R01 routes, the R07 CryFS route on each host, and all 25 required R08 keys. R07 and R08 each have a separate policy block for negative tests on the shared Mac. Native results remain open for some routes. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `38072a94`, `--suite implemented` selects 351 case keys. The full set of development selections registers 746 unique keys. It includes S03, S04, and R01 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, six Linux R06 routes, the R07 CryFS route on each host, and all 25 required R08 keys. R07 and R08 each have a separate policy block for negative tests on the shared Mac. Native results remain open for some routes. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
@@ -91,9 +91,9 @@ Stock Fedora file pilot `pilot-20261209T212250Z-0e308033` passed 21 cases with p
 | V03 | Prepare repeatable APFS, XFS, and compatible ext4 seed images. Record the formatter settings, layout, size, and hash. Test APFS on FreeBSD and OpenBSD, and XFS and ext4 on OpenBSD. Check read-only mount flags, expected bytes, and a refused write. |
 | V04–V08 | Test wrong credentials, duplicate opens through source aliases, a busy mount, an existing destination, and invalid mount or filesystem options. Verify that each refusal preserves the original data and resources. |
 | V09–V10 | Inspect encryption metadata for each specified cipher and credential. On assigned disposable guests, reboot normally with the test vault open. Reopen it and verify the committed data. Exclude the shared Mac from reboot cases. |
-| R01 | Finish the SQLite case. Connect the existing workload to the installed CLI, native fixture, cleanup, case selector, and report. Commit one row in the vault, close and reopen, commit a second row, then close and reopen again. Verify both rows in order and check database integrity. Cover each default native file backend. |
+| R01 | Verify the registered SQLite case on each default native file backend. Commit one row in the vault, close and reopen, commit a second row, then close and reopen again. Verify both rows in order, check database integrity, and release the native fixture. |
 | R02–R05 | Verify atomic replacement of preferences, loss of an identified directory worker, normal and busy session close, and close timeout. Check retained data, process state, and the expected exit status. |
-| R06–R08 | Reopen a CLI-created vault from the desktop and verify its updated contents through the CLI. Exercise spaces and Unicode in passwords, cancellation, identical binary keyfiles, and changed keyfiles. |
+| R06–R08 | Verify the Linux R06 routes and add native desktop and CLI handoff cases on BSD and macOS. Reopen a CLI-created vault from the desktop and verify its updated contents through the CLI. Verify the registered tests for spaces and Unicode in passwords, cancellation, identical binary keyfiles, and changed keyfiles. |
 
 Use the [storage cases](STORAGE.md), [fixtures](FIXTURES.md), and [regression cases](REGRESSION.md). Assign a disposable resource before any device operation. Check its identity before each change.
 
