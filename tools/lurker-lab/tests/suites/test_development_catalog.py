@@ -6,6 +6,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.catalog import LINUX, pilot_catalog
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.worker import required_capabilities
 from lurker_lab.suites.schema import round_plan
 from test_schema import plan
 
@@ -98,6 +99,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(recipe['operation'], 'cli-storage')
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
             self.assertIn('configured-source-protected', {check['id'] for check in recipe['assertions']})
+            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.btrfs'})
         preferences = [row for row in rows if row['id'] == 'R02']
         self.assertEqual(len(preferences), 4)
         self.assertEqual({row['host'] for row in preferences}, {'freebsd'})
