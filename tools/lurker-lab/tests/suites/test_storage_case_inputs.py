@@ -10,12 +10,14 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe
+from lurker_lab.suites.bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.suites.commands import utc_now,utc_text
 from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
 from lurker_lab.suites.dragonfly_preferences import dragonfly_preferences_recipe
 from lurker_lab.suites.freebsd_preferences import freebsd_preferences_recipe
 from lurker_lab.suites.netbsd_preferences import netbsd_preferences_recipe
+from lurker_lab.suites.netbsd_partition_case import netbsd_partition_recipe
 from lurker_lab.suites.openbsd_preferences import openbsd_preferences_recipe
 from lurker_lab.suites.storage_case_inputs import bounded_storage_input,prepare_storage_case_inputs
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
@@ -79,6 +81,26 @@ class StorageCaseInputControls(unittest.TestCase):
                 case = Case(self.case.plan, planned, recipe, '1'*64, self.root / (host + '-results'),
                             self.root / (host + '-work'))
                 case.check('installed-artifact-match', True)
+                target = prepare_storage_case_inputs(case, self.archive)
+                self.assertEqual({path.name: path.read_bytes() for path in target.iterdir()}, self.content)
+                self.assertEqual(case.steps[-1]['id'], 'pinned-inputs-match')
+                self.assertEqual(case.cleanup, 'not-needed')
+
+    def test_bsd_encrypted_wedge_and_veracrypt_cases_admit_inputs_in_their_frozen_order(self):
+        recipes = (netbsd_partition_recipe(), netbsd_partition_recipe('V01'),
+                   bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02'),
+                   *(bsd_veracrypt_lifecycle_recipe(host) for host in ('freebsd', 'openbsd', 'dragonflybsd')))
+        for recipe in recipes:
+            with self.subTest(key=recipe['key']):
+                recipe['parameters']['inputs'] = self.pins
+                planned = {'key': recipe['key'], 'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
+                           'assertions': [step['id'] for step in recipe['assertions']]}
+                key = f"{recipe['host']}-{recipe['id']}"
+                case = Case(self.case.plan, planned, recipe, '1'*64, self.root / (key + '-results'), self.root / (key + '-work'))
+                for step in recipe['assertions']:
+                    if step['id'] == 'pinned-inputs-match':
+                        break
+                    case.check(step['id'], True)
                 target = prepare_storage_case_inputs(case, self.archive)
                 self.assertEqual({path.name: path.read_bytes() for path in target.iterdir()}, self.content)
                 self.assertEqual(case.steps[-1]['id'], 'pinned-inputs-match')

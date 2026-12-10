@@ -60,10 +60,13 @@ def prepare_storage_case_inputs(case,archive):
     bsd_lifecycle = case.recipe.get('id') == 'V02' and operation in {
         'freebsd-preferences', 'netbsd-preferences', 'openbsd-preferences', 'dragonfly-preferences',
     }
-    dragonfly_veracrypt = (case.recipe.get('host') == 'dragonflybsd' and case.recipe.get('id') == 'Y01'
-                          and operation == 'bsd-veracrypt-profile')
+    host, identifier = case.recipe.get('host'), case.recipe.get('id')
+    bsd_veracrypt = (operation == 'bsd-veracrypt-profile'
+                    and (identifier == 'V01' and host in {'freebsd', 'openbsd', 'dragonflybsd'}
+                         or host == 'dragonflybsd' and identifier in {'Y01', 'Y02'}))
+    cgd_wedge = operation == 'netbsd-cgd-partition' and host == 'netbsd' and identifier in {'N02', 'V01'}
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or case.status!='PASS' or case.retained
-            or (not (bsd_lifecycle or dragonfly_veracrypt) and operation not in {'cli-storage','helper-storage','desktop-storage','linux-ufs1-file',
+            or (not (bsd_lifecycle or bsd_veracrypt or cgd_wedge) and operation not in {'cli-storage','helper-storage','desktop-storage','linux-ufs1-file',
                                                         'fedora-ufs2-namespace','gentoo-ufs1-device','debian-ufs2-helper','linux-luks-device',
                                                         'linux-ufs2-namespace','linux-directory-lifecycle',
                                                         'macos-native-reopen','macos-directory-backing','linux-userspace-veracrypt-file'})
