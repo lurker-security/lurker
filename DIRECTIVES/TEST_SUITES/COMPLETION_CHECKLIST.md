@@ -129,6 +129,10 @@ Stock Ubuntu frontend pilot `pilot-20261210T181948Z-9015c79e` used product `1eed
 
 Stock Debian frontend pilot `pilot-20261210T220316Z-d500f38c` used product `782f51a6` and suite `1c9001b3`. All thirteen cases passed. S05 verified the installed window and normal close. S06 verified the scripted create, open, close, and reopen workflow with its native storage and helper checks. S07 verified password mismatch and cancellation. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
 
+Stock openSUSE frontend pilot `pilot-20261210T221034Z-ac69ac0e` used product `a9086a00` and suite `b8a3a923`. Stock Fedora frontend pilot `pilot-20261210T221148Z-b5800a19` used product `63b6c378` and suite `02580aa7`. All thirteen cases passed on each host, including S05, S06, and S07. Each host restored its package state and released its lock. Offline replay reproduced the seven reports on each host.
+
+Standing Gentoo frontend pilot `pilot-20261210T220345Z-be6728ca` used product `40e3d9d9` and suite `1c9001b3`. Twelve cases passed, including S05 and S07. S06 stopped before it entered the fixed size of 0.5 GiB. The suite found the same text in the JDK version in the tool path. Suite `77270b07` permits the fixed size text there and sends it through the same private input pipe. B06 restored the package state. The host released its lock. Offline replay reproduced all seven original reports.
+
 Stock Ubuntu repeat `pilot-20261210T184346Z-fbe47683` used the same host, boot, product, suite, inventory, and fixtures. All thirteen cases passed again. Every case had the same verdict, reason, cleanup result, and ordered assertion observations. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven files from the repeat report.
 
 Standing Arch pilot `pilot-20261209T204623Z-332ab69b` passed 18 cases. GnuPG E03, E04, E05, E09, and E10 restored the expected bytes with file mode `0644`. The cases require `0600`. The pilot restored the initial package state. It used product `37e41152` and suite `5de908ab`.
