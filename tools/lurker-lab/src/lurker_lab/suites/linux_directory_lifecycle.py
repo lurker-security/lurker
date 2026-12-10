@@ -3,12 +3,13 @@
 import os
 import platform
 
-from .catalog import LINUX
+from .catalog import LINUX, assertion
 from .directory_preferences import directory_preferences_recipe
 from .linux_directory_access import directory_access_and_features
 from .directory_lifecycle import directory_lifecycle_assertions, exercise_directory_lifecycle
 from .linux_preferences import LinuxPreferences
-from .linux_plain_btrfs import FORMATTERS
+from .linux_plain_btrfs import FORMATTERS, UFS1_HOSTS
+from .linux_ufs_module import read_ufs_module
 from .opensuse_ufs2_access import unrelated_account
 from .payload_spec import storage_sources
 from .qualification_scope import DIRECTORY_ENGINES
@@ -19,7 +20,8 @@ OPERATION = 'linux-directory-lifecycle'
 
 
 def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, identifier='V02'):
-    if (host not in LINUX or backend not in DIRECTORY_ENGINES or filesystem not in {*FORMATTERS, 'ufs2'}
+    allowed = {*FORMATTERS, 'ufs2'} | ({'ufs1'} if host in UFS1_HOSTS else set())
+    if (host not in LINUX or backend not in DIRECTORY_ENGINES or filesystem not in allowed
             or identifier not in ('V02', 'L05') or identifier == 'L05' and filesystem != 'ufs2'):
         raise ValueError('Directory lifecycle requires its assigned Linux host and engine')
     recipe = directory_preferences_recipe(host, backend, filesystem, OPERATION)
@@ -33,7 +35,12 @@ def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, ident
         names.append('native-ntfs-ready')
     if filesystem == 'ufs2':
         names.extend(('corrected-ufs2-driver-match', 'ufs-formatter-ready'))
+    if filesystem == 'ufs1':
+        names.extend(('ufs-module-selected', 'ufs-formatter-ready'))
     recipe['assertions'] = directory_lifecycle_assertions(filesystem, names)
+    if filesystem == 'ufs1':
+        index = next(i for i, step in enumerate(recipe['assertions']) if step['id'] == 'create-terminal-protocol')
+        recipe['assertions'].insert(index, assertion('backing-loaded-ufs-module-match'))
     return recipe
 
 
@@ -46,6 +53,11 @@ class LinuxDirectoryLifecycle(LinuxPreferences):
             case.block('setup', {'capability': 'unrelated-account', 'problem': str(error)})
 
     def exercise(self, secret):
+        if self.filesystem == 'ufs1':
+            loaded = read_ufs_module(self.identity, require_loaded=True)
+            self.case.add_evidence('plain-ufs1-loaded-module', loaded)
+            self.case.check('backing-loaded-ufs-module-match', loaded['ready']
+                            and loaded['module'].get('sha256') == self.ufs_module_sha256)
         def observe(lifecycle, mount):
             directory_access_and_features(lifecycle, mount, lifecycle.unrelated)
         return exercise_directory_lifecycle(self, secret, observe)

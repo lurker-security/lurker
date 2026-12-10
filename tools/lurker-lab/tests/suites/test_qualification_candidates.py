@@ -157,6 +157,21 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('reopened-ufs1-unrelated-access-denied'), steps.index('ufs1-feature-observations-recorded'))
             self.assertLess(steps.index('ufs1-feature-observations-recorded'), steps.index('close-verify-completed'))
 
+    def test_linux_ufs1_directory_lifecycle_requires_the_original_loaded_module(self):
+        hosts = ['archlinux', 'fedora', 'gentoo', 'ubuntu']
+        catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='linux-directory')
+        cases = [row for row in rows if row['id'] == 'V02' and '/ufs1/' in row['key']]
+        self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in cases},
+                         {(host, backend) for host in hosts if host != 'fedora'
+                          for backend in ('gocryptfs', 'cryfs', 'cryptomator')})
+        for row in cases:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'kernel.module.ufs'})
+            self.assertIn(row['key'], storage_scope_keys(row['host']))
+            steps = row['assertions']
+            self.assertLess(steps.index('plain-ufs1-backing'), steps.index('backing-loaded-ufs-module-match'))
+            self.assertLess(steps.index('backing-loaded-ufs-module-match'), steps.index('create-exit'))
+
     def test_linux_btrfs_adds_the_kernel_veracrypt_file_lifecycle(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-btrfs')
         routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/' in row['key']]

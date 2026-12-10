@@ -18,7 +18,7 @@ from .linux_directory_busy import linux_directory_busy_recipe
 from .linux_directory_duplicate import linux_directory_duplicate_recipe
 from .linux_directory_refusal import linux_directory_refusal_recipe
 from .linux_directory_wrong_credential import linux_directory_wrong_credential_recipe
-from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
+from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS, UFS1_HOSTS
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe)
 from .dragonfly_preferences import dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
@@ -307,8 +307,11 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-preferences":
             additions.extend(linux_preferences_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == "linux-directory":
+            filesystems = (*DIRECTORY_BACKINGS, 'ufs2')
+            if host in UFS1_HOSTS:
+                filesystems += ('ufs1',)
             additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem)
-                             for backend in DIRECTORY_ENGINES for filesystem in (*DIRECTORY_BACKINGS, 'ufs2'))
+                             for backend in DIRECTORY_ENGINES for filesystem in filesystems)
             additions.extend(linux_directory_wrong_credential_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_duplicate_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_busy_recipe(host, backend) for backend in DIRECTORY_ENGINES)

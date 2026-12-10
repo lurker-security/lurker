@@ -98,6 +98,8 @@ def required_capabilities(recipe):
         filesystem = recipe['parameters'].get('filesystem', 'btrfs')
         if filesystem == 'ufs2':
             return {'fuse.device-access', 'host.linux-ufs2'}
+        if filesystem == 'ufs1':
+            return {'fuse.device-access', 'kernel.module.ufs'}
         # The native NTFS probe accepts ntfs3 or the newer writable ntfs kernel driver.
         return {'fuse.device-access'} if filesystem == 'ntfs' else {'fuse.device-access', 'kernel.module.' + filesystem}
     if recipe['operation'] == 'freebsd-preferences':
