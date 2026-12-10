@@ -105,11 +105,13 @@ Other controls used the same stock guest and archived CLI. The metadata read ver
 | --- | --- |
 | S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Verify the registered CLI and helper storage tests on each host. Check creation, mount identity, writes, close, reopen, and final release. |
 | S05 | Check the installed desktop window and its normal close. Run the native Mac window variant on an approved graphical session. **OCR is deferred.** Keep font readability marked **unverified**. A window-only pass leaves full S05 acceptance open. |
-| S06–S07 | Extend installed desktop coverage beyond the passing Arch pilot. Use scripted input to create, unlock, lock, reopen, and cancel. Verify the helper identity, mounted bytes, and the result of unequal password confirmation. Apply the site's restrictions to negative cases. |
+| S06–S07 | Extend installed desktop coverage beyond the passing Arch and Ubuntu pilots. Use scripted input to create, unlock, lock, reopen, and cancel. Verify the helper identity, mounted bytes, and the result of unequal password confirmation. Apply the site's restrictions to negative cases. |
 | E01–E08 | Verify installed age, GnuPG, and OpenSSL encryption and decryption with the specified passphrases, recipients, shared keys, and combinations. Compare restored bytes with the fixed input. |
 | E09–E11 | Test existing output files, truncated ciphertext, and missing optional encryption tools. Verify preserved files and expected errors for each backend. Record a policy block for prohibited negative tests on the physical Mac. |
 
 Use the [frontend cases](FRONTENDS.md) and [file-encryption cases](FILE_CRYPTO.md) for the exact actions and expected results.
+
+Stock Ubuntu frontend pilot `pilot-20261210T181948Z-9015c79e` used product `1eed894b` and suite `433d3d7f`. All thirteen cases passed. S05 verified the installed X11 window and its normal close. S06 used scripted input for create, open, close, reopen, payload verification, and native release. S07 verified that unequal confirmation disabled Create and that cancellation preserved the target and storage state. Its native controls verified the installed helper, and the mismatch caused no helper execution. B06 restored the initial package state. The worker released the host lock. Offline replay reproduced all seven report files.
 
 Standing Arch pilot `pilot-20261209T204623Z-332ab69b` passed 18 cases. GnuPG E03, E04, E05, E09, and E10 restored the expected bytes with file mode `0644`. The cases require `0600`. The pilot restored the initial package state. It used product `37e41152` and suite `5de908ab`.
 
