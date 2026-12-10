@@ -228,6 +228,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'})
                 self.assertIn('corrected-ufs2-driver-match', row['assertions'])
                 self.assertIn('close-verify-native-resources-released', row['assertions'])
+                if '/V01/veracrypt/' in row['key']:
+                    self.assertIn('invalid-private-creator-library-manifest', recipe['parameters']['private_diagnostics']['create'])
         with self.assertRaisesRegex(ValueError, "requires Linux hosts"):
             development_catalog(["openbsd"], "1" * 64, registry, suite="linux-ufs2-namespace")
 

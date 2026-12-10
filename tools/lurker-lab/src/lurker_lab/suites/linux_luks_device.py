@@ -74,15 +74,19 @@ def luks_device_recipe(host, filesystem, *, backend='luks'):
         steps += [assertion('close-' + phase + '-exit', 0), assertion('close-' + phase + '-native-resources-released')]
     steps += [assertion(name) for name in ('installed-source-unchanged', 'device-released',
                                            'native-inventory-restored', 'cleanup-complete')]
+    parameters = {'profile': {'backend': backend, 'filesystem': filesystem, 'source': 'device',
+                              'cipher': 'aes', 'fixture_bytes': UFS_DEVICE_BYTES, 'physical_device_credit': False},
+                  'inputs': storage_sources()}
+    if luks_format == 'tcrypt':
+        parameters['private_diagnostics'] = {'create': {
+            'invalid-private-creator-library-manifest': 'Invalid private creator library manifest; reinstall the complete Lurker package.',
+        }}
     return {
         'schema': 1, 'key': f'{host}/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
         'id': 'V01', 'host': host, 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
         'timeout_seconds': 7200, 'requires': [key_for(host, 'B05')], 'fixture': 'owned-loop',
         'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-device',
-        'parameters': {'profile': {'backend': backend, 'filesystem': filesystem, 'source': 'device',
-                                    'cipher': 'aes', 'fixture_bytes': UFS_DEVICE_BYTES, 'physical_device_credit': False},
-                       'inputs': storage_sources()},
-        'assertions': steps,
+        'parameters': parameters, 'assertions': steps,
     }
 
 
