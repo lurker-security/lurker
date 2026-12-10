@@ -1,4 +1,4 @@
-"""Verify wrong-passphrase refusal on an installed login-user VeraCrypt vault."""
+"""Verify refusal cases on an installed login-user VeraCrypt vault."""
 
 import hashlib
 import os
@@ -24,29 +24,37 @@ OPERATION = 'linux-userspace-veracrypt-refusal'
 PAYLOAD = b'Lurker V04 login-user VeraCrypt proof.\n'
 OUTPUT = 'proof.txt'
 IMAGE_BYTES = 512 * 1024**2
+DUPLICATES = ('duplicate-original', 'duplicate-hardlink')
 
 
-def linux_userspace_veracrypt_recipe(host):
-    if host not in LINUX:
+def linux_userspace_veracrypt_recipe(host, identifier='V04'):
+    if host not in LINUX or identifier not in {'V04', 'V05'}:
         raise ValueError('Login-user VeraCrypt refusal requires a Linux host')
+    diagnostic = {'wrong': {'passphrase': 'Incorrect password.',
+                            'passphrase-or-format': 'Incorrect password or not a VeraCrypt volume'}}
+    if identifier == 'V05':
+        diagnostic = {label: {'active-session': 'Container has an active userspace session.'} for label in DUPLICATES}
     checks = [assertion('installed-artifact-match'), assertion('native-inventory-readable'),
               assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('created-source-owned')]
     for phase in ('write', 'verify'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
-                       assertion(phase + '-native-mount-match'), assertion(phase + '-payload-match'),
-                       assertion(phase + '-close-exit', 0), assertion(phase + '-resources-released')))
-        if phase == 'write':
+                       assertion(phase + '-native-mount-match'), assertion(phase + '-payload-match')))
+        if phase == 'write' and identifier == 'V05':
+            checks.append(assertion('duplicate-fixture-ready'))
+            for label in DUPLICATES:
+                checks.extend(assertion(label + suffix) for suffix in ('-terminal-protocol', '-refused', '-source-stable'))
+            checks.append(assertion('duplicate-leaves-retired'))
+        checks.extend((assertion(phase + '-close-exit', 0), assertion(phase + '-resources-released')))
+        if phase == 'write' and identifier == 'V04':
             checks.extend(assertion(name) for name in ('wrong-terminal-protocol', 'wrong-credential-refused',
                                                         'wrong-resources-absent', 'wrong-ciphertext-unchanged'))
     checks.append(assertion('cleanup-complete'))
-    return {'schema': 1, 'id': 'V04', 'host': host, 'suite': 'storage', 'operation': OPERATION,
-            'key': f'{host}/V04/veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default',
+    return {'schema': 1, 'id': identifier, 'host': host, 'suite': 'storage', 'operation': OPERATION,
+            'key': f'{host}/{identifier}/veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default',
             'artifact_kind': 'installed', 'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise',
             'cleanup': 'release-owned-storage',
-            'parameters': {'private_diagnostics': {'wrong': {'passphrase': 'Incorrect password.',
-                           'passphrase-or-format': 'Incorrect password or not a VeraCrypt volume'}}},
-            'assertions': checks}
+            'parameters': {'private_diagnostics': diagnostic}, 'assertions': checks}
 
 
 class UserspaceVeraCryptRefusal:
@@ -79,17 +87,21 @@ class UserspaceVeraCryptRefusal:
         terminal_check(self.case, label + '-terminal-protocol', result)
         return result
 
-    def source_record(self):
+    def source_record(self, *, links=1):
         value = storage_source_record(self.source.lstat())
         if (value['uid'], value['gid'], value['mode'], value['links'], value['bytes']) != (
-                self.identity.uid, os.getgid(), 0o100600, 1, IMAGE_BYTES):
+                self.identity.uid, os.getgid(), 0o100600, links, IMAGE_BYTES):
             raise ValueError('VeraCrypt refusal requires its original private regular file')
         return value
 
-    def observe(self, label, *, cleanup=False):
+    def observe(self, label, *, cleanup=False, alias=None):
         current = self.inventory(label + '-inventory', cleanup=cleanup)
         row = mount_at(self.target)
-        if (self.original is None or self.source_record() != self.original or row is None or not current.get('valid')
+        links = 1 if alias is None else 2
+        source_record = self.source_record(links=links)
+        if (self.original is None or source_record != (self.original | {'links': links})
+                or alias is not None and storage_source_record(alias.lstat()) != source_record
+                or row is None or not current.get('valid')
                 or current['devices'] != self.before['devices']):
             raise ValueError('VeraCrypt source, mount or native device inventory changed')
         sessions = list(self.runtime.glob('volume-*/session.json'))
@@ -138,6 +150,31 @@ class UserspaceVeraCryptRefusal:
                     return hashlib.sha256(PAYLOAD).hexdigest()
                 return hashlib.sha256(stream.read(len(PAYLOAD) + 1)).hexdigest()
 
+    def duplicate(self, secret, mount, digest):
+        case = self.case
+        alias = self.source.with_name('duplicate-source')
+        other = self.target.with_name('duplicate-mount')
+        other.mkdir(mode=0o700)
+        os.link(self.source, alias, follow_symlinks=False)
+        identity = self.original | {'links': 2}
+        retired = False
+        try:
+            case.check('duplicate-fixture-ready', mount_at(other) is None and self.observe('duplicate-before', alias=alias) == mount)
+            for label, source in zip(DUPLICATES, (self.source, alias), strict=True):
+                result = self.terminal(label, 'mount', [source, other], secret)
+                case.check(label + '-refused', type(result['exit']) is int and result['exit'] > 0
+                           and result['diagnostics'].get('active-session') is True)
+                case.check(label + '-source-stable', mount_at(other) is None
+                           and self.observe(label + '-after', alias=alias) == mount
+                           and self.payload(mount, write=False) == digest)
+        finally:
+            if (mount_at(other) is None and storage_source_record(alias.lstat()) == identity
+                    and self.source_record(links=2) == identity):
+                alias.unlink()
+                other.rmdir()
+                retired = self.source_record() == self.original and not alias.exists() and not other.exists()
+        case.check('duplicate-leaves-retired', retired)
+
     def exercise(self):
         case = self.case
         correct = secrets.token_urlsafe(24).encode('ascii')
@@ -155,9 +192,11 @@ class UserspaceVeraCryptRefusal:
             case.add_evidence(phase + '-payload', {'sha256': digest})
             case.check(phase + '-payload-match', digest == hashlib.sha256(PAYLOAD).hexdigest()
                        and self.observe(phase + '-before-close') == mount)
+            if phase == 'write' and case.recipe['id'] == 'V05':
+                self.duplicate(correct, mount, digest)
             case.command(phase + '-close-exit', self.argv('unmount', [self.target]), case.work, self.environment)
             case.check(phase + '-resources-released', self.released(phase + '-closed'))
-            if phase == 'write':
+            if phase == 'write' and case.recipe['id'] == 'V04':
                 before = self.hash()
                 failed = self.terminal('wrong', 'mount', [self.source, self.target], wrong)
                 case.check('wrong-credential-refused', type(failed['exit']) is int and failed['exit'] > 0
@@ -186,7 +225,7 @@ class UserspaceVeraCryptRefusal:
 
 
 def linux_userspace_veracrypt_case(case, inputs, identity, state):
-    expected = linux_userspace_veracrypt_recipe(identity.host_id)
+    expected = linux_userspace_veracrypt_recipe(identity.host_id, case.recipe['id'])
     if (identity.system != 'Linux' or platform.system() != 'Linux' or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key'] or case.retained):
         raise ValueError('VeraCrypt refusal requires the original Linux login-user recipe')

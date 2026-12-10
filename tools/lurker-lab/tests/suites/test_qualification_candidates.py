@@ -41,6 +41,18 @@ class QualificationCandidateTests(unittest.TestCase):
                              'wrong-credential-refused', 'wrong-resources-absent', 'wrong-ciphertext-unchanged',
                              'verify-terminal-protocol', 'verify-exit', 'verify-native-mount-match'])
 
+    def test_login_user_veracrypt_duplicate_tests_the_same_file_and_its_hard_link(self):
+        _, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-userspace-veracrypt')
+        cases = [row for row in rows if row['id'] == 'V05']
+        self.assertEqual({row['key'] for row in cases},
+                         {key for host in LINUX for key in refusal_scope_keys(host)
+                          if '/V05/veracrypt/' in key and '/login-user/' in key})
+        for row in cases:
+            self.assertEqual(row['assertions'][9:18], ['duplicate-fixture-ready', 'duplicate-original-terminal-protocol',
+                             'duplicate-original-refused', 'duplicate-original-source-stable',
+                             'duplicate-hardlink-terminal-protocol', 'duplicate-hardlink-refused',
+                             'duplicate-hardlink-source-stable', 'duplicate-leaves-retired', 'write-close-exit'])
+
     def test_linux_force_requires_both_credentials_and_the_closed_and_attached_checks(self):
         _, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-force')
         cases = [row for row in rows if row['id'] == 'L03']
