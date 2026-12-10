@@ -17,7 +17,9 @@ from .storage_recipe import storage_case_recipe
 
 class FreeBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
-        expected = storage_case_recipe(identity.host_id, case.recipe.get('id'))
+        identifier = case.recipe.get('id')
+        filesystem = case.recipe['parameters'].get('filesystem_option') if identifier == 'V01' else None
+        expected = storage_case_recipe(identity.host_id, identifier, filesystem=filesystem)
         self._initialize(case, inputs, identity, environment, owner, expected)
         self.observed_mount = None
 
@@ -45,6 +47,7 @@ class FreeBSDStorageFixture(StorageFixture):
         case.guard()
         self.case, self.inputs, self.identity = case, inputs, identity
         self.environment, self.owner = dict(environment), load_json(json_bytes(owner))
+        self.filesystem = expected['parameters'].get('filesystem_option') or 'ufs2'
         self.configured_close = expected['id'] == 'R04'
         self.keyfile_lifecycle = expected['id'] == 'R08'
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
@@ -53,7 +56,7 @@ class FreeBSDStorageFixture(StorageFixture):
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
 
     def source_program(self):
-        return administrator_freebsd_fixture_source(configured_close=self.configured_close)
+        return administrator_freebsd_fixture_source(configured_close=self.configured_close, filesystem=self.filesystem)
 
     def request_extra(self, action):
         policy = {'profile_credential': 'keyfile'} if self.keyfile_lifecycle else {}
@@ -72,6 +75,8 @@ class FreeBSDStorageFixture(StorageFixture):
 
     def validate_response(self, action, value):
         state = value['state']
+        if value['claim'].get('filesystem', 'ufs2') != self.filesystem:
+            raise ValueError('FreeBSD fixture changed its native filesystem')
         if value['claim'].get('configured_close', False) is not self.configured_close:
             raise ValueError('FreeBSD fixture changed its configured close policy')
         if self.keyfile_lifecycle and value['claim'].get('profile_credential') != 'keyfile':

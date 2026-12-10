@@ -18,7 +18,7 @@ BSD_FILE_HOSTS = frozenset(('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'))
 def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')
-    if filesystem is not None and (host, filesystem) != ('netbsd', 'ufs1'):
+    if filesystem is not None and (filesystem != 'ufs1' or host not in {'freebsd', 'netbsd'}):
         raise ValueError('BSD V01 requires its assigned native filesystem')
     recipe = storage_smoke_recipe(host, 'S03')
     parameters = recipe['parameters']
