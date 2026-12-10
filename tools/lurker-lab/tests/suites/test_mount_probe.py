@@ -74,6 +74,22 @@ class MountProbeControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'positive native descriptor FSID'):
                 self.probe(value|{'table_fsid':((number^1).to_bytes(4,sys.byteorder)+b'\x02\0\0\0').hex()}).identity(str(self.root),self.fd)
 
+    def test_dragonfly_administrator_fsid_requires_the_same_open_file_and_native_mount(self):
+        value = self.value | {'held_fsid': '0' * 16, 'table_fsid': '0' * 16}
+        authority = {'schema': 1, 'system': 'DragonFly', 'fsid': '0100000002000000',
+                     'root': mount_root_metadata(os.fstat(self.fd)),
+                     **{name: value[name] for name in ('source', 'mountpoint', 'filesystem', 'readonly')}}
+        with patch('platform.system', return_value='DragonFly'):
+            probe = self.probe(value)
+            probe.dragonfly_authority = Mock(return_value=authority)
+            record = probe.identity(str(self.root), self.fd)
+            self.assertEqual((record['fsid_authority'], record['mount_id']), ('administrator', 'fsid:' + authority['fsid']))
+            probe.dragonfly_authority.assert_called_once_with(str(self.root))
+            for mismatch in ({'system': 'OpenBSD'}, {'root': {}}, {'source': '/dev/foreign'}):
+                probe.dragonfly_authority.return_value = authority | mismatch
+                with self.assertRaisesRegex(ValueError, 'administrator FSID'):
+                    probe.identity(str(self.root), self.fd)
+
     def test_openbsd_requires_positive_authority_bound_to_the_actual_held_inode_and_names(self):
         value=self.value|{'held_fsid':'0'*16,'table_fsid':'0'*16}
         authority={'schema':1,'system':'OpenBSD','fsid':'0100000002000000','root':mount_root_metadata(os.fstat(self.fd)),

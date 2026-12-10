@@ -82,7 +82,7 @@ def case_mount_probe(case, compiler, environment):
 
 
 class NativeMountProbe:
-    def __init__(self, compiled, openbsd_authority=None):
+    def __init__(self, compiled, openbsd_authority=None, *, dragonfly_authority=None):
         if os.geteuid() == 0 or platform.system() not in NATIVE_MOUNT_SYSTEMS or compiled['system'] != platform.system():
             raise ValueError('native descriptor observer requires its native login-user runtime')
         source = files('lurker_lab').joinpath('_assets/mount-probe.c').read_bytes()
@@ -96,6 +96,7 @@ class NativeMountProbe:
         self.function.argtypes = [ctypes.c_int,ctypes.c_void_p,ctypes.c_size_t]
         self.function.restype = ctypes.c_int
         self.openbsd_authority = openbsd_authority
+        self.dragonfly_authority = dragonfly_authority
 
     def _observe(self, descriptor, root=None, path=None):
         if os.geteuid() == 0 or library_record(self.library) != self.original:
@@ -117,18 +118,20 @@ class NativeMountProbe:
         held, table = value['held_fsid'], value['table_fsid']
         authority, fsid = 'descriptor', held
         if not int(held,16) or held != table:
+            administrator = {'OpenBSD': self.openbsd_authority,
+                             'DragonFly': getattr(self, 'dragonfly_authority', None)}.get(system)
             if (system == 'DragonFly' and not int(held,16) and int(table,16)
                     and int.from_bytes(bytes.fromhex(table)[:4],sys.byteorder) == before['device'] & 0xffffffff):
                 authority, fsid = 'cached-device-match', table
-            elif system == 'OpenBSD' and not int(held,16) and not int(table,16) and self.openbsd_authority is not None:
-                observation = self.openbsd_authority(value['mountpoint'])
+            elif administrator is not None and not int(held,16) and (system == 'DragonFly' or not int(table,16)):
+                observation = administrator(value['mountpoint'])
                 if (not isinstance(observation,dict) or type(observation.get('schema')) is not int or observation['schema'] != 1
-                        or observation.get('system') != 'OpenBSD'
+                        or observation.get('system') != system
                         or json_bytes(observation.get('root')) != json_bytes(before if root is None else root)
                         or any(type(observation.get(name)) is not type(value[name]) or observation[name] != value[name]
                                for name in ('mountpoint','source','filesystem','readonly'))
                         or not isinstance(observation.get('fsid'),str) or re.fullmatch('[a-f0-9]{16}',observation['fsid']) is None
-                        or not int(observation['fsid'],16)):
+                        or not int(observation['fsid'],16) or (int(table,16) and table != observation['fsid'])):
                     raise ValueError('native administrator FSID does not match the held descriptor')
                 authority, fsid = 'administrator', observation['fsid']
             else:
