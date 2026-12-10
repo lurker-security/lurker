@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,24 @@ from lurker_lab.suites import linux_plain_btrfs as backing
 
 
 class LinuxPlainBackingTests(unittest.TestCase):
+    def test_ufs1_backing_requires_its_driver_and_verified_formatter(self):
+        formatter = {'path': '/usr/local/bin/makefs-freebsd', 'sha256': 'a' * 64}
+        code = backing.administrator_plain_btrfs_source('ufs1', native_filesystem='ufs', ufs1_formatter=formatter)
+        compile(code, '<plain-linux-ufs1-backing>', 'exec')
+        self.assertNotIn('lurker_lab.', code)
+        with self.assertRaisesRegex(ValueError, 'verified formatter'):
+            backing.administrator_plain_btrfs_source('ufs1', native_filesystem='ufs')
+        with self.assertRaisesRegex(ValueError, 'filesystem is not assigned'):
+            backing.administrator_plain_btrfs_source('ufs1', native_filesystem='fuse.ufs', ufs1_formatter=formatter)
+
+    def test_ufs1_superblock_extent_must_fit_the_verified_whole_loop(self):
+        packet = bytearray(1376)
+        struct.pack_into('<I', packet, 36, 131072)
+        struct.pack_into('<III', packet, 48, 32768, 4096, 8)
+        packet[-4:] = b'\x54\x19\x01\x00'
+        self.assertEqual(backing.plain_ufs1_geometry(bytes(packet), backing.IMAGE_BYTES)['filesystem_bytes'], backing.IMAGE_BYTES)
+        with self.assertRaisesRegex(ValueError, 'does not fit'):
+            backing.plain_ufs1_geometry(bytes(packet), backing.IMAGE_BYTES - 512)
     def test_administrator_source_refuses_foreign_and_oversized_requests(self):
         for filesystem in backing.FORMATTERS:
             code = backing.administrator_plain_btrfs_source(filesystem)
