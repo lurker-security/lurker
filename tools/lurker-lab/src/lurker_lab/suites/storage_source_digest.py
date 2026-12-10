@@ -30,8 +30,8 @@ def storage_fixture_image_hash(directory, expected, *, name="image"):
     return digest
 
 
-def veracrypt_header_digests(path, original):
-    """Read the original file's two reserved header regions without publishing their bytes."""
+def read_veracrypt_header_regions(path, original):
+    """Read the original file's two reserved header regions."""
     if original['bytes'] != VERACRYPT_FILE_BYTES:
         raise ValueError('VeraCrypt headers require the original 512 MiB image')
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
@@ -44,6 +44,12 @@ def veracrypt_header_digests(path, original):
         if (any(len(part) != region for part in parts.values()) or file_identity(os.fstat(descriptor)) != original
                 or file_identity(path.lstat()) != original):
             raise ValueError('VeraCrypt header regions changed during their read')
-        return {name: hashlib.sha256(value).hexdigest() for name, value in parts.items()}
+        return parts
     finally:
         os.close(descriptor)
+
+
+def veracrypt_header_digests(path, original):
+    """Verify the header regions without publishing their bytes."""
+    return {name: hashlib.sha256(value).hexdigest()
+            for name, value in read_veracrypt_header_regions(path, original).items()}
