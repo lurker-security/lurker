@@ -29,6 +29,7 @@ def storage_payload_profile(name):
         'installed-linux-luks1-xfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'xfs', False),
         'installed-linux-luks1-ntfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ntfs', False),
         'installed-linux-luks1-exfat-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'exfat', False),
+        'installed-linux-luks1-hammer2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'hammer2', False),
         'native-linux-encrypted-control-v1': ('Linux', 'encrypted-controls', '/usr/bin/sudo', 'btrfs', True),
         'installed-freebsd-storage-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         FREEBSD_KEYFILE: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
@@ -51,6 +52,7 @@ def storage_payload_profile(name):
         'installed-linux-xfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'xfs', False),
         'installed-linux-ntfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ntfs', False),
         'installed-linux-exfat-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'exfat', False),
+        'installed-linux-hammer2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'hammer2', False),
     }
     if not isinstance(name, str) or name not in profiles:
         raise ValueError('encrypted payload profile is not implemented')
@@ -63,7 +65,7 @@ def storage_payload_profile(name):
         policy['luks_format'] = 'tcrypt'
     if name == FREEBSD_KEYFILE:
         policy['credential'] = 'keyfile'
-    if policy['filesystem'] in ('ext4', 'xfs', 'ntfs', 'exfat'):
+    if policy['filesystem'] in TCRYPT_BLOCK_FILESYSTEMS:
         policy['native_filesystem'] = policy['filesystem']
     if name in (LINUX_TCRYPT_UFS1, LINUX_TCRYPT_UFS2):
         policy['native_filesystem'] = policy['ufs']
@@ -80,7 +82,7 @@ def stable_storage_chain(value):
         return value
     if value.get('system') not in (None, 'Linux'):
         return None
-    native = {'btrfs', 'ufs1', 'ufs2', 'ext4', 'xfs', 'ntfs', 'exfat'} & value.keys()
+    native = {'btrfs', 'ufs1', 'ufs2', *TCRYPT_BLOCK_FILESYSTEMS} & value.keys()
     if len(native) != 1:
         return None
     kind = next(iter(native))

@@ -124,7 +124,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-xfs": "build, installed LUKS2 and kernel VeraCrypt XFS V01 on files and owned devices, S01 and age passphrase cases",
                      "linux-ntfs": "build, Linux L04 access, NTFS V01 in LUKS1, LUKS2 and kernel VeraCrypt files and owned devices, V02 on NTFS backing, S01 and age passphrase cases",
                      "linux-exfat": "build, installed exFAT V01 in LUKS1, LUKS2 and kernel VeraCrypt files and owned devices, V02 on exFAT backing, S01 and age passphrase cases",
-                     "linux-hammer2": "build, installed HAMMER2 V01 for LUKS1, LUKS2 and kernel VeraCrypt on owned devices, S01 and age passphrase cases",
+                     "linux-hammer2": "build, installed HAMMER2 V01 for LUKS1, LUKS2 and kernel VeraCrypt on files and owned devices, S01 and age passphrase cases",
                      "linux-create-refusal": "build, Linux V07 disk-file and directory create refusals, S01 and age passphrase cases",
                      "freebsd-profile": "build, installed FreeBSD F01–F05 including assigned F02 partitions, R02, V03, GELI V09, S01 and age passphrase cases",
                      "openbsd": "build, installed OpenBSD O04 CryFS authorization, V03 and O05 reader imports, S01 and age passphrase cases",

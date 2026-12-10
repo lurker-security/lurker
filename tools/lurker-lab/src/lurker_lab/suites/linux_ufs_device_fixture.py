@@ -13,12 +13,11 @@ from .encrypted_control import (encrypted_control_attach, encrypted_control_rele
 from .linux_btrfs_identity import linux_btrfs_identity
 from .linux_exfat_identity import linux_exfat_identity
 from .linux_ext4_identity import linux_ext4_identity
-from .linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc, linux_hammer2_identity
+from .linux_hammer2_identity import linux_hammer2_identity
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import observe_linux_loop, storage_source_record
 from .linux_luks1_profile import read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile
-from .linux_mapper_superblock import observe_mapper_superblock
 from .linux_ntfs_identity import linux_ntfs_identity
 from .linux_policy_device import policy_device_node, policy_loop_units, remove_new_policy_loop
 from .linux_process_identity import linux_original_process_absence
@@ -247,7 +246,7 @@ def administrator_ufs_device_source(*, filesystem='ufs1', luks_format='luks2', u
         raise ValueError('Unknown owned device fixture filesystem')
     observer = DEVICE_SUPERBLOCKS.get(filesystem)
     uses_ufs2 = filesystem == 'ufs2'
-    native_filesystem = filesystem if observer and filesystem != 'hammer2' or uses_ufs2 else None
+    native_filesystem = filesystem if observer or uses_ufs2 else None
     source = administrator_storage_source(native_filesystem=native_filesystem, luks_format=luks_format,
                                           allow_ufs=uses_ufs2).rsplit('\ntry:\n raw=', 1)[0]
     source += '\nimport os,pwd,re\nfrom pathlib import Path\n'
@@ -255,14 +254,11 @@ def administrator_ufs_device_source(*, filesystem='ufs1', luks_format='luks2', u
     filesystem_helpers = (linux_original_process_absence,) if uses_ufs2 else (
         check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity,
     ) if filesystem == 'ufs1' else ()
-    if filesystem == 'hammer2':
-        filesystem_helpers = (observe_mapper_superblock, hammer2_header_crc, decode_hammer2_superblock, linux_hammer2_identity)
-    source += '\n'.join(inspect.getsource(function) for function in filesystem_helpers) + '\n'
     source += f'DEVICE_SUPERBLOCKS={{{filesystem!r}:{observer.__name__}}}\n' if observer else 'DEVICE_SUPERBLOCKS={}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
         root_directory, save_record, encrypted_control_source_check, encrypted_control_attach,
         encrypted_control_release_loop, encrypted_control_unreferenced, policy_device_node, policy_loop_units,
-        remove_new_policy_loop, valid_device_driver, ufs_device_loop,
+        remove_new_policy_loop, *filesystem_helpers, valid_device_driver, ufs_device_loop,
         ufs_device_profile, ufs_device_observation, ufs_device_operation))
     source += f'''
 try:

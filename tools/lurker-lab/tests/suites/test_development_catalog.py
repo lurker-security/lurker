@@ -233,13 +233,14 @@ class DevelopmentCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires Linux hosts"):
             development_catalog(["openbsd"], "1" * 64, registry, suite="linux-ufs2-namespace")
 
-    def test_hammer2_device_selection_freezes_the_native_driver_and_formatter(self):
+    def test_hammer2_selection_freezes_the_native_driver_and_formatter(self):
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-hammer2')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['key'] for row in routes}, {
-            f'{host}/V01/{backend}/hammer2/inner/device/mixed/cli/passphrase/aes/default'
+            f'{host}/V01/{backend}/hammer2/inner/{source}/mixed/cli/passphrase/aes/default'
             for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')
+            for source in ('file', 'device')
         })
         for row in routes:
             recipe = catalog['recipes'][row['recipe_sha256']]

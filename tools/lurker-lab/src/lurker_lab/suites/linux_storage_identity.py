@@ -7,6 +7,7 @@ from .bundles import load_json
 from .linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
 from .linux_crypt_target import decode_crypt_status,linux_crypt_target
 from .linux_exfat_identity import decode_exfat_boot_sector, linux_exfat_identity
+from .linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc, linux_hammer2_identity
 from .linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
 from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
@@ -101,7 +102,7 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
     if not isinstance(route, dict):
         raise ValueError("native storage route is outside its frozen observer")
     kind = route.get("type")
-    if (kind in ("ext4", "xfs", "ntfs", "exfat") and kind == native_filesystem and set(route) == {"type"}
+    if (kind in TCRYPT_BLOCK_FILESYSTEMS and kind == native_filesystem and set(route) == {"type"}
             and owner.get("host_id") in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}):
         return route
     if not allow_ufs:
@@ -176,6 +177,8 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
             filesystem = linux_ntfs_identity(mount, mapper)
         elif kind == "exfat":
             filesystem = linux_exfat_identity(mount, mapper)
+        elif kind == 'hammer2':
+            filesystem = linux_hammer2_identity(mount, mapper)
         else:
             raise ValueError("unknown native storage filesystem")
     return filesystem, mapper
@@ -280,7 +283,7 @@ def require_storage_format(luks_format, native_filesystem, allow_ufs):
 
 
 def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
-    if native_filesystem not in (None, "ext4", "xfs", "ntfs", "exfat", "ufs1", "ufs2"):
+    if native_filesystem not in (None, *TCRYPT_BLOCK_FILESYSTEMS, 'ufs1', 'ufs2'):
         raise ValueError("unknown native Linux storage filesystem")
     require_storage_format(luks_format, native_filesystem, allow_ufs)
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
@@ -306,6 +309,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
         functions += [observe_mapper_superblock, decode_ntfs_boot_sector, linux_ntfs_identity]
     if native_filesystem == "exfat":
         functions += [observe_mapper_superblock, decode_exfat_boot_sector, linux_exfat_identity]
+    if native_filesystem == 'hammer2':
+        functions += [observe_mapper_superblock, hammer2_header_crc, decode_hammer2_superblock, linux_hammer2_identity]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+f'TCRYPT_BLOCK_FILESYSTEMS = {TCRYPT_BLOCK_FILESYSTEMS!r}\n'
     source+='\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
