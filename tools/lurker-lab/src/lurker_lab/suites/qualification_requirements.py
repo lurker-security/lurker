@@ -3,6 +3,7 @@
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
+from .dragonfly_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
 from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
 from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS
 from .openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe
@@ -60,8 +61,7 @@ def other_qualification_gaps(rows):
     guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
     survivors = {openbsd_raid1c_survivor_recipe(route)['key'] for route in SURVIVOR_SLOTS}
-    dragonfly_profiles = {dragonfly_luks1_lifecycle_recipe()['key'],
-                          'dragonflybsd/Y01/veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default'}
+    dragonfly_profiles = {recipe()['key'] for recipe in (dragonfly_luks1_lifecycle_recipe, dragonfly_veracrypt_lifecycle_recipe)}
     linux_ufs2 = {f"{host}/L05/luks/ufs2/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     linux_ufs2.update(f"{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
                       for host in LINUX for backend in DIRECTORY_ENGINES)

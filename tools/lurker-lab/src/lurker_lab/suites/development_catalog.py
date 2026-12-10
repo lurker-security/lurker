@@ -33,6 +33,7 @@ from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_reci
 from .dragonfly_abi import dragonfly_abi_recipe
 from .dragonfly_fat32_case import dragonfly_fat32_recipe
 from .dragonfly_go_replacement import dragonfly_go_replacement_recipe
+from .dragonfly_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
 from .dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
 from .dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
@@ -334,7 +335,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'bsd-file-storage':
             additions.append(bsd_file_lifecycle_recipe(host))
             if host == 'dragonflybsd':
-                additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_fat32_recipe()))
+                additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
+                                  dragonfly_fat32_recipe()))
         if suite == 'bsd-directory-storage':
             if host == 'dragonflybsd':
                 additions.append(dragonfly_go_replacement_recipe())

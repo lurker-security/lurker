@@ -60,8 +60,8 @@ def bsd_veracrypt_refusal_recipe(host, identifier='V04'):
 class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
     payload_bytes = b'Lurker native VeraCrypt refusal proof.\n'
 
-    def terminal(self, label, action, operands, secret):
-        argv = [*self.sudo, self.binary, action, '--type', 'veracrypt', *map(str, operands)]
+    def terminal(self, label, action, operands, secret, *, backend='veracrypt'):
+        argv = [*self.sudo, self.binary, action, '--type', backend, *map(str, operands)]
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
         result = self.case.private_terminal_operation(label, argv, self.case.work, self.environment, self.inputs,
                                                       prompts, [secret] * len(prompts), timeout_seconds=300)
