@@ -27,7 +27,7 @@ from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from .pkg_guard import root_path as freebsd_root_path
 from .private_cleanup import cleanup_private_trees
 from .storage_busy import observe_busy_close
-from .storage_case_inputs import prepare_storage_case_inputs
+from .storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
 from .freebsd_fixture_case import FreeBSDStorageFixture
@@ -200,15 +200,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                                       **({'creator': cli} if d02 else {})) if helper else cli)
     profile_identity = None
     if sqlite:
-        runtime = case.operation(
-            'sqlite-runtime', [inputs.tools['python'], '-I', '-S', '-B', '-c', 'import sqlite3'],
-            case.work, environment, timeout_seconds=30,
-        )
-        if runtime['status'] == 'completed' and runtime['exit'] != 0 and not case.retained:
-            case.block('setup', {'capability': 'python.sqlite3', 'problem': 'sqlite-runtime-unavailable'})
-        case.check('sqlite-runtime-ready', runtime['status'] == 'completed' and runtime['exit'] == 0 and not case.retained,
-                   argv=runtime['argv'], exit_value=runtime['exit'], duration_ms=runtime['duration_ms'],
-                   log=runtime['published_log'], failure_reason='timeout' if runtime['status'] == 'timeout' else 'assertion')
+        require_sqlite_runtime(case, inputs, environment)
         payloads = None
     else:
         payloads = prepare_storage_case_inputs(case, archive)

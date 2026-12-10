@@ -1,4 +1,4 @@
-"""Materialize the four frozen storage inputs before any encrypted fixture mutation."""
+"""Admit storage workload inputs before any encrypted fixture mutation."""
 
 import hashlib
 import os
@@ -11,6 +11,16 @@ from .fixtures import validate_lock
 from .mount_paths import open_mount_directory
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources
+
+
+def require_sqlite_runtime(case, inputs, environment):
+    runtime = case.operation('sqlite-runtime', [inputs.tools['python'], '-I', '-S', '-B', '-c', 'import sqlite3'],
+                             case.work, environment, timeout_seconds=30)
+    if runtime['status'] == 'completed' and runtime['exit'] != 0 and not case.retained:
+        case.block('setup', {'capability': 'python.sqlite3', 'problem': 'sqlite-runtime-unavailable'})
+    case.check('sqlite-runtime-ready', runtime['status'] == 'completed' and runtime['exit'] == 0 and not case.retained,
+               argv=runtime['argv'], exit_value=runtime['exit'], duration_ms=runtime['duration_ms'],
+               log=runtime['published_log'], failure_reason='timeout' if runtime['status'] == 'timeout' else 'assertion')
 
 
 def bounded_storage_input(root,name,limit):
