@@ -2,10 +2,12 @@
 
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from lurker_lab.suites.linux_directory_access import observe_unrelated_directory_access
 from lurker_lab.suites.linux_directory_payload import linux_directory_payload
 from lurker_lab.suites.linux_directory_lifecycle import directory_payload_receipt
 
@@ -50,3 +52,26 @@ class LinuxDirectoryPayloadTests(unittest.TestCase):
             directory_payload_receipt(envelope | {'pid': 35}, observed, mount, 'namespace', 1024, 1025)
         with self.assertRaisesRegex(ValueError, 'terminal state'):
             directory_payload_receipt(envelope, observed | {'exit': 0}, mount, 'namespace', 1024, 1025)
+
+    def test_an_unrelated_account_can_traverse_only_the_fixture_parent_during_the_check(self):
+        with tempfile.TemporaryDirectory() as root:
+            work = Path(root).resolve()
+            parent = work / 'payload'
+            parent.mkdir(mode=0o700)
+            point = parent / 'mount'
+            point.mkdir()
+            lifecycle = SimpleNamespace(case=Mock(retained=[]), identity=SimpleNamespace(uid=os.getuid()), point=point,
+                                        sudo='/usr/bin/sudo', admin='/usr/bin/python3', environment={})
+
+            def operation(label, argv, cwd, environment, timeout_seconds):
+                self.assertEqual(cwd, parent)
+                self.assertEqual(parent.stat().st_mode, 0o40711)
+                self.assertEqual((parent / 'traversal-control').read_bytes(), b'Lurker traversal control\n')
+                raise OSError('simulated interruption')
+
+            lifecycle.case.operation.side_effect = operation
+            account = SimpleNamespace(pw_uid=65534, pw_gid=65534)
+            with self.assertRaisesRegex(OSError, 'simulated interruption'):
+                observe_unrelated_directory_access(lifecycle, account)
+            self.assertEqual(list(parent.iterdir()), [point])
+            self.assertEqual(parent.stat().st_mode, 0o40700)

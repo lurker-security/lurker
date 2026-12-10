@@ -8,8 +8,10 @@ from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import LINUX, assertion
 from .directory_preferences import directory_preferences_recipe
+from .linux_directory_access import directory_access_and_features
 from .linux_directory_payload import directory_payload_actions
 from .linux_preferences import LinuxPreferences
+from .opensuse_ufs2_access import unrelated_account
 from .payload_spec import storage_sources
 from .qualification_scope import DIRECTORY_ENGINES
 from .storage_case_inputs import prepare_storage_case_inputs
@@ -36,6 +38,9 @@ def linux_directory_lifecycle_recipe(host, backend):
             checks.append(assertion(phase + '-payload-' + action))
         if phase == 'write':
             checks.extend(assertion('namespace-payload-' + action) for action in directory_payload_actions('namespace'))
+        if phase == 'verify':
+            checks.extend(assertion(name) for name in ('directory-owner-access', 'directory-unrelated-access-denied',
+                                                       'directory-feature-observations-recorded'))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-detached')))
     checks.extend(assertion(name) for name in ('plain-btrfs-retired', 'native-inventory-restored', 'cleanup-complete'))
@@ -68,6 +73,13 @@ def directory_payload_receipt(value, result, mount, phase, uid, gid):
 
 class LinuxDirectoryLifecycle(LinuxPreferences):
     reopen = False
+
+    def __init__(self, case, inputs, identity, state, owner):
+        super().__init__(case, inputs, identity, state, owner)
+        try:
+            self.unrelated = unrelated_account()
+        except (OSError, KeyError, ValueError) as error:
+            case.block('setup', {'capability': 'unrelated-account', 'problem': str(error)})
 
     def cli_argv(self, action, operands):
         if action == 'mount' and self.reopen:
@@ -116,6 +128,8 @@ runpy.run_module('lurker_lab.suites.linux_directory_payload',run_name='__main__'
             self.payload(phase, native)
             if phase == 'write':
                 self.payload('namespace', native)
+            if phase == 'verify':
+                directory_access_and_features(self, native, self.unrelated)
             try:
                 matches = (self.observe_mount() == native
                            and self.backing_action('observe', phase + '-backing-before-close') == self.backing)

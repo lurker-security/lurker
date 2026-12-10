@@ -22,7 +22,17 @@ from pathlib import Path
 import sys
 
 mount = Path(sys.argv[1])
-os.chdir(mount.parent)
+if len(sys.argv) == 4 and sys.argv[3] == 'inherited-parent':
+    if os.getcwd() != str(mount.parent):
+        raise ValueError('unrelated caller did not inherit the assigned test parent')
+    descriptor = os.open('traversal-control', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        if os.read(descriptor, 64) != b'Lurker traversal control\n':
+            raise ValueError('unrelated caller did not read the parent traversal control')
+    finally:
+        os.close(descriptor)
+else:
+    os.chdir(mount.parent)
 payload_directory = mount.name + '/' + sys.argv[2]
 page = payload_directory + '/page.txt'
 common = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
