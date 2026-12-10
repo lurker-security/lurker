@@ -1,10 +1,11 @@
-"""Freeze the OpenBSD RAID1C native metadata case."""
+"""Freeze the OpenBSD RAID1C metadata and credential refusal cases."""
 
 from .catalog import assertion, key_for
 from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
 
 
 OPERATION = 'openbsd-raid1c-metadata'
+REFUSAL_OPERATION = 'openbsd-raid1c-refusal'
 
 
 def openbsd_raid1c_metadata_recipe():
@@ -23,3 +24,21 @@ def openbsd_raid1c_metadata_recipe():
             'timeout_seconds': 1200, 'requires': [key_for(host, 'B05')], 'fixture': 'private-files',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'native_profile': profile}, 'assertions': checks}
+
+
+def openbsd_raid1c_passphrase_recipe():
+    recipe = openbsd_raid1c_metadata_recipe()
+    recipe.update(id='V04', key=recipe['key'].replace('/V09/', '/V04/'), operation=REFUSAL_OPERATION)
+    recipe['parameters']['private_diagnostics'] = {'wrong-passphrase': {
+        'authentication': 'softraid0: incorrect key or passphrase'}}
+    checks = recipe['assertions']
+    before_close = next(index for index, item in enumerate(checks) if item['id'] == 'close-exit')
+    checks.insert(before_close, assertion('written-payload-match'))
+    before_final = next(index for index, item in enumerate(checks) if item['id'] == 'native-profiles-stable')
+    checks[before_final:before_final] = [
+        assertion('wrong-passphrase-terminal-protocol'), assertion('wrong-passphrase-refused'),
+        assertion('wrong-passphrase-native-state-preserved'), assertion('wrong-passphrase-members-preserved'),
+        assertion('reopen-terminal-protocol'), assertion('reopen-exit', 0), assertion('reopened-original-ffs2-and-members'),
+        assertion('reopened-payload-match'), assertion('reopen-close-exit', 0), assertion('reopen-resources-released'),
+    ]
+    return recipe

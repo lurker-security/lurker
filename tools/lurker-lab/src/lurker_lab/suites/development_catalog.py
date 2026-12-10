@@ -75,7 +75,7 @@ from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_preferences_
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_preferences_recipe
-from .openbsd_raid1c_recipe import openbsd_raid1c_metadata_recipe
+from .openbsd_raid1c_recipe import openbsd_raid1c_metadata_recipe, openbsd_raid1c_passphrase_recipe
 from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
@@ -362,6 +362,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
+            if host == 'openbsd':
+                additions.append(openbsd_raid1c_passphrase_recipe())
             if host in BSD_VERACRYPT_ROUTES:
                 additions.extend(bsd_veracrypt_refusal_recipe(host, identifier) for identifier in ('V04', 'V05', 'V06'))
             if host in BSD_STORAGE_HOSTS:

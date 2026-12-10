@@ -9,7 +9,7 @@ from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
-from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA
+from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
 
@@ -144,7 +144,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
     elif operation == OPENBSD_SOFTRAID_METADATA:
         allocations["encrypted-fixture"] = (OPENBSD_FIXTURE_BASE, GIB)
-    elif operation == OPENBSD_RAID1C_METADATA:
+    elif operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
         work = GIB
     elif operation in {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",

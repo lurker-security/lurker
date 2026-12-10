@@ -1,5 +1,6 @@
-"""Inspect the installed OpenBSD CLI's original two-member RAID1C fixture."""
+"""Inspect and authenticate the installed OpenBSD CLI's original RAID1C fixture."""
 
+import hashlib
 import os
 from pathlib import Path
 import secrets
@@ -16,15 +17,20 @@ from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_guard import administrator_python, root_path
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
-from .openbsd_raid1c_recipe import openbsd_raid1c_metadata_recipe
+from .openbsd_raid1c_recipe import openbsd_raid1c_metadata_recipe, openbsd_raid1c_passphrase_recipe
 from .openbsd_softraid_profile import read_softraid_file_profile
 from .private_cleanup import cleanup_private_trees
 from .storage_inventory import capture_storage
+from .storage_source_digest import storage_fixture_image_hash
 
 
-class Raid1cMetadata:
+PAYLOAD = b'Lurker OpenBSD RAID1C refusal proof.\n'
+
+
+class OpenBSDRaid1c:
     def __init__(self, case, inputs, identity, package, owner):
-        if (case.recipe != openbsd_raid1c_metadata_recipe() or case.planned['key'] != case.recipe['key']
+        expected = openbsd_raid1c_passphrase_recipe() if case.recipe['id'] == 'V04' else openbsd_raid1c_metadata_recipe()
+        if (case.recipe != expected or case.planned['key'] != expected['key']
                 or case.retained or case.status != 'PASS' or identity.host_id != 'openbsd' or identity.system != 'OpenBSD'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid
                 or identity.sudo != '/usr/local/bin/sudo' or not isinstance(owner, dict) or owner.get('uid') != identity.uid
@@ -95,11 +101,13 @@ class Raid1cMetadata:
     def close_argv(self):
         return [*self.sudo, self.binary, 'unmount', '--type', 'raid1c', str(self.target)]
 
-    def exercise(self):
+    def mount_command(self):
+        return ['mount', '--type', 'raid1c', '--member', str(self.peer), str(self.image), str(self.target)]
+
+    def create(self, password):
         case = self.case
         self.sources.parent.mkdir(mode=0o700, exist_ok=True)
         self.sources.mkdir(mode=0o700)
-        password = secrets.token_urlsafe(32).encode('ascii')
         self.terminal('create', ['create', '--type', 'raid1c', '--member', str(self.peer), str(self.image), '0.5'],
                       ['Passphrase: ', 'Confirm passphrase: '], password)
         self.original = {path.name: self.private_record(path, image=True) for path in (self.image, self.peer)}
@@ -122,15 +130,84 @@ class Raid1cMetadata:
         case.check('native-profiles-match', all(all(item[field] == value for field, value in expected.items())
                                                for item in original_profiles.values())
                    and len({item['kdf_rounds'] for item in original_profiles.values()}) == 1)
-        self.terminal('open', ['mount', '--type', 'raid1c', '--member', str(self.peer), str(self.image), str(self.target)],
-                      ['Passphrase: '], password)
+        return original_profiles
+
+    def close(self, label, assertion, released):
+        self.close_dispatched = True
+        self.case.command(assertion, self.close_argv(), self.case.work, self.environment)
+        self.case.check(released, self.released(label))
+
+    def payload(self, snapshot, *, write):
+        directory = open_mount_directory(str(self.target))
+        try:
+            root = mount_root_metadata(os.fstat(directory))
+            if root != snapshot['mount']['root']:
+                raise ValueError('RAID1C payload requires the original held FFSv2 root')
+            flags = (os.O_CREAT | os.O_EXCL | os.O_WRONLY if write else os.O_RDONLY) | os.O_NOFOLLOW | os.O_NONBLOCK
+            descriptor = os.open('proof.bin', flags, 0o600, dir_fd=directory)
+            with os.fdopen(descriptor, 'wb' if write else 'rb') as stream:
+                identity = storage_source_record(os.fstat(stream.fileno()))
+                if ((identity['device'], identity['uid'], identity['mode'], identity['links']) !=
+                        (root['device'], self.identity.uid, 0o100600, 1)):
+                    raise ValueError('RAID1C payload differs from the original private regular file')
+                if write:
+                    stream.write(PAYLOAD)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                    return hashlib.sha256(PAYLOAD).hexdigest()
+                return hashlib.sha256(stream.read(len(PAYLOAD) + 1)).hexdigest()
+        finally:
+            os.close(directory)
+
+    def hashes(self):
+        folder = open_mount_directory(str(self.sources))
+        try:
+            members = {name: storage_fixture_image_hash(folder, record, name=name) for name, record in self.original.items()}
+        finally:
+            os.close(folder)
+        descriptor = bounded_regular_file(self.descriptor, 4096)
+        if self.private_record(self.descriptor, image=False) != self.descriptor_record or descriptor != self.descriptor_bytes:
+            raise ValueError('RAID1C descriptor changed during credential refusal')
+        return members | {'descriptor': hashlib.sha256(descriptor).hexdigest()}
+
+    def wrong_passphrase(self, password, original_fs, payload_digest):
+        case = self.case
+        initial = self.hashes()
+        wrong = (b'X' if password[:1] != b'X' else b'Y') + password[1:]
+        result = case.private_terminal_operation('wrong-passphrase', [*self.sudo, self.binary, *self.mount_command()],
+                                                 case.work, self.environment, self.inputs, ['Passphrase: '], [wrong],
+                                                 timeout_seconds=300)
+        terminal_check(case, 'wrong-passphrase-terminal-protocol', result)
+        case.check('wrong-passphrase-refused', result['exit'] == 1 and result['diagnostics'].get('authentication') is True)
+        case.check('wrong-passphrase-native-state-preserved', self.released('wrong-passphrase'))
+        final = self.hashes()
+        case.add_evidence('raid1c-refusal-original-files', {'before': initial, 'after': final})
+        case.check('wrong-passphrase-members-preserved', initial == final)
+        self.close_dispatched = False
+        self.terminal('reopen', self.mount_command(), ['Passphrase: '], password)
+        snapshot = self.observe_open('reopen-native-raid1c')
+        case.add_evidence('raid1c-reopened-native-volume', snapshot)
+        case.check('reopened-original-ffs2-and-members',
+                   snapshot['filesystem'] == original_fs and set(snapshot['array']['vnodes']) == {'0', '1'})
+        case.check('reopened-payload-match', self.payload(snapshot, write=False) == payload_digest)
+        self.close('reopened-and-closed', 'reopen-close-exit', 'reopen-resources-released')
+
+    def exercise(self):
+        case = self.case
+        password = secrets.token_urlsafe(32).encode('ascii')
+        original_profiles = self.create(password)
+        self.terminal('open', self.mount_command(), ['Passphrase: '], password)
         snapshot = self.observe_open('open-native-raid1c')
         case.add_evidence('raid1c-native-volume', snapshot)
         case.check('original-ffs2-and-both-members-authenticated',
                    snapshot['filesystem']['filesystem'] == 'ufs2' and set(snapshot['array']['vnodes']) == {'0', '1'})
-        self.close_dispatched = True
-        case.command('close-exit', self.close_argv(), case.work, self.environment)
-        case.check('native-resources-released', self.released('closed'))
+        refusal = case.recipe['id'] == 'V04'
+        if refusal:
+            digest = hashlib.sha256(PAYLOAD).hexdigest()
+            case.check('written-payload-match', self.payload(snapshot, write=True) == digest)
+        self.close('closed', 'close-exit', 'native-resources-released')
+        if refusal:
+            self.wrong_passphrase(password, snapshot['filesystem'], digest)
         observed = self.profiles()
         case.add_evidence('raid1c-final-profiles', observed)
         case.check('native-profiles-stable', original_profiles == observed)
@@ -161,7 +238,8 @@ class Raid1cMetadata:
         case.check('native-inventory-readable', self.baseline.get('valid') is True)
         self.original_sessions = self.sessions('sessions-before')
         case.check('session-baseline-readable', True)
-        parent = Path(tempfile.mkdtemp(prefix='lurker-v09-', dir=Path('/tmp').resolve(strict=True)))
+        parent = Path(tempfile.mkdtemp(prefix='lurker-' + case.recipe['id'].lower() + '-',
+                                      dir=Path('/tmp').resolve(strict=True)))
         self.target = parent / 'mnt'
         self.target.mkdir(mode=0o700)
         self.underlay = mount_root_metadata(self.target.lstat())
@@ -183,5 +261,5 @@ class Raid1cMetadata:
         case.check('cleanup-complete', clean)
 
 
-def openbsd_raid1c_metadata_case(case, inputs, identity, package, owner):
-    Raid1cMetadata(case, inputs, identity, package, owner).run()
+def openbsd_raid1c_case(case, inputs, identity, package, owner):
+    OpenBSDRaid1c(case, inputs, identity, package, owner).run()
