@@ -1,11 +1,21 @@
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.suites.dragonfly_plain_hammer2 import dragonfly_data_fsid
 from lurker_lab.suites.dragonfly_storage_fixture import DRAGONFLY_FIXTURE_BASE, administrator_dragonfly_fixture_source
 from lurker_lab.suites.dragonfly_storage_fixture import dragonfly_fixture_operation
 
 
 class DragonFlyStorageFixtureTests(unittest.TestCase):
+    def test_hammer2_formatter_selects_the_data_id(self):
+        filesystem = 'dcb3c2f1-f444-11f1-8467-010000000000'
+        data = 'PFS "DATA"\n    clid dcb3c2ab-f444-11f1-8467-010000000000\n    fsid ' + filesystem + '\n'
+        local = data.replace('DATA', 'LOCAL').replace(filesystem, 'dcb3c17d-f444-11f1-8467-010000000000')
+        self.assertEqual(dragonfly_data_fsid(local + data), filesystem)
+        for invalid in (local, data + data, data.replace(filesystem, '00000000-0000-0000-0000-000000000000')):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                dragonfly_data_fsid(invalid)
+
     def test_native_authority_enforces_the_fixture_path_cap_and_fixed_actions(self):
         transaction = 'f' * 32
         self.assertLess(len(f'{DRAGONFLY_FIXTURE_BASE}/{transaction}/mnt'.encode()), 80)
