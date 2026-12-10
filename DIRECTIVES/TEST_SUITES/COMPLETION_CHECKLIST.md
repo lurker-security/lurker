@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `87c01e3b`, `--suite implemented` selects 345 case keys. The full set of development selections registers 685 unique keys. It includes 25 of the 30 required R02 routes and all six Linux R04 routes. Native Linux R04 verification and the four BSD R04 routes remain open. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `6e66661d`, `--suite implemented` selects 345 case keys. The full set of development selections registers 686 unique keys. It includes 25 of the 30 required R02 routes and seven of the ten required R04 routes. The Linux and FreeBSD R04 routes need native verification. R04 still needs recipes for NetBSD, OpenBSD, and DragonFly BSD. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
