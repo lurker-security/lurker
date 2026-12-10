@@ -145,7 +145,8 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
         case.check('device-fixture-ready', expected_loop is not None)
         loop, point = expected_loop['loop'], fixture.claim['mountpoint']
         closed = {'loop': expected_loop}
-        passphrase_prompt = f'Enter passphrase for {loop}:'
+        # Cryptsetup names the verified backing image of an existing loop in its prompt.
+        passphrase_prompt = f"Enter passphrase for {fixture.claim['image']}:"
         release = [*cli, 'unmount', '--type', backend, point]
         case.check('device-identity-before-create', fixture.observe('closed') == closed)
         terminal('create', ['create', '--type', backend, '--cipher', 'aes', '--filesystem', filesystem, '--force', loop],
