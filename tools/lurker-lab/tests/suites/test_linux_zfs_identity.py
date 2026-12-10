@@ -35,3 +35,14 @@ class LinuxZfsIdentityTests(unittest.TestCase):
                 decode_zfs_pool(POOL, 536870912, LISTING, STATUS, datasets)
         with self.assertRaises(ValueError):
             decode_zfs_pool(POOL, 503316479, LISTING, STATUS, DATASETS)
+
+    def test_plain_file_vdev_and_unmounted_dataset_require_the_exact_original_path(self):
+        image = '/var/db/lurker-lab/plain-zfs/fixture/backing.img'
+        status = STATUS.replace('/dev/dm-0', image)
+        datasets = DATASETS.replace('yes', 'no')
+        result = decode_zfs_pool(POOL, 536870912, LISTING, status, datasets, file_vdev=image, mounted=False)
+        self.assertEqual(result['vdev'], image)
+        with self.assertRaises(ValueError):
+            decode_zfs_pool(POOL, 536870912, LISTING, status, datasets, file_vdev=image + '.foreign', mounted=False)
+        with self.assertRaises(ValueError):
+            decode_zfs_pool(POOL, 536870912, LISTING, status, datasets, file_vdev=image)
