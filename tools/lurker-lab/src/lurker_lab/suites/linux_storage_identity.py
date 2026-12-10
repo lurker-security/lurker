@@ -181,7 +181,19 @@ def stable_linux_filesystem(kind, filesystem):
     return filesystem
 
 
+def read_tcrypt_geometry(source):
+    import os
+    import stat
+    info = os.fstat(source)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != 512 * 1024**2:
+        raise ValueError('TCRYPT geometry requires the original fixed regular image')
+    # A normal VeraCrypt file reserves 128 KiB at each end of the data area.
+    return {'format': 'tcrypt', 'payload_bytes': info.st_size - 256 * 1024}
+
+
 def read_storage_luks_profile(source, luks_format):
+    if luks_format == 'tcrypt':
+        return {'format': 'tcrypt'}, read_tcrypt_geometry(source)
     if luks_format == 'luks1':
         profile = read_luks1_profile(source, cipher='aes')
         return {'format': 'luks1', 'uuid': profile['uuid']}, profile
@@ -200,7 +212,9 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
     owner=guard_owner(request['lock'])
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
-    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and (allow_ufs or kind not in {'btrfs','ext4','xfs'})):
+    if (luks_format not in {'luks1','luks2','tcrypt'}
+            or luks_format == 'luks1' and (allow_ufs or kind not in {'btrfs','ext4','xfs'})
+            or luks_format == 'tcrypt' and (allow_ufs or kind != 'btrfs')):
         raise ValueError('native storage format is outside its frozen filesystem route')
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
     descriptor=open_mount_directory(request['mountpoint'])
@@ -224,10 +238,13 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
             raise ValueError('native encrypted source has no complete writable payload extent')
         if storage_source_record(os.fstat(source))!=request['expected_image']:
             raise ValueError('native storage source changed after kernel loop admission')
-        if mapper['uuid']!='CRYPT-'+luks_format.upper()+'-'+header['uuid'].replace('-','')+'-'+mapper['name']:
-            raise ValueError('native mapper does not carry the owned LUKS image UUID and format')
-        if profile['uuid']!=header['uuid'] or profile['payload_bytes']!=mapper['bytes']:
-            raise ValueError('native mapper extent differs from the independently checked LUKS payload')
+        native_uuid = 'CRYPT-' + luks_format.upper() + '-'
+        if luks_format != 'tcrypt':
+            native_uuid += header['uuid'].replace('-', '') + '-'
+        if mapper['uuid'] != native_uuid + mapper['name']:
+            raise ValueError('native mapper does not match the encrypted image UUID and format')
+        if profile.get('uuid') != header.get('uuid') or profile['payload_bytes'] != mapper['bytes']:
+            raise ValueError('native mapper extent differs from the independently checked encrypted payload')
         guard_owner(request['lock'])
         current_filesystem,current_mapper=linux_storage_mount_chain(descriptor,mounted,profile,route,luks_format=luks_format)
         if (json_bytes(linux_mount_identity(request['mountpoint'],descriptor))!=json_bytes(mounted)
@@ -250,8 +267,9 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
 def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
     if native_filesystem not in (None, "ext4", "xfs"):
         raise ValueError("unknown native Linux block filesystem")
-    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and allow_ufs):
-        raise ValueError('unknown native Linux LUKS filesystem route')
+    if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and allow_ufs
+            or luks_format == 'tcrypt' and native_filesystem is not None):
+        raise ValueError('unknown native Linux encrypted filesystem route')
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
@@ -261,6 +279,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
                observe_linux_storage]
     if luks_format == 'luks1':
         functions += [decode_luks1_profile, read_luks1_profile]
+    elif luks_format == 'tcrypt':
+        functions.append(read_tcrypt_geometry)
     if allow_ufs or native_filesystem:
         functions.append(linux_profile_mapper)
     if allow_ufs:

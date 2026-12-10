@@ -114,6 +114,23 @@ class NativeStorageChainControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'changed during admission'):
                 observe_linux_storage(self.request, luks_format='luks1')
 
+    def test_tcrypt_joins_its_own_fixed_payload_extent_without_a_luks_header(self):
+        size = 512 * 1024**2
+        payload = size - 256 * 1024
+        with self.image.open('r+b') as file:
+            file.truncate(size)
+        self.dm.return_value = self.mapper | {'uuid': 'CRYPT-TCRYPT-owned', 'bytes': payload}
+        self.fs.return_value = self.btrfs | {'device_bytes': payload}
+        observed = observe_linux_storage(self.request, luks_format='tcrypt')
+        self.assertEqual(observed['profile'], {'format': 'tcrypt', 'payload_bytes': payload})
+        self.hdr.assert_not_called()
+        self.profile_probe.assert_not_called()
+        self.dm.assert_called_with('/dev/mapper/owned', luks_format='tcrypt')
+        self.dm.return_value['bytes'] -= 512
+        self.fs.return_value['device_bytes'] -= 512
+        with self.assertRaisesRegex(ValueError, 'independently checked encrypted payload'):
+            observe_linux_storage(self.request, luks_format='tcrypt')
+
     def test_luks1_block_filesystem_chain_rechecks_the_matched_mapper(self):
         prefix = 'lurker_lab.suites.linux_storage_identity.'
         mapper = self.mapper | {'uuid': self.mapper['uuid'].replace('LUKS2', 'LUKS1')}
