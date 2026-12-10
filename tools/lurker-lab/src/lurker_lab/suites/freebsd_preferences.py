@@ -4,7 +4,8 @@ import os
 import platform
 
 from .bundles import load_json
-from .directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe
+from .directory_preferences import (DirectoryPreferences, case_sessions, directory_preferences_recipe,
+                                    writable_freebsd_preferences_mount)
 from .freebsd_backing_case import PEFS_TOOLS
 from .freebsd_plain_ufs2 import administrator_plain_ufs2_source
 from .freebsd_state import storage_restored
@@ -66,13 +67,12 @@ class FreeBSDPreferences(DirectoryPreferences):
 
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
-        pefs = self.backend == 'pefs'
         if (self.cipher is None or mount_root_metadata(self.vault.lstat()) != self.cipher
-                or current['root']['uid'] != self.identity.uid or current['readonly'] is not False
-                or current['filesystem'] != ('pefs' if pefs else 'fusefs')
+                or current['root']['uid'] != self.identity.uid
+                or not writable_freebsd_preferences_mount(current, self.backend)
                 or current['mount_id'] == self.backing['backing']['superblock']['mount_id']):
             raise ValueError('FreeBSD plaintext mount differs from the original directory vault')
-        if pefs:
+        if self.backend == 'pefs':
             if current['source'] != str(self.vault):
                 raise ValueError('PEFS mounted a different ciphertext directory')
         else:

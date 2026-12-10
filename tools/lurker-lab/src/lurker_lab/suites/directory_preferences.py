@@ -19,6 +19,7 @@ from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
 from .mounted_preferences import preferences_expected, run_preferences_phase
 from .private_cleanup import cleanup_private_trees
+from .qualification_scope import DIRECTORY_ENGINES
 from .storage_inventory import capture_storage
 
 
@@ -46,18 +47,28 @@ def writable_fuse(mount):
     return (kind == 'fuse' or kind.startswith('fuse.')) and mount['readonly'] is False
 
 
+def writable_freebsd_preferences_mount(mount, backend):
+    if backend == 'pefs':
+        filesystems = {'pefs'}
+    elif backend in DIRECTORY_ENGINES:
+        filesystems = {'fusefs', f'fusefs.{backend}'}
+    else:
+        return False
+    return mount['filesystem'] in filesystems and mount['readonly'] is False
+
+
 def login_preferences(request):
     system = platform.system()
     required = {'schema', 'phase', 'mount', 'work'}
     if system == 'FreeBSD':
-        required.add('compiled')
+        required.update(('backend', 'compiled'))
     if (system not in {'Linux', 'FreeBSD'} or not 0 < os.getuid() == os.geteuid()
             or not isinstance(request, dict) or set(request) != required
             or type(request['schema']) is not int or request['schema'] != 1 or request['phase'] not in PHASES):
         raise ValueError('Preferences require the assigned login and fixed phase request')
     work, mount = Path(request['work']), request['mount']
-    writable = writable_fuse(mount) if system == 'Linux' else (
-        mount['filesystem'] in {'fusefs', 'pefs'} and mount['readonly'] is False)
+    writable = (writable_fuse(mount) if system == 'Linux'
+                else writable_freebsd_preferences_mount(mount, request['backend']))
     if (work != work.resolve(strict=True) or mount['mountpoint'] != str(work / 'payload/mount')
             or mount['system'] != system or not writable):
         raise ValueError('Preferences require the exact writable mount in the case directory')
@@ -149,7 +160,7 @@ class DirectoryPreferences:
         argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', program, str(tools)]
         request = {'schema': 1, 'phase': phase, 'mount': mount, 'work': str(self.case.work)}
         if self.compiled is not None:
-            request['compiled'] = self.compiled
+            request.update(backend=self.backend, compiled=self.compiled)
         result = self.case.operation(phase + '-preferences', argv, self.case.work, self.environment, timeout_seconds=120,
                                      control_input=json_bytes(request))
         try:

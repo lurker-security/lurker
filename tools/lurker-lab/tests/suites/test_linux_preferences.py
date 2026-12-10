@@ -46,8 +46,8 @@ class LinuxPreferencesTests(unittest.TestCase):
 
     def test_freebsd_login_worker_requires_its_compiled_descriptor_probe(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        mount = {'mountpoint': str(work / 'payload/mount'), 'system': 'FreeBSD', 'filesystem': 'pefs', 'readonly': False}
-        request = {'schema': 1, 'phase': 'first', 'mount': mount, 'work': str(work)}
+        mount = {'mountpoint': str(work / 'payload/mount'), 'system': 'FreeBSD', 'filesystem': 'fusefs.cryfs', 'readonly': False}
+        request = {'schema': 1, 'phase': 'first', 'mount': mount, 'work': str(work), 'backend': 'cryfs'}
         expected = preferences_expected('first')
         with (patch('platform.system', return_value='FreeBSD'), patch('os.getuid', return_value=1001),
               patch('os.geteuid', return_value=1001), patch('lurker_lab.suites.directory_preferences.MountGuard') as guard,
@@ -56,6 +56,8 @@ class LinuxPreferencesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 login_preferences(request)
             probe = {'system': 'FreeBSD'}
+            with self.assertRaises(ValueError):
+                login_preferences(request | {'compiled': probe, 'backend': 'gocryptfs'})
             self.assertEqual(login_preferences(request | {'compiled': probe})['records'], expected)
             native.assert_called_once_with(probe)
             guard.assert_called_once_with(mount['mountpoint'], mount, 1001, probe=native.return_value)

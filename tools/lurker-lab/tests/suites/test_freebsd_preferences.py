@@ -2,6 +2,7 @@ import json
 import unittest
 
 from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.directory_preferences import writable_freebsd_preferences_mount
 from lurker_lab.suites.freebsd_preferences import BACKENDS, OPERATION, registered_mount_matches
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import preferences_scope_keys
@@ -9,6 +10,14 @@ from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class FreeBSDPreferencesTests(unittest.TestCase):
+    def test_only_writable_filesystems_for_the_assigned_engine_are_accepted(self):
+        for backend, accepted in (('cryfs', {'fusefs', 'fusefs.cryfs'}), ('pefs', {'pefs'}), ('other', set())):
+            for filesystem in {'fusefs', 'fusefs.cryfs', 'fusefs.other', 'pefs', 'ufs'}:
+                with self.subTest(backend=backend, filesystem=filesystem):
+                    mount = {'filesystem': filesystem, 'readonly': False}
+                    self.assertEqual(writable_freebsd_preferences_mount(mount, backend), filesystem in accepted)
+                    self.assertFalse(writable_freebsd_preferences_mount(mount | {'readonly': True}, backend))
+
     def test_profile_and_regression_select_identical_installed_r02_recipes(self):
         selections = []
         for suite in ('regression', 'freebsd-profile'):
