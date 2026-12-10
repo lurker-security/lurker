@@ -13,6 +13,7 @@ from lurker_lab.common.records import read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.terminal import execute_terminal, retained_guardians
+from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
 
 
 SECRET = b"Native-Fixture-Secret-864031"
@@ -35,12 +36,12 @@ class PrivateTerminalTests(unittest.TestCase):
     def setUp(self):
         self.root = self.base / self.id().split(".")[-1]
 
-    def execute(self, code, timeout=5, prompts=None, credentials=None, extra=()):
+    def execute(self, code, timeout=5, prompts=None, credentials=None, extra=(), **options):
         return execute_terminal([sys.executable, "-c", code, *map(str, extra)], self.base,
                                 {"HOME": str(self.base), "PATH": "/usr/bin:/bin"}, self.root, timeout,
                                 utc_text(utc_now() + timedelta(seconds=15)),
                                 prompts=prompts or ["Passphrase: "], credentials=credentials or [SECRET],
-                                python=sys.executable, tools_archive=self.archive, tools_sha256=self.packaged["sha256"])
+                                python=sys.executable, tools_archive=self.archive, tools_sha256=self.packaged["sha256"], **options)
 
     def finish_retained(self, result):
         deadline = time.monotonic() + 5
@@ -94,6 +95,34 @@ pathlib.Path(sys.argv[1]).write_text('input' if select.select([tty],[],[],0)[0] 
         result = self.execute(code)
         self.assertEqual((result["status"], result["exit"], result["protocol_valid"], result["retained"]), ("completed", 7, True, False))
         self.assert_private()
+
+    def test_private_passphrase_entry_supplies_utf8_and_empty_lines(self):
+        secret = '  Example 密碼 with spaces  '.encode()
+        code = HIDDEN + """tty.write(b'Passphrase: ');value=tty.readline()
+tty.write(b'\\nConfirm passphrase: ');empty=tty.readline()
+good=value.startswith(b'  ') and value.endswith(b'  \\n') and any(byte>127 for byte in value) and empty==b'\\n'
+raise SystemExit(0 if good else 7)
+"""
+        result = self.execute(code, prompts=['Passphrase: ', 'Confirm passphrase: '], credentials=[secret, b''],
+                              withhold_output=True, credential_mode=PASSPHRASE_ENTRY)
+        self.assertEqual((result['status'], result['exit'], result['prompts'], result['retained']), ('completed', 0, 2, False))
+        for path in self.root.iterdir():
+            if path.is_file():
+                self.assertNotIn(secret, path.read_bytes())
+
+    def test_private_passphrase_entry_sends_only_the_cancellation_byte(self):
+        code = HIDDEN + """flags[3]&=~(termios.ICANON|termios.ISIG)
+termios.tcsetattr(tty.fileno(),termios.TCSANOW,flags)
+tty.write(b'Passphrase: ')
+raise SystemExit(1 if tty.read(1)==b'\\x03' else 7)
+"""
+        result = self.execute(code, credentials=[None], withhold_output=True, credential_mode=PASSPHRASE_ENTRY)
+        self.assertEqual((result['status'], result['exit'], result['prompts'], result['retained']), ('completed', 1, 1, False))
+
+    def test_passphrase_entry_cannot_publish_terminal_output(self):
+        with self.assertRaisesRegex(ValueError, 'private terminal output'):
+            self.execute('raise SystemExit(0)', credentials=[None], credential_mode=PASSPHRASE_ENTRY)
+        self.assertFalse(self.root.exists())
 
     def test_exposed_credential_is_rejected_and_redacted_before_any_file_is_written(self):
         code = HIDDEN + """tty.write(b'Passphrase: ');value=tty.readline().strip()

@@ -12,6 +12,7 @@ from lurker_lab.common.source import private_directory
 from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .schema import digest, integer, sequence, text, timestamp
 from .terminal_worker import WITHHELD_LOG, output_options, redact
+from .terminal_credentials import encode_terminal_credentials
 from .storage_commands import storage_cli_command
 from .storage_prompts import storage_prompt_sequence, validate_linux_prompt_context
 
@@ -31,21 +32,21 @@ def retained_guardians():
 
 def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadline, *, prompts, credentials, python,
                      tools_archive, tools_sha256, withhold_output=False, diagnostics=None, storage_context=None,
-                     output_profile=None):
+                     output_profile=None, credential_mode=None):
     sequence(argv, text)
     sequence(prompts, text)
     integer(timeout_seconds, 1)
     options = output_options(withhold_output, diagnostics, output_profile)
     if not argv or not Path(argv[0]).is_absolute() or not Path(python).is_absolute():
         raise ValueError("terminal commands require resolved absolute executables")
-    empty_private = withhold_output and credentials == [] and prompts == []
-    if (not isinstance(credentials, list) or not (empty_private or 1 <= len(credentials) == len(prompts) <= 8)
-            or any(type(secret) is not bytes or not 16 <= len(secret) <= 256
-                   or any(char < 32 or char > 126 for char in secret) for secret in credentials)):
-        raise ValueError("terminal credentials must be private printable bytes for each declared prompt")
+    values = encode_terminal_credentials(credentials, credential_mode, withhold_output)
+    if len(values) != len(prompts):
+        raise ValueError('Terminal credentials must match the declared prompts')
     if any(not prompt.isascii() or len(prompt) > 256 for prompt in prompts):
         raise ValueError("terminal prompts must be bounded ASCII literals")
     if storage_context is not None:
+        if credential_mode is not None:
+            raise ValueError('Linux storage terminal requires its ordinary credential input')
         storage_context=validate_linux_prompt_context(storage_context)
         expected=storage_prompt_sequence(storage_context)
         if (not withhold_output or prompts!=expected or len(set(credentials))!=1 or len(credentials[0])>64
@@ -66,8 +67,8 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         if not isinstance(value, str) or "\x00" in value:
             raise ValueError("terminal environment must contain strings without NUL")
     public=[*argv,*environment.values(),*prompts,str(cwd),str(root),str(python),str(tools_archive)]
-    if any(form in value for secret in credentials for form in
-           (secret.decode('ascii'),json.dumps(secret.decode('ascii'))[1:-1]) for value in public):
+    if any(form in value for secret in values if secret for form in
+           (secret, json.dumps(secret)[1:-1]) for value in public):
         raise ValueError("a terminal credential cannot occur in public command inputs")
     if sha256_file(tools_archive) != digest(tools_sha256):
         raise ValueError("terminal guardian differs from the frozen tool archive")
@@ -83,6 +84,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
               "started": utc_text(started), "deadline": utc_text(deadline), "timeout_seconds": timeout_seconds,
               "credentials": "private-control-pipe" if credentials else "none", "tools_sha256": tools_sha256, **options}
     if storage_context is not None:intent['storage_context']=storage_context
+    if credential_mode is not None:intent['credential_mode']=credential_mode
     atomic_json(root / "intent.json", intent)
     code = "import sys;sys.path.insert(0,sys.argv.pop(1));from lurker_lab.suites.terminal_worker import main;raise SystemExit(main())"
     with (root / "guardian.log").open("xb") as output:
@@ -92,7 +94,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
     atomic_json(root / "launcher.json", identity)
     _guardians[process.pid] = process
     # Only credentials cross this pipe. They never enter a request file or argv.
-    process.stdin.write(json_bytes([secret.decode("ascii") for secret in credentials]))
+    process.stdin.write(json_bytes(values))
     process.stdin.close()
     observation_deadline = time.monotonic() + max(0, (deadline - utc_now()).total_seconds()) + 3
     result_path = root / "result.json"

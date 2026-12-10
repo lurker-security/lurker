@@ -21,6 +21,7 @@ from .storage_create_authority import LinuxCreatePromptAuthority
 from .storage_prompts import LinuxStoragePrompts
 from .storage_commands import storage_cli_command
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
+from .terminal_credentials import PASSPHRASE_ENTRY, decode_terminal_credentials
 from .generated_passphrase import generated_passphrase_valid
 
 
@@ -55,7 +56,7 @@ def output_options(withhold_output, diagnostics, output_profile=None):
 
 def redact(transcript, credentials):
     data = bytes(transcript)
-    for secret in sorted(set(credentials), key=len, reverse=True):
+    for secret in sorted({secret for secret in credentials if secret}, key=len, reverse=True):
         data = data.replace(secret, b"[REDACTED]")
         # Observation can close in the middle of an exposed credential.
         for length in range(len(secret) - 1, 0, -1):
@@ -81,9 +82,12 @@ def serve(root, credentials):
     prompts = [value.encode("ascii") for value in intent["prompts"]]
     if len(credentials) != len(prompts):
         raise ValueError("terminal credentials differ from the declared prompt count")
+    secrets = [secret for secret in credentials if secret]
+    cancellation = intent.get('credential_mode') == PASSPHRASE_ENTRY and credentials == [None]
     matcher=authority=None;lease_required=False
     if intent.get('storage_context') is not None:
-        if not options:raise ValueError('native storage prompts require withheld output')
+        if not options or intent.get('credential_mode') is not None:
+            raise ValueError('native storage prompts require withheld output and ordinary credential input')
         context=intent['storage_context']
         if context.get('action')!='create':authority=LinuxPromptAuthority(context,root,intent['deadline'])
         elif 'lease_tools' in context:authority=LinuxCreatePromptAuthority(context,root,intent['deadline'])
@@ -139,7 +143,7 @@ def serve(root, credentials):
                 if len(chunk) > available:
                     failure = "transcript-limit"
                     break
-                if any(secret in transcript for secret in credentials):
+                if any(secret in transcript for secret in secrets):
                     failure = "credential-exposed"
                     break
                 event, consumed = terminal_prompt(transcript, consumed, prompts, supplied, pending,matcher)
@@ -174,7 +178,7 @@ def serve(root, credentials):
                         if extra:
                             available=MAX_TRANSCRIPT-len(transcript);transcript.extend(extra[:available])
                             if len(extra)>available:failure='transcript-limit'
-                            elif any(secret in transcript for secret in credentials):failure='credential-exposed'
+                            elif any(secret in transcript for secret in secrets):failure='credential-exposed'
                             else:
                                 event,consumed=terminal_prompt(transcript,consumed,prompts,supplied,None,matcher)
                                 if event!='waiting':failure=event if event!='prompt' else 'unexpected-credential-prompt'
@@ -183,7 +187,13 @@ def serve(root, credentials):
                         if child:
                             child_status=status;failure='incomplete-prompt-sequence'
                             break
-                    os.write(master, credentials[supplied] + b"\n")
+                    if cancellation:
+                        if flags & (termios.ICANON | termios.ISIG):
+                            failure = 'terminal-cancellation-mode-unavailable'
+                            break
+                        os.write(master, b'\x03')
+                    else:
+                        os.write(master, credentials[supplied] + b"\n")
                     if matcher is not None:matcher.submitted()
                     supplied += 1
                     pending, hidden_since = None, None
@@ -202,7 +212,7 @@ def serve(root, credentials):
             if len(chunk) > available:
                 failure = failure or "transcript-limit"
                 break
-        if any(secret in transcript for secret in credentials):
+        if any(secret in transcript for secret in secrets):
             failure = "credential-exposed"
         if child_status is None:
             child, status = os.waitpid(pid, os.WNOHANG)
@@ -282,13 +292,9 @@ def main():
     packet = sys.stdin.buffer.read(8193)
     if len(packet) > 8192:
         raise ValueError("private terminal control exceeds its size limit")
-    values = load_json(packet)
-    private_files = read_json(root / 'intent.json').get('output_policy') == 'withhold'
-    if (not isinstance(values, list) or not (0 <= len(values) <= 8 if private_files else 1 <= len(values) <= 8)
-            or any(not isinstance(value, str) or not 16 <= len(value) <= 256 or not value.isascii()
-                   or any(ord(char) < 32 or ord(char) > 126 for char in value) for value in values)):
-        raise ValueError("invalid private terminal credentials")
-    serve(root, [value.encode("ascii") for value in values])
+    intent = read_json(root / 'intent.json')
+    credentials = decode_terminal_credentials(load_json(packet), intent.get('credential_mode'), intent.get('output_policy') == 'withhold')
+    serve(root, credentials)
     return 0
 
 
