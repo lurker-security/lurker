@@ -62,7 +62,7 @@ class LinuxBinaryKeyfileTests(unittest.TestCase):
 
         fixture.call.side_effect = verify_closed
         case.private_operation.side_effect = invoke
-        with (patch.object(keyfiles, 'storage_fixture_image_hash', side_effect=digest),
+        with (patch('lurker_lab.suites.storage_refusal_observation.storage_fixture_image_hash', side_effect=digest),
               patch.object(keyfiles, 'installed_package_unchanged', return_value={'bytes_match': True, 'admin_owned': True}),
               patch.object(keyfiles, 'keyfile_arguments', return_value=[]), patch.object(keyfiles, 'terminal_check')):
             keyfiles.observe_changed_keyfile(case, frontend, fixture, None)
