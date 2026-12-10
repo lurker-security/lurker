@@ -19,7 +19,7 @@ from .installed import installed_candidate, private_environment
 from .mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
-from .mounted_preferences import preferences_expected, run_preferences_phase
+from .mounted_preferences import PreferencesInventoryFailure, preferences_expected, run_preferences_phase
 from .netbsd_cryfs_mapping import cryfs_mount_matches
 from .openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
 from .private_cleanup import cleanup_private_trees
@@ -129,7 +129,10 @@ def main():
             raise ValueError('Preferences request exceeds its size limit')
         result = login_preferences(load_json(data))
     except (OSError, ValueError, TypeError, KeyError) as error:
-        sys.stdout.buffer.write(json_bytes({'status': 'FAIL', 'error': str(error)}))
+        failure = {'status': 'FAIL', 'error': str(error)}
+        if isinstance(error, PreferencesInventoryFailure):
+            failure['named_reads'] = error.named_reads
+        sys.stdout.buffer.write(json_bytes(failure))
         return 1
     sys.stdout.buffer.write(json_bytes(result))
     return 0

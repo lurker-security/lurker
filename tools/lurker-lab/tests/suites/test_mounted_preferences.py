@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_preferences import SENTINEL_BYTES, run_preferences_phase
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY
+from lurker_lab.suites.mounted_preferences import PreferencesInventoryFailure, SENTINEL_BYTES, run_preferences_phase
+from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
 
 
 @unittest.skipIf(os.geteuid() == 0, "mounted workload requires a login user")
@@ -64,6 +64,17 @@ class PreferencesWorkloadTests(unittest.TestCase):
             self.phase("second")
         self.assertEqual((self.directory / "preferences").read_bytes(), b"first")
         self.assertFalse((self.directory / "preferences.tmp").exists())
+
+    def test_empty_listing_remains_a_failure_when_named_files_can_still_be_read(self):
+        initial = self.phase("first")
+        with patch.object(PayloadDirectory, "names", return_value=set()):
+            with self.assertRaises(PreferencesInventoryFailure) as failure:
+                self.phase("second")
+        self.assertEqual(failure.exception.named_reads, {
+            "preferences": {"bytes": 5, "sha256": initial["preferences_sha256"], "matches": True},
+            "unrelated": {"bytes": len(SENTINEL_BYTES), "sha256": initial["sentinel_sha256"], "matches": True},
+        })
+        self.assertEqual((self.directory / "preferences").read_bytes(), b"first")
 
     def test_mac_metadata_counts_only_sidecars_of_the_two_published_files(self):
         self.phase("first")

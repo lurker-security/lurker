@@ -13,6 +13,12 @@ SENTINEL_BYTES = b"unrelated record"
 CONTENTS = {"first": b"first", "second": b"second"}
 
 
+class PreferencesInventoryFailure(ValueError):
+    def __init__(self, missing, unexpected, named_reads):
+        super().__init__(f"preferences fixture must contain exactly two files. Missing {missing}. Unexpected {unexpected}.")
+        self.named_reads = named_reads
+
+
 def preferences_expected(phase, sidecars=()):
     if phase not in ("first", "second", "verify"):
         raise ValueError("unknown preferences phase")
@@ -33,7 +39,15 @@ def check_records(directory, expected):
     if content != content_names:
         missing = sorted(content_names - content)
         unexpected = sorted(content - content_names)
-        raise ValueError(f"preferences fixture must contain exactly two files. Missing {missing}. Unexpected {unexpected}.")
+        expected_bytes = {PREFERENCES: expected, SENTINEL: SENTINEL_BYTES}
+        named_reads = {}
+        for name in missing:
+            try:
+                data, record = directory.read(name)
+                named_reads[name] = {'bytes': record['bytes'], 'sha256': record['sha256'], 'matches': data == expected_bytes[name]}
+            except (OSError, ValueError) as error:
+                named_reads[name] = {'error_type': type(error).__name__, 'errno': getattr(error, 'errno', None)}
+        raise PreferencesInventoryFailure(missing, unexpected, named_reads)
     preferences, published = directory.read(PREFERENCES)
     sentinel, unchanged = directory.read(SENTINEL)
     if preferences != expected or sentinel != SENTINEL_BYTES:
