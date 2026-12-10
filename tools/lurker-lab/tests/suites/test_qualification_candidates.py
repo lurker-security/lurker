@@ -47,7 +47,8 @@ class QualificationCandidateTests(unittest.TestCase):
         gaps = "; ".join(other_qualification_gaps(rows))
         self.assertIn("11 full S05 procedures, starting with archlinux/S05", gaps)
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
-        self.assertIn("R01–R08 procedures, starting with archlinux/R02", gaps)
+        self.assertIn("R01–R08 procedures, starting with archlinux/R03", gaps)
+        self.assertIn("27 R02 default directory routes, starting with archlinux/R02/cryfs/btrfs/backing/", gaps)
         self.assertIn("platform procedures, starting with archlinux/L03", gaps)
         self.assertIn("18 Linux L05 UFS2 routes, starting with archlinux/L05/cryfs/ufs2/backing/", gaps)
 

@@ -128,6 +128,19 @@ def default_storage_routes(family, *, alternate_privilege=True):
     return disk + backing
 
 
+def preferences_scope_keys(host):
+    if host not in HOST_IDS:
+        raise ValueError("unknown qualification host")
+    family = "linux" if host in LINUX else host
+    keys = []
+    for backend, filesystem, role, source, privilege in default_storage_routes(family):
+        if role == "backing":
+            route_privilege = "login-user" if family == "macos" else privilege
+            keys.append("/".join((host, "R02", backend, filesystem, role, source,
+                                  route_privilege, "cli", "passphrase", "none", "default")))
+    return tuple(sorted(keys))
+
+
 def refusal_scope_keys(host):
     if host not in HOST_IDS:
         raise ValueError("unknown qualification host")

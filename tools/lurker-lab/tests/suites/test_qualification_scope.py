@@ -4,7 +4,8 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.catalog import BACKENDS, LINUX
 from lurker_lab.suites.qualification_scope import (
-    FILESYSTEMS, filesystem_scope, metadata_scope_keys, reboot_scope_keys, refusal_scope_keys, storage_scope_keys,
+    FILESYSTEMS, filesystem_scope, metadata_scope_keys, preferences_scope_keys, reboot_scope_keys, refusal_scope_keys,
+    storage_scope_keys,
 )
 from lurker_lab.suites.schema import case_key
 
@@ -102,3 +103,22 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 cases = [case_key(key) for key in keys]
                 self.assertEqual(Counter(p[2] for p in cases), dict.fromkeys(BACKENDS[family], 1))
                 self.assertTrue(all(p[5] in {"file", "file-backed-dir"} and p[8] == "passphrase" for p in cases))
+
+    def test_preferences_require_each_directory_engine_on_its_default_backing(self):
+        folder_engines = {"gocryptfs", "cryfs", "cryptomator"}
+        profiles = {
+            "linux": (folder_engines, "btrfs", "mixed"),
+            "freebsd": (folder_engines | {"pefs"}, "ufs2", "mixed"),
+            "netbsd": ({"cryfs"}, "ufs2", "mixed"),
+            "openbsd": ({"cryfs"}, "ufs2", "mixed"),
+            "dragonflybsd": (folder_engines, "hammer2", "mixed"),
+            "macos": (folder_engines, "apfs", "login-user"),
+        }
+        for host in HOST_IDS:
+            with self.subTest(host=host):
+                engines, backing, privilege = profiles["linux" if host in LINUX else host]
+                expected = {f"{host}/R02/{engine}/{backing}/backing/file-backed-dir/{privilege}/cli/passphrase/none/default"
+                            for engine in engines}
+                keys = preferences_scope_keys(host)
+                self.assertEqual(keys, tuple(sorted(expected)))
+                self.assertTrue(all(case_key(key)[1] == "R02" for key in keys))
