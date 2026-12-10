@@ -1,11 +1,31 @@
 import hashlib
+import os
 from pathlib import Path
 import tempfile
 import unittest
 
 from lurker_lab.suites.file_objects import identity as file_identity
+from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.storage_source_digest import (VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION,
-                                                     veracrypt_header_digests)
+                                                     storage_fixture_image_hash, veracrypt_header_digests)
+
+
+class StorageMemberDigestTests(unittest.TestCase):
+    def test_peer_digest_requires_its_original_identity(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        image = directory / 'image'
+        peer = directory / 'peer'
+        image.write_bytes(b'primary member')
+        peer.write_bytes(b'second member')
+        descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, descriptor)
+        original = storage_source_record(peer.lstat())
+        self.assertEqual(storage_fixture_image_hash(descriptor, original, name='peer'),
+                         hashlib.sha256(b'second member').hexdigest())
+        with self.assertRaises(ValueError):
+            storage_fixture_image_hash(descriptor, original)
+        with self.assertRaises(ValueError):
+            storage_fixture_image_hash(descriptor, original, name='../peer')
 
 
 class VeraCryptHeaderDigestTests(unittest.TestCase):

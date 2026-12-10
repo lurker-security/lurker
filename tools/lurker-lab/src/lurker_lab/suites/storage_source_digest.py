@@ -11,16 +11,18 @@ VERACRYPT_FILE_BYTES = 512 * 1024**2
 VERACRYPT_HEADER_REGION = 128 * 1024
 
 
-def storage_fixture_image_hash(directory, expected):
+def storage_fixture_image_hash(directory, expected, *, name="image"):
+    if name not in {"image", "peer"}:
+        raise ValueError("Storage image hash requires a fixed fixture filename")
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-    descriptor = os.open("image", flags, dir_fd=directory)
+    descriptor = os.open(name, flags, dir_fd=directory)
     with os.fdopen(descriptor, "rb") as image:
         before = os.fstat(descriptor)
         if storage_source_record(before) != expected:
             raise ValueError("original storage image identity changed before hashing")
         digest = hashlib.file_digest(image, "sha256").hexdigest()
         after = os.fstat(descriptor)
-        current = os.stat("image", dir_fd=directory, follow_symlinks=False)
+        current = os.stat(name, dir_fd=directory, follow_symlinks=False)
         if any(storage_source_record(info) != expected or
                (info.st_mtime_ns, info.st_ctime_ns) != (before.st_mtime_ns, before.st_ctime_ns)
                for info in (after, current)):
