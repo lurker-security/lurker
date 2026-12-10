@@ -13,6 +13,7 @@ from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import refusal_scope_keys
 from lurker_lab.suites.storage_options import exercise_options, storage_option_refusal
 from lurker_lab.suites.storage_options_recipe import HOSTS, storage_options_recipe
+from lurker_lab.suites.storage_source_digest import storage_fixture_image_hash
 
 
 class StorageOptionControls(unittest.TestCase):
@@ -96,7 +97,22 @@ class StorageOptionControls(unittest.TestCase):
 
     def test_native_requests_use_independent_owned_inputs_and_send_no_credentials(self):
         case, frontend, fixture, image, capture, _, _ = self.fixture()
-        exercise_options(case, frontend, fixture)
+        readers = []
+        original_observe = fixture.call.side_effect
+
+        def digest(descriptor, expected):
+            readers.append(descriptor)
+            return storage_fixture_image_hash(descriptor, expected)
+
+        def observe(action):
+            if action == 'verify-closed':
+                with self.assertRaises(OSError):
+                    os.fstat(readers[-1])
+            return original_observe(action)
+
+        fixture.call.side_effect = observe
+        with patch('lurker_lab.suites.storage_options.storage_fixture_image_hash', side_effect=digest):
+            exercise_options(case, frontend, fixture)
         readonly, filesystem = case.private_operation.call_args_list
         self.assertEqual(readonly.args[:2], ('readonly', [frontend.binary, 'mount', '--type', 'luks', '--readonly',
                                                         str(image), str(case.work / 'mount')]))

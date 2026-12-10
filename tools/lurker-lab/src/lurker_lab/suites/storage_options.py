@@ -82,18 +82,22 @@ def exercise_options(case, frontend, fixture):
         ('directory-filesystem', 'invalid-selection', [frontend.binary, 'create', '--type', profile['directory_backend'],
                                                        '--filesystem', 'ext4', str(directory)]),
     )
+    for label, diagnostic, argv in commands:
+        check_option_refusal(case, fixture, original['claim'], directory, leaf, label, diagnostic, argv)
+
+
+def option_image_digest(claim):
     source_directory = open_mount_directory(claim['source_parent'])
     try:
-        for label, diagnostic, argv in commands:
-            check_option_refusal(case, fixture, original['claim'], source_directory, directory, leaf, label, diagnostic, argv)
+        if mount_root_metadata(os.fstat(source_directory)) != claim['source_parent_identity']:
+            raise ValueError('V08 lost its original file fixture directory')
+        return storage_fixture_image_hash(source_directory, claim['source'])
     finally:
         os.close(source_directory)
 
 
-def check_option_refusal(case, fixture, claim, source_directory, directory, leaf, label, diagnostic, argv):
-    if mount_root_metadata(os.fstat(source_directory)) != claim['source_parent_identity']:
-        raise ValueError('V08 lost its original file fixture directory')
-    digest = storage_fixture_image_hash(source_directory, claim['source'])
+def check_option_refusal(case, fixture, claim, directory, leaf, label, diagnostic, argv):
+    digest = option_image_digest(claim)
     runtime_paths = [fixture.environment[name] for name in ('HOME', 'TMPDIR')]
     runtime = [observe_tree(path) for path in runtime_paths]
     _, before = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, label + '-before')
@@ -110,7 +114,7 @@ def check_option_refusal(case, fixture, claim, source_directory, directory, leaf
             if state_preserved:
                 observed = fixture.call('verify-closed')
                 fixtures_preserved = (observed['claim'] == claim and observed['state']['status'] == 'closed'
-                                      and storage_fixture_image_hash(source_directory, claim['source']) == digest
+                                      and option_image_digest(claim) == digest
                                       and storage_leaf_matches(str(directory), leaf, os.getuid(), os.getgid())
                                       and list(directory.parent.iterdir()) == [directory])
     except (OSError, ValueError) as error:
