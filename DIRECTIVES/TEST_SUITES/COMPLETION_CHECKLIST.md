@@ -362,6 +362,8 @@ Standing Mac directory metadata pilot `pilot-20261210T120602Z-cbeeb308` used pro
 
 Standing Mac image pilot `pilot-20261210T122641Z-9c05d826` used product `ff6bfb9f` and suite `8f2be635`. All twelve cases passed. The Apple V09 case verified the AES-256 image header and the inner APFS volume. The native APFS V09 case verified that the original plain image contained a locked, encrypted data volume. Both cases released their fixtures. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files.
 
+Standing Mac directory metadata pilot `pilot-20261210T130528Z-90c5d065` used product `ff6bfb9f` and suite `575197a9`. All eleven cases passed. The installed CryFS engine opened its original APFS-backed vault through local FSKit in read-only mode. It reported AES-256-GCM, a 16384-byte block size, and format version 0.10. The encrypted configuration stayed the same. The worker closed the vault, restored the package state, and released the lock. Offline replay reproduced all seven report files.
+
 ### Complete qualification and verify repeatability
 
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
