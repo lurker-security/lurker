@@ -198,13 +198,15 @@ class FrozenNativeStorageSourceControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             administrator_storage_source(luks_format='tcrypt', allow_ufs=True)
 
-    def test_tcrypt_ufs2_program_requires_its_explicit_filesystem(self):
-        source = administrator_storage_source(luks_format='tcrypt', native_filesystem='ufs2', allow_ufs=True)
-        compile(source, '<native-tcrypt-ufs2-storage>', 'exec')
-        self.assertIn('def read_tcrypt_geometry(', source)
-        self.assertIn('def observe_linux_ufs2(', source)
-        with self.assertRaises(ValueError):
-            administrator_storage_source(luks_format='tcrypt', native_filesystem='ufs2')
+    def test_tcrypt_ufs_program_requires_its_explicit_filesystem(self):
+        for filesystem, observer in [('ufs1', 'linux_ufs1_identity'), ('ufs2', 'observe_linux_ufs2')]:
+            with self.subTest(filesystem=filesystem):
+                source = administrator_storage_source(luks_format='tcrypt', native_filesystem=filesystem, allow_ufs=True)
+                compile(source, f'<native-tcrypt-{filesystem}-storage>', 'exec')
+                self.assertIn('def read_tcrypt_geometry(', source)
+                self.assertIn(f'def {observer}(', source)
+                with self.assertRaises(ValueError):
+                    administrator_storage_source(luks_format='tcrypt', native_filesystem=filesystem)
 
 
 class LinuxStorageRouteTests(unittest.TestCase):
@@ -214,6 +216,10 @@ class LinuxStorageRouteTests(unittest.TestCase):
         self.assertEqual(linux_storage_route({'filesystem': ufs2}, owner, allow_ufs=True, native_filesystem='ufs2'), ufs2)
         with self.assertRaises(ValueError):
             linux_storage_route({'filesystem': {'type': 'ufs1'}}, owner, allow_ufs=True, native_filesystem='ufs2')
+        self.assertEqual(linux_storage_route({'filesystem': {'type': 'ufs1'}}, owner,
+                                            allow_ufs=True, native_filesystem='ufs1'), {'type': 'ufs1'})
+        with self.assertRaises(ValueError):
+            linux_storage_route({'filesystem': ufs2}, owner, allow_ufs=True, native_filesystem='ufs1')
 
     def test_an_explicit_block_filesystem_cannot_use_the_btrfs_route(self):
         for filesystem in ('ext4', 'xfs'):

@@ -106,7 +106,7 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
         return route
     if not allow_ufs:
         raise ValueError("native storage route is outside its frozen observer")
-    if (kind == "ufs1" and native_filesystem is None and set(route) == {"type"}
+    if (kind == "ufs1" and native_filesystem in (None, "ufs1") and set(route) == {"type"}
             and owner.get("host_id") in {"archlinux", "ubuntu"}):
         return route
     if (kind == "ufs2" and native_filesystem in (None, "ufs2") and set(route) == {"type", "driver_sha256"}
@@ -162,8 +162,9 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
         mapper = (linux_mapper_identity(mount['source'], luks_format=luks_format) if luks_format == 'tcrypt'
                   else linux_profile_mapper(profile, luks_format=luks_format))
         if kind == "ufs1":
-            if profile["sector_bytes"] != 512:
+            if luks_format != 'tcrypt' and profile["sector_bytes"] != 512:
                 raise ValueError("native UFS1 requires the observed LUKS sector size of 512 bytes")
+            # The descriptor-backed observer also checks the mapper's native logical sector size.
             filesystem = linux_ufs1_identity(mount, mapper)
         elif kind == "ufs2":
             filesystem = observe_linux_ufs2(mount, mapper, route["driver_sha256"])
@@ -271,7 +272,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
 
 
 def require_storage_format(luks_format, native_filesystem, allow_ufs):
-    if luks_format == 'tcrypt' and native_filesystem == 'ufs2' and allow_ufs:
+    if luks_format == 'tcrypt' and native_filesystem in {'ufs1', 'ufs2'} and allow_ufs:
         return
     if (luks_format not in {'luks1', 'luks2', 'tcrypt'}
             or luks_format == 'tcrypt' and (allow_ufs or native_filesystem not in (None, *TCRYPT_BLOCK_FILESYSTEMS))):
@@ -279,7 +280,7 @@ def require_storage_format(luks_format, native_filesystem, allow_ufs):
 
 
 def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
-    if native_filesystem not in (None, "ext4", "xfs", "ntfs", "exfat", "ufs2"):
+    if native_filesystem not in (None, "ext4", "xfs", "ntfs", "exfat", "ufs1", "ufs2"):
         raise ValueError("unknown native Linux storage filesystem")
     require_storage_format(luks_format, native_filesystem, allow_ufs)
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
