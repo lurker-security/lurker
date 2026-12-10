@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `29088492`, `--suite implemented` selects 345 case keys. The full set of development selections registers 679 unique keys. It includes 25 of the 30 required R02 routes. These counts describe the available recipes. Arch has passing console pilots. FreeBSD has a separate passing installed-storage run. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `87c01e3b`, `--suite implemented` selects 345 case keys. The full set of development selections registers 685 unique keys. It includes 25 of the 30 required R02 routes and all six Linux R04 routes. Native Linux R04 verification and the four BSD R04 routes remain open. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
@@ -108,6 +108,8 @@ Standing NetBSD pilot `pilot-20261209T202036Z-773d2b68` passed the V09 CGD metad
 Standing Mac pilot `pilot-20261209T234625Z-9447998b` used product `ff6bfb9f` and suite `ce2d5dcc`. It passed eight cases. The three R02 cases passed APFS backing and FSKit mount checks, then failed the first preferences file count. The pilot released all three mounts and the host lock. Earlier native payload runs recorded AppleDouble metadata on the same three directory engines. Suite `9b81f583` checks valid sidecars for the two published files.
 
 Standing Mac pilot `pilot-20261210T001144Z-2de71d1f` used the same product `ff6bfb9f` and suite `9b81f583`. It passed all eleven cases, including R02 on gocryptfs, CryFS, and Cryptomator. Each R02 case verified two published files, the expected hash after each preferences write, the unchanged sentinel hash, and the two permitted AppleDouble sidecars. It restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
+
+Stock Fedora pilot `pilot-20261210T002513Z-fc51ee93` used product `63b6c378` and suite `e0ae7b45`. R02 passed on gocryptfs, CryFS, and Cryptomator. Each case verified the two preferences writes, the unchanged sentinel, and the final file count on the original Btrfs backing. Ten cases passed. E01 was blocked because the pinned Bitcoin PDF was absent. The pilot restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
 
 ### Platform cases
 
