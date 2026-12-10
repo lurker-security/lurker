@@ -15,8 +15,8 @@ from .mount_paths import mount_root_metadata
 
 OPERATION = 'linux-directory-create-profile'
 CRYFS_BINARY = Path('/usr/lib/lurker/libexec/lurker/backends/cryfs')
-CRYFS_PROFILE_LINES = {'filesystem_version': '- Filesystem format version: 0.10',
-                       'cipher': '- Cipher: aes-256-gcm', 'block_size': '- Blocksize: 16384 bytes'}
+CRYFS_PROFILE_LINES = {'filesystem-version': '- Filesystem format version: 0.10',
+                       'cipher': '- Cipher: aes-256-gcm', 'block-size': '- Blocksize: 16384 bytes'}
 
 
 def linux_directory_profile_recipe(host, backend):

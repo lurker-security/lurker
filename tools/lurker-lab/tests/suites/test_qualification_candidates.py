@@ -20,6 +20,7 @@ from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
 from lurker_lab.suites.qualification_scope import metadata_scope_keys, refusal_scope_keys, storage_scope_keys
 from lurker_lab.suites.storage_recipe import storage_case_recipe
+from lurker_lab.suites.terminal_worker import output_options
 from lurker_lab.suites.worker import required_capabilities
 
 
@@ -86,8 +87,9 @@ class QualificationCandidateTests(unittest.TestCase):
         for row in profiles:
             if '/cryfs/' in row['key']:
                 frozen = catalog['recipes'][row['recipe_sha256']]
-                self.assertEqual(set(frozen['parameters']['private_diagnostics']['cryfs-profile']),
-                                 {'filesystem_version', 'cipher', 'block_size'})
+                diagnostics = frozen['parameters']['private_diagnostics']['cryfs-profile']
+                self.assertEqual(set(diagnostics), {'filesystem-version', 'cipher', 'block-size'})
+                self.assertEqual(output_options(True, diagnostics)['diagnostics'], diagnostics)
                 self.assertLess(row['assertions'].index('cryfs-profile-exit'), row['assertions'].index('native-create-profile-match'))
         _, linux = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-directory')
         self.assertEqual([row for row in profiles if row['host'] in LINUX], [row for row in linux if row['id'] == 'V09'])
