@@ -56,6 +56,17 @@ class CaseStorageCleanupControls(unittest.TestCase):
                 self.close(argv)
         self.native.assert_not_called()
 
+    def test_dragonfly_configured_close_failure_admits_its_normal_native_unmount(self):
+        self.set_case('dragonflybsd', identifier='R04')
+        self.case.status = 'FAIL'
+        argv = ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker', *self.argv[1:]]
+        with patch('lurker_lab.suites.pkg_inputs.administrator_file', return_value=(argv[0], 'a'*64)):
+            for invalid in (argv[3:], argv[:4] + ['session-close', *argv[5:]], argv + ['--force']):
+                with self.subTest(command=invalid), self.assertRaises(ValueError):
+                    self.close(invalid)
+            self.assertEqual(self.close(argv)['argv'], argv)
+        self.assertEqual(self.native.call_args.kwargs['credentials'], [])
+
     def close(self,argv=None):
         return self.case.cleanup_private_terminal_operation('normal-close',self.argv if argv is None else argv,
                                                            self.case.work,{},self.inputs)

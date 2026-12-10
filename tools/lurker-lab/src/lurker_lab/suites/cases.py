@@ -150,7 +150,8 @@ class Case:
                 or not isinstance(argv,list) or any(not isinstance(value,str) for value in argv)):
             raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
         host = self.recipe.get('host')
-        sudo_prefix = {'freebsd': '/usr/local/bin', 'netbsd': '/usr/pkg/bin', 'openbsd': '/usr/local/bin'}.get(host)
+        sudo_prefix = {'freebsd': '/usr/local/bin', 'dragonflybsd': '/usr/local/bin',
+                       'netbsd': '/usr/pkg/bin', 'openbsd': '/usr/local/bin'}.get(host)
         close = argv[3:] if sudo_prefix else argv
         if (len(close)!=5 or close[1:4]!=['unmount','--type','auto']
                 or any(not value.startswith('/') or str(PurePosixPath(value))!=value or '..' in PurePosixPath(value).parts
@@ -159,10 +160,10 @@ class Case:
             raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
         if sudo_prefix and (argv[:3] != [sudo_prefix + '/sudo', '-n', '--'] or close[0] != sudo_prefix + '/lurker'):
             raise ValueError('BSD cleanup requires noninteractive sudo and the installed CLI')
-        if host == 'freebsd':
+        if host in {'freebsd', 'dragonflybsd'}:
             from .pkg_inputs import administrator_file
             if administrator_file(argv[0])[0] != argv[0]:
-                raise ValueError('FreeBSD cleanup sudo differs from its administrator path')
+                raise ValueError('BSD cleanup sudo differs from its administrator path')
         if host == 'netbsd':
             from .netbsd_guard import root_path
             if str(root_path(argv[0], single=True)) != argv[0]:
