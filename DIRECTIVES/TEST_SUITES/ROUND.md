@@ -62,8 +62,10 @@ Use `--suite policy` on a Linux host for the original eight cases plus four L08 
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
 The device request uses `--force` on a fresh owned loop. It gives no physical-device qualification credit.
-Use `--suite regression` on Linux, FreeBSD, or NetBSD for the original eight cases plus R01.
+Use `--suite regression` on Linux or BSD for the original eight cases and the available regression cases for the host.
 R01 uses the installed CLI and the default native file backend. It commits one SQLite row, closes and reopens the vault, then commits a second row. After the final reopen, it checks both rows in order and verifies database integrity. The selected host Python must provide `sqlite3`.
+On macOS, use `--suite macos-preferences` to run R01 on the default encrypted Apple image. This selection also runs the Mac R02, R07, and R08 cases.
+On Linux, R06 uses the CLI to create, write to, and close a default vault. The installed desktop opens that vault, appends through the mount, and closes it normally. The CLI reopens the same vault and verifies the payload. R06 requires the same X11 tools and pinned inputs as S06.
 Use `--suite linux-keyslots` on a Linux host for the original eight cases plus four L01 cases.
 The two header cases use a private regular file, confirm slot changes and refusals, and authenticate each surviving slot with cryptsetup.
 The two mounted cases use ext4 inside LUKS1 and LUKS2 files. Reopen the same payload with each key before removing the original key. Check that the removed key fails and the remaining key opens the original payload.
