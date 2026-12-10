@@ -1,0 +1,60 @@
+"""Read DragonFly vnode bindings through the native descriptor."""
+
+
+def decode_dragonfly_vnode(packet, expected_unit, source, identity):
+    import os
+    import struct
+
+    # DragonFly sys/vnioctl.h defines vn_user with a 1024-byte pathname,
+    # a device union and an inode union. The unused bytes are opaque.
+    unit, description, device, inode = struct.unpack('@i1024s4xI4xQ', packet)
+    path, terminator, _ = description.partition(b'\0')
+    if (unit != expected_unit or not terminator or path != os.fsencode(source)
+            or (device, inode) != (identity['device'], identity['inode'])):
+        raise ValueError('DragonFly vnode does not hold the original regular file')
+    return {'unit': unit, 'source': source, 'device': device, 'inode': inode}
+
+
+def dragonfly_vnode_identity(vnode, source):
+    import fcntl
+    import os
+    from pathlib import Path
+    import platform
+    import re
+    import stat
+    import struct
+
+    name = re.fullmatch(r'/dev/vn(0|[1-9][0-9]{0,7})', vnode)
+    path = Path(source)
+    if (platform.system() != 'DragonFly' or platform.machine() != 'x86_64' or os.geteuid() != 0
+            or name is None or not path.is_absolute() or path != path.resolve(strict=True)):
+        raise ValueError('DragonFly vnode identity requires its native administrator, unit, and source path')
+
+    def file_binding(info):
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError('DragonFly vnode source must be a single-link regular file')
+        return {'device': info.st_dev, 'inode': info.st_ino}
+
+    def node_binding(info):
+        if not stat.S_ISCHR(info.st_mode) or info.st_uid != 0:
+            raise ValueError('DragonFly vnode is not an administrator-owned character device')
+        return info.st_dev, info.st_ino, info.st_rdev
+
+    identity = file_binding(path.lstat())
+    original = node_binding(os.lstat(vnode))
+    descriptor = os.open(vnode, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        packet = bytearray(struct.calcsize('@i1024s4xI4xQ'))
+        struct.pack_into('@i', packet, 0, -1)
+        # VNIOCGET is _IOWR('F', 6, struct vn_user). Unit -1 binds the
+        # query to the held vnode descriptor.
+        command = 0xc0000000 | (len(packet) << 16) | (ord('F') << 8) | 6
+        if node_binding(os.fstat(descriptor)) != original or fcntl.ioctl(descriptor, command, packet, True) != 0:
+            raise ValueError('DragonFly vnode descriptor observation failed')
+        observed = decode_dragonfly_vnode(packet, int(name[1]), str(path), identity)
+        if (node_binding(os.fstat(descriptor)) != original or node_binding(os.lstat(vnode)) != original
+                or file_binding(path.lstat()) != identity):
+            raise ValueError('DragonFly vnode or backing file changed during observation')
+        return observed | {'path': vnode, 'rdev': original[2]}
+    finally:
+        os.close(descriptor)
