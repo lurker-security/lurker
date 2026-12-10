@@ -8,6 +8,7 @@ from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
+from .linux_directory_refusal import linux_directory_refusal_recipe
 from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
 from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
 from .dragonfly_preferences import dragonfly_preferences_recipe
@@ -207,6 +208,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-create-refusal":
             additions.extend(linux_destination_recipe(host, backend, privilege)
                              for backend, privilege in LINUX_DESTINATION_ROUTES)
+            additions.extend(linux_directory_refusal_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == 'freebsd-profile':
             additions.extend(freebsd_geli_recipe(filesystem) for filesystem in FREEBSD_GELI_FILESYSTEMS)
             additions.extend(freebsd_guardian_file_recipe(backend, filesystem, source) for backend in FREEBSD_GUARDIAN_BACKENDS

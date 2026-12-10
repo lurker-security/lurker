@@ -11,6 +11,7 @@ from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.file_objects import object_snapshot
+from lurker_lab.suites.linux_directory_refusal import LinuxDirectoryRefusal
 from lurker_lab.suites.linux_destination_recipe import linux_destination_recipe
 from lurker_lab.suites.linux_destination_refusal import SENTINEL, linux_destination_refusal, original_lease_released
 from lurker_lab.suites.operations import supported_operations
@@ -18,14 +19,39 @@ from lurker_lab.suites.qualification_scope import refusal_scope_keys
 
 
 class DestinationScopeControls(unittest.TestCase):
-    def test_linux_disk_refusal_selection_matches_the_required_scope(self):
+    def test_linux_create_refusal_selection_matches_the_required_scope(self):
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), "a" * 64, registry, suite="linux-create-refusal")
         self.assertEqual(catalog["kind"], "create-refusal-pilot")
         planned = {row["key"] for row in rows if row["id"] == "V07"}
-        expected = {key for host in LINUX for key in refusal_scope_keys(host) if "/V07/" in key and "/inner/" in key}
-        self.assertEqual(len(planned), 24)
+        expected = {key for host in LINUX for key in refusal_scope_keys(host) if "/V07/" in key}
+        self.assertEqual(len(planned), 42)
         self.assertEqual(planned, expected)
+
+    def test_directory_create_refusal_compares_the_protected_file_and_directory(self):
+        with tempfile.TemporaryDirectory() as root:
+            backing = Path(root)
+            case = Mock(work=backing, retained=[])
+            fixture = LinuxDirectoryRefusal.__new__(LinuxDirectoryRefusal)
+            fixture.case, fixture.identity = case, SimpleNamespace(uid=os.getuid())
+            fixture.backing = {'directory': {'path': root, 'device': backing.stat().st_dev}}
+            fixture.cli = '/usr/lib/lurker/bin/lurker'
+            fixture.backend, fixture.point = 'cryfs', backing / 'mount'
+            fixture.inputs, fixture.environment = object(), {}
+            fixture.backing_action = Mock(return_value=fixture.backing)
+            fixture.session_remains = Mock(return_value=False)
+
+            def terminal(_label, argv, _cwd, _environment, _inputs, prompts, credentials, timeout_seconds):
+                self.assertEqual(argv[1:4], ['create', '--type', 'cryfs'])
+                self.assertEqual((prompts, credentials), ([], []))
+                (Path(argv[4]) / 'protected-content').write_bytes(b'changed contents')
+                return {'exit': 1, 'diagnostics': {'existing-destination': True}}
+
+            case.private_terminal_operation.side_effect = terminal
+            with patch('lurker_lab.suites.linux_directory_refusal.terminal_check'):
+                fixture.exercise(None)
+            case.check.assert_any_call('fixture-ready', True)
+            case.check.assert_any_call('destination-unchanged', False)
 
 
 @unittest.skipUnless(platform.system() == "Linux" and os.getuid() > 0, "requires a Linux login account")
