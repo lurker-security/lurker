@@ -99,7 +99,8 @@ class LinuxStorageFixture(StorageFixture):
         if case.recipe.get('operation') in {LINUX_LUKS_METADATA, VERACRYPT_OPERATION}:
             parameters = case.recipe['parameters']
             metadata = parameters['metadata_profile']
-            expected = linux_metadata_recipe(identity.host_id, **metadata, credential=parameters['credential'])
+            expected = linux_metadata_recipe(identity.host_id, **metadata, credential=parameters['credential'],
+                                             privilege=case.recipe['privilege'])
         else:
             expected=(desktop_storage_recipe(identity.host_id) if identifier=='S06' else
                       storage_case_recipe(identity.host_id,identifier,

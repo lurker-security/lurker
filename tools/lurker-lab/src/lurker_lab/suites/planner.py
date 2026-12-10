@@ -133,7 +133,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "regression": "build, Linux and BSD R01, R02, R04, R05, R07 and R08 routes, Linux R03 and R06, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header and mounted payload checks, S01 and age passphrase cases",
                      "linux-luks-metadata": "build, Linux V09 LUKS1 and LUKS2 profiles, S01 and age passphrase cases",
-                     "linux-veracrypt-metadata": "build, Linux V09 VeraCrypt profiles with binary keyfiles, S01 and age passphrase cases",
+                     "linux-veracrypt-metadata": "build, Linux V09 VeraCrypt kernel-backed and login-user profiles, S01 and age passphrase cases",
                      "directory-metadata": "build, V09 gocryptfs and Cryptomator directory profiles on Linux, FreeBSD and DragonFly, S01 and age passphrase cases",
                      "storage-options": "build, V08 installed storage option refusals, BSD V04–V07 file and directory refusals, S01 and age passphrase cases",
                      "bsd-file-refusals": "build, BSD V04 wrong passphrase, V05 duplicate opens, V06 busy close and V07 protected file destination refusals, S01 and age passphrase cases",

@@ -27,24 +27,25 @@ class LinuxMetadataControls(unittest.TestCase):
         self.assertEqual(len(actual), 72)
         self.assertEqual(set(actual), expected)
 
-    def test_veracrypt_registration_covers_only_the_mixed_binary_keyfile_scope(self):
+    def test_veracrypt_registration_covers_login_user_and_mixed_keyfile_scope(self):
         from lurker_lab.common.inventory import HOST_IDS
 
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-veracrypt-metadata')
         expected = {key for host in LINUX for key in metadata_scope_keys(host)
-                    if '/veracrypt/btrfs/inner/file/mixed/cli/keyfile/' in key}
+                    if '/veracrypt/btrfs/inner/file/' in key
+                    and '/mixed/cli/passphrase/' not in key}
         self.assertEqual(catalog['kind'], 'veracrypt-metadata-pilot')
         actual = [row['key'] for row in rows if row['id'] == 'V09']
-        self.assertEqual(len(actual), 18)
+        self.assertEqual(len(actual), 54)
         self.assertEqual(set(actual), expected)
         _, qualification = qualification_candidates('1' * 64, registry)
         self.assertTrue(expected <= {row['key'] for row in qualification})
 
-    def make_case(self, credential, backend='luks1'):
+    def make_case(self, credential, backend='luks1', privilege='mixed'):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.binary, self.cryptsetup = '/usr/lib/lurker/bin/lurker', '/usr/bin/cryptsetup'
-        self.recipe = linux_metadata_recipe('debian', backend, 'twofish', credential)
+        self.recipe = linux_metadata_recipe('debian', backend, 'twofish', credential, privilege)
         case = Mock(work=root, recipe=self.recipe)
 
         def check(name, value, **_details):
@@ -63,7 +64,7 @@ class LinuxMetadataControls(unittest.TestCase):
                        else {'format': 'luks1', 'cipher': 'twofish-xts-plain64', 'key_bits': 512, 'keyslots': 1})
         bound = {'claim': claim | {'source': {'inode': 1}, 'profile': self.header},
                  'state': {'status': 'closed', 'next_phase': 0, 'release': {'kernel_loops': 0, 'process_references': 0}}}
-        fixture = SimpleNamespace(identity=SimpleNamespace(host_id='debian'), environment={},
+        fixture = SimpleNamespace(identity=SimpleNamespace(host_id='debian'), environment={'TMPDIR': root / 'tmp'},
                                   owner={'host_id': 'debian', 'uid': os.getuid()},
                                   call=Mock(side_effect=({'claim': claim}, bound, bound)))
         module = 'lurker_lab.suites.linux_metadata.'
@@ -130,3 +131,22 @@ class LinuxMetadataControls(unittest.TestCase):
             with self.assertRaisesRegex(CaseFailed, 'metadata-closed-source-preserved'):
                 self.exercise('keyfile', case, fixture)
         self.assertTrue(fixture.uncertain)
+
+    def test_login_user_veracrypt_sends_the_same_passphrase_to_create_and_read(self):
+        from lurker_lab.suites.worker import required_capabilities
+
+        case, fixture = self.make_case('passphrase', 'veracrypt', 'login-user')
+        case.private_terminal_operation.return_value['tcrypt_header'] = expected_tcrypt_header('twofish')
+        self.assertEqual(required_capabilities(case.recipe), {'fuse.device-access', 'kernel.module.fuse'})
+        namespace = 'lurker_lab.suites.linux_metadata.'
+        with (patch(namespace + 'closed_ciphertext_digest', return_value='a'*64),
+              patch(namespace + 'no_private_sessions', return_value=True) as empty):
+            self.exercise('passphrase', case, fixture)
+        empty.assert_called_once_with(fixture.environment['TMPDIR'])
+        create, read = case.private_terminal_operation.call_args_list
+        self.assertEqual(create.args[1], [self.binary, 'create', '--unprivileged', '--type', 'veracrypt',
+                                          '--cipher', 'twofish', self.image, '0.5'])
+        self.assertEqual(create.args[5], ['Passphrase: ', 'Confirm passphrase: '])
+        self.assertEqual(read.args[1], [self.cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode', self.image])
+        self.assertEqual(create.args[6], read.args[6] * 2)
+        self.assertNotIn(read.args[6][0].decode(), str(case.add_evidence.call_args_list))
