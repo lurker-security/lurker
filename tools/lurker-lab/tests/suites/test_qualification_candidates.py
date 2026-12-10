@@ -54,8 +54,8 @@ class QualificationCandidateTests(unittest.TestCase):
             steps = row['assertions']
             self.assertLess(steps.index('ufs-module-selected'), steps.index('create-exit'))
             self.assertLess(steps.index('open-verify-ufs-module-match'), steps.index('reopened-ufs1-owner-access'))
-            self.assertLess(steps.index('reopened-ufs1-unrelated-access-denied'), steps.index('ufs1-filesystem-features-recorded'))
-            self.assertLess(steps.index('ufs1-filesystem-features-recorded'), steps.index('close-verify-completed'))
+            self.assertLess(steps.index('reopened-ufs1-unrelated-access-denied'), steps.index('ufs1-feature-observations-recorded'))
+            self.assertLess(steps.index('ufs1-feature-observations-recorded'), steps.index('close-verify-completed'))
 
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)

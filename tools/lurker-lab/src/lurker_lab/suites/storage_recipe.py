@@ -128,7 +128,7 @@ def linux_ufs1_lifecycle_recipe(host, backend):
     checks = recipe['assertions']
     offset = next(i + 1 for i, check in enumerate(checks) if check['id'] == 'payload-verify-source-chain-stable')
     checks[offset:offset] = [assertion(name) for name in ('reopened-ufs1-owner-access', 'reopened-ufs1-unrelated-access-denied',
-                                                         'ufs1-filesystem-features-recorded')]
+                                                         'ufs1-feature-observations-recorded')]
     return recipe
 
 
