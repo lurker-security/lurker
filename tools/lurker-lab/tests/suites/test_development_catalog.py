@@ -12,15 +12,16 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
-    def test_linux_btrfs_selection_implements_one_frozen_v01_row_per_linux_host(self):
+    def test_linux_btrfs_selection_implements_both_frozen_v01_rows_per_linux_host(self):
         from lurker_lab.suites.qualification_scope import refusal_scope_keys, storage_scope_keys
 
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-btrfs")
         cases = [row for row in rows if row["id"] == "V01"]
         self.assertEqual(catalog["kind"], "btrfs-pilot")
-        self.assertEqual({row["host"] for row in cases}, LINUX)
-        self.assertEqual(len(cases), len(LINUX))
+        self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in cases},
+                         {(host, backend) for host in LINUX for backend in ('luks', 'veracrypt')})
+        self.assertEqual(len(cases), 2 * len(LINUX))
         for row in cases:
             self.assertIn(row["key"], storage_scope_keys(row["host"]))
             observations = row["assertions"].index("payload-verify-source-chain-stable") + 1
