@@ -54,6 +54,8 @@ def required_capabilities(recipe):
         return required
     if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences'} or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
+    if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'openbsd':
+        return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'openbsd-preferences':
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'dragonfly-preferences':
@@ -146,6 +148,8 @@ def required_tools(recipe):
         return set() if recipe['parameters']['negative'] else {'python'}
     if operation == 'bsd-veracrypt-keyfile':
         return {'python'}
+    if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:
+        return {'python', 'cc'}
     if operation in {'cli-storage', 'helper-storage', 'sqlite-profile'} and recipe['host'] == 'macos':
         return {'python'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",

@@ -45,7 +45,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                        "storage-option-refusal", "freebsd-preferences", "bsd-veracrypt-keyfile"}
         self.assertEqual(supported_operations("dragonflybsd"),
                          bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences",
-                                     "bsd-veracrypt-keyfile"})
+                                     "bsd-veracrypt-keyfile", "storage-option-refusal"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})
@@ -55,7 +55,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "netbsd-preferences", "storage-option-refusal"})
         self.assertEqual(supported_operations("openbsd"),
                          bsd_base | {"openbsd-cryfs-authorization", "openbsd-reader-import", "cli-storage",
-                                     "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile"})
+                                     "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
+                                     "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
                          (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",

@@ -6,7 +6,7 @@ from .storage_recipe import storage_command_assertions
 
 
 OPERATION = 'storage-option-refusal'
-HOSTS = LINUX | {'freebsd', 'netbsd', 'macos'}
+HOSTS = LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'}
 READ_ONLY = 'Option --readonly was removed. Mount access follows filesystem and driver capabilities.'
 DIRECTORY_FILESYSTEM = 'Filesystem selection requires a supported encrypted file container or native device route.'
 
@@ -31,7 +31,7 @@ def storage_options_recipe(host):
             'fixture': 'encrypted-file', 'privilege': privilege, 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'profile': profile, 'frontend': 'cli', 'filesystem_option': None,
                            'negative_tests_permitted': not mac_policy,
-                           'directory_backend': 'cryfs' if host == 'netbsd' else 'gocryptfs',
+                           'directory_backend': 'cryfs' if host in {'netbsd', 'openbsd'} else 'gocryptfs',
                            'private_diagnostics': {'readonly': {'removed-option': READ_ONLY},
                                                    'directory-filesystem': {'invalid-selection': DIRECTORY_FILESYSTEM}}},
             'assertions': assertions}
