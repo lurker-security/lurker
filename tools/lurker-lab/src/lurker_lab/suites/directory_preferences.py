@@ -14,6 +14,7 @@ from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .directory_credential_recipe import REFUSALS, credential_entry_secret
+from .directory_profile import read_directory_profile
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .file_objects import object_snapshot
 from .installed import installed_candidate, private_environment
@@ -353,6 +354,17 @@ class DirectoryPreferences:
         case.check('destination-unchanged', before == after and self.backing_action('observe', 'refusal-backing') == self.backing)
         case.check('no-active-create-session', not self.session_remains() and not os.path.ismount(self.point))
 
+    def exercise_create_profile(self, secret):
+        self.create_vault(secret)
+        try:
+            profile = read_directory_profile(self.vault, self.cipher, self.backing['directory'], self.backend)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            profile = {'error_type': type(error).__name__, 'problem': str(error) if isinstance(error, ValueError) else 'native-read'}
+        self.case.add_evidence('directory-create-profile', profile)
+        self.case.check('native-create-profile-match', profile.get('format') == self.backend)
+        self.case.check('created-vault-closed', not os.path.ismount(self.point) and not self.session_remains()
+                        and self.backing_action('observe', 'profile-backing') == self.backing)
+
     def cleanup(self, before):
         case = self.case
         retired, stable = False, False
@@ -395,6 +407,8 @@ class DirectoryPreferences:
                 self.exercise_credentials()
             elif case.recipe['id'] == 'V07':
                 self.exercise_destination_refusal()
+            elif case.recipe['id'] == 'V09':
+                self.exercise_create_profile(secrets.token_urlsafe(24).encode('ascii'))
             else:
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'))
         finally:

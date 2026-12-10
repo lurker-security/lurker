@@ -7,7 +7,8 @@ from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
-from .linux_directory_profile import PROFILE_READERS, linux_directory_profile_recipe
+from .directory_profile import PROFILE_READERS
+from .linux_directory_profile import linux_directory_profile_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
 from .linux_directory_busy import linux_directory_busy_recipe
 from .linux_directory_duplicate import linux_directory_duplicate_recipe
