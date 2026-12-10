@@ -90,6 +90,26 @@ class StorageCliFrontendControls(unittest.TestCase):
                 self.assertTrue(all(value==b'Private-CLI-Storage-Secret' for value in call.args[6]))
         self.assertEqual(self.frontend.next_action,7);self.assertEqual(self.case.cleanup,'unknown')
 
+    def test_desktop_handoff_requires_its_frozen_assertions_before_cli_verification(self):
+        self.setup_host('debian', 'Linux', 'R06')
+        image, mount = '/owned/image', '/protected/mount'
+        credential = b'Private-CLI-Handoff-Secret'
+        source = self.source_identity()
+        for action, secret, identity in (('create', credential, None), ('open-write', credential, source),
+                                          ('close-write', None, None)):
+            self.complete_until(action + '-installed-source-match')
+            self.frontend.command(action, image, mount, secret, source=identity)
+        with self.assertRaisesRegex(ValueError, 'lifecycle order'):
+            self.frontend.command('open-append', image, mount, credential, source=source)
+        with self.assertRaisesRegex(ValueError, 'required native assertions'):
+            self.frontend.command('open-verify', image, mount, credential, source=source)
+        self.assertEqual(self.case.private_terminal_operation.call_count, 3)
+        self.complete_until('open-verify-installed-source-match')
+        with self.assertRaisesRegex(ValueError, 'original encrypted source'):
+            self.frontend.command('open-verify', image, mount, credential, source=source | {'inode': 74})
+        self.frontend.command('open-verify', image, mount, credential, source=source)
+        self.assertEqual(self.case.private_terminal_operation.call_count, 4)
+
     def test_ubuntu_distribution_case_requires_its_explicit_ufs1_create_and_original_reopens(self):
         self.setup_host("ubuntu", "Linux", "D03")
         image, point = "/owned/image", "/protected/mount"

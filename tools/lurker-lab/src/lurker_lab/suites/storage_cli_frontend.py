@@ -38,7 +38,7 @@ def linux_installed_lease_tools(state,binary):
 
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
-        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','R04','R08','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
+        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','R04','R06','R08','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         expected=storage_case_recipe(identity.host_id,case.recipe['id'],
                                      filesystem=case.recipe['parameters'].get('filesystem_option'),
@@ -161,5 +161,8 @@ class CliStorageFrontend:
                         log=result['published_log'],failure_reason='timeout' if result['status'] in {'timeout','observer-timeout'} else 'assertion')
         self.case.check(action+'-private-protocol-valid',result['protocol_valid'])
         self.case.check(action+'-exit',result['exit'])
-        self.next_action+=1
+        if self.case.recipe['id'] == 'R06' and action == 'close-write':
+            self.next_action = STORAGE_COMMANDS.index('open-verify')
+        else:
+            self.next_action += 1
         return result
