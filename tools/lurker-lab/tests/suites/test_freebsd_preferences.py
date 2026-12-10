@@ -1,8 +1,13 @@
 import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
+from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.directory_preferences import writable_freebsd_preferences_mount
+from lurker_lab.suites.directory_preferences import DirectoryPreferences, writable_freebsd_preferences_mount
 from lurker_lab.suites.freebsd_preferences import BACKENDS, OPERATION, registered_mount_matches
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import preferences_scope_keys
@@ -10,6 +15,41 @@ from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class FreeBSDPreferencesTests(unittest.TestCase):
+    def test_native_mount_refusal_records_the_first_assertion_and_retains_unverified_storage(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (work / 'vault').mkdir()
+        case = Mock(work=work, retained=[])
+
+        def check(identifier, observed):
+            if identifier == 'first-mount-identified' and observed is False:
+                raise CaseFailed(identifier)
+
+        case.check.side_effect = check
+        lifecycle = DirectoryPreferences.__new__(DirectoryPreferences)
+        lifecycle.case = case
+        lifecycle.inputs = Mock()
+        lifecycle.environment = {}
+        lifecycle.filesystem = 'ufs2'
+        lifecycle.identity = SimpleNamespace(host_id='freebsd', uid=work.stat().st_uid)
+        lifecycle.point = work / 'payload/mount'
+        lifecycle.transaction = 'original-transaction'
+        lifecycle.backing_action = Mock(return_value={'status': 'ready', 'directory': {
+            'path': str(work), 'device': work.stat().st_dev}})
+        lifecycle.terminal = Mock()
+        lifecycle.observe_mount = Mock(side_effect=ValueError('unverified native mount'))
+        lifecycle.payload = Mock()
+        with (patch('lurker_lab.suites.directory_preferences.capture_storage', return_value=(None, {'valid': True})),
+              patch('lurker_lab.suites.directory_preferences.os.path.ismount', return_value=True),
+              self.assertRaisesRegex(CaseFailed, 'first-mount-identified')):
+            lifecycle.run()
+        case.add_evidence.assert_any_call('first-mount-error', {'problem': 'unverified native mount'})
+        self.assertEqual(case.check.call_args.args, ('first-mount-identified', False))
+        self.assertEqual(case.cleanup, 'retained')
+        self.assertEqual(case.retained, [{'kind': 'freebsd-preferences-backing', 'transaction': lifecycle.transaction,
+                                         'reason': 'protocol'}])
+        lifecycle.payload.assert_not_called()
+        case.cleanup_operation.assert_not_called()
+
     def test_only_writable_filesystems_for_the_assigned_engine_are_accepted(self):
         for backend, accepted in (('cryfs', {'fusefs', 'fusefs.cryfs'}), ('pefs', {'pefs'}), ('other', set())):
             for filesystem in {'fusefs', 'fusefs.cryfs', 'fusefs.other', 'pefs', 'ufs'}:

@@ -184,11 +184,21 @@ class DirectoryPreferences:
         self.point.mkdir(mode=0o700)
         for phase in PHASES:
             self.terminal(phase, 'mount', [self.vault, self.point], secret)
-            native = self.observe_mount()
-            case.add_evidence(phase + '-native-mount', native)
-            case.check(phase + '-mount-identified', self.backing_action('observe', phase + '-backing') == self.backing)
+            try:
+                native = self.observe_mount()
+                case.add_evidence(phase + '-native-mount', native)
+                backing_matches = self.backing_action('observe', phase + '-backing') == self.backing
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                case.add_evidence(phase + '-mount-error', {'problem': str(error)})
+                backing_matches = False
+            case.check(phase + '-mount-identified', backing_matches)
             self.payload(phase, native)
-            case.check(phase + '-volume-before-close', self.observe_mount() == native)
+            try:
+                volume_matches = self.observe_mount() == native
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                case.add_evidence(phase + '-close-mount-error', {'problem': str(error)})
+                volume_matches = False
+            case.check(phase + '-volume-before-close', volume_matches)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
             case.check(phase + '-detached', not os.path.ismount(self.point) and not self.session_remains())
 
@@ -221,7 +231,11 @@ class DirectoryPreferences:
         case.check('native-inventory-readable', True)
         case.cleanup = 'unknown'
         try:
-            self.backing = self.backing_action('prepare', 'preferences-prepare-backing')
+            try:
+                self.backing = self.backing_action('prepare', 'preferences-prepare-backing')
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                case.add_evidence('preferences-prepare-error', {'problem': str(error)})
+                case.check(f'plain-{self.filesystem}-backing', False)
             if self.backing['status'] == 'blocked':
                 case.cleanup = 'not-needed'
                 case.block('setup', {'capability': 'case-storage-capacity', **self.backing})
