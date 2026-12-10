@@ -181,6 +181,8 @@ Stock openSUSE installed pilot `pilot-20261210T182434Z-42c2c64e` used product `a
 
 Stock openSUSE repeat `pilot-20261210T184424Z-366e2f31` used the same product and suite `fa85c583`. All seventeen cases passed. Three LUKS1 device cases verified Btrfs, ext4, and XFS on their original mappers. Each verified the namespace changes, final hashes, both accounts, and complete resource release. B06 restored the initial package state. The worker released the host lock. Offline replay reproduced all seven report files.
 
+Stock openSUSE pilot `pilot-20261210T191821Z-857e318f` used product `a9086a00` and suite `2f7f6155`. All eleven cases passed. V01 verified the original writable XFS filesystem, five hashes, and unrelated account denial in a suite-owned LUKS2 block device. The LUKS2 and VeraCrypt XFS file routes also passed. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
+
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
 Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
