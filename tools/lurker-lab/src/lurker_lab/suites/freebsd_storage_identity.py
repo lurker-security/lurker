@@ -16,7 +16,7 @@ from .native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 
-def observe_freebsd_storage(request, query):
+def observe_freebsd_storage(request, query, *, credential='passphrase'):
     import os
     from pathlib import Path
     import platform
@@ -96,7 +96,7 @@ def observe_freebsd_storage(request, query):
                 raise ValueError('FreeBSD mounted root device differs from the original GELI provider')
             return {'md': md, 'geli': geli, 'ufs2': ufs2, 'mount_row': row,
                     'md_node': md_node, 'geli_node': geli_node,
-                    'profile': read_geli_smoke_profile(source)}
+                    'profile': read_geli_smoke_profile(source, credential=credential)}
         observed = chain()
         guard_owner(owner)
         if (json_bytes(chain()) != json_bytes(observed) or storage_source_record(os.fstat(source)) != expected

@@ -1,10 +1,14 @@
 """FreeBSD GELI/UFS2 acceptance facts for the installed S03/S04 lifecycle."""
 
 
-def freebsd_backend_matches(profile):
+def freebsd_backend_matches(profile, *, credential='passphrase'):
+    if credential not in ('passphrase', 'keyfile'):
+        return False
     expected = {'format': 'geli', 'version': 7, 'flags': 512, 'autoresize': True, 'cipher': 'aes-xts', 'key_bits': 256,
-                'sector_bytes': 4096, 'provider_bytes': 536870912, 'metadata_sector_bytes': 512, 'kdf': 'pbkdf2',
-                'iterations': 600000, 'keyslots': 1, 'metadata_checksum_valid': True, 'checksum_algorithm': 'md5',
+                'sector_bytes': 4096, 'provider_bytes': 536870912, 'metadata_sector_bytes': 512,
+                'kdf': 'keyfile' if credential == 'keyfile' else 'pbkdf2',
+                'iterations': -1 if credential == 'keyfile' else 600000,
+                'keyslots': 1, 'metadata_checksum_valid': True, 'checksum_algorithm': 'md5',
                 'invocation_policy_proven': False}
     return (isinstance(profile, dict) and set(profile) == set(expected)
             and all(type(profile[name]) is type(value) and profile[name] == value for name, value in expected.items()))
@@ -15,7 +19,7 @@ def freebsd_chain_matches(chain, claim, identity):
         md, geli, filesystem, mounted = (chain[name] for name in ('md', 'geli', 'ufs2', 'mount'))
         return (chain['system'] == 'FreeBSD' and chain['boot'] == identity.boot and chain['image'] == claim['image']
                 and chain['source'] == claim['source'] and chain['profile'] == claim['profile']
-                and freebsd_backend_matches(chain['profile'])
+                and freebsd_backend_matches(chain['profile'], credential=claim.get('profile_credential', 'passphrase'))
                 and md['source_device'] == claim['source']['device'] and md['source_inode'] == claim['source']['inode']
                 and md['bytes'] == 536870912 and md['sector_bytes'] == 512 and md['readonly'] is False
                 and md['identity_authority'] == 'geom-md-vnode-ident' and md['path'] == '/dev/' + md['unit']

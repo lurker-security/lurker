@@ -89,9 +89,9 @@ def freebsd_fixture_operation(request, *, configured_close=False):
         if not isinstance(profile_filesystem, str) or profile_filesystem not in {'xfs', 'btrfs', 'ufs2'}:
             raise ValueError('unknown FreeBSD GELI profile filesystem')
         actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}
-    if profile_credential is not None and (profile_credential != 'keyfile' or profile_filesystem != 'ufs2'):
-        raise ValueError('native GELI keyfile profile requires its closed UFS2 fixture')
-    if configured_close and profile_filesystem is not None:
+    if profile_credential is not None and (profile_credential != 'keyfile' or profile_filesystem not in (None, 'ufs2')):
+        raise ValueError('native GELI keyfile profile requires its fixed UFS2 fixture')
+    if configured_close and (profile_filesystem is not None or profile_credential is not None):
         raise ValueError('configured close requires the default native GELI fixture')
     if (platform.system() != 'FreeBSD' or not isinstance(request, dict) or type(request.get('schema')) is not int
             or request['schema'] != 1 or not isinstance(request.get('action'), str) or request['action'] not in actions
@@ -211,7 +211,8 @@ def freebsd_fixture_operation(request, *, configured_close=False):
             if match is None:
                 raise ValueError('FreeBSD fixture caller mount does not name one GELI provider')
             chain = observe_freebsd_storage({'schema': 1, 'lock': owner, 'image': claim['image'], 'expected_image': source,
-                                             'md': match[1], 'mountpoint': claim['mountpoint'], 'expected_mount': mounted}, query)
+                                             'md': match[1], 'mountpoint': claim['mountpoint'], 'expected_mount': mounted},
+                                            query, credential=claim.get('profile_credential', 'passphrase'))
             original = state['original_chain']
             if (chain['profile'] != profile or original is not None and
                     (original['ufs2']['filesystem_id'] != chain['ufs2']['filesystem_id'] or original['profile'] != profile)):

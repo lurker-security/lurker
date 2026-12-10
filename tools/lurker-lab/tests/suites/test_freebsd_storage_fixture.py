@@ -141,6 +141,21 @@ class FreeBSDFixtureControls(unittest.TestCase):
             with self.assertRaises(ValueError): self.action('observe-open-write', expected_mount=chain['mount'])
         self.assertEqual(self.action('retire')['state']['status'], 'retired')
 
+    def test_mounted_keyfile_fixture_forwards_only_its_bound_credential_policy(self):
+        policy = {'profile_credential': 'keyfile'}
+        claim = self.action('prepare', **policy)['claim']
+        Path(claim['image']).write_bytes(b'fixture bytes only; not a product image')
+        self.source.return_value = {'device': 1, 'inode': 2}, {'format': 'geli', 'iterations': -1}
+        claim = self.action('bind-source', **policy)['claim']
+        chain = self.chain(claim)
+        with patch.object(control, 'observe_freebsd_storage', return_value=chain) as observe:
+            with self.assertRaises(ValueError):
+                self.action('observe-open-write', expected_mount=chain['mount'])
+            self.action('observe-open-write', expected_mount=chain['mount'], **policy)
+            self.assertEqual(observe.call_args.kwargs, {'credential': 'keyfile'})
+        self.action('observe-close-write', **policy)
+        self.assertEqual(self.action('retire', **policy)['state']['status'], 'retired')
+
     def test_failed_reference_observation_retains_pending_action_and_original_source(self):
         claim = self.bind()
         self.release.side_effect = ValueError('original native observer did not prove release')
