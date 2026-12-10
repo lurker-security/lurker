@@ -111,19 +111,13 @@ def registered_native_mount_matches(identity, mount, system):
         return False
 
 
-def login_preferences(request):
-    system = platform.system()
-    required = {'schema', 'phase', 'mount', 'work'}
-    if system == 'FreeBSD':
-        required.update(('backend', 'compiled'))
-    if system == 'NetBSD':
-        required.update(('compiled', 'vault'))
-    if system in {'OpenBSD', 'DragonFly'}:
-        required.update(('compiled', 'transaction', 'lock'))
-    if (system not in {'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'DragonFly'} or not 0 < os.getuid() == os.geteuid()
-            or not isinstance(request, dict) or set(request) != required
-            or type(request['schema']) is not int or request['schema'] != 1 or request['phase'] not in PHASES):
-        raise ValueError('Preferences require the assigned login and fixed phase request')
+def directory_request_fields(system):
+    native = {'Linux': (), 'FreeBSD': ('backend', 'compiled'), 'NetBSD': ('compiled', 'vault'),
+              'OpenBSD': ('compiled', 'transaction', 'lock'), 'DragonFly': ('compiled', 'transaction', 'lock')}
+    return {'schema', 'phase', 'mount', 'work', *native[system]}
+
+
+def directory_workload_guard(request, system):
     work, mount = Path(request['work']), request['mount']
     target = work / 'payload/mount'
     if system == 'Linux':
@@ -149,9 +143,19 @@ def login_preferences(request):
         read = observer(request['lock'], request['transaction'])
         authority = 'openbsd_authority' if system == 'OpenBSD' else 'dragonfly_authority'
         options['probe'] = NativeMountProbe(request['compiled'], **{authority: lambda path: read('mount')})
-    with MountGuard(mount['mountpoint'], mount, os.getuid(), **options) as guard:
+    return MountGuard(mount['mountpoint'], mount, os.getuid(), **options)
+
+
+def login_preferences(request):
+    system = platform.system()
+    if (system not in {'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'DragonFly'} or not 0 < os.getuid() == os.geteuid()
+            or not isinstance(request, dict) or set(request) != directory_request_fields(system)
+            or type(request['schema']) is not int or request['schema'] != 1 or request['phase'] not in PHASES):
+        raise ValueError('Preferences require the assigned login and fixed phase request')
+    with directory_workload_guard(request, system) as guard:
         records = run_preferences_phase(guard, request['phase'])
-    return {'schema': 1, 'status': 'PASS', 'uid': os.getuid(), 'phase': request['phase'], 'mount': mount, 'records': records}
+    return {'schema': 1, 'status': 'PASS', 'uid': os.getuid(), 'phase': request['phase'],
+            'mount': request['mount'], 'records': records}
 
 
 def main():
