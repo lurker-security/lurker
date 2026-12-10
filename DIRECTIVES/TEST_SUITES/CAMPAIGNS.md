@@ -35,3 +35,16 @@ python3 scripts/test-openbsd-package-signatures.py --disposable --output "$outpu
 The command runs the native package installer in dry-run mode. It verifies refusal before enrollment, acceptance after enrollment, and signature mismatch after one change to a copy. It checks the package database and removes the temporary public key.
 
 Campaign `openbsd-package-signature-console.73nt42` passed on stock OpenBSD 8.0 with a synthetic native package. The intact package was accepted after enrollment. Native `signify` reported a signature mismatch for the changed copy. The package database stayed the same, and the temporary public key was removed. Acceptance for the Lurker package remains open until the native package build passes.
+
+## OpenBSD RAID1C descriptor recovery
+
+Run this test as root on a disposable OpenBSD guest. Set `binary` to the verified CLI and `commit` to its full source revision. Set `root` to the assigned test directory under `/tmp`.
+
+```sh
+python3 scripts/test-openbsd-raid1c.py --descriptor-recovery \
+  --binary "$binary" --commit "$commit" --root "$root"
+```
+
+The command writes and closes a new mirror. With its descriptor held aside, Auto must refuse. Explicit membership must open both original members and recover the file and SQLite data. The command closes the array and restores the original descriptor. It opens the array with Auto and reads the data again. Read the result path that the command prints.
+
+Control `openbsd-raid1c-descriptor-repeat.5AjFxY` passed all ten steps on stock OpenBSD 8.0 with the archived debug CLI from product `829a66f6`. Both member devices were online during the explicit reopen. The native mount and device state returned to its initial state. The current installed-package result remains open.
