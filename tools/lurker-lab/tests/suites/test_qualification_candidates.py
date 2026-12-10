@@ -148,7 +148,7 @@ class QualificationCandidateTests(unittest.TestCase):
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in routes},
                          {(host, backend) for host in hosts for backend in ('luks', 'luks1', 'veracrypt')})
-        self.assertEqual(len(routes), 5 * len(hosts))
+        self.assertEqual(len(routes), 6 * len(hosts))
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
