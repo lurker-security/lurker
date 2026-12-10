@@ -55,12 +55,19 @@ def execute(request, job):
         private_directory(path)
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
     previous = read_json(previous_path) if previous_path.exists() else None
+    receipt_identity = {
+        "schema": 1, "action": request["action"], "operation": request["operation"], "host_id": host.id,
+        "identity": identity.record(), "tools_commit": request["tools_commit"], "tools_sha256": request["tools_sha256"],
+        "source": request.get("source"), "inventory_sha256": request["inventory_sha256"], "profile_sha256": profile["sha256"],
+    }
     capacity, resource_capabilities = measure_resources(roots, identity.system, host.build_jobs, request["reserve_bytes"])
     atomic_json(job / "capacity.json", capacity)
     if any(record["status"] != "ready" for record in resource_capabilities):
-        receipt = {"schema": 1, "host_id": host.id, "identity": identity.record(), "status": "blocked",
-                   "reason": "insufficient or unverified native capacity", "capacity": capacity,
-                   "capabilities": resource_capabilities, "required_bytes": request["reserve_bytes"]}
+        receipt = receipt_identity | {
+            "status": "blocked", "changes": request["bootstrap_changes"],
+            "reason": "insufficient or unverified native capacity", "capacity": capacity,
+            "capabilities": resource_capabilities, "required_bytes": request["reserve_bytes"],
+        }
         atomic_json(job / "receipt.json", receipt)
         lock.release()
         return {"status": "blocked", "receipt": receipt, "receipt_sha256": sha256_file(job / "receipt.json")}
@@ -267,11 +274,8 @@ def execute(request, job):
                                            expected_tools == toolchains,
                                            "Reconcile changed user SDKs and apply setup again."))
     blocked = [record["id"] for record in capabilities if record["status"] == "blocked"]
-    receipt = {
-        "schema": 1, "action": request["action"], "operation": request["operation"], "host_id": host.id, "identity": identity.record(),
-        "tools_commit": request["tools_commit"], "tools_sha256": request["tools_sha256"],
-        "source": request.get("source"), "inventory_sha256": request["inventory_sha256"],
-        "profile_sha256": profile["sha256"], "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
+    receipt = receipt_identity | {
+        "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
         "dependency_lock": lockfile, "toolchains": toolchains, "checkout": checkout, "changes": request["bootstrap_changes"] + changes,
         "capacity": capacity, "settings": settings, "environment": exported, "capabilities": capabilities,
         "prerequisites": prerequisites,

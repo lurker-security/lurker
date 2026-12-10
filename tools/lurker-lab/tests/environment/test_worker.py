@@ -64,7 +64,12 @@ class WorkerTests(unittest.TestCase):
                  patch("lurker_lab.environment.worker.prepare_packages") as packages:
                 result = execute(request, root)
                 self.assertEqual(result["status"], "blocked")
-                capacity = next(item for item in result["receipt"]["capabilities"] if item["id"] == "host.storage-capacity")
+                receipt = result["receipt"]
+                for field in ("action", "operation", "profile_sha256", "inventory_sha256", "tools_commit", "tools_sha256"):
+                    self.assertEqual(receipt[field], request[field])
+                self.assertEqual(receipt["identity"], identity.record())
+                self.assertEqual(receipt["changes"], [])
+                capacity = next(item for item in receipt["capabilities"] if item["id"] == "host.storage-capacity")
                 self.assertEqual(capacity["status"], "blocked")
                 packages.assert_not_called()
                 lock.return_value.release.assert_called_once()
