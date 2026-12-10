@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `d98b3fdf`, `--suite implemented` selects 349 case keys. The full set of development selections registers 737 unique keys. It includes all 30 required R02 routes, all ten configured-close R04 routes, ten installed R01 routes, the R07 CryFS route on each host, and all 25 required R08 keys. R07 and R08 each have a separate policy block for negative tests on the shared Mac. Native results remain open for some routes. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `a0791ab8`, `--suite implemented` selects 351 case keys. The full set of development selections registers 739 unique keys. It includes S03 and S04 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, ten installed R01 routes, the R07 CryFS route on each host, and all 25 required R08 keys. R07 and R08 each have a separate policy block for negative tests on the shared Mac. Native results remain open for some routes. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
@@ -71,7 +71,7 @@ Stock OpenBSD repeat `pilot-20261210T021923Z-025fcf3a` used the same product and
 
 | Cases | Work and acceptance |
 | --- | --- |
-| S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Extend CLI and helper storage tests to NetBSD, OpenBSD, DragonFly BSD, and macOS. Check creation, mount identity, writes, close, reopen, and final release. |
+| S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Verify the registered CLI and helper storage tests on each host. Check creation, mount identity, writes, close, reopen, and final release. |
 | S05 | Check the installed desktop window and its normal close. Run the native Mac window variant on an approved graphical session. **OCR is deferred.** Keep font readability marked **unverified**. A window-only pass leaves full S05 acceptance open. |
 | S06–S07 | Extend installed desktop coverage beyond the passing Arch pilot. Use scripted input to create, unlock, lock, reopen, and cancel. Verify the helper identity, mounted bytes, and the result of unequal password confirmation. Apply the site's restrictions to negative cases. |
 | E01–E08 | Verify installed age, GnuPG, and OpenSSL encryption and decryption with the specified passphrases, recipients, shared keys, and combinations. Compare restored bytes with the fixed input. |
