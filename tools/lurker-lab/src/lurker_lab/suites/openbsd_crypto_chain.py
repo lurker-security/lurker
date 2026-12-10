@@ -96,3 +96,20 @@ def observe_openbsd_crypto_chain(claim, expected_mount, query):
     guard_owner(lock)
     return {"system": "OpenBSD", "boot": lock["boot"], "image": str(path), "source": source,
             "mount": expected_mount, **chain}
+
+
+def openbsd_chain_matches(chain, claim, boot):
+    try:
+        mount, crypto, vnode, ffs = (chain[name] for name in ('mount', 'crypto', 'vnode', 'ffs'))
+        source = claim['source']
+        return (chain['system'] == mount['system'] == 'OpenBSD' and chain['boot'] == boot
+                and chain['image'] == claim['image'] and chain['source'] == source
+                and mount['mountpoint'] == claim['mountpoint'] and mount['source'] == '/dev/' + crypto['disk'] + 'a'
+                and mount['filesystem'] == 'ffs' and mount['readonly'] is False and mount['fsid_authority'] == 'administrator'
+                and mount['root']['device'] == chain['block_identity'][4]
+                and vnode['unit'] == crypto['member'] and vnode['authority'] == 'VNDIOCGET'
+                and (vnode['source_device'], vnode['source_inode']) == (source['device'], source['inode'])
+                and ffs['filesystem'] == 'ufs2' and re.fullmatch('[a-f0-9]{8}:[a-f0-9]{8}', ffs['id']) is not None
+                and 0 < ffs['filesystem_bytes'] <= crypto['volume_bytes'] <= crypto['member_bytes'] <= source['bytes'])
+    except (KeyError, IndexError, TypeError):
+        return False

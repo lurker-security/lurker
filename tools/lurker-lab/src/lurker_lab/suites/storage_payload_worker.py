@@ -21,13 +21,19 @@ from .mounted_namespace import run_namespace_phase
 from .netbsd_guard import administrator_python as netbsd_administrator_python
 from .netbsd_storage_fixture import administrator_netbsd_fixture_source
 from .netbsd_storage_smoke import netbsd_chain_matches
+from .openbsd_crypto_chain import openbsd_chain_matches
+from .openbsd_guard import administrator_python as openbsd_administrator_python
+from .openbsd_mount import administrator_mount_source
+from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
-from .storage_payload_profile import NETBSD_CONFIGURED_CLOSE, SQLITE_PROFILES, stable_storage_chain, storage_payload_profile
+from .storage_payload_profile import (NETBSD_CONFIGURED_CLOSE, OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
+                                      stable_storage_chain, storage_payload_profile)
 from . import native_probe
 
 
 def storage_payload_manifest(path):
-    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or os.getgid()!=os.getegid() or platform.system() not in {'Linux','FreeBSD','NetBSD'}):
+    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or os.getgid()!=os.getegid()
+            or platform.system() not in {'Linux','FreeBSD','NetBSD','OpenBSD'}):
         raise ValueError('encrypted mounted payload requires permanent native login-user credentials')
     path=Path(path)
     if not path.is_absolute() or path!=path.resolve(strict=True):
@@ -61,7 +67,7 @@ def storage_payload_manifest(path):
                    or value['phase']!='write' and not isinstance(value['expected_profile'],dict)):
         raise ValueError('encrypted SQLite phase has a different original database identity')
     request=value['chain_request'];expected=value['expected_chain']
-    native_key = {'Linux': 'loop', 'FreeBSD': 'md', 'NetBSD': 'transaction'}[policy['system']]
+    native_key = {'Linux': 'loop', 'FreeBSD': 'md', 'NetBSD': 'transaction', 'OpenBSD': 'transaction'}[policy['system']]
     fields={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
     if 'ufs' in policy or 'native_filesystem' in policy:
         fields.add('filesystem')
@@ -98,8 +104,10 @@ def storage_payload_manifest(path):
     else:
         claim = {'source': request['expected_image'], 'profile': expected.get('profile'),
                  'image': request['image'], 'mountpoint': request['mountpoint']}
-        if request['transaction'] != value['transaction'] or not netbsd_chain_matches(expected, claim, request['lock'].get('boot')):
-            raise ValueError('encrypted mounted payload lacks its original NetBSD CGD/FFSv2 source chain')
+        matches = {'NetBSD': netbsd_chain_matches, 'OpenBSD': openbsd_chain_matches}[policy['system']]
+        if request['transaction'] != value['transaction'] or not matches(expected, claim, request['lock'].get('boot')):
+            native = 'NetBSD CGD/FFSv2' if policy['system'] == 'NetBSD' else 'OpenBSD CRYPTO/FFSv2'
+            raise ValueError(f'encrypted mounted payload lacks its original {native} source chain')
     if policy['system'] != 'Linux' and (not isinstance(value['compiler'], str) or not Path(value['compiler']).is_absolute()):
         raise ValueError('encrypted mounted payload lacks its native descriptor probe compiler')
     root='/var/db/lurker-lab/'+policy['directory']+'/'+value['transaction']
@@ -127,22 +135,36 @@ def run_storage_payload(manifest,result):
     elif system == 'FreeBSD':
         python = freebsd_administrator_python()
         program = administrator_freebsd_storage_source()
-    else:
+    elif system == 'NetBSD':
         python = netbsd_administrator_python()
         program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE)
+    else:
+        python = openbsd_administrator_python()
+        program = administrator_openbsd_fixture_source(configured_close=manifest['profile'] == OPENBSD_CONFIGURED_CLOSE)
     request = manifest['chain_request']
-    if system == 'NetBSD':
+    if system in {'NetBSD', 'OpenBSD'}:
         request = {name: request[name] for name in ('schema', 'lock', 'transaction', 'expected_mount')}
         request['action'] = 'observe-payload'
-    def chain(label):
+
+    def observe(label, authority, data):
         nonlocal sequence
-        sequence+=1;packet=journal/('request-'+str(sequence)+'.json');atomic_json(packet,request)
+        sequence+=1;packet=journal/('request-'+str(sequence)+'.json');atomic_json(packet,data)
         observed=native_probe.native_query(journal,label,
             ['/bin/sh','-c','request=$1; shift; exec "$@" < "$request"','storage-payload-read',str(packet),
-             manifest['sudo'],'-n',python,'-I','-S','-B','-c',program],timeout=120,limit=65536)
+             manifest['sudo'],'-n',python,'-I','-S','-B','-c',authority],timeout=120,limit=65536)
         value=load_json(Path(observed['stdout']['path']).read_bytes())
         if observed['exit']!=0 or Path(observed['stderr']['path']).stat().st_size:
             raise ValueError('encrypted mounted payload source authority refused')
+        return value
+
+    def openbsd_mount(path):
+        if path != manifest['chain_request']['mountpoint']:
+            raise ValueError('OpenBSD payload mount authority requires the original fixture mountpoint')
+        return observe(f'openbsd-mount-{sequence + 1}', administrator_mount_source(),
+                       {'schema': 1, 'lock': request['lock'], 'path': path})
+
+    def chain(label):
+        value = observe(label, program, request)
         actual,expected=stable_storage_chain(value),stable_storage_chain(manifest['expected_chain'])
         if actual is None or expected is None or json_bytes(actual)!=json_bytes(expected):
             raise ValueError('encrypted mounted payload original source chain changed')
@@ -155,7 +177,7 @@ def run_storage_payload(manifest,result):
             return {'exit':observed['exit'],'stderr':Path(observed['stderr']['path']).read_bytes()}
         compiled=compile_mount_probe(journal/'native-build',manifest['compiler'],compile_query)
         atomic_json(journal/'compiled-probe.json',compiled)
-        probe=NativeMountProbe(compiled)
+        probe=NativeMountProbe(compiled, openbsd_mount) if system == 'OpenBSD' else NativeMountProbe(compiled)
     observed=chain('before')
     mount=observed['mount']
     labels={'fuse','fuse.ufs'} if policy.get('ufs')=='ufs2' else {policy['filesystem']}
