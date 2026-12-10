@@ -69,6 +69,10 @@ Stock DragonFly BSD pilot `pilot-20261210T200932Z-438f9d71` used product `223bfa
 
 Stock DragonFly BSD repeat `pilot-20261210T211135Z-16b27c89` used product `223bfa40` and suite `1be969c7`. All twelve cases passed. Y05 verified replacement of the installed folder engine and refusal of the public source. Both Y01 cases passed again. Y08 verified the FAT32 exchange image and its reopened data. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
 
+The first DragonFly BSD Y02 file pilot `pilot-20261210T220136Z-7bbdaaf8` used the same product and suite `3527bbfe`. Twelve cases passed. The suite refused the pinned Y02 inputs before fixture creation. Suite `d34f22fa` permits the original inputs for that case.
+
+The DragonFly BSD repeat `pilot-20261210T230051Z-8d67a1bf` used the same product and suite `6bd7e16d`. All fourteen cases passed. Y02 verified the original HAMMER2 filesystem and cluster IDs, the namespace changes, and the reopened payload. V01 passed for LUKS1 on UFS1 and VeraCrypt on HAMMER2. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files. The Y02 case on an assigned partition remains open.
+
 ### Build, install, and restore
 
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
