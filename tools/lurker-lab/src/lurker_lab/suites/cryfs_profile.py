@@ -1,0 +1,63 @@
+"""Verify the public CryFS profile through an authenticated read-only open."""
+
+import os
+from pathlib import Path
+
+from lurker_lab.common.records import sha256_file
+from .age_passphrase import terminal_check
+from .catalog import assertion
+from .directory_profile import directory_profile_recipe, read_directory_profile
+from .mount_paths import mount_root_metadata
+
+
+CRYFS_PROFILE_LINES = {'filesystem-version': '- Filesystem format version: 0.10',
+                       'cipher': '- Cipher: aes-256-gcm', 'block-size': '- Blocksize: 16384 bytes'}
+
+
+def cryfs_profile_recipe(preferences):
+    recipe = directory_profile_recipe(preferences)
+    recipe['parameters'] = recipe['parameters'] | {
+        'private_diagnostics': {'cryfs-profile': {name: {'line': line} for name, line in CRYFS_PROFILE_LINES.items()}}}
+    recipe['assertions'][6:6] = [assertion('cryfs-profile-source-ready'), assertion('cryfs-profile-terminal-protocol'),
+                                 assertion('cryfs-profile-exit', 0)]
+    return recipe
+
+
+def inspect_cryfs_create_profile(runner, secret, backend_path, installed, root_path):
+    case = runner.case
+    backend_file = installed['files'].get(str(backend_path).lstrip('/'), {})
+    runner.create_vault(secret)
+    try:
+        underlay = mount_root_metadata(runner.point.lstat())
+        before = read_directory_profile(runner.vault, runner.cipher, runner.backing['directory'], runner.backend)
+        ready = (not os.path.ismount(runner.point) and not runner.session_remains()
+                 and underlay['mode'] == 0o40700 and underlay['uid'] == runner.identity.uid
+                 and backend_file.get('executable') is True
+                 and sha256_file(root_path(backend_path)) == backend_file['sha256'])
+    except (OSError, ValueError, KeyError) as error:
+        case.add_evidence('cryfs-profile-source-error', {'problem': str(error)})
+        ready = False
+    case.check('cryfs-profile-source-ready', ready)
+
+    state_dir = Path(runner.environment['HOME']) / 'cryfs-profile'
+    state_dir.mkdir(mode=0o700)
+    env = root_path(Path('/usr/bin/env').resolve(strict=True), single=False)
+    argv = [str(env), 'CRYFS_FRONTEND=noninteractive', 'CRYFS_NO_UPDATE_CHECK=1',
+            f'CRYFS_LOCAL_STATE_DIR={state_dir}', str(backend_path), '--foreground', '--unmount-idle', '0.05',
+            '-o', 'ro', str(runner.vault), str(runner.point)]
+    result = case.private_terminal_operation('cryfs-profile', argv, case.work, runner.environment, runner.inputs,
+                                             ['Password: '], [secret], timeout_seconds=120)
+    terminal_check(case, 'cryfs-profile-terminal-protocol', result)
+    case.check('cryfs-profile-exit', result['exit'])
+
+    try:
+        after = read_directory_profile(runner.vault, runner.cipher, runner.backing['directory'], runner.backend)
+    except (OSError, ValueError, KeyError) as error:
+        after = {'problem': str(error)}
+    confirmed = {name: line for name, line in CRYFS_PROFILE_LINES.items() if result['diagnostics'][name]}
+    case.add_evidence('directory-create-profile', {'config_before': before, 'config_after': after,
+                                                   'confirmed_native_fields': confirmed})
+    case.check('native-create-profile-match', before == after and confirmed == CRYFS_PROFILE_LINES)
+    case.check('created-vault-closed', not os.path.ismount(runner.point) and not runner.session_remains()
+               and mount_root_metadata(runner.point.lstat()) == underlay
+               and runner.backing_action('observe', 'profile-backing') == runner.backing)
