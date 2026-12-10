@@ -239,6 +239,18 @@ class QualificationCandidateTests(unittest.TestCase):
                         row['assertions'].index('reopened-payload-match'))
         self.assertIn('reopen-resources-released', row['assertions'])
 
+    def test_openbsd_o03_freezes_both_refusals_and_checks_preservation(self):
+        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd')
+        [row] = [row for row in rows if row['id'] == 'O03']
+        recipe = catalog['recipes'][row['recipe_sha256']]
+        self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+        for label in ('duplicate-member', 'crypto-keyfile'):
+            self.assertIn(label, recipe['parameters']['private_diagnostics'])
+            self.assertIn(label + '-members-preserved', row['assertions'])
+            self.assertIn(label + '-native-state-preserved', row['assertions'])
+        self.assertIn('crypto-keyfile-and-destination-preserved', row['assertions'])
+        self.assertNotIn('open-exit', row['assertions'])
+
     def test_dragonfly_go_replacement_requires_the_installed_control_and_native_fuse(self):
         from pathlib import Path
         from lurker_lab.suites.dragonfly_go_replacement import CHECKS, replacement_receipt

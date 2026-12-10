@@ -6,7 +6,7 @@ from pathlib import Path
 import secrets
 import tempfile
 
-from lurker_lab.common.records import json_bytes
+from lurker_lab.common.records import atomic_bytes, json_bytes
 from .age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
 from .bsd_veracrypt_evidence import native_session_listing, owned_native_session
@@ -18,7 +18,7 @@ from .mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_guard import administrator_python, root_path
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
 from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
-                                     openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
+                                     openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
                                      openbsd_raid1c_passphrase_recipe)
 from .openbsd_softraid_profile import read_softraid_file_profile
 from .private_cleanup import cleanup_private_trees
@@ -31,7 +31,7 @@ PAYLOAD = b'Lurker OpenBSD RAID1C refusal proof.\n'
 
 class OpenBSDRaid1c:
     def __init__(self, case, inputs, identity, package, owner):
-        recipes = {'O01': openbsd_raid1c_lifecycle_recipe,
+        recipes = {'O01': openbsd_raid1c_lifecycle_recipe, 'O03': openbsd_raid1c_input_refusal_recipe,
                    'V04': openbsd_raid1c_passphrase_recipe, 'V05': openbsd_raid1c_duplicate_recipe,
                    'V06': openbsd_raid1c_busy_recipe, 'V09': openbsd_raid1c_metadata_recipe}
         expected = recipes[case.recipe['id']]()
@@ -271,16 +271,44 @@ class OpenBSDRaid1c:
         case.check('reopened-payload-match', self.payload(snapshot, write=False) == payload_digest)
         self.close('reopened-and-closed', 'reopen-close-exit', 'reopen-resources-released')
 
+    def refuse_member_and_keyfile(self):
+        case = self.case
+        initial = self.hashes()
+        root = self.sources.parent
+        keyfile, rejected = root / 'regular-keyfile', root / 'rejected-crypto'
+        contents = bytes(range(32))
+        atomic_bytes(keyfile, contents)
+        key_identity = self.private_record(keyfile, image=False)
+        commands = {
+            'duplicate-member': self.mount_command(peer=self.image),
+            'crypto-keyfile': ['create', '--type', 'softraid', '--key-file', str(keyfile), str(rejected), '0.5'],
+        }
+        for label, argv in commands.items():
+            result = case.private_operation(label, [*self.sudo, self.binary, *argv], case.work,
+                                            self.environment, self.inputs, timeout_seconds=120)
+            terminal_check(case, label + '-terminal-protocol', result)
+            case.check(label + '-refused', type(result['exit']) is int and result['exit'] > 0
+                       and any(result['diagnostics'].values()))
+            case.check(label + '-native-state-preserved', self.released(label + '-released'))
+            after = self.hashes()
+            case.add_evidence(label + '-original-files', {'before': initial, 'after': after})
+            case.check(label + '-members-preserved', initial == after)
+        case.check('crypto-keyfile-and-destination-preserved', self.private_record(keyfile, image=False) == key_identity
+                   and bounded_regular_file(keyfile, len(contents)) == contents and not os.path.lexists(rejected))
+
     def exercise(self):
         case = self.case
         password = secrets.token_urlsafe(32).encode('ascii')
         original_profiles = self.create(password)
+        identifier = case.recipe['id']
+        if identifier == 'O03':
+            self.refuse_member_and_keyfile()
+            return
         self.terminal('open', self.mount_command(), ['Passphrase: '], password)
         snapshot = self.observe_open('open-native-raid1c')
         case.add_evidence('raid1c-native-volume', snapshot)
         case.check('original-ffs2-and-both-members-authenticated',
                    snapshot['filesystem']['filesystem'] == 'ufs2' and set(snapshot['array']['vnodes']) == {'0', '1'})
-        identifier = case.recipe['id']
         if identifier != 'V09':
             digest = hashlib.sha256(PAYLOAD).hexdigest()
             case.check('written-payload-match', self.payload(snapshot, write=True) == digest)

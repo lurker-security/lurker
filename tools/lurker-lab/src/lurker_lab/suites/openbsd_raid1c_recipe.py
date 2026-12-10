@@ -58,6 +58,20 @@ def openbsd_raid1c_lifecycle_recipe():
     return recipe
 
 
+def openbsd_raid1c_input_refusal_recipe():
+    recipe = openbsd_raid1c_metadata_recipe()
+    recipe.update(id='O03', key=recipe['key'].replace('/V09/', '/O03/'), suite='platform', operation=REFUSAL_OPERATION)
+    diagnostics = {'duplicate-member': {'identical-members': 'members must have distinct, non-empty paths'},
+                   'crypto-keyfile': {'native-keydisk': 'native keydisk is not a regular keyfile'}}
+    recipe['parameters']['private_diagnostics'] = diagnostics
+    steps = recipe['assertions']
+    created = next(index for index, item in enumerate(steps) if item['id'] == 'native-profiles-match') + 1
+    recipe['assertions'] = steps[:created] + [assertion(label + suffix) for label in diagnostics for suffix in (
+        '-terminal-protocol', '-refused', '-native-state-preserved', '-members-preserved',
+    )] + [assertion('crypto-keyfile-and-destination-preserved'), assertion('cleanup-complete')]
+    return recipe
+
+
 def openbsd_raid1c_busy_recipe():
     recipe = openbsd_raid1c_metadata_recipe()
     recipe.update(id='V06', key=recipe['key'].replace('/V09/', '/V06/'), operation=REFUSAL_OPERATION)
