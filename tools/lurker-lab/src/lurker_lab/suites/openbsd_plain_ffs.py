@@ -63,8 +63,9 @@ def openbsd_plain_ffs_operation(request):
             return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(prefix.parent.parent),
                     'required_bytes': PLAIN_FFS_BYTES, 'available_bytes': free}
         root_directory(prefix.parent, 0o755)
-        prefix.mkdir(mode=0o711)
-        prefix.chmod(0o711)
+        # The login's descriptor observer opens every ancestor read-only.
+        prefix.mkdir(mode=0o755)
+        prefix.chmod(0o755)
     root_path(prefix, True)
     journal = root_directory(prefix / 'journal')
     image, backing, payload = journal / 'plain.img', prefix / 'backing', prefix / 'payload'
