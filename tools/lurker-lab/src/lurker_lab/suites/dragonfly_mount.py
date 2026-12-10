@@ -72,16 +72,35 @@ def observe_dragonfly_mount(request):
     return current
 
 
-def administrator_dragonfly_mount_source():
+def observe_dragonfly_veracrypt_mount(request):
+    import re
+
+    if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path'}
+            or type(request['schema']) is not int or request['schema'] != 1 or not isinstance(request['path'], str)
+            or re.fullmatch(r'/tmp/lurker-y01-[a-z0-9_]{8}/mnt', request['path']) is None):
+        raise ValueError('The VeraCrypt mount observation requires its assigned native fixture')
+    owner = guard_owner(request['lock'])
+    if owner['host_id'] != 'dragonflybsd':
+        raise ValueError('The VeraCrypt mount observation requires the original DragonFly lock')
+    current = read_dragonfly_mount(request['path'])
+    if (current['filesystem'] != 'hammer2' or current['readonly'] or current['root']['uid'] != owner['uid']
+            or re.fullmatch(r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+(?:@DATA)?', current['source']) is None):
+        raise ValueError('Native statfs does not identify the original login-user VeraCrypt HAMMER2 mount')
+    guard_owner(owner)
+    return current
+
+
+def administrator_dragonfly_mount_source(*, veracrypt=False):
+    observer = observe_dragonfly_veracrypt_mount if veracrypt else observe_dragonfly_mount
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
-                 open_mount_directory, mount_root_metadata, read_dragonfly_mount, observe_dragonfly_mount)
+                 open_mount_directory, mount_root_metadata, read_dragonfly_mount, observer)
     source = '\n'.join(inspect.getsource(function) for function in functions)
-    return f'import json,sys\nDRAGONFLY_FIXTURE_BASE={DRAGONFLY_FIXTURE_BASE!r}\n' + source + '''
+    return f'import json,sys\nDRAGONFLY_FIXTURE_BASE={DRAGONFLY_FIXTURE_BASE!r}\n' + source + f'''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('DragonFly mount observation request exceeds its bound')
- print(json.dumps(observe_dragonfly_mount(load_json(raw)),sort_keys=True,allow_nan=False))
+ print(json.dumps({observer.__name__}(load_json(raw)),sort_keys=True,allow_nan=False))
 except Exception as error:
- print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__},sort_keys=True))
+ print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__}},sort_keys=True))
  raise SystemExit(1)
 '''
