@@ -5,6 +5,7 @@ import platform
 import secrets
 
 from lurker_lab.common.records import json_bytes
+from .credential_smoke import keyfile_snapshot
 from .debian_ufs2_admission import admit_debian_ufs2
 from .dragonfly_fixture_case import DragonFlyStorageFixture
 from .dragonfly_luks1_chain import dragonfly_chain_matches
@@ -14,6 +15,7 @@ from .installed_helper import installed_package_unchanged
 from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features, observe_xfs_features
 from .linux_duplicate import observe_linux_duplicate_opens
 from .linux_guard import root_path as linux_root_path
+from .linux_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .netbsd_guard import root_path as netbsd_root_path
@@ -23,6 +25,7 @@ from .openbsd_guard import root_path as openbsd_root_path
 from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from .pkg_guard import root_path as freebsd_root_path
+from .private_cleanup import cleanup_private_trees
 from .storage_busy import observe_busy_close
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_cli_frontend import CliStorageFrontend
@@ -155,6 +158,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     d05 = expected['id'] == 'D05'
     l05 = expected['id'] == 'L05'
     v01 = expected['id'] == 'V01'
+    binary_keyfiles = expected['id'] == 'R08'
     filesystem = expected['parameters']['profile']['filesystem']
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
     driver_sha256 = None
@@ -234,8 +238,14 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.check('source-parent-admitted', source_ready and claim['source'] is None)
         case.check('mountpoint-admitted',storage_leaf_matches(claim['mountpoint'],claim['mountpoint_identity'],identity.uid,os.getgid()))
         if helper:frontend.capabilities()
-        secret=secrets.token_urlsafe(32).encode('ascii')
-        created=frontend.command('create',claim['image'],claim['mountpoint'],secret)
+        if binary_keyfiles:
+            keys, original_keys = prepare_binary_keyfiles(case)
+            original_key = {'keyfile': (keys['original.bin'], original_keys['original.bin'])}
+            copied_key = {'keyfile': (keys['clone.bin'], original_keys['clone.bin'])}
+        else:
+            secret=secrets.token_urlsafe(32).encode('ascii')
+            original_key = copied_key = {}
+        created=frontend.command('create',claim['image'],claim['mountpoint'],secret,**original_key)
         bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
                    and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
@@ -258,7 +268,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.check('configured-source-protected', bound.get('configured_close') is True
                        and protected == expected_parent)
         for phase in ('write','append','verify'):
-            opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,**({'source':original} if linux else {}))
+            opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,
+                                           **({'source':original} if linux else {}), **copied_key)
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
             chain=opened['state']['current_chain']
             case.check('open-'+phase+'-source-chain-match',storage_open_chain_matches(chain,bound,identity)
@@ -315,9 +326,13 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                 netbsd_missing_sidecar(case, frontend, fixture, secret)
             if phase == 'write' and expected['id'] == 'V04':
                 observe_wrong_luks_passphrase(case, frontend, fixture, secret)
+            if phase == 'write' and binary_keyfiles:
+                observe_changed_keyfile(case, frontend, fixture, (keys['changed.bin'], original_keys['changed.bin']))
         final=observe('verify-closed','source-identity-stable')
         case.check('source-identity-stable',final['claim']['source']==original and final['claim']['profile']==profile
                    and final['state']['status']=='closed' and final['state']['next_phase']==3)
+        if binary_keyfiles:
+            case.check('binary-keyfiles-unchanged', {name: keyfile_snapshot(path) for name, path in keys.items()} == original_keys)
         try:installed=installed_package_unchanged(state)
         except (OSError,ValueError,KeyError,TypeError):installed={'bytes_match':False,'admin_owned':False}
         case.add_evidence('installed-source-final',installed)
@@ -327,9 +342,15 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         # The generated credential stays in the private frontend calls only.
         secret=None
         cleanup=cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,before)
+        if binary_keyfiles:
+            private = cleanup_private_trees(case) if cleanup['clean'] else {'clean': False}
+            case.add_evidence('keyfile-private-cleanup', private)
+            if not private['clean'] and case.cleanup == 'clean':
+                case.cleanup = 'retained'
+                case.retained.append({'kind': 'binary-keyfile-inputs', 'operation': str(case.work), 'reason': 'protocol'})
     if ready:
-        case.check('native-inventory-restored',cleanup['inventory_restored'])
-        case.check('cleanup-complete',cleanup['clean'])
+        case.check('native-inventory-restored',cleanup['inventory_restored'] and not case.retained)
+        case.check('cleanup-complete',cleanup['clean'] and (not binary_keyfiles or private['clean']))
 
 
 def linux_storage_smoke(case,inputs,identity,state,archive,owner):

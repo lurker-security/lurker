@@ -10,6 +10,7 @@ from .bundles import load_json
 from .installed import installed_candidate
 from .installed_helper import installed_package_unchanged
 from .linux_guard import root_path as linux_root_path
+from .linux_keyfile_regression import keyfile_arguments
 from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_guard import root_path as openbsd_root_path
@@ -37,7 +38,7 @@ def linux_installed_lease_tools(state,binary):
 
 class CliStorageFrontend:
     def __init__(self, case, inputs, identity, state, environment, *, owner):
-        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','R04','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
+        if case.recipe.get('id') not in {'S03','V01','V04','V05','V06','V08','V09','R01','R04','R08','D02','D04','D05','L05','N01','N03','N04',*UFS1_FILE_CASES}:
             raise ValueError('CLI storage requires a frozen CLI lifecycle recipe')
         expected=storage_case_recipe(identity.host_id,case.recipe['id'],
                                      filesystem=case.recipe['parameters'].get('filesystem_option'),
@@ -97,7 +98,7 @@ class CliStorageFrontend:
             return [str(sudo), '-n', '--', *argv]
         return argv
 
-    def command(self, action, image, mountpoint, passphrase=None, *, source=None):
+    def command(self, action, image, mountpoint, passphrase=None, *, source=None, keyfile=None):
         self.case.guard()
         if self.case.recipe['id'] == 'D02' and action != 'create':
             raise ValueError('D02 opens and closes storage through the installed helper')
@@ -116,20 +117,30 @@ class CliStorageFrontend:
         if self.binding is not None and self.binding!=paths:raise ValueError('CLI storage changed its original fixture paths')
         closing=action.startswith('close-');linux=self.identity.system=='Linux'
         if closing:
-            if passphrase is not None or source is not None:raise ValueError('normal CLI close must not carry a credential or source claim')
+            if passphrase is not None or source is not None or keyfile is not None:
+                raise ValueError('normal CLI close must not carry a credential or source claim')
+        elif self.case.recipe['id'] == 'R08':
+            if not linux or passphrase is not None or keyfile is None or (action != 'create' and not isinstance(source, dict)):
+                raise ValueError('Linux keyfile regression requires its exact private keyfile input')
+            argv = keyfile_arguments(argv, self.case, action, keyfile)
+        elif keyfile is not None:
+            raise ValueError('CLI storage did not admit binary keyfile input')
         elif (type(passphrase) is not bytes or not 16<=len(passphrase)<=64 or any(char<32 or char>126 for char in passphrase)):
             raise ValueError('CLI storage requires its private printable smoke passphrase')
         context=None
         if linux and not closing:
-            context=linux_prompt_context(self.identity.host_id,action,image,mountpoint,self.owner,source,
-                                         lease_tools=self.lease_tools,filesystem=self.filesystem if action=="create" else None,
-                                         create_profile=self.create_profile if action=="create" else None,
-                                         open_backend=self.open_backend if action=='open-write' else None)
             if source is not None:
                 if self.source_binding is not None and self.source_binding!=json_bytes(source):
                     raise ValueError('CLI storage changed its original encrypted source identity')
                 self.source_binding=json_bytes(source)
-            prompts=['linux-format','linux-verify','linux-initialize'] if action=='create' else ['linux-open']
+            if keyfile is None:
+                context=linux_prompt_context(self.identity.host_id,action,image,mountpoint,self.owner,source,
+                                             lease_tools=self.lease_tools,filesystem=self.filesystem if action=="create" else None,
+                                             create_profile=self.create_profile if action=="create" else None,
+                                             open_backend=self.open_backend if action=='open-write' else None)
+                prompts=['linux-format','linux-verify','linux-initialize'] if action=='create' else ['linux-open']
+            else:
+                prompts=[]
         else:
             if source is not None:raise ValueError('this CLI storage action does not accept a Linux loop source claim')
             prompts=[] if closing else ['Passphrase: ','Confirm passphrase: '] if action=='create' else ['Passphrase: ']

@@ -80,7 +80,7 @@ def required_capabilities(recipe):
             return {'kernel.module.dm_crypt', 'kernel.module.' + filesystem}
     if (recipe['operation'] == 'linux-luks-metadata'
             or recipe['operation'] == 'storage-option-refusal' and recipe['host'] in LINUX
-            or recipe.get('id') in {'R04', 'V01', 'V04', 'V05', 'V06'} and recipe['parameters']['profile']['native_filesystem'] == 'btrfs'):
+            or recipe.get('id') in {'R04', 'R08', 'V01', 'V04', 'V05', 'V06'} and recipe['parameters']['profile']['native_filesystem'] == 'btrfs'):
         return {'kernel.module.dm_crypt', 'kernel.module.btrfs'}
     if recipe['operation'] == 'linux-ufs1-file':
         return {'kernel.module.dm_crypt', 'kernel.module.ufs'}

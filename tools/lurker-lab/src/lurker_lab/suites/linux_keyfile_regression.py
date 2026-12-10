@@ -1,0 +1,110 @@
+"""Use private binary keyfiles on the installed Linux LUKS lifecycle."""
+
+import os
+import secrets
+
+from lurker_lab.common.records import atomic_bytes
+from .age_passphrase import terminal_check
+from .catalog import assertion
+from .credential_smoke import keyfile_snapshot
+from .installed_helper import installed_package_unchanged
+from .linux_btrfs_recipe import linux_btrfs_lifecycle_recipe
+from .linux_create_policy import no_private_sessions
+from .mount_paths import mount_root_metadata, open_mount_directory
+from .storage_source_digest import storage_fixture_image_hash
+
+
+KEYFILES = ('original.bin', 'clone.bin', 'changed.bin')
+
+
+def linux_keyfile_regression_recipe(host, backend):
+    recipe = linux_btrfs_lifecycle_recipe(host, 'R08', backend=backend)
+    recipe['key'] = recipe['key'].replace('/passphrase/', '/keyfile/')
+    recipe['suite'] = 'regression'
+    recipe['parameters']['private_diagnostics'] = {
+        'changed-keyfile': {'no-key': 'No key available with this passphrase.'},
+    }
+    checks = []
+    for check in recipe['assertions']:
+        checks.append(check)
+        if check['id'] == 'mountpoint-admitted':
+            checks.append(assertion('binary-keyfiles-private'))
+        elif check['id'] == 'close-write-native-resources-released':
+            checks.extend(assertion(name) for name in ('changed-keyfile-original-installed', 'changed-keyfile-source-admitted',
+                                                         'changed-keyfile-terminal-protocol', 'changed-keyfile-refused',
+                                                         'changed-keyfile-no-session', 'changed-keyfile-ciphertext-stable'))
+        elif check['id'] == 'source-identity-stable':
+            checks.append(assertion('binary-keyfiles-unchanged'))
+    recipe['assertions'] = checks
+    return recipe
+
+
+def prepare_binary_keyfiles(case):
+    directory = case.work / 'payload'
+    directory.mkdir(mode=0o700)
+    paths = {name: directory / name for name in KEYFILES}
+    original = b'\x00\x0a' + secrets.token_bytes(30)
+    values = (original, original, b'\x01' + original[1:])
+    for name, value in zip(KEYFILES, values, strict=True):
+        atomic_bytes(paths[name], value)
+    initial = {name: keyfile_snapshot(path) for name, path in paths.items()}
+    valid = all(initial[name] is not None and initial[name][1] == value
+                for name, value in zip(KEYFILES, values, strict=True))
+    case.check('binary-keyfiles-private', valid and len({record[0][:2] for record in initial.values()}) == len(KEYFILES))
+    return paths, initial
+
+
+def keyfile_arguments(argv, case, action, keyfile):
+    path, original = keyfile
+    if action == 'changed-keyfile':
+        name = 'changed.bin'
+    elif action == 'create':
+        name = 'original.bin'
+    elif action in ('open-write', 'open-append', 'open-verify'):
+        name = 'clone.bin'
+    else:
+        raise ValueError('Binary keyfile requires an admitted create or open')
+    if path != case.work / 'payload' / name or original is None or keyfile_snapshot(path) != original:
+        raise ValueError('Binary keyfile differs from its original private input path')
+    return [*argv[:-2], '--key-file', str(path), *argv[-2:]]
+
+
+def observe_changed_keyfile(case, frontend, fixture, keyfile):
+    claim, phase = fixture.claim, fixture.state
+    if (case.recipe != linux_keyfile_regression_recipe(fixture.identity.host_id, case.recipe['parameters']['profile']['backend'])
+            or fixture.case is not case or case.retained or fixture.uncertain or phase['status'] != 'closed'
+            or phase['next_phase'] != 1 or frontend.next_action != 3 or frontend.last_dispatched != 'close-write'):
+        raise ValueError('Changed keyfile requires the original closed Linux LUKS fixture')
+    installed = installed_package_unchanged(frontend.state)
+    case.add_evidence('changed-keyfile-installed-source', installed)
+    case.check('changed-keyfile-original-installed', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
+    directory = open_mount_directory(claim['source_parent'])
+    try:
+        original = None
+        if mount_root_metadata(os.fstat(directory)) == claim['source_parent_identity']:
+            original = storage_fixture_image_hash(directory, claim['source'])
+        case.check('changed-keyfile-source-admitted', original is not None)
+        command = frontend.command_argv('open-write', claim['image'], claim['mountpoint'])
+        result = case.private_operation('changed-keyfile', keyfile_arguments(command, case, 'changed-keyfile', keyfile),
+                                        case.work, fixture.environment, fixture.inputs, timeout_seconds=300)
+        after, closed = None, False
+        try:
+            if result['status'] == 'completed' and not case.retained:
+                observed = fixture.call('verify-closed')
+                release = observed['state']['release']
+                closed = (observed['state']['status'] == 'closed' and observed['state']['next_phase'] == 1
+                          and release['kernel_loops'] == release['process_references'] == 0
+                          and no_private_sessions(fixture.environment['TMPDIR']))
+                after = storage_fixture_image_hash(directory, claim['source'])
+        except (OSError, ValueError) as error:
+            case.add_evidence('changed-keyfile-observation-error', {'error_type': type(error).__name__})
+        if not closed or after != original:
+            fixture.uncertain = True
+        case.add_evidence('changed-keyfile-ciphertext', {'before': original, 'after': after, 'closed': closed})
+        terminal_check(case, 'changed-keyfile-terminal-protocol', result)
+        case.check('changed-keyfile-refused', type(result['exit']) is int and result['exit'] > 0
+                   and result['diagnostics'].get('no-key') is True)
+        case.check('changed-keyfile-no-session', closed)
+        case.check('changed-keyfile-ciphertext-stable', after == original)
+    finally:
+        os.close(directory)

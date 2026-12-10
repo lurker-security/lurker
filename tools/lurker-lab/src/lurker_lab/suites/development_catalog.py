@@ -24,6 +24,7 @@ from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from .linux_block_file_recipe import linux_block_file_recipe
 from .linux_btrfs_recipe import linux_btrfs_recipe
+from .linux_keyfile_regression import linux_keyfile_regression_recipe
 from .storage_busy_recipe import bsd_configured_close_recipe, linux_busy_recipe
 from .linux_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
@@ -157,6 +158,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
                 additions.append(linux_busy_recipe(host, identifier='R04'))
                 additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
+                additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in ('luks', 'luks1'))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_configured_close_recipe(host))
             if host == 'netbsd':

@@ -134,7 +134,16 @@ class DevelopmentCatalogTests(unittest.TestCase):
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['parameters']['terminal_input'], 'passphrase-entry')
             self.assertIn('cancelled-create-publication-absent', row['assertions'])
-        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes) + len(preferences) + len(credentials))
+        keyfiles = [row for row in rows if row['id'] == 'R08']
+        self.assertEqual({row['key'] for row in keyfiles},
+                         {f'{host}/R08/{backend}/btrfs/inner/file/mixed/cli/keyfile/aes/default'
+                          for host in LINUX for backend in ('luks', 'luks1')})
+        for row in keyfiles:
+            self.assertIn('changed-keyfile-ciphertext-stable', row['assertions'])
+            self.assertEqual(required_capabilities(catalog['recipes'][row['recipe_sha256']]),
+                             {'kernel.module.dm_crypt', 'kernel.module.btrfs'})
+        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes)
+                         + len(preferences) + len(credentials) + len(keyfiles))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')
