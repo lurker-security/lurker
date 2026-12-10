@@ -295,7 +295,10 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_dragonfly_y02_freezes_namespace_and_requires_a_separate_device_route(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
+        _, file_rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         [file] = [row for row in rows if row['id'] == 'Y02']
+        self.assertIn(file, file_rows)
+        self.assertFalse(any(row['id'] == 'Y05' for row in file_rows))
         checks = file['assertions']
         self.assertLess(checks.index('write-hammer2-data-cluster-stable'), checks.index('namespace-create-file'))
         self.assertLess(checks.index('namespace-phase-complete'), checks.index('write-volume-before-close'))
