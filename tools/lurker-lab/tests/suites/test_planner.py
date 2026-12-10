@@ -66,6 +66,12 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())
 
+    def test_netbsd_wedge_selection_freezes_and_describes_the_assigned_cases(self):
+        frozen = verify_archive(self.prepare(host='netbsd', suite='netbsd-wedge'))
+        self.assertEqual(frozen['catalog']['kind'], 'netbsd-wedge-pilot')
+        self.assertIn('FFSv1 and FFSv2', frozen['presentation']['limits'][0])
+        self.assertEqual(sum(row['id'] == 'V01' for row in frozen['plan']['plan']), 2)
+
     def test_admitted_round_freezes_all_hosts_scope_and_exact_source_revision(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
 
