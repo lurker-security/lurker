@@ -128,6 +128,33 @@ class Raid1cHarnessTests(unittest.TestCase):
                     self.assertIsNone(suite.held_member)
                     self.assertEqual(member.read_bytes(), b"member")
 
+    def test_descriptor_stays_absent_until_the_explicit_mount_closes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            suite = object.__new__(SUITE.MirrorSuite)
+            suite.descriptor, suite.peer, suite.mountpoint = (root / name for name in ("descriptor", "peer", "mnt"))
+            suite.descriptor.write_bytes(b"original descriptor")
+            suite.password = b"fixture passphrase"
+            suite.footprint = lambda: {"vnconfig": "vnd0: not in use\n", "bioctl": "", "sessions": {}}
+            suite.records = lambda: {}
+            suite.command = mock.Mock(return_value=["lurker", "mount"])
+            calls = []
+
+            def while_held(action):
+                self.assertFalse(suite.descriptor.exists())
+                self.assertEqual((root / "held descriptor.json").read_bytes(), b"original descriptor")
+                calls.append(action)
+
+            suite.guarded_rejection = mock.Mock(side_effect=lambda *args, **kwargs: while_held("auto refused"))
+            suite.mount = mock.Mock(side_effect=lambda *args, **kwargs: while_held("explicit open"))
+            suite.healthy_status = lambda: while_held("both members")
+            suite.verify = lambda: while_held("payload")
+            suite.close = lambda: while_held("normal close")
+            suite.absent_descriptor_diagnostic()
+            suite.mount.assert_called_once_with(kind="raid1c", peer=suite.peer)
+            self.assertEqual(calls, ["auto refused", "explicit open", "both members", "payload", "normal close"])
+            self.assertEqual(suite.descriptor.read_bytes(), b"original descriptor")
+
     def test_failure_preservation_does_not_launch_cleanup_commands(self):
         suite = object.__new__(SUITE.MirrorSuite)
         suite.options = SimpleNamespace(preserve_failure=True)

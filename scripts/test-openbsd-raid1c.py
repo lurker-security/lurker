@@ -230,16 +230,23 @@ class MirrorSuite(BASE.Suite):
 
     def absent_descriptor_diagnostic(self):
         held = self.descriptor.with_name("held descriptor.json")
+        require_idle(self.footprint())
+        if os.path.ismount(self.mountpoint) or os.path.lexists(held):
+            raise AssertionError("Descriptor recovery requires the original closed fixture and a vacant hold path")
         self.descriptor.rename(held)
         before = BASE.snapshot(held)
         try:
             self.guarded_rejection(self.command("mount", mountpoint=self.mountpoint), password=self.password,
-                                   diagnostic="--type raid1c --member")
-            if BASE.snapshot(held) != before:
-                raise AssertionError("Rejected Auto command changed the retained descriptor")
+                                   diagnostic="--type raid1c --member", extra_paths=(held,))
+            self.mount(kind="raid1c", peer=self.peer)
+            self.healthy_status()
+            self.verify()
+            self.close()
         finally:
-            if self.descriptor.exists():
-                raise AssertionError("Rejected Auto command unexpectedly published a descriptor")
+            if os.path.lexists(self.descriptor) or BASE.snapshot(held) != before:
+                raise AssertionError("Descriptor recovery changed the held file or published a replacement")
+            if os.path.ismount(self.mountpoint) or self.records():
+                raise AssertionError("Descriptor recovery left a live array; the original descriptor is held")
             held.rename(self.descriptor)
 
     def active_aliases(self):
@@ -374,25 +381,30 @@ class MirrorSuite(BASE.Suite):
         try:
             self.case("quiet-native-window", lambda: require_idle(self.footprint()))
             self.case("create-two-members-and-descriptor", self.create)
-            self.case("no-overwrite", lambda: self.guarded_rejection(self.create_args(), password=self.password))
-            self.case("auto-without-descriptor-needs-membership", self.absent_descriptor_diagnostic)
+            descriptor_only = getattr(self.options, "descriptor_recovery", False)
+            if not descriptor_only:
+                self.case("no-overwrite", lambda: self.guarded_rejection(self.create_args(), password=self.password))
             self.case("auto-descriptor-mount", self.mount)
             self.case("file-fsync-atomic-sqlite-wal", self.write_workload)
-            self.case("active-members-and-hardlink-aliases-refused", self.active_aliases)
-            self.case("busy-close-preserves-array-and-journal", self.busy_session)
+            if not descriptor_only:
+                self.case("active-members-and-hardlink-aliases-refused", self.active_aliases)
+                self.case("busy-close-preserves-array-and-journal", self.busy_session)
             self.case("normal-close", self.close)
-            self.case("o03-duplicate-member-refused", self.duplicate_member)
-            self.case("o03-crypto-keyfile-refused", self.crypto_keyfile)
-            self.case("wrong-password-no-resources-or-byte-mutation", lambda: self.guarded_rejection(
-                self.command("mount", mountpoint=self.mountpoint), password=self.wrong))
-            self.case("explicit-peer-mount", lambda: self.mount(kind="raid1c", peer=self.peer))
-            self.case("o01-explicit-peer-native-healthy", self.healthy_status)
-            self.case("explicit-peer-persistence", self.verify)
-            self.case("explicit-peer-close", self.close)
+            self.case("descriptor-recovery-with-explicit-membership", self.absent_descriptor_diagnostic)
+            if not descriptor_only:
+                self.case("o03-duplicate-member-refused", self.duplicate_member)
+                self.case("o03-crypto-keyfile-refused", self.crypto_keyfile)
+                self.case("wrong-password-no-resources-or-byte-mutation", lambda: self.guarded_rejection(
+                    self.command("mount", mountpoint=self.mountpoint), password=self.wrong))
+                self.case("explicit-peer-mount", lambda: self.mount(kind="raid1c", peer=self.peer))
+                self.case("o01-explicit-peer-native-healthy", self.healthy_status)
+                self.case("explicit-peer-persistence", self.verify)
+                self.case("explicit-peer-close", self.close)
             self.case("auto-reopen", self.mount)
             self.case("auto-reopen-persistence", self.verify)
             self.case("auto-reclose", self.close)
-            self.case("missing-primary-explicit-survivor-and-offline-return", self.degraded_survivor)
+            if not descriptor_only:
+                self.case("missing-primary-explicit-survivor-and-offline-return", self.degraded_survivor)
             self.result["status"] = "passed"
         except Exception as error:
             self.result.update(status="failed", diagnostic=str(error))
@@ -584,15 +596,20 @@ def parse_args(argv=None):
     parser.add_argument("--size-gb", default="0.125", help="Size per member, at least 0.0625 GiB")
     parser.add_argument("--timeout", type=float, default=180)
     parser.add_argument("--long-parent", action="store_true", help="Put encrypted members and descriptor beneath a120-character directory; keep native mountpoints short")
-    parser.add_argument("--owner-user", help="Use a separate fresh synthetic-sudo invoking-user proof instead of the root matrix")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--owner-user", help="Use a separate fresh synthetic-sudo invoking-user proof instead of the root matrix")
     parser.add_argument("--firefox", type=Path, help="Exercise a fresh Firefox profile as the invoking user")
     parser.add_argument("--preserve-failure", action="store_true", help="Stop before cleanup on failure; preserve owned storage/journal for diagnosis")
     parser.add_argument("--full-storage", action="store_true", help="Run the bounded ENOSPC and recovery workload on a new mirror")
+    selection.add_argument("--descriptor-recovery", action="store_true",
+                           help="Run only the closed-descriptor recovery sequence on a new mirror")
     options = parser.parse_args(argv)
     if platform.system() != "OpenBSD" or os.geteuid() != 0:
         parser.error("Run as root on the assigned disposable OpenBSD host")
     if not re.fullmatch(r"[0-9a-f]{40}", options.commit) or options.timeout <= 0:
         parser.error("Use a full lowercase source SHA and positive timeout")
+    if options.descriptor_recovery and options.full_storage:
+        parser.error("--descriptor-recovery requires the ordinary storage workload")
     if options.firefox:
         if not options.owner_user:
             parser.error("--firefox requires --owner-user")
