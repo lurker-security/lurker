@@ -99,7 +99,8 @@ def serve(root, credentials):
                                                        context['image'],context['mountpoint'],
                                                        filesystem=context.get("filesystem"),
                                                        create_profile=context.get('create_profile'),
-                                                       open_backend=context.get('open_backend'))):
+                                                       open_backend=context.get('open_backend'),
+                                                       replace_existing='replace_source' in context)):
             raise ValueError('native storage prompt sequence or credential differs from the frozen policy')
     pid, master = pty.fork()
     if pid == 0:

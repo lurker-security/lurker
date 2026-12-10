@@ -53,7 +53,7 @@ def linux_explicit_create_profile(profile, filesystem):
 
 
 def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=None, create_profile=None,
-                        open_backend=None):
+                        open_backend=None, replace_existing=False):
     profile=default_storage_profile(host);storage_paths(image,mountpoint)
     if (not isinstance(binary,str) or not binary.startswith('/') or binary.startswith('//')
             or str(PurePosixPath(binary))!=binary or '..' in PurePosixPath(binary).parts
@@ -62,6 +62,12 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     filesystems = LINUX_STORAGE_FILESYSTEMS if host in LINUX else ("ntfs",) if host == "netbsd" else ()
     if filesystem is not None and filesystem not in filesystems:
         raise ValueError("unknown installed storage filesystem")
+    if type(replace_existing) is not bool:
+        raise ValueError('invalid existing-file replacement setting')
+    if replace_existing:
+        if host not in LINUX or action != 'create' or any(value is not None for value in (filesystem, create_profile, open_backend)):
+            raise ValueError('existing-file replacement requires the default Linux file create')
+        return [binary, 'create', '--force', image, profile['size_gb']]
     if open_backend is not None:
         if (host not in LINUX or action != 'open-write' or open_backend not in ('luks1', 'veracrypt')
                 or filesystem is not None or create_profile is not None):

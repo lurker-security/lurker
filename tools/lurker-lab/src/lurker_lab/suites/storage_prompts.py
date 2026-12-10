@@ -19,19 +19,22 @@ def storage_prompt_sequence(context):
     return ["linux-open"] * (3 if context.get("wrong_passphrase") else 1)
 
 
+def private_image_record(value, uid):
+    return (isinstance(value, dict) and set(value) == {'device', 'inode', 'mode', 'uid', 'gid', 'links', 'bytes'}
+            and all(type(item) is int and item >= 0 for item in value.values())
+            and value['device'] > 0 and value['inode'] > 0 and value['uid'] == uid
+            and value['mode'] == 0o100600 and value['links'] == 1 and value['bytes'] == 536870912)
+
+
 def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *, lease_tools=None, filesystem=None,
-                         wrong_passphrase=False, create_profile=None, open_backend=None):
+                         wrong_passphrase=False, create_profile=None, open_backend=None, replace_source=None):
     storage_paths(image,mountpoint)
     if (host not in LINUX or action not in {'create','open-write','open-append','open-verify'}
             or not isinstance(owner,dict) or owner.get('host_id')!=host or type(owner.get('uid')) is not int
             or owner['uid']<=0 or (action=='create')!=(source is None)):
         raise ValueError('Linux storage prompt context requires its assigned action, owner and source')
-    if source is not None:
-        if (not isinstance(source,dict) or set(source)!={'device','inode','mode','uid','gid','links','bytes'}
-                or any(type(value) is not int or value<0 for value in source.values())
-                or not source['device'] or not source['inode'] or source['uid']!=owner['uid']
-                or source['mode']!=0o100600 or source['links']!=1 or source['bytes']!=536870912):
-            raise ValueError('Linux storage prompt context requires its private smoke image identity')
+    if source is not None and not private_image_record(source, owner['uid']):
+        raise ValueError('Linux storage prompt context requires its private smoke image identity')
     if lease_tools is not None:
         if (not isinstance(lease_tools,dict) or set(lease_tools)!={'cli_sha256','helper_sha256'}
                 or any(not isinstance(value,str) or re.fullmatch('[a-f0-9]{64}',value) is None for value in lease_tools.values())):
@@ -48,17 +51,21 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
         linux_explicit_create_profile(create_profile, filesystem)
     if open_backend is not None and (action != 'open-write' or open_backend != 'luks1' or lease_tools is None):
         raise ValueError('explicit LUKS1 prompts require the first installed open and its lease proof')
+    if replace_source is not None and (action != 'create' or lease_tools is None or filesystem is not None
+                                       or create_profile is not None or not private_image_record(replace_source, owner['uid'])):
+        raise ValueError('Linux replacement prompts require the original private file and the default create proof')
     return load_json(json_bytes({'schema':1,'host':host,'action':action,'image':image,'mountpoint':mountpoint,
                                  'lock':owner,'source':source,**({'lease_tools':lease_tools} if lease_tools is not None else {}),
                                  **({"filesystem": filesystem} if filesystem is not None else {}),
                                  **({'create_profile': create_profile} if create_profile is not None else {}),
                                  **({'open_backend': open_backend} if open_backend is not None else {}),
+                                 **({'replace_source': replace_source} if replace_source is not None else {}),
                                  **({"wrong_passphrase": True} if wrong_passphrase else {})}))
 
 
 def validate_linux_prompt_context(context):
     required={'schema','host','action','image','mountpoint','lock','source'}
-    optional = {"lease_tools", "filesystem", "wrong_passphrase", 'create_profile', 'open_backend'}
+    optional = {"lease_tools", "filesystem", "wrong_passphrase", 'create_profile', 'open_backend', 'replace_source'}
     if (not isinstance(context,dict) or not required <= set(context) <= required | optional
             or any(key in context and context[key] is None for key in optional)
             or ("wrong_passphrase" in context and context["wrong_passphrase"] is not True)
@@ -67,7 +74,8 @@ def validate_linux_prompt_context(context):
     return linux_prompt_context(context['host'],context['action'],context['image'],context['mountpoint'],
                                 context['lock'],context['source'],lease_tools=context.get('lease_tools'),
                                 filesystem=context.get("filesystem"), wrong_passphrase=context.get("wrong_passphrase", False),
-                                create_profile=context.get('create_profile'), open_backend=context.get('open_backend'))
+                                create_profile=context.get('create_profile'), open_backend=context.get('open_backend'),
+                                replace_source=context.get('replace_source'))
 
 
 class LinuxStoragePrompts:
@@ -85,6 +93,18 @@ class LinuxStoragePrompts:
         self.pid,self.observe_loop=pid,observe_loop
         self.staged=None;self.bound=None;self.loop=None;self.next_prompt=0
         self.prompts=storage_prompt_sequence(self.context)
+        self.replacement = self.context.get('replace_source')
+        if self.replacement is not None:
+            parent = open_mount_directory(str(Path(self.context['image']).parent))
+            try:
+                self.check_replacement(parent)
+            finally:
+                os.close(parent)
+
+    def check_replacement(self, parent):
+        name = Path(self.context['image']).name
+        if storage_source_record(os.stat(name, dir_fd=parent, follow_symlinks=False)) != self.replacement:
+            raise ValueError('force create destination no longer names its original private file')
 
     def _stage(self, path):
         if self.staged is None:
@@ -100,6 +120,8 @@ class LinuxStoragePrompts:
             raise ValueError('cryptsetup changed its original stage path')
         parent=open_mount_directory(str(Path(path).parent))
         try:
+            if self.replacement is not None:
+                self.check_replacement(parent)
             descriptor=os.open(Path(path).name,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent)
             try:
                 before=os.fstat(descriptor);record=storage_source_record(before)

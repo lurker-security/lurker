@@ -10,6 +10,7 @@ from unittest.mock import Mock,patch
 from lurker_lab.common.records import atomic_json
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.storage_commands import storage_cli_command
 from lurker_lab.suites.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,
                                                validate_linux_prompt_context)
 from lurker_lab.suites.terminal_protocol import terminal_prompt
@@ -227,6 +228,52 @@ class StoragePromptControls(unittest.TestCase):
         self.assertTrue(all(call.args[:3]==(str(self.stage),matcher.bound,self.pid) for call in authority.prove_stage.call_args_list))
         self.assertEqual(authority.stage_submitted.call_args_list,[unittest.mock.call(index) for index in range(3)])
         with self.assertRaises(ValueError):LinuxStoragePrompts(context,self.pid)
+
+    def test_force_create_requires_the_same_existing_image_before_dispatch_and_input(self):
+        image = Path(self.image)
+        self.make_image(image)
+        tools = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
+        source = storage_source_record(image.stat())
+        context = self.context() | {'lease_tools': tools, 'replace_source': source}
+        for invalid in (context | {'lease_tools': None}, context | {'replace_source': source | {'links': 2}},
+                        context | {'filesystem': 'ufs1'}, self.context('open-write') | {'replace_source': source}):
+            with self.assertRaises(ValueError):
+                validate_linux_prompt_context(invalid)
+        authority = Mock()
+        watcher = LinuxStoragePrompts(context, self.pid, authority)
+        self.assertEqual(watcher.match(self.prompt(self.stage), 0), 'prompt')
+        image.rename(self.root / 'original-held')
+        self.make_image(image)
+        with self.assertRaisesRegex(ValueError, 'no longer names its original private file'):
+            watcher.before_submit(0)
+        with self.assertRaisesRegex(ValueError, 'no longer names its original private file'):
+            LinuxStoragePrompts(context, self.pid, authority)
+        authority.stage_submitted.assert_not_called()
+
+    def test_force_create_argv_matches_the_guarded_terminal_context(self):
+        self.make_image(Path(self.image))
+        tools = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
+        context = self.context() | {'lease_tools': tools, 'replace_source': storage_source_record(Path(self.image).stat())}
+        cli = '/usr/lib/lurker/bin/lurker'
+        argv = [cli, 'create', '--force', self.image, '0.5']
+        self.assertEqual(storage_cli_command('debian', cli, 'create', self.image, self.mountpoint,
+                                             replace_existing=True), argv)
+        prompts = ['linux-format', 'linux-verify', 'linux-initialize']
+        credentials = [b'Assigned original test passphrase'] * 3
+        deadline = utc_text(utc_now() + timedelta(seconds=30))
+        unexpected = [cli, 'create', self.image, '0.5']
+        with (patch('lurker_lab.suites.terminal.sha256_file', side_effect=InterruptedError('archive check')),
+              patch('lurker_lab.suites.terminal_worker.pty.fork', side_effect=InterruptedError('dispatch'))):
+            for command, expected in ((argv, InterruptedError), (unexpected, ValueError)):
+                with self.subTest(argv=command), self.assertRaises(expected):
+                    execute_terminal(command, self.root, {}, self.root/'terminal', 5, deadline,
+                                     prompts=prompts, credentials=credentials, python='/usr/bin/python3',
+                                     tools_archive=self.root/'tools.zip', tools_sha256='c'*64,
+                                     storage_context=context, withhold_output=True)
+                atomic_json(self.root/'intent.json', {'argv': command, 'prompts': prompts, 'deadline': deadline,
+                            'storage_context': context, 'output_policy': 'withhold'})
+                with self.subTest(argv=command), self.assertRaises(expected):
+                    serve(self.root, credentials)
 
     def test_backing_file_label_discovers_the_original_cli_lease_then_rechecks_its_fixed_loop_before_input(self):
         context=self.context('open-write')|{'lease_tools':{'cli_sha256':'a'*64,'helper_sha256':'b'*64}}
