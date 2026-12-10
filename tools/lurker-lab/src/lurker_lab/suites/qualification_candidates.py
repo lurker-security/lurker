@@ -21,6 +21,7 @@ SELECTION_HOSTS = {
     "linux-xfs": LINUX,
     "linux-ntfs": LINUX,
     "linux-exfat": LINUX,
+    "linux-hammer2": LINUX,
     "linux-create-refusal": LINUX,
     "policy": LINUX,
     "regression": set(HOST_IDS) - {"macos"},

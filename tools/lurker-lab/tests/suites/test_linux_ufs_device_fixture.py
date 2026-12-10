@@ -1,19 +1,39 @@
 import hashlib
 import json
 import os
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from uuid import UUID
 
+from lurker_lab.suites.linux_hammer2_identity import decode_hammer2_superblock, hammer2_header_crc
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.linux_ufs_device_fixture import UFS_DEVICE_BYTES, administrator_ufs_device_source, ufs_device_profile
 
 
 class UfsDeviceFixtureControls(unittest.TestCase):
+    def test_hammer2_header_matches_checksum_and_original_mapper_extent(self):
+        data = bytearray(512)
+        volume = 512 * 1024**2
+        struct.pack_into('<6QI', data, 0, 0x48414d3205172011, 4194304, 71303168, 71303168, 339738624, volume, 2)
+        filesystem_id = UUID('b63aa4e6-e2b4-4334-a0fd-f746d2ddcff3')
+        data[60] = 1
+        data[64:80] = filesystem_id.bytes_le
+        struct.pack_into('<Q', data, 192, volume)
+        struct.pack_into('<I', data, 508, hammer2_header_crc(data[:508]))
+        self.assertEqual(hammer2_header_crc(b'123456789'), 0xe3069283)
+        self.assertEqual(decode_hammer2_superblock(bytes(data), volume)['filesystem_id'], str(filesystem_id))
+        with self.assertRaisesRegex(ValueError, 'identity or extent'):
+            decode_hammer2_superblock(bytes(data), volume - 512)
+        data[65] ^= 1
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            decode_hammer2_superblock(bytes(data), volume)
+
     def test_native_fixture_rejects_caller_supplied_devices_before_native_work(self):
         request = {'schema': 1, 'transaction': 'a'*32, 'lock': {}, 'action': 'prepare', 'device': '/dev/vda'}
-        routes = [(filesystem, luks_format) for filesystem in ('ufs1', 'btrfs', 'ext4', 'xfs', 'exfat', 'ntfs')
+        routes = [(filesystem, luks_format) for filesystem in ('ufs1', 'btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'hammer2')
                   for luks_format in ('luks1', 'luks2', 'tcrypt')]
         for filesystem, luks_format in routes:
             with self.subTest(filesystem=filesystem, luks_format=luks_format):

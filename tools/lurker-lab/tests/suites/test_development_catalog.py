@@ -233,6 +233,21 @@ class DevelopmentCatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires Linux hosts"):
             development_catalog(["openbsd"], "1" * 64, registry, suite="linux-ufs2-namespace")
 
+    def test_hammer2_device_selection_freezes_the_native_driver_and_formatter(self):
+        registry = {host: supported_operations(host) for host in HOST_IDS}
+        catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-hammer2')
+        routes = [row for row in rows if row['id'] == 'V01']
+        self.assertEqual({row['key'] for row in routes}, {
+            f'{host}/V01/{backend}/hammer2/inner/device/mixed/cli/passphrase/aes/default'
+            for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')
+        })
+        for row in routes:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.hammer2'})
+            self.assertIn('hammer2-formatter-ready', row['assertions'])
+        with self.assertRaisesRegex(ValueError, 'requires Linux hosts'):
+            development_catalog(['dragonflybsd'], '1' * 64, registry, suite='linux-hammer2')
+
     def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
         registry = supported_operations("archlinux")
         catalog, rows = development_catalog(["archlinux"], "1" * 64, registry, suite="linux-keyslots")

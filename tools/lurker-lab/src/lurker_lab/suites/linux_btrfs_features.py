@@ -118,6 +118,12 @@ def observe_exfat_features(guard, native_exfat, unrelated_uid):
     return observe_block_features(guard, native_exfat, unrelated_uid, "exfat", journal)
 
 
+def observe_hammer2_features(guard, native_hammer2, unrelated_uid):
+    journal = {'status': 'unknown', 'observation': 'HAMMER2 volume identity does not report journal state',
+               'filesystem_id': native_hammer2['filesystem_id']}
+    return observe_block_features(guard, native_hammer2, unrelated_uid, 'hammer2', journal)
+
+
 def observe_ntfs_features(guard, native_ntfs, unrelated_uid):
     mount = guard.check(writable=True)
     if (mount['filesystem'] not in {'ntfs3', 'ntfs'} or native_ntfs['filesystem'] != 'ntfs'

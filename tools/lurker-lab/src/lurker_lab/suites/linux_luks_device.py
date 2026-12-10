@@ -3,7 +3,10 @@
 import os
 from pathlib import Path
 import secrets
+import shutil
 
+from lurker_lab.common.records import sha256_file
+from lurker_lab.environment.protected_install import trusted_path
 from .age_passphrase import terminal_check
 from .capacity import allocation_capacity
 from .catalog import LINUX, assertion, key_for
@@ -11,7 +14,7 @@ from .gentoo_device_case import UfsDeviceFixture, exercise_payload
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter
-from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features,
+from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
                                    observe_ntfs_features, observe_ufs1_features, observe_ufs2_features,
                                    observe_xfs_features)
 from .linux_guard import administrator_python
@@ -35,7 +38,7 @@ PHASES = ('write', 'append', 'verify')
 FORMATS = {'luks': 'luks2', 'luks1': 'luks1', 'veracrypt': 'tcrypt'}
 OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features,
                     'exfat': observe_exfat_features, 'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features,
-                    'ufs2': observe_ufs2_features}
+                    'ufs2': observe_ufs2_features, 'hammer2': observe_hammer2_features}
 
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
@@ -49,6 +52,8 @@ def luks_device_recipe(host, filesystem, *, backend='luks'):
         steps += [assertion('ufs-module-selected'), assertion('ufs-formatter-ready')]
     if filesystem == 'ufs2':
         steps += [assertion('corrected-ufs2-driver-match'), assertion('ufs-formatter-ready')]
+    if filesystem == 'hammer2':
+        steps.append(assertion('hammer2-formatter-ready'))
     steps += [assertion(name) for name in (
         'sqlite-runtime-ready', 'pinned-inputs-match', 'storage-inventory-readable',
         'device-fixture-ready', 'device-identity-before-create', 'create-terminal-protocol',
@@ -160,6 +165,17 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
             case.block('setup', {'capability': 'tool.makefs-freebsd', 'observed': formatter})
         case.add_evidence('ufs-formatter', formatter)
         case.check('ufs-formatter-ready', True)
+    if filesystem == 'hammer2':
+        path = shutil.which('newfs_hammer2', path='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin')
+        try:
+            if path is None:
+                raise ValueError('newfs_hammer2 is absent from the native system paths')
+            trusted_path(Path(path))
+            formatter = {'path': path, 'sha256': sha256_file(path)}
+        except (OSError, ValueError) as error:
+            case.block('setup', {'capability': 'tool.newfs_hammer2', 'problem': str(error)})
+        case.add_evidence('hammer2-formatter', formatter)
+        case.check('hammer2-formatter-ready', True)
     require_sqlite_runtime(case, inputs, environment)
     payload = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, initial = capture_storage(case, inputs, identity, environment, 'storage-before')
