@@ -9,7 +9,7 @@ from .directory_credential_recipe import directory_credential_recipe
 from .catalog import LINUX
 from .directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe, writable_fuse
 from .linux_guard import administrator_python, root_path
-from .linux_plain_btrfs import administrator_plain_btrfs_source, plain_tool
+from .linux_plain_btrfs import FORMATTERS, administrator_plain_btrfs_source, plain_tool
 from .linux_state import mount_inventory, storage_restored
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
@@ -31,14 +31,15 @@ class LinuxPreferences(DirectoryPreferences):
 
     def __init__(self, case, inputs, identity, state, owner):
         super().__init__(case, inputs, identity, state, owner)
+        self.filesystem = case.recipe['parameters'].get('filesystem', 'btrfs')
         try:
             self.sudo = str(root_path(identity.sudo))
             self.admin = administrator_python()
-            for name in ('mkfs.btrfs', 'mount', 'umount'):
+            for name in (FORMATTERS[self.filesystem][0], 'mount', 'umount'):
                 plain_tool(name)
         except (OSError, ValueError) as error:
-            case.block('setup', {'capability': 'linux.plain-btrfs-tools', 'problem': str(error)})
-        self.program = administrator_plain_btrfs_source()
+            case.block('setup', {'capability': f'linux.plain-{self.filesystem}-tools', 'problem': str(error)})
+        self.program = administrator_plain_btrfs_source(self.filesystem)
 
     def mount_identity(self):
         descriptor = open_mount_directory(str(self.point))

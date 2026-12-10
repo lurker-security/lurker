@@ -8,6 +8,7 @@ from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
+from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
 from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
 from .dragonfly_preferences import dragonfly_preferences_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
@@ -244,7 +245,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-preferences":
             additions.extend(linux_preferences_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == "linux-directory":
-            additions.extend(linux_directory_lifecycle_recipe(host, backend) for backend in DIRECTORY_ENGINES)
+            additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem)
+                             for backend in DIRECTORY_ENGINES for filesystem in DIRECTORY_BACKINGS)
         if suite in {"storage", "implemented"}:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":

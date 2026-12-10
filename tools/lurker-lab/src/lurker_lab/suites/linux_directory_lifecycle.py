@@ -11,6 +11,7 @@ from .directory_preferences import directory_preferences_recipe
 from .linux_directory_access import directory_access_and_features
 from .linux_directory_payload import directory_payload_actions
 from .linux_preferences import LinuxPreferences
+from .linux_plain_btrfs import FORMATTERS
 from .opensuse_ufs2_access import unrelated_account
 from .payload_spec import storage_sources
 from .qualification_scope import DIRECTORY_ENGINES
@@ -21,14 +22,16 @@ OPERATION = 'linux-directory-lifecycle'
 PHASES = ('write', 'append', 'verify')
 
 
-def linux_directory_lifecycle_recipe(host, backend):
-    if host not in LINUX or backend not in DIRECTORY_ENGINES:
+def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs'):
+    if host not in LINUX or backend not in DIRECTORY_ENGINES or filesystem not in FORMATTERS:
         raise ValueError('Directory lifecycle requires its assigned Linux host and engine')
-    recipe = directory_preferences_recipe(host, backend, 'btrfs', OPERATION)
+    recipe = directory_preferences_recipe(host, backend, filesystem, OPERATION)
     recipe.update(id='V02', suite='storage', key=recipe['key'].replace('/R02/', '/V02/'))
     recipe['parameters']['inputs'] = storage_sources()
+    if filesystem != 'btrfs':
+        recipe['parameters']['filesystem'] = filesystem
     names = ['installed-artifact-match', 'pinned-inputs-match', 'native-inventory-readable',
-             'plain-btrfs-backing', 'create-terminal-protocol']
+             f'plain-{filesystem}-backing', 'create-terminal-protocol']
     checks = [assertion(name) for name in names]
     checks.extend((assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
     for phase in PHASES:
@@ -43,7 +46,7 @@ def linux_directory_lifecycle_recipe(host, backend):
                                                        'directory-feature-observations-recorded'))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-detached')))
-    checks.extend(assertion(name) for name in ('plain-btrfs-retired', 'native-inventory-restored', 'cleanup-complete'))
+    checks.extend(assertion(name) for name in (f'plain-{filesystem}-retired', 'native-inventory-restored', 'cleanup-complete'))
     recipe['assertions'] = checks
     return recipe
 
@@ -142,7 +145,8 @@ runpy.run_module('lurker_lab.suites.linux_directory_payload',run_name='__main__'
 
 
 def linux_directory_lifecycle_case(case, inputs, identity, state, owner, archive):
-    expected = linux_directory_lifecycle_recipe(identity.host_id, case.recipe['parameters']['backend'])
+    parameters = case.recipe['parameters']
+    expected = linux_directory_lifecycle_recipe(identity.host_id, parameters['backend'], parameters.get('filesystem', 'btrfs'))
     if (identity.system != platform.system() or identity.system != 'Linux'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
