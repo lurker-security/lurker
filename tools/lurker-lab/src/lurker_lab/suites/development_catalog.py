@@ -420,6 +420,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in UFS1_FILE_PACKAGES:
                 additions.extend(storage_case_recipe(host, 'V01', filesystem='ufs1', backend=backend)
                                  for backend in ('luks', 'luks1', 'veracrypt'))
+            if host in UFS1_HOSTS:
+                additions.extend(linux_directory_lifecycle_recipe(host, backend, 'ufs1') for backend in DIRECTORY_ENGINES)
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
             if host in LINUX:
