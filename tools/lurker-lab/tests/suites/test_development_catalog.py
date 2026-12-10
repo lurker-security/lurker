@@ -213,13 +213,21 @@ class DevelopmentCatalogTests(unittest.TestCase):
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-ufs2-namespace")
         self.assertEqual(catalog["kind"], "ufs2-namespace-pilot")
-        self.assertEqual(len(rows), 15 * len(LINUX))
+        self.assertEqual(len(rows), 18 * len(LINUX))
         routes = {row["key"] for row in rows if row["id"] in {"L05", "V01"}}
         self.assertEqual(routes, {f'{host}/{identifier}/{backend}/ufs2/inner/file/mixed/cli/passphrase/aes/default'
                                   for host in LINUX
                                   for identifier, backend in (('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1'), ('V01', 'veracrypt'))}
                          | {f'{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
-                            for host in LINUX for backend in ('cryfs', 'gocryptfs', 'cryptomator')})
+                            for host in LINUX for backend in ('cryfs', 'gocryptfs', 'cryptomator')}
+                         | {f'{host}/V01/{backend}/ufs2/inner/device/mixed/cli/passphrase/aes/default'
+                            for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')})
+        for row in rows:
+            if '/inner/device/' in row['key']:
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'})
+                self.assertIn('corrected-ufs2-driver-match', row['assertions'])
+                self.assertIn('close-verify-native-resources-released', row['assertions'])
         with self.assertRaisesRegex(ValueError, "requires Linux hosts"):
             development_catalog(["openbsd"], "1" * 64, registry, suite="linux-ufs2-namespace")
 
