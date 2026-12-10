@@ -65,6 +65,8 @@ Stock OpenBSD pilot `pilot-20261209T173417Z-4b4f8731` used product `d05832e0` an
 
 Stock OpenBSD pilot `pilot-20261210T012406Z-af22acdc` used product `f90f32c3` and suite `400facfd`. B04 stopped before the build because the CryFS build requires `uv`. B02 and B03 also recorded separate failures in the product source tests. The host released its lock with clean state. Suite `af87536e` adds `uv` to OpenBSD setup. Stock Apply verified native `uv` version `0.13.4` on the same guest.
 
+Stock OpenBSD repeat `pilot-20261210T021923Z-025fcf3a` used the same product and suite `af87536e`. Setup passed with `uv`. B04 built the Rust release and then stopped when product packaging rejected `/usr/local/lib/libffi.so.2.7` for VeraCrypt. B02 and B03 again failed in the product source tests. The result contains two passes, three failures, and six blocked cases. The host released its lock. Offline replay reproduced all seven report files.
+
 ### Installed application cases
 
 | Cases | Work and acceptance |
