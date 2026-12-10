@@ -11,20 +11,14 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 DRAGONFLY_FIXTURE_BASE = '/var/db/lurker-lab/dfly-storage'
 
 
-def observe_dragonfly_mount(request):
+def read_dragonfly_mount(path):
     import ctypes
     import os
     import platform
-    import re
 
     if (os.geteuid() != 0 or platform.system() != 'DragonFly' or platform.machine() != 'x86_64'
-            or ctypes.sizeof(ctypes.c_long) != 8 or not isinstance(request, dict)
-            or set(request) != {'schema', 'lock', 'transaction', 'path'}
-            or type(request['schema']) is not int or request['schema'] != 1
-            or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
-            or request['path'] != f'{DRAGONFLY_FIXTURE_BASE}/{request["transaction"]}/mnt'):
-        raise ValueError('DragonFly mount observation requires its assigned native fixture')
-    guard_owner(request['lock'])
+            or ctypes.sizeof(ctypes.c_long) != 8):
+        raise ValueError('DragonFly native descriptor observation requires its administrator and ABI')
 
     class Statfs(ctypes.Structure):
         # DragonFly sys/mount.h uses 64-bit counters and 16/80-byte names.
@@ -39,7 +33,6 @@ def observe_dragonfly_mount(request):
         raise ValueError('DragonFly native statfs has an unknown ABI')
     native = ctypes.CDLL(None, use_errno=True).fstatfs
     native.argtypes, native.restype = [ctypes.c_int, ctypes.c_void_p], ctypes.c_int
-    path = request['path']
     descriptor = open_mount_directory(path)
     try:
         before = mount_root_metadata(os.fstat(descriptor))
@@ -49,25 +42,39 @@ def observe_dragonfly_mount(request):
         value = Statfs.from_buffer(output)
         names = {name: bytes(getattr(value, name)).decode('utf-8', 'strict') for name in ('mountpoint', 'source', 'filesystem')}
         fsid = bytes(value.fsid).hex()
-        if (not int(fsid, 16) or names['mountpoint'] != path or names['filesystem'] != 'ufs'
-                or re.fullmatch(r'/dev/mapper/lurker_luks1_[0-9]+_[0-9]+_[0-9]+', names['source']) is None
-                or before['uid'] != request['lock']['uid'] or value.flags & 1):
-            raise ValueError('DragonFly administrator statfs does not identify the original writable UFS mount')
+        if not int(fsid, 16) or names['mountpoint'] != path:
+            raise ValueError('DragonFly administrator statfs did not identify the exact mount')
         current = open_mount_directory(path)
         try:
             if mount_root_metadata(os.fstat(current)) != before or mount_root_metadata(os.fstat(descriptor)) != before:
                 raise ValueError('DragonFly mounted directory changed during administrator observation')
         finally:
             os.close(current)
-        guard_owner(request['lock'])
-        return {'schema': 1, 'system': 'DragonFly', 'fsid': fsid, 'readonly': False, 'root': before, **names}
+        return {'schema': 1, 'system': 'DragonFly', 'fsid': fsid, 'readonly': bool(value.flags & 1), 'root': before, **names}
     finally:
         os.close(descriptor)
 
 
+def observe_dragonfly_mount(request):
+    import re
+
+    if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'path'}
+            or type(request['schema']) is not int or request['schema'] != 1
+            or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
+            or request['path'] != f'{DRAGONFLY_FIXTURE_BASE}/{request["transaction"]}/mnt'):
+        raise ValueError('DragonFly mount observation requires its assigned native fixture')
+    owner = guard_owner(request['lock'])
+    current = read_dragonfly_mount(request['path'])
+    if (current['filesystem'] != 'ufs' or current['readonly'] or current['root']['uid'] != owner['uid']
+            or re.fullmatch(r'/dev/mapper/lurker_luks1_[0-9]+_[0-9]+_[0-9]+', current['source']) is None):
+        raise ValueError('DragonFly administrator statfs does not identify the original writable UFS mount')
+    guard_owner(owner)
+    return current
+
+
 def administrator_dragonfly_mount_source():
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
-                 open_mount_directory, mount_root_metadata, observe_dragonfly_mount)
+                 open_mount_directory, mount_root_metadata, read_dragonfly_mount, observe_dragonfly_mount)
     source = '\n'.join(inspect.getsource(function) for function in functions)
     return f'import json,sys\nDRAGONFLY_FIXTURE_BASE={DRAGONFLY_FIXTURE_BASE!r}\n' + source + '''
 try:

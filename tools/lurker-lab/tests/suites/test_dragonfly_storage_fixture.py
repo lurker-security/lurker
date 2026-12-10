@@ -1,12 +1,33 @@
+import ctypes
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from lurker_lab.suites import dragonfly_mount
 from lurker_lab.suites.dragonfly_plain_hammer2 import dragonfly_data_fsid
 from lurker_lab.suites.dragonfly_storage_fixture import DRAGONFLY_FIXTURE_BASE, administrator_dragonfly_fixture_source
 from lurker_lab.suites.dragonfly_storage_fixture import dragonfly_fixture_operation
 
 
 class DragonFlyStorageFixtureTests(unittest.TestCase):
+    def test_held_mount_observer_rejects_a_replaced_directory(self):
+        def native(_descriptor, buffer):
+            offset = ctypes.addressof(buffer)
+            ctypes.memmove(offset + 64, b'\x01' * 8, 8)
+            ctypes.memmove(offset + 104, b'ufs', 3)
+            ctypes.memmove(offset + 120, b'/assigned', 9)
+            source = b'/dev/mapper/lurker_luks1_1_2_3'
+            ctypes.memmove(offset + 218, source, len(source))
+            return 0
+
+        with (patch('platform.system', return_value='DragonFly'), patch('platform.machine', return_value='x86_64'),
+              patch('os.geteuid', return_value=0), patch('ctypes.CDLL', return_value=Mock(fstatfs=Mock(side_effect=native))),
+              patch.object(dragonfly_mount, 'open_mount_directory', side_effect=[20, 21]),
+              patch.object(dragonfly_mount, 'mount_root_metadata', side_effect=lambda value: value),
+              patch('os.fstat', side_effect=[{'inode': 1}, {'inode': 2}]), patch('os.close') as close):
+            with self.assertRaisesRegex(ValueError, 'mounted directory changed'):
+                dragonfly_mount.read_dragonfly_mount('/assigned')
+            self.assertEqual([call.args for call in close.call_args_list], [(21,), (20,)])
+
     def test_hammer2_formatter_selects_the_data_id(self):
         filesystem = 'dcb3c2f1-f444-11f1-8467-010000000000'
         data = 'PFS "DATA"\n    clid dcb3c2ab-f444-11f1-8467-010000000000\n    fsid ' + filesystem + '\n'
