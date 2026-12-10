@@ -19,11 +19,15 @@ def linux_busy_recipe(host, *, backend='luks', identifier='V06'):
     return busy_close_recipe(recipe, 'Failed to unmount filesystem failed.', 'target is busy')
 
 
-def bsd_configured_close_recipe(host):
-    if host not in {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
-        raise ValueError('Configured close requires an implemented BSD native vault')
+def bsd_busy_recipe(host, *, identifier):
+    if host not in {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'} or identifier not in {'V06', 'R04'}:
+        raise ValueError('Busy close requires an assigned BSD native vault and close procedure')
     recipe = storage_smoke_recipe(host, 'S03')
-    recipe.update(id='R04', key=recipe['key'].replace('/S03/', '/R04/', 1))
+    key = recipe['key'].replace('/S03/', f'/{identifier}/', 1)
+    if identifier == 'V06':
+        key = key.replace('/container/', '/inner/', 1)
+        recipe['suite'] = 'storage'
+    recipe.update(id=identifier, key=key)
     return busy_close_recipe(recipe, '/sbin/umount failed', 'Device busy')
 
 

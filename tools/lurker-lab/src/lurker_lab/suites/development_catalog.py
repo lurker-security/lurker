@@ -36,7 +36,7 @@ from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from .linux_block_file_recipe import linux_block_file_recipe
 from .linux_btrfs_recipe import linux_btrfs_recipe
-from .storage_busy_recipe import bsd_configured_close_recipe, linux_busy_recipe
+from .storage_busy_recipe import bsd_busy_recipe, linux_busy_recipe
 from .linux_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
@@ -192,7 +192,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
                 additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in ('luks', 'luks1', 'veracrypt'))
             if host in BSD_STORAGE_HOSTS:
-                additions.append(bsd_configured_close_recipe(host))
+                additions.append(bsd_busy_recipe(host, identifier='R04'))
             if host in BSD_VERACRYPT_ROUTES:
                 additions.append(bsd_veracrypt_keyfile_recipe(host))
             if host == 'netbsd':
@@ -291,6 +291,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
+            if host in BSD_STORAGE_HOSTS:
+                additions.append(storage_case_recipe(host, 'V06'))
             if host in BSD_DESTINATION_ROUTES:
                 additions.extend(bsd_destination_recipe(host, backend) for backend in BSD_DESTINATION_ROUTES[host])
         if suite == 'storage-options':

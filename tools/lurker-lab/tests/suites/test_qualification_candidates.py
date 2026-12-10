@@ -75,8 +75,14 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, focused = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-refusals')
         self.assertEqual(catalog['kind'], 'bsd-file-refusals-pilot')
         cases = [row for row in focused if row['id'].startswith('V')]
-        self.assertEqual(len(cases), 10)
-        self.assertEqual(cases, [row for row in combined if row['id'] in {'V04', 'V07'} and '/inner/file/' in row['key']])
+        self.assertEqual(len(cases), 14)
+        self.assertEqual(cases, [row for row in combined if row['id'] in {'V04', 'V06', 'V07'} and '/inner/file/' in row['key']])
+        busy = [row for row in cases if row['id'] == 'V06']
+        self.assertEqual({row['host'] for row in busy}, set(hosts))
+        for row in busy:
+            self.assertIn(row['key'], refusal_scope_keys(row['host']))
+            self.assertIn('busy-close-native-storage-unchanged', row['assertions'])
+            self.assertNotIn('configured-source-protected', row['assertions'])
         with self.assertRaisesRegex(ValueError, 'requires native BSD hosts'):
             development_catalog(['debian'], '1' * 64, self.registered, suite='bsd-file-refusals')
 
@@ -98,7 +104,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_bsd_directory_busy_close_releases_the_consumer_before_reopen(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
-        routes = [row for row in rows if row['id'] == 'V06']
+        routes = [row for row in rows if row['id'] == 'V06' and '/file-backed-dir/' in row['key']]
         self.assertEqual(len(routes), 9)
         for host in hosts:
             expected = {key for key in refusal_scope_keys(host) if '/V06/' in key and '/file-backed-dir/' in key}
