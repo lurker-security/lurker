@@ -112,6 +112,8 @@ def required_capabilities(recipe):
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe['operation'] == 'linux-luks-device':
         filesystem = recipe['parameters']['profile']['filesystem']
+        if filesystem == 'ufs2':
+            return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'host.linux-ufs2'}
         driver = {'ufs1': 'ufs'}.get(filesystem, filesystem)
         return {'kernel.module.dm_crypt'} if driver == 'ntfs' else {'kernel.module.dm_crypt', 'kernel.module.' + driver}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:

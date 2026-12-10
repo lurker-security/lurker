@@ -12,11 +12,12 @@ from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter
 from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features,
-                                   observe_ntfs_features, observe_ufs1_features, observe_xfs_features)
+                                   observe_ntfs_features, observe_ufs1_features, observe_ufs2_features,
+                                   observe_xfs_features)
 from .linux_guard import administrator_python
 from .linux_ntfs_case import require_native_ntfs
 from .linux_ufs_device_fixture import DEVICE_BASES, UFS1_DEVICE_HOSTS, UFS_DEVICE_BYTES
-from .linux_ufs_module import admit_writable_ufs1, read_ufs_formatter, read_ufs_module
+from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
 from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions
 from .native_probe import NativeProbeTimeout
@@ -33,7 +34,8 @@ OPERATION = 'linux-luks-device'
 PHASES = ('write', 'append', 'verify')
 FORMATS = {'luks': 'luks2', 'luks1': 'luks1', 'veracrypt': 'tcrypt'}
 OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features,
-                    'exfat': observe_exfat_features, 'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features}
+                    'exfat': observe_exfat_features, 'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features,
+                    'ufs2': observe_ufs2_features}
 
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
@@ -46,6 +48,8 @@ def luks_device_recipe(host, filesystem, *, backend='luks'):
         steps.append(assertion('native-ntfs-ready'))
     if filesystem == 'ufs1':
         steps += [assertion('ufs-module-selected'), assertion('ufs-formatter-ready')]
+    if filesystem == 'ufs2':
+        steps += [assertion('corrected-ufs2-driver-match'), assertion('ufs-formatter-ready')]
     steps += [assertion(name) for name in (
         'sqlite-runtime-ready', 'pinned-inputs-match', 'storage-inventory-readable',
         'device-fixture-ready', 'device-identity-before-create', 'create-terminal-protocol',
@@ -135,12 +139,19 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
     except (KeyError, OSError, ValueError) as error:
         case.block('setup', {'capability': 'native-luks-device-caller-access', 'error': str(error)})
     environment = private_environment(case, inputs)
-    driver = require_native_ntfs(case, identity, environment) if filesystem == 'ntfs' else filesystem
+    drivers = {filesystem}
+    ufs2_driver_sha256 = None
+    if filesystem == 'ntfs':
+        drivers = {require_native_ntfs(case, identity, environment)}
     if filesystem == 'exfat':
         require_exfat_formatter(case)
     if filesystem == 'ufs1':
-        driver = 'ufs'
+        drivers = {'ufs'}
         module_sha256 = admit_writable_ufs1(case, identity)
+    if filesystem == 'ufs2':
+        drivers = {'fuse', 'fuse.ufs'}
+        ufs2_driver_sha256 = admit_corrected_ufs2_driver(case, inputs)
+    if filesystem in {'ufs1', 'ufs2'}:
         formatter = read_ufs_formatter(environment)
         if not formatter['ready']:
             case.block('setup', {'capability': 'tool.makefs-freebsd', 'observed': formatter})
@@ -152,7 +163,8 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
     if initial.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory'})
     case.check('storage-inventory-readable', True)
-    fixture = UfsDeviceFixture(case, identity, owner, environment, python, filesystem=filesystem, luks_format=luks_format)
+    fixture = UfsDeviceFixture(case, identity, owner, environment, python, filesystem=filesystem,
+                               luks_format=luks_format, ufs2_driver_sha256=ufs2_driver_sha256)
     cli = [identity.sudo, '-n', '--', binary]
     secret = secrets.token_urlsafe(32).encode('ascii')
 
@@ -192,9 +204,9 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
             terminal('open-' + phase, ['mount', '--type', open_type, loop, point], [passphrase_prompt])
             mounted = fixture.observe('mounted')
             current_fs = {name: value for name, value in (mounted or {}).get(filesystem, {}).items()
-                          if name not in {'device', 'device_path'}}
+                          if name not in {'device', 'device_path', 'mount_id', 'mapper', 'driver'}}
             case.check('open-' + phase + '-mounted-chain-match', mounted is not None and mounted['profile'] == profile
-                       and mounted['mount']['filesystem'] == driver and bool(current_fs) and first_fs in (None, current_fs))
+                       and mounted['mount']['filesystem'] in drivers and bool(current_fs) and first_fs in (None, current_fs))
             if filesystem == 'ufs1':
                 loaded = read_ufs_module(identity, require_loaded=True)
                 case.add_evidence('ufs-loaded-driver-' + phase, loaded)

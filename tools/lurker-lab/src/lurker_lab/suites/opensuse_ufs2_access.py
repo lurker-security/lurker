@@ -134,7 +134,8 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="
     if (filesystem not in {"ufs1", "ufs2", "btrfs", "ext4", "xfs", "ntfs", "exfat"} or phase not in admitted_phases
             or fixture.state["status"] != "open" or fixture.state["next_phase"] != ("write", "append", "verify").index(phase)
             or (filesystem == 'ufs2' and fixture.identity.host_id != 'opensuse'
-                and case.recipe.get('operation') != 'linux-ufs2-namespace')
+                and case.recipe.get('operation') not in {'linux-ufs2-namespace', 'linux-luks-device'})
+            or filesystem == 'ufs2' and fixture.state['current_chain']['mount']['filesystem'] not in {'fuse', 'fuse.ufs'}
             or filesystem == "ntfs" and fixture.state["current_chain"]["mount"]["filesystem"] not in {"ntfs", "ntfs3"}
             or filesystem not in {"ufs2", "ntfs"} and fixture.state["current_chain"]["mount"]["filesystem"] != native_filesystem):
         raise ValueError("Linux access check requires its original open filesystem and phase")

@@ -64,7 +64,7 @@ class OpenSuseUfs2AccessTests(unittest.TestCase):
                                 '65534', '65533', '-I', '-S', '-B', '-c', UNRELATED_ACCESS, self.mount['mountpoint'], 'payload'])
 
     def test_original_reopen_checks_owner_bytes_and_drops_credentials_before_foreign_open(self):
-        mount = self.mount | {"root": {"uid": os.getuid(), "gid": os.getgid(), "mode": 0o40700}}
+        mount = self.mount | {"filesystem": "fuse.ufs", "root": {"uid": os.getuid(), "gid": os.getgid(), "mode": 0o40700}}
         guard = MagicMock(path=mount["mountpoint"])
         guard.__enter__.return_value = guard
         guard.check.return_value = mount
@@ -80,11 +80,11 @@ class OpenSuseUfs2AccessTests(unittest.TestCase):
                 "argv": [], "exit": 0, "duration_ms": 1, "log": str(log),
                 "published_log": "logs/foreign.txt", "status": "completed",
             }
-            case = Mock(work=root, retained=[])
+            case = Mock(work=root, retained=[], recipe={'operation': 'linux-luks-device'})
             case.operation.return_value = operation
             fixture = SimpleNamespace(
-                identity=SimpleNamespace(host_id="opensuse", uid=os.getuid(), sudo="/usr/bin/sudo"),
-                claim={"gid": os.getgid()}, state={"status": "open", "next_phase": 2},
+                identity=SimpleNamespace(host_id="debian", uid=os.getuid(), sudo="/usr/bin/sudo"),
+                claim={"gid": os.getgid()}, state={"status": "open", "next_phase": 2, "current_chain": {"mount": mount}},
                 mount_guard=lambda: guard, environment={}, python="/usr/bin/python3",
             )
             with (patch('lurker_lab.suites.opensuse_ufs2_access.root_path', side_effect=lambda value, **_: Path(value)),
