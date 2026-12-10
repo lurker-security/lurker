@@ -1,4 +1,4 @@
-"""Test a rejected passphrase against the original closed LUKS fixture."""
+"""Test a rejected passphrase against a closed native LUKS or VeraCrypt fixture."""
 
 import os
 
@@ -15,14 +15,14 @@ def observe_wrong_luks_passphrase(case, frontend, fixture, passphrase):
     case.guard()
     offset = len(case.steps)
     claim = fixture.claim
-    backend = "luks1" if claim.get("luks_format") == "luks1" else "luks"
+    backend = {'luks1': 'luks1', 'tcrypt': 'veracrypt'}.get(claim.get('luks_format'), 'luks')
     if (case.recipe != linux_luks_refusal_recipe(fixture.identity.host_id, backend=backend)
             or case.status != "PASS" or case.retained or fixture.case is not case or fixture.uncertain
             or [step["id"] for step in case.recipe["assertions"][offset:offset + len(WRONG_OPEN_ASSERTIONS)]]
             != list(WRONG_OPEN_ASSERTIONS)
             or fixture.state["status"] != "closed" or fixture.state["next_phase"] != 1
             or frontend.last_dispatched != "close-write" or frontend.next_action != 3):
-        raise ValueError("Wrong-passphrase V04 requires its original closed LUKS fixture")
+        raise ValueError("Wrong-passphrase V04 requires its original closed native fixture")
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence("wrong-open-installed-source", installed)
     case.check(WRONG_OPEN_ASSERTIONS[0], installed.get("bytes_match") is True and installed.get("admin_owned") is True)
@@ -43,7 +43,7 @@ def wrong_luks_passphrase_on_image(case, frontend, fixture, claim, directory, pa
     case.check(WRONG_OPEN_ASSERTIONS[1], original is not None)
 
     image, mountpoint = claim["image"], claim["mountpoint"]
-    open_backend = "luks1" if claim.get("luks_format") == "luks1" else None
+    open_backend = {'luks1': 'luks1', 'tcrypt': 'veracrypt'}.get(claim.get('luks_format'))
     context = linux_prompt_context(fixture.identity.host_id, "open-write", image, mountpoint, fixture.owner,
                                    claim["source"], lease_tools=frontend.lease_tools, wrong_passphrase=True,
                                    open_backend=open_backend)

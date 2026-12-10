@@ -49,8 +49,8 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
                                    or lease_tools is None):
         raise ValueError("Linux filesystem selection requires the installed create command and proof")
     if (type(wrong_passphrase) is not bool
-            or wrong_passphrase and (action != "open-write" or lease_tools is None or open_backend == 'veracrypt')):
-        raise ValueError("wrong-passphrase retries require the installed explicit LUKS open")
+            or wrong_passphrase and (action != "open-write" or lease_tools is None)):
+        raise ValueError("wrong-passphrase retries require the installed explicit native open")
     if create_profile is not None:
         veracrypt = isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt'
         if veracrypt:

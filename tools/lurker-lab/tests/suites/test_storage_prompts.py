@@ -11,7 +11,7 @@ from lurker_lab.common.records import atomic_json
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.storage_commands import storage_cli_command
-from lurker_lab.suites.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,
+from lurker_lab.suites.storage_prompts import (LinuxStoragePrompts,linux_prompt_context,storage_prompt_sequence,
                                                validate_linux_prompt_context)
 from lurker_lab.suites.terminal_protocol import terminal_prompt
 from lurker_lab.suites.terminal import execute_terminal
@@ -72,9 +72,10 @@ class StoragePromptControls(unittest.TestCase):
         self.assertEqual(validate_linux_prompt_context(context), context)
         veracrypt = context | {'open_backend': 'veracrypt'}
         self.assertEqual(validate_linux_prompt_context(veracrypt), veracrypt)
+        wrong_veracrypt = veracrypt | {'wrong_passphrase': True}
+        self.assertEqual(storage_prompt_sequence(validate_linux_prompt_context(wrong_veracrypt)), ['linux-open'] * 3)
         for changed in (base | {'open_backend': 'luks1'}, context | {'open_backend': 'auto'},
-                        context | {'action': 'open-append'}, base | {'open_backend': 'veracrypt'},
-                        veracrypt | {'wrong_passphrase': True}):
+                        context | {'action': 'open-append'}, base | {'open_backend': 'veracrypt'}):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(changed)
 
@@ -185,7 +186,7 @@ class StoragePromptControls(unittest.TestCase):
             matcher.submitted()
         self.assertEqual(matcher.match(self.prompt("/dev/loop8"), 3), "unexpected-credential-prompt")
         for changed in (self.context("open-write"), self.context(), self.context("open-append")):
-            with self.assertRaisesRegex(ValueError, "installed explicit LUKS open"):
+            with self.assertRaisesRegex(ValueError, "installed explicit native open"):
                 validate_linux_prompt_context(changed | {"wrong_passphrase": True})
 
     def test_open_rejects_foreign_boot_source_extent_node_access_and_extra_native_text(self):

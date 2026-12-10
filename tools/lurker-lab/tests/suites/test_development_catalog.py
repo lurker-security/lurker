@@ -29,10 +29,15 @@ class DevelopmentCatalogTests(unittest.TestCase):
                              ["reopened-btrfs-owner-access", "reopened-btrfs-unrelated-access-denied",
                               "btrfs-feature-observations-recorded"])
         refused = [row for row in rows if row["id"] == "V04"]
-        self.assertEqual({row["host"] for row in refused}, LINUX)
-        self.assertEqual(len(refused), len(LINUX))
+        self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in refused},
+                         {(host, backend) for host in LINUX for backend in ('luks', 'veracrypt')})
+        self.assertEqual(len(refused), 2 * len(LINUX))
         for row in refused:
             self.assertIn(row["key"], refusal_scope_keys(row["host"]))
+            if '/veracrypt/' in row['key']:
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(recipe['parameters']['private_diagnostics']['wrong-passphrase']['no-key'],
+                                 'No device header detected with this passphrase.')
             checkpoint = row["assertions"].index("close-write-native-resources-released")
             self.assertEqual(row["assertions"][checkpoint + 1], "wrong-open-installed-source-match")
             self.assertEqual(row["assertions"][checkpoint + 7], "open-append-installed-source-match")

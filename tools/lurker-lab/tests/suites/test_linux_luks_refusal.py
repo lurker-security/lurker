@@ -64,7 +64,7 @@ class LuksCredentialRefusalControls(unittest.TestCase):
 
     def test_explicit_luks1_wrong_passphrase_is_bound_to_the_closed_original(self):
         self.fixture.claim["luks_format"] = "luks1"
-        with self.assertRaisesRegex(ValueError, "original closed LUKS fixture"):
+        with self.assertRaisesRegex(ValueError, "original closed native fixture"):
             self.run_refusal()
         self.case.private_terminal_operation.assert_not_called()
 
