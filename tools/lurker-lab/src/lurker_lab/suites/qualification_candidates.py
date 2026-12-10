@@ -2,7 +2,7 @@
 
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX
-from .development_catalog import DEVELOPMENT_SUITES, DISTRIBUTION_CASES, development_catalog
+from .development_catalog import DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES, development_catalog
 from .schema import plan_row
 from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 
@@ -37,6 +37,7 @@ SELECTION_HOSTS = {
     "macos-directory": {"macos"},
     "macos-preferences": {"macos"},
     "linux-luks-metadata": LINUX,
+    "directory-metadata": DIRECTORY_METADATA_HOSTS,
     "storage-options": STORAGE_OPTION_HOSTS,
 }
 

@@ -7,16 +7,29 @@ from unittest.mock import patch
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.catalog import LINUX, qualification_catalog
-from lurker_lab.suites.development_catalog import development_catalog
+from lurker_lab.suites.development_catalog import DIRECTORY_METADATA_HOSTS, development_catalog
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
+from lurker_lab.suites.qualification_scope import metadata_scope_keys
 from lurker_lab.suites.worker import required_capabilities
 
 
 class QualificationCandidateTests(unittest.TestCase):
     def setUp(self):
         self.registered = {host: supported_operations(host) for host in HOST_IDS}
+
+    def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
+        hosts = sorted(DIRECTORY_METADATA_HOSTS)
+        catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
+        self.assertEqual(catalog['kind'], 'directory-metadata-pilot')
+        profiles = [row for row in rows if row['id'] == 'V09']
+        self.assertEqual(len(profiles), 2 * len(hosts))
+        for host in hosts:
+            expected = {key for key in metadata_scope_keys(host) if key.split('/')[2] in ('gocryptfs', 'cryptomator')}
+            self.assertEqual({row['key'] for row in profiles if row['host'] == host}, expected)
+        _, linux = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-directory')
+        self.assertEqual([row for row in profiles if row['host'] in LINUX], [row for row in linux if row['id'] == 'V09'])
 
     def test_round_contains_platform_and_regression_recipes_with_their_dependencies(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)

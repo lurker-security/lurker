@@ -4,6 +4,7 @@ import os
 import platform
 
 from .directory_credential_recipe import directory_credential_recipe
+from .directory_profile import directory_profile_recipe
 
 from .directory_preferences import (DirectoryPreferences, case_sessions, directory_destination_recipe,
                                     directory_preferences_recipe, registered_native_mount_matches,
@@ -85,6 +86,8 @@ def freebsd_preferences_case(case, inputs, identity, state, owner):
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V07':
         expected = directory_destination_recipe(expected)
+    elif case.recipe['id'] == 'V09':
+        expected = directory_profile_recipe(expected)
     if (identity.system != 'FreeBSD' or platform.system() != 'FreeBSD' or identity.host_id != 'freebsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):

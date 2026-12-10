@@ -7,7 +7,7 @@ from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
-from .directory_profile import PROFILE_READERS
+from .directory_profile import PROFILE_READERS, directory_profile_recipe
 from .linux_directory_profile import linux_directory_profile_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
 from .linux_directory_busy import linux_directory_busy_recipe
@@ -81,7 +81,8 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
-                      "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata", "storage-options")
+                      "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
+                      "directory-metadata", "storage-options")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
@@ -98,11 +99,13 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "linux-preferences-pilot": "linux-preferences",
                   "linux-directory-pilot": "linux-directory",
                   "luks-metadata-pilot": "linux-luks-metadata",
+                  "directory-metadata-pilot": "directory-metadata",
                   "storage-options-pilot": "storage-options"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 BSD_STORAGE_HOSTS = {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}
 STORAGE_HOSTS = LINUX | BSD_STORAGE_HOSTS
+DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'dragonflybsd'}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -138,6 +141,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("keyslot development selection requires Linux hosts")
     if suite == 'linux-luks-metadata' and not set(hosts) <= LINUX:
         raise ValueError('LUKS metadata development selection requires Linux hosts')
+    if suite == 'directory-metadata' and not set(hosts) <= DIRECTORY_METADATA_HOSTS:
+        raise ValueError('Directory metadata selection requires a Linux, FreeBSD or DragonFly host')
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
         raise ValueError("cross-mode development selection requires Linux hosts")
     if suite == "linux-ufs2-namespace" and not set(hosts) <= LINUX:
@@ -271,6 +276,12 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(keyslot_payload_recipe(host, backend) for backend in ("luks1", "luks"))
         if suite == 'linux-luks-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
+        if suite == 'directory-metadata':
+            if host in LINUX:
+                additions.extend(linux_directory_profile_recipe(host, backend) for backend in PROFILE_READERS)
+            else:
+                preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
+                additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)
         if suite == 'storage-options':
             additions.append(storage_options_recipe(host))
             if host == 'freebsd':
