@@ -1,4 +1,4 @@
-"""Own one plain NetBSD FFSv2 image for an installed directory case."""
+"""Own one plain NetBSD FFS image for an installed directory case."""
 
 import fcntl
 import inspect
@@ -47,7 +47,8 @@ def plain_ffs_mount(claim, output):
     if not selected:
         return None
     if (len(selected) != 1 or selected[0]['target'] != target or selected[0]['source'] != source
-            or selected[0]['type'] != 'ffs' or 'read-only' in selected[0]['flags']):
+            or selected[0]['type'] != 'ffs' or 'read-only' in selected[0]['flags']
+            or claim.get('filesystem') == 'ufs1' and 'log' not in selected[0]['flags']):
         raise ValueError('NetBSD plain FFS mount differs from the assigned writable vnode')
     return selected[0]
 
@@ -73,14 +74,15 @@ def plain_ffs_observation(claim, mount, output):
             or block.st_uid != 0 or raw_node.st_uid != 0 or os.minor(block.st_rdev) != os.minor(raw_node.st_rdev)
             or root['device'] != block.st_rdev or root['uid'] != 0 or not stat.S_ISDIR(root['mode'])):
         raise ValueError('NetBSD plain FFS root and vnode device do not identify the same backing')
-    superblock = ffs_superblock_identity(output(['/usr/sbin/dumpfs', '-s', raw]), raw, provider='vnd')
+    superblock = ffs_superblock_identity(output(['/usr/sbin/dumpfs', '-s', raw]), raw, provider='vnd',
+                                         filesystem=claim.get('filesystem', 'ufs2'))
     if plain_ffs_vnode(claim) != vnode or plain_ffs_mount(claim, output(['/sbin/mount'])) != mount:
         raise ValueError('NetBSD plain FFS changed during native observation')
     return {'vnode': vnode, 'mount': mount, 'root': root, 'superblock': superblock}
 
 
-def netbsd_plain_ffs_operation(request):
-    if (platform.system() != 'NetBSD' or platform.machine() not in {'amd64', 'x86_64'}
+def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
+    if (filesystem not in ('ufs1', 'ufs2') or platform.system() != 'NetBSD' or platform.machine() not in {'amd64', 'x86_64'}
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
@@ -139,18 +141,22 @@ def netbsd_plain_ffs_operation(request):
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source,
                      'source_parent': str(journal), 'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat()),
                      'gid': pwd.getpwuid(owner['uid']).pw_gid, 'unit': unit}
+            if filesystem == 'ufs1':
+                claim['filesystem'] = filesystem
             save_record(claim_path, claim)
-            output(['/sbin/newfs', '-F', '-O', '2', '-S', '512', '-s', str(NETBSD_PLAIN_FFS_BYTES // 512),
+            output(['/sbin/newfs', '-F', '-O', filesystem[-1], '-S', '512', '-s', str(NETBSD_PLAIN_FFS_BYTES // 512),
                     '-b', '32768', '-f', '4096', str(image)])
             if storage_source_record(image.lstat()) != source or not idle(unit):
                 raise ValueError('NetBSD image or unallocated vnode changed before attach')
             output(['/usr/sbin/vndconfig', '-c', unit, str(image)])
             plain_ffs_vnode(claim)
-            output(['/sbin/mount', '-t', 'ffs', '/dev/' + unit + 'd', str(backing)])
+            options = ['-o', 'log'] if filesystem == 'ufs1' else []
+            output(['/sbin/mount', '-t', 'ffs', *options, '/dev/' + unit + 'd', str(backing)])
         else:
             claim = load_json(root_path(claim_path, single=True).read_bytes())
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
                     or claim['source_parent'] != str(journal) or claim['mountpoint'] != str(backing)
+                    or claim.get('filesystem', 'ufs2') != filesystem
                     or re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', claim['unit']) is None):
                 raise ValueError('NetBSD plain FFS differs from its original transaction')
             if retired_path.exists():
@@ -199,7 +205,9 @@ def netbsd_plain_ffs_operation(request):
         os.close(descriptor)
 
 
-def administrator_netbsd_plain_ffs_source():
+def administrator_netbsd_plain_ffs_source(filesystem='ufs2'):
+    if filesystem not in ('ufs1', 'ufs2'):
+        raise ValueError('Plain NetBSD backing requires FFSv1 or FFSv2')
     source = ('import fcntl,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
               'from pathlib import Path\n_probe_children=[]\n')
     source += f'NETBSD_PLAIN_FFS_BASE={NETBSD_PLAIN_FFS_BASE!r}\nNETBSD_PLAIN_FFS_BYTES={NETBSD_PLAIN_FFS_BYTES}\n'
@@ -209,13 +217,13 @@ def administrator_netbsd_plain_ffs_source():
                  ffs_superblock_identity, netbsd_storage_released, plain_ffs_vnode_idle, plain_ffs_mount,
                  plain_ffs_vnode, plain_ffs_observation, netbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
-    source += '''
+    source += f'''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('NetBSD plain FFS request exceeds its bound')
- print(json.dumps(netbsd_plain_ffs_operation(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(netbsd_plain_ffs_operation(load_json(raw),filesystem={filesystem!r}),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
- print(json.dumps({'schema':1,'status':'refused','problem':str(error)},sort_keys=True),flush=True)
+ print(json.dumps({{'schema':1,'status':'refused','problem':str(error)}},sort_keys=True),flush=True)
  raise SystemExit(1)
 finally:
  while any(child.poll() is None for child in _probe_children):time.sleep(0.05)
