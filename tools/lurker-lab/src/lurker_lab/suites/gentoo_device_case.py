@@ -45,13 +45,15 @@ def verify_portage_installation(case, inputs, identity, state):
 
 
 class UfsDeviceFixture:
-    def __init__(self, case, identity, owner, environment, python, *, filesystem='ufs1', luks_format='luks2'):
+    def __init__(self, case, identity, owner, environment, python, *, filesystem='ufs1', luks_format='luks2',
+                 ufs2_driver_sha256=None):
         self.case, self.identity, self.environment = case, identity, environment
         self.owner = load_json(json_bytes(owner))
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.python = python
         self.filesystem = filesystem
         self.luks_format = luks_format
+        self.ufs2_driver_sha256 = ufs2_driver_sha256
         self.base = DEVICE_BASES[filesystem]
         self.claim = None
         self.state = None
@@ -65,8 +67,10 @@ class UfsDeviceFixture:
         label = 'device-' + str(self.sequence) + '-' + action
         request = {'schema': 1, 'lock': self.owner, 'transaction': self.transaction, 'action': action}
         operation = self.case.cleanup_operation if cleanup else self.case.operation
+        program = administrator_ufs_device_source(filesystem=self.filesystem, luks_format=self.luks_format,
+                                                  ufs2_driver_sha256=self.ufs2_driver_sha256)
         result = operation(label, [self.identity.sudo, '-n', self.python, '-I', '-S', '-B',
-                                  '-c', administrator_ufs_device_source(filesystem=self.filesystem, luks_format=self.luks_format)],
+                                  '-c', program],
                            self.case.work, self.environment,
                            timeout_seconds=120, control_input=json_bytes(request))
         if result['status'] != 'completed' or result['exit'] != 0 or self.case.retained:
@@ -82,6 +86,7 @@ class UfsDeviceFixture:
             if (value['schema'] != 1 or value['action'] != action or 'lock' in claim
                     or claim.get('filesystem', 'ufs1') != self.filesystem
                     or claim.get('luks_format', 'luks2') != self.luks_format
+                    or claim.get('ufs2_driver_sha256') != self.ufs2_driver_sha256
                     or claim['transaction'] != self.transaction or claim['mountpoint'] != expected_root + '/mnt'
                     or claim['image'] != expected_root + '/journal/image'
                     or not re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})', claim['loop']['loop'])
