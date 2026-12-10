@@ -48,7 +48,8 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertNotIn('B01–B06, S01–S04, S08 or E01–E11 recipes', gaps)
         self.assertIn("11 full S05 procedures, starting with archlinux/S05", gaps)
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
-        self.assertIn("R01–R08 procedures, starting with archlinux/R06", gaps)
+        self.assertIn("R01–R08 procedures, starting with dragonflybsd/R03", gaps)
+        self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, LINUX)
         self.assertNotIn("R02 default directory routes", gaps)
         default_hammer2 = "dragonflybsd/R02/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
         wrong_hammer2 = [row | {"key": default_hammer2.replace("/hammer2/", "/ufs2/")} if row["key"] == default_hammer2 else row

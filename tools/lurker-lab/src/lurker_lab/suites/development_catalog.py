@@ -13,7 +13,7 @@ from .directory_credential_recipe import directory_credential_recipe, macos_cred
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
-from .desktop_storage_recipe import desktop_storage_recipe
+from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_abi import dragonfly_abi_recipe
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
                            cms_shared_recipe, gpg_mixed_recipe, gpg_passphrase_recipe,
@@ -158,6 +158,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in LINUX:
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
                 additions.append(linux_busy_recipe(host, identifier='R04'))
+                additions.append(desktop_handoff_recipe(host))
                 additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
                 additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in ('luks', 'luks1', 'veracrypt'))
             if host in BSD_STORAGE_HOSTS:

@@ -110,6 +110,15 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 self.assertNotIn('created-backend-match', checks)
                 self.assertIn('open-write-source-chain-match', checks)
             self.assertEqual(required_capabilities(recipe), capabilities)
+        handoff = [row for row in rows if row['id'] == 'R06']
+        self.assertEqual({row['key'] for row in handoff},
+                         {f'{host}/R06/luks/btrfs/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default'
+                          for host in LINUX})
+        for row in handoff:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['operation'], 'desktop-storage')
+            self.assertIn('frontend-handoff-bound', row['assertions'])
+            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.btrfs'})
         preferences = [row for row in rows if row['id'] == 'R02']
         self.assertEqual(len(preferences), 9)
         self.assertEqual({row['host'] for row in preferences}, {'dragonflybsd', 'freebsd', 'netbsd', 'openbsd'})
@@ -152,7 +161,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(required_capabilities(catalog['recipes'][row['recipe_sha256']]),
                              capabilities)
         self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes)
-                         + len(preferences) + len(credentials) + len(keyfiles))
+                         + len(preferences) + len(handoff) + len(credentials) + len(keyfiles))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')
