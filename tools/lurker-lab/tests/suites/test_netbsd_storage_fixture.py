@@ -77,3 +77,30 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
                 self.assertEqual(request("inspect")["state"]["pending_action"], "observe-open-append")
                 with self.assertRaisesRegex(ValueError, "uncertain"):
                     request("retire")
+
+    def test_configured_close_has_a_protected_cgd_source_directory(self):
+        prefix = "lurker_lab.suites.netbsd_storage_fixture."
+        owner = {"uid": os.getuid()}
+        request = {"schema": 1, "action": "prepare", "lock": owner, "transaction": "b" * 32}
+
+        def directory(path, mode=0o700):
+            path.mkdir(mode=mode, exist_ok=True)
+            path.chmod(mode)
+            return path
+
+        with tempfile.TemporaryDirectory() as temporary:
+            with (patch(prefix + "NETBSD_FIXTURE_BASE", str(Path(temporary) / "fixtures")),
+                  patch(prefix + "guard_owner", return_value=owner),
+                  patch(prefix + "root_path", side_effect=lambda path, *args, **kwargs: path),
+                  patch(prefix + "root_directory", side_effect=directory) as protected,
+                  patch(prefix + "save_record", side_effect=atomic_json),
+                  patch(prefix + "netbsd_fixture_mounts"),
+                  patch(prefix + "netbsd_storage_released", return_value={"kernel_cgd": 0})):
+                claim = netbsd_fixture_operation(request, configured_close=True)["claim"]
+                self.assertIs(claim["configured_close"], True)
+                protected.assert_called_with(Path(claim["source_parent"]), 0o755)
+                self.assertEqual(Path(claim["mountpoint"]).stat().st_mode & 0o777, 0o700)
+                with self.assertRaisesRegex(ValueError, "unexpected owner, path, or state"):
+                    netbsd_fixture_operation(request | {"action": "inspect"})
+                retired = netbsd_fixture_operation(request | {"action": "retire"}, configured_close=True)
+                self.assertEqual(retired["state"]["status"], "retired")

@@ -36,6 +36,8 @@ def netbsd_fixture_mounts(claim, query, *, mounted=False):
     rows = parse_native_mounts(result["stdout"], "NetBSD")
     for name in ("source_parent", "mountpoint"):
         path = claim[name]
+        if name == "source_parent" and claim.get("configured_close"):
+            root_path(path, True)
         if any(row["target"].startswith(path + "/") for row in rows):
             raise ValueError("NetBSD fixture has an unexpected nested mount")
         if name == "mountpoint" and mounted:
@@ -105,7 +107,7 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount):
     return chain
 
 
-def netbsd_fixture_operation(request):
+def netbsd_fixture_operation(request, *, configured_close=False):
     actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire", "observe-payload"}
     actions.update(prefix + phase for prefix in ("observe-open-", "observe-close-") for phase in NETBSD_FIXTURE_PHASES)
     if (not isinstance(request, dict) or type(request.get("schema")) is not int or request["schema"] != 1
@@ -116,7 +118,7 @@ def netbsd_fixture_operation(request):
     expected_fields = {"schema", "action", "transaction", "lock"}
     filesystem = request.get("filesystem", "ffs")
     if "filesystem" in request:
-        if filesystem != "ntfs":
+        if filesystem != "ntfs" or configured_close:
             raise ValueError("NetBSD fixture requires its planned filesystem")
         expected_fields.add("filesystem")
     if action.startswith("observe-open-") or action == "observe-payload":
@@ -133,6 +135,9 @@ def netbsd_fixture_operation(request):
         group = pwd.getpwuid(owner["uid"]).pw_gid
         source, mountpoint = prefix / "source", prefix / "mnt"
         for leaf in (source, mountpoint):
+            if leaf == source and configured_close:
+                root_directory(leaf, 0o755)
+                continue
             leaf.mkdir(mode=0o700)
             os.chown(leaf, owner["uid"], group)
             leaf.chmod(0o700)
@@ -142,6 +147,8 @@ def netbsd_fixture_operation(request):
                  "source": None, "profile": None}
         if filesystem == "ntfs":
             claim["filesystem"] = filesystem
+        if configured_close:
+            claim["configured_close"] = True
         state = {"schema": 1, "status": "prepared", "next_phase": 0, "sequence": 0, "pending_action": None,
                  "ffs_id": None, "current_chain": None}
         save_record(journal / "claim.json", claim)
@@ -156,6 +163,7 @@ def netbsd_fixture_operation(request):
         state = load_json(root_path(journal / "state.json", single=True).read_bytes())
         if (claim["lock"] != owner or claim["transaction"] != transaction or claim["scope"] != NETBSD_FIXTURE_SCOPE
                 or claim.get("filesystem", "ffs") != filesystem
+                or claim.get("configured_close", False) is not configured_close
                 or claim["image"] != str(prefix / "source/image") or claim["source_parent"] != str(prefix / "source")
                 or claim["mountpoint"] != str(prefix / "mnt") or state["status"] not in {"prepared", "closed", "open", "retired"}
                 or type(state["next_phase"]) is not int or not 0 <= state["next_phase"] <= 3
@@ -233,11 +241,11 @@ def netbsd_fixture_operation(request):
         os.close(descriptor)
 
 
-def administrator_netbsd_fixture_source():
+def administrator_netbsd_fixture_source(*, configured_close=False):
     source = ("import base64,fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n"
               "from pathlib import Path\n_probe_children = []\n")
     for name, value in (("NETBSD_FIXTURE_BASE", NETBSD_FIXTURE_BASE), ("NETBSD_FIXTURE_SCOPE", NETBSD_FIXTURE_SCOPE),
-                        ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES)):
+                        ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES), ("CONFIGURED_CLOSE", configured_close)):
         source += name + " = " + repr(value) + "\n"
     source += "CGD_PARAMETERS = re.compile(" + repr(CGD_PARAMETERS.pattern) + ")\n"
     source += "\n".join(inspect.getsource(function) for function in (
@@ -252,7 +260,7 @@ try:
     raw = sys.stdin.buffer.read(32769)
     if len(raw) > 32768:
         raise ValueError("NetBSD fixture request exceeds its bound")
-    print(json.dumps(netbsd_fixture_operation(load_json(raw)), sort_keys=True, allow_nan=False), flush=True)
+    print(json.dumps(netbsd_fixture_operation(load_json(raw), configured_close=CONFIGURED_CLOSE), sort_keys=True, allow_nan=False), flush=True)
 except Exception as error:
     print(json.dumps({"schema": 1, "state": "refused", "error_type": type(error).__name__}), flush=True)
     raise SystemExit(1)
