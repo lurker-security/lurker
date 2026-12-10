@@ -23,6 +23,7 @@ from .storage_commands import storage_cli_command
 from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
 from .terminal_credentials import PASSPHRASE_ENTRY, decode_terminal_credentials
 from .generated_passphrase import generated_passphrase_valid
+from .tcrypt_header import tcrypt_header_cipher
 
 
 MAX_TRANSCRIPT = 1024**2
@@ -32,8 +33,8 @@ WITHHELD_LOG = b'Native command output is withheld for this private-file case.\n
 def output_options(withhold_output, diagnostics, output_profile=None):
     if type(withhold_output) is not bool:
         raise ValueError('terminal output policy must be Boolean')
-    if output_profile is not None and (not withhold_output or output_profile != 'generated-passphrase'):
-        raise ValueError('generated passphrase observation requires withheld output and its fixed profile')
+    if output_profile is not None and (not withhold_output or output_profile not in ('generated-passphrase', 'tcrypt-header')):
+        raise ValueError('private terminal observation requires withheld output and its fixed profile')
     if not withhold_output:
         if diagnostics not in (None, {}):
             raise ValueError('diagnostic matches require withheld native output')
@@ -247,6 +248,10 @@ def serve(root, credentials):
         if options.get('output_profile') == 'generated-passphrase':
             result['generated_passphrase_valid'] = bool(not failure and child_status is not None and eof
                                                        and generated_passphrase_valid(transcript))
+        if options.get('output_profile') == 'tcrypt-header':
+            result['tcrypt_header_cipher'] = (
+                tcrypt_header_cipher(transcript) if not failure and result['exit'] == 0 and eof else None
+            )
         if authority is not None:result['loop_proof_processes']=authority.active()
         if lease_required:
             result['lease_retirement']={'required':True,'complete':not resource_retained,'observation':authority.retirement}
