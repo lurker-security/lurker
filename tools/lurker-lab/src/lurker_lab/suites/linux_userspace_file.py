@@ -17,6 +17,7 @@ from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import administrator_python, root_path
 from .linux_process_fds import linux_fdinfo
 from .linux_userspace_veracrypt import IMAGE_BYTES, UserspaceVeraCrypt, run_user_veracrypt
+from .linux_xfs_identity import decode_xfs_superblock
 from .mount_paths import open_mount_directory
 from .mounted_identity import MountGuard, linux_mount_identity
 from .opensuse_ufs2_access import unrelated_access_denied, unrelated_account
@@ -69,12 +70,17 @@ def decode_raw_btrfs(packet, raw_bytes):
             'sector_bytes': sector, 'node_bytes': node}
 
 
-FILESYSTEM_READERS = {'btrfs': (65536, 4096, decode_raw_btrfs), 'ext4': (1024, 1024, decode_ext4_superblock)}
+FILESYSTEM_READERS = {'btrfs': (65536, 4096, decode_raw_btrfs), 'ext4': (1024, 1024, decode_ext4_superblock),
+                      'xfs': (0, 512, decode_xfs_superblock)}
 
 
 def journal_observation(filesystem):
     if filesystem['filesystem'] == 'btrfs':
         return {'status': 'inapplicable', 'observation': 'Btrfs tree log', 'filesystem_uuid': filesystem['uuid']}
+    if filesystem['filesystem'] == 'xfs':
+        return {'status': 'supported', 'observation': 'XFS superblock log geometry',
+                'filesystem_uuid': filesystem['filesystem_id'], 'log_blocks': filesystem['log_blocks'],
+                'internal_log': filesystem['internal_log']}
     return {'status': 'supported' if filesystem['has_journal'] else 'unsupported',
             'observation': 'ext4 superblock HAS_JOURNAL', 'filesystem_uuid': filesystem['filesystem_id']}
 
