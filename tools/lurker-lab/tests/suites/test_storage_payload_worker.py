@@ -167,6 +167,22 @@ class StoragePayloadManifestControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'UFS2 payload driver'):
             self.load()
 
+    def test_tcrypt_ufs1_payload_requires_an_assigned_ufs1_route_and_veracrypt_geometry(self):
+        self.value['profile'] = 'installed-linux-tcrypt-ufs1-v1'
+        request = self.value['chain_request']
+        request['lock']['host_id'] = 'archlinux'
+        request['filesystem'] = {'type': 'ufs1'}
+        chain = self.value['expected_chain']
+        del chain['btrfs']
+        chain['ufs1'] = {'filesystem': 'ufs1'}
+        with self.assertRaisesRegex(ValueError, 'original Linux crypt source chain'):
+            self.load()
+        chain['profile'] = {'format': 'tcrypt', 'payload_bytes': 512 * 1024**2 - 256 * 1024}
+        self.assertEqual(self.load(), self.value)
+        request['lock']['host_id'] = 'debian'
+        with self.assertRaisesRegex(ValueError, 'route is not assigned to this host'):
+            self.load()
+
     def test_worker_waits_original_probe_handles_before_printing_terminal_failure(self):
         first,second=Mock(),Mock();events=[]
         first.wait.side_effect=lambda:events.append('first');second.wait.side_effect=lambda:events.append('second')

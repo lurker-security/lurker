@@ -10,9 +10,10 @@ OPENBSD_CONFIGURED_CLOSE = 'installed-openbsd-configured-close-v1'
 DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
+LINUX_TCRYPT_UFS1 = 'installed-linux-tcrypt-ufs1-v1'
 LINUX_TCRYPT_UFS2 = 'installed-linux-tcrypt-ufs2-v1'
 LINUX_TCRYPT_BLOCK = {f'installed-linux-tcrypt-{kind}-v1': kind for kind in TCRYPT_BLOCK_FILESYSTEMS}
-LINUX_UFS_PROFILES = {LINUX_TCRYPT_UFS2: 'ufs2', 'installed-linux-ufs1-v1': 'ufs1', 'installed-linux-ufs2-v1': 'ufs2',
+LINUX_UFS_PROFILES = {LINUX_TCRYPT_UFS1: 'ufs1', LINUX_TCRYPT_UFS2: 'ufs2', 'installed-linux-ufs1-v1': 'ufs1', 'installed-linux-ufs2-v1': 'ufs2',
                       'installed-linux-luks1-ufs1-v1': 'ufs1', 'installed-linux-luks1-ufs2-v1': 'ufs2'}
 
 
@@ -21,6 +22,7 @@ def storage_payload_profile(name):
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-linux-luks1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         LINUX_TCRYPT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
+        LINUX_TCRYPT_UFS1: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
         LINUX_TCRYPT_UFS2: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
         **{name: ('Linux', 'storage-fixtures', '/usr/bin/sudo', kind, False) for name, kind in LINUX_TCRYPT_BLOCK.items()},
         'installed-linux-luks1-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
@@ -57,14 +59,14 @@ def storage_payload_profile(name):
         policy['ufs'] = LINUX_UFS_PROFILES[name]
     if name.startswith('installed-linux-luks1-'):
         policy['luks_format'] = 'luks1'
-    if name in (LINUX_TCRYPT, LINUX_TCRYPT_UFS2) or name in LINUX_TCRYPT_BLOCK:
+    if name in (LINUX_TCRYPT, LINUX_TCRYPT_UFS1, LINUX_TCRYPT_UFS2) or name in LINUX_TCRYPT_BLOCK:
         policy['luks_format'] = 'tcrypt'
     if name == FREEBSD_KEYFILE:
         policy['credential'] = 'keyfile'
     if policy['filesystem'] in ('ext4', 'xfs', 'ntfs', 'exfat'):
         policy['native_filesystem'] = policy['filesystem']
-    if name == LINUX_TCRYPT_UFS2:
-        policy['native_filesystem'] = 'ufs2'
+    if name in (LINUX_TCRYPT_UFS1, LINUX_TCRYPT_UFS2):
+        policy['native_filesystem'] = policy['ufs']
     return policy
 
 
