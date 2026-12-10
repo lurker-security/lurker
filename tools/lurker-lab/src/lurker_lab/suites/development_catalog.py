@@ -65,11 +65,12 @@ from .linux_keyslot_payload import keyslot_payload_recipe
 from .linux_keyslots_recipe import linux_keyslots_recipe
 from .linux_cross_mode import cross_mode_recipe
 from .linux_tagged_mount import tagged_mount_recipe
+from .wayland_recipe import wayland_recipe
 
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
-                      "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
+                      "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-luks-metadata", "storage-options")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
@@ -81,7 +82,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "ufs2-namespace-pilot": "linux-ufs2-namespace",
-                  "tagged-mount-pilot": "linux-tagged-mount", "netbsd-pilot": "netbsd",
+                  "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform",
                   "macos-directory-pilot": "macos-directory", "macos-preferences-pilot": "macos-preferences",
@@ -129,6 +130,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("UFS2 namespace development selection requires Linux hosts")
     if suite == "linux-tagged-mount" and not set(hosts) <= LINUX:
         raise ValueError("tagged mount development selection requires Linux hosts")
+    if suite == "linux-wayland" and not set(hosts) <= LINUX:
+        raise ValueError("Wayland development selection requires Linux hosts")
     if suite == "distribution" and not set(hosts) <= DISTRIBUTION_CASES.keys():
         raise ValueError("distribution development requires an implemented native distribution case for every selected host")
     if suite == "openbsd" and set(hosts) != {"openbsd"}:
@@ -256,6 +259,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(tagged_mount_recipe(host))
         if suite == "linux-ntfs":
             additions.append(storage_case_recipe(host, 'L04'))
+        if suite == "linux-wayland":
+            additions.append(wayland_recipe(host))
         if suite == "distribution":
             additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
         if suite in {"frontend", "implemented"}:

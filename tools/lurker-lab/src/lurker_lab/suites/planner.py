@@ -135,6 +135,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-cross-mode": "build, Linux L02 VeraCrypt cross-mode case, S01 and age passphrase cases",
                      "linux-ufs2-namespace": "build, Linux L05 LUKS2 file case, S01 and age passphrase cases",
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
+                     "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
                      "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, Linux S06/S07, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
         if qualification:

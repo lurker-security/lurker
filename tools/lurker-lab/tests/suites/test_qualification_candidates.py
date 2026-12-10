@@ -52,6 +52,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, LINUX)
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
+        self.assertEqual({row['host'] for row in rows if row['id'] == 'L07'}, LINUX)
         self.assertNotIn("R02 default directory routes", gaps)
         default_hammer2 = "dragonflybsd/R02/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
         wrong_hammer2 = [row | {"key": default_hammer2.replace("/hammer2/", "/ufs2/")} if row["key"] == default_hammer2 else row

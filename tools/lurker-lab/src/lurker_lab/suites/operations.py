@@ -21,6 +21,7 @@ from .credential_smoke import credential_smoke
 from .desktop_smoke import desktop_smoke
 from .desktop_mismatch import desktop_mismatch
 from .desktop_storage import desktop_storage
+from .wayland_desktop import run_wayland_desktop
 from .deb_install import cycle_deb, install_deb
 from .arch_install import cycle_arch, install_arch
 from .gentoo_install import cycle_gentoo, install_gentoo
@@ -125,7 +126,7 @@ def supported_operations(host_id):
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
-                       "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", LINUX_CREATE_REFUSAL,
+                       "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", LINUX_CREATE_REFUSAL,
                        LINUX_LUKS_METADATA, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
@@ -244,6 +245,8 @@ def execute_case(case, context):
         return desktop_mismatch(case, inputs, identity, state, context['lock'])
     if operation == 'desktop-storage':
         return desktop_storage(case, inputs, identity, state, context['archive'], context['lock'])
+    if operation == 'wayland-desktop':
+        return run_wayland_desktop(case, inputs, identity, state, context['lock'])
     if operation == "release-build":
         if identity.host_id == "macos":
             return build_macos(case, inputs, identity, Path(context["roots"]["cache_root"]) / "product-builds", state,

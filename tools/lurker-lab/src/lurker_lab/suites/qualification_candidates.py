@@ -24,6 +24,7 @@ SELECTION_HOSTS = {
     "linux-cross-mode": LINUX,
     "linux-ufs2-namespace": LINUX,
     "linux-tagged-mount": LINUX,
+    "linux-wayland": LINUX,
     "distribution": DISTRIBUTION_CASES.keys(),
     "openbsd": {"openbsd"},
     "netbsd": {"netbsd"},
