@@ -30,6 +30,7 @@ from .mounted_identity import linux_mount_identity, mount_unescape
 UFS_DEVICE_BASE = '/var/db/lurker-lab/ufs1-devices'
 UFS_DEVICE_BYTES = 536870912
 BTRFS_DEVICE_BASE = '/var/db/lurker-lab/btrfs-devices'
+UFS1_DEVICE_HOSTS = {'archlinux', 'gentoo', 'ubuntu'}
 DEVICE_BASES = {'ufs1': UFS_DEVICE_BASE, 'btrfs': BTRFS_DEVICE_BASE,
                 'ext4': '/var/db/lurker-lab/ext4-devices', 'xfs': '/var/db/lurker-lab/xfs-devices',
                 'exfat': '/var/db/lurker-lab/exfat-devices', 'ntfs': '/var/db/lurker-lab/ntfs-devices'}
@@ -121,7 +122,7 @@ def ufs_device_operation(request, *, filesystem='ufs1', luks_format='luks2'):
         raise ValueError('Device fixture request does not match its fixed operation')
     owner = guard_owner(request['lock'])
     if (filesystem not in DEVICE_BASES or owner['host_id'] not in LINUX or luks_format not in {'luks1', 'luks2'}
-            or filesystem == 'ufs1' and (owner['host_id'] != 'gentoo' or luks_format != 'luks2')):
+            or filesystem == 'ufs1' and owner['host_id'] not in UFS1_DEVICE_HOSTS):
         raise ValueError('Device fixture requires its assigned native Linux host and filesystem')
     transaction, action = request['transaction'], request['action']
     base = DEVICE_BASES[filesystem]
@@ -191,23 +192,22 @@ def ufs_device_operation(request, *, filesystem='ufs1', luks_format='luks2'):
                 os.rmdir(claim['mountpoint'])
                 save_record(state_path, {'status': 'retired'})
         guard_owner(owner)
-        if filesystem != 'ufs1':
-            # The shared evidence contains the device claim, never the lock credential.
-            claim = {key: value for key, value in claim.items() if key != 'lock'}
+        # The shared evidence contains the device identity without the lock credential.
+        claim = {key: value for key, value in claim.items() if key != 'lock'}
         return {'schema': 1, 'action': action, 'claim': claim, 'observation': observed}
     finally:
         os.close(descriptor)
 
 
 def administrator_ufs_device_source(*, filesystem='ufs1', luks_format='luks2'):
-    if (filesystem not in DEVICE_BASES or luks_format not in {'luks1', 'luks2'}
-            or filesystem == 'ufs1' and luks_format != 'luks2'):
+    if filesystem not in DEVICE_BASES or luks_format not in {'luks1', 'luks2'}:
         raise ValueError('Unknown owned device fixture filesystem')
     observer = DEVICE_SUPERBLOCKS.get(filesystem)
     native_filesystem = filesystem if observer else None
     source = administrator_storage_source(native_filesystem=native_filesystem, luks_format=luks_format).rsplit('\ntry:\n raw=', 1)[0]
     source += '\nimport os,pwd,re\nfrom pathlib import Path\n'
     source += f'\nUFS_DEVICE_BYTES={UFS_DEVICE_BYTES!r}\nDEVICE_BASES={DEVICE_BASES!r}\nLINUX={tuple(sorted(LINUX))!r}\n'
+    source += f'UFS1_DEVICE_HOSTS={tuple(sorted(UFS1_DEVICE_HOSTS))!r}\n'
     source += f'DEVICE_SUPERBLOCKS={{{filesystem!r}:{observer.__name__}}}\n' if observer else 'DEVICE_SUPERBLOCKS={}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
         root_directory, save_record, encrypted_control_source_check, encrypted_control_attach,

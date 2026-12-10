@@ -79,8 +79,7 @@ class UfsDeviceFixture:
             value = load_json(packet)
             claim, observed = value['claim'], value['observation']
             expected_root = self.base + '/' + self.transaction
-            public_claim = (claim.get('lock') == self.owner if self.filesystem == 'ufs1' else 'lock' not in claim)
-            if (value['schema'] != 1 or value['action'] != action or not public_claim
+            if (value['schema'] != 1 or value['action'] != action or 'lock' in claim
                     or claim.get('filesystem', 'ufs1') != self.filesystem
                     or claim.get('luks_format', 'luks2') != self.luks_format
                     or claim['transaction'] != self.transaction or claim['mountpoint'] != expected_root + '/mnt'
