@@ -34,18 +34,21 @@ def owned_wayland_window(tree, pid):
 
 
 KEY_EVENT = re.compile(rb'^\[[\d .]+\]\s+wl_keyboard[@#]\d+\.key\(\s*\d+,\s*\d+,\s*(\d+),\s*([01])\s*\)$')
+SENT_KEY_EVENT = re.compile(rb'^\[[\d .]+\]\s+->\s+zwp_virtual_keyboard_v1[@#]\d+\.key\(\s*\d+,\s*(\d+),\s*([01])\s*\)$')
 CLOSE_EVENT = re.compile(rb'^\[[\d .]+\]\s+xdg_toplevel[@#]\d+\.close\(\s*\)$')
 
 
 def wayland_input_events(trace):
     if not isinstance(trace, bytes) or len(trace) > 1024**2:
         raise ValueError('Wayland protocol observation exceeds its log bound')
-    keys, closes = [], 0
+    keys, sent, closes = [], [], 0
     for line in trace.splitlines():
-        event = KEY_EVENT.fullmatch(line)
-        if event is not None:
-            if len(keys) >= 32:
+        received = KEY_EVENT.fullmatch(line)
+        emitted = SENT_KEY_EVENT.fullmatch(line)
+        event = received or emitted
+        if event:
+            if len(keys) + len(sent) >= 32:
                 raise ValueError('Wayland native input exceeds the fixed action count')
-            keys.append([int(event[1]), int(event[2])])
+            (keys if received else sent).append([int(event[1]), int(event[2])])
         closes += CLOSE_EVENT.fullmatch(line) is not None
-    return {'keys': keys, 'closes': closes}
+    return {'keys': keys, 'sent': sent, 'closes': closes}

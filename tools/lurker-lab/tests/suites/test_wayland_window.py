@@ -21,6 +21,7 @@ class WaylandWindowTests(unittest.TestCase):
     def test_wayland_trace_counts_received_keys_and_close_events(self):
         trace = (b'[  91.532] wl_keyboard@8.key(51, 60, 15, 1)\n'
                  b'[  91.671] wl_keyboard#8.key(52, 61, 15, 0)\n'
+                 b'[  91.681] -> zwp_virtual_keyboard_v1#11.key(62, 15, 0)\n'
                  b'[  92.273]  -> xdg_toplevel#7.close()\n'
                  b'[  92.274] xdg_toplevel#7.close()\n')
-        self.assertEqual(wayland_input_events(trace), {'keys': [[15, 1], [15, 0]], 'closes': 1})
+        self.assertEqual(wayland_input_events(trace), {'keys': [[15, 1], [15, 0]], 'sent': [[15, 0]], 'closes': 1})
