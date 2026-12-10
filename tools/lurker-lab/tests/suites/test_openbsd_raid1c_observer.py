@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_raid1c_observer import administrator_raid1c_observer_source, online_raid1c
+from lurker_lab.suites.openbsd_raid1c_observer import administrator_raid1c_observer_source, observe_raid1c, online_raid1c
 
 
 LISTING = """Volume      Status               Size Device
@@ -11,6 +12,16 @@ softraid0 0 Online           66838528 sd1     RAID1C
 
 
 class OpenBSDRaid1cObserverTests(unittest.TestCase):
+    def test_native_observer_accepts_the_o01_platform_mount_only_in_its_scope(self):
+        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-o01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
+        with patch('lurker_lab.suites.openbsd_raid1c_observer.observe_openbsd_mount',
+                   side_effect=RuntimeError('native mount check reached')) as mount:
+            with self.assertRaisesRegex(RuntimeError, 'native mount check reached'):
+                observe_raid1c(request)
+            mount.assert_called_once_with({name: request[name] for name in ('schema', 'lock', 'path')})
+            with self.assertRaisesRegex(ValueError, 'private test mount'):
+                observe_raid1c(request | {'path': '/tmp/lurker-o03-abcdefgh/mnt'})
+
     def test_online_array_identifies_two_distinct_native_members_in_order(self):
         self.assertEqual(online_raid1c(LISTING, 'sd1'),
                          {'disk': 'sd1', 'volume_bytes': 66838528, 'members': {

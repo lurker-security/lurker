@@ -44,7 +44,7 @@ def observe_raid1c(request):
     members = request['members']
     path = request['path']
     if (not isinstance(members, dict) or set(members) != {'0', '1'}
-            or not isinstance(path, str) or re.fullmatch(r'/tmp/lurker-v0[4569]-[a-z0-9_]{8}/mnt', path) is None):
+            or not isinstance(path, str) or re.fullmatch(r'/tmp/lurker-(?:o01|v0[4569])-[a-z0-9_]{8}/mnt', path) is None):
         raise ValueError('RAID1C observation requires its private test mount and member pair')
     mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
     owner = request['lock']
