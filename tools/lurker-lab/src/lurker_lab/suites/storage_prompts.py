@@ -10,7 +10,7 @@ from .catalog import LINUX
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
 from .native_probe import NativeProbeTimeout
-from .storage_commands import (LINUX_STORAGE_FILESYSTEMS, linux_explicit_create_profile,
+from .storage_commands import (LINUX_STORAGE_FILESYSTEMS, TCRYPT_BLOCK_FILESYSTEMS, linux_explicit_create_profile,
                                linux_veracrypt_create_cipher, storage_paths)
 
 
@@ -45,16 +45,17 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
         if (not isinstance(lease_tools,dict) or set(lease_tools)!={'cli_sha256','helper_sha256'}
                 or any(not isinstance(value,str) or re.fullmatch('[a-f0-9]{64}',value) is None for value in lease_tools.values())):
             raise ValueError('Linux lease tools require the admitted fixed CLI and helper digests')
+    veracrypt = isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt'
     if filesystem is not None and (action != "create" or filesystem not in LINUX_STORAGE_FILESYSTEMS
-                                   or lease_tools is None):
+                                   or (lease_tools is None and not veracrypt)):
         raise ValueError("Linux filesystem selection requires the installed create command and proof")
     if (type(wrong_passphrase) is not bool
             or wrong_passphrase and (action != "open-write" or lease_tools is None)):
         raise ValueError("wrong-passphrase retries require the installed explicit native open")
     if create_profile is not None:
-        veracrypt = isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt'
         if veracrypt:
-            if action != 'create' or filesystem is not None or lease_tools is not None:
+            if (action != 'create' or lease_tools is not None
+                    or filesystem is not None and filesystem not in TCRYPT_BLOCK_FILESYSTEMS):
                 raise ValueError('Linux VeraCrypt prompts require the fixed closed file create command')
             linux_veracrypt_create_cipher(create_profile)
         else:

@@ -133,6 +133,25 @@ class StoragePayloadManifestControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load()
 
+    def test_tcrypt_native_block_profiles_bind_the_exact_filesystem(self):
+        original = self.value
+        for filesystem in ('ext4', 'xfs', 'exfat'):
+            self.value = json.loads(json.dumps(original))
+            self.value['profile'] = f'installed-linux-tcrypt-{filesystem}-v1'
+            request = self.value['chain_request']
+            request['lock']['host_id'] = 'debian'
+            request['filesystem'] = {'type': filesystem}
+            chain = self.value['expected_chain']
+            chain[filesystem] = {'filesystem': filesystem}
+            del chain['btrfs']
+            with self.assertRaises(ValueError):
+                self.load()
+            chain['profile'] = {'format': 'tcrypt', 'payload_bytes': 512 * 1024**2 - 256 * 1024}
+            self.assertEqual(self.load(), self.value)
+            request['filesystem'] = {'type': 'ntfs'}
+            with self.assertRaises(ValueError):
+                self.load()
+
     def test_worker_waits_original_probe_handles_before_printing_terminal_failure(self):
         first,second=Mock(),Mock();events=[]
         first.wait.side_effect=lambda:events.append('first');second.wait.side_effect=lambda:events.append('second')

@@ -1,6 +1,7 @@
 """Fixed mounted payload profiles and persistent native source-chain facts."""
 
 from .linux_storage_identity import stable_linux_filesystem
+from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
 
 SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1', 'installed-netbsd-sqlite-v1',
                    'installed-openbsd-sqlite-v1', 'installed-dragonfly-sqlite-v1')
@@ -9,6 +10,7 @@ OPENBSD_CONFIGURED_CLOSE = 'installed-openbsd-configured-close-v1'
 DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
+LINUX_TCRYPT_BLOCK = {f'installed-linux-tcrypt-{kind}-v1': kind for kind in TCRYPT_BLOCK_FILESYSTEMS}
 LINUX_UFS_PROFILES = {'installed-linux-ufs1-v1': 'ufs1', 'installed-linux-ufs2-v1': 'ufs2',
                       'installed-linux-luks1-ufs1-v1': 'ufs1', 'installed-linux-luks1-ufs2-v1': 'ufs2'}
 
@@ -18,6 +20,7 @@ def storage_payload_profile(name):
         'installed-linux-storage-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-linux-luks1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         LINUX_TCRYPT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
+        **{name: ('Linux', 'storage-fixtures', '/usr/bin/sudo', kind, False) for name, kind in LINUX_TCRYPT_BLOCK.items()},
         'installed-linux-luks1-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
         'installed-linux-luks1-xfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'xfs', False),
         'installed-linux-luks1-ntfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ntfs', False),
@@ -52,7 +55,7 @@ def storage_payload_profile(name):
         policy['ufs'] = LINUX_UFS_PROFILES[name]
     if name.startswith('installed-linux-luks1-'):
         policy['luks_format'] = 'luks1'
-    if name == LINUX_TCRYPT:
+    if name == LINUX_TCRYPT or name in LINUX_TCRYPT_BLOCK:
         policy['luks_format'] = 'tcrypt'
     if name == FREEBSD_KEYFILE:
         policy['credential'] = 'keyfile'

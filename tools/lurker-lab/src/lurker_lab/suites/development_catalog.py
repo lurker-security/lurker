@@ -234,7 +234,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_block_file_recipe(host, filesystem, backend="luks1")
                              for filesystem in ("ext4", "xfs"))
         if suite in ("linux-ext4", "linux-xfs"):
-            additions.append(linux_block_file_recipe(host, suite.removeprefix("linux-")))
+            additions.extend(linux_block_file_recipe(host, suite.removeprefix("linux-"), backend=backend)
+                             for backend in ('luks', 'veracrypt'))
         if suite == "linux-create-refusal":
             additions.extend(linux_destination_recipe(host, backend, privilege)
                              for backend, privilege in LINUX_DESTINATION_ROUTES)
@@ -357,7 +358,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(storage_case_recipe(host, 'L04'))
             additions.extend(storage_case_recipe(host, 'V01', filesystem='ntfs', backend=backend) for backend in ('luks', 'luks1'))
         if suite == "linux-exfat":
-            additions.extend(storage_case_recipe(host, 'V01', filesystem='exfat', backend=backend) for backend in ('luks', 'luks1'))
+            additions.extend(linux_block_file_recipe(host, 'exfat', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
         if suite in {'linux-ntfs', 'linux-exfat'}:
             filesystem = suite.removeprefix('linux-')
             additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem) for backend in DIRECTORY_ENGINES)

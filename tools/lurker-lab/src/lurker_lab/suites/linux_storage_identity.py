@@ -20,6 +20,7 @@ from .linux_ufs2_identity import UFS2_OBSERVERS, observe_linux_ufs2
 from .linux_xfs_identity import decode_xfs_superblock, linux_xfs_identity
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity,mount_unescape
+from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
 
 
 def luks2_header_identity(descriptor):
@@ -157,7 +158,8 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
         if filesystem["device_bytes"] != mapper["bytes"]:
             raise ValueError("native Btrfs backing does not match the mapper extent")
     else:
-        mapper = linux_profile_mapper(profile, luks_format=luks_format)
+        mapper = (linux_mapper_identity(mount['source'], luks_format=luks_format) if luks_format == 'tcrypt'
+                  else linux_profile_mapper(profile, luks_format=luks_format))
         if kind == "ufs1":
             if profile["sector_bytes"] != 512:
                 raise ValueError("native UFS1 requires the observed LUKS sector size of 512 bytes")
@@ -218,8 +220,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
     owner=guard_owner(request['lock'])
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
-    if luks_format not in {'luks1', 'luks2', 'tcrypt'} or luks_format == 'tcrypt' and (allow_ufs or kind != 'btrfs'):
-        raise ValueError('native storage format is outside its frozen filesystem route')
+    require_storage_format(luks_format, native_filesystem, allow_ufs)
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
     descriptor=open_mount_directory(request['mountpoint'])
     source=parent=None
@@ -268,19 +269,23 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
         os.close(descriptor)
 
 
+def require_storage_format(luks_format, native_filesystem, allow_ufs):
+    if (luks_format not in {'luks1', 'luks2', 'tcrypt'} or luks_format == 'tcrypt'
+            and (allow_ufs or native_filesystem not in (None, *TCRYPT_BLOCK_FILESYSTEMS))):
+        raise ValueError('native storage format is outside its frozen filesystem route')
+
+
 def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
     if native_filesystem not in (None, "ext4", "xfs", "ntfs", "exfat"):
         raise ValueError("unknown native Linux block filesystem")
-    if (luks_format not in {'luks1','luks2','tcrypt'}
-            or luks_format == 'tcrypt' and (allow_ufs or native_filesystem is not None)):
-        raise ValueError('unknown native Linux encrypted filesystem route')
+    require_storage_format(luks_format, native_filesystem, allow_ufs)
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
                decode_loop_status,observe_linux_loop,decode_btrfs_identity,linux_btrfs_identity,
                luks2_header_identity,decode_luks2_copy,project_luks2_profile,read_luks2_profile,
                decode_crypt_status,linux_crypt_target,linux_mapper_identity,
                linux_storage_route,linux_storage_mount_chain,stable_linux_filesystem,read_storage_luks_profile,
-               observe_linux_storage]
+               require_storage_format,observe_linux_storage]
     if luks_format == 'luks1':
         functions += [decode_luks1_profile, read_luks1_profile]
     elif luks_format == 'tcrypt':
@@ -297,7 +302,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
         functions += [observe_mapper_superblock, decode_ntfs_boot_sector, linux_ntfs_identity]
     if native_filesystem == "exfat":
         functions += [observe_mapper_superblock, decode_exfat_boot_sector, linux_exfat_identity]
-    source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+'\n'.join(inspect.getsource(function) for function in functions)
+    source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+f'TCRYPT_BLOCK_FILESYSTEMS = {TCRYPT_BLOCK_FILESYSTEMS!r}\n'
+    source+='\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:
  raw=sys.stdin.buffer.read(32769)

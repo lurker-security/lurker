@@ -8,6 +8,7 @@ from .helper_recipe import helper_system
 
 STORAGE_COMMANDS=('create','open-write','close-write','open-append','close-append','open-verify','close-verify')
 LINUX_STORAGE_FILESYSTEMS = ("ext4", "xfs", "ufs1", "ufs2", "ntfs", "exfat")
+TCRYPT_BLOCK_FILESYSTEMS = ("ext4", "xfs", "exfat")
 
 
 def default_storage_profile(host):
@@ -83,7 +84,9 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     if create_profile is not None:
         if host not in LINUX or action != 'create':
             raise ValueError('explicit Linux crypto profile requires its create action')
-        if isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt' and filesystem is None:
+        if isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt':
+            if filesystem is not None and filesystem not in TCRYPT_BLOCK_FILESYSTEMS:
+                raise ValueError('the explicit VeraCrypt profile has no admitted filesystem combination')
             backend, cipher = linux_veracrypt_create_cipher(create_profile)
         else:
             backend, cipher = linux_explicit_create_profile(create_profile, filesystem)
