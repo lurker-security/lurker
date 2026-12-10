@@ -63,14 +63,17 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
     if filesystem is not None and filesystem not in filesystems:
         raise ValueError("unknown installed storage filesystem")
     if open_backend is not None:
-        if (host not in LINUX or action != 'open-write' or open_backend != 'luks1'
+        if (host not in LINUX or action != 'open-write' or open_backend not in ('luks1', 'veracrypt')
                 or filesystem is not None or create_profile is not None):
-            raise ValueError('explicit LUKS1 open requires the first Linux file mount')
+            raise ValueError('explicit encrypted open requires the first assigned Linux file mount')
         return [binary, 'mount', '--type', open_backend, image, mountpoint]
     if create_profile is not None:
         if host not in LINUX or action != 'create':
             raise ValueError('explicit Linux LUKS profile requires its create action')
-        backend, cipher = linux_explicit_create_profile(create_profile, filesystem)
+        if create_profile == {'backend': 'veracrypt', 'cipher': 'aes'} and filesystem is None:
+            backend, cipher = 'veracrypt', 'aes'
+        else:
+            backend, cipher = linux_explicit_create_profile(create_profile, filesystem)
         options = ['--filesystem', filesystem] if filesystem is not None else []
         return [binary, 'create', '--type', backend, '--cipher', cipher, *options, image, profile['size_gb']]
     if action=='create':

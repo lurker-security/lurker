@@ -70,6 +70,8 @@ def storage_original_command_terminal(result):
 def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2',credential='passphrase'):
     if system=='FreeBSD':return freebsd_backend_matches(profile, credential=credential)
     if system=='NetBSD':return netbsd_backend_matches(profile)
+    if luks_format == 'tcrypt':
+        return system == 'Linux' and profile == {'format': 'tcrypt', 'payload_bytes': 512 * 1024**2 - 256 * 1024}
     if (not isinstance(profile,dict) or profile.get('format')!=luks_format
             or profile.get('cipher')!='aes-xts-plain64' or profile.get('key_bits')!=512):
         return False

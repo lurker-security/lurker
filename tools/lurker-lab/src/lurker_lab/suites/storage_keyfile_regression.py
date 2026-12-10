@@ -20,6 +20,13 @@ LUKS_AUTH_REFUSAL = 'No key available with this passphrase.'
 
 
 def linux_keyfile_regression_recipe(host, backend):
+    if backend == 'veracrypt':
+        recipe = linux_btrfs_lifecycle_recipe(host, 'R08', backend='luks')
+        recipe['key'] = recipe['key'].replace('/luks/', '/veracrypt/')
+        recipe['parameters']['profile']['backend'] = 'veracrypt'
+        recipe['parameters'].update(create_selection='explicit-native-cli',
+                                    create_profile={'backend': 'veracrypt', 'cipher': 'aes'})
+        return keyfile_lifecycle_recipe(recipe, 'No device header detected with this passphrase.')
     recipe = linux_btrfs_lifecycle_recipe(host, 'R08', backend=backend)
     return keyfile_lifecycle_recipe(recipe, LUKS_AUTH_REFUSAL)
 

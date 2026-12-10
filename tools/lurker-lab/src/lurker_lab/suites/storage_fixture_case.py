@@ -115,7 +115,8 @@ class LinuxStorageFixture(StorageFixture):
         case.guard()
         self.configured_close = identifier == 'R04'
         self.metadata_profile = load_json(json_bytes(metadata)) if metadata is not None else None
-        self.luks_format = 'luks1' if expected['parameters'].get('create_profile', {}).get('backend') == 'luks1' else 'luks2'
+        backend = expected['parameters'].get('create_profile', {}).get('backend')
+        self.luks_format = {'luks1': 'luks1', 'veracrypt': 'tcrypt'}.get(backend, 'luks2')
         selected = 'btrfs' if self.metadata_profile is not None else expected['parameters']['profile']['filesystem']
         if selected=='btrfs':
             if ufs2_driver_sha256 is not None:
