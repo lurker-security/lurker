@@ -51,6 +51,12 @@ class StorageOptionControls(unittest.TestCase):
             self.assertFalse(recipe['parameters']['force'])
             self.assertIn('destination-unchanged', row['assertions'])
             self.assertIn('no-active-create-session', row['assertions'])
+            if '/pefs/' in row['key']:
+                self.assertEqual(recipe['parameters']['refusal_prompts'], ['Passphrase: ', 'Confirm passphrase: '])
+                self.assertEqual(recipe['parameters']['private_diagnostics']['refuse']['existing-destination'],
+                                 'Reserve new private PEFS directory: File exists')
+            else:
+                self.assertNotIn('refusal_prompts', recipe['parameters'])
 
     @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')
     def test_shared_mac_records_policy_before_creating_or_opening_a_fixture(self):

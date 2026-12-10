@@ -11,6 +11,7 @@ from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.file_objects import object_snapshot
+from lurker_lab.suites.linux_directory_refusal import linux_directory_refusal_recipe
 from lurker_lab.suites.linux_preferences import LinuxPreferences
 from lurker_lab.suites.linux_destination_recipe import linux_destination_recipe
 from lurker_lab.suites.linux_destination_refusal import SENTINEL, linux_destination_refusal, original_lease_released
@@ -31,7 +32,7 @@ class DestinationScopeControls(unittest.TestCase):
     def test_directory_create_refusal_compares_the_protected_file_and_directory(self):
         with tempfile.TemporaryDirectory() as root:
             backing = Path(root)
-            case = Mock(work=backing, retained=[])
+            case = Mock(work=backing, retained=[], recipe=linux_directory_refusal_recipe('debian', 'cryfs'))
             fixture = LinuxPreferences.__new__(LinuxPreferences)
             fixture.case, fixture.identity = case, SimpleNamespace(uid=os.getuid())
             fixture.backing = {'directory': {'path': root, 'device': backing.stat().st_dev}}

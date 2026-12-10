@@ -54,9 +54,13 @@ def directory_destination_recipe(preferences):
     original = preferences['assertions']
     checks = original[:3] + [assertion('fixture-ready'), assertion('refuse-terminal-protocol'), assertion('refuse-exit', 1)]
     checks.extend(assertion(name) for name in ('refuse-diagnostic', 'destination-unchanged', 'no-active-create-session'))
+    pefs = preferences['parameters']['backend'] == 'pefs'
+    diagnostic = 'Reserve new private PEFS directory: File exists' if pefs else 'Vault target must not already exist.'
     parameters = preferences['parameters'] | {'force': False, 'private_diagnostics': {
-        'refuse': {'existing-destination': 'Vault target must not already exist.'},
+        'refuse': {'existing-destination': diagnostic},
     }}
+    if pefs:
+        parameters['refusal_prompts'] = ['Passphrase: ', 'Confirm passphrase: ']
     return preferences | {'id': 'V07', 'suite': 'storage', 'key': preferences['key'].replace('/R02/', '/V07/'),
                           'parameters': parameters, 'assertions': checks + original[-3:]}
 
@@ -344,8 +348,10 @@ class DirectoryPreferences:
                            and item['device'] == self.backing['directory']['device'] for item in before.values())
                    and directory['mode'] == 0o40700 and entry['mode'] == 0o100600)
         argv = self.cli_argv('create', [self.vault])
+        prompts = case.recipe['parameters'].get('refusal_prompts', [])
+        credential = secrets.token_urlsafe(24).encode('ascii') if prompts else None
         result = case.private_terminal_operation('refuse', argv, case.work, self.environment, self.inputs,
-                                                 [], [], timeout_seconds=60)
+                                                 prompts, [credential] * len(prompts), timeout_seconds=60)
         terminal_check(case, 'refuse-terminal-protocol', result)
         case.check('refuse-exit', result['exit'])
         case.check('refuse-diagnostic', result['diagnostics'].get('existing-destination') is True)
