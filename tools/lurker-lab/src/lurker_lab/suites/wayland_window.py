@@ -36,6 +36,34 @@ def owned_wayland_window(tree, pid):
 KEY_EVENT = re.compile(rb'^\[[\d .]+\]\s+wl_keyboard[@#]\d+\.key\(\s*\d+,\s*\d+,\s*(\d+),\s*([01])\s*\)$')
 SENT_KEY_EVENT = re.compile(rb'^\[[\d .]+\]\s+->\s+zwp_virtual_keyboard_v1[@#]\d+\.key\(\s*\d+,\s*(\d+),\s*([01])\s*\)$')
 CLOSE_EVENT = re.compile(rb'^\[[\d .]+\]\s+xdg_toplevel[@#]\d+\.close\(\s*\)$')
+TOPLEVEL_SURFACE = re.compile(rb'->\s+xdg_wm_base[@#]\d+\.get_xdg_surface\(new id xdg_surface[@#](\d+),\s*wl_surface[@#](\d+)\)')
+TOPLEVEL = re.compile(rb'->\s+xdg_surface[@#](\d+)\.get_toplevel\(')
+SHM_BUFFER = re.compile(rb'->\s+wl_shm_pool[@#]\d+\.create_buffer\(new id wl_buffer[@#](\d+),')
+ATTACH_BUFFER = re.compile(rb'->\s+wl_surface[@#](\d+)\.attach\(wl_buffer[@#](\d+),')
+DESTROY_BUFFER = re.compile(rb'->\s+wl_buffer[@#](\d+)\.destroy\(')
+
+
+def software_toplevel_presented(trace):
+    if not isinstance(trace, bytes) or len(trace) > 1024**2:
+        raise ValueError('Wayland render observation exceeds its log bound')
+    xdg, toplevels, buffers = {}, set(), set()
+    for line in trace.splitlines():
+        surface = TOPLEVEL_SURFACE.search(line)
+        toplevel = TOPLEVEL.search(line)
+        buffer = SHM_BUFFER.search(line)
+        attach = ATTACH_BUFFER.search(line)
+        destroyed = DESTROY_BUFFER.search(line)
+        if surface:
+            xdg[surface[1]] = surface[2]
+        elif toplevel and toplevel[1] in xdg:
+            toplevels.add(xdg[toplevel[1]])
+        elif buffer:
+            buffers.add(buffer[1])
+        elif destroyed:
+            buffers.discard(destroyed[1])
+        elif attach and attach[1] in toplevels and attach[2] in buffers:
+            return True
+    return False
 
 
 def wayland_input_events(trace):

@@ -2,7 +2,7 @@
 
 import unittest
 
-from lurker_lab.suites.wayland_window import owned_wayland_window, wayland_input_events
+from lurker_lab.suites.wayland_window import owned_wayland_window, software_toplevel_presented, wayland_input_events
 
 
 class WaylandWindowTests(unittest.TestCase):
@@ -25,3 +25,12 @@ class WaylandWindowTests(unittest.TestCase):
                  b'[  92.273]  -> xdg_toplevel#7.close()\n'
                  b'[  92.274] xdg_toplevel#7.close()\n')
         self.assertEqual(wayland_input_events(trace), {'keys': [[15, 1], [15, 0]], 'sent': [[15, 0]], 'closes': 1})
+
+    def test_shared_memory_buffer_must_be_attached_to_the_application_toplevel(self):
+        trace = (b'[ 100.0] -> xdg_wm_base#3.get_xdg_surface(new id xdg_surface#11, wl_surface#10)\n'
+                 b'[ 100.1] -> xdg_surface#11.get_toplevel(new id xdg_toplevel#12)\n'
+                 b'[ 100.2] -> wl_shm_pool#13.create_buffer(new id wl_buffer#14, 0, 800, 600, 3200, 0)\n'
+                 b'[ 100.3] -> wl_surface#15.attach(wl_buffer#14, 0, 0)\n')
+        self.assertFalse(software_toplevel_presented(trace))
+        self.assertTrue(software_toplevel_presented(trace + b'[ 100.4] -> wl_surface#10.attach(wl_buffer#14, 0, 0)\n'))
+        self.assertFalse(software_toplevel_presented(trace + b'[ 100.4] -> wl_surface#10.attach(wl_buffer#19, 0, 0)\n'))
