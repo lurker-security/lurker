@@ -419,7 +419,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_native_filesystem_pilots_use_the_same_directory_lifecycle(self):
         hosts = ['fedora']
         _, combined = development_catalog(hosts, '1' * 64, self.registered, suite='linux-directory')
-        for filesystem in ('ntfs', 'exfat', 'hammer2'):
+        for filesystem in ('ntfs', 'exfat', 'hammer2', 'zfs'):
             with self.subTest(filesystem=filesystem):
                 _, rows = development_catalog(hosts, '1' * 64, self.registered, suite=f'linux-{filesystem}')
                 routes = [row for row in rows if row['id'] == 'V02']

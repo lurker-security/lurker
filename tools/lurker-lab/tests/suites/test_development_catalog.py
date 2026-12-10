@@ -261,6 +261,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(['dragonflybsd'], '1' * 64, registry, suite='linux-hammer2')
 
     def test_linux_openzfs_cases_require_the_native_driver_and_tools(self):
+        from lurker_lab.suites.qualification_scope import DIRECTORY_ENGINES
+
         registry = {host: supported_operations(host) for host in LINUX}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-zfs')
         routes = [row for row in rows if row['id'] == 'V01']
@@ -273,6 +275,15 @@ class DevelopmentCatalogTests(unittest.TestCase):
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.zfs'})
             self.assertLess(row['assertions'].index('native-openzfs-tools-ready'), row['assertions'].index('pinned-inputs-match'))
+        directories = [row for row in rows if row['id'] == 'V02']
+        self.assertEqual({row['key'] for row in directories}, {
+            f'{host}/V02/{backend}/zfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+            for host in LINUX for backend in DIRECTORY_ENGINES
+        })
+        for row in directories:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'kernel.module.zfs'})
+            self.assertLess(row['assertions'].index('native-openzfs-tools-ready'), row['assertions'].index('plain-zfs-backing'))
 
     def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
         registry = supported_operations("archlinux")

@@ -8,7 +8,7 @@ from .directory_preferences import directory_preferences_recipe
 from .linux_directory_access import directory_access_and_features
 from .directory_lifecycle import directory_lifecycle_assertions, exercise_directory_lifecycle
 from .linux_preferences import LinuxPreferences
-from .linux_plain_btrfs import FORMATTERS
+from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS
 from .linux_ufs_module import read_ufs_module
 from .opensuse_ufs2_access import unrelated_account
 from .payload_spec import storage_sources
@@ -20,8 +20,7 @@ OPERATION = 'linux-directory-lifecycle'
 
 
 def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, identifier='V02'):
-    allowed = {*FORMATTERS, 'ufs1', 'ufs2'}
-    if (host not in LINUX or backend not in DIRECTORY_ENGINES or filesystem not in allowed
+    if (host not in LINUX or backend not in DIRECTORY_ENGINES or filesystem not in DIRECTORY_FILESYSTEMS
             or identifier not in ('V02', 'L05') or identifier == 'L05' and filesystem != 'ufs2'):
         raise ValueError('Directory lifecycle requires its assigned Linux host and engine')
     recipe = directory_preferences_recipe(host, backend, filesystem, OPERATION)
@@ -39,6 +38,8 @@ def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, ident
         names.extend(('ufs-module-selected', 'ufs-formatter-ready'))
     if filesystem == 'hammer2':
         names.append('hammer2-formatter-ready')
+    if filesystem == 'zfs':
+        names.append('native-openzfs-tools-ready')
     recipe['assertions'] = directory_lifecycle_assertions(filesystem, names)
     if filesystem == 'ufs1':
         index = next(i for i, step in enumerate(recipe['assertions']) if step['id'] == 'create-terminal-protocol')

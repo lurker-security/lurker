@@ -15,6 +15,7 @@ from .linux_plain_btrfs import FORMATTERS, administrator_plain_btrfs_source, pla
 from .linux_plain_ufs2 import administrator_plain_ufs2_source
 from .linux_state import mount_inventory, storage_restored
 from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter
+from .linux_zfs_identity import require_zfs_tools
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 from .qualification_scope import DIRECTORY_ENGINES
@@ -43,6 +44,8 @@ class LinuxPreferences(DirectoryPreferences):
                 names = ('mount', 'umount')
             elif self.filesystem == 'ufs2':
                 names = ('umount',)
+            elif self.filesystem == 'zfs':
+                names = ('mount',)
             else:
                 names = (FORMATTERS[self.filesystem][0], 'mount', 'umount')
             for name in names:
@@ -51,6 +54,8 @@ class LinuxPreferences(DirectoryPreferences):
             case.block('setup', {'capability': f'linux.plain-{self.filesystem}-tools', 'problem': str(error)})
         if self.filesystem == 'hammer2':
             require_hammer2_formatter(case)
+        if self.filesystem == 'zfs':
+            require_zfs_tools(case, labels=False)
         if self.filesystem in {'ufs1', 'ufs2'}:
             driver_sha256 = (admit_writable_ufs1(case, identity) if self.filesystem == 'ufs1'
                              else admit_corrected_ufs2_driver(case, inputs))
