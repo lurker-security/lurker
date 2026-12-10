@@ -53,7 +53,9 @@ class OpenbsdInstalledStateControls(unittest.TestCase):
             path.chmod(0o444 if name == '+DESC' else 0o644)
         for name in self.audited['directories']:
             path = self.root_path('/'+name)
-            path.mkdir(mode=0o755, parents=True, exist_ok=True)
+            if path.is_relative_to(self.root):
+                path.mkdir(mode=0o755, parents=True, exist_ok=True)
+                path.chmod(0o755)
         return root
 
     def test_absence_requires_no_native_registration_payload_or_private_root(self):
