@@ -16,7 +16,7 @@ def veracrypt_quick_format_loop(argv, image):
             or argv[11] != '--force'):
         raise ValueError('VeraCrypt quick format requires the installed owned-device create command')
     filesystem, device = argv[10], argv[12]
-    if filesystem not in {'btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'ufs1'} or not isinstance(device, str):
+    if filesystem not in {'btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'ufs1', 'ufs2'} or not isinstance(device, str):
         raise ValueError('VeraCrypt quick format requires an admitted filesystem and loop')
     loop = re.fullmatch(r'/dev/(loop(0|[1-9][0-9]{0,6}))', device)
     if (loop is None or not isinstance(image, str)
