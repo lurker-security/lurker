@@ -81,3 +81,5 @@ both and verifies writes after reopening its assigned loop device.
 See [distribution check D06](../TEST_SUITES/platforms/LINUX.md#distribution-checks).
 
 Use `uname -r` and the module's vermagic to match each kernel cohort. Check FUSE device access as the login user. Install [the external userspace filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) and [the UFS2 driver](native/linux-ufs2/README.md) when their cases are selected. Stage encryption engines privately. Supply filesystem formatters/drivers on the host, including compatible HAMMER2 and OpenZFS modules where required. The native package builder defines the target's complete runtime dependency list in `scripts/build-linux-package.py`.
+
+For the native exFAT cases, provide `mkfs.exfat` from `exfatprogs` and the exFAT driver for the running kernel. Setup records the driver as `kernel.module.exfat`. The suite checks the formatter before it creates a test container.
