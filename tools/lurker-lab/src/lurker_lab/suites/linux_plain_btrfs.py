@@ -155,7 +155,8 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': identity,
                      'mountpoint': str(mountpoint), 'underlay': mount_root_metadata(mountpoint.lstat()), 'gid': gid}
             save_record(claim_path, claim)
-            storage_native_command(journal, 'format-' + filesystem, [formatter, *format_options, str(image)])
+            storage_native_command(journal, 'format-' + filesystem, [formatter, *format_options, str(image)],
+                                   allow_executable_hardlinks=True)
             mount_options = 'loop,nodev,nosuid,noexec'
             if filesystem in PROJECTED_OWNERS:
                 mount_options += f",uid={owner['uid']},gid={gid},umask=0077"

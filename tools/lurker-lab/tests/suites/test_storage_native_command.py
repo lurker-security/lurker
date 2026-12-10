@@ -55,6 +55,22 @@ class StorageNativeCommandControls(unittest.TestCase):
         self.assertEqual(read_json(self.root/'failed/observation.json')['exit'],7)
         self.assertEqual(len(list(self.root.iterdir())),1)
 
+    def test_only_an_explicitly_selected_executable_can_have_multiple_links(self):
+        trusted = Path(sys.executable).resolve(strict=True)
+        def protected_path(path, directory=False, *, single=True):
+            if type(path) is str and path == str(trusted) and single:
+                raise ValueError('native executable has multiple links')
+            return Path(path)
+
+        with patch.object(module, 'root_path', side_effect=protected_path) as check:
+            with self.assertRaisesRegex(ValueError, 'multiple links'):
+                module.storage_native_command(self.root, 'default', [str(trusted), '-c', 'pass'])
+            result = module.storage_native_command(self.root, 'allowed', [str(trusted), '-c', 'pass'],
+                                                   allow_executable_hardlinks=True)
+        self.assertEqual(result['exit'], 0)
+        self.assertEqual(check.call_args_list[1].kwargs, {'single': False})
+        self.assertEqual(check.call_args_list[2].args, (trusted,))
+
     def test_root_program_freezes_only_standard_library_and_has_no_signal_or_output_capture(self):
         source=inspect.getsource(module.storage_native_command)
         compile('import os\n'+source,'<native-private-command>','exec')

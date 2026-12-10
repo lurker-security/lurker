@@ -5,7 +5,7 @@ from .linux_guard import root_path,save_record
 _storage_children=[]
 
 
-def storage_native_command(journal, label, argv, secret=None, timeout=120):
+def storage_native_command(journal, label, argv, secret=None, timeout=120, *, allow_executable_hardlinks=False):
     from datetime import datetime,timezone
     import json
     import os
@@ -18,10 +18,12 @@ def storage_native_command(journal, label, argv, secret=None, timeout=120):
     if (os.geteuid()!=0 or not isinstance(argv,list) or not argv or any(not isinstance(v,str) or '\0' in v for v in argv)
             or not isinstance(label,str) or re.fullmatch('[a-z0-9][a-z0-9-]{0,95}',label) is None
             or type(timeout) is not int or not 1<=timeout<=600
+            or type(allow_executable_hardlinks) is not bool
             or (secret is not None and (type(secret) is not bytes or not 16<=len(secret)<=64
                                        or any(v<32 or v>126 for v in secret)))):
         raise ValueError('native storage command has invalid private inputs')
-    executable=root_path(argv[0]);python=root_path(Path(sys.executable).resolve(strict=True))
+    executable=root_path(argv[0],single=False) if allow_executable_hardlinks else root_path(argv[0])
+    python=root_path(Path(sys.executable).resolve(strict=True))
     journal=root_path(journal,True)
     if str(executable)!=argv[0]:raise ValueError('native storage command executable is not canonical')
     if secret is not None:
