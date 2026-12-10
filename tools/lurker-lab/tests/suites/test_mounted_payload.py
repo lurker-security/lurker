@@ -96,10 +96,12 @@ class MountedPayloadControls(unittest.TestCase):
         self.assertEqual(extra.read_bytes(),b'owned sentinel')
 
     def test_sync_failure_preserves_completed_writes_and_durable_failed_prefix(self):
-        with patch('lurker_lab.suites.payload_files.PayloadDirectory.sync',side_effect=OSError('inert directory sync failure')):
+        with patch('lurker_lab.suites.payload_files.PayloadDirectory.sync', side_effect=OSError(5, 'inert directory sync failure')):
             with self.assertRaises(PayloadFailure) as caught:self.run_phase('write')
         value=caught.exception.receipt
         self.assertEqual(value['first_failure'],'sync-payload-directory')
+        self.assertEqual(value['actions'][-1]['errno'], 5)
+        self.assertNotIn('inert directory sync failure', json.dumps(value))
         self.assertEqual(len(value['actions']),7)
         self.assertTrue(all((self.mount/PAYLOAD_DIRECTORY/name).exists() for name in self.inputs))
         self.assertEqual(json.loads((self.root/'write/result.json').read_bytes()),value)

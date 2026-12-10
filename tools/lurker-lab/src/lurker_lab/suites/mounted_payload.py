@@ -3,6 +3,7 @@
 import hashlib
 import os
 from pathlib import Path
+from traceback import walk_tb
 
 from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.common.source import private_directory
@@ -93,6 +94,12 @@ def run_payload_phase(guard, inputs, phase, journal):
             return entry['observation']
         except BaseException as error:
             entry.update(status='FAIL',error_type=type(error).__name__)
+            if isinstance(error, OSError) and type(error.errno) is int:
+                entry['errno'] = error.errno
+            for frame, line in walk_tb(error.__traceback__):
+                module = frame.f_globals.get('__name__', '')
+                if module in {'lurker_lab.suites.payload_files', 'lurker_lab.suites.mounted_identity'}:
+                    entry['failed_check'] = {'module': module.rsplit('.', 1)[1], 'function': frame.f_code.co_name, 'line': line}
             if isinstance(error,PayloadMismatch):entry['observation']=error.observation
             receipt.update(status='FAIL',first_failure=identifier)
             atomic_json(journal/'state.json',receipt)
