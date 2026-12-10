@@ -20,7 +20,7 @@ from .linux_luks2_profile import read_luks2_profile
 from .linux_ntfs_identity import linux_ntfs_identity
 from .linux_policy_device import policy_device_node, policy_loop_units, remove_new_policy_loop
 from .linux_state import mount_inventory
-from .linux_storage_identity import administrator_storage_source, linux_mapper_identity
+from .linux_storage_identity import administrator_storage_source, linux_mapper_identity, read_tcrypt_geometry
 from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
 from .linux_xfs_identity import linux_xfs_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
@@ -48,6 +48,8 @@ def ufs_device_loop(claim):
 
 
 def ufs_device_profile(claim, *, luks_format='luks2'):
+    import hashlib
+
     image = claim['image']
     descriptor = os.open(image, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
@@ -55,6 +57,14 @@ def ufs_device_profile(claim, *, luks_format='luks2'):
             raise ValueError('The device changed its original source before metadata verification')
         if luks_format == 'luks1':
             return read_luks1_profile(descriptor, cipher='aes')
+        if luks_format == 'tcrypt':
+            geometry = read_tcrypt_geometry(descriptor)
+            headers = [os.pread(descriptor, 512, offset) for offset in (0, claim['source']['bytes'] - 128 * 1024)]
+            if any(len(header) != 512 or not any(header) for header in headers) or headers[0] == headers[1]:
+                raise ValueError('The owned device lacks distinct populated VeraCrypt header regions')
+            if storage_source_record(os.fstat(descriptor)) != claim['source']:
+                raise ValueError('The original owned device image changed during header verification')
+            return geometry | {'header_sha256': [hashlib.sha256(header).hexdigest() for header in headers]}
         return read_luks2_profile(descriptor)
     finally:
         os.close(descriptor)
@@ -87,13 +97,15 @@ def ufs_device_observation(claim, mounted, *, filesystem='ufs1', luks_format='lu
         finally:
             os.close(descriptor)
         profile = ufs_device_profile(claim, luks_format=luks_format)
-        mapper_uuid = 'CRYPT-' + luks_format.upper() + '-' + profile['uuid'].replace('-', '') + '-' + mapper['name']
+        mapper_prefix = 'CRYPT-' + luks_format.upper() + '-'
+        if luks_format != 'tcrypt':
+            mapper_prefix += profile['uuid'].replace('-', '') + '-'
         if (mapper['loop'] != loop['loop'] or mapper['bytes'] != profile['payload_bytes']
-                or filesystem == 'ufs1' and profile['sector_bytes'] != 512
-                or mapper['uuid'] != mapper_uuid
+                or filesystem == 'ufs1' and luks_format != 'tcrypt' and profile['sector_bytes'] != 512
+                or mapper['uuid'] != mapper_prefix + mapper['name']
                 or mount['root']['uid'] != claim['lock']['uid'] or mount['root']['gid'] != claim['gid']
                 or mount['root']['mode'] != 0o40700):
-            raise ValueError('Mounted device does not match its LUKS profile and private caller root')
+            raise ValueError('Mounted device does not match its encrypted profile and private caller root')
         if ufs_device_loop(claim) != loop:
             raise ValueError('The device loop changed during mount verification')
         if filesystem == 'btrfs':
@@ -121,7 +133,7 @@ def ufs_device_operation(request, *, filesystem='ufs1', luks_format='luks2'):
             or request['action'] not in actions):
         raise ValueError('Device fixture request does not match its fixed operation')
     owner = guard_owner(request['lock'])
-    if (filesystem not in DEVICE_BASES or owner['host_id'] not in LINUX or luks_format not in {'luks1', 'luks2'}
+    if (filesystem not in DEVICE_BASES or owner['host_id'] not in LINUX or luks_format not in {'luks1', 'luks2', 'tcrypt'}
             or filesystem == 'ufs1' and owner['host_id'] not in UFS1_DEVICE_HOSTS):
         raise ValueError('Device fixture requires its assigned native Linux host and filesystem')
     transaction, action = request['transaction'], request['action']
@@ -200,7 +212,7 @@ def ufs_device_operation(request, *, filesystem='ufs1', luks_format='luks2'):
 
 
 def administrator_ufs_device_source(*, filesystem='ufs1', luks_format='luks2'):
-    if filesystem not in DEVICE_BASES or luks_format not in {'luks1', 'luks2'}:
+    if filesystem not in DEVICE_BASES or luks_format not in {'luks1', 'luks2', 'tcrypt'}:
         raise ValueError('Unknown owned device fixture filesystem')
     observer = DEVICE_SUPERBLOCKS.get(filesystem)
     native_filesystem = filesystem if observer else None

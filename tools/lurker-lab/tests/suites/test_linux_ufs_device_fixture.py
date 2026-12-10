@@ -1,16 +1,20 @@
+import hashlib
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
-from lurker_lab.suites.linux_ufs_device_fixture import administrator_ufs_device_source
+from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.linux_ufs_device_fixture import UFS_DEVICE_BYTES, administrator_ufs_device_source, ufs_device_profile
 
 
 class UfsDeviceFixtureControls(unittest.TestCase):
     def test_native_fixture_rejects_caller_supplied_devices_before_native_work(self):
         request = {'schema': 1, 'transaction': 'a'*32, 'lock': {}, 'action': 'prepare', 'device': '/dev/vda'}
         routes = [(filesystem, luks_format) for filesystem in ('ufs1', 'btrfs', 'ext4', 'xfs', 'exfat', 'ntfs')
-                  for luks_format in ('luks1', 'luks2')]
+                  for luks_format in ('luks1', 'luks2', 'tcrypt')]
         for filesystem, luks_format in routes:
             with self.subTest(filesystem=filesystem, luks_format=luks_format):
                 program = administrator_ufs_device_source(filesystem=filesystem, luks_format=luks_format)
@@ -23,4 +27,21 @@ class UfsDeviceFixtureControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unknown owned device fixture filesystem'):
             administrator_ufs_device_source(filesystem='apfs')
         with self.assertRaisesRegex(ValueError, 'Unknown owned device fixture filesystem'):
-            administrator_ufs_device_source(filesystem='ufs1', luks_format='tcrypt')
+            administrator_ufs_device_source(filesystem='ufs1', luks_format='unknown')
+
+    def test_tcrypt_profile_requires_distinct_original_header_bytes_at_both_ends(self):
+        with tempfile.NamedTemporaryFile() as image:
+            image.truncate(UFS_DEVICE_BYTES)
+            descriptor = image.fileno()
+            claim = {'image': image.name, 'source': storage_source_record(os.fstat(descriptor))}
+            primary, backup = b'a' * 512, b'b' * 512
+            os.pwrite(descriptor, primary, 0)
+            with self.assertRaisesRegex(ValueError, 'distinct populated VeraCrypt header regions'):
+                ufs_device_profile(claim, luks_format='tcrypt')
+            os.pwrite(descriptor, backup, UFS_DEVICE_BYTES - 128 * 1024)
+            expected = {'format': 'tcrypt', 'payload_bytes': UFS_DEVICE_BYTES - 256 * 1024,
+                        'header_sha256': [hashlib.sha256(header).hexdigest() for header in (primary, backup)]}
+            self.assertEqual(ufs_device_profile(claim, luks_format='tcrypt'), expected)
+            os.pwrite(descriptor, primary, UFS_DEVICE_BYTES - 128 * 1024)
+            with self.assertRaisesRegex(ValueError, 'distinct populated VeraCrypt header regions'):
+                ufs_device_profile(claim, luks_format='tcrypt')
