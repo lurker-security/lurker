@@ -1,15 +1,17 @@
 from dataclasses import replace
+import hashlib
 import io
+import json
 import subprocess
 import sys
 import tarfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import package_tools
-from lurker_lab.suites.release import build_unix
+from lurker_lab.suites.release import build_unix, failed_build_stage
 import test_workspace as fixtures
 from test_unix_stage import MANIFEST, payload
 
@@ -92,6 +94,30 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
         self.assertNotIn("staged", state)
         self.assertTrue((self.case_work / "staged/package.tar.gz").is_file())
         self.assertFalse(list((self.root / "results").rglob("*-staged.tar.gz")))
+
+    def test_failed_stage_is_preserved_only_from_the_original_build(self):
+        cache, output = self.root / 'native-cache', self.root / 'staged'
+        run = cache / 'Linux-x86_64' / 'run-20261210T025031Z-43084'
+        run.mkdir(parents=True)
+        record, log, console = run / 'result.json', run / 'native-link.log', self.root / 'console'
+        data = b'Original linker diagnostic\n'
+        log.write_bytes(data)
+        commit = self.inputs.product['commit']
+        stage = {'name': 'native-link', 'status': 'failed', 'exit_code': 1, 'log': str(log),
+                 'log_sha256': hashlib.sha256(data).hexdigest()}
+        record.write_bytes(json_bytes({'schema': 1, 'source_commit': commit, 'status': 'failed', 'stages': [stage]}))
+        summary = {'source_commit': commit, 'status': 'failed', 'output': str(output), 'result': str(record)}
+        console.write_text(json.dumps(stage) + '\n' + json.dumps(summary) + '\n')
+        result = {'status': 'completed', 'exit': 1, 'published_log': 'console-log', 'log': console, 'process': {'pid': 43084}}
+        case = Mock()
+        case.add_log.return_value = 'stage-log'
+        self.assertEqual(failed_build_stage(case, result, cache, output, commit, self.identity), 'stage-log')
+        case.add_log.assert_called_once_with('native-build-failed-stage', data)
+        case.add_log.reset_mock()
+        self.assertEqual(failed_build_stage(case, result | {'process': {'pid': 43085}}, cache, output, commit, self.identity), 'console-log')
+        log.write_bytes(b'Changed linker diagnostic\n')
+        self.assertEqual(failed_build_stage(case, result, cache, output, commit, self.identity), 'console-log')
+        case.add_log.assert_not_called()
 
 
 if __name__ == "__main__":

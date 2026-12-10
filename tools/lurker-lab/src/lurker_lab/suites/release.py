@@ -1,11 +1,15 @@
 """Build the complete Unix release and admit only a verified staging artifact."""
 
 import hashlib
+from pathlib import Path
+import re
 import subprocess
 
 from lurker_lab.common.records import atomic_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
+from .bsd_reader_admin import bounded_regular_file
 from .bsd_build_prerequisites import bsd_build_prerequisites
+from .bundles import load_json
 from .opensuse_go import opensuse_go_notices
 from .schema import digest
 from .staging_cleanup import retire_unix_staging
@@ -13,6 +17,45 @@ from .workspace import source_clean
 
 
 UNIX_SYSTEMS = {"Linux", "FreeBSD", "NetBSD", "OpenBSD", "DragonFly"}
+
+
+def failed_build_stage(case, result, cache, output, commit, identity):
+    """Publish a bounded diagnostic from the failed run's own verified build log."""
+    if result['status'] != 'completed' or result['exit'] == 0:
+        return result['published_log']
+    try:
+        lines = bounded_regular_file(result['log'], 2 * 1024**2).splitlines()
+        summary = load_json(lines[-1])
+        record = Path(summary['result'])
+        platform_cache = cache.resolve(strict=True) / (identity.system + '-' + identity.arch)
+        run = re.fullmatch(r'run-[0-9]{8}T[0-9]{6}Z-([1-9][0-9]*)', record.parent.name)
+        if (summary['status'] not in {'failed', 'cancelled'} or summary['source_commit'] != commit
+                or summary['output'] != str(output) or record.name != 'result.json'
+                or record != record.resolve(strict=True) or record.parent.parent != platform_cache
+                or run is None or run[1] != str(result['process']['pid'])):
+            return result['published_log']
+        native = load_json(bounded_regular_file(record, 1024**2))
+        stage = native['stages'][-1]
+        name = stage['name']
+        if (native['schema'] != 1 or native['source_commit'] != commit or native['status'] != summary['status']
+                or stage != load_json(lines[-2]) or stage['status'] == 'passed'
+                or type(stage['exit_code']) is not int or stage['exit_code'] == 0
+                or not isinstance(name, str) or re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}', name) is None):
+            return result['published_log']
+        log = record.with_name(name + '.log')
+        if stage['log'] != str(log):
+            return result['published_log']
+        data = bounded_regular_file(log, 16 * 1024**2)
+        if hashlib.sha256(data).hexdigest() != stage['log_sha256']:
+            return result['published_log']
+    except (OSError, ValueError, IndexError, KeyError, TypeError, RecursionError):
+        return result['published_log']
+    diagnostic = data[-16384:].decode('utf-8', errors='replace').encode()
+    published = case.add_log('native-build-failed-stage', diagnostic)
+    case.add_evidence('native-build-failed-stage', {'stage': name, 'status': stage['status'],
+                      'exit': stage['exit_code'], 'source_sha256': stage['log_sha256'],
+                      'source_bytes': len(data), 'tail_only': len(data) > 16384, 'log': published})
+    return published
 
 
 def build_unix(case, inputs, identity, cache_root, state):
@@ -38,7 +81,10 @@ def build_unix(case, inputs, identity, cache_root, state):
         if notices is not None:
             case.add_evidence("go-runtime-notices", notices)
             environment["LURKER_GO_LICENSE_DIR"] = notices["directory"]
-    case.command("native-build-exit", argv, inputs.source, environment)
+    result = case.operation("native-build-exit", argv, inputs.source, environment)
+    log = failed_build_stage(case, result, cache, output, inputs.product['commit'], identity)
+    case.check("native-build-exit", result['exit'], argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'],
+               log=log, failure_reason="timeout" if result['status'] == "timeout" else "assertion")
     archive, checksum = output / "package.tar.gz", output / "package.sha256"
     layout = {"archive_exists": archive.is_file(), "checksum_exists": checksum.is_file(),
               "archive_inside_work": archive.resolve().is_relative_to(case.work.resolve()),
