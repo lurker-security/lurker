@@ -159,6 +159,8 @@ Standing Arch pilot `pilot-20261210T181303Z-ee62f5a8` used the same product and 
 
 Standing Arch repeat `pilot-20261210T183549Z-5c30cc72` used the same product and suite `16abb1e6`. All fifteen cases passed, including all three directory engines on the plain UFS1 backing. The test used the separate scratch disk for build work. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
 
+Standing Arch pilot `pilot-20261210T191413Z-9b3eec26` used product `37e41152` and suite `c776eaea`. Both UFS1 block-device cases passed with the writable driver. The three UFS1 file cases and three directory cases also passed. B02 failed the product test `noninteractive_sudo_accepts_command_only_nopasswd_policy`. Sixteen of seventeen cases passed. B06 restored the initial package state, and the host released its lock. Offline replay reproduced all seven report files.
+
 Stock Debian pilot `pilot-20261209T212946Z-7d8e2efc` passed all nine cases, including the V01 LUKS2/ext4 file lifecycle. It restored the initial package state and released the host lock. It used product `782f51a6` and suite `0e8f183b`. Offline replay reproduced all seven report files.
 
 Stock Debian control `debian-native-luks-btrfs-block-control.Qnbjtq` checked the owned device worker in suite `dfe29b4c` with the native system tools. The worker matched the original loop to the LUKS2 mapper and the Btrfs volume. It matched the mapper's usable size of 520093696 bytes to the filesystem device size. The native mount and loop closed normally. The worker released the host lock.
