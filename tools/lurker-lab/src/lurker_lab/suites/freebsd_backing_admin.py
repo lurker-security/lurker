@@ -80,7 +80,7 @@ def project_backing_facts(path):
     record = load_json(bounded_regular_file(root_path(path, single=True), 65536))
     names = ("os", "commit", "binary_sha256", "status", "backend", "filesystem", "credential", "sudo_cli",
              "input_sha256", "write_sha256", "append_sha256", "verify_sha256", "initial_root_metadata",
-             "pefs_metadata_preserved_after_close", "mount_remaining")
+             "pefs_create_profile", "pefs_metadata_preserved_after_close", "mount_remaining")
     return {name: record[name] for name in names if name in record} | {
         "commands": [{name: command.get(name) for name in ("action", "exit_code", "timed_out", "prompts")}
                      for command in record["cases"]],

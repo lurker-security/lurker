@@ -138,6 +138,8 @@ class NativeFilesystemTests(unittest.TestCase):
             database.write_bytes(b"private verifier bytes")
             database.chmod(0o600)
             original = suite.pefs_metadata(source)
+            self.assertEqual(original["profile"], {"cipher": "aes256-xts", "declared_password_iterations": 600000,
+                                                   "verifier_database": True})
             self.assertEqual(original, suite.pefs_metadata(source))
             database.write_bytes(b"changed verifier bytes")
             self.assertNotEqual(original, suite.pefs_metadata(source))

@@ -32,6 +32,7 @@ PAGE_APPEND = b"\nAppended after a normal encrypted-container reopen.\n"
 SECOND_FILE = b"Created during the second mount.\n"
 CHECKS = ("pefs-ufs2-backing", "pefs-credential-lifecycle", "pefs-payload-restored", "pefs-metadata-preserved")
 CRYFS_CHECKS = ("cryfs-package-unpatched", "cryfs-native-backing", "cryfs-credential-lifecycle", "cryfs-payload-restored")
+PEFS_PROFILE = {"cipher": "aes256-xts", "declared_password_iterations": 600000, "verifier_database": True}
 
 
 def freebsd_pefs_recipe(credential):
@@ -39,6 +40,13 @@ def freebsd_pefs_recipe(credential):
         raise ValueError("F04 requires its original passphrase or binary keyfile")
     key = f"freebsd/F04/pefs/ufs2/backing/file-backed-dir/mixed/cli/{credential}/none/default"
     return backing_recipe(key, "F04", OPERATION, {"credential": credential}, CHECKS)
+
+
+def freebsd_pefs_metadata_recipe(credential):
+    procedure = freebsd_pefs_recipe(credential)
+    recipe = backing_recipe(procedure['key'].replace('/F04/', '/V09/'), 'V09', OPERATION,
+                            {"credential": credential, "profile": dict(PEFS_PROFILE)}, (*CHECKS, "pefs-create-profile-match"))
+    return recipe | {'suite': 'storage'}
 
 
 def freebsd_cryfs_recipe(filesystem):
@@ -93,9 +101,14 @@ def backing_checks(observed, request, uid, gid, backend):
 def freebsd_backing_case(case, inputs, identity, state, fixture, owner):
     case.guard()
     params = case.recipe["parameters"]
-    pefs = case.recipe["id"] == "F04"
+    metadata = case.recipe["id"] == "V09"
+    pefs = case.recipe["id"] == "F04" or metadata
     backend = "pefs" if pefs else "cryfs"
-    expected = freebsd_pefs_recipe(params["credential"]) if pefs else freebsd_cryfs_recipe(params["filesystem"])
+    if pefs:
+        recipe = freebsd_pefs_metadata_recipe if metadata else freebsd_pefs_recipe
+        expected = recipe(params['credential'])
+    else:
+        expected = freebsd_cryfs_recipe(params['filesystem'])
     if (identity.host_id != "freebsd" or identity.system != "FreeBSD" or platform.system() != "FreeBSD"
             or os.getuid() <= 0 or os.getuid() != os.geteuid() or os.getuid() != identity.uid
             or case.recipe != expected or case.planned["key"] != expected["key"] or owner["uid"] != identity.uid):
@@ -164,6 +177,8 @@ def freebsd_backing_case(case, inputs, identity, state, fixture, owner):
         for name in checks:
             case.check(name, checks[name] and not case.retained, exit_value=result["exit"], log=result["published_log"],
                        failure_reason="timeout" if result["retained"] else "assertion")
+        if metadata:
+            case.check('pefs-create-profile-match', reported['facts'].get('pefs_create_profile') == params['profile'])
         package = installed_package_unchanged(state)
         case.add_evidence(backend + "-installed-source-final", package)
         case.check("installed-source-unchanged", package.get("bytes_match") is True and package.get("admin_owned") is True)

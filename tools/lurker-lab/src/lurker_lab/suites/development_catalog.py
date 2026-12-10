@@ -56,7 +56,7 @@ from .macos_preferences import macos_directory_profile_recipe, macos_preferences
 from .macos_reopen import macos_reopen_recipe
 from .macos_ufs_rename import macos_ufs_rename_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
-from .freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_recipe
+from .freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_metadata_recipe, freebsd_pefs_recipe
 from .freebsd_cryptomator_case import freebsd_cryptomator_recipe
 from .freebsd_guardian_file import BACKENDS as FREEBSD_GUARDIAN_BACKENDS, FILE_SYSTEMS as FREEBSD_GUARDIAN_FILESYSTEMS
 from .freebsd_guardian_file import freebsd_guardian_file_recipe
@@ -314,6 +314,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             else:
                 preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
                 additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)
+                if host == 'freebsd':
+                    additions.extend(freebsd_pefs_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
         if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))

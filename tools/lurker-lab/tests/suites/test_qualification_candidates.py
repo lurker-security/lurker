@@ -62,9 +62,13 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
         self.assertEqual(catalog['kind'], 'directory-metadata-pilot')
         profiles = [row for row in rows if row['id'] == 'V09']
-        self.assertEqual(len(profiles), 2 * len(hosts) + len(LINUX))
+        self.assertEqual(len(profiles), 2 * len(hosts) + len(LINUX) + 2)
         for host in hosts:
-            backends = ('gocryptfs', 'cryptomator', 'cryfs') if host in LINUX else ('gocryptfs', 'cryptomator')
+            backends = {'gocryptfs', 'cryptomator'}
+            if host in LINUX:
+                backends.add('cryfs')
+            if host == 'freebsd':
+                backends.add('pefs')
             expected = {key for key in metadata_scope_keys(host) if key.split('/')[2] in backends}
             self.assertEqual({row['key'] for row in profiles if row['host'] == host}, expected)
         for row in profiles:

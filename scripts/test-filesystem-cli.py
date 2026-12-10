@@ -414,7 +414,8 @@ def pefs_metadata(source):
     config = source / ".pefs.conf"
     database = source / ".pefs.db"
     declaration = config.lstat()
-    if not stat.S_ISLNK(declaration.st_mode) or os.readlink(config) != "aes256-xts:600000":
+    profile = os.readlink(config) if stat.S_ISLNK(declaration.st_mode) else ""
+    if profile != "aes256-xts:600000":
         raise RuntimeError("PEFS profile declaration is missing or changed")
     descriptor = os.open(database, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as stream:
@@ -430,8 +431,10 @@ def pefs_metadata(source):
     if stable(config.lstat()) != stable(declaration):
         raise RuntimeError("PEFS profile declaration changed during observation")
     # The keychain digest is private comparison data. Publish only the outcome.
+    cipher, iterations = profile.split(":")
     return {"config": [declaration.st_dev, declaration.st_ino, declaration.st_uid, declaration.st_gid],
             "database": [original.st_dev, original.st_ino, original.st_uid, original.st_gid],
+            "profile": {"cipher": cipher, "declared_password_iterations": int(iterations), "verifier_database": True},
             "database_digest": hashlib.sha256(content).hexdigest()}
 
 
@@ -740,6 +743,7 @@ def main():
         cli("create", operands)
         if args.backend == "pefs":
             original_metadata = bounded_payload_call(lambda: pefs_metadata(source), args.timeout)
+            result["pefs_create_profile"] = original_metadata["profile"]
             result["pefs_metadata_preserved_after_close"] = []
         for phase in ("write", "append", "verify"):
             cli("mount", [source, mountpoint])
