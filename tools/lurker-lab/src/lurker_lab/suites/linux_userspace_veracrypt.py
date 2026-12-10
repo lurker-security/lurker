@@ -178,7 +178,9 @@ class UserspaceVeraCrypt:
                            and self.observe(label + '-after', alias=alias) == mount
                            and self.payload(mount, write=False) == digest)
         finally:
-            if (mount_at(other) is None and storage_source_record(alias.lstat()) == identity
+            if (not case.retained and mount_at(other) is None
+                    and self.observe('duplicate-retire-source', cleanup=True, alias=alias) == mount
+                    and storage_source_record(alias.lstat()) == identity
                     and self.source_record(links=2) == identity):
                 alias.unlink()
                 other.rmdir()
