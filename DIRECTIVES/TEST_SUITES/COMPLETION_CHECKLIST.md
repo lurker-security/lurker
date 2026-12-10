@@ -354,6 +354,8 @@ Standing Mac platform pilots `pilot-20261209T222131Z-d499df8a` and `pilot-202612
 
 Standing Mac directory metadata pilot `pilot-20261210T120602Z-cbeeb308` used product `ff6bfb9f` and suite `a9b2f697`. All ten cases passed. The V09 cases read the verified gocryptfs and Cryptomator profiles from their original APFS backing. B06 restored the initial package state. The host released its lock, and offline replay reproduced all seven report files.
 
+Standing Mac image pilot `pilot-20261210T122641Z-9c05d826` used product `ff6bfb9f` and suite `8f2be635`. All twelve cases passed. The Apple V09 case verified the AES-256 image header and the inner APFS volume. The native APFS V09 case verified that the original plain image contained a locked, encrypted data volume. Both cases released their fixtures. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files.
+
 ### Complete qualification and verify repeatability
 
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
