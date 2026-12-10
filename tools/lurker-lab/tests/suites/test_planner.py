@@ -368,32 +368,41 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
         self.assertTrue(any('Linux, FreeBSD and NetBSD' in limit for limit in frozen['presentation']['limits']))
 
-    def test_ufs2_freezes_input_lock_for_file_and_directory_cases(self):
+    def test_ufs2_freezes_input_lock_for_file_device_and_directory_cases(self):
         from lurker_lab.suites.payload_spec import storage_sources
         root = self.prepare(host="fedora", suite="linux-ufs2-namespace")
         frozen = verify_archive(root)
         lock = read_json(root / "fixtures.json")
         self.assertEqual((lock["kind"], set(lock["payloads"])), ("qualification", set(storage_sources())))
-        rows = {(row['id'], row['key'].split('/')[2]): row for row in frozen['plan']['plan'] if row['id'] in {'L05', 'V01'}}
-        self.assertEqual(len(frozen['plan']['plan']), 15)
+        rows = {(row['id'], row['key'].split('/')[2], row['key'].split('/')[5]): row
+                for row in frozen['plan']['plan'] if row['id'] in {'L05', 'V01'}}
+        self.assertEqual(len(frozen['plan']['plan']), 18)
         directory = {'cryfs', 'gocryptfs', 'cryptomator'}
-        self.assertEqual(set(rows), {('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1'), ('V01', 'veracrypt')}
-                         | {('L05', backend) for backend in directory})
-        for (identifier, backend), row in rows.items():
+        self.assertEqual(set(rows), {('L05', 'luks', 'file')}
+                         | {('V01', backend, source) for backend in ('luks', 'luks1', 'veracrypt')
+                            for source in ('file', 'device')}
+                         | {('L05', backend, 'file-backed-dir') for backend in directory})
+        for (identifier, backend, source), row in rows.items():
             self.assertEqual(row['requires'][0].split('/')[:2], ['fedora', 'B05'])
             if backend in directory:
                 self.assertIn('corrected-ufs2-driver-match', row['assertions'])
                 self.assertIn('namespace-payload-move-file-between-parents', row['assertions'])
                 self.assertIn('plain-ufs2-retired', row['assertions'])
                 continue
-            self.assertIn('namespace-worker-exit', row['assertions'])
-            self.assertIn('close-verify-ufs2-driver-terminal', row['assertions'])
+            if source == 'device':
+                self.assertIn('namespace-source-chain-stable', row['assertions'])
+                self.assertIn('close-verify-native-resources-released', row['assertions'])
+            else:
+                self.assertIn('namespace-worker-exit', row['assertions'])
+                self.assertIn('close-verify-ufs2-driver-terminal', row['assertions'])
             if identifier == 'V01':
                 self.assertIn('reopened-ufs2-unrelated-access-denied', row['assertions'])
                 self.assertIn('ufs2-feature-observations-recorded', row['assertions'])
             if backend == 'luks1':
                 recipe = frozen['catalog']['recipes'][row['recipe_sha256']]
-                self.assertEqual(recipe['parameters']['create_profile'], {'backend': 'luks1', 'cipher': 'aes'})
+                parameters = recipe['parameters']
+                profile = parameters['profile'] if source == 'device' else parameters['create_profile']
+                self.assertEqual((profile['backend'], profile['cipher']), ('luks1', 'aes'))
 
     def test_netbsd_storage_freezes_the_installed_cgd_ffs_lifecycle(self):
         frozen = verify_archive(self.prepare(host='netbsd', suite='storage'))
