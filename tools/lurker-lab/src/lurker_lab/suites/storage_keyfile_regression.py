@@ -126,33 +126,36 @@ def observe_changed_keyfile(case, frontend, fixture, keyfile):
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('changed-keyfile-installed-source', installed)
     case.check('changed-keyfile-original-installed', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
-    directory = open_mount_directory(claim['source_parent'])
-    try:
-        original = None
-        if mount_root_metadata(os.fstat(directory)) == claim['source_parent_identity']:
-            original = storage_fixture_image_hash(directory, claim['source'])
-        case.check('changed-keyfile-source-admitted', original is not None)
-        command = frontend.command_argv('open-write', claim['image'], claim['mountpoint'])
-        result = case.private_operation('changed-keyfile', keyfile_arguments(command, case, 'changed-keyfile', keyfile),
-                                        case.work, fixture.environment, fixture.inputs, timeout_seconds=300)
-        after, closed = None, False
+    def ciphertext_digest():
+        directory = open_mount_directory(claim['source_parent'])
         try:
-            if result['status'] == 'completed' and not case.retained:
-                observed = fixture.call('verify-closed')
-                release = observed['state']['release']
-                closed = (observed['state']['status'] == 'closed' and observed['state']['next_phase'] == 1
-                          and all(release.get(name) == 0 for name in (*devices, 'process_references'))
-                          and (identity.system != 'Linux' or no_private_sessions(fixture.environment['TMPDIR'])))
-                after = storage_fixture_image_hash(directory, claim['source'])
-        except (OSError, ValueError) as error:
-            case.add_evidence('changed-keyfile-observation-error', {'error_type': type(error).__name__})
-        if not closed or after != original:
-            fixture.uncertain = True
-        case.add_evidence('changed-keyfile-ciphertext', {'before': original, 'after': after, 'closed': closed})
-        terminal_check(case, 'changed-keyfile-terminal-protocol', result)
-        case.check('changed-keyfile-refused', type(result['exit']) is int and result['exit'] > 0
-                   and result['diagnostics'].get('no-key') is True)
-        case.check('changed-keyfile-no-session', closed)
-        case.check('changed-keyfile-ciphertext-stable', after == original)
-    finally:
-        os.close(directory)
+            if mount_root_metadata(os.fstat(directory)) == claim['source_parent_identity']:
+                return storage_fixture_image_hash(directory, claim['source'])
+            return None
+        finally:
+            os.close(directory)
+
+    original = ciphertext_digest()
+    case.check('changed-keyfile-source-admitted', original is not None)
+    command = frontend.command_argv('open-write', claim['image'], claim['mountpoint'])
+    result = case.private_operation('changed-keyfile', keyfile_arguments(command, case, 'changed-keyfile', keyfile),
+                                    case.work, fixture.environment, fixture.inputs, timeout_seconds=300)
+    after, closed = None, False
+    try:
+        if result['status'] == 'completed' and not case.retained:
+            observed = fixture.call('verify-closed')
+            release = observed['state']['release']
+            closed = (observed['state']['status'] == 'closed' and observed['state']['next_phase'] == 1
+                      and all(release.get(name) == 0 for name in (*devices, 'process_references'))
+                      and (identity.system != 'Linux' or no_private_sessions(fixture.environment['TMPDIR'])))
+            after = ciphertext_digest()
+    except (OSError, ValueError) as error:
+        case.add_evidence('changed-keyfile-observation-error', {'error_type': type(error).__name__})
+    if not closed or after != original:
+        fixture.uncertain = True
+    case.add_evidence('changed-keyfile-ciphertext', {'before': original, 'after': after, 'closed': closed})
+    terminal_check(case, 'changed-keyfile-terminal-protocol', result)
+    case.check('changed-keyfile-refused', type(result['exit']) is int and result['exit'] > 0
+               and result['diagnostics'].get('no-key') is True)
+    case.check('changed-keyfile-no-session', closed)
+    case.check('changed-keyfile-ciphertext-stable', after == original)

@@ -1,8 +1,12 @@
+import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+from lurker_lab.suites import storage_keyfile_regression as keyfiles
+from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
 
 
@@ -27,3 +31,43 @@ class LinuxBinaryKeyfileTests(unittest.TestCase):
         clone.write_bytes(changed)
         with self.assertRaises(ValueError):
             keyfile_arguments(argv, case, 'open-write', (clone, snapshots['clone.bin']))
+
+    def test_freebsd_reference_check_runs_with_the_ciphertext_descriptor_closed(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        case = Mock(work=directory, recipe=keyfiles.freebsd_keyfile_regression_recipe(), retained=[])
+        frontend = Mock(next_action=3, last_dispatched='close-write')
+        fixture = Mock(case=case, identity=SimpleNamespace(host_id='freebsd', system='FreeBSD'), uncertain=False,
+                       environment={}, state={'status': 'closed', 'next_phase': 1},
+                       claim={'source_parent': str(directory), 'source_parent_identity': mount_root_metadata(directory.stat()),
+                              'source': {}, 'image': str(directory / 'image'), 'mountpoint': '/owned/mount'})
+        descriptors = []
+
+        def digest(descriptor, source):
+            descriptors.append(descriptor)
+            return 'a' * 64
+
+        def assert_descriptor_closed():
+            self.assertTrue(descriptors)
+            with self.assertRaises(OSError):
+                os.fstat(descriptors[-1])
+
+        def verify_closed(action):
+            self.assertEqual(action, 'verify-closed')
+            assert_descriptor_closed()
+            return {'state': fixture.state | {'release': {'kernel_mds': 0, 'native_sessions': 0, 'process_references': 0}}}
+
+        def invoke(*args, **kwargs):
+            assert_descriptor_closed()
+            return {'status': 'completed', 'exit': 1, 'diagnostics': {'no-key': True}}
+
+        fixture.call.side_effect = verify_closed
+        case.private_operation.side_effect = invoke
+        with (patch.object(keyfiles, 'storage_fixture_image_hash', side_effect=digest),
+              patch.object(keyfiles, 'installed_package_unchanged', return_value={'bytes_match': True, 'admin_owned': True}),
+              patch.object(keyfiles, 'keyfile_arguments', return_value=[]), patch.object(keyfiles, 'terminal_check')):
+            keyfiles.observe_changed_keyfile(case, frontend, fixture, None)
+        self.assertEqual(len(descriptors), 2)
+        self.assertFalse(fixture.uncertain)
+        case.check.assert_any_call('changed-keyfile-no-session', True)
+        case.check.assert_any_call('changed-keyfile-ciphertext-stable', True)
+        assert_descriptor_closed()
