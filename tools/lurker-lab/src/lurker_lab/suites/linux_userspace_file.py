@@ -73,9 +73,28 @@ def decode_raw_btrfs(packet, raw_bytes):
             'sector_bytes': sector, 'node_bytes': node}
 
 
+def decode_fat32_boot_sector(packet, raw_bytes):
+    # Microsoft EFI FAT32 File System Specification, version 1.03.
+    if len(packet) != 512 or packet[510:] != b'\x55\xaa' or packet[82:90] != b'FAT32   ':
+        raise ValueError('The decrypted image has no FAT32 boot sector')
+    sector, per_cluster, reserved, fat_count, root_entries, small_total, _, small_fat = struct.unpack_from(
+        '<HBHBHHBH', packet, 11)
+    total, fat_sectors, _, version, root = struct.unpack_from('<IIHHI', packet, 32)
+    if (sector not in {512, 1024, 2048, 4096} or per_cluster not in {1, 2, 4, 8, 16, 32, 64, 128}
+            or reserved == 0 or fat_count not in {1, 2} or root_entries or small_total or small_fat or version
+            or fat_sectors == 0 or total * sector > raw_bytes or packet[66] != 0x29):
+        raise ValueError('The decrypted FAT32 volume geometry differs from the admitted data extent')
+    clusters = (total - reserved - fat_count * fat_sectors) // per_cluster
+    if not 65525 <= clusters <= 0x0fffffed or not 2 <= root <= clusters + 1 or fat_sectors * sector < 4 * (clusters + 2):
+        raise ValueError('The decrypted FAT32 allocation tables or root cluster are invalid')
+    return {'filesystem': 'fat32', 'filesystem_id': f'{struct.unpack_from("<I", packet, 67)[0]:08x}',
+            'filesystem_bytes': total * sector, 'sector_bytes': sector, 'cluster_bytes': sector * per_cluster,
+            'fat_count': fat_count, 'fat_sectors': fat_sectors, 'root_cluster': root}
+
+
 FILESYSTEM_READERS = {'btrfs': (65536, 4096, decode_raw_btrfs), 'ext4': (1024, 1024, decode_ext4_superblock),
                       'xfs': (0, 512, decode_xfs_superblock), 'exfat': (0, 512, decode_exfat_boot_sector),
-                      'ntfs': (0, 512, decode_ntfs_boot_sector)}
+                      'ntfs': (0, 512, decode_ntfs_boot_sector), 'fat32': (0, 512, decode_fat32_boot_sector)}
 
 
 def journal_observation(filesystem):
@@ -87,6 +106,9 @@ def journal_observation(filesystem):
                 'internal_log': filesystem['internal_log']}
     if filesystem['filesystem'] == 'exfat':
         return {'status': 'unsupported', 'observation': 'exFAT single-FAT profile',
+                'filesystem_id': filesystem['filesystem_id'], 'fat_count': filesystem['fat_count']}
+    if filesystem['filesystem'] == 'fat32':
+        return {'status': 'unsupported', 'observation': 'FAT32 allocation tables',
                 'filesystem_id': filesystem['filesystem_id'], 'fat_count': filesystem['fat_count']}
     if filesystem['filesystem'] == 'ntfs':
         return {'status': 'unknown', 'observation': 'NTFS boot sector does not report journal state',
@@ -102,7 +124,7 @@ class UserspaceFile(UserspaceVeraCrypt):
         self.filesystem_name = case.recipe['parameters']['filesystem']
         self.source = case.work / 'home/container/image'
         self.source.parent.mkdir(mode=0o700)
-        formatter = FORMATTERS[self.filesystem_name][0]
+        formatter = 'mkfs.fat' if self.filesystem_name == 'fat32' else FORMATTERS[self.filesystem_name][0]
         try:
             plain_tool(formatter)
         except (OSError, ValueError) as error:

@@ -2,7 +2,8 @@ import struct
 import unittest
 import uuid
 
-from lurker_lab.suites.linux_userspace_file import OPERATION, RAW_BYTES, decode_raw_btrfs, linux_userspace_file_recipe
+from lurker_lab.suites.linux_userspace_file import (OPERATION, RAW_BYTES, decode_fat32_boot_sector, decode_raw_btrfs,
+                                                  linux_userspace_file_recipe)
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities
 
@@ -23,8 +24,25 @@ class UserspaceFileTests(unittest.TestCase):
             with self.subTest(offset=offset), self.assertRaises(ValueError):
                 decode_raw_btrfs(bytes(invalid), RAW_BYTES)
 
+    def test_fat32_geometry_requires_a_valid_root_and_enough_entries_for_each_cluster(self):
+        packet = bytearray(512)
+        packet[510:] = b'\x55\xaa'
+        packet[82:90] = b'FAT32   '
+        packet[66] = 0x29
+        struct.pack_into('<HBHBHHBH', packet, 11, 512, 8, 32, 2, 0, 0, 0xf8, 0)
+        struct.pack_into('<IIHHI', packet, 32, 1048000, 1024, 0, 0, 2)
+        struct.pack_into('<I', packet, 67, 1539)
+        self.assertEqual(decode_fat32_boot_sector(bytes(packet), RAW_BYTES), {'filesystem': 'fat32',
+                         'filesystem_id': '00000603', 'filesystem_bytes': 536576000, 'sector_bytes': 512,
+                         'cluster_bytes': 4096, 'fat_count': 2, 'fat_sectors': 1024, 'root_cluster': 2})
+        for offset, value in ((32, 1000), (36, 10), (44, 1)):
+            invalid = bytearray(packet)
+            struct.pack_into('<I', invalid, offset, value)
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                decode_fat32_boot_sector(bytes(invalid), RAW_BYTES)
+
     def test_v01_uses_the_scoped_login_user_route_and_all_three_payload_phases(self):
-        for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat', 'ntfs'):
+        for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'fat32'):
             with self.subTest(filesystem=filesystem):
                 recipe = linux_userspace_file_recipe('debian', filesystem)
                 self.assertEqual(recipe['operation'], OPERATION)

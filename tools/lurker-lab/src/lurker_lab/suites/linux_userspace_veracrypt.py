@@ -25,6 +25,7 @@ PAYLOAD = b'Lurker V04 login-user VeraCrypt proof.\n'
 OUTPUT = 'proof.txt'
 IMAGE_BYTES = 512 * 1024**2
 DUPLICATES = ('duplicate-original', 'duplicate-hardlink')
+FUSE_FILESYSTEM_NAMES = {'ntfs': 'ntfs3', 'fat32': 'vfat'}
 
 
 def linux_userspace_veracrypt_recipe(host, identifier='V04'):
@@ -119,7 +120,7 @@ class UserspaceVeraCrypt:
                 if info.st_uid != self.identity.uid or info.st_mode != mode:
                     raise ValueError('VeraCrypt session is outside the private login-user runtime')
         source = self.original['device'], self.original['inode']
-        native_filesystem = 'ntfs3' if self.filesystem_name == 'ntfs' else self.filesystem_name
+        native_filesystem = FUSE_FILESYSTEM_NAMES.get(self.filesystem_name, self.filesystem_name)
         reference = prove_login_backing(self.source, source, self.target, row, sessions, (), filesystem=native_filesystem)
         opened = {reference[0], reference[1]}
         if [item for item in current['mounts'] if item['id'] not in opened] != self.before['mounts']:
