@@ -17,7 +17,7 @@ from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_guard import administrator_python, root_path
 from .linux_install import native_action
-from .linux_ufs_device_fixture import UFS_DEVICE_BASE, UFS_DEVICE_BYTES, administrator_ufs_device_source
+from .linux_ufs_device_fixture import BTRFS_DEVICE_BASE, UFS_DEVICE_BASE, UFS_DEVICE_BYTES, administrator_ufs_device_source
 from .linux_ufs_module import read_ufs_module
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
@@ -45,11 +45,13 @@ def verify_portage_installation(case, inputs, identity, state):
 
 
 class UfsDeviceFixture:
-    def __init__(self, case, identity, owner, environment, python):
+    def __init__(self, case, identity, owner, environment, python, *, filesystem='ufs1'):
         self.case, self.identity, self.environment = case, identity, environment
         self.owner = load_json(json_bytes(owner))
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.python = python
+        self.filesystem = filesystem
+        self.base = {'ufs1': UFS_DEVICE_BASE, 'btrfs': BTRFS_DEVICE_BASE}[filesystem]
         self.claim = None
         self.sequence = 0
 
@@ -59,7 +61,8 @@ class UfsDeviceFixture:
         request = {'schema': 1, 'lock': self.owner, 'transaction': self.transaction, 'action': action}
         operation = self.case.cleanup_operation if cleanup else self.case.operation
         result = operation(label, [self.identity.sudo, '-n', self.python, '-I', '-S', '-B',
-                                  '-c', administrator_ufs_device_source()], self.case.work, self.environment,
+                                  '-c', administrator_ufs_device_source(filesystem=self.filesystem)],
+                           self.case.work, self.environment,
                            timeout_seconds=120, control_input=json_bytes(request))
         if result['status'] != 'completed' or result['exit'] != 0 or self.case.retained:
             return None
@@ -67,16 +70,18 @@ class UfsDeviceFixture:
             with Path(result['log']).open('rb') as stream:
                 packet = stream.read(65537)
             if len(packet) > 65536:
-                raise ValueError('UFS1 device reply exceeds its byte limit')
+                raise ValueError('Owned device reply exceeds its byte limit')
             value = load_json(packet)
             claim, observed = value['claim'], value['observation']
-            expected_root = UFS_DEVICE_BASE + '/' + self.transaction
-            if (value['schema'] != 1 or value['action'] != action or claim['lock'] != self.owner
+            expected_root = self.base + '/' + self.transaction
+            public_claim = ('lock' not in claim if self.filesystem == 'btrfs' else claim.get('lock') == self.owner)
+            if (value['schema'] != 1 or value['action'] != action or not public_claim
+                    or claim.get('filesystem', 'ufs1') != self.filesystem
                     or claim['transaction'] != self.transaction or claim['mountpoint'] != expected_root + '/mnt'
                     or claim['image'] != expected_root + '/journal/image'
                     or not re.fullmatch(r'/dev/loop(?:0|[1-9][0-9]{0,6})', claim['loop']['loop'])
                     or claim['loop'] != observed['loop'] or self.claim not in (None, claim)):
-                raise ValueError('UFS1 device reply differs from its original owned fixture')
+                raise ValueError('Owned device reply differs from its original fixture')
         except (OSError, ValueError, KeyError, TypeError):
             return None
         self.claim = claim
@@ -86,7 +91,7 @@ class UfsDeviceFixture:
 def exercise_payload(case, phase, fixture, chain, payload):
     try:
         with MountGuard(fixture.claim['mountpoint'], chain['mount'], fixture.identity.uid) as guard:
-            receipt = run_payload_phase(guard, payload, phase, case.work / ('ufs1-payload-' + phase))
+            receipt = run_payload_phase(guard, payload, phase, case.work / ('device-payload-' + phase))
     except PayloadFailure as error:
         receipt = error.receipt
     except NativeProbeTimeout as error:

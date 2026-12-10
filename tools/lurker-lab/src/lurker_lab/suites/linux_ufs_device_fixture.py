@@ -174,6 +174,9 @@ def ufs_device_operation(request, *, filesystem='ufs1'):
                 os.rmdir(claim['mountpoint'])
                 save_record(state_path, {'status': 'retired'})
         guard_owner(owner)
+        if filesystem == 'btrfs':
+            # The shared evidence contains the device claim, never the lock credential.
+            claim = {key: value for key, value in claim.items() if key != 'lock'}
         return {'schema': 1, 'action': action, 'claim': claim, 'observation': observed}
     finally:
         os.close(descriptor)
