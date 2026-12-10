@@ -1,4 +1,4 @@
-"""S06 shipping Linux GUI actions with native source and mounted payload checks."""
+"""Installed Linux desktop actions with native source and mounted payload checks."""
 
 import os
 import platform
@@ -7,30 +7,35 @@ import shutil
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from .cases import CaseBlocked, CaseFailed
-from .desktop_exec import DesktopExecClient
+from .desktop_exec import DesktopAppendExecClient, DesktopExecClient
 from .desktop_mismatch_driver import helper_processes_closed, private_home_state
 from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory, software_build
 from .desktop_storage_cleanup import cleanup_desktop_storage
-from .desktop_storage_recipe import desktop_storage_recipe
+from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_desktop_storage_input import LinuxDesktopStorageInput
 from .storage_case_inputs import prepare_storage_case_inputs
+from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
 from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
-from .storage_smoke import storage_default_backend_matches, storage_leaf_matches, storage_open_chain_matches
+from .storage_smoke import (storage_default_backend_matches, storage_leaf_matches, storage_open_chain_matches,
+                            storage_original_command_terminal)
 from .x11_desktop import run_desktop
 from .x11_probe import compile_x11_probe
 
 
 def desktop_storage(case, inputs, identity, state, archive, owner):
-    expected = desktop_storage_recipe(identity.host_id)
+    handoff = case.recipe['id'] == 'R06'
+    expected = (desktop_handoff_recipe if handoff else desktop_storage_recipe)(identity.host_id)
     if (identity.system != platform.system() or identity.system != 'Linux' or identity.uid != os.getuid()
             or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
             or state.get('package_transaction', {}).get('lock') != owner):
         raise ValueError('desktop storage requires its original frozen Linux recipe and package lock')
-    desktop = installed_desktop(case, state)
+    environment = private_environment(case, inputs)
+    cli = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner) if handoff else None
+    desktop = installed_desktop(case, state, cli=cli) if handoff else installed_desktop(case, state)
     helper = state['installed']['files'].get('usr/lib/lurker/bin/lurker-helper')
     try:
         helper_valid = (isinstance(helper, dict) and helper.get('executable') is True
@@ -48,7 +53,6 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         case.block('display', {'capability': 'desktop-display-tools', 'missing': sorted(name for name, value in tools.items() if value is None)})
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError('desktop storage differs from the frozen suite archive')
-    environment = private_environment(case, inputs)
     prepare_linux_inventory(case, inputs, environment)
     _, before = capture_storage(case, inputs, identity, environment, 'storage-before')
     if case.retained:
@@ -62,6 +66,8 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
     display_started = False
     request_root = case.work / 'storage-display'
     secret = secrets.token_urlsafe(32).encode('ascii')
+    bound = None
+    phases = ('write', 'append', 'verify')
 
     def observe(action, identifier):
         try:
@@ -71,11 +77,58 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
             case.check(identifier, False, argv=operation.get('argv', []), exit_value=operation.get('exit'),
                        log=operation.get('published_log'), failure_reason='timeout' if operation.get('retained') else 'assertion')
 
+    def bind_source():
+        claim = observe('bind-source', 'created-source-owned')['claim']
+        source = claim['source']
+        case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
+                   and source['mode'] == 0o100600 and source['links'] == 1 and source['bytes'] == 536870912)
+        case.check('created-backend-match', storage_default_backend_matches(claim['profile']))
+        return claim
+
+    def observe_mounted(phase):
+        opened = observe('observe-open-' + phase, 'open-' + phase + '-source-chain-match')
+        chain = opened['state']['current_chain']
+        case.check('open-' + phase + '-source-chain-match', storage_open_chain_matches(chain, bound, identity))
+        try:
+            with fixture.mount_guard() as guard:
+                mounted = guard.check()
+        except (OSError, ValueError):
+            mounted = None
+        case.check('open-' + phase + '-mount-identity-match', mounted is not None and json_bytes(mounted) == json_bytes(chain['mount']))
+        case.check('open-' + phase + '-caller-match', mounted['root']['uid'] == identity.uid and mounted['root']['gid'] == os.getgid()
+                   and mounted['root']['mode'] == 0o40700)
+        case.check('open-' + phase + '-writable', mounted['readonly'] is False)
+
+    def observe_closed(phase):
+        released = observe('observe-close-' + phase, 'close-' + phase + '-native-resources-released')
+        case.check('close-' + phase + '-native-resources-released', released['state']['status'] == 'closed'
+                   and released['state']['release']['kernel_loops'] == 0 and released['state']['release']['process_references'] == 0)
+
+    def check_final_source():
+        final = observe('verify-closed', 'source-identity-stable')
+        case.check('source-identity-stable', final['claim']['source'] == bound['source'] and final['claim']['profile'] == bound['profile']
+                   and final['state']['status'] == 'closed' and final['state']['next_phase'] == 3)
+
+    def cli_phase(phase):
+        image, mountpoint = bound['image'], bound['mountpoint']
+        cli.command('open-' + phase, image, mountpoint, secret, source=bound['source'])
+        observe_mounted(phase)
+        storage_payload_case(case, inputs, fixture, payloads, phase)
+        if phase == 'write':
+            storage_payload_case(case, inputs, fixture, payloads, 'namespace')
+        closed = cli.command('close-' + phase, image, mountpoint)
+        case.check('close-' + phase + '-original-processes-terminal', storage_original_command_terminal(closed) and not case.retained)
+        observe_closed(phase)
+
     try:
         prepared = observe('prepare', 'source-parent-admitted')['claim']
         case.check('source-parent-admitted', storage_leaf_matches(prepared['source_parent'], prepared['source_parent_identity'], identity.uid, os.getgid())
                    and prepared['source'] is None)
         case.check('mountpoint-admitted', storage_leaf_matches(prepared['mountpoint'], prepared['mountpoint_identity'], identity.uid, os.getgid()))
+        if handoff:
+            cli.command('create', prepared['image'], prepared['mountpoint'], secret)
+            bound = bind_source()
+            cli_phase('write')
         def compile_query(argv):
             result = case.operation('compile-display-observer', argv, case.work, environment, timeout_seconds=60)
             return {'exit': result['exit']}
@@ -91,36 +144,24 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         atomic_json(case.work / 'desktop-request.json', request)
 
         def workflow(input_owner):
-            nonlocal execution, flow, home_before, workflow_done
+            nonlocal execution, flow, home_before, workflow_done, bound
             home_before = private_home_state(request_root / 'home')
-            execution = DesktopExecClient(owner, input_owner.application, helper['sha256'], case.work / 'helper-execution', case.plan['deadline'])
+            observer_type = DesktopAppendExecClient if handoff else DesktopExecClient
+            execution = observer_type(owner, input_owner.application, helper['sha256'], case.work / 'helper-execution', case.plan['deadline'])
             execution.start(); execution.control('before'); execution.begin()
-            flow = LinuxDesktopStorageInput(input_owner, execution, prepared, secret)
+            flow = (LinuxDesktopStorageInput(input_owner, execution, bound, secret, append_only=True) if handoff
+                    else LinuxDesktopStorageInput(input_owner, execution, prepared, secret))
             try:
-                created = flow.create()
-                case.add_evidence('create-ui', created)
-                case.check('create-input-completed', created['input_completed'] is True)
-                bound = observe('bind-source', 'created-source-owned')['claim']
-                original, profile = bound['source'], bound['profile']
-                case.check('created-source-owned', original['uid'] == identity.uid and original['gid'] == os.getgid()
-                           and original['mode'] == 0o100600 and original['links'] == 1 and original['bytes'] == 536870912)
-                case.check('created-backend-match', storage_default_backend_matches(profile))
-                for phase in ('write', 'append', 'verify'):
+                if not handoff:
+                    created = flow.create()
+                    case.add_evidence('create-ui', created)
+                    case.check('create-input-completed', created['input_completed'] is True)
+                    bound = bind_source()
+                for phase in (('append',) if handoff else phases):
                     opened_ui = flow.open(phase)
                     case.add_evidence('open-' + phase + '-ui', opened_ui)
                     case.check('open-' + phase + '-input-completed', opened_ui['input_completed'] is True)
-                    opened = observe('observe-open-' + phase, 'open-' + phase + '-source-chain-match')
-                    chain = opened['state']['current_chain']
-                    case.check('open-' + phase + '-source-chain-match', storage_open_chain_matches(chain, bound, identity))
-                    try:
-                        with fixture.mount_guard() as guard:
-                            mounted = guard.check()
-                    except (OSError, ValueError):
-                        mounted = None
-                    case.check('open-' + phase + '-mount-identity-match', mounted is not None and json_bytes(mounted) == json_bytes(chain['mount']))
-                    case.check('open-' + phase + '-caller-match', mounted['root']['uid'] == identity.uid and mounted['root']['gid'] == os.getgid()
-                               and mounted['root']['mode'] == 0o40700)
-                    case.check('open-' + phase + '-writable', mounted['readonly'] is False)
+                    observe_mounted(phase)
                     case.check('open-' + phase + '-volume-list-updated', opened_ui['after']['volume_state'] in {'one-rw-collapsed', 'one-rw-expanded'})
                     storage_payload_case(case, inputs, fixture, payloads, phase)
                     if phase == 'write':
@@ -128,13 +169,10 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
                     closed_ui = flow.close(phase)
                     case.add_evidence('close-' + phase + '-ui', closed_ui)
                     case.check('close-' + phase + '-input-completed', closed_ui['input_completed'] is True)
-                    released = observe('observe-close-' + phase, 'close-' + phase + '-native-resources-released')
-                    case.check('close-' + phase + '-native-resources-released', released['state']['status'] == 'closed'
-                               and released['state']['release']['kernel_loops'] == 0 and released['state']['release']['process_references'] == 0)
+                    observe_closed(phase)
                     case.check('close-' + phase + '-volume-list-refreshed', closed_ui['after']['volume_state'] == 'empty')
-                final = observe('verify-closed', 'source-identity-stable')
-                case.check('source-identity-stable', final['claim']['source'] == original and final['claim']['profile'] == profile
-                           and final['state']['status'] == 'closed' and final['state']['next_phase'] == 3)
+                if not handoff:
+                    check_final_source()
                 workflow_done = True
                 return True
             except Exception:
@@ -143,7 +181,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
                 if (fixture.state is not None and fixture.state['status'] == 'open' and not fixture.uncertain
                         and not case.retained and flow is not None and not flow.failed):
                     try:
-                        phase = ('write', 'append', 'verify')[fixture.state['next_phase']]
+                        phase = phases[fixture.state['next_phase']]
                         closed = flow.close(phase)
                         case.add_evidence('failure-ui-close', closed)
                         fixture.call('observe-close-' + phase, cleanup=True)
@@ -168,6 +206,12 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         case.check('helper-executions-proven', proof is not None)
         case.check('helper-processes-closed', helper_processes_closed(execution))
         case.check('private-home-unchanged', home_before is not None and private_home_state(request_root / 'home') == home_before)
+        if handoff:
+            closed = observe('verify-closed', 'frontend-handoff-bound')
+            case.check('frontend-handoff-bound', closed['claim'] == bound and closed['state']['next_phase'] == 2
+                       and cli.binding == (bound['image'], bound['mountpoint']) and cli.source_binding == json_bytes(bound['source']))
+            cli_phase('verify')
+            check_final_source()
         installed = installed_package_unchanged(state)
         case.add_evidence('installed-source-final', installed)
         case.check('installed-source-unchanged', installed.get('bytes_match') is True and installed.get('admin_owned') is True)
@@ -197,6 +241,16 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
                 closed = closed and private_home_state(request_root / 'home') == home_before
             except (OSError, ValueError):
                 closed = False
+        if (handoff and fixture.state is not None and fixture.state['status'] == 'open'
+                and not fixture.uncertain and not case.retained):
+            phase = phases[fixture.state['next_phase']]
+            if phase in {'write', 'verify'} and cli.last_dispatched == 'open-' + phase:
+                try:
+                    result = cli.cleanup_close(phase)
+                    if storage_original_command_terminal(result):
+                        fixture.call('observe-close-' + phase, cleanup=True)
+                except (OSError, ValueError, KeyError, TypeError) as cleanup_error:
+                    case.add_evidence('failure-cli-close-refused', {'error_type': type(cleanup_error).__name__})
         if fixture.state is None:
             cleanup = {'clean': fixture.sequence == 0 and not fixture.uncertain and not case.retained, 'inventory_restored': False}
             case.cleanup = 'clean' if cleanup['clean'] else 'retained'

@@ -16,8 +16,11 @@ from .x11_probe import compile_x11_probe
 from .bundles import load_json
 
 
-def installed_desktop(case, state):
-    binary = str(Path(installed_candidate(case, state)).with_name("lurker-desktop"))
+def installed_desktop(case, state, *, cli=None):
+    if cli is not None and (cli.case is not case or cli.state is not state):
+        raise ValueError('desktop must use the same installed package as the original CLI case')
+    cli_path = installed_candidate(case, state) if cli is None else cli.binary
+    binary = str(Path(cli_path).with_name("lurker-desktop"))
     record = state["installed"]["files"].get(binary.lstrip("/"))
     valid = isinstance(record, dict) and record.get("executable") is True
     try:

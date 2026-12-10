@@ -17,9 +17,10 @@ from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from lurker_lab.suites.cases import Case, CaseFailed
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.desktop_storage import desktop_storage
-from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+from lurker_lab.suites.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
+from lurker_lab.suites.storage_recipe import storage_command_assertions
 from test_schema import plan
 
 
@@ -41,8 +42,8 @@ class DesktopStorageControls(unittest.TestCase):
                       'package_transaction': {'lock': self.owner}}
         self.inventory = {'valid': True, 'devices': [], 'mounts': []}
 
-    def execute(self, fault=None):
-        recipe = desktop_storage_recipe('debian')
+    def execute(self, fault=None, *, handoff=False):
+        recipe = (desktop_handoff_recipe if handoff else desktop_storage_recipe)('debian')
         row = {name: recipe[name] for name in ('key', 'id', 'host', 'suite', 'requires')}
         row.update(recipe_sha256=hashlib.sha256(json_bytes(recipe)).hexdigest(), assertions=[a['id'] for a in recipe['assertions']])
         frozen = plan()
@@ -51,7 +52,7 @@ class DesktopStorageControls(unittest.TestCase):
         case = Case(frozen, row, recipe, '1'*64, directory / 'results', directory / 'work')
         source = case.work / 'owned-source'
         source.mkdir()
-        claim = {'source': None, 'source_parent': str(source), 'source_parent_identity': {}, 'mountpoint': '/fixed/mnt',
+        claim = {'source': None, 'image': str(source / 'image'), 'source_parent': str(source), 'source_parent_identity': {}, 'mountpoint': '/fixed/mnt',
                  'mountpoint_identity': {}}
         original = {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o100600, 'links': 1, 'bytes': 536870912}
         mount = {'root': {'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}, 'readonly': False}
@@ -66,7 +67,7 @@ class DesktopStorageControls(unittest.TestCase):
             elif action.startswith('observe-open-'):
                 fixture.state.update(status='open', current_chain={'mount': mount})
             elif action.startswith('observe-close-'):
-                if fault == 'close-input':
+                if fault == 'close-input' and (not handoff or action == 'observe-close-append'):
                     raise ValueError('native close did not occur')
                 fixture.state.update(status='closed', next_phase=fixture.state['next_phase'] + 1,
                                      release={'kernel_loops': 0, 'process_references': 0})
@@ -96,11 +97,26 @@ class DesktopStorageControls(unittest.TestCase):
         if fault == 'helper-proof':
             client.finish.side_effect = ValueError('unproven')
         descriptor = {'path': sys.executable, 'sha256': sha256_file(sys.executable)}
-        def admitted(current, state):
+        def admitted(current, state, *, cli=None):
             current.artifact_sha256 = '3'*64
-            current.check('installed-artifact-match', True)
+            if cli is None:
+                current.check('installed-artifact-match', True)
             current.check('installed-desktop-admitted', True)
             return descriptor
+        self.cli = SimpleNamespace(binding=None, source_binding=None, last_dispatched=None, cleanup_close=Mock())
+        def cli_command(action, image, point, secret=None, *, source=None):
+            for assertion in storage_command_assertions('cli', action):
+                case.check(assertion['id'], assertion['expected'])
+            self.cli.binding = (image, point)
+            if source is not None:
+                self.cli.source_binding = json_bytes(source)
+            self.cli.last_dispatched = action
+            return {'exit': 0}
+        self.cli.command = Mock(side_effect=cli_command)
+        def setup_cli(current, *args, **kwargs):
+            current.artifact_sha256 = '3'*64
+            current.check('installed-artifact-match', True)
+            return self.cli
         def pinned(current, archive):
             current.check('pinned-inputs-match', True)
             return self.root
@@ -136,7 +152,9 @@ class DesktopStorageControls(unittest.TestCase):
                 'storage_leaf_matches': lambda *args: True, 'storage_default_backend_matches': lambda *args: True,
                 'storage_open_chain_matches': lambda *args: fault != 'source-chain',
                 'compile_x11_probe': lambda *args: descriptor, 'DesktopExecClient': lambda *args: client,
-                'LinuxDesktopStorageInput': lambda *args: flow, 'run_desktop': display, 'storage_payload_case': payload,
+                'DesktopAppendExecClient': lambda *args: client, 'CliStorageFrontend': setup_cli,
+                'storage_original_command_terminal': lambda result: result['exit'] == 0,
+                'LinuxDesktopStorageInput': lambda *args, **kwargs: flow, 'run_desktop': display, 'storage_payload_case': payload,
                 'helper_processes_closed': lambda *args: fault != 'live-helper',
                 'installed_package_unchanged': lambda *args: {'bytes_match': True, 'admin_owned': True},
                 'private_home_state': Mock(side_effect=[{}, {'new': True}, {'new': True}]) if fault == 'home' else lambda *args: {}}
@@ -157,6 +175,26 @@ class DesktopStorageControls(unittest.TestCase):
         self.assertEqual([v.args[0] for v in flow.close.call_args_list], ['write', 'append', 'verify'])
         flow.release_secret.assert_called_once()
         client.wait.assert_called_once()
+
+    def test_cli_writes_and_verifies_while_only_the_desktop_appends(self):
+        result, case, fixture, flow, client = self.execute(handoff=True)
+        self.assertEqual((result['status'], result['cleanup']), ('PASS', 'clean'))
+        self.assertEqual(len(result['steps']), len(case.recipe['assertions']))
+        self.assertEqual([call.args[0] for call in self.cli.command.call_args_list],
+                         ['create', 'open-write', 'close-write', 'open-verify', 'close-verify'])
+        flow.create.assert_not_called()
+        flow.open.assert_called_once_with('append')
+        flow.close.assert_called_once_with('append')
+        client.finish.assert_called_once()
+
+    def test_failed_desktop_close_cannot_be_replaced_by_a_cli_close(self):
+        result, case, _, flow, _ = self.execute('close-input', handoff=True)
+        self.assertEqual((result['status'], result['steps'][-1]['id'], result['cleanup']),
+                         ('FAIL', 'close-append-input-completed', 'retained'))
+        self.assertEqual([call.args[0] for call in self.cli.command.call_args_list], ['create', 'open-write', 'close-write'])
+        self.cli.cleanup_close.assert_not_called()
+        flow.close.assert_called_once_with('append')
+        self.assertTrue(case.retained)
 
     def test_failed_create_fails_current_assertion_without_replay_or_private_output(self):
         result, case, fixture, flow, client = self.execute('create-input')
