@@ -113,7 +113,7 @@ class ReportCommandTests(unittest.TestCase):
         self.assertIn(b"BLOCKED", output.buffer.getvalue())
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
-        site = SimpleNamespace(hosts={host: SimpleNamespace(devices=[]) for host in HOST_IDS})
+        site = SimpleNamespace(hosts={host: SimpleNamespace(id=host, devices=[], reboot_guest=False) for host in HOST_IDS})
         with patch("lurker_lab.suites.cli.load_site", return_value=site), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")), \
              redirect_stderr(io.StringIO()) as output:
@@ -124,7 +124,7 @@ class ReportCommandTests(unittest.TestCase):
         self.assertIn("archlinux/V01/", output.getvalue())
         self.assertNotIn("V04–V08 recipes", output.getvalue())
         self.assertNotIn("V09 recipes", output.getvalue())
-        self.assertIn("V10 recipes", output.getvalue())
+        self.assertNotIn("V10 recipes", output.getvalue())
         self.assertIn("S06–S07 procedures", output.getvalue())
         self.assertIn("R01–R08 procedures", output.getvalue())
         self.assertIn("platform procedures", output.getvalue())
