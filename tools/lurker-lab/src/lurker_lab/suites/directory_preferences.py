@@ -247,7 +247,7 @@ class DirectoryPreferences:
                    and self.cipher['device'] == self.backing['directory']['device'])
         self.prepare_mountpoint()
 
-    def exercise(self, secret, *, after_first_close=None):
+    def exercise(self, secret, *, after_first_payload=None, after_first_close=None):
         case = self.case
         self.create_vault(secret)
         for phase in PHASES:
@@ -261,6 +261,8 @@ class DirectoryPreferences:
                 backing_matches = False
             case.check(phase + '-mount-identified', backing_matches)
             self.payload(phase, native)
+            if phase == 'first' and after_first_payload is not None:
+                after_first_payload(secret, native)
             try:
                 volume_matches = self.observe_mount() == native
             except (OSError, ValueError, TypeError, KeyError) as error:

@@ -59,6 +59,12 @@ class QualificationCandidateTests(unittest.TestCase):
                 checks = row['assertions']
                 self.assertLess(checks.index('first-detached'), checks.index('wrong-exit'))
                 self.assertLess(checks.index('wrong-native-resources-absent'), checks.index('second-preferences-match'))
+                key = f'{host}/V05/{backend}/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+                [row] = [item for item in rows if item['key'] == key]
+                checks = row['assertions']
+                self.assertLess(checks.index('first-preferences-match'), checks.index('same-source-exit'))
+                self.assertLess(checks.index('same-source-payload-unchanged'), checks.index('alias-source-exit'))
+                self.assertLess(checks.index('alias-source-payload-unchanged'), checks.index('first-close-exit'))
                 for filesystem in ('btrfs', 'ext4', 'xfs'):
                     key = f'{host}/V02/{backend}/{filesystem}/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                     [row] = [item for item in rows if item['key'] == key]
