@@ -120,6 +120,22 @@ def target_unchanged(parent, descriptor, leaf):
             == mount_root_metadata(os.fstat(descriptor)) and not os.listdir(descriptor))
 
 
+def dragonfly_hardlink_inventory_matches(before, after, vnode, source, alias):
+    """Allow the same kernel vnode to display the other name of its backing inode."""
+    unit = 'vn' + str(vnode['unit'])
+    if (vnode['path'] != '/dev/' + unit or vnode['source'] != source['path']
+            or (vnode['device'], vnode['inode']) != (source['device'], source['inode'])):
+        return False
+    original = [row for row in before['vnodes'] if row['device'] == unit]
+    prefix = f"{unit}: covering {source['path']} on "
+    if (len(original) != 1 or not original[0]['observation'].startswith(prefix)
+            or not original[0]['observation'].endswith(f", inode {source['inode']}")):
+        return False
+    suffix = original[0]['observation'][len(prefix):]
+    alternate = {'device': unit, 'observation': f'{unit}: covering {alias} on {suffix}'}
+    return after == before | {'vnodes': [alternate if row == original[0] else row for row in before['vnodes']]}
+
+
 def check_duplicate_open(case, frontend, fixture, guard, parent, descriptor, label, image,
                          target, expected, mount, payloads, payload, inventory):
     name = 'duplicate-' + label
@@ -130,7 +146,14 @@ def check_duplicate_open(case, frontend, fixture, guard, parent, descriptor, lab
         result = case.private_operation(name, argv, case.work, fixture.environment, fixture.inputs, timeout_seconds=90)
         if result['status'] == 'completed' and not case.retained:
             _, current = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, name + '-after')
-            stable = (current == inventory and target_unchanged(parent, descriptor, os.path.basename(target))
+            same_inventory = current == inventory
+            if not same_inventory and label == 'hardlink' and fixture.identity.system == 'DragonFly':
+                same_inventory = (source_record(parent, ALIAS) == expected and dragonfly_hardlink_inventory_matches(
+                    inventory, current, fixture.state['current_chain']['vnode'],
+                    expected | {'path': fixture.claim['image']}, image,
+                ))
+                case.add_evidence(name + '-vnode-display-path', {'changed_to_original_alias': same_inventory})
+            stable = (same_inventory and target_unchanged(parent, descriptor, os.path.basename(target))
                       and source_record(parent, 'image') == expected and original_sidecar(fixture, parent)
                       and guard.check(writable=True) == mount)
             if stable:

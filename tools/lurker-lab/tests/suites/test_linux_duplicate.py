@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.storage_duplicate import ALIAS, TARGET, observe_file_duplicate_opens
+from lurker_lab.suites.storage_duplicate import ALIAS, TARGET, dragonfly_hardlink_inventory_matches, observe_file_duplicate_opens
 from lurker_lab.suites.storage_duplicate_recipe import DUPLICATE_ASSERTIONS, linux_duplicate_recipe
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.mount_paths import mount_root_metadata
@@ -125,6 +125,35 @@ class LinuxDuplicateControls(unittest.TestCase):
             'lurker', 'mount', '--type', 'luks1', image, target]
         self.run_case()
         self.assertEqual([call.args[1][3] for call in self.case.private_operation.call_args_list], ['luks1', 'luks1'])
+        self.assertEqual(list(self.parent.iterdir()), [self.image])
+        self.assertFalse(self.fixture.uncertain)
+
+    def test_dragonfly_hardlink_may_change_only_the_original_vnode_display_path(self):
+        from lurker_lab.suites.storage_duplicate_recipe import bsd_duplicate_recipe
+
+        self.fixture.identity = SimpleNamespace(host_id='dragonflybsd', system='DragonFly', uid=os.getuid())
+        self.case.recipe = bsd_duplicate_recipe('dragonflybsd')
+        self.case.steps = self.case.recipe['assertions'][:len(self.case.steps)]
+        self.fixture.claim['luks_format'] = 'luks1'
+        self.fixture.state['current_chain']['vnode'] = {'unit': 4, 'path': '/dev/vn4', 'source': str(self.image),
+                                                        **{key: self.original[key] for key in ('device', 'inode')}}
+        original = {'device': 'vn4',
+                    'observation': f"vn4: covering {self.image} on #B255:0x0, inode {self.original['inode']}"}
+        other = {'device': 'vn5', 'observation': 'vn5: not in use'}
+        before = self.inventory | {'vnodes': [original, other]}
+        alias = original | {'observation': original['observation'].replace(str(self.image), str(self.parent / ALIAS), 1)}
+        after = before | {'vnodes': [alias, other]}
+        vnode = self.fixture.state['current_chain']['vnode']
+        source = self.original | {'path': str(self.image)}
+        wrong = alias | {'observation': alias['observation'] + '0'}
+        self.assertFalse(dragonfly_hardlink_inventory_matches(
+            before, after | {'vnodes': [wrong, other]}, vnode, source, str(self.parent / ALIAS),
+        ))
+        self.assertFalse(dragonfly_hardlink_inventory_matches(
+            before, after | {'vnodes': [alias]}, vnode, source, str(self.parent / ALIAS),
+        ))
+        self.capture.side_effect = [(None, before), (None, before), (None, after)]
+        self.run_case()
         self.assertEqual(list(self.parent.iterdir()), [self.image])
         self.assertFalse(self.fixture.uncertain)
 
