@@ -347,6 +347,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(bsd_file_lifecycle_recipe(host, filesystem='ufs1'))
             if host in BSD_VERACRYPT_PROFILE_HOSTS:
                 additions.append(bsd_veracrypt_lifecycle_recipe(host))
+            if host == 'freebsd':
+                additions.append(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1'))
             if host == 'dragonflybsd':
                 additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                                   dragonfly_veracrypt_lifecycle_recipe('Y02'),

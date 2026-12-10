@@ -49,13 +49,16 @@ except (OSError, ValueError, KeyError, TypeError):
     return source
 
 
-def native_veracrypt_filesystem(lifecycle, label, volume):
+def native_veracrypt_filesystem(lifecycle, label, volume, *, filesystem=None):
     from lurker_lab.common.records import json_bytes
     system = lifecycle.identity.system
+    if filesystem is not None and (system, filesystem) != ('FreeBSD', 'ufs1'):
+        raise ValueError('VeraCrypt filesystem observation requires its assigned native route')
     if system == 'FreeBSD':
         result = lifecycle.native(label, [*lifecycle.sudo, '/sbin/dumpfs', '-s', volume['source']])
-        record = freebsd_ufs2_identity(result.decode('utf-8', 'strict'), 536608768, veracrypt=True)
-        return {'filesystem': 'ufs2', 'id': record['filesystem_id']}
+        record = freebsd_ufs2_identity(result.decode('utf-8', 'strict'), 536608768, veracrypt=True,
+                                      filesystem=filesystem or 'ufs2')
+        return {'filesystem': record['filesystem'], 'id': record['filesystem_id']}
     if system == 'OpenBSD':
         request = {'schema': 1, 'lock': lifecycle.owner, 'path': volume['mountpoint'], 'source': volume['source']}
         argv = [*lifecycle.sudo, administrator_python(), '-I', '-S', '-B', '-c', administrator_openbsd_veracrypt_source()]
