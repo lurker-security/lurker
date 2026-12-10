@@ -147,6 +147,8 @@ Standing Arch pilot `pilot-20261210T170226Z-89d429a7` used the same product and 
 
 Standing Arch repeat `pilot-20261210T174006Z-1ef53b14` used the same product and suite `c91c95d5`. All twelve cases passed. D01 and the three UFS1 V01 cases used the verified writable driver. The VeraCrypt V01 case passed the namespace changes, final hashes and both account checks. B06 restored the initial package state. The worker released the host lock. Offline replay reproduced all seven report files.
 
+Standing Arch pilot `pilot-20261210T181303Z-ee62f5a8` used the same product and suite `b6dd7f11`. B04 measured 13,758,627,840 available bytes and required 14,763,950,080 bytes on the shared working filesystem. It stopped before the release build. Three source cases passed. Twelve cases stayed blocked. The host released its lock. Offline replay reproduced all seven report files. The lab administrator attached a separate scratch disk and assigned the work directory in the private site file for the repeat.
+
 Stock Debian pilot `pilot-20261209T212946Z-7d8e2efc` passed all nine cases, including the V01 LUKS2/ext4 file lifecycle. It restored the initial package state and released the host lock. It used product `782f51a6` and suite `0e8f183b`. Offline replay reproduced all seven report files.
 
 Stock Debian control `debian-native-luks-btrfs-block-control.Qnbjtq` checked the owned device worker in suite `dfe29b4c` with the native system tools. The worker matched the original loop to the LUKS2 mapper and the Btrfs volume. It matched the mapper's usable size of 520093696 bytes to the filesystem device size. The native mount and loop closed normally. The worker released the host lock. The installed Lurker pilot is in progress.
