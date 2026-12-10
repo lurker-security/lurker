@@ -18,7 +18,7 @@ from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
-from lurker_lab.suites.qualification_scope import metadata_scope_keys, refusal_scope_keys
+from lurker_lab.suites.qualification_scope import metadata_scope_keys, refusal_scope_keys, storage_scope_keys
 from lurker_lab.suites.storage_recipe import storage_case_recipe
 from lurker_lab.suites.worker import required_capabilities
 
@@ -117,10 +117,24 @@ class QualificationCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires native BSD hosts'):
             development_catalog(['debian'], '1' * 64, self.registered, suite='bsd-file-refusals')
 
-    def test_registered_bsd_file_refusals_enter_the_default_native_fixture(self):
-        families = ((DragonFlyStorageFixture, 'dragonflybsd', 'DragonFly', 'x86_64', '/usr/local/bin/sudo', ('V04', 'V05', 'V06')),
-                    (NetBSDStorageFixture, 'netbsd', 'NetBSD', 'amd64', '/usr/pkg/bin/sudo', ('V04', 'V05', 'V06')),
-                    (OpenBSDStorageFixture, 'openbsd', 'OpenBSD', 'amd64', '/usr/local/bin/sudo', ('V05', 'V06')))
+    def test_bsd_default_file_lifecycle_checks_access_and_native_features_before_close(self):
+        hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
+        catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-storage')
+        self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
+        routes = [row for row in rows if row['id'] == 'V01']
+        self.assertEqual({row['host'] for row in routes}, set(hosts))
+        self.assertEqual(len(routes), len(hosts))
+        for row in routes:
+            self.assertIn(row['key'], storage_scope_keys(row['host']))
+            steps = row['assertions']
+            self.assertLess(steps.index('payload-verify-source-chain-stable'), steps.index('bsd-owner-access'))
+            self.assertLess(steps.index('bsd-unrelated-access-denied'), steps.index('bsd-filesystem-features-recorded'))
+            self.assertLess(steps.index('bsd-filesystem-features-recorded'), steps.index('close-verify-completed'))
+
+    def test_registered_bsd_file_cases_enter_the_default_native_fixture(self):
+        families = ((DragonFlyStorageFixture, 'dragonflybsd', 'DragonFly', 'x86_64', '/usr/local/bin/sudo', ('V01', 'V04', 'V05', 'V06')),
+                    (NetBSDStorageFixture, 'netbsd', 'NetBSD', 'amd64', '/usr/pkg/bin/sudo', ('V01', 'V04', 'V05', 'V06')),
+                    (OpenBSDStorageFixture, 'openbsd', 'OpenBSD', 'amd64', '/usr/local/bin/sudo', ('V01', 'V05', 'V06')))
         with tempfile.TemporaryDirectory() as temporary:
             work = Path(temporary)
             targets = work / 'mapper.log'

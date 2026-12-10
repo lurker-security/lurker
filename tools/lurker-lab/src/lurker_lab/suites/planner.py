@@ -138,6 +138,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "bsd-file-refusals": "build, BSD V04 wrong passphrase, V05 duplicate opens, V06 busy close and V07 protected file destination refusals, S01 and age passphrase cases",
                      "linux-cross-mode": "build, Linux L02 VeraCrypt cross-mode case, S01 and age passphrase cases",
                      "linux-force": "build, Linux L03 closed and attached file replacement, S01 and age passphrase cases",
+                     "bsd-file-storage": "build, BSD V01 default file vault lifecycle, S01 and age passphrase cases",
                      "linux-ufs2-namespace": "build, Linux L05 UFS2 file and directory namespace and V01 LUKS1 and LUKS2 UFS2 file cases, S01 and age passphrase cases",
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
                      "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",

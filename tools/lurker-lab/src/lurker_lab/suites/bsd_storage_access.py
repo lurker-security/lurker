@@ -1,0 +1,126 @@
+"""Check unrelated-account access through the original BSD file-vault mount."""
+
+import errno
+import inspect
+import os
+from pathlib import Path
+import pwd
+
+from lurker_lab.common.records import json_bytes, reject_constant, unique_object
+from .bsd_reader_admin import bounded_regular_file
+from .bundles import load_json
+from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
+from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
+from .isolation_authority import native_guards
+from .mount_paths import mount_root_metadata, open_mount_directory
+from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE
+from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
+from .payload_files import PAYLOAD_DIRECTORY
+from .payload_fixture import drop_control_user
+
+
+BASES = {'FreeBSD': FREEBSD_STORAGE_FIXTURE_BASE, 'NetBSD': NETBSD_FIXTURE_BASE,
+         'OpenBSD': OPENBSD_FIXTURE_BASE, 'DragonFly': DRAGONFLY_FIXTURE_BASE}
+ACTIONS = ('open-root', 'open-payload-directory', 'open-page-read', 'open-page-write')
+
+
+def probe_bsd_access(request):
+    import os
+    from pathlib import Path
+    import pwd
+    import re
+
+    if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'owner_gid', 'mount_root'}
+            or type(request['schema']) is not int or request['schema'] != 1
+            or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
+            or type(request['owner_gid']) is not int or request['owner_gid'] < 0):
+        raise ValueError('BSD access requires its original native fixture request')
+    owner = guard_owner(request['lock'])
+    parent = root_path(Path(BASE) / request['transaction'], True)
+    claim = load_json(root_path(parent / 'journal/claim.json', single=True).read_bytes())
+    state = load_json(root_path(parent / 'journal/state.json', single=True).read_bytes())
+    mountpoint = parent / 'mnt'
+    if (claim['lock'] != owner or claim['transaction'] != request['transaction'] or claim['gid'] != request['owner_gid']
+            or claim['mountpoint'] != str(mountpoint) or state['status'] != 'open' or state['next_phase'] != 2
+            or state['current_chain']['mount']['root'] != request['mount_root']
+            or mount_root_metadata(mountpoint.lstat()) != request['mount_root']):
+        raise ValueError('BSD access requires the original mount at the final reopen')
+    expected_parent = mount_root_metadata(parent.lstat())
+    foreign = pwd.getpwnam('nobody')
+    if foreign.pw_uid in {0, owner['uid']} or foreign.pw_gid in {0, request['owner_gid']}:
+        raise ValueError('BSD access requires a distinct unprivileged account')
+    drop_control_user(foreign)
+    descriptor = open_mount_directory(str(parent))
+    try:
+        observed_parent = mount_root_metadata(os.fstat(descriptor))
+        if observed_parent != expected_parent:
+            raise ValueError('BSD unrelated user did not reach the original parent directory')
+        payload = 'mnt/' + PAYLOAD_DIRECTORY
+        page = payload + '/page.txt'
+        names = ('mnt', payload, page, page)
+        directory_flags = os.O_RDONLY | os.O_DIRECTORY
+        flags = (directory_flags, directory_flags, os.O_RDONLY, os.O_WRONLY)
+        common = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+        observations = {}
+        for action, name, mode in zip(ACTIONS, names, flags, strict=True):
+            try:
+                target = os.open(name, mode | common, dir_fd=descriptor)
+            except OSError as error:
+                observations[action] = error.errno
+            else:
+                observations[action] = 0
+                os.close(target)
+    finally:
+        os.close(descriptor)
+    return {'parent': observed_parent, 'uid': os.getuid(), 'euid': os.geteuid(), 'gid': os.getgid(),
+            'egid': os.getegid(), 'groups': os.getgroups(), 'observations': observations}
+
+
+def administrator_bsd_access_source(system):
+    if system not in BASES:
+        raise ValueError('BSD access requires an assigned file fixture')
+    guards = native_guards(system)
+    boot = [guards.boot_fields, guards.boot_matches] if system in {'FreeBSD', 'DragonFly'} else [guards.boot_identity]
+    functions = (unique_object, reject_constant, load_json, guards.root_path, *boot, guards.guard_owner,
+                 mount_root_metadata, open_mount_directory, drop_control_user, probe_bsd_access)
+    source = ('import json,sys\n' + f'BASE = {BASES[system]!r}\nACTIONS = {ACTIONS!r}\nPAYLOAD_DIRECTORY = {PAYLOAD_DIRECTORY!r}\n'
+              + '\n'.join(inspect.getsource(function) for function in functions))
+    return source + '''
+try:
+    raw = sys.stdin.buffer.read(8193)
+    if len(raw) > 8192:
+        raise ValueError('BSD access request exceeds its bound')
+    print(json.dumps(probe_bsd_access(load_json(raw)), sort_keys=True))
+except (OSError, ValueError, KeyError, TypeError) as error:
+    print(json.dumps({'error_type': type(error).__name__}))
+    raise SystemExit(1)
+'''
+
+
+def unrelated_bsd_access_denied(value, parent, uid, gid):
+    if not isinstance(value, dict) or set(value) != {'parent', 'uid', 'euid', 'gid', 'egid', 'groups', 'observations'}:
+        return False
+    actions = value['observations']
+    return (value['parent'] == parent and value['uid'] == value['euid'] == uid and value['gid'] == value['egid'] == gid
+            and all(type(value[name]) is int for name in ('uid', 'euid', 'gid', 'egid'))
+            and value['groups'] in ([], [gid]) and isinstance(actions, dict) and set(actions) == set(ACTIONS)
+            and all(type(error) is int and error in {errno.EACCES, errno.EPERM} for error in actions.values()))
+
+
+def observe_unrelated_bsd_access(case, fixture, guard):
+    user = pwd.getpwnam('nobody')
+    mount = guard.check(writable=True)
+    parent = mount_root_metadata(Path(guard.path).parent.lstat())
+    request = {'schema': 1, 'lock': fixture.owner, 'transaction': fixture.transaction,
+               'owner_gid': fixture.claim['gid'], 'mount_root': mount['root']}
+    argv = [fixture.identity.sudo, '-n', '--', fixture.python, '-I', '-S', '-B', '-c',
+            administrator_bsd_access_source(fixture.identity.system)]
+    result = case.operation('bsd-unrelated-access', argv, case.work, fixture.environment,
+                            timeout_seconds=30, control_input=json_bytes(request))
+    value = None
+    if result['status'] == 'completed' and result['exit'] == 0 and not case.retained:
+        value = load_json(bounded_regular_file(result['log'], 4096))
+        if guard.check(writable=True) != mount:
+            raise ValueError('BSD access check lost its original mount')
+    case.add_evidence('bsd-unrelated-access-observation', {'observed': value})
+    return unrelated_bsd_access_denied(value, parent, user.pw_uid, user.pw_gid)

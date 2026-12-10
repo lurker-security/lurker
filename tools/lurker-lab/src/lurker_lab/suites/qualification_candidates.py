@@ -42,6 +42,7 @@ SELECTION_HOSTS = {
     "directory-metadata": DIRECTORY_METADATA_HOSTS,
     "storage-options": STORAGE_OPTION_HOSTS,
     "bsd-file-refusals": BSD_STORAGE_HOSTS,
+    "bsd-file-storage": BSD_STORAGE_HOSTS,
 }
 
 

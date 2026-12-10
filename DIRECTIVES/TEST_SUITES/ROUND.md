@@ -40,6 +40,7 @@ Non-Linux S06 remains unimplemented. See [the Linux desktop storage contract](DE
 Use `--suite storage` on any assigned host for the original eight cases plus S03 and S04.
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 S04 runs the same sequence through private installed-helper JSON requests.
+Use `--suite bsd-file-storage` for V01 on the default FreeBSD, NetBSD, OpenBSD, or DragonFly file vault. The script verifies the namespace actions and final hashes, measures access for the login user and an unrelated account, and records the optional filesystem features before the final close.
 On macOS, both cases use an encrypted Apple disk image with APFS. They use normal open and close operations on the assigned private files.
 Both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.

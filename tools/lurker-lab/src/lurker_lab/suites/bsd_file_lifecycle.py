@@ -1,0 +1,80 @@
+"""V01 for the default native encrypted file on each BSD."""
+
+import errno
+import os
+
+from .bsd_storage_access import observe_unrelated_bsd_access
+from .catalog import assertion
+from .mounted_namespace import protected_payload_snapshot
+from .payload_inputs import load_payload_inputs
+from .schema import case_key
+from .storage_recipe import storage_smoke_recipe
+
+
+BSD_FILE_ASSERTIONS = ('bsd-owner-access', 'bsd-unrelated-access-denied', 'bsd-filesystem-features-recorded')
+BSD_FILE_HOSTS = frozenset(('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'))
+
+
+def bsd_file_lifecycle_recipe(host, backend=None):
+    if host not in BSD_FILE_HOSTS:
+        raise ValueError('V01 requires one of the default BSD encrypted files')
+    recipe = storage_smoke_recipe(host, 'S03')
+    if backend is not None and recipe['parameters']['profile']['backend'] != backend:
+        raise ValueError('V01 requires the assigned BSD file backend')
+    key = recipe['key'].replace('/S03/', '/V01/').replace('/container/', '/inner/')
+    case_key(key)
+    recipe.update(id='V01', key=key, suite='storage')
+    checks = recipe['assertions']
+    offset = next(i + 1 for i, check in enumerate(checks) if check['id'] == 'payload-verify-source-chain-stable')
+    checks[offset:offset] = [assertion(name) for name in BSD_FILE_ASSERTIONS]
+    return recipe
+
+
+def observe_pathconf_feature(directory, selectors):
+    observed = {}
+    for selector in selectors:
+        if selector not in os.pathconf_names:
+            continue
+        try:
+            observed[selector] = {'value': os.fpathconf(directory, selector)}
+        except OSError as error:
+            observed[selector] = {'errno': error.errno}
+    values = [entry.get('value') for entry in observed.values()]
+    if any(value is not None and value > 0 for value in values):
+        status = 'supported'
+    elif observed and all(entry.get('value') == 0 or entry.get('errno') in {errno.ENOSYS, errno.EOPNOTSUPP}
+                          for entry in observed.values()):
+        status = 'unsupported'
+    else:
+        status = 'unknown'
+    return {'status': status, 'selectors': list(selectors), 'pathconf': observed}
+
+
+def observe_bsd_file_lifecycle(case, fixture, input_directory):
+    identity, chain = fixture.identity, fixture.state['current_chain']
+    if (case.recipe != bsd_file_lifecycle_recipe(identity.host_id) or fixture.case is not case or fixture.uncertain
+            or fixture.state['status'] != 'open' or fixture.state['next_phase'] != 2 or case.retained):
+        raise ValueError('BSD filesystem observations require the original final reopen')
+    payloads = load_payload_inputs(str(input_directory))
+    with fixture.mount_guard() as guard:
+        mount = guard.check(writable=True)
+        snapshot = protected_payload_snapshot(guard, payloads, 'verify')
+        root = mount['root']
+        owner = os.getuid() == os.geteuid() == identity.uid == root['uid'] and os.getgid() == root['gid']
+        private_directory = all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode'))
+        files = snapshot['files'].values()
+        private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == 0o100600
+                            for item in files)
+        case.add_evidence('bsd-owner-payload', snapshot)
+        case.check('bsd-owner-access', owner and root['mode'] == 0o40700 and private_directory
+                   and private_files and snapshot['all_bytes_match'])
+        case.check('bsd-unrelated-access-denied', observe_unrelated_bsd_access(case, fixture, guard),
+                   failure_reason='timeout' if case.retained else 'assertion')
+        wapbl = chain.get('wapbl') is True
+        journal = {'status': 'supported' if wapbl else 'unknown', 'wapbl': wapbl,
+                   'mount_flags': mount.get('flags'), 'filesystem': mount['filesystem']}
+        features = {'journal': journal,
+                    'copy-on-write': observe_pathconf_feature(guard.descriptor, ('PC_CLONE', 'PC_REFLINK')),
+                    'acl': observe_pathconf_feature(guard.descriptor, ('PC_ACL_EXTENDED', 'PC_ACL_NFS4'))}
+        case.add_evidence('bsd-filesystem-features', features)
+        case.check('bsd-filesystem-features-recorded', guard.check(writable=True) == mount)

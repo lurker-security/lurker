@@ -5,6 +5,7 @@ import platform
 import secrets
 
 from lurker_lab.common.records import json_bytes
+from .bsd_file_lifecycle import observe_bsd_file_lifecycle
 from .bsd_passphrase_refusal import observe_bsd_passphrase_refusal
 from .credential_smoke import keyfile_snapshot
 from .debian_ufs2_admission import admit_debian_ufs2
@@ -183,7 +184,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         driver_sha256 = admit_debian_ufs2(case,inputs,identity,state)
     elif d04:
         driver_sha256 = admit_fedora_ufs2(case,inputs,identity,state)
-    elif d05 or v01 or ntfs:
+    elif d05 or (linux and v01) or ntfs:
         try:
             unrelated=unrelated_account()
         except (KeyError,OSError,ValueError) as error:
@@ -316,7 +317,9 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     verify_reopened_access(case,fixture,unrelated)
                 if ntfs:
                     verify_reopened_access(case, fixture, unrelated, filesystem='ntfs', phase=phase)
-                if v01 and phase=='verify':
+                if v01 and not linux and phase == 'verify':
+                    observe_bsd_file_lifecycle(case, fixture, payloads)
+                if v01 and linux and phase == 'verify':
                     if not ntfs:
                         verify_reopened_access(case,fixture,unrelated,filesystem=filesystem)
                     observe_features = {'btrfs': observe_btrfs_features, 'exfat': observe_exfat_features, 'ext4': observe_ext4_features,
