@@ -7,6 +7,13 @@ PROFILE_FIELDS = {'Type': 'type', 'Encryption Algorithm': 'cipher', 'Primary Key
                   'Secondary Key Size (XTS Mode)': 'xts-key-size', 'Block Size': 'block-size',
                   'Mode of Operation': 'mode', 'KDF': 'kdf', 'Volume Format Version': 'format-version',
                   'Embedded Backup Header': 'backup-header'}
+VERACRYPT_CIPHERS = {'aes': 'AES', 'serpent': 'Serpent', 'twofish': 'Twofish'}
+VERACRYPT_CREDENTIALS = ('passphrase', 'keyfile')
+
+
+def expected_veracrypt_profile(cipher):
+    return {'type': 'Normal', 'cipher': VERACRYPT_CIPHERS[cipher], 'primary-key-size': '256 bits', 'xts-key-size': '256 bits',
+            'block-size': '128 bits', 'mode': 'XTS', 'kdf': 'HMAC-SHA-512', 'format-version': '2', 'backup-header': 'Yes'}
 
 
 def veracrypt_listing(exit_value, output, *, profile_source=None, allow_empty_mount=False):

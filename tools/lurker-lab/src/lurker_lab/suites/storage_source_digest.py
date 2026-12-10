@@ -4,6 +4,11 @@ import hashlib
 import os
 
 from .linux_loop_identity import storage_source_record
+from .file_objects import identity as file_identity
+
+
+VERACRYPT_FILE_BYTES = 512 * 1024**2
+VERACRYPT_HEADER_REGION = 128 * 1024
 
 
 def storage_fixture_image_hash(directory, expected):
@@ -21,3 +26,22 @@ def storage_fixture_image_hash(directory, expected):
                for info in (after, current)):
             raise ValueError("original storage image changed while its bytes were verified")
     return digest
+
+
+def veracrypt_header_digests(path, original):
+    """Read the original file's two reserved header regions without publishing their bytes."""
+    if original['bytes'] != VERACRYPT_FILE_BYTES:
+        raise ValueError('VeraCrypt headers require the original 512 MiB image')
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    descriptor = os.open(path, flags)
+    try:
+        if file_identity(os.fstat(descriptor)) != original:
+            raise ValueError('VeraCrypt image changed before the bounded header read')
+        region = VERACRYPT_HEADER_REGION
+        parts = {'primary': os.pread(descriptor, region, 0), 'backup': os.pread(descriptor, region, VERACRYPT_FILE_BYTES - region)}
+        if (any(len(part) != region for part in parts.values()) or file_identity(os.fstat(descriptor)) != original
+                or file_identity(path.lstat()) != original):
+            raise ValueError('VeraCrypt header regions changed during their read')
+        return {name: hashlib.sha256(value).hexdigest() for name, value in parts.items()}
+    finally:
+        os.close(descriptor)

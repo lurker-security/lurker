@@ -1,6 +1,5 @@
 """Inspect the installed Mac VeraCrypt engine's authenticated file profile."""
 
-import hashlib
 import os
 from pathlib import Path
 
@@ -10,20 +9,17 @@ from .file_objects import identity as file_identity
 from .macos_image_case import admit_image_case, image_identity
 from .macos_keyfile_case import MacVeraCryptKeyfile
 from .storage_keyfile_regression import prepare_binary_keyfiles
+from .storage_source_digest import VERACRYPT_FILE_BYTES, veracrypt_header_digests
+from .veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS, expected_veracrypt_profile
 
 
 OPERATION = 'macos-veracrypt-profile'
-CIPHERS = {'aes': 'AES', 'serpent': 'Serpent', 'twofish': 'Twofish'}
-CREDENTIALS = ('passphrase', 'keyfile')
-FILE_BYTES = 512 * 1024**2
-HEADER_REGION = 128 * 1024
 
 
 def macos_veracrypt_profile_recipe(cipher, credential):
-    if cipher not in CIPHERS or credential not in CREDENTIALS:
+    if cipher not in VERACRYPT_CIPHERS or credential not in VERACRYPT_CREDENTIALS:
         raise ValueError('Mac VeraCrypt needs an admitted cipher and credential')
-    native = {'type': 'Normal', 'cipher': CIPHERS[cipher], 'primary-key-size': '256 bits', 'xts-key-size': '256 bits',
-              'block-size': '128 bits', 'mode': 'XTS', 'kdf': 'HMAC-SHA-512', 'format-version': '2', 'backup-header': 'Yes'}
+    native = expected_veracrypt_profile(cipher)
     checks = [assertion(label) for label in ('installed-artifact-match', 'native-inventory-readable', 'engine-baseline-readable')]
     if credential == 'keyfile':
         checks.append(assertion('binary-keyfiles-private'))
@@ -46,21 +42,9 @@ def macos_veracrypt_profile_recipe(cipher, credential):
 class MacVeraCryptProfile(MacVeraCryptKeyfile):
     def header_digests(self):
         original = file_identity(self.source.lstat())
-        if not self.source_unchanged() or original['bytes'] != FILE_BYTES:
+        if not self.source_unchanged():
             raise ValueError('VeraCrypt header check requires the original 512 MiB image')
-        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-        descriptor = os.open(self.source, flags)
-        try:
-            if file_identity(os.fstat(descriptor)) != original:
-                raise ValueError('VeraCrypt image changed before the bounded header read')
-            parts = {'primary': os.pread(descriptor, HEADER_REGION, 0),
-                     'backup': os.pread(descriptor, HEADER_REGION, FILE_BYTES - HEADER_REGION)}
-            if (any(len(part) != HEADER_REGION for part in parts.values()) or file_identity(os.fstat(descriptor)) != original
-                    or file_identity(self.source.lstat()) != original):
-                raise ValueError('VeraCrypt header regions changed during their read')
-            return {name: hashlib.sha256(value).hexdigest() for name, value in parts.items()}
-        finally:
-            os.close(descriptor)
+        return veracrypt_header_digests(self.source, original)
 
     def exercise(self, secret):
         case, parameters = self.case, self.case.recipe['parameters']
@@ -75,7 +59,7 @@ class MacVeraCryptProfile(MacVeraCryptKeyfile):
         else:
             self.terminal('create', 'create', create, secret)
         self.source_identity = image_identity(self.source, os.getuid())
-        case.check('private-vault-created', self.source.stat().st_size == FILE_BYTES)
+        case.check('private-vault-created', self.source.stat().st_size == VERACRYPT_FILE_BYTES)
         case.check('create-left-no-attachment', self.detached('after-create'))
         before = self.header_digests()
         Path(self.mountpoint).mkdir(mode=0o700)
