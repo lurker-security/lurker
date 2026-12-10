@@ -1,5 +1,6 @@
 """Exercise the fixed R02 preferences workload on an admitted native mount."""
 
+import hashlib
 import os
 
 from .payload_files import PayloadDirectory, appledouble_records
@@ -10,6 +11,18 @@ SENTINEL = "unrelated"
 TEMPORARY = "preferences.tmp"
 SENTINEL_BYTES = b"unrelated record"
 CONTENTS = {"first": b"first", "second": b"second"}
+
+
+def preferences_expected(phase, sidecars=()):
+    if phase not in ("first", "second", "verify"):
+        raise ValueError("unknown preferences phase")
+    allowed = ((), ("._" + PREFERENCES,), ("._" + SENTINEL,), ("._" + PREFERENCES, "._" + SENTINEL))
+    if not isinstance(sidecars, (list, tuple)) or tuple(sidecars) not in allowed:
+        raise ValueError("R02 reported unexpected metadata files")
+    value = CONTENTS["first" if phase == "first" else "second"]
+    expected = {"entries": 2, "appledouble": list(sidecars), "temporary_absent": True,
+                "preferences_sha256": hashlib.sha256(value).hexdigest(), "sentinel_sha256": hashlib.sha256(SENTINEL_BYTES).hexdigest()}
+    return expected if phase == "verify" else expected | {"file_synced": True, "parent_synced": True}
 
 
 def check_records(directory, expected):

@@ -1,6 +1,5 @@
 """Run the R02 preferences lifecycle on the installed Mac directory engines."""
 
-import hashlib
 import os
 from pathlib import Path
 import platform
@@ -15,7 +14,7 @@ from .macos_guardian_evidence import mount_record
 from .macos_image_case import MacImageLifecycle, admit_image_case
 from .mount_probe import NativeMountProbe, case_mount_probe
 from .mounted_identity import MountGuard
-from .mounted_preferences import CONTENTS, PREFERENCES, SENTINEL, SENTINEL_BYTES, run_preferences_phase
+from .mounted_preferences import preferences_expected, run_preferences_phase
 from .private_cleanup import cleanup_private_trees
 from .qualification_scope import DIRECTORY_ENGINES
 
@@ -51,16 +50,6 @@ def containing_mount(output):
     if len(fields) != 6 or not fields[5].startswith('/'):
         raise ValueError('the Mac APFS backing mount path is unavailable')
     return fields[5]
-
-
-def preferences_expected(phase, sidecars=()):
-    allowed = ((), ('._' + PREFERENCES,), ('._' + SENTINEL,), ('._' + PREFERENCES, '._' + SENTINEL))
-    if not isinstance(sidecars, (list, tuple)) or tuple(sidecars) not in allowed:
-        raise ValueError('Mac R02 reported unexpected metadata files')
-    value = CONTENTS['first' if phase == 'first' else 'second']
-    expected = {'entries': 2, 'appledouble': list(sidecars), 'temporary_absent': True, 'preferences_sha256': hashlib.sha256(value).hexdigest(),
-                'sentinel_sha256': hashlib.sha256(SENTINEL_BYTES).hexdigest()}
-    return expected if phase == 'verify' else expected | {'file_synced': True, 'parent_synced': True}
 
 
 def run_phase(request):
