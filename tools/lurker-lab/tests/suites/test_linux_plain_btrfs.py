@@ -1,0 +1,61 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.suites import linux_plain_btrfs as backing
+
+
+class LinuxPlainBackingTests(unittest.TestCase):
+    def test_administrator_source_refuses_foreign_and_oversized_requests(self):
+        code = backing.administrator_plain_btrfs_source()
+        compile(code, '<plain-btrfs>', 'exec')
+        self.assertNotIn('lurker_lab.', code)
+        for packet in (b'{}', b'{"schema":1,"schema":1}', b'x' * 16385):
+            with self.subTest(packet=packet[:30]):
+                completed = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', code],
+                                           input=packet, capture_output=True, timeout=5)
+                self.assertEqual(completed.returncode, 1)
+                self.assertEqual(json.loads(completed.stdout)['status'], 'refused')
+
+    def test_capacity_refuses_before_creating_an_image_or_mountpoint(self):
+        owner = {'uid': 1001}
+        request = {'schema': 1, 'lock': owner, 'transaction': '9' * 32, 'action': 'prepare'}
+        capacity = SimpleNamespace(f_bavail=5, f_frsize=4096)
+        with (patch.object(backing, 'guard_owner', return_value=owner), patch.object(backing, 'plain_tool'),
+              patch.object(backing.os, 'statvfs', return_value=capacity),
+              patch.object(backing, 'root_directory') as allocate):
+            observed = backing.plain_btrfs_operation(request)
+        allocate.assert_not_called()
+        self.assertEqual(observed, {'schema': 1, 'transaction': request['transaction'], 'status': 'blocked',
+                                    'path': str(backing.PLAIN_BASE.parent), 'required_bytes': backing.IMAGE_BYTES,
+                                    'available_bytes': 20480})
+
+    def test_mount_proof_requires_the_loop_and_held_native_btrfs_root(self):
+        point = str(Path(self.enterContext(tempfile.TemporaryDirectory())).resolve())
+        claim = {'mountpoint': point, 'image': '/protected/backing.img', 'source': {'inode': 77}, 'lock': {'uid': 1001}}
+        row = {'id': 14, 'source': '/dev/loop12', 'root': '/', 'filesystem': 'btrfs',
+               'options': ['rw', 'nodev', 'nosuid', 'noexec']}
+        mount = {'source': row['source'], 'filesystem': 'btrfs', 'readonly': False, 'mount_id': '14', 'root': {'uid': 0}}
+        loop = {'loop': '/dev/loop12', 'readonly': False, 'autoclear': True, 'bytes': backing.IMAGE_BYTES}
+        geometry = {'device_bytes': backing.IMAGE_BYTES, 'bytes_used': 8192, 'filesystem_uuid': 'native-btrfs-uuid'}
+        with (patch.object(backing, 'linux_mount_identity', return_value=mount) as mount_probe,
+              patch.object(backing, 'observe_linux_loop', return_value=loop) as loop_probe,
+              patch.object(backing, 'linux_btrfs_identity', return_value=geometry) as btrfs_probe):
+            observed = backing.plain_backing_observation(claim, row)
+            self.assertEqual(observed['loop'], loop)
+            self.assertNotIn('bytes_used', observed['filesystem'])
+            self.assertEqual(btrfs_probe.call_args.kwargs, {'expected_loop': '/dev/loop12'})
+            self.assertEqual(loop_probe.call_args.args[0]['expected_image'], claim['source'])
+            self.assertEqual(mount_probe.call_count, 2)
+            for original, probe, change in ((mount, mount_probe, {'mount_id': '15'}),
+                                            (loop, loop_probe, {'autoclear': False}),
+                                            (geometry, btrfs_probe, {'device_bytes': 1024})):
+                probe.return_value = original | change
+                with self.assertRaises(ValueError):
+                    backing.plain_backing_observation(claim, row)
+                probe.return_value = original
