@@ -65,6 +65,17 @@ def directory_destination_recipe(preferences):
                           'parameters': parameters, 'assertions': checks + original[-3:]}
 
 
+def directory_wrong_credential_recipe(preferences):
+    if preferences['id'] != 'R02':
+        raise ValueError('Wrong credential requires its assigned preferences fixture')
+    original = preferences['assertions']
+    offset = next(index + 1 for index, item in enumerate(original) if item['id'] == 'first-detached')
+    refusal = [assertion('wrong-inventory-readable'), assertion('wrong-terminal-protocol'), assertion('wrong-exit', 1),
+               assertion('wrong-source-unchanged'), assertion('wrong-native-resources-absent')]
+    return preferences | {'id': 'V04', 'suite': 'storage', 'key': preferences['key'].replace('/R02/', '/V04/'),
+                          'assertions': original[:offset] + refusal + original[offset:]}
+
+
 def writable_fuse(mount):
     kind = mount['filesystem']
     return (kind == 'fuse' or kind.startswith('fuse.')) and mount['readonly'] is False
@@ -375,6 +386,28 @@ class DirectoryPreferences:
         self.case.check('created-vault-closed', not os.path.ismount(self.point) and not self.session_remains()
                         and self.backing_action('observe', 'profile-backing') == self.backing)
 
+    def wrong_passphrase(self, correct):
+        case = self.case
+        underlay = mount_root_metadata(self.point.lstat())
+        _, before = capture_storage(case, self.inputs, self.identity, self.environment, 'wrong-storage-before')
+        case.check('wrong-inventory-readable', before.get('valid') is True)
+        argv = self.cli_argv('mount', [self.vault, self.point])
+        wrong = (b'X' if correct[:1] != b'X' else b'Y') + correct[1:]
+        result = case.private_terminal_operation('wrong', argv, case.work, self.environment, self.inputs,
+                                                 ['Passphrase: '], [wrong], timeout_seconds=120)
+        terminal_check(case, 'wrong-terminal-protocol', result)
+        case.check('wrong-exit', result['exit'])
+        try:
+            same = (not os.path.ismount(self.point) and mount_root_metadata(self.point.lstat()) == underlay
+                    and mount_root_metadata(self.vault.lstat()) == self.cipher
+                    and self.backing_action('observe', 'wrong-backing') == self.backing)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            case.add_evidence('wrong-source-error', {'problem': str(error)})
+            same = False
+        case.check('wrong-source-unchanged', same)
+        _, after = capture_storage(case, self.inputs, self.identity, self.environment, 'wrong-storage-after')
+        case.check('wrong-native-resources-absent', self.storage_restored(before, after) and not self.session_remains())
+
     def cleanup(self, before):
         case = self.case
         retired, stable = False, False
@@ -419,6 +452,8 @@ class DirectoryPreferences:
                 self.exercise_destination_refusal()
             elif case.recipe['id'] == 'V09':
                 self.exercise_create_profile(secrets.token_urlsafe(24).encode('ascii'))
+            elif case.recipe['id'] == 'V04':
+                self.exercise(secrets.token_urlsafe(24).encode('ascii'), after_first_close=self.wrong_passphrase)
             else:
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'))
         finally:
