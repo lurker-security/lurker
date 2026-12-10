@@ -19,6 +19,7 @@ from .linux_state import mount_inventory
 from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
 from .linux_ufs2_identity import UFS2_OBSERVERS, observe_linux_ufs2
 from .linux_xfs_identity import decode_xfs_superblock, linux_xfs_identity
+from .linux_zfs_identity import decode_zfs_pool, linux_zfs_identity, protected_zfs_tool, read_linux_zfs_pool
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity,mount_unescape
 from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
@@ -151,6 +152,8 @@ def linux_profile_mapper(profile, *, luks_format='luks2'):
 
 
 def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format='luks2'):
+    import re
+
     kind = route["type"]
     if kind == "btrfs":
         if mount["filesystem"] != "btrfs":
@@ -160,8 +163,15 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
         if filesystem["device_bytes"] != mapper["bytes"]:
             raise ValueError("native Btrfs backing does not match the mapper extent")
     else:
-        mapper = (linux_mapper_identity(mount['source'], luks_format=luks_format) if luks_format == 'tcrypt'
-                  else linux_profile_mapper(profile, luks_format=luks_format))
+        if luks_format == 'tcrypt':
+            source = mount['source']
+            if kind == 'zfs':
+                if re.fullmatch(r'lurker_[A-Za-z0-9_-]{1,120}', source) is None:
+                    raise ValueError('The OpenZFS mount lacks the original VeraCrypt pool name')
+                source = '/dev/mapper/' + source
+            mapper = linux_mapper_identity(source, luks_format=luks_format)
+        else:
+            mapper = linux_profile_mapper(profile, luks_format=luks_format)
         if kind == "ufs1":
             if luks_format != 'tcrypt' and profile["sector_bytes"] != 512:
                 raise ValueError("native UFS1 requires the observed LUKS sector size of 512 bytes")
@@ -179,6 +189,8 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
             filesystem = linux_exfat_identity(mount, mapper)
         elif kind == 'hammer2':
             filesystem = linux_hammer2_identity(mount, mapper)
+        elif kind == 'zfs':
+            filesystem = linux_zfs_identity(mount, mapper)
         else:
             raise ValueError("unknown native storage filesystem")
     return filesystem, mapper
@@ -311,6 +323,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
         functions += [observe_mapper_superblock, decode_exfat_boot_sector, linux_exfat_identity]
     if native_filesystem == 'hammer2':
         functions += [observe_mapper_superblock, hammer2_header_crc, decode_hammer2_superblock, linux_hammer2_identity]
+    if native_filesystem == 'zfs':
+        functions += [decode_zfs_pool, protected_zfs_tool, read_linux_zfs_pool, linux_zfs_identity]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+f'TCRYPT_BLOCK_FILESYSTEMS = {TCRYPT_BLOCK_FILESYSTEMS!r}\n'
     source+='\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''

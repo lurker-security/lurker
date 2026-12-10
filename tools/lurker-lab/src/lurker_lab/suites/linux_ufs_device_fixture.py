@@ -28,6 +28,7 @@ from .linux_storage_identity import (
 from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
 from .linux_ufs2_identity import observe_linux_ufs2
 from .linux_xfs_identity import linux_xfs_identity
+from .linux_zfs_identity import linux_zfs_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 
@@ -38,9 +39,10 @@ BTRFS_DEVICE_BASE = '/var/db/lurker-lab/btrfs-devices'
 DEVICE_BASES = {'ufs1': UFS_DEVICE_BASE, 'ufs2': '/var/db/lurker-lab/ufs2-devices', 'btrfs': BTRFS_DEVICE_BASE,
                 'ext4': '/var/db/lurker-lab/ext4-devices', 'xfs': '/var/db/lurker-lab/xfs-devices',
                 'exfat': '/var/db/lurker-lab/exfat-devices', 'ntfs': '/var/db/lurker-lab/ntfs-devices',
-                'hammer2': '/var/db/lurker-lab/hammer2-devices'}
+                'hammer2': '/var/db/lurker-lab/hammer2-devices', 'zfs': '/var/db/lurker-lab/zfs-devices'}
 DEVICE_SUPERBLOCKS = {'ext4': linux_ext4_identity, 'xfs': linux_xfs_identity,
-                      'exfat': linux_exfat_identity, 'ntfs': linux_ntfs_identity, 'hammer2': linux_hammer2_identity}
+                      'exfat': linux_exfat_identity, 'ntfs': linux_ntfs_identity, 'hammer2': linux_hammer2_identity,
+                      'zfs': linux_zfs_identity}
 
 
 def ufs_device_loop(claim):
