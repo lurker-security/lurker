@@ -126,7 +126,15 @@ class DevelopmentCatalogTests(unittest.TestCase):
         for row in dragonfly:
             self.assertEqual(required_capabilities(catalog['recipes'][row['recipe_sha256']]),
                              {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
-        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes) + len(preferences))
+        credentials = [row for row in rows if row['id'] == 'R07']
+        self.assertEqual([row['host'] for row in credentials], hosts)
+        for row in credentials:
+            self.assertEqual(row['key'].split('/')[2], 'cryfs')
+            self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['parameters']['terminal_input'], 'passphrase-entry')
+            self.assertIn('cancelled-create-publication-absent', row['assertions'])
+        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes) + len(preferences) + len(credentials))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')

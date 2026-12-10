@@ -3,6 +3,8 @@
 import os
 import platform
 
+from .directory_credential_recipe import directory_credential_recipe
+
 from .directory_preferences import DirectoryPreferences, directory_preferences_recipe
 from .dragonfly_plain_hammer2 import administrator_dragonfly_plain_hammer2_source
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
@@ -78,6 +80,8 @@ class DragonFlyPreferences(DirectoryPreferences):
 
 def dragonfly_preferences_case(case, inputs, identity, state, owner):
     expected = dragonfly_preferences_recipe(case.recipe['parameters']['backend'])
+    if case.recipe['id'] == 'R07':
+        expected = directory_credential_recipe(expected)
     if (identity.system != 'DragonFly' or platform.system() != 'DragonFly' or identity.host_id != 'dragonflybsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):

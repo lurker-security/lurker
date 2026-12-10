@@ -100,8 +100,9 @@ class MacImageLifecycle:
     def terminal(self, label, action, arguments, passphrase):
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
         argv = [self.binary, action, '--type', self.backend, *arguments]
+        mode = self.case.recipe['parameters'].get('terminal_input')
         result = self.case.private_terminal_operation(label, argv, self.case.work, self.environment, self.inputs,
-                                                     prompts, [passphrase] * len(prompts), timeout_seconds=90)
+                                                     prompts, [passphrase] * len(prompts), timeout_seconds=90, credential_mode=mode)
         terminal_check(self.case, label + '-terminal-protocol', result)
         self.case.check(label + '-exit', result['exit'])
 

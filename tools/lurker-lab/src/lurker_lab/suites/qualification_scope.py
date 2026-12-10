@@ -141,6 +141,15 @@ def preferences_scope_keys(host):
     return tuple(sorted(keys))
 
 
+def credential_scope_keys(host):
+    [cryfs] = [key for key in preferences_scope_keys(host) if key.split('/')[2] == 'cryfs']
+    key = cryfs.replace('/R02/', '/R07/')
+    if host == 'macos':
+        base = key.removesuffix('/default')
+        return base + '/happy-only', base + '/negative-policy-blocked'
+    return key,
+
+
 def linux_worker_loss_key(host, backend):
     if host not in LINUX or backend not in DIRECTORY_ENGINES:
         raise ValueError("R03 requires an installed Linux supervised directory engine")

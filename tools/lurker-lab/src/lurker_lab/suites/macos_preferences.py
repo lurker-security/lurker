@@ -9,6 +9,7 @@ import sys
 from lurker_lab.common.records import json_bytes, sha256_file
 from .bundles import load_json
 from .catalog import assertion, key_for
+from .directory_credential_recipe import credential_entry_secret, directory_credential_recipe, macos_credential_refusal_recipe
 from .macos_backing import exact_transport
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import MacImageLifecycle, admit_image_case
@@ -145,6 +146,9 @@ class MacPreferencesLifecycle(MacImageLifecycle):
 
     def exercise(self, passphrase):
         case = self.case
+        credential_entry = case.recipe['id'] == 'R07'
+        if credential_entry:
+            passphrase = credential_entry_secret()
         self.initial_mounts = sorted(self.mounts('preferences-before-mounts').splitlines())
         self.compiled, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
         partition = self.native('preferences-backing-df', ['/bin/df', '-P', str(self.source.parent)]).decode('utf-8')
@@ -159,11 +163,12 @@ class MacPreferencesLifecycle(MacImageLifecycle):
                    and cipher.st_dev == self.backing['device'])
         self.source_identity = (cipher.st_dev, cipher.st_ino)
         Path(self.mountpoint).mkdir(mode=0o700)
-        for phase in PHASES:
+        for phase in ('credential-open',) if credential_entry else PHASES:
             self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase)
             self.volume = self.observe(phase + '-mounted')
             case.check(phase + '-mount-identified', True)
-            self.payload(phase)
+            if not credential_entry:
+                self.payload(phase)
             self.close(phase + '-close', phase + '-volume-before-close')
             case.check(phase + '-detached', self.closed(phase + '-released'))
             self.volume = None
@@ -171,7 +176,13 @@ class MacPreferencesLifecycle(MacImageLifecycle):
 
 def macos_preferences_case(case, inputs, identity, state):
     backend = case.recipe['parameters']['backend']
-    admit_image_case(case, identity, macos_preferences_recipe(backend))
+    expected = macos_preferences_recipe(backend)
+    if case.recipe['id'] == 'R07':
+        if case.recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only':
+            admit_image_case(case, identity, macos_credential_refusal_recipe(expected))
+            case.block('setup', {'policy': 'physical-mac-happy-only', 'capability': 'credential-refusal-cases'})
+        expected = directory_credential_recipe(expected)
+    admit_image_case(case, identity, expected)
     MacPreferencesLifecycle(case, inputs, identity, state, backend).run()
 
 

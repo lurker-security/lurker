@@ -3,6 +3,8 @@
 import os
 import platform
 
+from .directory_credential_recipe import directory_credential_recipe
+
 from .directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
@@ -57,6 +59,8 @@ class NetBSDPreferences(DirectoryPreferences):
 
 def netbsd_preferences_case(case, inputs, identity, state, owner):
     expected = netbsd_preferences_recipe()
+    if case.recipe['id'] == 'R07':
+        expected = directory_credential_recipe(expected)
     if (identity.system != 'NetBSD' or platform.system() != 'NetBSD' or identity.host_id != 'netbsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):

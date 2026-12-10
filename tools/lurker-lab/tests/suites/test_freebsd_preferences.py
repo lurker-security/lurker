@@ -9,16 +9,53 @@ from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.directory_preferences import DirectoryPreferences, writable_freebsd_preferences_mount
 from lurker_lab.suites.freebsd_preferences import BACKENDS, OPERATION, registered_mount_matches
+from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import preferences_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class FreeBSDPreferencesTests(unittest.TestCase):
+    def test_credential_refusals_use_one_private_prompt_and_leave_the_original_paths(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        vault, point = work / 'vault', work / 'mount'
+        vault.mkdir()
+        point.mkdir()
+        secret = '  Example credential 密碼  '.encode()
+        recipe = {'id': 'R07', 'parameters': {'terminal_input': 'passphrase-entry'}}
+        case = Mock(work=work, recipe=recipe)
+        case.private_terminal_operation.return_value = {
+            'protocol_valid': True, 'status': 'completed', 'argv': [], 'exit': 1, 'duration_ms': 0, 'published_log': None,
+        }
+        lifecycle = DirectoryPreferences.__new__(DirectoryPreferences)
+        lifecycle.case, lifecycle.inputs, lifecycle.environment = case, Mock(), {}
+        lifecycle.vault, lifecycle.point = vault, point
+        lifecycle.backing = {'status': 'ready'}
+        lifecycle.backing_action = Mock(return_value=lifecycle.backing)
+        lifecycle.create_vault, lifecycle.terminal = Mock(), Mock()
+        lifecycle.observe_mount = Mock(return_value={'mountpoint': str(point)})
+        lifecycle.cli_argv = Mock(side_effect=lambda action, operands: [action, *operands])
+        lifecycle.session_remains = Mock(return_value=False)
+        lifecycle.cipher = mount_root_metadata(vault.lstat())
+        with patch('lurker_lab.suites.directory_preferences.credential_entry_secret', return_value=secret):
+            lifecycle.exercise_credentials()
+        lifecycle.create_vault.assert_called_once_with(secret)
+        lifecycle.terminal.assert_called_once_with('credential-open', 'mount', [vault, point], secret)
+        observed = [(call.args[0], call.args[-2:], call.kwargs['credential_mode'])
+                    for call in case.private_terminal_operation.call_args_list]
+        self.assertEqual(observed, [
+            ('trimmed-password', (['Passphrase: '], [secret.strip()]), 'passphrase-entry'),
+            ('empty-password', (['Passphrase: '], [b'']), 'passphrase-entry'),
+            ('cancelled-create', (['Passphrase: '], [None]), 'passphrase-entry'),
+        ])
+        self.assertEqual([call.args for call in case.check.call_args_list if call.args[0].endswith('publication-absent')],
+                         [('trimmed-password-publication-absent', True), ('empty-password-publication-absent', True),
+                          ('cancelled-create-publication-absent', True)])
+
     def test_native_mount_refusal_records_the_first_assertion_and_retains_unverified_storage(self):
         work = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (work / 'vault').mkdir()
-        case = Mock(work=work, retained=[])
+        case = Mock(work=work, retained=[], recipe={'id': 'R02'})
 
         def check(identifier, observed):
             if identifier == 'first-mount-identified' and observed is False:

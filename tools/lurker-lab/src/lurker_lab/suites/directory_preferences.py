@@ -13,6 +13,7 @@ from .age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import assertion, key_for
+from .directory_credential_recipe import REFUSALS, credential_entry_secret
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .installed import installed_candidate, private_environment
 from .mount_paths import mount_root_metadata
@@ -193,8 +194,9 @@ class DirectoryPreferences:
     def terminal(self, label, action, operands, secret):
         command = self.cli_argv(action, operands)
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
+        mode = self.case.recipe['parameters'].get('terminal_input')
         result = self.case.private_terminal_operation(label, command, self.case.work, self.environment, self.inputs,
-                                                      prompts, [secret] * len(prompts), timeout_seconds=150)
+                                                      prompts, [secret] * len(prompts), timeout_seconds=150, credential_mode=mode)
         terminal_check(self.case, label + '-terminal-protocol', result)
         self.case.check(label + '-exit', result['exit'])
 
@@ -236,7 +238,7 @@ class DirectoryPreferences:
         self.case.check(phase + '-preferences-match', result['exit'] == 0 and not self.case.retained and report == expected,
                         argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'], log=result['published_log'])
 
-    def exercise(self, secret):
+    def create_vault(self, secret):
         case = self.case
         self.vault = Path(self.backing['directory']['path']) / 'vault'
         self.terminal('create', 'create', [self.vault], secret)
@@ -244,6 +246,10 @@ class DirectoryPreferences:
         case.check('ciphertext-directory-owned', stat.S_ISDIR(self.cipher['mode']) and self.cipher['uid'] == self.identity.uid
                    and self.cipher['device'] == self.backing['directory']['device'])
         self.prepare_mountpoint()
+
+    def exercise(self, secret):
+        case = self.case
+        self.create_vault(secret)
         for phase in PHASES:
             self.terminal(phase, 'mount', [self.vault, self.point], secret)
             try:
@@ -263,6 +269,42 @@ class DirectoryPreferences:
             case.check(phase + '-volume-before-close', volume_matches)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
             case.check(phase + '-detached', not os.path.ismount(self.point) and not self.session_remains())
+
+    def exercise_credentials(self):
+        case = self.case
+        secret = credential_entry_secret()
+        self.create_vault(secret)
+        underlay = mount_root_metadata(self.point.lstat())
+        self.terminal('credential-open', 'mount', [self.vault, self.point], secret)
+        try:
+            native = self.observe_mount()
+            case.add_evidence('credential-open-native-mount', native)
+            bound = self.backing_action('observe', 'credential-open-backing') == self.backing
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            case.add_evidence('credential-open-mount-error', {'problem': str(error)})
+            bound = False
+        case.check('credential-open-mount-identified', bound)
+        try:
+            same = self.observe_mount() == native
+        except (OSError, ValueError, TypeError, KeyError):
+            same = False
+        case.check('credential-open-volume-before-close', same)
+        case.command('credential-open-close-exit', self.close_argv(), case.work, self.environment)
+        case.check('credential-open-detached', not os.path.ismount(self.point) and not self.session_remains()
+                   and mount_root_metadata(self.point.lstat()) == underlay)
+
+        cancelled = self.vault.with_name('cancelled')
+        refused = ((secret.strip(), 'mount', [self.vault, self.point]), (b'', 'mount', [self.vault, self.point]),
+                   (None, 'create', [cancelled]))
+        for name, (value, action, operands) in zip(REFUSALS, refused, strict=True):
+            result = case.private_terminal_operation(name, self.cli_argv(action, operands), case.work, self.environment,
+                                                     self.inputs, ['Passphrase: '], [value], timeout_seconds=120,
+                                                     credential_mode=case.recipe['parameters']['terminal_input'])
+            terminal_check(case, name + '-terminal-protocol', result)
+            case.check(name + '-exit', result['exit'])
+            case.check(name + '-publication-absent', not os.path.lexists(cancelled) and not os.path.ismount(self.point)
+                       and not self.session_remains() and mount_root_metadata(self.point.lstat()) == underlay
+                       and mount_root_metadata(self.vault.lstat()) == self.cipher)
 
     def cleanup(self, before):
         case = self.case
@@ -302,7 +344,10 @@ class DirectoryPreferences:
                 case.cleanup = 'not-needed'
                 case.block('setup', {'capability': 'case-storage-capacity', **self.backing})
             case.check(f'plain-{self.filesystem}-backing', self.backing['status'] == 'ready')
-            self.exercise(secrets.token_urlsafe(24).encode('ascii'))
+            if case.recipe['id'] == 'R07':
+                self.exercise_credentials()
+            else:
+                self.exercise(secrets.token_urlsafe(24).encode('ascii'))
         finally:
             if case.cleanup != 'not-needed':
                 retired, stable = self.cleanup(before)

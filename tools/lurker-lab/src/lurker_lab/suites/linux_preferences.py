@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import platform
 
+from .directory_credential_recipe import directory_credential_recipe
+
 from .catalog import LINUX
 from .directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe, writable_fuse
 from .linux_guard import administrator_python, root_path
@@ -64,6 +66,8 @@ class LinuxPreferences(DirectoryPreferences):
 
 def linux_preferences_case(case, inputs, identity, state, owner):
     expected = linux_preferences_recipe(identity.host_id, case.recipe['parameters']['backend'])
+    if case.recipe['id'] == 'R07':
+        expected = directory_credential_recipe(expected)
     if (identity.system != platform.system() or identity.system != 'Linux'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):

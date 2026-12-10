@@ -9,6 +9,7 @@ from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
 from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
 from .dragonfly_preferences import dragonfly_preferences_recipe
+from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
@@ -155,16 +156,22 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in LINUX:
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
                 additions.append(linux_busy_recipe(host, identifier='R04'))
+                additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_configured_close_recipe(host))
             if host == 'netbsd':
-                additions.append(netbsd_preferences_recipe())
+                preferences = netbsd_preferences_recipe()
+                additions.extend((preferences, directory_credential_recipe(preferences)))
             if host == 'openbsd':
-                additions.append(openbsd_preferences_recipe())
+                preferences = openbsd_preferences_recipe()
+                additions.extend((preferences, directory_credential_recipe(preferences)))
             if host == 'dragonflybsd':
                 additions.extend(dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
+                additions.append(directory_credential_recipe(dragonfly_preferences_recipe('cryfs')))
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
+            if suite == 'regression':
+                additions.append(directory_credential_recipe(freebsd_preferences_recipe('cryfs')))
         if suite == "linux-btrfs":
             additions.extend((linux_btrfs_recipe(host), linux_luks_refusal_recipe(host),
                               linux_duplicate_recipe(host), linux_busy_recipe(host), storage_options_recipe(host)))
@@ -211,6 +218,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)
         if suite == "macos-preferences":
             additions.extend(macos_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
+            preferences = macos_preferences_recipe('cryfs')
+            additions.extend((directory_credential_recipe(preferences), macos_credential_refusal_recipe(preferences)))
         if suite == "linux-preferences":
             additions.extend(linux_preferences_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:

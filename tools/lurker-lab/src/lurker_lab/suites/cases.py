@@ -125,13 +125,18 @@ class Case:
         return self.private_terminal_operation(label, argv, cwd, environment, inputs, [], [], timeout_seconds,
                                                output_profile=output_profile)
 
-    def private_terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None, *, storage_context=None, output_profile=None):
+    def private_terminal_operation(self, label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds=None, *,
+                                   storage_context=None, output_profile=None, credential_mode=None):
         """Use the private prompt channel and withhold all native command output."""
         self.guard()
         diagnostics = self.recipe.get('parameters', {}).get('private_diagnostics', {}).get(label, {})
         options={'withhold_output': True, 'diagnostics': diagnostics}
         if output_profile is not None:options['output_profile']=output_profile
         if storage_context is not None:options['storage_context']=storage_context
+        if credential_mode is not None:
+            if credential_mode != self.recipe.get('parameters', {}).get('terminal_input'):
+                raise ValueError('Private terminal input differs from the frozen case')
+            options['credential_mode'] = credential_mode
         return self._terminal_operation(label, argv, cwd, environment, inputs, prompts, credentials, timeout_seconds,options)
 
     def cleanup_private_terminal_operation(self, label, argv, cwd, environment, inputs, timeout_seconds=600):

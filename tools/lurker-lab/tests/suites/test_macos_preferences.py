@@ -23,6 +23,18 @@ class MacPreferencesTests(unittest.TestCase):
             self.assertEqual(required_capabilities(recipe), {'macos.fuse-t-installation'})
             self.assertTrue(all(phase + '-preferences-match' in row['assertions'] for phase in PHASES))
 
+    def test_policy_case_is_visible_without_installed_or_fskit_dependencies(self):
+        catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='macos-preferences')
+        selected = {row['key'].split('/')[-1]: catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'R07'}
+        self.assertEqual(set(selected), {'happy-only', 'negative-policy-blocked'})
+        happy = selected['happy-only']
+        blocked = selected['negative-policy-blocked']
+        self.assertIn('credential-open-detached', [item['id'] for item in happy['assertions']])
+        self.assertEqual(blocked['requires'], [])
+        self.assertEqual(required_tools(blocked), set())
+        self.assertEqual(required_capabilities(blocked), set())
+        self.assertEqual(blocked['parameters']['negative_policy'], 'physical-mac-happy-only')
+
     def test_df_selects_one_native_mount_and_preserves_spaces(self):
         header = 'Filesystem 512-blocks Used Available Capacity Mounted on\n'
         native = '/dev/disk1s1 10000 100 9900 1% /Volumes/Fast Data\n'

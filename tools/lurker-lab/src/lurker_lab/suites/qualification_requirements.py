@@ -4,7 +4,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
 from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
-from .qualification_scope import DIRECTORY_ENGINES, linux_worker_loss_key, preferences_scope_keys
+from .qualification_scope import DIRECTORY_ENGINES, credential_scope_keys, linux_worker_loss_key, preferences_scope_keys
 from .storage_recipe import storage_smoke_key
 
 
@@ -37,9 +37,10 @@ def other_qualification_gaps(rows):
     full_windows = {row["host"] for row in rows if row["id"] == "S05" and not row["key"].endswith("-window-only")}
     frontend = {f"{host}/{identifier}" for host in HOST_IDS for identifier in ("S06", "S07")}
     regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
-                  if i != 2 and (host != "macos" or i not in (4, 5))}
+                  if i not in (2, 7) and (host != "macos" or i not in (4, 5))}
     regression.difference_update(f"{host}/R03" for host in LINUX)
     preferences = {key for host in HOST_IDS for key in preferences_scope_keys(host)}
+    credentials = {key for host in HOST_IDS for key in credential_scope_keys(host)}
     worker_loss = {linux_worker_loss_key(host, backend) for host in LINUX for backend in DIRECTORY_ENGINES}
     configured_close = {f"{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     configured_close.update({"freebsd/R04/geli/ufs2/container/file/mixed/cli/passphrase/aes/default",
@@ -65,6 +66,7 @@ def other_qualification_gaps(rows):
         ("S06–S07 procedures", frontend - procedures),
         ("R01–R08 procedures", regression - procedures),
         ("R02 default directory routes", preferences - admitted),
+        ("R07 credential entry routes", credentials - admitted),
         ("Linux R03 worker-loss routes", worker_loss - admitted),
         ("R04 configured-close routes", configured_close - admitted),
         ("platform procedures", platforms - procedures),

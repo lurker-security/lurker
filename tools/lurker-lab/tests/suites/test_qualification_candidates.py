@@ -53,6 +53,10 @@ class QualificationCandidateTests(unittest.TestCase):
         wrong_hammer2 = [row | {"key": default_hammer2.replace("/hammer2/", "/ufs2/")} if row["key"] == default_hammer2 else row
                          for row in rows]
         self.assertIn("1 R02 default directory routes, starting with " + default_hammer2, other_qualification_gaps(wrong_hammer2))
+        self.assertNotIn("R07 credential entry routes", gaps)
+        mac_policy_key = "macos/R07/cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/negative-policy-blocked"
+        only_happy_mac = [row for row in rows if row["key"] != mac_policy_key]
+        self.assertIn("1 R07 credential entry routes, starting with " + mac_policy_key, other_qualification_gaps(only_happy_mac))
         self.assertNotIn("Linux R03 worker-loss routes", gaps)
         without_arch_cryfs = [row for row in rows if not row['key'].startswith('archlinux/R03/cryfs/')]
         self.assertIn("1 Linux R03 worker-loss routes, starting with archlinux/R03/cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default",
