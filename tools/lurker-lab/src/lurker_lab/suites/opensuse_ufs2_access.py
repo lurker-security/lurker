@@ -84,16 +84,20 @@ def unrelated_account():
     return account
 
 
-def verify_reopened_access(case, fixture, account, *, filesystem="ufs2"):
-    if (fixture.state["status"] != "open" or fixture.state["next_phase"] != 2
-            or filesystem not in {"ufs2", "btrfs", "ext4", "xfs"}
+def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="verify"):
+    admitted_phases = ("write", "append", "verify") if filesystem == "ntfs" else ("verify",)
+    if (filesystem not in {"ufs2", "btrfs", "ext4", "xfs", "ntfs"} or phase not in admitted_phases
+            or fixture.state["status"] != "open" or fixture.state["next_phase"] != ("write", "append", "verify").index(phase)
             or filesystem == "ufs2" and fixture.identity.host_id != "opensuse"
-            or filesystem != "ufs2" and fixture.state["current_chain"]["mount"]["filesystem"] != filesystem):
-        raise ValueError("Linux access check requires the original verification reopen")
+            or filesystem == "ntfs" and fixture.state["current_chain"]["mount"]["filesystem"] not in {"ntfs", "ntfs3"}
+            or filesystem not in {"ufs2", "ntfs"} and fixture.state["current_chain"]["mount"]["filesystem"] != filesystem):
+        raise ValueError("Linux access check requires its original open filesystem and phase")
 
     owner_uid, owner_gid = fixture.identity.uid, fixture.claim["gid"]
-    owner_assertion = f"reopened-{filesystem}-owner-access"
-    unrelated_assertion = f"reopened-{filesystem}-unrelated-access-denied"
+    stage = phase if filesystem == "ntfs" else "reopened"
+    owner_assertion = f"{stage}-{filesystem}-owner-access"
+    unrelated_assertion = f"{stage}-{filesystem}-unrelated-access-denied"
+    owner_log, unrelated_log = f"{stage}-owner-access", f"{stage}-unrelated-access"
     with ExitStack() as descriptors:
         try:
             guard = descriptors.enter_context(fixture.mount_guard())
@@ -104,11 +108,11 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2"):
             _, page = payload.read("page.txt")
             meta = payload.check(writable=True)
         except (OSError, ValueError) as error:
-            case.add_evidence("reopened-owner-access", {"error": str(error)})
+            case.add_evidence(owner_log, {"error": str(error)})
             case.check(owner_assertion, False)
             return
-        case.add_evidence("reopened-owner-access", {"mount": mount, "directory": meta, "page": page})
-        expected = payload_expectations("verify")["page.txt"]
+        case.add_evidence(owner_log, {"mount": mount, "directory": meta, "page": page})
+        expected = payload_expectations(phase)["page.txt"]
         case.check(
             owner_assertion,
             os.getuid() == os.geteuid() == owner_uid
@@ -125,10 +129,11 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2"):
             fixture.python, "-I", "-S", "-B", "-c", UNRELATED_ACCESS, guard.path, PAYLOAD_DIRECTORY,
         ]
         try:
-            operation = case.operation(f"unrelated-{filesystem}-access", argv, case.work, fixture.environment,
+            label = f"unrelated-{filesystem}-{phase}-access" if filesystem == "ntfs" else f"unrelated-{filesystem}-access"
+            operation = case.operation(label, argv, case.work, fixture.environment,
                                        timeout_seconds=30)
         except OSError as error:
-            case.add_evidence("reopened-unrelated-access", {"error": str(error)})
+            case.add_evidence(unrelated_log, {"error": str(error)})
             case.check(unrelated_assertion, False)
             return
         observed = None
@@ -141,7 +146,7 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2"):
                     guard.check(writable=True)
             except (OSError, ValueError):
                 observed = None
-        case.add_evidence("reopened-unrelated-access", {"observed": observed})
+        case.add_evidence(unrelated_log, {"observed": observed})
         case.check(
             unrelated_assertion,
             unrelated_access_denied(observed, account, mount, owner_uid, owner_gid),
