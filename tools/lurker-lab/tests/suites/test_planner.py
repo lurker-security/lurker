@@ -366,9 +366,9 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         lock = read_json(root / "fixtures.json")
         self.assertEqual((lock["kind"], set(lock["payloads"])), ("qualification", set(storage_sources())))
         rows = {(row['id'], row['key'].split('/')[2]): row for row in frozen['plan']['plan'] if row['id'] in {'L05', 'V01'}}
-        self.assertEqual(len(frozen['plan']['plan']), 14)
+        self.assertEqual(len(frozen['plan']['plan']), 15)
         directory = {'cryfs', 'gocryptfs', 'cryptomator'}
-        self.assertEqual(set(rows), {('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1')}
+        self.assertEqual(set(rows), {('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1'), ('V01', 'veracrypt')}
                          | {('L05', backend) for backend in directory})
         for (identifier, backend), row in rows.items():
             self.assertEqual(row['requires'][0].split('/')[:2], ['fedora', 'B05'])

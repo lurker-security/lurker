@@ -1,4 +1,4 @@
-"""Freeze installed Linux LUKS file cases with a native UFS2 payload."""
+"""Freeze installed Linux encrypted file cases with a native UFS2 payload."""
 
 from .catalog import LINUX, assertion
 from .schema import case_key
@@ -7,9 +7,9 @@ from .storage_recipe import storage_smoke_recipe
 
 def linux_ufs2_namespace_recipe(host, identifier='L05', *, backend='luks'):
     if host not in LINUX:
-        raise ValueError('The LUKS UFS2 route requires its assigned Linux host')
-    if (identifier, backend) not in {('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1')}:
-        raise ValueError('The LUKS UFS2 route requires its assigned format and case identifier')
+        raise ValueError('The UFS2 route requires its assigned Linux host')
+    if (identifier, backend) not in {('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1'), ('V01', 'veracrypt')}:
+        raise ValueError('The UFS2 route requires its assigned format and case identifier')
     recipe = storage_smoke_recipe(host, "S03")
     recipe.update(
         key=f'{host}/{identifier}/{backend}/ufs2/inner/file/mixed/cli/passphrase/aes/default',
@@ -21,7 +21,7 @@ def linux_ufs2_namespace_recipe(host, identifier='L05', *, backend='luks'):
     recipe["parameters"].update(create_selection="explicit-native-cli", filesystem_option="ufs2",
                                 driver_capability="host.linux-ufs2")
     recipe['parameters']['profile'].update(backend=backend, filesystem='ufs2', native_filesystem='fuse-ufs')
-    if backend == 'luks1':
+    if backend in ('luks1', 'veracrypt'):
         recipe['parameters']['create_profile'] = {'backend': backend, 'cipher': 'aes'}
     steps = []
     for step in recipe["assertions"]:

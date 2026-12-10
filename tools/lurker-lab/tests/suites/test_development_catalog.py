@@ -185,11 +185,11 @@ class DevelopmentCatalogTests(unittest.TestCase):
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), "1" * 64, registry, suite="linux-ufs2-namespace")
         self.assertEqual(catalog["kind"], "ufs2-namespace-pilot")
-        self.assertEqual(len(rows), 14 * len(LINUX))
+        self.assertEqual(len(rows), 15 * len(LINUX))
         routes = {row["key"] for row in rows if row["id"] in {"L05", "V01"}}
         self.assertEqual(routes, {f'{host}/{identifier}/{backend}/ufs2/inner/file/mixed/cli/passphrase/aes/default'
                                   for host in LINUX
-                                  for identifier, backend in (('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1'))}
+                                  for identifier, backend in (('L05', 'luks'), ('V01', 'luks'), ('V01', 'luks1'), ('V01', 'veracrypt'))}
                          | {f'{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                             for host in LINUX for backend in ('cryfs', 'gocryptfs', 'cryptomator')})
         with self.assertRaisesRegex(ValueError, "requires Linux hosts"):
