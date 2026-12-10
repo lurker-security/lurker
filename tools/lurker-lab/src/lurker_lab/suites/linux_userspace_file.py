@@ -13,6 +13,7 @@ from .directory_payload import directory_payload_actions
 from .directory_payload_case import execute_directory_payload
 from .linux_btrfs_features import observe_file_features
 from .linux_directory_access import observe_unrelated_directory_access
+from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import administrator_python, root_path
 from .linux_process_fds import linux_fdinfo
@@ -71,7 +72,7 @@ def decode_raw_btrfs(packet, raw_bytes):
 
 
 FILESYSTEM_READERS = {'btrfs': (65536, 4096, decode_raw_btrfs), 'ext4': (1024, 1024, decode_ext4_superblock),
-                      'xfs': (0, 512, decode_xfs_superblock)}
+                      'xfs': (0, 512, decode_xfs_superblock), 'exfat': (0, 512, decode_exfat_boot_sector)}
 
 
 def journal_observation(filesystem):
@@ -81,6 +82,9 @@ def journal_observation(filesystem):
         return {'status': 'supported', 'observation': 'XFS superblock log geometry',
                 'filesystem_uuid': filesystem['filesystem_id'], 'log_blocks': filesystem['log_blocks'],
                 'internal_log': filesystem['internal_log']}
+    if filesystem['filesystem'] == 'exfat':
+        return {'status': 'unsupported', 'observation': 'exFAT single-FAT profile',
+                'filesystem_id': filesystem['filesystem_id'], 'fat_count': filesystem['fat_count']}
     return {'status': 'supported' if filesystem['has_journal'] else 'unsupported',
             'observation': 'ext4 superblock HAS_JOURNAL', 'filesystem_uuid': filesystem['filesystem_id']}
 

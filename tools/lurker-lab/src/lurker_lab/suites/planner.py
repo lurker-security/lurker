@@ -113,7 +113,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "frontend": "build, S01, S02, S08, S05, Linux S06/S07 and age passphrase cases",
                      "storage": "build, installed native S03/S04, S01 and age passphrase cases",
                      "linux-btrfs": "build, LUKS2 and kernel VeraCrypt Btrfs V01 and V04–V06, LUKS2 V08, S01 and age passphrase cases",
-                     "linux-userspace-veracrypt": "build, login-user VeraCrypt V01 on Btrfs, ext4 and XFS, Btrfs V04–V06, S01 and age passphrase cases",
+                     "linux-userspace-veracrypt": "build, login-user VeraCrypt V01 on Btrfs, ext4, XFS and exFAT, Btrfs V04–V06, S01 and age passphrase cases",
                      "linux-luks1": "build, installed LUKS1 Btrfs, ext4 and XFS V01 and Btrfs V04–V06, S01 and age passphrase cases",
                      "linux-ext4": "build, installed LUKS2 and kernel VeraCrypt ext4 V01 on Linux files, S01 and age passphrase cases",
                      "linux-xfs": "build, installed LUKS2 and kernel VeraCrypt XFS V01 on Linux files, S01 and age passphrase cases",
