@@ -94,13 +94,13 @@ def configured_cohort(account, mountpoint, query=native):
             "shutdown_order_index": order[::-1].index(str(SERVICE))}
 
 
-def measured_budget(config, rehearsal, backing):
+def measured_budget(config, rehearsal, backing, *, filesystem="fusefs"):
     if not isinstance(rehearsal, dict):
         raise ValueError("The original close timing must be a JSON object")
     elapsed = rehearsal.get("elapsed_ms")
     if (rehearsal.get("status") != "completed" or type(rehearsal.get("exit")) is not int or rehearsal["exit"] != 0
             or rehearsal.get("cohort_sha256") != config["cohort_sha256"] or rehearsal.get("boot") != config["boot"]
-            or rehearsal.get("backing") != backing
+            or rehearsal.get("backing") != backing or rehearsal.get("mount_filesystem", "fusefs") != filesystem
             or type(elapsed) is not int or elapsed < 0):
         raise ValueError("The measured close must match this shutdown cohort, boot, and backing file")
     remaining = config["watchdog_seconds"] * 1000 - elapsed
@@ -140,11 +140,13 @@ def backing_file(account, source, mountpoint):
     return {"path": str(source), "device": info.st_dev, "inode": info.st_ino, "bytes": info.st_size}
 
 
-def mounted_fixture(account, source, mountpoint, query=native):
+def mounted_fixture(account, source, mountpoint, query=native, *, filesystem="fusefs"):
+    if filesystem not in {"fusefs", "ufs"}:
+        raise ValueError("The shutdown fixture requires its assigned native filesystem")
     backing = backing_file(account, source, mountpoint)
     mounts = mount_rows(query(["/sbin/mount", "-p"]), mountpoint)
     if (len(mounts) != 1 or re.fullmatch(r"/dev/md(?:0|[1-9][0-9]*)\.eli", mounts[0][0]) is None
-            or mounts[0][2] != "fusefs" or set(mounts[0][3].split(",")) & {"ro", "rw"} != {"rw"}):
+            or mounts[0][2] != filesystem or set(mounts[0][3].split(",")) & {"ro", "rw"} != {"rw"}):
         raise ValueError("The rehearsal requires the original writable GELI test mount")
     provider = Path(mounts[0][0])
     unit = provider.stem
@@ -177,8 +179,8 @@ def closed_fixture(account, source, mountpoint, query=native):
     return backing
 
 
-def measure_cohort(account, source, mountpoint, query=native):
-    provider, backing = mounted_fixture(account, source, mountpoint, query)
+def measure_cohort(account, source, mountpoint, query=native, *, filesystem="fusefs"):
+    provider, backing = mounted_fixture(account, source, mountpoint, query, filesystem=filesystem)
     config = configured_cohort(account, mountpoint, query)
     start = time.monotonic_ns()
     query(["/usr/sbin/service", "lurker_shutdown", "onestop"], timeout=config["watchdog_seconds"])
@@ -192,7 +194,9 @@ def measure_cohort(account, source, mountpoint, query=native):
         raise ValueError("The configured shutdown cohort changed during the measured close")
     record = {"status": "completed", "exit": 0, "boot": config["boot"], "cohort_sha256": config["cohort_sha256"],
               "elapsed_ms": elapsed, "closed_provider": str(provider), "backing": backing}
-    return measured_budget(config, record, backing) | {"rehearsal": record}
+    if filesystem != "fusefs":
+        record["mount_filesystem"] = filesystem
+    return measured_budget(config, record, backing, filesystem=filesystem) | {"rehearsal": record}
 
 
 def guest_identity(query=native):
@@ -256,6 +260,7 @@ def main():
     parser.add_argument("--account", required=True, help="Assigned login that owns the GELI test image")
     parser.add_argument("--mountpoint", required=True, type=Path)
     parser.add_argument("--source", type=Path, help="Original private GELI file for the measured close")
+    parser.add_argument("--mount-filesystem", choices=("fusefs", "ufs"), default="fusefs")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--rehearsal", type=Path, help="Administrator-owned timing receipt from the original cohort close")
     mode.add_argument("--measure", action="store_true", help="Close the assigned test fixture normally and measure the cohort")
@@ -270,13 +275,15 @@ def main():
     try:
         if platform.system() != "FreeBSD" or os.geteuid() != 0:
             raise ValueError("The shutdown cohort check requires a FreeBSD administrator")
-        result = (measure_cohort(args.account, args.source, args.mountpoint) if args.measure
+        result = (measure_cohort(args.account, args.source, args.mountpoint, filesystem=args.mount_filesystem) if args.measure
                   else configured_cohort(args.account, args.mountpoint))
+        if args.mount_filesystem != "fusefs":
+            result["mount_filesystem"] = args.mount_filesystem
         if args.observe_mount or args.rehearsal:
-            provider, backing = mounted_fixture(args.account, args.source, args.mountpoint)
+            provider, backing = mounted_fixture(args.account, args.source, args.mountpoint, filesystem=args.mount_filesystem)
             if args.rehearsal:
                 receipt = input_receipt(args.rehearsal)
-                result = measured_budget(result, receipt.get("rehearsal", receipt), backing)
+                result = measured_budget(result, receipt.get("rehearsal", receipt), backing, filesystem=args.mount_filesystem)
             else:
                 result["status"] = "mounted"
             result |= {"mounted_provider": str(provider), "backing": backing, "guest": guest_identity()}
@@ -285,6 +292,8 @@ def main():
             guest = guest_identity()
             if args.after_reboot:
                 receipt = input_receipt(args.after_reboot)
+                if receipt.get("mount_filesystem", "fusefs") != args.mount_filesystem:
+                    raise ValueError("The original reboot receipt selected a different filesystem")
                 result = reopened_guest(result, receipt, backing, guest)
             else:
                 result |= {"status": "closed", "backing": backing, "guest": guest}

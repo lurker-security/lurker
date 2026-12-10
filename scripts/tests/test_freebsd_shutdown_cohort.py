@@ -72,6 +72,10 @@ class FreeBSDShutdownCohortTests(unittest.TestCase):
         result = {"boot": config["boot"], "cohort_sha256": config["cohort_sha256"],
                   "status": "completed", "exit": 0, "elapsed_ms": 12900, "backing": backing}
         self.assertEqual(BUDGET(config, result, backing)["watchdog_remaining_ms"], 77100)
+        ufs = result | {"mount_filesystem": "ufs"}
+        self.assertEqual(BUDGET(config, ufs, backing, filesystem="ufs")["watchdog_remaining_ms"], 77100)
+        with self.assertRaises(ValueError):
+            BUDGET(config, ufs, backing)
         for change in ({"elapsed_ms": 90000}, {"exit": 1}, {"boot": "another"}, {"cohort_sha256": "0" * 64},
                        {"backing": backing | {"inode": 21}}):
             with self.subTest(change=change), self.assertRaises(ValueError):
