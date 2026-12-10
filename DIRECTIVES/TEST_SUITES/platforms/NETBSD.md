@@ -9,7 +9,7 @@ Verify the original CGD sidecar, the vnode disk's backing inode, the CGD device,
 Before and after each workload, compare the same source chain. After each ordinary close, verify release of the native devices and process references.
 Use each installed-product receipt as the evidence for its case.
 
-Select `--host netbsd --suite netbsd` to run N03, N04, N05 and the CGD V09 case with the installed pkgsrc candidate.
+Select `--host netbsd --suite netbsd` to run N02, N03, N04, N05 and the CGD V09 case with the installed pkgsrc candidate.
 Verify [the NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs) before you create an NTFS fixture in N03 or N04.
 
 V09 creates a fresh default CGD file with a password. It reads the sidecar of the original closed image. It checks AES-XTS, the 512-bit key length, the FFS verifier, and the fixed Argon2id parameters. It verifies that the image has no native references before it removes the image and sidecar.
@@ -49,7 +49,11 @@ sudo -n "$suite_python" -m lurker_lab.suites.netbsd_partition \
   --partition-uuid "$partition_uuid"
 ```
 
-The command reads the native disk and wedge geometry twice. It checks the GPT identity, the root device, mounts, swap, CGD mappings, and open device references. It prints `ready` or `blocked` and makes no disk changes. Stock NetBSD 11.1 returned `blocked` before the lab supplied a separate ATA disk. After assignment, the check matched the original serial, GPT UUID, device nodes, and geometry and returned `ready`. The CGD create, reopen, and recovery record checks remain open.
+The command reads the native disk and wedge geometry twice. It checks the GPT identity, the root device, mounts, swap, CGD mappings, and open device references. It prints `ready` or `blocked` and makes no disk changes. Stock NetBSD 11.1 returned `blocked` before the lab supplied a separate ATA disk. After assignment, the check matched the original serial, GPT UUID, device nodes, and geometry and returned `ready`.
+
+N02 checks the wedge before create, binds its original root-owned CGD recovery record, and checks the same FFSv2 filesystem through the native WAPBL mount. It verifies write, append, and reopen as the login user. After normal close and verified release, it saves the recovery record in the root-owned test directory and removes its original active copy. Use a disposable data partition because this procedure writes to the wedge.
+
+The staged CLI control `netbsd-n02-staged-control.wOjtTY` used product `29af1edf` from an archived pkgsrc package. It created CGD on the assigned data partition. During explicit open, `cgdconfig` identified the original wedge. Auto reopened the data and all five control hashes matched. The UUID-keyed recovery record kept the same digest. Normal close restored the native storage inventory and released the host lock. The installed-package pilot remains open.
 
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
 Use `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md` for the exact host prerequisites.
