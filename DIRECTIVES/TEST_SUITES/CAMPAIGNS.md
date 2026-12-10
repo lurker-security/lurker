@@ -4,7 +4,7 @@ Select these independently of the ordinary eleven-host round. Use the installed 
 
 | Campaign | Procedure and acceptance |
 | --- | --- |
-| Full backing store and I/O faults | On supported disposable fixtures run `scripts/test-folder-fault.py`. Verify the exact outcome of write, fsync and close, preserved file prefixes and committed data after reopen. Record any failed worker exit. Exclude DragonFly full-storage workloads. |
+| Full backing store and I/O faults | Run `scripts/test-folder-fault.py` for a full backing store. Run `scripts/test-folder-io-error.py` for a native Linux I/O error. Record the operation that failed and verify the committed data after reopen. Record failed worker exits and final cleanup. Exclude DragonFly full-storage workloads. |
 | Abrupt power loss | The administrator supplies an isolated disposable host and the external power cut. The suite writes and commits test data on that host, then verifies the data after restart. Record ordinary reopen and any copied-image repair separately. In the project lab, the administrator can use the [disposable guest procedure](POWER_LOSS.md) to prepare, power off, and restart a verified copy. Keep the primary guest intact. |
 | Browser profile | On supported Linux and BSD fixtures run the installed CLI with `scripts/test-backends.py --firefox` or OpenBSD RAID1C's `scripts/test-openbsd-raid1c.py --owner-user --firefox`, supplying the browser path. As the invoking user write a generated value from a loopback page, close and reopen the vault, then read it in a second Firefox process. |
 | Release signature | Use a disposable signing identity. Verify the signed full inventory and a single downloaded artifact. Alter a copy of the inventory and a copy of an artifact independently and require rejection. On OpenBSD verify that an unenrolled signer is rejected, the enrolled intact package is accepted, and a modified copy fails native verification. |
@@ -22,7 +22,20 @@ python3 scripts/test-folder-fault.py "$binary" "$fixture" \
 
 Read `result.json` under the fixture directory. Keep the result and the backing files until you verify that the original vault closed. Remove the private tmpfs only after you verify that it has no active vault mount.
 
-Campaign `debian-full-backing.7rPwpu` used product `782f51a6` and the installed DEB from pilot `pilot-20261210T160136Z-03e36715`. All six create and append cases passed across gocryptfs, CryFS, and Cryptomator. Each reported `ENOSPC` and preserved both the original and resumed commits. All three append cases preserved the original file prefix after reopen. CryFS accepted the append bytes, reported `ENOSPC` at `fsync`, and reported an unsuccessful close while full. The test recorded the backend exit evidence and verified a subsequent clean close. All native mounts closed. The original package inventory was restored and the host lock was released. The separate injected I/O error campaign remains open.
+Campaign `debian-full-backing.7rPwpu` used product `782f51a6` and the installed DEB from pilot `pilot-20261210T160136Z-03e36715`. All six create and append cases passed across gocryptfs, CryFS, and Cryptomator. Each reported `ENOSPC` and preserved both the original and resumed commits. All three append cases preserved the original file prefix after reopen. CryFS accepted the append bytes, reported `ENOSPC` at `fsync`, and reported an unsuccessful close while full. The test recorded the backend exit evidence and verified a subsequent clean close. All native mounts closed. The original package inventory was restored and the host lock was released.
+
+## Injected I/O error
+
+Use a disposable Linux guest with loop devices, the device mapper `linear` and `error` targets, and `mkfs.ext4`. Install the verified candidate before this test. Supply its installed CLI, full source revision, a login account, and one of `gocryptfs`, `cryfs`, or `cryptomator`. Run the script with root access. It runs vault operations and payload writes as the login account.
+
+```sh
+sudo -n python3 scripts/test-folder-io-error.py --disposable --login "$login" \
+  --binary "$binary" --commit "$commit" --backend "$backend"
+```
+
+The command uses its own 64 MiB image. It creates a vault on an ext4 mount and commits a file and a SQLite row. It directs I/O errors to that image, observes the application error, and restores the original mapping. It closes and reopens normally. It checks the original file and SQLite row and verifies a new file after another reopen. Read `result.json` in the directory that the command prints.
+
+Stock Debian campaigns `debian-folder-io-error-repeat.UDnfjB` and `debian-folder-io-error-exact-repeat.qFRq2B` used suite script `4eba77fd` and product `782f51a6`. Each engine returned `EIO` while opening a new file. Both runs recovered the same file hashes and the original SQLite row. The three result files matched byte for byte between the runs. Both runs released their mounts, mappers, loops, and host lock. The operator restored the original package inventory.
 
 ## Browser profile
 
