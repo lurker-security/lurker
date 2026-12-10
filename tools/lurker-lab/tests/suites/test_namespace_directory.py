@@ -11,6 +11,7 @@ from unittest.mock import Mock,patch
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_identity import MountGuard
 from lurker_lab.suites.namespace_directory import NamespaceDirectory
+from lurker_lab.suites.payload_files import PayloadMismatch
 
 
 class NamespaceDirectoryControls(unittest.TestCase):
@@ -54,7 +55,10 @@ class NamespaceDirectoryControls(unittest.TestCase):
     def test_changed_bytes_and_replaced_inode_refuse_before_rename_or_delete(self):
         parent=self.directory();original=parent.create('before',b'fixed original')
         path=self.root/'owned/before';path.write_bytes(b'changed original')
-        with self.assertRaises(ValueError):parent.rename_file('before',parent,'after',original)
+        with self.assertRaises(PayloadMismatch) as changed:
+            parent.rename_file('before',parent,'after',original)
+        self.assertNotEqual(changed.exception.observation['observed_file']['sha256'],
+                            changed.exception.observation['expected_file']['sha256'])
         self.assertFalse((path.parent/'after').exists())
         # Keep the original inode allocated. Immediate unlink/recreate can
         # reuse it within the native timestamp resolution on OpenBSD.

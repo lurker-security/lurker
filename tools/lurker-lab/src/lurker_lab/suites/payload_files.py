@@ -128,10 +128,12 @@ class PayloadDirectory:
             raise ValueError('payload entry is not one bounded regular inode')
         descriptor=os.open(name,flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,dir_fd=self.descriptor)
         try:
-            if payload_file_record(os.fstat(descriptor)) != payload_file_record(before):
-                raise ValueError('payload entry changed while it was opened')
+            named, held = payload_file_record(before), payload_file_record(os.fstat(descriptor))
+            if held != named:
+                raise PayloadMismatch({'path_before_open': named, 'descriptor_after_open': held},
+                                      'payload entry changed while it was opened')
             self.guard.check_descriptor(descriptor,bool(flags & os.O_RDWR))
-            return descriptor,payload_file_record(before)
+            return descriptor,named
         except BaseException:
             os.close(descriptor)
             raise

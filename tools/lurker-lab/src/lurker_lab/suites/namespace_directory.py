@@ -6,7 +6,7 @@ import stat
 from lurker_lab.common.records import json_bytes
 from .mount_paths import mount_root_metadata
 from .mounted_identity import MountGuard
-from .payload_files import PayloadDirectory, payload_file_record, payload_name
+from .payload_files import PayloadDirectory, PayloadMismatch, payload_file_record, payload_name
 
 
 class NamespaceDirectory(PayloadDirectory):
@@ -45,12 +45,15 @@ class NamespaceDirectory(PayloadDirectory):
 
     def verified_file(self, name, expected):
         data,observed=self.read(name)
-        if json_bytes(observed)!=json_bytes({key:expected[key] for key in observed}):
-            raise ValueError('namespace file differs from its original verified bytes or metadata')
+        original = {key: expected[key] for key in observed}
+        if json_bytes(observed) != json_bytes(original):
+            raise PayloadMismatch({'expected_file': original, 'observed_file': observed},
+                                  'namespace file differs from its original verified bytes or metadata')
         descriptor,before=self._open_regular(name,os.O_RDONLY)
         try:
-            if before!={key:value for key,value in observed.items() if key!='sha256'}:
-                raise ValueError('namespace file changed before its mutation')
+            if before != {key: value for key, value in observed.items() if key != 'sha256'}:
+                raise PayloadMismatch({'read_file': observed, 'opened_file': before},
+                                      'namespace file changed before its mutation')
             return descriptor,data,observed
         except BaseException:
             os.close(descriptor)
@@ -75,7 +78,9 @@ class NamespaceDirectory(PayloadDirectory):
             stable=[key for key in before if key not in {'sha256','ctime_ns'}]
             if (received!=data or any(after[key]!=before[key] for key in stable)
                     or held!={key:value for key,value in after.items() if key!='sha256'}):
-                raise ValueError('namespace rename changed its original file identity or bytes')
+                raise PayloadMismatch({'before_rename': before, 'after_rename': after, 'held_file': held,
+                                       'bytes_match': received == data},
+                                      'namespace rename changed its original file identity or bytes')
             self.guard.check_descriptor(descriptor,True)
             self.check(True);target.check(True)
             return after|{'old_name_absent':True,'source_parent_synced':True,'target_parent_synced':True}
