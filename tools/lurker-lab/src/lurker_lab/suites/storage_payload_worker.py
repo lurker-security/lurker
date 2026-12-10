@@ -29,7 +29,7 @@ from .openbsd_guard import administrator_python as openbsd_administrator_python
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)
 from . import native_probe
 
@@ -115,7 +115,9 @@ def storage_payload_manifest(path):
     else:
         claim = {'source': request['expected_image'], 'profile': expected.get('profile'),
                  'image': request['image'], 'mountpoint': request['mountpoint']}
-        matches, native = {'NetBSD': (netbsd_chain_matches, 'NetBSD CGD/FFSv2'),
+        if value['profile'] == NETBSD_FFS1:
+            claim['filesystem'] = 'ufs1'
+        matches, native = {'NetBSD': (netbsd_chain_matches, 'NetBSD CGD/FFS'),
                            'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFSv2'),
                            'DragonFly': (dragonfly_chain_matches, 'DragonFly LUKS1/UFS1')}[policy['system']]
         if request['transaction'] != value['transaction'] or not matches(expected, claim, request['lock'].get('boot')):
@@ -149,7 +151,8 @@ def run_storage_payload(manifest,result):
         program = administrator_freebsd_storage_source(credential=policy.get('credential', 'passphrase'))
     elif system == 'NetBSD':
         python = netbsd_administrator_python()
-        program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE)
+        program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE,
+                                                      ffs1=manifest['profile'] == NETBSD_FFS1)
     elif system == 'DragonFly':
         python = freebsd_administrator_python()
         program = administrator_dragonfly_fixture_source(configured_close=manifest['profile'] == DRAGONFLY_CONFIGURED_CLOSE)
@@ -160,6 +163,8 @@ def run_storage_payload(manifest,result):
     if system in {'NetBSD', 'OpenBSD', 'DragonFly'}:
         request = {name: request[name] for name in ('schema', 'lock', 'transaction', 'expected_mount')}
         request['action'] = 'observe-payload'
+        if manifest['profile'] == NETBSD_FFS1:
+            request['filesystem'] = 'ufs1'
 
     def observe(label, authority, data):
         nonlocal sequence

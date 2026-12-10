@@ -62,6 +62,36 @@ class StoragePayloadManifestControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load()
 
+    @patch('platform.system', return_value='NetBSD')
+    def test_netbsd_ffs1_payload_requires_the_exact_cgd_and_superblock(self, _):
+        token = self.value['transaction']
+        base = '/var/db/lurker-lab/netbsd-storage-fixtures/' + token
+        source = {'device': 25, 'inode': 73, 'uid': os.getuid(), 'gid': os.getgid()}
+        mount = {'source': '/dev/cgd0d', 'filesystem': 'ffs', 'mountpoint': base + '/mnt',
+                 'fsid_authority': 'descriptor', 'readonly': False}
+        native = {'backend': 'cgd', 'cipher': 'aes-xts', 'key_bits': 512, 'iv_method': 'encblkno1',
+                  'verification': 'ffs', 'kdf': 'argon2id', 'kdf_version': 19, 'iterations': 3,
+                  'memory_kib': 262144, 'parallelism': 2, 'salt_bits': 128, 'sha256': 'a' * 64}
+        sidecar = source | {'inode': 74, 'mode': 0o100600, 'size': 300, 'profile': native}
+        request = {'schema': 1, 'lock': {'uid': os.getuid(), 'boot': 'boot'}, 'image': base + '/source/image',
+                   'expected_image': source, 'transaction': token, 'mountpoint': mount['mountpoint'], 'expected_mount': mount}
+        cgd = {'unit': 'cgd0', 'cipher': 'aes-xts', 'path': '/dev/cgd0d',
+               'backing': {'source_device': 25, 'source_inode': 73, 'authority': 'VNDIOCGET'}}
+        ffs = {'filesystem': 'ufs1', 'superblock_offset': 8192, 'filesystem_id': '1234:5678'}
+        chain = {'system': 'NetBSD', 'boot': 'boot', 'image': request['image'], 'source': source, 'mount': mount,
+                 'profile': {'sidecar': sidecar}, 'cgd': cgd, 'ffs': ffs, 'wapbl': True}
+        self.value.update(profile='installed-netbsd-ufs1-v1', sudo='/usr/pkg/bin/sudo', compiler='/usr/bin/cc',
+                          chain_request=request, expected_chain=chain)
+        self.assertEqual(self.load(), self.value)
+        ffs['superblock_offset'] = 65536
+        with self.assertRaisesRegex(ValueError, 'original NetBSD CGD/FFS'):
+            self.load()
+        ffs['filesystem'] = 'ufs2'
+        with self.assertRaisesRegex(ValueError, 'original NetBSD CGD/FFS'):
+            self.load()
+        self.value['profile'] = 'installed-netbsd-storage-v1'
+        self.assertEqual(self.load(), self.value)
+
     def test_luks1_mounted_payload_refuses_the_other_header_format(self):
         self.value['profile'] = 'installed-linux-luks1-v1'
         with self.assertRaises(ValueError):

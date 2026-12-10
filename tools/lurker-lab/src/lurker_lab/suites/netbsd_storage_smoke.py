@@ -22,6 +22,7 @@ def netbsd_chain_matches(chain, claim, boot):
     try:
         source, profile, cgd, ffs, mounted = (chain[name] for name in ("source", "profile", "cgd", "ffs", "mount"))
         backing = cgd["backing"]
+        filesystem, offset = {"ffs": ("ufs2", 65536), "ufs1": ("ufs1", 8192)}[claim.get("filesystem", "ffs")]
         return (chain["system"] == "NetBSD" and chain["boot"] == boot and chain["image"] == claim["image"]
                 and source == claim["source"] and profile == claim["profile"]
                 and netbsd_backend_matches(profile)
@@ -30,7 +31,7 @@ def netbsd_chain_matches(chain, claim, boot):
                 and cgd["path"] == "/dev/" + cgd["unit"] + "d" and cgd["cipher"] == "aes-xts"
                 and backing["authority"] == "VNDIOCGET"
                 and (backing["source_device"], backing["source_inode"]) == (source["device"], source["inode"])
-                and ffs["filesystem"] == "ufs2" and ffs["superblock_offset"] == 65536
+                and ffs["filesystem"] == filesystem and ffs["superblock_offset"] == offset
                 and re.fullmatch(r"[a-f0-9]{1,8}:[a-f0-9]{1,8}", ffs["filesystem_id"]) is not None
                 and mounted["source"] == cgd["path"] and mounted["filesystem"] == "ffs"
                 and mounted["mountpoint"] == claim["mountpoint"] and mounted["fsid_authority"] == "descriptor"
