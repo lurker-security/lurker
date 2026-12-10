@@ -53,6 +53,15 @@ def macos_directory_profile_recipe(backend):
     return profile_recipe(macos_preferences_recipe(backend), cleanup_checks=1)
 
 
+def macos_worker_loss_policy_recipe(backend):
+    recipe = macos_preferences_recipe(backend)
+    recipe.update(id='R03', key=recipe['key'].replace('/R02/', '/R03/').removesuffix('/default') + '/negative-policy-blocked',
+                  requires=[], timeout_seconds=60, cleanup='policy-no-change',
+                  assertions=[assertion('native-worker-loss-procedure-completed')])
+    recipe['parameters']['negative_policy'] = 'physical-mac-happy-only'
+    return recipe
+
+
 def containing_mount(output):
     rows = output.splitlines()
     if len(rows) != 2 or not rows[0].endswith('Mounted on'):
@@ -218,6 +227,9 @@ class MacPreferencesLifecycle(MacImageLifecycle):
 
 def macos_preferences_case(case, inputs, identity, state):
     backend = case.recipe['parameters']['backend']
+    if case.recipe['id'] == 'R03':
+        admit_image_case(case, identity, macos_worker_loss_policy_recipe(backend))
+        case.block('setup', {'policy': 'physical-mac-happy-only', 'capability': 'directory-worker-loss'})
     expected = macos_preferences_recipe(backend)
     if case.recipe['id'] == 'R07':
         if case.recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only':

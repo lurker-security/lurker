@@ -166,6 +166,15 @@ def linux_worker_loss_key(host, backend):
     return f"{host}/R03/{backend}/none/none/file-backed-dir/login-user/cli/passphrase/none/default"
 
 
+def bsd_macos_worker_loss_keys(host):
+    if host not in {"freebsd", "netbsd", "openbsd", "dragonflybsd", "macos"}:
+        raise ValueError("BSD and Mac worker loss requires an assigned native directory engine")
+    keys = (key.replace('/R02/', '/R03/') for key in preferences_scope_keys(host) if key.split('/')[2] in DIRECTORY_ENGINES)
+    if host == 'macos':
+        return tuple(key.removesuffix('/default') + '/negative-policy-blocked' for key in keys)
+    return tuple(keys)
+
+
 def refusal_scope_keys(host):
     if host not in HOST_IDS:
         raise ValueError("unknown qualification host")

@@ -18,7 +18,7 @@ from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
-from lurker_lab.suites.qualification_scope import metadata_scope_keys, refusal_scope_keys, storage_scope_keys
+from lurker_lab.suites.qualification_scope import bsd_macos_worker_loss_keys, metadata_scope_keys, refusal_scope_keys, storage_scope_keys
 from lurker_lab.suites.storage_commands import storage_cli_command
 from lurker_lab.suites.storage_recipe import storage_case_recipe
 from lurker_lab.suites.terminal_worker import output_options
@@ -350,6 +350,30 @@ class QualificationCandidateTests(unittest.TestCase):
             archive.write_bytes(b'frozen archive bytes')
             self.assertEqual(namespace['bounded_regular_file'](archive, 32), b'frozen archive bytes')
 
+    def test_mac_worker_loss_reports_policy_without_starting_a_backend(self):
+        from lurker_lab.suites.cases import CaseBlocked
+        from lurker_lab.suites.macos_preferences import macos_preferences_case
+
+        catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-preferences')
+        losses = [row for row in rows if row['id'] == 'R03']
+        self.assertEqual({row['key'] for row in losses}, set(bsd_macos_worker_loss_keys('macos')))
+        for row in losses:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(row['requires'], [])
+            self.assertEqual(required_capabilities(recipe), set())
+            case = Mock(recipe=recipe, planned=row)
+            case.block.side_effect = CaseBlocked('setup')
+            identity = SimpleNamespace(host_id='macos', system='Darwin', uid=501)
+            with (patch('lurker_lab.suites.macos_image_case.platform.system', return_value='Darwin'),
+                  patch('lurker_lab.suites.macos_image_case.os.getuid', return_value=501),
+                  patch('lurker_lab.suites.macos_image_case.os.geteuid', return_value=501),
+                  patch('lurker_lab.suites.macos_preferences.MacPreferencesLifecycle') as lifecycle,
+                  self.assertRaises(CaseBlocked)):
+                macos_preferences_case(case, None, identity, {})
+            lifecycle.assert_not_called()
+            case.block.assert_called_once_with('setup', {'policy': 'physical-mac-happy-only',
+                                                        'capability': 'directory-worker-loss'})
+
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
@@ -584,7 +608,9 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertNotIn('B01–B06, S01–S04, S08 or E01–E11 recipes', gaps)
         self.assertIn("11 full S05 procedures, starting with archlinux/S05", gaps)
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
-        self.assertIn("R01–R08 procedures, starting with dragonflybsd/R03", gaps)
+        self.assertIn("R01–R08 procedures, starting with dragonflybsd/R06", gaps)
+        self.assertIn('8 BSD and macOS R03 worker-loss routes, starting with '
+                      'dragonflybsd/R03/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default', gaps)
         self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, LINUX)
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})

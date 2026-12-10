@@ -7,7 +7,7 @@ from .dragonfly_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
 from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
 from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS
 from .openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe
-from .qualification_scope import (DIRECTORY_ENGINES, credential_scope_keys, keyfile_regression_keys,
+from .qualification_scope import (DIRECTORY_ENGINES, bsd_macos_worker_loss_keys, credential_scope_keys, keyfile_regression_keys,
                                   linux_worker_loss_key, preferences_scope_keys)
 from .storage_recipe import dragonfly_luks1_lifecycle_recipe, storage_smoke_key
 
@@ -41,12 +41,12 @@ def other_qualification_gaps(rows):
     full_windows = {row["host"] for row in rows if row["id"] == "S05" and not row["key"].endswith("-window-only")}
     frontend = {f"{host}/{identifier}" for host in HOST_IDS for identifier in ("S06", "S07")}
     regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
-                  if i not in (2, 7, 8) and (host != "macos" or i not in (4, 5))}
-    regression.difference_update(f"{host}/R03" for host in LINUX)
+                  if i not in (2, 3, 7, 8) and (host != "macos" or i not in (4, 5))}
     preferences = {key for host in HOST_IDS for key in preferences_scope_keys(host)}
     credentials = {key for host in HOST_IDS for key in credential_scope_keys(host)}
     keyfiles = {key for host in HOST_IDS for key in keyfile_regression_keys(host)}
     worker_loss = {linux_worker_loss_key(host, backend) for host in LINUX for backend in DIRECTORY_ENGINES}
+    native_worker_loss = {key for host in HOST_IDS if host not in LINUX for key in bsd_macos_worker_loss_keys(host)}
     configured_close = {f"{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     configured_close.update({"freebsd/R04/geli/ufs2/container/file/mixed/cli/passphrase/aes/default",
                              "netbsd/R04/cgd/ufs2/container/file/mixed/cli/passphrase/aes/default",
@@ -79,6 +79,7 @@ def other_qualification_gaps(rows):
         ("R07 credential entry routes", credentials - admitted),
         ("R08 binary keyfile routes", keyfiles - admitted),
         ("Linux R03 worker-loss routes", worker_loss - admitted),
+        ("BSD and macOS R03 worker-loss routes", native_worker_loss - admitted),
         ("R04 configured-close routes", configured_close - admitted),
         ("platform procedures", platforms - procedures),
         ("DragonFly Y01 file routes", dragonfly_profiles - admitted),

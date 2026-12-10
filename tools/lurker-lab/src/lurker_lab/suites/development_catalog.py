@@ -63,7 +63,7 @@ from .macos_keyfile_case import macos_keyfile_recipe
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
 from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
 from .macos_directory_case import ROUTES as MACOS_DIRECTORY_ROUTES, macos_directory_recipe
-from .macos_preferences import macos_directory_profile_recipe, macos_preferences_recipe
+from .macos_preferences import macos_directory_profile_recipe, macos_preferences_recipe, macos_worker_loss_policy_recipe
 from .macos_reopen import macos_reopen_recipe
 from .macos_ufs_rename import macos_ufs_rename_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
@@ -316,6 +316,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "macos-preferences":
             additions.append(sqlite_profile_recipe(host))
             additions.extend(macos_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
+            additions.extend(macos_worker_loss_policy_recipe(backend) for backend in DIRECTORY_ENGINES)
             preferences = macos_preferences_recipe('cryfs')
             additions.extend((directory_credential_recipe(preferences), macos_credential_refusal_recipe(preferences)))
             additions.extend(macos_keyfile_recipe(negative) for negative in (False, True))
