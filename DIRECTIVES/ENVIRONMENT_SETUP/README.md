@@ -11,6 +11,7 @@ The workstation edits the repository, dispatches jobs over SSH and collects resu
 Use the [host setup implementation plan](IMPLEMENTATION_PLAN.md) to build and qualify the SSH setup tool.
 Use the [completion checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md) for the remaining host and package checks.
 Use the [setup tool procedure](TOOL.md) to install it, prepare the private site file, run setup, and recover an interrupted operation.
+See the [stock setup results](ACCEPTANCE.md) for verified image and setup receipts.
 
 | Target | Packaging |
 | --- | --- |
