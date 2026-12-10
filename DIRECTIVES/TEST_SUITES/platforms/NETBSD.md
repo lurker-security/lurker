@@ -59,6 +59,10 @@ The staged CLI control `netbsd-n02-staged-control.wOjtTY` used product `29af1edf
 
 Installed pilot `pilot-20261210T214509Z-ae70e0d4` used product `29af1edf` and suite `0ba221fc`. N02 stopped when the suite refused its pinned inputs. The case stopped before it created the fixture. The missing Bitcoin PDF blocked E01. The socket buffer limit blocked N03 and N04. Nine cases passed. B06 restored the package state, and the host released its lock. Offline replay reproduced all seven report files. Suite `d34f22fa` permits the original pinned inputs for N02 and the separate V01 wedge case.
 
+The repeat `pilot-20261210T223538Z-c74c6c98` used the same product and suite `79f047eb`. N02 created and opened CGD on the assigned wedge. The suite could not open its own parent directory as the login user. The suite closed and retired the wedge fixture normally. Suite `dc7af868` makes the suite-owned parent readable. The mount directory and recovery record keep their private modes. Use `--suite netbsd-wedge` to run N02 and both V01 wedge profiles in one package cycle.
+
+N03 passed after the lab supplied the required NetBSD socket buffer limit. In N04, CryFS reported a successful cross-parent move, but the new path returned `ENOENT`. The suite closed the CryFS layer. The first close of the NTFS backing failed and the suite kept its original fixture and lock. The lab verified the original CGD source and mounted NTFS identity. A later ordinary close through the installed CLI passed. The lab retired the fixture, verified the original device inventory, restored the package state and socket limit, and released the lock. Offline replay reproduced all seven original report files.
+
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
 Use `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md` for the exact host prerequisites.
 Never classify a missing sidecar, forced import or successful retry as a clean first open or close.
