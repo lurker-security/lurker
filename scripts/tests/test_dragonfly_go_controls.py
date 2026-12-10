@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "native/folder/gocryptfs/dragonfly/build.py"
@@ -16,6 +17,9 @@ SPEC.loader.exec_module(controls)
 FREEZE_SPEC = importlib.util.spec_from_file_location("dragonfly_go_freeze", SCRIPT.with_name("freeze.py"))
 freeze = importlib.util.module_from_spec(FREEZE_SPEC)
 FREEZE_SPEC.loader.exec_module(freeze)
+RECOVERY_SPEC = importlib.util.spec_from_file_location("dragonfly_go_recovery", SCRIPT.with_name("recovery.py"))
+recovery = importlib.util.module_from_spec(RECOVERY_SPEC)
+RECOVERY_SPEC.loader.exec_module(recovery)
 
 
 def event_log(*events):
@@ -23,6 +27,18 @@ def event_log(*events):
 
 
 class DragonFlyGoControls(unittest.TestCase):
+    def test_registry_counts_sessions_separately_from_its_verified_operation_lock(self):
+        registry = Path('/var/run/lurker-folders-1401')
+        before = recovery.registry_entries(Mock(return_value=b'failed-session-old\n'), registry)
+        native = Mock(side_effect=[b'failed-session-old\nlock\n', b'Regular File 0 600 1\n'])
+        self.assertEqual(recovery.registry_entries(native, registry), before)
+        self.assertEqual(native.call_args.args[0][-1], registry / 'lock')
+        native = Mock(side_effect=[b'failed-session-old\nlock\nsession-new\n', b'Regular File 0 600 1\n'])
+        self.assertEqual(recovery.registry_entries(native, registry), before | {'session-new'})
+        native = Mock(side_effect=[b'lock\n', b'Symbolic Link 0 755 1\n'])
+        with self.assertRaisesRegex(RuntimeError, 'operation lock differs'):
+            recovery.registry_entries(native, registry)
+
     def test_named_controls_follow_the_native_source(self):
         source = SCRIPT.with_name("adapter_test.go").read_text()
         names = re.findall(r"^func (Test\w+)\(t \*testing\.T\)", source, re.MULTILINE)

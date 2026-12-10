@@ -7,10 +7,19 @@ from pathlib import Path
 import secrets
 import subprocess
 
-from product import install_product, read_product
+def registry_entries(run, registry):
+    entries = set(run(['sudo', '-n', '/bin/ls', '-1', registry]).decode().splitlines())
+    if 'lock' in entries:
+        lock = run(['sudo', '-n', '/usr/bin/stat', '-f', '%HT %u %Lp %l', registry / 'lock'])
+        if lock != b'Regular File 0 600 1\n':
+            raise RuntimeError('The folder registry operation lock differs from its private root-owned file')
+        entries.remove('lock')
+    return entries
 
 
 def main():
+    from product import install_product, read_product
+
     if os.geteuid() == 0 or os.getuid() != os.geteuid():
         raise RuntimeError('Run the recovery controller as the login user')
     parser = argparse.ArgumentParser(description=__doc__)
@@ -75,7 +84,7 @@ def main():
     registry = Path('/var/run/lurker-folders-' + str(os.getuid()))
 
     def active():
-        return set(run(['sudo', '-n', '/bin/ls', '-1', registry]).decode().splitlines())
+        return registry_entries(run, registry)
 
     def listing():
         return json.loads(run([prefix / 'bin/lurker-helper', 'list-native']))
