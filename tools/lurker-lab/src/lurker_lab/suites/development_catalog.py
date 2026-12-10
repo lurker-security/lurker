@@ -339,7 +339,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
             if host in BSD_VERACRYPT_ROUTES:
-                additions.append(bsd_veracrypt_refusal_recipe(host))
+                additions.extend(bsd_veracrypt_refusal_recipe(host, identifier) for identifier in ('V04', 'V06'))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(storage_case_recipe(host, 'V05'))
                 additions.append(storage_case_recipe(host, 'V06'))

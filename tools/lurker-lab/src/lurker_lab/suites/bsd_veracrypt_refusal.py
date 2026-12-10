@@ -1,44 +1,51 @@
-"""Verify an installed BSD VeraCrypt file's passphrase refusal."""
+"""Verify installed BSD VeraCrypt file refusal behavior."""
 
 import hashlib
+import os
 import secrets
 
 from .age_passphrase import terminal_check
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from .bsd_veracrypt_keyfile import ROUTES, BSDVeraCryptKeyfile, admit_bsd_veracrypt_case
 from .catalog import assertion, key_for
+from .mount_paths import mount_root_metadata, open_mount_directory
 
 
 OPERATION = 'bsd-veracrypt-refusal'
 
 
-def bsd_veracrypt_refusal_recipe(host):
-    if host not in ROUTES:
-        raise ValueError('Native VeraCrypt passphrase refusal requires an assigned BSD host')
+def bsd_veracrypt_refusal_recipe(host, identifier='V04'):
+    if host not in ROUTES or identifier not in {'V04', 'V06'}:
+        raise ValueError('Native VeraCrypt refusal requires an assigned BSD host')
     _, filesystem = ROUTES[host]
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable')]
     checks.extend((assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('created-source-owned'),
                    assertion('create-left-no-attachment')))
     for phase in ('write', 'verify'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
-                       assertion(phase + '-native-filesystem-match'), assertion(phase + '-payload-match'),
-                       assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
+                       assertion(phase + '-native-filesystem-match'), assertion(phase + '-payload-match')))
+        if phase == 'write' and identifier == 'V06':
+            checks.extend(assertion(name) for name in ('busy-consumer-admitted', 'busy-terminal-protocol', 'busy-close-refused',
+                                                        'busy-mount-and-payload-stable', 'busy-consumer-released'))
+        checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-released')))
-        if phase == 'write':
+        if phase == 'write' and identifier == 'V04':
             checks.extend(assertion(name) for name in ('wrong-terminal-protocol', 'wrong-passphrase-refused',
                                                         'wrong-session-absent', 'wrong-ciphertext-unchanged'))
     checks.extend((assertion('source-identity-stable'), assertion('cleanup-complete')))
     diagnostics = ({'authentication': 'VeraCrypt authentication failed.'} if host == 'dragonflybsd' else
                    {'password': 'Incorrect password.', 'password-or-format': 'Incorrect password or not a VeraCrypt volume'})
-    return {'schema': 1, 'key': f'{host}/V04/veracrypt/{filesystem}/inner/file/mixed/cli/passphrase/aes/default',
-            'id': 'V04', 'host': host, 'operation': OPERATION, 'suite': 'storage', 'artifact_kind': 'installed',
+    private_diagnostics = ({'wrong': diagnostics} if identifier == 'V04' else
+                           {'busy': {'device-busy': 'Device busy', 'resource-busy': 'Device or resource busy'}})
+    return {'schema': 1, 'key': f'{host}/{identifier}/veracrypt/{filesystem}/inner/file/mixed/cli/passphrase/aes/default',
+            'id': identifier, 'host': host, 'operation': OPERATION, 'suite': 'storage', 'artifact_kind': 'installed',
             'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')], 'fixture': 'private-files',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-            'parameters': {'filesystem': filesystem, 'private_diagnostics': {'wrong': diagnostics}}, 'assertions': checks}
+            'parameters': {'filesystem': filesystem, 'private_diagnostics': private_diagnostics}, 'assertions': checks}
 
 
 class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
-    payload_bytes = b'Lurker V04 native VeraCrypt passphrase proof.\n'
+    payload_bytes = b'Lurker native VeraCrypt refusal proof.\n'
 
     def terminal(self, label, action, operands, secret):
         argv = [*self.sudo, self.binary, action, '--type', 'veracrypt', *map(str, operands)]
@@ -47,6 +54,35 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
                                                       prompts, [secret] * len(prompts), timeout_seconds=300)
         terminal_check(self.case, label + '-terminal-protocol', result)
         return result
+
+    def busy(self, digest):
+        case = self.case
+        original = open_mount_directory(os.getcwd())
+        try:
+            mounted = open_mount_directory(self.mountpoint)
+            try:
+                os.fchdir(mounted)
+                try:
+                    root = mount_root_metadata(os.fstat(mounted))
+                    held = (os.getcwd() == self.mountpoint and mount_root_metadata(os.stat('.')) == root
+                            and root['uid'] == self.identity.uid and self.observe('busy-before') == self.volume)
+                    case.add_evidence('busy-consumer', {'pid': os.getpid(), 'root': root, 'cwd_is_owned_mount': held})
+                    case.check('busy-consumer-admitted', held)
+                    result = case.private_operation('busy', self.close_argv(), case.work, self.environment,
+                                                    self.inputs, timeout_seconds=90)
+                    terminal_check(case, 'busy-terminal-protocol', result)
+                    case.check('busy-close-refused', type(result['exit']) is int and result['exit'] > 0
+                               and any(result['diagnostics'].values()))
+                    case.check('busy-mount-and-payload-stable', self.observe('busy-after') == self.volume
+                               and mount_root_metadata(os.stat('.')) == root and self.payload(self.volume, write=False) == digest)
+                finally:
+                    os.fchdir(original)
+            finally:
+                os.close(mounted)
+            released = mount_root_metadata(os.stat('.')) == mount_root_metadata(os.fstat(original))
+        finally:
+            os.close(original)
+        case.check('busy-consumer-released', released)
 
     def exercise(self):
         case = self.case
@@ -70,11 +106,13 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
             digest = self.payload(self.volume, write=phase == 'write')
             case.add_evidence(phase + '-payload', {'sha256': digest})
             case.check(phase + '-payload-match', digest == hashlib.sha256(self.payload_bytes).hexdigest())
+            if phase == 'write' and case.recipe['id'] == 'V06':
+                self.busy(digest)
             case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
             case.check(phase + '-released', self.released(phase + '-closed'))
             self.volume = None
-            if phase == 'write':
+            if phase == 'write' and case.recipe['id'] == 'V04':
                 before = self.image_hash()
                 wrong = self.terminal('wrong', 'mount', [self.source, self.mountpoint], secret + b'Z')
                 case.check('wrong-passphrase-refused', type(wrong['exit']) is int and wrong['exit'] > 0
@@ -87,6 +125,6 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
 
 
 def bsd_veracrypt_refusal_case(case, inputs, identity, state, owner):
-    expected = bsd_veracrypt_refusal_recipe(identity.host_id)
+    expected = bsd_veracrypt_refusal_recipe(identity.host_id, case.recipe['id'])
     admit_bsd_veracrypt_case(case, identity, owner, expected)
     BSDVeraCryptRefusal(case, inputs, identity, state, owner).run()
