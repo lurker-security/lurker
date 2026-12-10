@@ -76,14 +76,18 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertLess(checks.index('busy-consumer-admitted'), checks.index('busy-exit'))
                 self.assertLess(checks.index('busy-payload-unchanged'), checks.index('busy-consumer-released'))
                 self.assertLess(checks.index('busy-consumer-released'), checks.index('first-close-exit'))
-                for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat'):
+                for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat', 'ntfs'):
                     key = f'{host}/V02/{backend}/{filesystem}/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                     [row] = [item for item in rows if item['key'] == key]
                     self.assertIn('namespace-payload-move-file-between-parents', row['assertions'])
                     self.assertIn('directory-unrelated-access-denied', row['assertions'])
                     self.assertIn('verify-payload-verify-second-txt', row['assertions'])
                     recipe = catalog['recipes'][row['recipe_sha256']]
-                    self.assertEqual(required_capabilities(recipe), {'fuse.device-access', f'kernel.module.{filesystem}'})
+                    if filesystem == 'ntfs':
+                        self.assertIn('native-ntfs-ready', row['assertions'])
+                        self.assertEqual(required_capabilities(recipe), {'fuse.device-access'})
+                    else:
+                        self.assertEqual(required_capabilities(recipe), {'fuse.device-access', f'kernel.module.{filesystem}'})
             for backend in ('luks', 'luks1'):
                 for filesystem in ('ntfs', 'exfat'):
                     key = f'{host}/V01/{backend}/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'

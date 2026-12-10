@@ -30,8 +30,10 @@ def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs'):
     recipe['parameters']['inputs'] = storage_sources()
     if filesystem != 'btrfs':
         recipe['parameters']['filesystem'] = filesystem
-    names = ['installed-artifact-match', 'pinned-inputs-match', 'native-inventory-readable',
-             f'plain-{filesystem}-backing', 'create-terminal-protocol']
+    names = ['installed-artifact-match']
+    if filesystem == 'ntfs':
+        names.append('native-ntfs-ready')
+    names.extend(('pinned-inputs-match', 'native-inventory-readable', f'plain-{filesystem}-backing', 'create-terminal-protocol'))
     checks = [assertion(name) for name in names]
     checks.extend((assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
     for phase in PHASES:

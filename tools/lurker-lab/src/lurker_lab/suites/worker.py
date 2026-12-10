@@ -79,7 +79,9 @@ def required_capabilities(recipe):
                                'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile'}:
         return {'fuse.device-access', 'kernel.module.btrfs'}
     if recipe['operation'] == 'linux-directory-lifecycle':
-        return {'fuse.device-access', 'kernel.module.' + recipe['parameters'].get('filesystem', 'btrfs')}
+        filesystem = recipe['parameters'].get('filesystem', 'btrfs')
+        # The native NTFS probe accepts ntfs3 or the newer writable ntfs kernel driver.
+        return {'fuse.device-access'} if filesystem == 'ntfs' else {'fuse.device-access', 'kernel.module.' + filesystem}
     if recipe['operation'] == 'freebsd-preferences':
         return set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}
     if recipe.get('id') == 'D05':

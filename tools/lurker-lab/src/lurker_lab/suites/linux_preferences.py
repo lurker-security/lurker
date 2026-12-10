@@ -9,6 +9,7 @@ from .directory_credential_recipe import directory_credential_recipe
 from .catalog import LINUX
 from .directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe, writable_fuse
 from .linux_guard import administrator_python, root_path
+from .linux_ntfs_case import require_native_ntfs
 from .linux_plain_btrfs import FORMATTERS, administrator_plain_btrfs_source, plain_tool
 from .linux_state import mount_inventory, storage_restored
 from .mount_paths import mount_root_metadata, open_mount_directory
@@ -39,7 +40,8 @@ class LinuxPreferences(DirectoryPreferences):
                 plain_tool(name)
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'linux.plain-{self.filesystem}-tools', 'problem': str(error)})
-        self.program = administrator_plain_btrfs_source(self.filesystem)
+        driver = require_native_ntfs(case, identity, self.environment) if self.filesystem == 'ntfs' else self.filesystem
+        self.program = administrator_plain_btrfs_source(self.filesystem, native_filesystem=driver)
 
     def mount_identity(self):
         descriptor = open_mount_directory(str(self.point))
