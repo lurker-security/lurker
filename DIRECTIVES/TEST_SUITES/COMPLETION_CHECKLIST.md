@@ -61,6 +61,8 @@ Stock DragonFly BSD directory metadata pilot `pilot-20261210T172641Z-58c29d32` u
 
 Standing DragonFly BSD pilot `pilot-20261210T190721Z-e3a20413` used product `223bfa40` and suite `3eceaa10`. B04 required 13,690,208,256 bytes on its working filesystem. It measured 12,388,794,368 available bytes and stopped before the release build. Y05 remained blocked because the candidate package was unavailable. Three cases passed and nine were blocked. The host released its lock. Offline replay reproduced all seven report files.
 
+Stock DragonFly BSD pilot `pilot-20261210T185905Z-42e4af22` used product `223bfa40` and suite `70e18232`. Y08 created and mounted the FAT32 exchange image. The suite's administrator observer stopped with `NameError` before it read the geometry. Nine cases passed. B06 restored the initial package state and the host released its lock. Offline replay reproduced all seven report files. Suite `00ce866a` adds the missing imports to the isolated observer.
+
 ### Build, install, and restore
 
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
