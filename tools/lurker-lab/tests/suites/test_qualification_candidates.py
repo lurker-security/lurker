@@ -329,6 +329,9 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertFalse(replacement_receipt(report | {'checks': report['checks'][:-1]}, root, commit, files)['valid'])
 
     def test_dragonfly_fat32_exchange_is_selected_with_installed_file_storage(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
         from lurker_lab.suites.dragonfly_fat32_case import administrator_fat32_source
 
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
@@ -338,7 +341,14 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
         self.assertIn('reopen-native-fat32-match', row['assertions'])
         self.assertIn('reopen-released', row['assertions'])
-        compile(administrator_fat32_source(), '<dragonfly-fat32-observer>', 'exec')
+        source = administrator_fat32_source()
+        compile(source, '<dragonfly-fat32-observer>', 'exec')
+        namespace = {}
+        exec(source.rsplit('\ntry:\n', 1)[0], namespace)
+        with TemporaryDirectory() as directory:
+            archive = Path(directory) / 'suite.zip'
+            archive.write_bytes(b'frozen archive bytes')
+            self.assertEqual(namespace['bounded_regular_file'](archive, 32), b'frozen archive bytes')
 
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)

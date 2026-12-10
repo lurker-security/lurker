@@ -82,7 +82,7 @@ def observe_fat32(request):
 def administrator_fat32_source():
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, observe_fat32)
-    source = f'import json,sys\nASSET={ASSET!r}\nIMAGE_BYTES={IMAGE_BYTES!r}\n'
+    source = f'import json,os,stat,sys\nASSET={ASSET!r}\nIMAGE_BYTES={IMAGE_BYTES!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + '''
 try:
