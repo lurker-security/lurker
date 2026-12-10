@@ -267,6 +267,8 @@ Stock FreeBSD repeat `pilot-20261210T111803Z-25558581` used the same product and
 
 Stock FreeBSD repeat `pilot-20261210T114701Z-9d071503` used the same product and suite `930023b1`. All nine case verdicts matched the previous run. B06 restored the original package state. The host released its lock, and offline replay reproduced all seven report files.
 
+Stock FreeBSD directory metadata pilot `pilot-20261210T121402Z-f9998fcc` used the same product and suite `1e77a2ea`. B04 found 12.94 GiB available and required 13.75 GiB. It stopped before the release build, and all four installed metadata cases stayed blocked. Three source checks passed. The host released its lock. Offline replay reproduced all seven report files.
+
 Stock NetBSD pilot `pilot-20261210T010507Z-c89ddee2` used product `29af1edf` and suite `257cacb7`. R01 passed. In R04, the mounted payload script used the ordinary CGD fixture settings for the configured-close mount. The observer refused the request before the suite tried the close. Eight cases passed, two failed, and one was blocked. The lab verified the original CGD mount, closed and retired its fixture, restored the initial package state, and released the host lock.
 
 Stock NetBSD repeat `pilot-20261210T015511Z-74550aef` used the same product and suite `1aaffd7b`. All eleven cases passed, including R01 and R04. The configured close returned exit code 1 while the mount was busy. It preserved the original storage and payload. After the test process left the mount, the same command returned exit code 0 without a prompt. The script released the native resources, restored the initial package state, and released the host lock. Offline replay reproduced all seven report files.
@@ -335,6 +337,8 @@ Standing Mac pilots `pilot-20261209T212301Z-06140648` and `pilot-20261209T214924
 Pilot `pilot-20261209T231105Z-c1ef403b` repeated the Mac reopen selection with product `ff6bfb9f` and the integrated suite `ff514a4b`. It passed 18 cases. Native APFS again mounted with root ownership and mode `0755`. The first payload directory creation failed for the login user with UID 501. The pilot restored the initial package state, released the lock, and reproduced all seven report files offline.
 
 Standing Mac platform pilots `pilot-20261209T222131Z-d499df8a` and `pilot-20261209T224419Z-28b9e0b8` used product `ff6bfb9f` and suite `a226af8b`. Each run passed VeraCrypt Btrfs and XFS, CryFS on exFAT, gocryptfs on ext4, and VeraCrypt UFS2 with the test paths in the same parent directory. Thirteen of the seventeen cases passed. The shared-Mac policy blocked four cases. The runs had the same settings, fixture lock, verdicts, and recorded assertions. Both restored the initial package state, released the host lock, and reproduced all seven report files offline. The two DMG digests differed.
+
+Standing Mac directory metadata pilot `pilot-20261210T120602Z-cbeeb308` used product `ff6bfb9f` and suite `a9b2f697`. All ten cases passed. The V09 cases read the verified gocryptfs and Cryptomator profiles from their original APFS backing. B06 restored the initial package state. The host released its lock, and offline replay reproduced all seven report files.
 
 ### Complete qualification and verify repeatability
 
