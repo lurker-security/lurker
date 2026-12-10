@@ -32,7 +32,7 @@ class LinuxPlainBackingTests(unittest.TestCase):
                  'root': {'uid': 1001, 'gid': 1002, 'mode': 0o40700}}
         loop = {'readonly': False, 'autoclear': True, 'bytes': backing.IMAGE_BYTES}
         geometry = {'filesystem_bytes': backing.IMAGE_BYTES - 512, 'filesystem_id': '0123456789abcdef'}
-        with (patch.object(backing, 'linux_mount_identity', return_value=mount),
+        with (patch.object(backing, 'linux_mount_identity', return_value=mount) as mount_probe,
               patch.object(backing, 'observe_linux_loop', return_value=loop),
               patch.object(backing, 'plain_block_identity', return_value=geometry) as filesystem):
             observed = backing.plain_backing_observation(claim, row, 'ntfs', native_filesystem='ntfs3')
@@ -41,6 +41,13 @@ class LinuxPlainBackingTests(unittest.TestCase):
             for native in ('ntfs', 'fuseblk'):
                 with self.assertRaisesRegex(ValueError, 'assigned writable filesystem'):
                     backing.plain_backing_observation(claim, row | {'filesystem': native}, 'ntfs', native_filesystem='ntfs3')
+            mount_probe.return_value = mount | {'root': mount['root'] | {'mode': 0o40777}}
+            with self.assertRaisesRegex(ValueError, 'assigned native mount row'):
+                backing.plain_backing_observation(claim, row, 'ntfs', native_filesystem='ntfs3')
+            backing.plain_backing_observation(claim, row, 'ntfs', native_filesystem='ntfs3', require_private_root=False)
+            mount_probe.return_value = mount | {'root': mount['root'] | {'uid': 1003, 'mode': 0o40777}}
+            with self.assertRaisesRegex(ValueError, 'assigned native mount row'):
+                backing.plain_backing_observation(claim, row, 'ntfs', native_filesystem='ntfs3', require_private_root=False)
         with self.assertRaisesRegex(ValueError, 'filesystem is not assigned'):
             backing.administrator_plain_btrfs_source('ntfs', native_filesystem='fuseblk')
 

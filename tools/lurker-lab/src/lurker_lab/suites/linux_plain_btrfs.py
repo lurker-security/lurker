@@ -67,7 +67,7 @@ def plain_block_identity(claim, mount, loop, filesystem):
     return observed
 
 
-def plain_backing_observation(claim, row, kind='btrfs', *, native_filesystem=None):
+def plain_backing_observation(claim, row, kind='btrfs', *, native_filesystem=None, require_private_root=True):
     native_filesystem = native_filesystem or kind
     source = mount_unescape(row['source'])
     if (row['filesystem'] != native_filesystem or row['root'] != '/'
@@ -77,7 +77,8 @@ def plain_backing_observation(claim, row, kind='btrfs', *, native_filesystem=Non
     try:
         mount = linux_mount_identity(claim['mountpoint'], descriptor)
         ownership = (mount['root']['uid'] == claim['lock']['uid'] and mount['root']['gid'] == claim['gid']
-                     and mount['root']['mode'] == 0o40700) if kind in PROJECTED_OWNERS else mount['root']['uid'] == 0
+                     and (not require_private_root or mount['root']['mode'] == 0o40700)
+                     if kind in PROJECTED_OWNERS else mount['root']['uid'] == 0)
         if (mount['source'] != source or mount['filesystem'] != native_filesystem or mount['readonly'] is not False
                 or mount['mount_id'] != str(row['id']) or not ownership):
             raise ValueError('Held backing directory differs from the assigned native mount row')
@@ -131,8 +132,9 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
             return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(base.parent),
                     'required_bytes': IMAGE_BYTES, 'available_bytes': available}
         root_directory(base, 0o755)
-        prefix.mkdir(mode=0o711)
-        prefix.chmod(0o711)
+        prefix.mkdir(mode=0o700)
+        if filesystem != 'ntfs':
+            prefix.chmod(0o711)
     root_path(prefix, True)
     journal = root_directory(prefix / 'journal')
     descriptor = os.open(journal / 'guard', os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
@@ -163,6 +165,10 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
             mount_command = [mount, '-i'] if filesystem == 'ntfs' else [mount]
             storage_native_command(journal, 'mount-' + filesystem, [*mount_command, '-t', native_filesystem, '-o', mount_options,
                                                                     str(image), str(mountpoint)])
+            if filesystem == 'ntfs':
+                # The kernel can give a fresh NTFS root mode 0777 despite dmask.
+                # Publish access only after the root and the data directory are private.
+                mountpoint.chmod(0o700)
         else:
             claim = load_json(root_path(claim_path).read_bytes())
             if (claim['lock'] != owner or claim['transaction'] != transaction
@@ -180,7 +186,9 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
         row = plain_mount_row(claim['mountpoint'])
         if action == 'retire':
             if row is not None:
-                observation = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem)
+                unpublished = filesystem == 'ntfs' and not opened_path.exists() and prefix.lstat().st_mode == 0o40700
+                observation = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem,
+                                                       require_private_root=not unpublished)
                 if opened_path.exists() and load_json(root_path(opened_path).read_bytes())['backing'] != observation:
                     raise ValueError('Plain Btrfs backing changed before its ordinary unmount')
                 storage_native_command(journal, 'unmount-' + filesystem, [plain_tool('umount'), str(mountpoint)])
@@ -202,10 +210,14 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 directory.mkdir(mode=0o700)
                 if filesystem not in PROJECTED_OWNERS:
                     os.chown(directory, owner['uid'], claim['gid'])
+                if filesystem == 'ntfs':
+                    directory.chmod(0o700)
             receipt = {'schema': 1, 'transaction': transaction, 'status': 'ready',
                        'backing': backing, 'directory': plain_login_directory(claim, backing)}
             if action == 'prepare':
                 save_record(opened_path, receipt)
+                if filesystem == 'ntfs':
+                    prefix.chmod(0o711)
             elif receipt != load_json(root_path(opened_path).read_bytes()):
                 raise ValueError('Plain Btrfs backing differs from its original mounted identity')
         guard_owner(owner)
