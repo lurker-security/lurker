@@ -79,8 +79,8 @@ Use `--suite linux-cross-mode` on a Linux host for the original eight cases plus
 L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode, reads after a separate reopen in each mode, and requires one owner when both modes try to open the file together.
 Provide the installed VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
 The running kernel must support FUSE and dm-crypt. The login user needs access to `/dev/fuse` and passwordless sudo for the native loop inspection and privileged mode.
-Use `--suite linux-ufs2-namespace` on a Linux host for the eight base cases and the L05 and V01 LUKS2 file cases.
-Both cases use the installed CLI and the corrected UFS2 driver. They check namespace changes, five hashes after the last reopen, and driver exit after normal close. V01 also verifies access for the owner and an unrelated account and records the optional filesystem features.
+Use `--suite linux-ufs2-namespace` on a Linux host for the eight base cases, the L05 LUKS2 file case, and the V01 LUKS1 and LUKS2 file cases.
+The cases use the installed CLI and the corrected UFS2 driver. They check namespace changes, five hashes after the last reopen, and driver exit after normal close. V01 also verifies access for the owner and an unrelated account and records the optional filesystem features.
 The directory-engine procedures on plain UFS2 remain open.
 Use `--suite linux-tagged-mount` on a Linux host for the original eight cases plus L06.
 L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
