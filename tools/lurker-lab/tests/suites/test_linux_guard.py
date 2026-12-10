@@ -1,9 +1,11 @@
 from pathlib import Path
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.suites.linux_guard import administrator_python, root_directory, root_path
 
@@ -36,7 +38,24 @@ class LinuxAdministratorPaths(unittest.TestCase):
             link.symlink_to('/usr/bin/python3')
             for value in (file, link, Path('/usr/bin/../bin/python3')):
                 with self.subTest(path=str(value)), self.assertRaises(ValueError):
-                    root_path(value)
+                    root_path(value, single=False)
+
+    def test_root_owned_system_executables_can_explicitly_allow_hard_links(self):
+        system_file = Path('/usr/bin/env').resolve(strict=True)
+        real_stat = Path.stat
+
+        def native_stat(path, *args, **kwargs):
+            observed = real_stat(path, *args, **kwargs)
+            if path == system_file:
+                fields = list(observed)
+                fields[3] = 4
+                return os.stat_result(fields)
+            return observed
+
+        with patch.object(Path, 'stat', native_stat):
+            with self.assertRaisesRegex(ValueError, 'multiple links'):
+                root_path(system_file)
+            self.assertEqual(root_path(system_file, single=False), system_file)
 
     def test_creation_refuses_an_unprotected_parent_before_creating_a_child(self):
         with tempfile.TemporaryDirectory() as directory:

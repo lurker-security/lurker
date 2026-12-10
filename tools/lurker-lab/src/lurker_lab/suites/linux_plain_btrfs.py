@@ -22,14 +22,14 @@ from .storage_native_command import storage_native_command
 
 PLAIN_BASE = Path('/var/db/lurker-lab/plain-btrfs')
 IMAGE_BYTES = 512 * 1024**2
-FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F'), 'xfs': ('mkfs.xfs', '-q', '-f')}
+FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F', '-t', 'ext4'), 'xfs': ('mkfs.xfs', '-q', '-f')}
 
 
 def plain_tool(name):
     path = shutil.which(name, path='/usr/sbin:/usr/bin:/sbin:/bin')
     if path is None:
         raise ValueError(f'Plain Linux backing requires the native {name} tool')
-    return str(root_path(Path(path).resolve(strict=True)))
+    return str(root_path(Path(path).resolve(strict=True), single=False))
 
 
 def plain_mount_row(mountpoint):

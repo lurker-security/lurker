@@ -3,7 +3,7 @@
 from .bundles import load_json
 
 
-def root_path(value, directory=False):
+def root_path(value, directory=False, *, single=True):
     from pathlib import Path
     import stat
     path = Path(value)
@@ -14,7 +14,7 @@ def root_path(value, directory=False):
         if info.st_uid != 0 or info.st_gid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
             raise ValueError('administrator Linux path has an unsafe owner, group, mode or link')
     info = path.stat()
-    if not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1):
+    if not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and (not single or info.st_nlink == 1)):
         raise ValueError('administrator Linux path has the wrong type or multiple links')
     return path
 
