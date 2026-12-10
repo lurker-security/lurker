@@ -45,6 +45,17 @@ class FreeBSDUfs2IdentityControls(unittest.TestCase):
             with self.subTest(size=size), self.assertRaises(ValueError):
                 freebsd_ufs2_identity(content, size, plain=True)
 
+    def test_plain_ufs1_matches_its_native_format_and_extent(self):
+        ufs1 = LISTING.replace('19540119 (UFS2)', '11954 (UFS1)\ttime\tThu Dec 10 22:04:43 2026')
+        ufs1 = ufs1.replace('superblock location\t65536\tid', 'id').replace('size\t131071', 'size\t131072')
+        result = freebsd_ufs2_identity(ufs1, 536870912, plain=True, filesystem='ufs1')
+        self.assertEqual((result['filesystem'], result['fragments']), ('ufs1', 131072))
+        self.assertEqual(result['mount_id'], self.observe()['mount_id'])
+        self.assertNotIn('superblock_offset', result)
+        for output, mode, filesystem in ((ufs1, True, 'ufs2'), (LISTING, True, 'ufs1'), (ufs1, False, 'ufs1')):
+            with self.assertRaises(ValueError):
+                freebsd_ufs2_identity(output, 536870912, plain=mode, filesystem=filesystem)
+
     def test_veracrypt_ufs2_requires_the_exact_decrypted_extent(self):
         unit = LISTING.replace('size\t131071', 'size\t131008')
         observed = freebsd_ufs2_identity(unit, 536608768, veracrypt=True)

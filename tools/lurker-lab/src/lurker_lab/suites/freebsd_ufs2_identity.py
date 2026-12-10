@@ -1,11 +1,12 @@
-"""Read stable UFS2 superblock facts from bounded native dumpfs output."""
+"""Read stable FreeBSD UFS superblock facts from bounded native dumpfs output."""
 
 
-def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=False):
+def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=False, filesystem='ufs2'):
     import re
     import sys
     expected_bytes = 536870912 if plain else 536608768 if veracrypt else 536866816
-    if (type(plain) is not bool or type(veracrypt) is not bool or plain and veracrypt
+    if (filesystem not in ('ufs1', 'ufs2') or filesystem == 'ufs1' and plain is not True
+            or type(plain) is not bool or type(veracrypt) is not bool or plain and veracrypt
             or type(provider_bytes) is not int or provider_bytes != expected_bytes):
         raise ValueError('FreeBSD UFS2 identity requires the complete extent of the selected fixture')
     if not isinstance(content, str) or not 0 < len(content.encode('utf-8')) <= 65536:
@@ -20,6 +21,10 @@ def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=Fal
     }
     prefixes = {'magic': 'magic', 'superblock': 'superblock', 'groups': 'ncg', 'block': 'bsize',
                 'fragment': 'fsize', 'ratio': 'frag'}
+    if filesystem == 'ufs1':
+        patterns['magic'] = r'magic\s+11954 \(UFS1\)\s+time\s+.+'
+        patterns['superblock'] = r'id\s+\[ ([a-f0-9]{8}) ([a-f0-9]{8}) \]'
+        prefixes['superblock'] = 'id'
     matches = {}
     lines = [line.strip() for line in content.splitlines() if line.strip()]
     for key, pattern in patterns.items():
@@ -46,7 +51,8 @@ def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=Fal
     # another live filesystem has the same ID. Require exact caller FSID later.
     # https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/ufs/ffs/ffs_vfsops.c
     fsid = b''.join(word.to_bytes(4, sys.byteorder) for word in words).hex()
-    return {'schema': 1, 'system': 'FreeBSD', 'filesystem': 'ufs2', 'superblock_offset': 65536,
+    offset = {'superblock_offset': 65536} if filesystem == 'ufs2' else {}
+    return {'schema': 1, 'system': 'FreeBSD', 'filesystem': filesystem, **offset,
             'filesystem_id': ''.join(format(word, '08x') for word in words), 'mount_id': 'fsid:' + fsid,
             'bytes': provider_bytes, 'block_bytes': block, 'fragment_bytes': fragment,
             'fragments': fragments, 'data_fragments': data_fragments, 'groups': groups,
