@@ -1,4 +1,4 @@
-"""Run a fixed payload phase on an assigned writable Linux directory vault."""
+"""Run a fixed payload phase on an assigned writable native directory vault."""
 
 import os
 from pathlib import Path
@@ -8,7 +8,7 @@ import sys
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import private_directory
 from .bundles import load_json
-from .directory_preferences import writable_fuse
+from .directory_preferences import directory_request_fields, directory_workload_guard, writable_fuse
 from .mounted_identity import MountGuard
 from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
@@ -19,23 +19,28 @@ def directory_payload_actions(phase):
     return NAMESPACE_ACTIONS if phase == 'namespace' else payload_actions(phase)
 
 
-def linux_directory_payload(request):
-    if (platform.system() != 'Linux' or not 0 < os.getuid() == os.geteuid()
-            or not isinstance(request, dict) or set(request) != {'schema', 'work', 'phase', 'mount'}
+def directory_payload(request):
+    system = platform.system()
+    if (system not in {'Linux', 'FreeBSD', 'DragonFly', 'NetBSD', 'OpenBSD'} or not 0 < os.getuid() == os.geteuid()
+            or not isinstance(request, dict) or set(request) != directory_request_fields(system)
             or type(request['schema']) is not int or request['schema'] != 1
             or request['phase'] not in ('write', 'namespace', 'append', 'verify')):
-        raise ValueError('directory payload requires its assigned Linux caller and action')
+        raise ValueError('directory payload requires its assigned native caller and action')
     work = Path(request['work'])
     if not work.is_absolute() or str(work) != request['work'] or work.resolve(strict=True) != work:
         raise ValueError('directory payload requires the canonical case directory')
     private_directory(work)
     phase, mount = request['phase'], request['mount']
-    target = str(work / 'payload/mount')
-    if not isinstance(mount, dict) or mount.get('mountpoint') != target or not writable_fuse(mount):
-        raise ValueError('directory payload requires the assigned writable FUSE mount')
-    inputs = load_payload_inputs(str(work / 'storage-inputs'))
+    if system == 'Linux':
+        target = str(work / 'payload/mount')
+        if not isinstance(mount, dict) or mount.get('mountpoint') != target or not writable_fuse(mount):
+            raise ValueError('directory payload requires the assigned writable FUSE mount')
+        workload = MountGuard(target, mount, os.getuid())
+    else:
+        workload = directory_workload_guard(request, system)
     journal = work / ('directory-payload-' + phase)
-    with MountGuard(target, mount, os.getuid()) as guard:
+    with workload as guard:
+        inputs = load_payload_inputs(str(work / 'storage-inputs'))
         try:
             receipt = (run_namespace_phase(guard, inputs, 'write', journal) if phase == 'namespace'
                        else run_payload_phase(guard, inputs, phase, journal))
@@ -49,7 +54,7 @@ def main():
         raw = sys.stdin.buffer.read(32769)
         if len(raw) > 32768:
             raise ValueError('directory payload request exceeds its bound')
-        observed = linux_directory_payload(load_json(raw))
+        observed = directory_payload(load_json(raw))
     except (OSError, ValueError, TypeError, KeyError) as error:
         sys.stdout.buffer.write(json_bytes({'schema': 1, 'error_type': type(error).__name__}))
         return 1

@@ -8,21 +8,21 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_lab.suites.linux_directory_access import observe_unrelated_directory_access
-from lurker_lab.suites.linux_directory_payload import linux_directory_payload
-from lurker_lab.suites.linux_directory_lifecycle import directory_payload_receipt
+from lurker_lab.suites.directory_payload import directory_payload
+from lurker_lab.suites.directory_payload_case import directory_payload_receipt
 
 
-class LinuxDirectoryPayloadTests(unittest.TestCase):
+class DirectoryPayloadTests(unittest.TestCase):
     def test_plain_or_other_fuse_mount_is_refused_before_reading_inputs(self):
         with tempfile.TemporaryDirectory() as root:
             work = Path(root).resolve()
             expected = {'mountpoint': str(work / 'payload/mount'), 'filesystem': 'fuse.cryfs', 'readonly': False}
             with (patch('platform.system', return_value='Linux'),
-                  patch('lurker_lab.suites.linux_directory_payload.load_payload_inputs') as inputs):
+                  patch('lurker_lab.suites.directory_payload.load_payload_inputs') as inputs):
                 for wrong_mount in (expected | {'filesystem': 'btrfs'}, expected | {'mountpoint': str(work)},
                                     expected | {'readonly': True}):
                     with self.assertRaisesRegex(ValueError, 'assigned writable FUSE mount'):
-                        linux_directory_payload({'schema': 1, 'work': str(work), 'phase': 'write', 'mount': wrong_mount})
+                        directory_payload({'schema': 1, 'work': str(work), 'phase': 'write', 'mount': wrong_mount})
             inputs.assert_not_called()
 
     def test_namespace_uses_the_original_login_and_write_phase_inputs(self):
@@ -31,14 +31,34 @@ class LinuxDirectoryPayloadTests(unittest.TestCase):
             mount = {'mountpoint': str(work / 'payload/mount'), 'filesystem': 'fuse.cryfs', 'readonly': False}
             receipt = {'status': 'PASS', 'phase': 'namespace'}
             with (patch('platform.system', return_value='Linux'),
-                  patch('lurker_lab.suites.linux_directory_payload.load_payload_inputs', return_value={'page.txt': b'p'}),
-                  patch('lurker_lab.suites.linux_directory_payload.MountGuard') as original,
-                  patch('lurker_lab.suites.linux_directory_payload.run_namespace_phase', return_value=receipt) as phase):
-                actual = linux_directory_payload({'schema': 1, 'work': str(work), 'phase': 'namespace', 'mount': mount})
+                  patch('lurker_lab.suites.directory_payload.load_payload_inputs', return_value={'page.txt': b'p'}),
+                  patch('lurker_lab.suites.directory_payload.MountGuard') as original,
+                  patch('lurker_lab.suites.directory_payload.run_namespace_phase', return_value=receipt) as phase):
+                actual = directory_payload({'schema': 1, 'work': str(work), 'phase': 'namespace', 'mount': mount})
             original.assert_called_once_with(mount['mountpoint'], mount, os.getuid())
             phase.assert_called_once_with(original.return_value.__enter__.return_value, {'page.txt': b'p'}, 'write',
                                           work / 'directory-payload-namespace')
             self.assertEqual(actual, {'schema': 1, 'pid': os.getpid(), 'uid': os.getuid(), 'gid': os.getgid(), 'receipt': receipt})
+
+    def test_bsd_payload_requires_the_assigned_native_mount_probe(self):
+        with tempfile.TemporaryDirectory() as root:
+            work = Path(root).resolve()
+            mount = {'mountpoint': str(work / 'payload/mount'), 'filesystem': 'fuse', 'readonly': False}
+            request = {'schema': 1, 'work': str(work), 'phase': 'verify', 'mount': mount,
+                       'compiled': {'system': 'NetBSD'}, 'vault': '/private/assigned-vault'}
+            receipt = {'status': 'PASS', 'phase': 'verify'}
+            prefix = 'lurker_lab.suites.directory_payload.'
+            with (patch('platform.system', return_value='NetBSD'), patch(prefix + 'directory_workload_guard') as native,
+                  patch(prefix + 'load_payload_inputs', return_value={'page.txt': b'p'}) as inputs,
+                  patch(prefix + 'run_payload_phase', return_value=receipt) as phase):
+                with self.assertRaisesRegex(ValueError, 'assigned native caller'):
+                    directory_payload({key: value for key, value in request.items() if key != 'compiled'})
+                inputs.assert_not_called()
+                actual = directory_payload(request)
+            native.assert_called_once_with(request, 'NetBSD')
+            phase.assert_called_once_with(native.return_value.__enter__.return_value, {'page.txt': b'p'}, 'verify',
+                                          work / 'directory-payload-verify')
+            self.assertEqual(actual['receipt'], receipt)
 
     def test_the_receipt_preserves_the_first_failed_namespace_action(self):
         mount = {'mount_id': '67'}
