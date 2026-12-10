@@ -222,6 +222,18 @@ class QualificationCandidateTests(unittest.TestCase):
                     self.assertIn(f'reopened-{filesystem}-unrelated-access-denied', row['assertions'])
                 self.assertIn(f'{filesystem}-feature-observations-recorded', row['assertions'])
 
+    def test_dragonfly_fat32_exchange_is_selected_with_installed_file_storage(self):
+        from lurker_lab.suites.dragonfly_fat32_case import administrator_fat32_source
+
+        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
+        [row] = [row for row in rows if row['id'] == 'Y08']
+        recipe = catalog['recipes'][row['recipe_sha256']]
+        self.assertEqual(recipe['parameters'], {'size_gb': '0.25390625', 'minimum_cluster_bytes': 4096})
+        self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
+        self.assertIn('reopen-native-fat32-match', row['assertions'])
+        self.assertIn('reopen-released', row['assertions'])
+        compile(administrator_fat32_source(), '<dragonfly-fat32-observer>', 'exec')
+
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')

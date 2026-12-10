@@ -25,6 +25,7 @@ from .capacity_settling import capacity_after_retirement
 from .catalog import LINUX, qualification_catalog
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
+from .dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
@@ -89,7 +90,7 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}:
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
-    if recipe['operation'] == DRAGONFLY_LUKS1_PROFILE:
+    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE}:
         return {'setting.dragonfly.device-mapper'}
     if recipe['operation'] in {'linux-preferences', 'linux-directory-refusal', 'linux-directory-wrong-credential',
                                'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile'}:

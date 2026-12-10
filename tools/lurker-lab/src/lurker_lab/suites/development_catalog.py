@@ -31,6 +31,7 @@ from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_abi import dragonfly_abi_recipe
+from .dragonfly_fat32_case import dragonfly_fat32_recipe
 from .dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
 from .dragonfly_storage_fixture import DRAGONFLY_LUKS1_CIPHERS
 from .file_catalog import (age_recipient_recipe, cms_mixed_recipe, cms_recipient_recipe,
@@ -328,6 +329,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(netbsd_recovery_recipe(host))
         if suite == 'bsd-file-storage':
             additions.append(bsd_file_lifecycle_recipe(host))
+            if host == 'dragonflybsd':
+                additions.append(dragonfly_fat32_recipe())
         if suite == 'bsd-directory-storage':
             if host in {'freebsd', 'dragonflybsd'}:
                 preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
