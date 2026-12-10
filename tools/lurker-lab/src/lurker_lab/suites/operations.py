@@ -161,7 +161,7 @@ def execute_case(case, context):
     if operation == DRAGONFLY_GO_ABI:
         return run_dragonfly_abi(case, inputs, identity, context["roots"])
     if operation == DRAGONFLY_PREFERENCES:
-        return dragonfly_preferences_case(case, inputs, identity, state, context["lock"])
+        return dragonfly_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == "gentoo-ufs1-device":
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:
@@ -181,13 +181,13 @@ def execute_case(case, context):
     if operation == OPENBSD_CRYFS_AUTHORIZATION:
         return openbsd_cryfs_case(case, inputs, identity, state)
     if operation == OPENBSD_PREFERENCES:
-        return openbsd_preferences_case(case, inputs, identity, state, context["lock"])
+        return openbsd_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation in {OPENBSD_READER_IMPORT, FREEBSD_READER_IMPORT}:
         return bsd_reader_case(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == NETBSD_CRYFS_MAPPING:
         return netbsd_mapping_case(case, inputs, identity, state)
     if operation == NETBSD_PREFERENCES:
-        return netbsd_preferences_case(case, inputs, identity, state, context["lock"])
+        return netbsd_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
     if operation == NETBSD_CGD_METADATA:
         return netbsd_cgd_metadata_case(case, inputs, identity, state, context["lock"])
     if operation == LINUX_FOLDER_RECOVERY:
@@ -207,7 +207,7 @@ def execute_case(case, context):
     if operation == LINUX_DIRECTORY_PROFILE:
         return linux_directory_profile_case(case, inputs, identity, state, context['lock'])
     if operation == FREEBSD_PREFERENCES:
-        return freebsd_preferences_case(case, inputs, identity, state, context['lock'])
+        return freebsd_preferences_case(case, inputs, identity, state, context['lock'], context.get('archive'))
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
                      "debian-ufs2-helper", "fedora-ufs2-namespace", "linux-ufs2-namespace"}:
         if identity.host_id == 'freebsd':

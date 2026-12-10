@@ -3,6 +3,7 @@
 import os
 import platform
 
+from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
 from .directory_duplicate import directory_duplicate_recipe
@@ -83,9 +84,11 @@ class FreeBSDPreferences(DirectoryPreferences):
         return current
 
 
-def freebsd_preferences_case(case, inputs, identity, state, owner):
+def freebsd_preferences_case(case, inputs, identity, state, owner, archive=None):
     expected = freebsd_preferences_recipe(case.recipe['parameters']['backend'])
-    if case.recipe['id'] == 'R07':
+    if case.recipe['id'] == 'V02':
+        expected = bsd_directory_lifecycle_recipe(expected)
+    elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
         expected = directory_wrong_credential_recipe(expected)
@@ -101,4 +104,4 @@ def freebsd_preferences_case(case, inputs, identity, state, owner):
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('FreeBSD preferences require the original assigned login and recipe')
-    FreeBSDPreferences(case, inputs, identity, state, owner).run()
+    return run_bsd_directory_case(FreeBSDPreferences(case, inputs, identity, state, owner), archive)

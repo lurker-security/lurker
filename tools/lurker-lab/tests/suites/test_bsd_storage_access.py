@@ -1,7 +1,12 @@
 import errno
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from lurker_lab.suites.bsd_directory_access import observe_unrelated_directory
 from lurker_lab.suites.bsd_file_lifecycle import observe_pathconf_feature
 from lurker_lab.suites.bsd_storage_access import (ACTIONS, BASES, administrator_bsd_access_source,
                                                   unrelated_bsd_access_denied)
@@ -28,6 +33,33 @@ class BSDStorageAccessTests(unittest.TestCase):
                 self.assertIn('def guard_owner', source)
                 self.assertIn('drop_control_user(foreign)', source)
                 self.assertNotIn('from lurker_lab', source)
+                source = administrator_bsd_access_source(system, directory=True)
+                compile(source, '<bsd-directory-access-probe>', 'exec')
+                self.assertIn("bsd_access_record(descriptor, 'mount', expected)", source)
+                self.assertIn('drop_control_user(foreign)', source)
+                self.assertIn('Unrelated user did not read the assigned traversal control', source)
+
+    def test_directory_access_restores_the_original_parent_when_sharing_the_control_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            parent = Path(root).resolve()
+            mount = parent / 'mount'
+            mount.mkdir(mode=0o700)
+            case = Mock(retained=[])
+            life = SimpleNamespace(case=case, point=mount, identity=SimpleNamespace(uid=os.getuid(), system='NetBSD'),
+                                   sudo='/usr/pkg/bin/sudo', admin='/usr/pkg/bin/python3.15', owner={}, environment={})
+            user = SimpleNamespace(pw_uid=234, pw_gid=235)
+
+            def operation(label, command, cwd, environment, **kwargs):
+                self.assertEqual((label, cwd), ('directory-unrelated-access', parent))
+                self.assertEqual(parent.stat().st_mode, 0o40711)
+                self.assertEqual((parent / 'traversal-control').read_bytes(), b'Lurker traversal control\n')
+                raise OSError('test interruption')
+
+            case.operation.side_effect = operation
+            with self.assertRaisesRegex(OSError, 'test interruption'):
+                observe_unrelated_directory(life, user)
+            self.assertEqual(parent.stat().st_mode, 0o40700)
+            self.assertEqual(list(parent.iterdir()), [mount])
 
     def test_permission_requires_a_reached_parent_and_an_unrelated_unprivileged_identity(self):
         parent = {'device': 1, 'inode': 20}

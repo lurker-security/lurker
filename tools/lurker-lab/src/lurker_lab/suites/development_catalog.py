@@ -5,6 +5,7 @@ import hashlib
 from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
+from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe
 from .bsd_file_lifecycle import BSD_FILE_HOSTS as BSD_STORAGE_HOSTS, bsd_file_lifecycle_recipe
 from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
 from .linux_folder_recovery import linux_folder_recovery_recipe
@@ -88,7 +89,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-force", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
-                      "directory-metadata", "storage-options", "bsd-file-refusals", "bsd-file-storage")
+                      "directory-metadata", "storage-options", "bsd-file-refusals", "bsd-file-storage", "bsd-directory-storage")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
@@ -107,7 +108,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "luks-metadata-pilot": "linux-luks-metadata",
                   "directory-metadata-pilot": "directory-metadata",
                   "storage-options-pilot": "storage-options", "bsd-file-refusals-pilot": "bsd-file-refusals",
-                  "bsd-file-storage-pilot": "bsd-file-storage"}
+                  "bsd-file-storage-pilot": "bsd-file-storage", "bsd-directory-storage-pilot": "bsd-directory-storage"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | BSD_STORAGE_HOSTS
@@ -121,6 +122,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('V08 selection requires a supported native file fixture')
     if suite in {'bsd-file-refusals', 'bsd-file-storage'} and not set(hosts) <= BSD_STORAGE_HOSTS:
         raise ValueError('BSD file selection requires native BSD hosts')
+    if suite == 'bsd-directory-storage' and not set(hosts) <= BSD_STORAGE_HOSTS:
+        raise ValueError('BSD directory selection requires native BSD hosts')
     if suite == "linux-btrfs" and not set(hosts) <= LINUX:
         raise ValueError("Btrfs development selection requires Linux hosts")
     if suite == "linux-preferences" and not set(hosts) <= LINUX:
@@ -280,6 +283,13 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(netbsd_recovery_recipe(host))
         if suite == 'bsd-file-storage':
             additions.append(bsd_file_lifecycle_recipe(host))
+        if suite == 'bsd-directory-storage':
+            if host in {'freebsd', 'dragonflybsd'}:
+                preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
+                backing = [preferences(backend) for backend in DIRECTORY_ENGINES]
+            else:
+                backing = [netbsd_preferences_recipe() if host == 'netbsd' else openbsd_preferences_recipe()]
+            additions.extend(bsd_directory_lifecycle_recipe(recipe) for recipe in backing)
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))

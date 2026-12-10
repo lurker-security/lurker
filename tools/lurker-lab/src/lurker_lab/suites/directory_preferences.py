@@ -195,6 +195,7 @@ def case_sessions(vault, point):
 class DirectoryPreferences:
     compiled = None
     probe = None
+    reopen = False
 
     def __init__(self, case, inputs, identity, state, owner):
         self.case, self.inputs, self.identity = case, inputs, identity
@@ -207,7 +208,8 @@ class DirectoryPreferences:
         self.backing = self.vault = self.cipher = None
 
     def cli_argv(self, action, operands):
-        return [self.cli, action, '--type', self.backend, *map(str, operands)]
+        backend = 'auto' if action == 'mount' and self.reopen else self.backend
+        return [self.cli, action, '--type', backend, *map(str, operands)]
 
     def session_remains(self):
         return self.vault is not None and bool(case_sessions(self.vault, self.point))
@@ -472,6 +474,9 @@ class DirectoryPreferences:
             elif case.recipe['id'] == 'V06':
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'),
                               after_first_payload=lambda _secret, native: exercise_busy_close(self, native))
+            elif case.recipe['id'] == 'V02' and self.identity.system != 'Linux':
+                from .bsd_directory_lifecycle import exercise_bsd_directory_lifecycle
+                exercise_bsd_directory_lifecycle(self, secrets.token_urlsafe(24).encode('ascii'))
             else:
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'))
         finally:

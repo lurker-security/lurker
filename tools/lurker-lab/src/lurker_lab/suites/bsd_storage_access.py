@@ -22,6 +22,29 @@ from .payload_fixture import drop_control_user
 BASES = {'FreeBSD': FREEBSD_STORAGE_FIXTURE_BASE, 'NetBSD': NETBSD_FIXTURE_BASE,
          'OpenBSD': OPENBSD_FIXTURE_BASE, 'DragonFly': DRAGONFLY_FIXTURE_BASE}
 ACTIONS = ('open-root', 'open-payload-directory', 'open-page-read', 'open-page-write')
+TRAVERSAL_CONTROL = b'Lurker traversal control\n'
+
+
+def bsd_access_record(descriptor, mount, observed_parent):
+    import os
+
+    payload = mount + '/' + PAYLOAD_DIRECTORY
+    page = payload + '/page.txt'
+    names = (mount, payload, page, page)
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY
+    flags = (directory_flags, directory_flags, os.O_RDONLY, os.O_WRONLY)
+    common = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    observations = {}
+    for action, name, mode in zip(ACTIONS, names, flags, strict=True):
+        try:
+            target = os.open(name, mode | common, dir_fd=descriptor)
+        except OSError as error:
+            observations[action] = error.errno
+        else:
+            observations[action] = 0
+            os.close(target)
+    return {'parent': observed_parent, 'uid': os.getuid(), 'euid': os.geteuid(), 'gid': os.getgid(),
+            'egid': os.getegid(), 'groups': os.getgroups(), 'observations': observations}
 
 
 def probe_bsd_access(request):
@@ -56,46 +79,59 @@ def probe_bsd_access(request):
         observed_parent = mount_root_metadata(os.fstat(descriptor))
         if observed_parent != expected_parent:
             raise ValueError('BSD unrelated user did not reach the original parent directory')
-        payload = 'mnt/' + PAYLOAD_DIRECTORY
-        page = payload + '/page.txt'
-        names = ('mnt', payload, page, page)
-        directory_flags = os.O_RDONLY | os.O_DIRECTORY
-        flags = (directory_flags, directory_flags, os.O_RDONLY, os.O_WRONLY)
-        common = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-        observations = {}
-        for action, name, mode in zip(ACTIONS, names, flags, strict=True):
-            try:
-                target = os.open(name, mode | common, dir_fd=descriptor)
-            except OSError as error:
-                observations[action] = error.errno
-            else:
-                observations[action] = 0
-                os.close(target)
+        return bsd_access_record(descriptor, 'mnt', observed_parent)
     finally:
         os.close(descriptor)
-    return {'parent': observed_parent, 'uid': os.getuid(), 'euid': os.geteuid(), 'gid': os.getgid(),
-            'egid': os.getegid(), 'groups': os.getgroups(), 'observations': observations}
 
 
-def administrator_bsd_access_source(system):
+def probe_bsd_directory_access(request):
+    import os
+    import pwd
+
+    if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'parent'}
+            or type(request['schema']) is not int or request['schema'] != 1):
+        raise ValueError('BSD directory access requires its original traversal request')
+    owner = guard_owner(request['lock'])
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    descriptor = os.open('.', flags)
+    try:
+        expected = mount_root_metadata(os.fstat(descriptor))
+        if expected != request['parent'] or expected['uid'] != owner['uid'] or expected['mode'] != 0o40711:
+            raise ValueError('BSD directory access requires the assigned temporary traversal directory')
+        foreign = pwd.getpwnam('nobody')
+        if foreign.pw_uid in {0, owner['uid']} or foreign.pw_gid in {0, expected['gid']}:
+            raise ValueError('BSD directory access requires a distinct unprivileged account')
+        drop_control_user(foreign)
+        marker = os.open('traversal-control', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=descriptor)
+        with os.fdopen(marker, 'rb') as control:
+            if control.read(len(TRAVERSAL_CONTROL) + 1) != TRAVERSAL_CONTROL:
+                raise ValueError('Unrelated user did not read the assigned traversal control')
+        return bsd_access_record(descriptor, 'mount', expected)
+    finally:
+        os.close(descriptor)
+
+
+def administrator_bsd_access_source(system, *, directory=False):
     if system not in BASES:
         raise ValueError('BSD access requires an assigned file fixture')
     guards = native_guards(system)
     boot = [guards.boot_fields, guards.boot_matches] if system in {'FreeBSD', 'DragonFly'} else [guards.boot_identity]
+    probe = probe_bsd_directory_access if directory else probe_bsd_access
     functions = (unique_object, reject_constant, load_json, guards.root_path, *boot, guards.guard_owner,
-                 mount_root_metadata, drop_control_user, probe_bsd_access)
+                 mount_root_metadata, drop_control_user, bsd_access_record, probe)
     source = ('import json,sys\n' + f'BASE = {BASES[system]!r}\nACTIONS = {ACTIONS!r}\nPAYLOAD_DIRECTORY = {PAYLOAD_DIRECTORY!r}\n'
+              + f'TRAVERSAL_CONTROL = {TRAVERSAL_CONTROL!r}\n'
               + '\n'.join(inspect.getsource(function) for function in functions))
     return source + '''
 try:
     raw = sys.stdin.buffer.read(8193)
     if len(raw) > 8192:
         raise ValueError('BSD access request exceeds its bound')
-    print(json.dumps(probe_bsd_access(load_json(raw)), sort_keys=True))
+    print(json.dumps(PROBE(load_json(raw)), sort_keys=True))
 except (OSError, ValueError, KeyError, TypeError) as error:
     print(json.dumps({'error_type': type(error).__name__}))
     raise SystemExit(1)
-'''
+'''.replace('PROBE(', probe.__name__ + '(')
 
 
 def unrelated_bsd_access_denied(value, parent, uid, gid):

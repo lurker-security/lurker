@@ -3,11 +3,10 @@
 import os
 import platform
 
-from .catalog import LINUX, assertion
+from .catalog import LINUX
 from .directory_preferences import directory_preferences_recipe
 from .linux_directory_access import directory_access_and_features
-from .directory_payload import directory_payload_actions
-from .directory_payload_case import execute_directory_payload
+from .directory_lifecycle import directory_lifecycle_assertions, exercise_directory_lifecycle
 from .linux_preferences import LinuxPreferences
 from .linux_plain_btrfs import FORMATTERS
 from .opensuse_ufs2_access import unrelated_account
@@ -17,7 +16,6 @@ from .storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'linux-directory-lifecycle'
-PHASES = ('write', 'append', 'verify')
 
 
 def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, identifier='V02'):
@@ -35,29 +33,11 @@ def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, ident
         names.append('native-ntfs-ready')
     if filesystem == 'ufs2':
         names.extend(('corrected-ufs2-driver-match', 'ufs-formatter-ready'))
-    names.extend(('pinned-inputs-match', 'native-inventory-readable', f'plain-{filesystem}-backing', 'create-terminal-protocol'))
-    checks = [assertion(name) for name in names]
-    checks.extend((assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
-    for phase in PHASES:
-        checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
-                       assertion(phase + '-mount-identified')))
-        for action in directory_payload_actions(phase):
-            checks.append(assertion(phase + '-payload-' + action))
-        if phase == 'write':
-            checks.extend(assertion('namespace-payload-' + action) for action in directory_payload_actions('namespace'))
-        if phase == 'verify':
-            checks.extend(assertion(name) for name in ('directory-owner-access', 'directory-unrelated-access-denied',
-                                                       'directory-feature-observations-recorded'))
-        checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
-                       assertion(phase + '-detached')))
-    checks.extend(assertion(name) for name in (f'plain-{filesystem}-retired', 'native-inventory-restored', 'cleanup-complete'))
-    recipe['assertions'] = checks
+    recipe['assertions'] = directory_lifecycle_assertions(filesystem, names)
     return recipe
 
 
 class LinuxDirectoryLifecycle(LinuxPreferences):
-    reopen = False
-
     def __init__(self, case, inputs, identity, state, owner):
         super().__init__(case, inputs, identity, state, owner)
         try:
@@ -65,42 +45,10 @@ class LinuxDirectoryLifecycle(LinuxPreferences):
         except (OSError, KeyError, ValueError) as error:
             case.block('setup', {'capability': 'unrelated-account', 'problem': str(error)})
 
-    def cli_argv(self, action, operands):
-        if action == 'mount' and self.reopen:
-            return [self.cli, action, '--type', 'auto', *map(str, operands)]
-        return super().cli_argv(action, operands)
-
-    def payload(self, phase, mount):
-        return execute_directory_payload(self, phase, mount)
-
     def exercise(self, secret):
-        case = self.case
-        self.create_vault(secret)
-        for phase in PHASES:
-            self.reopen = phase != 'write'
-            self.terminal(phase, 'mount', [self.vault, self.point], secret)
-            try:
-                native = self.observe_mount()
-                case.add_evidence(phase + '-native-mount', native)
-                matches = self.backing_action('observe', phase + '-backing') == self.backing
-            except (OSError, ValueError, TypeError, KeyError) as error:
-                case.add_evidence(phase + '-mount-error', {'problem': str(error)})
-                matches = False
-            case.check(phase + '-mount-identified', matches)
-            self.payload(phase, native)
-            if phase == 'write':
-                self.payload('namespace', native)
-            if phase == 'verify':
-                directory_access_and_features(self, native, self.unrelated)
-            try:
-                matches = (self.observe_mount() == native
-                           and self.backing_action('observe', phase + '-backing-before-close') == self.backing)
-            except (OSError, ValueError, TypeError, KeyError) as error:
-                case.add_evidence(phase + '-close-mount-error', {'problem': str(error)})
-                matches = False
-            case.check(phase + '-volume-before-close', matches)
-            case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
-            case.check(phase + '-detached', not os.path.ismount(self.point) and not self.session_remains())
+        def observe(lifecycle, mount):
+            directory_access_and_features(lifecycle, mount, lifecycle.unrelated)
+        return exercise_directory_lifecycle(self, secret, observe)
 
 
 def linux_directory_lifecycle_case(case, inputs, identity, state, owner, archive):

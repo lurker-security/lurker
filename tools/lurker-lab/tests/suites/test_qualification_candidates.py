@@ -131,6 +131,20 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('bsd-unrelated-access-denied'), steps.index('bsd-filesystem-features-recorded'))
             self.assertLess(steps.index('bsd-filesystem-features-recorded'), steps.index('close-verify-completed'))
 
+    def test_bsd_directory_lifecycle_uses_the_assigned_native_backings_and_ordered_payload(self):
+        hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
+        catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-directory-storage')
+        self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
+        routes = [row for row in rows if row['id'] == 'V02']
+        self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
+                         {'dragonflybsd': 3, 'freebsd': 3, 'netbsd': 1, 'openbsd': 1})
+        for row in routes:
+            self.assertIn(row['key'], storage_scope_keys(row['host']))
+            steps = row['assertions']
+            self.assertLess(steps.index('write-payload-phase-complete'), steps.index('namespace-payload-protected-before'))
+            self.assertLess(steps.index('verify-payload-phase-complete'), steps.index('directory-unrelated-access-denied'))
+            self.assertLess(steps.index('directory-feature-observations-recorded'), steps.index('verify-close-exit'))
+
     def test_registered_bsd_file_cases_enter_the_default_native_fixture(self):
         families = ((DragonFlyStorageFixture, 'dragonflybsd', 'DragonFly', 'x86_64', '/usr/local/bin/sudo', ('V01', 'V04', 'V05', 'V06')),
                     (NetBSDStorageFixture, 'netbsd', 'NetBSD', 'amd64', '/usr/pkg/bin/sudo', ('V01', 'V04', 'V05', 'V06')),
