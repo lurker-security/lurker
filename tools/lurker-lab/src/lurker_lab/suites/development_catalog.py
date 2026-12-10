@@ -19,7 +19,8 @@ from .linux_directory_duplicate import linux_directory_duplicate_recipe
 from .linux_directory_refusal import linux_directory_refusal_recipe
 from .linux_directory_wrong_credential import linux_directory_wrong_credential_recipe
 from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
-from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
+from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_profile_recipe,
+                                  freebsd_preferences_recipe)
 from .dragonfly_preferences import dragonfly_preferences_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
@@ -318,11 +319,11 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(netbsd_cryfs_profile_recipe())
             elif host == 'macos':
                 additions.extend(macos_directory_profile_recipe(backend) for backend in PROFILE_READERS)
+            elif host == 'freebsd':
+                additions.extend(freebsd_directory_profile_recipe(backend) for backend in DIRECTORY_PROFILE_READERS)
+                additions.extend(freebsd_pefs_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
             else:
-                preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
-                additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)
-                if host == 'freebsd':
-                    additions.extend(freebsd_pefs_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
+                additions.extend(directory_profile_recipe(dragonfly_preferences_recipe(backend)) for backend in PROFILE_READERS)
         if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))

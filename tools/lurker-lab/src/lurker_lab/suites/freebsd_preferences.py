@@ -1,9 +1,11 @@
 """Run installed R02 directory engines on their plain FreeBSD UFS2 backing."""
 
 import os
+from pathlib import Path
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
 from .directory_duplicate import directory_duplicate_recipe
@@ -18,6 +20,7 @@ from .freebsd_plain_ufs2 import administrator_plain_ufs2_source
 from .freebsd_state import storage_restored
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
+from .pkg_guard import root_path
 from .pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .qualification_scope import DIRECTORY_ENGINES
@@ -25,12 +28,19 @@ from .qualification_scope import DIRECTORY_ENGINES
 
 OPERATION = 'freebsd-preferences'
 BACKENDS = (*DIRECTORY_ENGINES, 'pefs')
+CRYFS_BINARY = Path('/usr/local/libexec/lurker/backends/cryfs')
 
 
 def freebsd_preferences_recipe(backend):
     if backend not in BACKENDS:
         raise ValueError('FreeBSD R02 requires an assigned directory engine')
     return directory_preferences_recipe('freebsd', backend, 'ufs2', OPERATION)
+
+
+def freebsd_directory_profile_recipe(backend):
+    preferences = freebsd_preferences_recipe(backend)
+    profile_recipe = cryfs_profile_recipe if backend == 'cryfs' else directory_profile_recipe
+    return profile_recipe(preferences)
 
 
 def registered_mount_matches(identity, mount):
@@ -60,6 +70,13 @@ class FreeBSDPreferences(DirectoryPreferences):
             case.block('setup', {'capability': 'freebsd.ufs2-preferences-tools', 'problem': str(error)})
         self.program = administrator_plain_ufs2_source()
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
+        self.installed = state['installed']
+
+    def exercise_create_profile(self, secret):
+        if self.backend == 'cryfs':
+            inspect_cryfs_create_profile(self, secret, CRYFS_BINARY, self.installed, root_path)
+        else:
+            super().exercise_create_profile(secret)
 
     def cli_argv(self, action, operands):
         command = super().cli_argv(action, operands)
@@ -99,7 +116,7 @@ def freebsd_preferences_case(case, inputs, identity, state, owner, archive=None)
     elif case.recipe['id'] == 'V07':
         expected = directory_destination_recipe(expected)
     elif case.recipe['id'] == 'V09':
-        expected = directory_profile_recipe(expected)
+        expected = freebsd_directory_profile_recipe(case.recipe['parameters']['backend'])
     if (identity.system != 'FreeBSD' or platform.system() != 'FreeBSD' or identity.host_id != 'freebsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
