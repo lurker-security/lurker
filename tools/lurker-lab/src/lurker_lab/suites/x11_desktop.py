@@ -156,7 +156,7 @@ def run_desktop(request, *, workflow=None):
             raise QueryUnavailable("desktop-server-birth-unavailable")
         ready_deadline = min(deadline, time.monotonic() + 20)
         while time.monotonic() < ready_deadline and server.poll() is None:
-            code, _ = query("display-ready", [observer, "ready"], timeout=3)
+            code, _ = query("display-ready", [observer, "ready"], timeout=min(10, ready_deadline - time.monotonic()))
             if code == 0:
                 observations["display_ready"] = True
                 break
@@ -229,12 +229,20 @@ def run_desktop(request, *, workflow=None):
                     observations.setdefault("normal_close_sent", False)
             if app is not None:
                 observations["desktop_exit"] = app.poll()
-            if server is not None and server.poll() is None and (app is None or app.poll() is not None) and not pending_query:
+            if (server is not None and server.poll() is None
+                    and (app is None or app.poll() is not None and not pending_query)):
                 server.terminate()
                 try:
                     server.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     pass
+            if app is None:
+                for process, record, _ in children:
+                    if record['role'] == 'display-ready' and process.poll() is None:
+                        try:
+                            process.wait(timeout=3)
+                        except subprocess.TimeoutExpired:
+                            break
             result["retained"] = [record for process, record, _ in children if process.poll() is None]
             if input_owner is not None:
                 result["inputs"] = deepcopy(input_owner.observations)
