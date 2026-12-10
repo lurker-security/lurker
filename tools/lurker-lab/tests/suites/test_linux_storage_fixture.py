@@ -131,6 +131,29 @@ class StorageFixtureControls(unittest.TestCase):
             with self.assertRaises(ValueError):self.action('observe-open-write')
         self.assertEqual(self.action('retire')['state']['status'],'retired')
 
+    def test_veracrypt_zfs_fixture_resolves_the_pool_name_as_a_mapper(self):
+        self.owner['host_id'] = 'ubuntu'
+
+        def action(name):
+            request = self.request | {'action': name, 'filesystem': {'type': 'zfs'}}
+            return storage_fixture_operation(request, native_filesystem='zfs', luks_format='tcrypt')
+
+        claim = action('prepare')['claim']
+        Path(claim['image']).write_bytes(b'inert')
+        source, profile = {'device': 1, 'inode': 2}, {'format': 'tcrypt'}
+        self.probe.return_value = source, profile
+        action('bind-source')
+        mount = {'filesystem': 'zfs', 'source': 'lurker_image_123', 'root': {
+            'uid': os.getuid(), 'gid': os.getgid(), 'mode': 0o40700}}
+        mapper = {'loop': '/dev/loop7'}
+        chain = {'mapper': mapper, 'mount': mount, 'profile': profile, 'zfs': {'filesystem_id': '123:456'}}
+        module = 'lurker_lab.suites.linux_storage_fixture.'
+        with (patch(module + 'linux_mount_identity', return_value=mount),
+              patch('lurker_lab.suites.linux_storage_identity.linux_mapper_identity', return_value=mapper) as lookup,
+              patch(module + 'observe_linux_storage', return_value=chain)):
+            self.assertEqual(action('observe-open-write')['state']['current_chain'], chain)
+            lookup.assert_called_once_with('/dev/mapper/lurker_image_123', luks_format='tcrypt')
+
     def test_foreign_owner_unknown_device_and_force_selectors_refuse(self):
         self.action('prepare');self.guard.reset_mock()
         for change in ({'schema':True},{'transaction':'../outside'},{'force':True},{'image':'/dev/sda'},{'action':'format'}):

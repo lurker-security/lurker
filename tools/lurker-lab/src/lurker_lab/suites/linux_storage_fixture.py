@@ -8,7 +8,8 @@ from .linux_guard import guard_owner,root_directory,root_path,save_record
 from .linux_loop_identity import storage_source_record
 from .linux_btrfs_identity import linux_btrfs_identity
 from .linux_storage_identity import (administrator_storage_source, linux_mapper_identity, linux_profile_mapper,
-                                     linux_storage_route, observe_linux_storage, read_tcrypt_geometry, require_storage_format)
+                                     linux_storage_route, linux_tcrypt_mount_mapper, observe_linux_storage,
+                                     read_tcrypt_geometry, require_storage_format)
 from .linux_process_identity import linux_process_stat
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity
@@ -203,7 +204,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
                     btrfs=linux_btrfs_identity(mount_descriptor)
                     mapper=linux_mapper_identity(btrfs['device_path'],luks_format=luks_format)
                 elif luks_format == 'tcrypt':
-                    mapper=linux_mapper_identity(mounted['source'],luks_format=luks_format)
+                    mapper=linux_tcrypt_mount_mapper(mounted,kind)
                 else:
                     mapper=linux_profile_mapper(profile,luks_format=luks_format)
             finally:os.close(mount_descriptor)

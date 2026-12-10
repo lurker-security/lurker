@@ -152,9 +152,18 @@ def linux_profile_mapper(profile, *, luks_format='luks2'):
     return matches[0]
 
 
-def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format='luks2'):
+def linux_tcrypt_mount_mapper(mount, kind):
     import re
 
+    source = mount['source']
+    if kind == 'zfs':
+        if mount['filesystem'] != 'zfs' or re.fullmatch(r'lurker_[A-Za-z0-9_-]{1,120}', source) is None:
+            raise ValueError('The OpenZFS mount lacks the original VeraCrypt pool name')
+        source = '/dev/mapper/' + source
+    return linux_mapper_identity(source, luks_format='tcrypt')
+
+
+def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format='luks2'):
     kind = route["type"]
     if kind == "btrfs":
         if mount["filesystem"] != "btrfs":
@@ -165,12 +174,7 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
             raise ValueError("native Btrfs backing does not match the mapper extent")
     else:
         if luks_format == 'tcrypt':
-            source = mount['source']
-            if kind == 'zfs':
-                if re.fullmatch(r'lurker_[A-Za-z0-9_-]{1,120}', source) is None:
-                    raise ValueError('The OpenZFS mount lacks the original VeraCrypt pool name')
-                source = '/dev/mapper/' + source
-            mapper = linux_mapper_identity(source, luks_format=luks_format)
+            mapper = linux_tcrypt_mount_mapper(mount, kind)
         else:
             mapper = linux_profile_mapper(profile, luks_format=luks_format)
         if kind == "ufs1":
@@ -311,7 +315,7 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
     if luks_format == 'luks1':
         functions += [decode_luks1_profile, read_luks1_profile]
     elif luks_format == 'tcrypt':
-        functions.append(read_tcrypt_geometry)
+        functions.extend((read_tcrypt_geometry, linux_tcrypt_mount_mapper))
     if allow_ufs or native_filesystem:
         functions.append(linux_profile_mapper)
     if allow_ufs:
