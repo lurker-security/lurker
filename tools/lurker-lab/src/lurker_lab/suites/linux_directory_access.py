@@ -7,7 +7,7 @@ from .bundles import load_json
 from .linux_btrfs_features import observe_file_features
 from .mount_paths import open_mount_directory
 from .mounted_identity import MountGuard
-from .opensuse_ufs2_access import UNRELATED_ACCESS, unrelated_access_denied
+from .opensuse_ufs2_access import unrelated_access_denied, unrelated_command
 from .payload_files import PAYLOAD_DIRECTORY
 
 
@@ -30,9 +30,8 @@ def observe_unrelated_directory_access(lifecycle, account):
         # Change only the synthetic mount parent. The private case tree still
         # prevents other users from reaching this directory by absolute path.
         os.fchmod(descriptor, 0o711)
-        argv = [lifecycle.sudo, '-n', '--', '/usr/bin/setpriv', '--reuid', str(account.pw_uid),
-                '--regid', str(account.pw_gid), '--clear-groups', '--no-new-privs', '--', lifecycle.admin,
-                '-I', '-S', '-B', '-c', UNRELATED_ACCESS, str(lifecycle.point), PAYLOAD_DIRECTORY, 'inherited-parent']
+        argv = unrelated_command(lifecycle.sudo, lifecycle.admin, account, lifecycle.point,
+                                 PAYLOAD_DIRECTORY, 'inherited-parent')
         operation = case.operation('directory-unrelated-access', argv, parent, lifecycle.environment, timeout_seconds=30)
         if operation['status'] != 'completed' or operation['exit'] != 0 or case.retained:
             return None

@@ -88,10 +88,44 @@ def unrelated_account():
     account = pwd.getpwnam("nobody")
     if (account.pw_uid in {0, os.getuid()} or account.pw_gid in {0, os.getgid(), *os.getgroups()}):
         raise ValueError("Linux access check requires an unprivileged account with distinct UID and GID")
-    tool = root_path("/usr/bin/setpriv")
-    if not os.access(tool, os.X_OK):
-        raise ValueError("Linux access check requires the native setpriv command")
     return account
+
+
+DROP_LOGIN_PRIVILEGES = r"""
+import ctypes as c
+import os
+import sys
+
+uid, gid = map(int, sys.argv[1:3])
+if os.geteuid() != 0 or min(uid, gid) <= 0:
+    raise ValueError('Login probe requires root and a non-root target identity')
+prctl = c.CDLL(None, use_errno=True).prctl
+prctl.restype = c.c_int
+prctl.argtypes = [c.c_int, c.c_ulong, c.c_ulong, c.c_ulong, c.c_ulong]
+if prctl(38, 1, 0, 0, 0) != 0:  # PR_SET_NO_NEW_PRIVS
+    raise OSError(c.get_errno(), 'Could not disable new privileges')
+os.setgroups([])
+os.setresgid(gid, gid, gid)
+os.setresuid(uid, uid, uid)
+if os.getresuid() != (uid, uid, uid) or os.getresgid() != (gid, gid, gid) or os.getgroups():
+    raise ValueError('Linux access probe did not drop all administrator privileges')
+os.execv(sys.executable, [sys.executable, *sys.argv[3:]])
+"""
+
+
+def unrelated_command(sudo, python, account, *paths):
+    launcher = [sudo, '-n', '--']
+    identity = [str(account.pw_uid), str(account.pw_gid)]
+    probe = ['-I', '-S', '-B', '-c', UNRELATED_ACCESS, *map(str, paths)]
+    setpriv = '/usr/bin/setpriv'
+    if os.path.lexists(setpriv):
+        tool = root_path(setpriv)
+        if not os.access(tool, os.X_OK):
+            raise ValueError('The installed setpriv command is not executable')
+        return [*launcher, str(tool), '--reuid', identity[0], '--regid', identity[1],
+                '--clear-groups', '--no-new-privs', '--', python, *probe]
+    protected_python = str(root_path(python, single=False))
+    return [*launcher, protected_python, '-I', '-S', '-B', '-c', DROP_LOGIN_PRIVILEGES, *identity, *probe]
 
 
 def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="verify"):
@@ -138,16 +172,12 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="
             and stat.S_IMODE(page["mode"]) in private_file_modes
             and all(page[key] == expected[key] for key in ("bytes", "sha256")),
         )
-        argv = [
-            fixture.identity.sudo, "-n", "--", "/usr/bin/setpriv", "--reuid", str(account.pw_uid),
-            "--regid", str(account.pw_gid), "--clear-groups", "--no-new-privs", "--",
-            fixture.python, "-I", "-S", "-B", "-c", UNRELATED_ACCESS, guard.path, PAYLOAD_DIRECTORY,
-        ]
         try:
+            argv = unrelated_command(fixture.identity.sudo, fixture.python, account, guard.path, PAYLOAD_DIRECTORY)
             label = f"unrelated-{filesystem}-{phase}-access" if filesystem == "ntfs" else f"unrelated-{filesystem}-access"
             operation = case.operation(label, argv, case.work, fixture.environment,
                                        timeout_seconds=30)
-        except OSError as error:
+        except (OSError, ValueError) as error:
             case.add_evidence(unrelated_log, {"error": str(error)})
             case.check(unrelated_assertion, False)
             return
