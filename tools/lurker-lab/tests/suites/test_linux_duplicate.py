@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.linux_duplicate import ALIAS, TARGET, observe_linux_duplicate_opens
-from lurker_lab.suites.linux_duplicate_recipe import DUPLICATE_ASSERTIONS, linux_duplicate_recipe
+from lurker_lab.suites.storage_duplicate import ALIAS, TARGET, observe_file_duplicate_opens
+from lurker_lab.suites.storage_duplicate_recipe import DUPLICATE_ASSERTIONS, linux_duplicate_recipe
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_payload import PayloadMismatch
@@ -30,7 +30,7 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.guard.__enter__.return_value = self.guard
         self.guard.check.return_value = mount
         self.fixture = SimpleNamespace(case=self.case, uncertain=False,
-            identity=SimpleNamespace(host_id='debian', uid=os.getuid()), inputs=object(), environment={},
+            identity=SimpleNamespace(host_id='debian', system='Linux', uid=os.getuid()), inputs=object(), environment={},
             claim={'image': str(self.image), 'source': self.original, 'source_parent': str(self.parent),
                    'source_parent_identity': mount_root_metadata(self.parent.stat())},
             state={'status': 'open', 'next_phase': 0, 'current_chain': {'mount': mount}},
@@ -40,7 +40,7 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.inventory = {'valid': True, 'mounts': [mount], 'devices': ['loop0']}
         self.payload = {'all_bytes_match': True, 'files': {'example': {'sha256': 'a' * 64}}}
         self.inputs = {'example': b'pinned payload'}
-        module = 'lurker_lab.suites.linux_duplicate.'
+        module = 'lurker_lab.suites.storage_duplicate.'
         self.capture = self.enterContext(patch(module + 'capture_storage', return_value=(None, self.inventory)))
         self.snapshot = self.enterContext(patch(module + 'protected_payload_snapshot', return_value=self.payload))
         self.load = self.enterContext(patch(module + 'load_payload_inputs', return_value=self.inputs))
@@ -54,7 +54,7 @@ class LinuxDuplicateControls(unittest.TestCase):
             raise CaseFailed(name)
 
     def run_case(self):
-        observe_linux_duplicate_opens(self.case, self.frontend, self.fixture, self.parent)
+        observe_file_duplicate_opens(self.case, self.frontend, self.fixture, self.parent)
 
     def test_original_and_real_alias_use_a_separate_empty_destination_without_credentials(self):
         def observe(label, argv, *_args, **kwargs):
@@ -90,9 +90,32 @@ class LinuxDuplicateControls(unittest.TestCase):
         self.assertEqual(list(self.parent.iterdir()), [self.image])
         self.assertFalse(self.fixture.uncertain)
 
+    def test_netbsd_duplicate_attempts_keep_the_original_sidecar_and_use_a_short_target(self):
+        from lurker_lab.suites.storage_duplicate_recipe import bsd_duplicate_recipe
+
+        self.fixture.identity = SimpleNamespace(host_id='netbsd', system='NetBSD', uid=os.getuid())
+        self.case.recipe = bsd_duplicate_recipe('netbsd')
+        offset = next(index for index, row in enumerate(self.case.recipe['assertions']) if row['id'] == DUPLICATE_ASSERTIONS[0])
+        self.case.steps = self.case.recipe['assertions'][:offset]
+        sidecar = self.parent / 'image.cgdparams'
+        sidecar.write_bytes(b'private fixture')
+        profile = {'sha256': 'a' * 64}
+        self.fixture.claim.update(gid=os.getgid(), profile={'sidecar': profile})
+
+        def reject(_label, argv, *_args, **_kwargs):
+            self.assertEqual(Path(argv[-1]), self.parent / 'dup')
+            self.assertEqual(sidecar.read_bytes(), b'private fixture')
+            return self.terminal | {'diagnostics': {'native-session-held': True}}
+
+        self.case.private_operation.side_effect = reject
+        with patch('lurker_lab.suites.storage_duplicate.read_cgd_sidecar', return_value=profile) as observe:
+            self.run_case()
+        self.assertEqual(observe.call_count, 4)
+        self.assertEqual(set(self.parent.iterdir()), {self.image, sidecar})
+
     def test_luks1_fixture_requires_its_own_duplicate_case(self):
         self.fixture.claim['luks_format'] = 'luks1'
-        with self.assertRaisesRegex(ValueError, 'original open LUKS fixture'):
+        with self.assertRaisesRegex(ValueError, 'original open native file vault'):
             self.run_case()
         self.case.private_operation.assert_not_called()
 

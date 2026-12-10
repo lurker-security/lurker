@@ -33,7 +33,9 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
         from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
         return linux_luks_refusal_recipe(host, backend=linux_backend)
     if identifier == 'V05':
-        from .linux_duplicate_recipe import linux_duplicate_recipe
+        from .storage_duplicate_recipe import bsd_duplicate_recipe, linux_duplicate_recipe
+        if host in {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
+            return bsd_duplicate_recipe(host, backend)
         return linux_duplicate_recipe(host, backend=linux_backend)
     if identifier in {'V06', 'R04'}:
         from .storage_busy_recipe import bsd_busy_recipe, linux_busy_recipe

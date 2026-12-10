@@ -16,7 +16,7 @@ from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter
 from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features,
                                    observe_ntfs_features, observe_ufs2_features, observe_xfs_features)
-from .linux_duplicate import observe_linux_duplicate_opens
+from .storage_duplicate import observe_file_duplicate_opens
 from .linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
 from .linux_luks_refusal import observe_wrong_luks_passphrase
@@ -302,7 +302,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                 if phase == 'write':
                     storage_payload_case(case, inputs, fixture, payloads, 'namespace')
                     if expected['id'] == 'V05':
-                        observe_linux_duplicate_opens(case, frontend, fixture, payloads)
+                        observe_file_duplicate_opens(case, frontend, fixture, payloads)
                     elif expected['id'] in {'V06', 'R04'}:
                         observe_busy_close(case, frontend, fixture, payloads)
                 if d05 and phase=='verify':

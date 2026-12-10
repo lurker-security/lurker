@@ -1,33 +1,37 @@
-"""Request two credential-free opens against the original mounted Linux vault."""
+"""Request two credential-free opens against the original mounted file vault."""
 
 import os
 
 from .age_passphrase import terminal_check
 from .installed_helper import installed_package_unchanged
-from .linux_duplicate_recipe import DUPLICATE_ASSERTIONS, DUPLICATE_INPUTS, linux_duplicate_recipe
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import protected_payload_snapshot
+from .netbsd_cgd_parameters import read_cgd_sidecar
 from .payload_inputs import load_payload_inputs
+from .storage_duplicate_recipe import DUPLICATE_ASSERTIONS, DUPLICATE_INPUTS
 from .storage_inventory import capture_storage
+from .storage_recipe import storage_case_recipe
 
 
 ALIAS = 'duplicate-source'
 TARGET = 'duplicate-mount'
 
 
-def observe_linux_duplicate_opens(case, frontend, fixture, input_directory):
+def observe_file_duplicate_opens(case, frontend, fixture, input_directory):
     case.guard()
     offset = len(case.steps)
     claim = fixture.claim
-    backend = 'luks1' if claim.get('luks_format') == 'luks1' else 'luks'
-    if (case.recipe != linux_duplicate_recipe(fixture.identity.host_id, backend=backend)
+    profile = case.recipe['parameters']['profile']
+    backend = profile['backend']
+    if (case.recipe != storage_case_recipe(fixture.identity.host_id, 'V05', backend=backend)
+            or (claim.get('luks_format') == 'luks1') != (backend == 'luks1')
             or case.status != 'PASS' or case.retained or fixture.case is not case or fixture.uncertain
             or [step['id'] for step in case.recipe['assertions'][offset:offset + len(DUPLICATE_ASSERTIONS)]]
             != list(DUPLICATE_ASSERTIONS)
             or fixture.state['status'] != 'open' or fixture.state['next_phase'] != 0
             or frontend.last_dispatched != 'open-write' or frontend.next_action != 2):
-        raise ValueError('Duplicate V05 requires its original open LUKS fixture')
+        raise ValueError('Duplicate V05 requires its original open native file vault')
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('duplicate-installed-source', installed)
     case.check(DUPLICATE_ASSERTIONS[0], installed.get('bytes_match') is True and installed.get('admin_owned') is True)
@@ -48,16 +52,20 @@ def probe_duplicate_sources(case, frontend, fixture, guard, parent, payloads):
     mount = guard.check(writable=True)
     payload = protected_payload_snapshot(guard, payloads, 'write')
     _, inventory = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, 'duplicate-before')
+    netbsd = fixture.identity.system == 'NetBSD'
+    names = {'image', 'image.cgdparams'} if netbsd else {'image'}
     case.check('duplicate-fixture-ready', inventory.get('valid') is True
                and mount == fixture.state['current_chain']['mount']
                and payload.get('all_bytes_match') is True
                and mount_root_metadata(os.fstat(parent)) == claim['source_parent_identity']
-               and source_record(parent, 'image') == source and os.listdir(parent) == ['image'])
+               and source_record(parent, 'image') == source and set(os.listdir(parent)) == names
+               and original_sidecar(fixture, parent))
 
     # The second destination must be an independently owned, empty directory.
     # Using the active mountpoint could hide a broken source-ownership check.
-    os.mkdir(TARGET, 0o700, dir_fd=parent)
-    target = source_parent + '/' + TARGET
+    leaf = TARGET if fixture.identity.system == 'Linux' else 'dup'
+    os.mkdir(leaf, 0o700, dir_fd=parent)
+    target = source_parent + '/' + leaf
     descriptor = None
     alias_created = False
     retired = False
@@ -75,7 +83,7 @@ def probe_duplicate_sources(case, frontend, fixture, guard, parent, payloads):
                     raise ValueError('Duplicate V05 alias differs from the original source inode')
             expected = alias_source if hardlink else source
             image = source_parent + '/' + ALIAS if hardlink else claim['image']
-            if source_record(parent, 'image') != expected or not target_unchanged(parent, descriptor):
+            if source_record(parent, 'image') != expected or not target_unchanged(parent, descriptor, leaf):
                 raise ValueError('Duplicate V05 fixture changed before its request')
             check_duplicate_open(case, frontend, fixture, guard, parent, descriptor, label, image, target,
                                  expected, mount, payloads, payload, inventory)
@@ -84,9 +92,9 @@ def probe_duplicate_sources(case, frontend, fixture, guard, parent, payloads):
             if not fixture.uncertain and not case.retained and descriptor is not None:
                 if alias_created and source_record(parent, ALIAS) == source_record(parent, 'image') == alias_source:
                     os.unlink(ALIAS, dir_fd=parent)
-                if target_unchanged(parent, descriptor) and source_record(parent, 'image') == source:
-                    os.rmdir(TARGET, dir_fd=parent)
-                    retired = os.listdir(parent) == ['image']
+                if target_unchanged(parent, descriptor, leaf) and source_record(parent, 'image') == source:
+                    os.rmdir(leaf, dir_fd=parent)
+                    retired = set(os.listdir(parent)) == names and original_sidecar(fixture, parent)
         finally:
             if descriptor is not None:
                 os.close(descriptor)
@@ -100,8 +108,15 @@ def source_record(parent, name):
     return storage_source_record(os.stat(name, dir_fd=parent, follow_symlinks=False))
 
 
-def target_unchanged(parent, descriptor):
-    return (mount_root_metadata(os.stat(TARGET, dir_fd=parent, follow_symlinks=False))
+def original_sidecar(fixture, parent):
+    if fixture.identity.system != 'NetBSD':
+        return True
+    claim = fixture.claim
+    return read_cgd_sidecar(parent, 'image', fixture.identity.uid, claim['gid'], verification='ffs') == claim['profile']['sidecar']
+
+
+def target_unchanged(parent, descriptor, leaf):
+    return (mount_root_metadata(os.stat(leaf, dir_fd=parent, follow_symlinks=False))
             == mount_root_metadata(os.fstat(descriptor)) and not os.listdir(descriptor))
 
 
@@ -115,8 +130,9 @@ def check_duplicate_open(case, frontend, fixture, guard, parent, descriptor, lab
         result = case.private_operation(name, argv, case.work, fixture.environment, fixture.inputs, timeout_seconds=90)
         if result['status'] == 'completed' and not case.retained:
             _, current = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, name + '-after')
-            stable = (current == inventory and target_unchanged(parent, descriptor)
-                      and source_record(parent, 'image') == expected and guard.check(writable=True) == mount)
+            stable = (current == inventory and target_unchanged(parent, descriptor, os.path.basename(target))
+                      and source_record(parent, 'image') == expected and original_sidecar(fixture, parent)
+                      and guard.check(writable=True) == mount)
             if stable:
                 observed = protected_payload_snapshot(guard, payloads, 'write')
                 data_match = observed == payload

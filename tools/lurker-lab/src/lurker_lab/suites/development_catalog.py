@@ -37,7 +37,7 @@ from .helper_recipe import helper_smoke_recipe
 from .linux_block_file_recipe import linux_block_file_recipe
 from .linux_btrfs_recipe import linux_btrfs_recipe
 from .storage_busy_recipe import bsd_busy_recipe, linux_busy_recipe
-from .linux_duplicate_recipe import linux_duplicate_recipe
+from .storage_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
 from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, freebsd_keyfile_regression_recipe,
@@ -292,6 +292,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
             if host in BSD_STORAGE_HOSTS:
+                additions.append(storage_case_recipe(host, 'V05'))
                 additions.append(storage_case_recipe(host, 'V06'))
             if host in BSD_DESTINATION_ROUTES:
                 additions.extend(bsd_destination_recipe(host, backend) for backend in BSD_DESTINATION_ROUTES[host])
