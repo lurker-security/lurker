@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.linux_exfat_identity import decode_exfat_boot_sector, linux_exfat_identity
+from lurker_lab.suites.linux_storage_identity import administrator_storage_source, linux_storage_route
 
 
 class LinuxExfatIdentityTests(unittest.TestCase):
@@ -31,3 +32,14 @@ class LinuxExfatIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'writable mapper'):
                 linux_exfat_identity(mount, mapper)
         opening.assert_not_called()
+
+    def test_administrator_observer_only_accepts_a_frozen_exfat_route(self):
+        request = {'filesystem': {'type': 'exfat'}}
+        owner = {'host_id': 'debian'}
+        self.assertEqual(linux_storage_route(request, owner, native_filesystem='exfat'), request['filesystem'])
+        with self.assertRaisesRegex(ValueError, 'frozen observer'):
+            linux_storage_route(request, owner, native_filesystem='ntfs')
+        for luks_format in ('luks1', 'luks2'):
+            source = administrator_storage_source(native_filesystem='exfat', luks_format=luks_format)
+            self.assertIn('def decode_exfat_boot_sector', source)
+            compile(source, '<exfat observer>', 'exec')

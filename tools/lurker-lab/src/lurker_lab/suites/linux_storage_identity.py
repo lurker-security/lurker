@@ -6,6 +6,7 @@ from lurker_lab.common.records import json_bytes,reject_constant,unique_object
 from .bundles import load_json
 from .linux_btrfs_identity import decode_btrfs_identity,linux_btrfs_identity
 from .linux_crypt_target import decode_crypt_status,linux_crypt_target
+from .linux_exfat_identity import decode_exfat_boot_sector, linux_exfat_identity
 from .linux_ext4_identity import decode_ext4_superblock, linux_ext4_identity
 from .linux_guard import guard_owner,root_path
 from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_source_record
@@ -99,7 +100,7 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
     if not isinstance(route, dict):
         raise ValueError("native storage route is outside its frozen observer")
     kind = route.get("type")
-    if (kind in ("ext4", "xfs", "ntfs") and kind == native_filesystem and set(route) == {"type"}
+    if (kind in ("ext4", "xfs", "ntfs", "exfat") and kind == native_filesystem and set(route) == {"type"}
             and owner.get("host_id") in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}):
         return route
     if not allow_ufs:
@@ -169,6 +170,8 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
             filesystem = linux_xfs_identity(mount, mapper)
         elif kind == "ntfs":
             filesystem = linux_ntfs_identity(mount, mapper)
+        elif kind == "exfat":
+            filesystem = linux_exfat_identity(mount, mapper)
         else:
             raise ValueError("unknown native storage filesystem")
     return filesystem, mapper
@@ -216,7 +219,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     if (luks_format not in {'luks1','luks2','tcrypt'}
-            or luks_format == 'luks1' and (allow_ufs or kind not in {'btrfs','ext4','xfs','ntfs'})
+            or luks_format == 'luks1' and (allow_ufs or kind not in {'btrfs','ext4','xfs','ntfs','exfat'})
             or luks_format == 'tcrypt' and (allow_ufs or kind != 'btrfs')):
         raise ValueError('native storage format is outside its frozen filesystem route')
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
@@ -268,7 +271,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
 
 
 def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
-    if native_filesystem not in (None, "ext4", "xfs", "ntfs"):
+    if native_filesystem not in (None, "ext4", "xfs", "ntfs", "exfat"):
         raise ValueError("unknown native Linux block filesystem")
     if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and allow_ufs
             or luks_format == 'tcrypt' and native_filesystem is not None):
@@ -294,6 +297,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
         functions += [observe_mapper_superblock, decode_xfs_superblock, linux_xfs_identity]
     if native_filesystem == "ntfs":
         functions += [observe_mapper_superblock, decode_ntfs_boot_sector, linux_ntfs_identity]
+    if native_filesystem == "exfat":
+        functions += [observe_mapper_superblock, decode_exfat_boot_sector, linux_exfat_identity]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+'\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:
