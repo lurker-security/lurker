@@ -33,6 +33,7 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, r
 
 DRAGONFLY_FIXTURE_SCOPE = 'installed-dragonfly-storage-fixture'
 DRAGONFLY_PHASES = ('write', 'append', 'verify')
+DRAGONFLY_LUKS1_CIPHERS = ('aes', 'serpent', 'twofish')
 
 
 def dragonfly_fixture_directories(claim, mounted):
@@ -62,7 +63,7 @@ def dragonfly_fixture_source(claim):
             if (image['uid'], image['gid'], image['mode'], image['links'], image['bytes']) != (
                     claim['lock']['uid'], claim['gid'], 0o100600, 1, 536870912):
                 raise ValueError('DragonFly fixture differs from the original private login-owned image')
-            profile = read_luks1_profile(descriptor, cipher='aes', system='DragonFly')
+            profile = read_luks1_profile(descriptor, cipher=claim.get('profile_cipher', 'aes'), system='DragonFly')
             if (image != storage_source_record(os.stat('image', dir_fd=parent, follow_symlinks=False))
                     or claim['source'] is not None and (image != claim['source'] or profile != claim['profile'])):
                 raise ValueError('DragonFly fixture image or LUKS1 profile changed')
@@ -86,12 +87,13 @@ def dragonfly_fixture_queries(directory):
     return query
 
 
-def dragonfly_fixture_operation(request, configured_close):
+def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes'):
     fields = {'schema', 'lock', 'transaction', 'action'}
     opens = {'observe-open-' + phase for phase in DRAGONFLY_PHASES}
     closes = {'observe-close-' + phase for phase in DRAGONFLY_PHASES}
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire', 'observe-payload'} | opens | closes
     if (platform.system() != 'DragonFly' or platform.machine() != 'x86_64'
+            or profile_cipher not in DRAGONFLY_LUKS1_CIPHERS or (configured_close and profile_cipher != 'aes')
             or not isinstance(request, dict) or type(request.get('schema')) is not int or request['schema'] != 1
             or not isinstance(request.get('action'), str) or request['action'] not in actions
             or not isinstance(request.get('transaction'), str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
@@ -123,6 +125,8 @@ def dragonfly_fixture_operation(request, configured_close):
                  'image': str(source / 'image'), 'source_parent': str(source), 'mountpoint': str(mountpoint),
                  'source_parent_identity': mount_root_metadata(source.lstat()), 'mountpoint_identity': mount_root_metadata(mountpoint.lstat()),
                  'gid': login.pw_gid, 'configured_close': configured_close, 'luks_format': 'luks1', 'source': None, 'profile': None}
+        if profile_cipher != 'aes':
+            claim['profile_cipher'] = profile_cipher
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_filesystem': None, 'current_chain': None}
         save_record(journal / 'claim.json', claim)
@@ -137,6 +141,7 @@ def dragonfly_fixture_operation(request, configured_close):
         state = load_json(root_path(journal / 'state.json', single=True).read_bytes())
         if (claim['lock'] != owner or claim['scope'] != DRAGONFLY_FIXTURE_SCOPE or claim['transaction'] != transaction
                 or claim['configured_close'] is not configured_close or claim['luks_format'] != 'luks1'
+                or claim.get('profile_cipher', 'aes') != profile_cipher
                 or claim['image'] != str(source / 'image') or claim['source_parent'] != str(source)
                 or claim['mountpoint'] != str(mountpoint) or state['status'] not in {'prepared', 'closed', 'open', 'retired'}
                 or type(state['sequence']) is not int or not 0 <= state['sequence'] < 1000000
@@ -210,11 +215,12 @@ def dragonfly_fixture_operation(request, configured_close):
         os.close(descriptor)
 
 
-def administrator_dragonfly_fixture_source(*, configured_close=False):
+def administrator_dragonfly_fixture_source(*, configured_close=False, profile_cipher='aes'):
     source = ('import fcntl,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
               'from pathlib import Path\n_probe_children=[]\n')
     constants = {'DRAGONFLY_FIXTURE_BASE': DRAGONFLY_FIXTURE_BASE, 'DRAGONFLY_FIXTURE_SCOPE': DRAGONFLY_FIXTURE_SCOPE,
-                 'DRAGONFLY_PHASES': DRAGONFLY_PHASES, 'CONFIGURED_CLOSE': configured_close}
+                 'DRAGONFLY_PHASES': DRAGONFLY_PHASES, 'CONFIGURED_CLOSE': configured_close,
+                 'DRAGONFLY_LUKS1_CIPHERS': DRAGONFLY_LUKS1_CIPHERS, 'PROFILE_CIPHER': profile_cipher}
     source += ''.join(f'{name}={value!r}\n' for name, value in constants.items())
     functions = (unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory,
                  boot_fields, boot_matches, guard_owner, save_record, NativeProbeTimeout, native_query,
@@ -230,7 +236,7 @@ def administrator_dragonfly_fixture_source(*, configured_close=False):
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('DragonFly fixture request exceeds its bound')
- print(json.dumps(dragonfly_fixture_operation(load_json(raw),CONFIGURED_CLOSE),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(dragonfly_fixture_operation(load_json(raw),CONFIGURED_CLOSE,PROFILE_CIPHER),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)

@@ -50,3 +50,17 @@ class DragonFlyStorageFixtureTests(unittest.TestCase):
                 with self.subTest(request=request), self.assertRaises(ValueError):
                     dragonfly_fixture_operation(request, configured_close=True)
             guard.assert_not_called()
+
+    def test_native_authority_takes_cipher_from_frozen_program(self):
+        source = administrator_dragonfly_fixture_source(profile_cipher='twofish')
+        compile(source, 'DragonFly twofish fixture authority', 'exec')
+        self.assertIn("PROFILE_CIPHER='twofish'", source)
+        request = {'schema': 1, 'lock': {}, 'transaction': 'f' * 32, 'action': 'prepare'}
+        with (patch('platform.system', return_value='DragonFly'), patch('platform.machine', return_value='x86_64'),
+              patch('lurker_lab.suites.dragonfly_storage_fixture.guard_owner') as guard):
+            for invalid, cipher in ((request | {'profile_cipher': 'aes'}, 'twofish'), (request, 'unknown')):
+                with self.assertRaises(ValueError):
+                    dragonfly_fixture_operation(invalid, configured_close=False, profile_cipher=cipher)
+            with self.assertRaises(ValueError):
+                dragonfly_fixture_operation(request, configured_close=True, profile_cipher='twofish')
+            guard.assert_not_called()
