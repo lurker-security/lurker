@@ -1,0 +1,228 @@
+"""Run the fixed preferences workload through a verified native directory vault."""
+
+import hashlib
+import os
+from pathlib import Path
+import platform
+import secrets
+import stat
+import sys
+
+from lurker_lab.common.records import json_bytes, sha256_file
+from .age_passphrase import terminal_check
+from .bsd_reader_admin import bounded_regular_file
+from .bundles import load_json
+from .catalog import assertion, key_for
+from .installed import installed_candidate, private_environment
+from .mount_paths import mount_root_metadata
+from .mount_probe import NativeMountProbe
+from .mounted_identity import MountGuard
+from .mounted_preferences import preferences_expected, run_preferences_phase
+from .private_cleanup import cleanup_private_trees
+from .storage_inventory import capture_storage
+
+
+PHASES = ('first', 'second', 'verify')
+
+
+def directory_preferences_recipe(host, backend, filesystem, operation):
+    checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', f'plain-{filesystem}-backing')]
+    checks.extend((assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
+    for phase in PHASES:
+        checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
+                       assertion(phase + '-mount-identified'), assertion(phase + '-preferences-match'),
+                       assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
+                       assertion(phase + '-detached')))
+    checks.extend((assertion(f'plain-{filesystem}-retired'), assertion('native-inventory-restored'), assertion('cleanup-complete')))
+    return {'schema': 1, 'key': f'{host}/R02/{backend}/{filesystem}/backing/file-backed-dir/mixed/cli/passphrase/none/default',
+            'id': 'R02', 'host': host, 'suite': 'regression', 'operation': operation, 'artifact_kind': 'installed',
+            'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')], 'fixture': 'encrypted-directory',
+            'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
+            'parameters': {'backend': backend}, 'assertions': checks}
+
+
+def writable_fuse(mount):
+    kind = mount['filesystem']
+    return (kind == 'fuse' or kind.startswith('fuse.')) and mount['readonly'] is False
+
+
+def login_preferences(request):
+    system = platform.system()
+    required = {'schema', 'phase', 'mount', 'work'}
+    if system == 'FreeBSD':
+        required.add('compiled')
+    if (system not in {'Linux', 'FreeBSD'} or not 0 < os.getuid() == os.geteuid()
+            or not isinstance(request, dict) or set(request) != required
+            or type(request['schema']) is not int or request['schema'] != 1 or request['phase'] not in PHASES):
+        raise ValueError('Preferences require the assigned login and fixed phase request')
+    work, mount = Path(request['work']), request['mount']
+    writable = writable_fuse(mount) if system == 'Linux' else (
+        mount['filesystem'] in {'fusefs', 'pefs'} and mount['readonly'] is False)
+    if (work != work.resolve(strict=True) or mount['mountpoint'] != str(work / 'payload/mount')
+            or mount['system'] != system or not writable):
+        raise ValueError('Preferences require the exact writable mount in the case directory')
+    options = {'probe': NativeMountProbe(request['compiled'])} if system == 'FreeBSD' else {}
+    with MountGuard(mount['mountpoint'], mount, os.getuid(), **options) as guard:
+        records = run_preferences_phase(guard, request['phase'])
+    return {'schema': 1, 'status': 'PASS', 'uid': os.getuid(), 'phase': request['phase'], 'mount': mount, 'records': records}
+
+
+def main():
+    try:
+        data = sys.stdin.buffer.read(65537)
+        if len(data) > 65536:
+            raise ValueError('Preferences request exceeds its size limit')
+        result = login_preferences(load_json(data))
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        sys.stdout.buffer.write(json_bytes({'status': 'FAIL', 'error': str(error)}))
+        return 1
+    sys.stdout.buffer.write(json_bytes(result))
+    return 0
+
+
+def case_sessions(vault, point):
+    root = Path('/tmp') / f'lurker-folders-{os.getuid()}'
+    if not os.path.lexists(root):
+        return []
+    info = root.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError('Directory runtime has unsafe ownership')
+    selected = []
+    for path in root.glob('session-*/session.json'):
+        parent = path.parent.lstat()
+        if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid() or parent.st_mode & 0o077:
+            raise ValueError('Directory session has unsafe ownership')
+        record = load_json(bounded_regular_file(path, 65536))
+        if record.get('source') == str(vault) or record.get('mountpoint') == str(point):
+            selected.append(record)
+    return selected
+
+
+class DirectoryPreferences:
+    compiled = None
+
+    def __init__(self, case, inputs, identity, state, owner):
+        self.case, self.inputs, self.identity = case, inputs, identity
+        self.backend = case.recipe['parameters']['backend']
+        self.cli = installed_candidate(case, state)
+        self.environment = private_environment(case, inputs)
+        self.owner = owner
+        self.transaction = hashlib.sha256((owner['token'] + case.planned['key']).encode()).hexdigest()[:32]
+        self.point = case.work / 'payload/mount'
+        self.backing = self.vault = self.cipher = None
+
+    def cli_argv(self, action, operands):
+        return [self.cli, action, '--type', self.backend, *map(str, operands)]
+
+    def session_remains(self):
+        return self.vault is not None and bool(case_sessions(self.vault, self.point))
+
+    def backing_action(self, action, label, *, cleanup=False):
+        request = {'schema': 1, 'action': action, 'transaction': self.transaction, 'lock': self.owner}
+        argv = [self.sudo, '-n', '--', self.admin, '-I', '-S', '-B', '-c', self.program]
+        command = self.case.cleanup_operation if cleanup else self.case.operation
+        result = command(label, argv, self.case.work, self.environment, timeout_seconds=150, control_input=json_bytes(request))
+        report = load_json(bounded_regular_file(result['log'], 65536))
+        self.case.add_evidence(label + '-observation', report)
+        if (result['status'] != 'completed' or result['exit'] != 0 or self.case.retained
+                or report.get('transaction') != self.transaction):
+            raise ValueError(f'Plain {self.filesystem} {action} did not complete for the assigned fixture')
+        return report
+
+    def terminal(self, label, action, operands, secret):
+        command = self.cli_argv(action, operands)
+        prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
+        result = self.case.private_terminal_operation(label, command, self.case.work, self.environment, self.inputs,
+                                                      prompts, [secret] * len(prompts), timeout_seconds=150)
+        terminal_check(self.case, label + '-terminal-protocol', result)
+        self.case.check(label + '-exit', result['exit'])
+
+    def close_argv(self):
+        return self.cli_argv('unmount', [self.point])
+
+    def payload(self, phase, mount):
+        tools = self.inputs.tools_archive
+        if tools is None or sha256_file(tools) != self.inputs.tools_sha256:
+            raise ValueError('Preferences worker differs from the frozen suite archive')
+        program = ('import sys;sys.path.insert(0,sys.argv.pop(1));'
+                   'from lurker_lab.suites.directory_preferences import main;raise SystemExit(main())')
+        argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', program, str(tools)]
+        request = {'schema': 1, 'phase': phase, 'mount': mount, 'work': str(self.case.work)}
+        if self.compiled is not None:
+            request['compiled'] = self.compiled
+        result = self.case.operation(phase + '-preferences', argv, self.case.work, self.environment, timeout_seconds=120,
+                                     control_input=json_bytes(request))
+        try:
+            report = load_json(bounded_regular_file(result['log'], 65536))
+        except (OSError, ValueError):
+            report = {}
+        self.case.add_evidence(phase + '-preferences-observation', report)
+        expected = {'schema': 1, 'status': 'PASS', 'uid': self.identity.uid, 'phase': phase,
+                    'mount': mount, 'records': preferences_expected(phase)}
+        self.case.check(phase + '-preferences-match', result['exit'] == 0 and not self.case.retained and report == expected,
+                        argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'], log=result['published_log'])
+
+    def exercise(self, secret):
+        case = self.case
+        self.vault = Path(self.backing['directory']['path']) / 'vault'
+        self.terminal('create', 'create', [self.vault], secret)
+        self.cipher = mount_root_metadata(self.vault.lstat())
+        case.check('ciphertext-directory-owned', stat.S_ISDIR(self.cipher['mode']) and self.cipher['uid'] == self.identity.uid
+                   and self.cipher['device'] == self.backing['directory']['device'])
+        self.point.parent.mkdir(mode=0o700)
+        self.point.mkdir(mode=0o700)
+        for phase in PHASES:
+            self.terminal(phase, 'mount', [self.vault, self.point], secret)
+            native = self.observe_mount()
+            case.add_evidence(phase + '-native-mount', native)
+            case.check(phase + '-mount-identified', self.backing_action('observe', phase + '-backing') == self.backing)
+            self.payload(phase, native)
+            case.check(phase + '-volume-before-close', self.observe_mount() == native)
+            case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
+            case.check(phase + '-detached', not os.path.ismount(self.point) and not self.session_remains())
+
+    def cleanup(self, before):
+        case = self.case
+        retired, stable = False, False
+        try:
+            if case.retained:
+                return retired, stable
+            if os.path.ismount(self.point):
+                self.observe_mount()
+                result = case.cleanup_operation('preferences-close-owned', self.close_argv(), case.work, self.environment)
+                if result['exit'] != 0 or case.retained or os.path.ismount(self.point):
+                    return retired, stable
+            if self.session_remains():
+                return retired, stable
+            retired = self.backing_action('retire', 'preferences-retire-backing', cleanup=True)['status'] == 'retired'
+            _, after = capture_storage(case, self.inputs, self.identity, self.environment, 'preferences-storage-after', cleanup=True)
+            stable = self.storage_restored(before, after) and not case.retained
+            return retired, stable
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            case.add_evidence('preferences-cleanup-error', {'problem': str(error)})
+            return retired, stable
+
+    def run(self):
+        case = self.case
+        _, before = capture_storage(case, self.inputs, self.identity, self.environment, 'preferences-storage-before')
+        if before.get('valid') is not True:
+            case.block('setup', {'capability': 'native-storage-inventory'})
+        case.check('native-inventory-readable', True)
+        case.cleanup = 'unknown'
+        try:
+            self.backing = self.backing_action('prepare', 'preferences-prepare-backing')
+            if self.backing['status'] == 'blocked':
+                case.cleanup = 'not-needed'
+                case.block('setup', {'capability': 'case-storage-capacity', **self.backing})
+            case.check(f'plain-{self.filesystem}-backing', self.backing['status'] == 'ready')
+            self.exercise(secrets.token_urlsafe(24).encode('ascii'))
+        finally:
+            if case.cleanup != 'not-needed':
+                retired, stable = self.cleanup(before)
+                clean = retired and stable and cleanup_private_trees(case)['clean'] is True
+                case.cleanup = 'clean' if clean else 'retained'
+                if not clean:
+                    case.retained.append({'kind': f'{self.identity.host_id}-preferences-backing', 'transaction': self.transaction, 'reason': 'protocol'})
+        case.check(f'plain-{self.filesystem}-retired', retired)
+        case.check('native-inventory-restored', stable)
+        case.check('cleanup-complete', case.cleanup == 'clean')

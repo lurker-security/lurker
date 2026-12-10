@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.development_catalog import development_catalog
-from lurker_lab.suites.linux_preferences import OPERATION, login_preferences
+from lurker_lab.suites.directory_preferences import login_preferences
+from lurker_lab.suites.linux_preferences import OPERATION
 from lurker_lab.suites.mounted_preferences import preferences_expected
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.qualification_scope import preferences_scope_keys
@@ -33,8 +34,8 @@ class LinuxPreferencesTests(unittest.TestCase):
         request = {'schema': 1, 'phase': 'second', 'mount': mount, 'work': str(work)}
         payload = preferences_expected('second')
         with (patch('platform.system', return_value='Linux'), patch('os.getuid', return_value=1001),
-              patch('os.geteuid', return_value=1001), patch('lurker_lab.suites.linux_preferences.MountGuard') as guard,
-              patch('lurker_lab.suites.linux_preferences.run_preferences_phase', return_value=payload) as workload):
+              patch('os.geteuid', return_value=1001), patch('lurker_lab.suites.directory_preferences.MountGuard') as guard,
+              patch('lurker_lab.suites.directory_preferences.run_preferences_phase', return_value=payload) as workload):
             for changes in ({'readonly': True}, {'mountpoint': str(work / 'other')}, {'filesystem': 'fusectl'}):
                 with self.subTest(changes=changes), self.assertRaises(ValueError):
                     login_preferences(request | {'mount': mount | changes})
@@ -42,3 +43,19 @@ class LinuxPreferencesTests(unittest.TestCase):
             self.assertEqual(login_preferences(request)['records'], payload)
             guard.assert_called_once_with(mount['mountpoint'], mount, 1001)
             workload.assert_called_once_with(guard.return_value.__enter__.return_value, 'second')
+
+    def test_freebsd_login_worker_requires_its_compiled_descriptor_probe(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        mount = {'mountpoint': str(work / 'payload/mount'), 'system': 'FreeBSD', 'filesystem': 'pefs', 'readonly': False}
+        request = {'schema': 1, 'phase': 'first', 'mount': mount, 'work': str(work)}
+        expected = preferences_expected('first')
+        with (patch('platform.system', return_value='FreeBSD'), patch('os.getuid', return_value=1001),
+              patch('os.geteuid', return_value=1001), patch('lurker_lab.suites.directory_preferences.MountGuard') as guard,
+              patch('lurker_lab.suites.directory_preferences.NativeMountProbe') as native,
+              patch('lurker_lab.suites.directory_preferences.run_preferences_phase', return_value=expected)):
+            with self.assertRaises(ValueError):
+                login_preferences(request)
+            probe = {'system': 'FreeBSD'}
+            self.assertEqual(login_preferences(request | {'compiled': probe})['records'], expected)
+            native.assert_called_once_with(probe)
+            guard.assert_called_once_with(mount['mountpoint'], mount, 1001, probe=native.return_value)
