@@ -32,6 +32,15 @@ class WaylandWindowTests(unittest.TestCase):
                  b'[  92.274] xdg_toplevel#7.close()\n')
         self.assertEqual(wayland_input_events(trace), {'keys': [[15, 1], [15, 0]], 'sent': [[15, 0]], 'closes': 1})
 
+    def test_queue_labels_preserve_native_input_direction_and_skip_discarded_messages(self):
+        trace = (b'[ 575239.895] {Default Queue}  -> zwp_virtual_keyboard_v1#5.key(0, 1, 1)\n'
+                 b'[ 575239.958] {Default Queue}  -> zwp_virtual_keyboard_v1#5.key(0, 1, 0)\n'
+                 b'[ 575240.120] {Event Queue} wl_keyboard#8.key(1, 2, 1, 1)\n'
+                 b'[ 575240.121] {Event Queue} discarded wl_keyboard#8.key(1, 2, 1, 0)\n'
+                 b'[ 575240.122] {Event Queue} wl_keyboard#8.key(2, 3, 1, 0)\n'
+                 b'[ 575240.150] {Event Queue} xdg_toplevel#7.close()\n')
+        self.assertEqual(wayland_input_events(trace), {'keys': [[1, 1], [1, 0]], 'sent': [[1, 1], [1, 0]], 'closes': 1})
+
     def test_shared_memory_buffer_must_be_attached_to_the_application_toplevel(self):
         trace = (b'[ 100.0] -> xdg_wm_base#3.get_xdg_surface(new id xdg_surface#11, wl_surface#10)\n'
                  b'[ 100.1] -> xdg_surface#11.get_toplevel(new id xdg_toplevel#12)\n'

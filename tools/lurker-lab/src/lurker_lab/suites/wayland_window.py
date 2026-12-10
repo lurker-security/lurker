@@ -33,9 +33,10 @@ def owned_wayland_window(tree, pid):
     return {'id': window['id'], 'pid': pid, 'title': window['name'], 'shell': window['shell'], 'size': [rect['width'], rect['height']]}
 
 
-KEY_EVENT = re.compile(rb'^\[[\d .]+\]\s+wl_keyboard[@#]\d+\.key\(\s*\d+,\s*\d+,\s*(\d+),\s*([01])\s*\)$')
-SENT_KEY_EVENT = re.compile(rb'^\[[\d .]+\]\s+->\s+zwp_virtual_keyboard_v1[@#]\d+\.key\(\s*\d+,\s*(\d+),\s*([01])\s*\)$')
-CLOSE_EVENT = re.compile(rb'^\[[\d .]+\]\s+xdg_toplevel[@#]\d+\.close\(\s*\)$')
+TRACE_PREFIX = rb'^\[[\d .]+\]\s+(?:\{[^{}\r\n]+\}\s+)?'
+KEY_EVENT = re.compile(TRACE_PREFIX + rb'wl_keyboard[@#]\d+\.key\(\s*\d+,\s*\d+,\s*(\d+),\s*([01])\s*\)$')
+SENT_KEY_EVENT = re.compile(TRACE_PREFIX + rb'->\s+zwp_virtual_keyboard_v1[@#]\d+\.key\(\s*\d+,\s*(\d+),\s*([01])\s*\)$')
+CLOSE_EVENT = re.compile(TRACE_PREFIX + rb'xdg_toplevel[@#]\d+\.close\(\s*\)$')
 TOPLEVEL_SURFACE = re.compile(rb'->\s+xdg_wm_base[@#]\d+\.get_xdg_surface\(new id xdg_surface[@#](\d+),\s*wl_surface[@#](\d+)\)')
 TOPLEVEL = re.compile(rb'->\s+xdg_surface[@#](\d+)\.get_toplevel\(')
 SHM_BUFFER = re.compile(rb'->\s+wl_shm_pool[@#]\d+\.create_buffer\(new id wl_buffer[@#](\d+),')
