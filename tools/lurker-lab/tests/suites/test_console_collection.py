@@ -124,12 +124,17 @@ class ConsoleCollectionControls(unittest.TestCase):
             atomic_bytes(remote, Path(path).read_bytes())
             return str(remote)
 
+        def clock(argv, *, timeout):
+            self.assertEqual(argv, ['/bin/date', '+%s'])
+            self.assertEqual(timeout, 15)
+            return SimpleNamespace(stdout=f'{int(now().timestamp())}\n'.encode())
+
         with ExitStack() as context:
             patchers = {
                 'lurker_lab.suites.cli.load_site': lambda _path: site,
                 'lurker_lab.suites.planner.utc_now': lambda: started,
                 'lurker_lab.suites.coordinator.inspect_hosts': lambda _hosts: (identities, {}),
-                'lurker_lab.suites.coordinator.SSH': lambda host: SimpleNamespace(host=host, python=pack),
+                'lurker_lab.suites.coordinator.SSH': lambda host: SimpleNamespace(host=host, python=pack, run=clock),
                 'lurker_lab.suites.coordinator.HostLock': lambda *_args: SimpleNamespace(acquire=lambda: None),
                 'lurker_lab.suites.coordinator.resolve': lambda _transport: {'python': sys.executable},
                 'lurker_lab.suites.coordinator.transfer_file': transfer,
