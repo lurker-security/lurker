@@ -38,7 +38,9 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(row["assertions"][checkpoint + 7], "open-append-installed-source-match")
         duplicates = [row for row in rows if row['id'] == 'V05']
         self.assertEqual({row['host'] for row in duplicates}, LINUX)
-        self.assertEqual(len(duplicates), len(LINUX))
+        self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in duplicates},
+                         {(host, backend) for host in LINUX for backend in ('luks', 'veracrypt')})
+        self.assertEqual(len(duplicates), 2 * len(LINUX))
         for row in duplicates:
             self.assertIn(row['key'], refusal_scope_keys(row['host']))
             checkpoint = row['assertions'].index('namespace-source-chain-stable')
@@ -46,7 +48,9 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(row['assertions'][checkpoint + 12], 'close-write-installed-source-match')
         busy = [row for row in rows if row['id'] == 'V06']
         self.assertEqual({row['host'] for row in busy}, LINUX)
-        self.assertEqual(len(busy), len(LINUX))
+        self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in busy},
+                         {(host, backend) for host in LINUX for backend in ('luks', 'veracrypt')})
+        self.assertEqual(len(busy), 2 * len(LINUX))
         for row in busy:
             self.assertIn(row['key'], refusal_scope_keys(row['host']))
             released = row['assertions'].index('busy-close-consumer-released')

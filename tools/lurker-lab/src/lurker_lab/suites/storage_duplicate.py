@@ -24,8 +24,9 @@ def observe_file_duplicate_opens(case, frontend, fixture, input_directory):
     claim = fixture.claim
     profile = case.recipe['parameters']['profile']
     backend = profile['backend']
+    format_name = {'luks1': 'luks1', 'veracrypt': 'tcrypt'}.get(backend, 'luks2')
     if (case.recipe != storage_case_recipe(fixture.identity.host_id, 'V05', backend=backend)
-            or (claim.get('luks_format') == 'luks1') != (backend == 'luks1')
+            or claim.get('luks_format', 'luks2') != format_name
             or case.status != 'PASS' or case.retained or fixture.case is not case or fixture.uncertain
             or [step['id'] for step in case.recipe['assertions'][offset:offset + len(DUPLICATE_ASSERTIONS)]]
             != list(DUPLICATE_ASSERTIONS)

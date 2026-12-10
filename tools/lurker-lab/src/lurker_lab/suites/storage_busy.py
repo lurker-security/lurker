@@ -17,8 +17,8 @@ def observe_busy_close(case, frontend, fixture, input_directory):
     case.guard()
     offset = len(case.steps)
     profile = case.recipe['parameters']['profile']
-    original_luks1 = fixture.claim.get('luks_format') == 'luks1'
-    if (case.recipe['id'] not in {'V06', 'R04'} or original_luks1 != (profile['backend'] == 'luks1')
+    format_name = {'luks1': 'luks1', 'veracrypt': 'tcrypt'}.get(profile['backend'], 'luks2')
+    if (case.recipe['id'] not in {'V06', 'R04'} or fixture.claim.get('luks_format', 'luks2') != format_name
             or case.recipe != storage_case_recipe(fixture.identity.host_id, case.recipe['id'], backend=profile['backend'])
             or case.status != 'PASS' or case.retained or fixture.case is not case or fixture.uncertain
             or [step['id'] for step in case.recipe['assertions'][offset:offset + len(BUSY_CLOSE_ASSERTIONS)]]

@@ -222,8 +222,10 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(directory_credential_recipe(freebsd_preferences_recipe('cryfs')))
                 additions.append(freebsd_keyfile_regression_recipe())
         if suite == "linux-btrfs":
-            additions.extend((linux_btrfs_recipe(host), linux_btrfs_recipe(host, backend='veracrypt'), linux_luks_refusal_recipe(host),
-                              linux_duplicate_recipe(host), linux_busy_recipe(host), storage_options_recipe(host)))
+            for backend in ('luks', 'veracrypt'):
+                additions.extend((linux_btrfs_recipe(host, backend=backend), linux_duplicate_recipe(host, backend=backend),
+                                  linux_busy_recipe(host, backend=backend)))
+            additions.extend((linux_luks_refusal_recipe(host), storage_options_recipe(host)))
         if suite == "linux-luks1":
             additions.extend((linux_btrfs_recipe(host, backend="luks1"),
                               linux_luks_refusal_recipe(host, backend="luks1"),
