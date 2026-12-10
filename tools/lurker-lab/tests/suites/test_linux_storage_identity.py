@@ -230,7 +230,8 @@ class LinuxStorageRouteTests(unittest.TestCase):
         ufs1 = {'type': 'ufs1'}
         ufs2 = {'type': 'ufs2', 'driver_sha256': 'f'*64}
         self.assertEqual(linux_storage_route({}, {}), {'type': 'btrfs'})
-        for route, host in ((ufs1, 'ubuntu'), (ufs1, 'gentoo'), (ufs2, 'fedora')):
+        linux_hosts = ('archlinux', 'debian', 'fedora', 'gentoo', 'opensuse', 'ubuntu')
+        for route, host in [(ufs1, host) for host in linux_hosts] + [(ufs2, 'fedora')]:
             request = {'filesystem': route}
             self.assertEqual(linux_storage_route(request, {'host_id': host}, allow_ufs=True), route)
             with self.assertRaises(ValueError):

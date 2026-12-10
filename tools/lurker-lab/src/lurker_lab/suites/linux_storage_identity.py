@@ -107,7 +107,7 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
     if not allow_ufs:
         raise ValueError("native storage route is outside its frozen observer")
     if (kind == "ufs1" and native_filesystem in (None, "ufs1") and set(route) == {"type"}
-            and owner.get("host_id") in {"archlinux", "gentoo", "ubuntu"}):
+            and owner.get("host_id") in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}):
         return route
     if (kind == "ufs2" and native_filesystem in (None, "ufs2") and set(route) == {"type", "driver_sha256"}
             and owner.get("host_id") in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}
