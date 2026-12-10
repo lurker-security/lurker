@@ -1,6 +1,7 @@
 # Storage fixtures
 
 Use these bytes for the mounted storage cases. Stage the files before dispatch.
+If you create the configured output directory before the run, give the coordinator login ownership and set mode `0700`. Put its fixture cache in the `fixtures/` subdirectory.
 Supply a verified offline copy or obtain the exact files from the listed sources.
 Reject a changed download. Never set the expected digest from a test output.
 Use [the mounted payload contract](MOUNTED_PAYLOAD.md) for the fixed input lock and native mount guard.
