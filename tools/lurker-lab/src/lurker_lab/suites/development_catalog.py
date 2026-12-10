@@ -173,7 +173,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite == 'linux-veracrypt-metadata' and not set(hosts) <= LINUX:
         raise ValueError('VeraCrypt metadata development selection requires Linux hosts')
     if suite == 'bsd-veracrypt-metadata' and not set(hosts) <= BSD_VERACRYPT_PROFILE_HOSTS:
-        raise ValueError('Native VeraCrypt metadata requires FreeBSD or OpenBSD hosts')
+        raise ValueError('Native VeraCrypt metadata requires FreeBSD, OpenBSD or DragonFly BSD hosts')
     if suite == 'dragonfly-luks1-metadata' and set(hosts) != {'dragonflybsd'}:
         raise ValueError('DragonFly LUKS1 metadata requires the DragonFly BSD host')
     if suite == 'openbsd-softraid-metadata' and set(hosts) != {'openbsd'}:

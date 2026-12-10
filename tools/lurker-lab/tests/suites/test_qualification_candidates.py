@@ -46,15 +46,19 @@ class QualificationCandidateTests(unittest.TestCase):
                             row['assertions'].index('original-resources-released'))
 
     def test_bsd_veracrypt_profiles_cover_all_ciphers_and_both_credential_types(self):
-        hosts = ['freebsd', 'openbsd']
+        hosts = ['dragonflybsd', 'freebsd', 'openbsd']
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-veracrypt-metadata')
         cases = [row for row in rows if row['id'] == 'V09']
         self.assertEqual({row['key'] for row in cases},
                          {key for host in hosts for key in metadata_scope_keys(host) if '/veracrypt/' in key})
-        self.assertEqual(len(cases), 12)
+        self.assertEqual(len(cases), 18)
         for row in cases:
             profile = catalog['recipes'][row['recipe_sha256']]['parameters']['native_profile']
-            self.assertEqual(profile['kdf'], 'HMAC-SHA-512')
+            if row['host'] == 'dragonflybsd':
+                self.assertEqual((profile['pbkdf2_hash'], profile['iterations']), ('sha512', 500000))
+                self.assertIn('native-hammer2-identified', row['assertions'])
+            else:
+                self.assertEqual(profile['kdf'], 'HMAC-SHA-512')
             self.assertIn('original-headers-preserved', row['assertions'])
 
     def test_openbsd_softraid_metadata_binds_the_native_profile_to_ffs2(self):

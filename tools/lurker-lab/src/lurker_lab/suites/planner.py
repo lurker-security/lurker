@@ -136,7 +136,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header and mounted payload checks, S01 and age passphrase cases",
                      "linux-luks-metadata": "build, Linux V09 LUKS1 and LUKS2 profiles, S01 and age passphrase cases",
                      "linux-veracrypt-metadata": "build, Linux V09 VeraCrypt kernel-backed and login-user profiles, S01 and age passphrase cases",
-                     "bsd-veracrypt-metadata": "build, FreeBSD and OpenBSD VeraCrypt V09 with AES, Serpent and Twofish, passphrase and keyfile, S01 and age passphrase cases",
+                     "bsd-veracrypt-metadata": "build, FreeBSD, OpenBSD and DragonFly VeraCrypt V09 with AES, Serpent and Twofish, passphrase and keyfile, S01 and age passphrase cases",
                      "openbsd-softraid-metadata": "build, OpenBSD CRYPTO and RAID1C V09 with native metadata and FFSv2 authentication",
                      "directory-metadata": "build, V09 gocryptfs and Cryptomator profiles on Linux, FreeBSD, DragonFly and macOS, CryFS on Linux, FreeBSD, NetBSD and macOS, PEFS on FreeBSD, S01 and age passphrase cases",
                      "storage-options": "build, V08 installed storage option refusals, BSD V04–V07 file and directory refusals, S01 and age passphrase cases",

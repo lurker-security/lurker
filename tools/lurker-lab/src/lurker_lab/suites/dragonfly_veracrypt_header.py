@@ -87,10 +87,17 @@ class HeaderCipher:
             self.library.gcry_cipher_close(handle)
 
 
-def native_header_profiles(regions, cipher, credential):
+def native_header_library():
     path, digest = administrator_file(LIBRARY)
     if not path.startswith('/usr/local/lib/libgcrypt.so.20.'):
         raise ValueError('VeraCrypt header verification requires the native libgcrypt library')
+    return path, digest
+
+
+def native_header_profiles(regions, cipher, credential, library):
+    path, digest = library
+    if set(regions) != {'primary', 'backup'} or any(len(region) != VERACRYPT_HEADER_REGION for region in regions.values()):
+        raise ValueError('VeraCrypt header verification requires both original regions')
     decoder = HeaderCipher(path)
     profiles = {name: decoder.profile(region[:HEADER_BYTES], cipher, credential) for name, region in regions.items()}
     if administrator_file(LIBRARY, digest)[0] != path:

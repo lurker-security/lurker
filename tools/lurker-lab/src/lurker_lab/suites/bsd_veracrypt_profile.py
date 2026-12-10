@@ -4,55 +4,69 @@ from pathlib import Path
 import secrets
 
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
-from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
+from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_refusal import BSDVeraCryptRefusal
 from .catalog import assertion, key_for
 from .credential_smoke import keyfile_snapshot
+from .dragonfly_veracrypt_header import ITERATIONS, keyfile_header_credential, native_header_library, native_header_profiles
 from .file_objects import identity as file_identity
 from .pkg_inputs import administrator_file
 from .storage_keyfile_regression import prepare_binary_keyfiles
-from .storage_source_digest import veracrypt_header_digests
+from .storage_source_digest import read_veracrypt_header_regions, veracrypt_header_digests
+from .tcrypt_header import expected_tcrypt_header
 from .veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS, expected_veracrypt_profile, veracrypt_listing
 
 
 OPERATION = 'bsd-veracrypt-profile'
-HOSTS = {'freebsd', 'openbsd'}
+HOSTS = frozenset(ROUTES)
 ENGINE = Path('/usr/local/libexec/lurker/backends/lurker-veracrypt-bsd')
 
 
 def bsd_veracrypt_profile_recipe(host, cipher, credential):
     if host not in HOSTS or cipher not in VERACRYPT_CIPHERS or credential not in VERACRYPT_CREDENTIALS:
         raise ValueError('Native BSD VeraCrypt needs an admitted host, cipher, and credential')
+    _, filesystem = ROUTES[host]
+    profile = (expected_tcrypt_header(cipher) | {'iterations': ITERATIONS} if host == 'dragonflybsd'
+               else expected_veracrypt_profile(cipher))
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable')]
     if credential == 'keyfile':
         checks.append(assertion('binary-keyfiles-private'))
     checks.extend((assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('created-source-owned'),
                    assertion('create-left-no-attachment'), assertion('open-terminal-protocol'), assertion('open-exit', 0),
-                   assertion('native-ufs2-identified'), assertion('native-encryption-profile-match'),
+                   assertion(f'native-{filesystem}-identified'), assertion('native-encryption-profile-match'),
                    assertion('volume-before-close'), assertion('close-exit', 0), assertion('detached'),
                    assertion('original-headers-preserved')))
     if credential == 'keyfile':
         checks.append(assertion('binary-keyfiles-unchanged'))
     checks.append(assertion('cleanup-complete'))
-    return {'schema': 1, 'key': f'{host}/V09/veracrypt/ufs2/inner/file/mixed/cli/{credential}/{cipher}/default',
+    return {'schema': 1, 'key': f'{host}/V09/veracrypt/{filesystem}/inner/file/mixed/cli/{credential}/{cipher}/default',
             'host': host, 'id': 'V09', 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
             'timeout_seconds': 1200, 'requires': [key_for(host, 'B05')], 'fixture': 'private-files',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-            'parameters': {'cipher': cipher, 'credential': credential, 'native_profile': expected_veracrypt_profile(cipher)},
+            'parameters': {'cipher': cipher, 'credential': credential, 'native_profile': profile},
             'assertions': checks}
 
 
 class BSDVeraCryptProfile(BSDVeraCryptRefusal):
     def __init__(self, case, inputs, identity, state, owner):
         super().__init__(case, inputs, identity, state, owner)
-        self.engine_sha256 = state['installed']['files'][str(ENGINE).lstrip('/')]['sha256']
+        if identity.system == 'DragonFly':
+            try:
+                self.header_library = native_header_library()
+            except (OSError, ValueError):
+                case.block('setup', {'capability': 'dragonfly.libgcrypt-xts'})
+        else:
+            self.engine_sha256 = state['installed']['files'][str(ENGINE).lstrip('/')]['sha256']
 
-    def header_digests(self):
+    def header_identity(self):
         record = file_identity(self.source.lstat())
         if self.source_record() != self.original or (record['device'], record['inode']) != (
                 self.original['device'], self.original['inode']):
             raise ValueError('Native BSD VeraCrypt header inspection requires its original private image')
-        return veracrypt_header_digests(self.source, record)
+        return record
+
+    def header_digests(self):
+        return veracrypt_header_digests(self.source, self.header_identity())
 
     def native_profile(self):
         engine, _ = administrator_file(ENGINE, self.engine_sha256)
@@ -91,10 +105,19 @@ class BSDVeraCryptProfile(BSDVeraCryptRefusal):
         self.volume = self.observe('open-mounted')
         filesystem = native_veracrypt_filesystem(self, 'open-filesystem', self.volume)
         case.add_evidence('open-native-filesystem', filesystem)
-        case.check('native-ufs2-identified', filesystem['filesystem'] == 'ufs2')
-        profile = self.native_profile()
+        expected_filesystem = ROUTES[self.identity.host_id][1]
+        case.check(f'native-{expected_filesystem}-identified', filesystem['filesystem'] == expected_filesystem)
+        expected_profile = parameters['native_profile']
+        if self.identity.system == 'DragonFly':
+            credential = keyfile_header_credential(initial['clone.bin'][1]) if keyfile else secret
+            regions = read_veracrypt_header_regions(self.source, self.header_identity())
+            profile = native_header_profiles(regions, parameters['cipher'], credential, self.header_library)
+            profile_matches = profile['profiles'] == {'primary': expected_profile, 'backup': expected_profile}
+        else:
+            profile = self.native_profile()
+            profile_matches = profile == expected_profile
         case.add_evidence('native-encryption-profile', profile)
-        case.check('native-encryption-profile-match', profile == parameters['native_profile'])
+        case.check('native-encryption-profile-match', profile_matches)
         case.check('volume-before-close', self.observe('before-close') == self.volume)
         case.command('close-exit', self.close_argv(), case.work, self.environment)
         case.check('detached', self.released('closed'))
