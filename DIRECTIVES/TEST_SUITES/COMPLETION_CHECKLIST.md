@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `44549121`, `--suite implemented` selects 349 case keys. The full set of development selections registers 697 unique keys. It includes R01 and R04 on all ten required hosts and 27 of the 30 required R02 routes. The R02 routes to add are the three DragonFly directory engines. The remaining native results are open. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `7f5a7e35`, `--suite implemented` selects 349 case keys. The full set of development selections registers 700 unique keys. It includes all 30 required R02 routes, all ten configured-close R04 routes, and ten installed R01 routes. The remaining native results are open. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
@@ -136,6 +136,8 @@ Stock NetBSD repeat `pilot-20261210T015511Z-74550aef` used the same product and 
 Suite `ebfaafb0` adds NetBSD R02 with CryFS on a plain FFSv2 image. A standing host check verified the native image and mount, wrote and read data as the test login, and verified release of the image and device. The full installed CryFS case still requires its native result.
 
 Suite `44549121` adds the equivalent OpenBSD R02 route. The standing host check verified the FFSv2 image, wrote and read data as the test login, and verified release of the image and device. The full installed CryFS case still requires its native result.
+
+Suite `7f5a7e35` adds the DragonFly R02 routes for CryFS, gocryptfs, and Cryptomator. The standing host check verified the HAMMER2 DATA filesystem and its vnode, wrote and read data as the test login, and verified release of the image and device. The installed directory-engine cases still require their native results.
 
 ### Platform cases
 

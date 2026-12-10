@@ -68,6 +68,8 @@ On FreeBSD, select `--suite regression` or `--suite freebsd-profile`. Run gocryp
 
 On NetBSD and OpenBSD, select `--suite regression`. Run CryFS on a private plain FFSv2 image. The suite records the original image, vnode unit, and filesystem identity. On OpenBSD, the suite uses passwordless `sudo` for the installed CryFS commands and reads the native mount and session state with administrator authority. On both hosts, run all three preferences phases as the test login. Verify normal close before the suite detaches the vnode and removes the FFSv2 image.
 
+On DragonFly, select `--suite regression`. Run CryFS, gocryptfs, and Cryptomator on separate plain HAMMER2 images. The suite records the native DATA filesystem identity for each image. Use passwordless `sudo` for CryFS creation and for each mount and unmount. Create gocryptfs and Cryptomator vaults as the test login. Run all three preferences phases as the test login. Verify normal close before the suite detaches the vnode and removes its image.
+
 ## R03 Linux folder worker recovery
 
 Select `--suite regression` on an assigned Linux test host. The suite runs one installed case for each of gocryptfs, CryFS, and Cryptomator. Use native FUSE, Python with SQLite, and Linux PID file descriptor support.
