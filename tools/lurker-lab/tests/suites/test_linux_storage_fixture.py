@@ -75,6 +75,31 @@ class StorageFixtureControls(unittest.TestCase):
         with self.assertRaises(ValueError):self.action('retire')
         self.assertTrue(Path(claim['image']).exists())
 
+    def test_configured_close_protects_the_original_source_only_after_release(self):
+        def action(name):
+            return storage_fixture_operation(self.request | {'action': name}, configured_close=True)
+
+        prepared = action('prepare')['claim']
+        self.assertIs(prepared['configured_close'], True)
+        with self.assertRaisesRegex(ValueError, 'configured close policy'):
+            self.action('inspect')
+        Path(prepared['image']).write_bytes(b'inert')
+        source, profile = {'device': 1, 'inode': 2}, {'uuid': 'original'}
+        self.probe.return_value = (source, profile)
+        module = 'lurker_lab.suites.linux_storage_fixture.'
+        with patch(module + 'protect_configured_close_directory') as protect:
+            self.release.side_effect = ValueError('live reference')
+            with self.assertRaisesRegex(ValueError, 'live reference'):
+                action('bind-source')
+            protect.assert_not_called()
+            self.release.side_effect = None
+            bound = action('bind-source')['claim']
+            self.assertEqual(bound, prepared | {'source': source, 'profile': profile})
+            protect.assert_called_once_with(bound)
+            with self.assertRaises(ValueError):
+                action('bind-source')
+        self.assertEqual(action('retire')['state']['status'], 'retired')
+
     def test_fresh_closed_source_verification_rechecks_identity_and_native_references_without_advancing_phase(self):
         claim,profile=self.bind();self.probe.reset_mock();self.release.reset_mock()
         observed=self.action('verify-closed')

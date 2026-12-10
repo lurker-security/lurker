@@ -26,7 +26,11 @@ def storage_fixture_directories(claim, *, mounted=False):
     for name in (('source_parent',) if mounted else ('source_parent','mountpoint')):
         path=claim[name];descriptor=open_mount_directory(path)
         try:
-            if mount_root_metadata(os.fstat(descriptor))!=claim[name+'_identity']:
+            expected = claim[name + '_identity']
+            if name == 'source_parent' and claim.get('configured_close') and claim['source'] is not None:
+                root_path(path, True)
+                expected = expected | {'uid': 0, 'gid': 0, 'mode': 0o40711}
+            if mount_root_metadata(os.fstat(descriptor)) != expected:
                 raise ValueError('installed storage fixture directory changed its original identity')
             # A prepared leaf must stay on its original parent mount. In
             # particular, an empty foreign bind mount must not pass retirement.
@@ -42,6 +46,28 @@ def storage_fixture_directories(claim, *, mounted=False):
             if name=='mountpoint' and os.listdir(descriptor):
                 raise ValueError('installed storage mount leaf is not empty after normal close')
         finally:os.close(descriptor)
+
+
+def protect_configured_close_directory(claim):
+    import os
+    from pathlib import Path
+
+    source = Path(claim['source_parent'])
+    root_path(source.parent, True)
+    descriptor = open_mount_directory(str(source))
+    try:
+        expected = claim['source_parent_identity']
+        if (mount_root_metadata(os.fstat(descriptor)) != expected
+                or mount_root_metadata(source.lstat()) != expected):
+            raise ValueError('configured close requires the original fixture source directory')
+        os.fchown(descriptor, 0, 0)
+        os.fchmod(descriptor, 0o711)
+        os.fsync(descriptor)
+        storage_fixture_directories(claim)
+        if os.listdir(descriptor) != ['image'] or storage_fixture_source(claim) != (claim['source'], claim['profile']):
+            raise ValueError('configured close source changed while protecting its directory')
+    finally:
+        os.close(descriptor)
 
 
 def storage_fixture_source(claim):
@@ -67,7 +93,7 @@ def storage_fixture_source(claim):
 
 
 def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False, native_filesystem=None,
-                              luks_format='luks2'):
+                              luks_format='luks2', configured_close=False):
     import fcntl
     import os
     from pathlib import Path
@@ -92,7 +118,10 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     route_field={'filesystem':route} if kind!='btrfs' else {}
     if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and (allow_metadata or allow_ufs)):
         raise ValueError('installed storage format is outside its frozen fixture route')
+    if configured_close and (kind != 'btrfs' or luks_format != 'luks2' or allow_metadata):
+        raise ValueError('configured close requires the default native LUKS2 fixture')
     format_field={'luks_format':luks_format} if luks_format == 'luks1' else {}
+    close_field = {'configured_close': True} if configured_close else {}
     base=Path(STORAGE_FIXTURE_BASE);prefix=base/transaction
     if action=='prepare':
         root_directory(base,0o755)
@@ -106,7 +135,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
                'source_parent':leaves['source'],'image':str(prefix/'source/image'),'mountpoint':leaves['mnt'],
                'source_parent_identity':mount_root_metadata(os.lstat(leaves['source'])),
                'mountpoint_identity':mount_root_metadata(os.lstat(leaves['mnt'])),'source':None,'profile':None,
-               **route_field, **format_field, **({'metadata_profile': metadata} if metadata is not None else {})}
+               **route_field, **format_field, **close_field, **({'metadata_profile': metadata} if metadata is not None else {})}
         state={'schema':1,'status':'prepared','next_phase':0,'original_chain':None,'current_chain':None}
         save_record(journal/'claim.json',claim);save_record(journal/'state.json',state)
     else:
@@ -118,6 +147,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             raise ValueError('installed storage fixture changed its original metadata profile')
         if claim.get('luks_format','luks2') != luks_format:
             raise ValueError('installed storage fixture changed its original LUKS format')
+        if claim.get('configured_close', False) is not configured_close:
+            raise ValueError('installed storage fixture changed its configured close policy')
         if (claim['scope']!='installed-storage-fixture' or claim['lock']!=owner or claim['transaction']!=transaction
                 or claim['image']!=str(prefix/'source/image') or claim['source_parent']!=str(prefix/'source')
                 or claim['mountpoint']!=str(prefix/'mnt')):
@@ -143,6 +174,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             source,profile=storage_fixture_source(claim)
             candidate=claim|{'source':source,'profile':profile}
             released=encrypted_control_unreferenced(candidate)
+            if configured_close:
+                protect_configured_close_directory(candidate)
             claim=candidate;save_record(journal/'claim.json',claim)
             state.update(status='closed',release=released)
         elif action=='verify-closed':
@@ -220,13 +253,14 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
 
 
 def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=False, native_filesystem=None,
-                                         luks_format='luks2'):
+                                         luks_format='luks2', configured_close=False):
     if allow_metadata and luks_format != 'luks2':
         raise ValueError('closed metadata and mounted fixture profiles are independent')
     source=administrator_storage_source(allow_ufs=allow_ufs,native_filesystem=native_filesystem,
                                         luks_format=luks_format).rsplit('\ntry:\n raw=',1)[0]
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
     functions = [root_directory, save_record, encrypted_control_unreferenced, storage_fixture_directories,
+                 protect_configured_close_directory,
                  linux_create_cipher, storage_fixture_source, storage_fixture_operation]
     if allow_metadata:
         functions.extend((decode_luks1_profile, read_luks1_profile))
@@ -235,7 +269,7 @@ def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=Fals
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('installed storage fixture request exceeds its bound')
- print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r},allow_metadata={allow_metadata!r},native_filesystem={native_filesystem!r},luks_format={luks_format!r}),sort_keys=True,allow_nan=False))
+ print(json.dumps(storage_fixture_operation(load_json(raw),allow_ufs={allow_ufs!r},allow_metadata={allow_metadata!r},native_filesystem={native_filesystem!r},luks_format={luks_format!r},configured_close={configured_close!r}),sort_keys=True,allow_nan=False))
 except BaseException as error:
  print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__,'error':'installed storage fixture refused'}}))
  raise SystemExit(1)
