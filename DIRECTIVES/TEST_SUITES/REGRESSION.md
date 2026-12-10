@@ -76,6 +76,9 @@ Select `--suite regression` on an assigned Linux test host. The suite runs one i
 
 The script commits fixed file and database data in a new vault. It identifies the original worker and sends SIGKILL through its PID file descriptor. It uses ordinary CLI close with the original ciphertext path. Require a failed close, an archived record for the original session, and evidence of the worker signal or of the missing exit result. Reopen the original vault. Verify the file bytes and the database before normal close.
 
+FreeBSD and DragonFly BSD each require one R03 case for gocryptfs, CryFS, and Cryptomator. NetBSD and OpenBSD each require one R03 case for CryFS. These eight native procedures remain open.
+On the shared Mac, select `--suite macos-preferences`. The suite records one policy block for each of gocryptfs, CryFS, and Cryptomator before it creates a fixture or starts a backend.
+
 ## R04 configured close
 
 Select `--suite regression` on a Linux host with device mapper encryption and Btrfs. The suite creates a default LUKS2 file vault. After creation, it gives the administrator ownership of the source directory and checks that the original container stays in that directory.
