@@ -1,4 +1,4 @@
-"""Read the original FreeBSD image, MD, GELI, UFS2, and caller mount chain."""
+"""Read the original FreeBSD image, MD, GELI, UFS, and caller mount chain."""
 
 import inspect
 
@@ -16,14 +16,14 @@ from .native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 
-def observe_freebsd_storage(request, query, *, credential='passphrase'):
+def observe_freebsd_storage(request, query, *, credential='passphrase', filesystem='ufs2'):
     import os
     from pathlib import Path
     import platform
     import pwd
     import re
     import stat
-    if (os.geteuid() != 0 or platform.system() != 'FreeBSD' or not isinstance(request, dict)
+    if (filesystem not in ('ufs1', 'ufs2') or os.geteuid() != 0 or platform.system() != 'FreeBSD' or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'image', 'expected_image', 'md', 'mountpoint', 'expected_mount'}
             or type(request['schema']) is not int or request['schema'] != 1):
         raise ValueError('FreeBSD storage admission requires its fixed administrator request')
@@ -88,13 +88,13 @@ def observe_freebsd_storage(request, query, *, credential='passphrase'):
             row = mount_row()
             md = freebsd_md_identity(output(['/sbin/geom', 'md', 'list', unit]), unit, expected)
             geli = freebsd_geli_identity(output(['/sbin/geom', 'eli', 'list', unit + '.eli']), unit, expected['bytes'])
-            ufs2 = freebsd_ufs2_identity(output(['/sbin/dumpfs', '-s', mounted['source']]), geli['bytes'])
-            if ufs2['mount_id'] != mounted['mount_id']:
-                raise ValueError('FreeBSD UFS2 filesystem ID differs from the held native mount')
+            ufs = freebsd_ufs2_identity(output(['/sbin/dumpfs', '-s', mounted['source']]), geli['bytes'], filesystem=filesystem)
+            if ufs['mount_id'] != mounted['mount_id']:
+                raise ValueError('FreeBSD UFS filesystem ID differs from the held native mount')
             md_node, geli_node = node('/dev/' + unit), node(mounted['source'])
             if geli_node['rdevice'] != mounted['root']['device']:
                 raise ValueError('FreeBSD mounted root device differs from the original GELI provider')
-            return {'md': md, 'geli': geli, 'ufs2': ufs2, 'mount_row': row,
+            return {'md': md, 'geli': geli, filesystem: ufs, 'mount_row': row,
                     'md_node': md_node, 'geli_node': geli_node,
                     'profile': read_geli_smoke_profile(source, credential=credential)}
         observed = chain()
@@ -121,7 +121,7 @@ def observe_freebsd_storage(request, query, *, credential='passphrase'):
         os.close(parent)
 
 
-def freebsd_storage_observation(request, *, credential='passphrase'):
+def freebsd_storage_observation(request, *, credential='passphrase', filesystem='ufs2'):
     from pathlib import Path
     import uuid
     owner = guard_owner(request['lock'])
@@ -134,12 +134,12 @@ def freebsd_storage_observation(request, *, credential='passphrase'):
         value = native_query(journal, 'read-' + str(sequence), argv, timeout=60, limit=1024**2)
         return {'exit': value['exit'], 'stdout': Path(value['stdout']['path']).read_bytes(),
                 'stderr': Path(value['stderr']['path']).read_bytes()}
-    return observe_freebsd_storage(request, query, credential=credential)
+    return observe_freebsd_storage(request, query, credential=credential, filesystem=filesystem)
 
 
-def administrator_freebsd_storage_source(*, credential='passphrase'):
-    if credential not in ('passphrase', 'keyfile'):
-        raise ValueError('FreeBSD storage observer requires a fixed credential policy')
+def administrator_freebsd_storage_source(*, credential='passphrase', filesystem='ufs2'):
+    if credential not in ('passphrase', 'keyfile') or filesystem not in ('ufs1', 'ufs2'):
+        raise ValueError('FreeBSD storage observer requires a fixed credential and filesystem')
     functions = (unique_object, reject_constant, json_bytes, load_json, root_path, root_directory,
                  boot_fields, boot_matches, guard_owner, open_mount_directory, mount_root_metadata,
                  storage_source_record, parse_mounts, mount_unescape, freebsd_md_identity,
@@ -148,11 +148,12 @@ def administrator_freebsd_storage_source(*, credential='passphrase'):
     source = 'import json,os,re,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '\nFREEBSD_CREDENTIAL=' + repr(credential) + '\n'
+    source += 'FREEBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'
     source += '''
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('FreeBSD storage request exceeds its bound')
- print(json.dumps(freebsd_storage_observation(load_json(raw),credential=FREEBSD_CREDENTIAL),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(freebsd_storage_observation(load_json(raw),credential=FREEBSD_CREDENTIAL,filesystem=FREEBSD_INNER_FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)

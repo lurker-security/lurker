@@ -86,6 +86,18 @@ class FreeBSDStorageChainControls(unittest.TestCase):
         self.assertEqual(self.calls[:4], self.calls[4:])
         self.assertEqual(value['geli_node']['rdevice'], value['mount']['root']['device'])
 
+    def test_ufs1_requires_its_original_geli_provider_and_descriptor_fsid(self):
+        with self.assertRaises(ValueError):
+            control.observe_freebsd_storage(self.request, self.query, filesystem='ufs1')
+        self.text['ufs2'] = self.text['ufs2'].replace(b'19540119 (UFS2)', b'11954 (UFS1)\ttime\tThu Dec 10 22:04:43 2026')
+        self.text['ufs2'] = self.text['ufs2'].replace(b'superblock location\t65536\tid', b'id')
+        value = control.observe_freebsd_storage(self.request, self.query, filesystem='ufs1')
+        self.assertEqual(value['ufs1']['mount_id'], self.mounted['mount_id'])
+        self.assertEqual(value['ufs1']['bytes'], value['geli']['bytes'])
+        self.assertNotIn('ufs2', value)
+        with self.assertRaises(ValueError):
+            self.observe()
+
     def test_different_character_device_cannot_borrow_a_matching_mount_name_and_fsid(self):
         original = self.nodes.side_effect
         def changed(path, **kwargs):
