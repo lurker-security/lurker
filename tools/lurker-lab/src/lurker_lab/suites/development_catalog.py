@@ -76,7 +76,7 @@ from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
 from .netbsd_partition_case import netbsd_partition_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
-from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_preferences_recipe
+from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_directory_lifecycle_recipe, netbsd_preferences_recipe
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_preferences_recipe
@@ -353,9 +353,10 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(dragonfly_go_replacement_recipe())
                 additions.extend(bsd_directory_lifecycle_recipe(dragonfly_preferences_recipe(backend))
                                  for backend in DIRECTORY_ENGINES)
+            elif host == 'netbsd':
+                additions.extend(netbsd_directory_lifecycle_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
             else:
-                backing = netbsd_preferences_recipe() if host == 'netbsd' else openbsd_preferences_recipe()
-                additions.append(bsd_directory_lifecycle_recipe(backing))
+                additions.append(bsd_directory_lifecycle_recipe(openbsd_preferences_recipe()))
         if suite == 'dragonfly-platform':
             additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                               dragonfly_veracrypt_lifecycle_recipe('Y02'),

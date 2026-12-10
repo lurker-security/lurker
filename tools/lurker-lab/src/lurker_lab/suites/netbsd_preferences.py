@@ -1,4 +1,4 @@
-"""Run R02 with the installed NetBSD CryFS engine on plain FFSv2."""
+"""Run the installed NetBSD CryFS workloads on their plain FFS backing."""
 
 import os
 from pathlib import Path
@@ -27,6 +27,16 @@ def netbsd_preferences_recipe():
     return directory_preferences_recipe('netbsd', 'cryfs', 'ufs2', OPERATION)
 
 
+def netbsd_directory_lifecycle_recipe(filesystem='ufs2'):
+    if filesystem not in ('ufs1', 'ufs2'):
+        raise ValueError('NetBSD V02 requires its native FFS backing')
+    base = directory_preferences_recipe('netbsd', 'cryfs', filesystem, OPERATION)
+    recipe = bsd_directory_lifecycle_recipe(base)
+    if filesystem == 'ufs1':
+        recipe['parameters']['filesystem'] = filesystem
+    return recipe
+
+
 def netbsd_cryfs_profile_recipe():
     return cryfs_profile_recipe(netbsd_preferences_recipe())
 
@@ -36,6 +46,7 @@ class NetBSDPreferences(DirectoryPreferences):
 
     def __init__(self, case, inputs, identity, state, owner):
         super().__init__(case, inputs, identity, state, owner)
+        self.filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
         if self.cli != '/usr/pkg/bin/lurker':
             raise ValueError('NetBSD preferences require the native installed CLI')
         try:
@@ -44,8 +55,8 @@ class NetBSDPreferences(DirectoryPreferences):
             self.sudo = identity.sudo
             self.admin = administrator_python()
         except (OSError, ValueError) as error:
-            case.block('setup', {'capability': 'netbsd.ffs2-preferences-tools', 'problem': str(error)})
-        self.program = administrator_netbsd_plain_ffs_source()
+            case.block('setup', {'capability': 'netbsd.plain-ffs-tools', 'filesystem': self.filesystem, 'problem': str(error)})
+        self.program = administrator_netbsd_plain_ffs_source(self.filesystem)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         self.installed = state['installed']
 
@@ -75,7 +86,7 @@ class NetBSDPreferences(DirectoryPreferences):
 def netbsd_preferences_case(case, inputs, identity, state, owner, archive=None):
     expected = netbsd_preferences_recipe()
     if case.recipe['id'] == 'V02':
-        expected = bsd_directory_lifecycle_recipe(expected)
+        expected = netbsd_directory_lifecycle_recipe(case.recipe['parameters'].get('filesystem', 'ufs2'))
     elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
