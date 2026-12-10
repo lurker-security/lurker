@@ -36,9 +36,7 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if identifier == 'V01':
         if host in {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
             from .bsd_file_lifecycle import bsd_file_lifecycle_recipe
-            if filesystem is not None:
-                raise ValueError('BSD V01 requires its native default filesystem')
-            return bsd_file_lifecycle_recipe(host, backend)
+            return bsd_file_lifecycle_recipe(host, backend, filesystem=filesystem)
         if filesystem == 'ufs2':
             from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
             return linux_ufs2_namespace_recipe(host, identifier, backend=linux_backend)

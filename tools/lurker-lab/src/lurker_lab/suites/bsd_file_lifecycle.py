@@ -15,13 +15,20 @@ BSD_FILE_ASSERTIONS = ('bsd-owner-access', 'bsd-unrelated-access-denied', 'bsd-f
 BSD_FILE_HOSTS = frozenset(('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'))
 
 
-def bsd_file_lifecycle_recipe(host, backend=None):
+def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')
+    if filesystem is not None and (host, filesystem) != ('netbsd', 'ufs1'):
+        raise ValueError('BSD V01 requires its assigned native filesystem')
     recipe = storage_smoke_recipe(host, 'S03')
-    if backend is not None and recipe['parameters']['profile']['backend'] != backend:
+    parameters = recipe['parameters']
+    if backend is not None and parameters['profile']['backend'] != backend:
         raise ValueError('V01 requires the assigned BSD file backend')
     key = recipe['key'].replace('/S03/', '/V01/').replace('/container/', '/inner/')
+    if filesystem == 'ufs1':
+        key = key.replace('/ufs2/', '/ufs1/')
+        parameters.update(filesystem_option=filesystem, create_selection='explicit-native-cli')
+        parameters['profile']['filesystem'] = filesystem
     case_key(key)
     recipe.update(id='V01', key=key, suite='storage')
     checks = recipe['assertions']
@@ -52,7 +59,8 @@ def observe_pathconf_feature(directory, selectors):
 
 def observe_bsd_file_lifecycle(case, fixture, input_directory):
     identity, chain = fixture.identity, fixture.state['current_chain']
-    if (case.recipe != bsd_file_lifecycle_recipe(identity.host_id) or fixture.case is not case or fixture.uncertain
+    expected = bsd_file_lifecycle_recipe(identity.host_id, filesystem=case.recipe['parameters']['filesystem_option'])
+    if (case.recipe != expected or fixture.case is not case or fixture.uncertain
             or fixture.state['status'] != 'open' or fixture.state['next_phase'] != 2 or case.retained):
         raise ValueError('BSD filesystem observations require the original final reopen')
     payloads = load_payload_inputs(str(input_directory))

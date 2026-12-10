@@ -340,6 +340,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(netbsd_recovery_recipe(host))
         if suite == 'bsd-file-storage':
             additions.append(bsd_file_lifecycle_recipe(host))
+            if host == 'netbsd':
+                additions.append(bsd_file_lifecycle_recipe(host, filesystem='ufs1'))
             if host in BSD_VERACRYPT_PROFILE_HOSTS:
                 additions.append(bsd_veracrypt_lifecycle_recipe(host))
             if host == 'dragonflybsd':

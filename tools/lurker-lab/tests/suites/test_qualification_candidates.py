@@ -506,10 +506,14 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 3)
+        self.assertEqual(len(routes), len(hosts) + 4)
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
+            if row['key'].startswith('netbsd/V01/cgd/ufs1/'):
+                parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
+                self.assertEqual(parameters['filesystem_option'], 'ufs1')
+                self.assertEqual(parameters['profile']['native_filesystem'], 'ffs')
             if '/veracrypt/' in row['key']:
                 self.assertIn('native-encryption-profile-match', steps)
                 self.assertIn('namespace-protected-before', steps)

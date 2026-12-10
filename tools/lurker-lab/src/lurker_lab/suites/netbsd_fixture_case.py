@@ -18,7 +18,9 @@ from .storage_recipe import storage_case_recipe
 
 class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
-        expected = storage_case_recipe(identity.host_id, case.recipe.get("id"))
+        identifier = case.recipe.get("id")
+        filesystem = case.recipe["parameters"].get("filesystem_option") if identifier == "V01" else None
+        expected = storage_case_recipe(identity.host_id, identifier, filesystem=filesystem)
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
                 or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04", "R01", "R04",
                                                  "V01", "V04", "V05", "V06", "V08", "V09"}
@@ -58,12 +60,12 @@ class NetBSDStorageFixture(StorageFixture):
         case.add_evidence("compiled-storage-mount-probe", self.compiled_probe)
 
     def source_program(self):
-        return administrator_netbsd_fixture_source(configured_close=self.configured_close)
+        return administrator_netbsd_fixture_source(configured_close=self.configured_close, ffs1=self.filesystem == "ufs1")
 
     def request_extra(self, action):
         if self.closed_metadata and action not in {"prepare", "inspect", "bind-source", "verify-closed", "retire"}:
             raise ValueError("NetBSD CGD metadata only permits a closed fixture")
-        request = {"filesystem": self.filesystem} if self.filesystem == "ntfs" else {}
+        request = {"filesystem": self.filesystem} if self.filesystem in {"ntfs", "ufs1"} else {}
         if not action.startswith("observe-open-"):
             return request
         if self.claim is None or self.state is None or self.state["status"] != "closed":
