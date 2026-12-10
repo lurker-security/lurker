@@ -72,7 +72,12 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
         self.manifest['profile'] = 'installed-netbsd-configured-close-v1'
         self.check_worker(True)
 
-    def check_worker(self, configured_close):
+    def test_ffs1_worker_requests_the_original_filesystem(self):
+        self.manifest['profile'] = 'installed-netbsd-ufs1-v1'
+        self.chain['ffs'].update(filesystem='ufs1', superblock_offset=8192)
+        self.check_worker(False, ffs1=True)
+
+    def check_worker(self, configured_close, *, ffs1=False):
         packets = []
 
         def query(journal, label, argv, **options):
@@ -96,6 +101,8 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
             worker.run_storage_payload(self.manifest, result)
         expected = {"schema": 1, "action": "observe-payload", "lock": self.request["lock"],
                     "transaction": self.transaction, "expected_mount": self.mount}
-        source.assert_called_once_with(configured_close=configured_close)
+        if ffs1:
+            expected['filesystem'] = 'ufs1'
+        source.assert_called_once_with(configured_close=configured_close, ffs1=ffs1)
         self.assertEqual(packets, [expected, expected])
         self.assertEqual(result["status"], "PASS")
