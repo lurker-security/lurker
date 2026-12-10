@@ -12,7 +12,7 @@ from lurker_lab.common.source import private_directory
 from .commands import BUILD_ENVIRONMENT, utc_now, utc_text
 from .schema import digest, integer, sequence, text, timestamp
 from .terminal_worker import WITHHELD_LOG, output_options, redact
-from .terminal_credentials import encode_terminal_credentials
+from .terminal_credentials import TERMINAL_INPUT_ERROR, encode_terminal_credentials
 from .storage_commands import storage_cli_command
 from .storage_prompts import storage_prompt_sequence, validate_linux_prompt_context
 
@@ -41,7 +41,7 @@ def execute_terminal(argv, cwd, environment, root, timeout_seconds, round_deadli
         raise ValueError("terminal commands require resolved absolute executables")
     values = encode_terminal_credentials(credentials, credential_mode, withhold_output)
     if len(values) != len(prompts):
-        raise ValueError('Terminal credentials must match the declared prompts')
+        raise ValueError(TERMINAL_INPUT_ERROR)
     if any(not prompt.isascii() or len(prompt) > 256 for prompt in prompts):
         raise ValueError("terminal prompts must be bounded ASCII literals")
     if storage_context is not None:

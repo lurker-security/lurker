@@ -2,6 +2,7 @@
 
 
 PASSPHRASE_ENTRY = 'passphrase-entry'
+TERMINAL_INPUT_ERROR = 'terminal credentials must be private printable bytes for each declared prompt'
 
 
 def decode_terminal_credentials(values, mode, withhold_output):
@@ -9,7 +10,7 @@ def decode_terminal_credentials(values, mode, withhold_output):
         raise ValueError('Passphrase-entry controls require private terminal output')
     minimum = 0 if withhold_output and mode is None else 1
     if not isinstance(values, list) or not minimum <= len(values) <= 8:
-        raise ValueError('Invalid private terminal credentials')
+        raise ValueError('invalid private terminal credentials')
     if mode == PASSPHRASE_ENTRY:
         if values == [None]:
             return [None]
@@ -21,14 +22,22 @@ def decode_terminal_credentials(values, mode, withhold_output):
         return encoded
     if any(not isinstance(value, str) or not 16 <= len(value) <= 256
            or any(ord(char) < 32 or ord(char) > 126 for char in value) for value in values):
-        raise ValueError('Invalid private terminal credentials')
+        raise ValueError('invalid private terminal credentials')
     return [value.encode('ascii') for value in values]
 
 
 def encode_terminal_credentials(credentials, mode, withhold_output):
     if not isinstance(credentials, list) or any(secret is not None and type(secret) is not bytes for secret in credentials):
-        raise ValueError('Terminal credentials must be private bytes for each declared prompt')
+        raise ValueError(TERMINAL_INPUT_ERROR)
     encoding = 'utf-8' if mode == PASSPHRASE_ENTRY else 'ascii'
-    values = [None if secret is None else secret.decode(encoding) for secret in credentials]
-    decode_terminal_credentials(values, mode, withhold_output)
+    try:
+        values = [None if secret is None else secret.decode(encoding) for secret in credentials]
+    except UnicodeError:
+        raise ValueError(TERMINAL_INPUT_ERROR) from None
+    try:
+        decode_terminal_credentials(values, mode, withhold_output)
+    except ValueError:
+        if mode is None:
+            raise ValueError(TERMINAL_INPUT_ERROR) from None
+        raise
     return values
