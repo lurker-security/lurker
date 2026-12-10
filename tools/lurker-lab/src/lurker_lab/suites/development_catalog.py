@@ -24,11 +24,12 @@ from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from .linux_block_file_recipe import linux_block_file_recipe
 from .linux_btrfs_recipe import linux_btrfs_recipe
-from .storage_keyfile_regression import freebsd_keyfile_regression_recipe, linux_keyfile_regression_recipe
 from .storage_busy_recipe import bsd_configured_close_recipe, linux_busy_recipe
 from .linux_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
+from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, freebsd_keyfile_regression_recipe,
+                                         linux_keyfile_regression_recipe)
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
 from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
@@ -170,6 +171,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'dragonflybsd':
                 additions.extend(dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
                 additions.append(directory_credential_recipe(dragonfly_preferences_recipe('cryfs')))
+                additions.append(dragonfly_keyfile_regression_recipe())
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
             if suite == 'regression':

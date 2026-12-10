@@ -120,7 +120,7 @@ class CliStorageFrontend:
             if passphrase is not None or source is not None or keyfile is not None:
                 raise ValueError('normal CLI close must not carry a credential or source claim')
         elif self.case.recipe['id'] == 'R08':
-            if (self.identity.system not in {'Linux', 'FreeBSD'} or passphrase is not None or keyfile is None
+            if (self.identity.system not in {'Linux', 'FreeBSD', 'DragonFly'} or passphrase is not None or keyfile is None
                     or linux and action != 'create' and not isinstance(source, dict)):
                 raise ValueError('Storage keyfile regression requires its exact private keyfile input')
             argv = keyfile_arguments(argv, self.case, action, keyfile)

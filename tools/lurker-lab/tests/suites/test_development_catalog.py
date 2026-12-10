@@ -138,10 +138,11 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual({row['key'] for row in keyfiles},
                          {f'{host}/R08/{backend}/btrfs/inner/file/mixed/cli/keyfile/aes/default'
                           for host in LINUX for backend in ('luks', 'luks1')}
-                         | {'freebsd/R08/geli/ufs2/inner/file/mixed/cli/keyfile/aes/default'})
+                         | {'freebsd/R08/geli/ufs2/inner/file/mixed/cli/keyfile/aes/default',
+                            'dragonflybsd/R08/luks1/ufs1/inner/file/mixed/cli/keyfile/aes/default'})
         for row in keyfiles:
             self.assertIn('changed-keyfile-ciphertext-stable', row['assertions'])
-            capabilities = set() if row['host'] == 'freebsd' else {'kernel.module.dm_crypt', 'kernel.module.btrfs'}
+            capabilities = {'kernel.module.dm_crypt', 'kernel.module.btrfs'} if row['host'] in LINUX else set()
             self.assertEqual(required_capabilities(catalog['recipes'][row['recipe_sha256']]),
                              capabilities)
         self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes)

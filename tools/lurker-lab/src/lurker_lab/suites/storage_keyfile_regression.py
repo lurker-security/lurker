@@ -15,11 +15,12 @@ from .storage_source_digest import storage_fixture_image_hash
 
 
 KEYFILES = ('original.bin', 'clone.bin', 'changed.bin')
+LUKS_AUTH_REFUSAL = 'No key available with this passphrase.'
 
 
 def linux_keyfile_regression_recipe(host, backend):
     recipe = linux_btrfs_lifecycle_recipe(host, 'R08', backend=backend)
-    return keyfile_lifecycle_recipe(recipe, 'No key available with this passphrase.')
+    return keyfile_lifecycle_recipe(recipe, LUKS_AUTH_REFUSAL)
 
 
 def freebsd_keyfile_regression_recipe():
@@ -28,6 +29,14 @@ def freebsd_keyfile_regression_recipe():
     recipe['key'] = recipe['key'].replace('/S03/geli/ufs2/container/', '/R08/geli/ufs2/inner/')
     recipe['id'] = 'R08'
     return keyfile_lifecycle_recipe(recipe, 'Wrong key for md')
+
+
+def dragonfly_keyfile_regression_recipe():
+    from .storage_recipe import storage_smoke_recipe
+    recipe = storage_smoke_recipe('dragonflybsd', 'S03')
+    recipe['key'] = recipe['key'].replace('/S03/luks1/ufs1/container/', '/R08/luks1/ufs1/inner/')
+    recipe['id'] = 'R08'
+    return keyfile_lifecycle_recipe(recipe, LUKS_AUTH_REFUSAL)
 
 
 def keyfile_lifecycle_recipe(recipe, wrong_key_message):
@@ -94,7 +103,9 @@ def observe_changed_keyfile(case, frontend, fixture, keyfile):
     from .storage_recipe import storage_case_recipe
     identity = fixture.identity
     expected = storage_case_recipe(identity.host_id, 'R08', backend=case.recipe['parameters']['profile']['backend'])
-    if (case.recipe != expected or identity.system not in {'Linux', 'FreeBSD'}
+    devices = {'Linux': ('kernel_loops',), 'FreeBSD': ('kernel_mds', 'native_sessions'),
+               'DragonFly': ('kernel_vnodes', 'kernel_mappers')}.get(identity.system)
+    if (case.recipe != expected or devices is None
             or fixture.case is not case or case.retained or fixture.uncertain or phase['status'] != 'closed'
             or phase['next_phase'] != 1 or frontend.next_action != 3 or frontend.last_dispatched != 'close-write'):
         raise ValueError('Changed keyfile requires the original closed native storage fixture')
@@ -115,11 +126,9 @@ def observe_changed_keyfile(case, frontend, fixture, keyfile):
             if result['status'] == 'completed' and not case.retained:
                 observed = fixture.call('verify-closed')
                 release = observed['state']['release']
-                devices_key = 'kernel_loops' if identity.system == 'Linux' else 'kernel_mds'
                 closed = (observed['state']['status'] == 'closed' and observed['state']['next_phase'] == 1
-                          and release.get(devices_key) == release.get('process_references') == 0
-                          and (no_private_sessions(fixture.environment['TMPDIR']) if identity.system == 'Linux'
-                               else release.get('native_sessions') == 0))
+                          and all(release.get(name) == 0 for name in (*devices, 'process_references'))
+                          and (identity.system != 'Linux' or no_private_sessions(fixture.environment['TMPDIR'])))
                 after = storage_fixture_image_hash(directory, claim['source'])
         except (OSError, ValueError) as error:
             case.add_evidence('changed-keyfile-observation-error', {'error_type': type(error).__name__})
