@@ -110,6 +110,8 @@ Select `--suite regression` to run the file-backed LUKS and LUKS1 cases with Btr
 
 Create the vault with the original file. Open it with the identical copy and verify the normal mounted payload. After the first close, try the changed keyfile. Require the native authentication refusal. Verify that the encrypted image is the same. Verify that the host released the mount and its native storage devices. Open the vault again with the identical copy. Verify the payload and the original keyfiles before cleanup.
 
+On the shared Mac, select `--suite macos-preferences` for the file-backed VeraCrypt case with exFAT. Run the two successful opens with the identical copy. Verify the native volume and payload, and release the mount after each open. Publish a policy block for the changed keyfile test.
+
 ## Separate campaigns
 
 The ordinary round uses orderly shutdown on assigned guests.
