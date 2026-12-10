@@ -55,9 +55,16 @@ class NetBSDCgdChainTests(unittest.TestCase):
             value = observe_mounted_cgd(claim, descriptor, query)
             self.assertEqual(value["ffs"]["filesystem_id"], "1234:5678")
             self.assertTrue(value["wapbl"])
+            with self.assertRaisesRegex(ValueError, "FFSv1"):
+                observe_mounted_cgd(claim, descriptor, query, filesystem="ufs1")
+            dump = ("/usr/sbin/dumpfs", "-s", "/dev/rcgd0d")
+            outputs[dump] = outputs[dump].replace("FFSv2", "FFSv1").replace("19540119", "11954").replace("65536", "8192")
+            first = observe_mounted_cgd(claim, descriptor, query, filesystem="ufs1")
+            self.assertEqual(first["ffs"], {"filesystem": "ufs1", "filesystem_id": "1234:5678", "superblock_offset": 8192})
+            self.assertTrue(first["wapbl"])
             devices["rcgd0d"].st_rdev = os.makedev(81, 4)
             with self.assertRaisesRegex(ValueError, "device nodes"):
-                observe_mounted_cgd(claim, descriptor, query)
+                observe_mounted_cgd(claim, descriptor, query, filesystem="ufs1")
 
     def test_ntfs_chain_requires_the_exact_perfuse_mount_and_native_data_partition(self):
         mountpoint = "/work/mnt"

@@ -76,11 +76,12 @@ def ntfs_mount_record(rows, descriptor):
 
 def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     """Bind the caller descriptor and native mount to the original CGD vnode file."""
-    if filesystem not in {"ffs", "ntfs"}:
+    if filesystem not in {"ffs", "ufs1", "ntfs"}:
         raise ValueError("NetBSD fixture requires its planned inner filesystem")
     if descriptor["mountpoint"] != claim["mountpoint"]:
         raise ValueError("NetBSD caller descriptor changed the original fixture path")
-    partition = "d" if filesystem == "ffs" else "a"
+    is_ffs = filesystem in {"ffs", "ufs1"}
+    partition = "d" if is_ffs else "a"
     match = re.fullmatch(r"/dev/(cgd(?:0|[1-9][0-9]{0,4}))" + partition, descriptor["source"])
     if match is None:
         raise ValueError("NetBSD caller descriptor does not name a native CGD file mapping")
@@ -97,7 +98,7 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
 
     def mount_row():
         rows = parse_native_mounts(observe([str(mount)]), "NetBSD")
-        return ffs_mount_record(rows, descriptor) if filesystem == "ffs" else ntfs_mount_record(rows, descriptor)
+        return ffs_mount_record(rows, descriptor) if is_ffs else ntfs_mount_record(rows, descriptor)
 
     def cgd_chain():
         return cgd_source_chain(observe([str(cgdconfig), "-lv", unit]), unit, claim["source"])
@@ -107,12 +108,14 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     raw_info = Path(raw).lstat()
     if (not stat.S_ISBLK(block.st_mode) or not stat.S_ISCHR(raw_info.st_mode)
             or block.st_uid != 0 or raw_info.st_uid != 0
-            or (filesystem == "ffs" and block.st_rdev != descriptor["root"]["device"])
+            or (is_ffs and block.st_rdev != descriptor["root"]["device"])
             or os.minor(block.st_rdev) != os.minor(raw_info.st_rdev)):
         raise ValueError("Native NetBSD CGD device nodes differ from the caller descriptor")
-    if filesystem == "ffs":
+    if is_ffs:
         dumpfs = root_path("/usr/sbin/dumpfs")
-        identity = {"ffs": ffs_superblock_identity(observe([str(dumpfs), "-s", raw]), raw), "wapbl": True}
+        version = "ufs1" if filesystem == "ufs1" else "ufs2"
+        identity = {"ffs": ffs_superblock_identity(observe([str(dumpfs), "-s", raw]), raw, filesystem=version),
+                    "wapbl": True}
     else:
         fstyp = root_path("/usr/sbin/fstyp")
         if observe([str(fstyp), "-u", raw]) != "ntfs\n":
