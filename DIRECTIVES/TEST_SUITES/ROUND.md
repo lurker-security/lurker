@@ -97,9 +97,10 @@ L02 uses a fresh VeraCrypt file with ext4. It writes through the login-user mode
 Provide the installed VeraCrypt tools, `cryptsetup`, `losetup`, writable ext4 support, and the verified Linux filesystem helper.
 The running kernel must support FUSE and dm-crypt. The login user needs access to `/dev/fuse` and passwordless sudo for the native loop inspection and privileged mode.
 Use `--suite linux-force` on a Linux host for the original eight cases plus the two L03 credential cases. The script creates and replaces a private closed LUKS2 file. It verifies that the old file bytes stay the same and that the new file enters the directory in one rename after the write. It opens the new vault, writes fixed data, and tries the force command while the vault is open. The command must refuse it and preserve the mounted data. The script closes and removes the test fixture.
-Use `--suite linux-ufs2-namespace` on a Linux host for the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt.
+Use `--suite linux-ufs2-namespace` on a Linux host for the eight base cases, L05 with LUKS2 and the three directory engines, and V01 with LUKS1, LUKS2, and kernel-backed VeraCrypt on separate files and devices.
 For each directory case, format a private UFS2 image. Bind the native FUSE process and superblock to that image. Verify each namespace action and all five final digests. Close the vault and release the original UFS2 image and driver.
 The file cases use the installed CLI and the corrected UFS2 driver. They check namespace changes, five hashes after the last reopen, and driver exit after normal close. V01 also verifies access for the owner and an unrelated account and records the optional filesystem features.
+Each device case uses a loop with a separate 512 MiB backing file. Provide `makefs-freebsd`, dm-crypt, FUSE, and the corrected UFS2 driver recorded during setup. The device cases check the original UFS2 filesystem, stop the driver with normal close, and release the loop. They give coverage for the owned block device path. For a physical sample, use its assigned physical device case.
 Use `--suite linux-tagged-mount` on a Linux host for the original eight cases plus L06.
 L06 opens two disposable LUKS2 files with separate tags. It closes the selected file by source and tag, reads the control file through its original mount, then closes the control.
 Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
@@ -197,6 +198,8 @@ Keep results on a filesystem outside the mounted test fixture.
 Monitor free space during the job. Stop new allocations at the recipe limit.
 
 Use `lurker-test freebsd-shutdown --case V10` for the standalone GELI and UFS2 reboot pilot. Set `hosts.freebsd.reboot_guest = true` for the assigned disposable guest. Supply the private mountpoint, the exact product commit and installed CLI digest, and the seconds necessary for other shutdown services. The guest administrator must enable the installed FreeBSD shutdown service for that mountpoint. The pilot checks that the configured service can close the vault. It starts a normal reboot with the vault open, verifies the new boot, and compares all five hashes after reopen. The existing F06 selection uses GELI and XFS.
+
+During full qualification, the plan and the worker use the saved `reboot_guest` assignment for each host. If the value is absent or false, the V10 cases for that guest report a site policy block before the worker opens a vault. F06, N06, and Y07 use the same rule. An assigned guest requires the native case for that platform.
 
 ## Failure and interruption
 
