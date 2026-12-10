@@ -141,7 +141,11 @@ Standing Arch repeat `pilot-20261210T120315Z-6a1eee75` used the same product and
 
 Standing Arch pilot `pilot-20261210T170226Z-89d429a7` used the same product and suite `55998634`. Ten cases passed. VeraCrypt V01 verified the writable native UFS1 mount and the module digest. The payload worker refused its unregistered format and filesystem profile before it wrote test files. The fixture stayed mounted. B06 failed because the mount was still active. The lab verified the original mount chain and an empty mounted directory. It closed the vault normally, retired the fixture, restored the initial package state, and released the lock. Offline replay reproduced all seven files from the original report. Suite `c91c95d5` adds the matching payload profile.
 
+Standing Arch repeat `pilot-20261210T174006Z-1ef53b14` used the same product and suite `c91c95d5`. All twelve cases passed. D01 and the three UFS1 V01 cases used the verified writable driver. The VeraCrypt V01 case passed the namespace changes, final hashes and both account checks. B06 restored the initial package state. The worker released the host lock. Offline replay reproduced all seven report files.
+
 Stock Debian pilot `pilot-20261209T212946Z-7d8e2efc` passed all nine cases, including the V01 LUKS2/ext4 file lifecycle. It restored the initial package state and released the host lock. It used product `782f51a6` and suite `0e8f183b`. Offline replay reproduced all seven report files.
+
+Stock Debian control `debian-native-luks-btrfs-block-control.Qnbjtq` checked the owned device worker in suite `dfe29b4c` with the native system tools. The worker matched the original loop to the LUKS2 mapper and the Btrfs volume. It matched the mapper's usable size of 520093696 bytes to the filesystem device size. The native mount and loop closed normally. The worker released the host lock. The installed Lurker pilot is in progress.
 
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
