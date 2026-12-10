@@ -200,7 +200,7 @@ def helper_exec_observer_source(helper_path='/usr/lib/lurker/bin/lurker-helper',
     source += '\n' + linux_exec_watch_source() + '\nEXEC_HELPER_PATH=' + repr(helper_path) + '\n'
     source += inspect.getsource(serve_helper_exec)
     if activity_type is not None:
-        source += '\n' + inspect.getsource(activity_type)
+        source += '\n' + '\n'.join(inspect.getsource(value) for value in reversed(activity_type.__mro__[:-1]))
     source += '\nraise SystemExit(serve_helper_exec(read_helper_observer_initial(0), activity_type=' + ('None' if activity_type is None else activity_type.__name__) + '))\n'
     if len(source.encode()) >= 128 * 1024:
         raise ValueError('helper execution observer exceeds its source bound')

@@ -1,4 +1,4 @@
-"""Observe installed helper executions from the original S06 desktop ancestry."""
+"""Observe installed helper executions from the original desktop ancestry."""
 
 from .helper_exec_client import HelperExecClient
 from .helper_exec_observer import helper_exec_observer_source, same_exec_process
@@ -86,17 +86,23 @@ class DesktopExecActivity:
             time.sleep(0.05)
 
 
+class DesktopAppendExecActivity(DesktopExecActivity):
+    PHASES = ('open-append', 'close-append')
+
+
 class DesktopExecClient(HelperExecClient):
+    activity = DesktopExecActivity
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.phases = []
 
     def _source(self):
-        return helper_exec_observer_source(self.helper_path, activity_type=DesktopExecActivity)
+        return helper_exec_observer_source(self.helper_path, activity_type=self.activity)
 
     def phase(self, name):
-        if (self.failure or len(self.phases) >= len(DesktopExecActivity.PHASES)
-                or name != DesktopExecActivity.PHASES[len(self.phases)]):
+        if (self.failure or len(self.phases) >= len(self.activity.PHASES)
+                or name != self.activity.PHASES[len(self.phases)]):
             self._fail('desktop-helper-phase-invalid')
             raise ValueError('desktop helper execution phase cannot be skipped or repeated')
         self._write({'schema': 1, 'action': 'phase', 'phase': name})
@@ -117,7 +123,7 @@ class DesktopExecClient(HelperExecClient):
             return (set(activity) == {'schema', 'scope', 'phases', 'processes', 'original_processes_absent'}
                 and type(activity['schema']) is int and activity['schema'] == 1
                 and activity['scope'] == 'desktop-storage-helper-executions' and activity['original_processes_absent'] is True
-                and [phase['name'] for phase in phases] == self.phases == list(DesktopExecActivity.PHASES)
+                and [phase['name'] for phase in phases] == self.phases == list(self.activity.PHASES)
                 and all(set(phase) == {'name', 'executions'} and type(phase['executions']) is int and 1 <= phase['executions'] <= 16 for phase in phases)
                 and isinstance(processes, list) and 1 <= len(processes) <= 64
                 and len({record['process']['pid'] for record in processes}) == len(processes)
@@ -130,3 +136,7 @@ class DesktopExecClient(HelperExecClient):
                                 'mark_removed': True, 'queue_empty': True, 'file_unchanged': True})
         except (ValueError, TypeError, KeyError, AttributeError):
             return False
+
+
+class DesktopAppendExecClient(DesktopExecClient):
+    activity = DesktopAppendExecActivity

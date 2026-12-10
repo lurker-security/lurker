@@ -1,5 +1,6 @@
 """Native execution observation controls; no installed desktop acceptance credit."""
 
+import ast
 from datetime import timedelta
 import inspect
 import json
@@ -20,7 +21,7 @@ from lurker_lab.common.ssh import Identity
 from lurker_lab.environment.worker import LocalTransport
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.commands import execute, utc_now, utc_text
-from lurker_lab.suites.desktop_exec import DesktopExecActivity, DesktopExecClient
+from lurker_lab.suites.desktop_exec import DesktopAppendExecClient, DesktopExecActivity, DesktopExecClient
 from lurker_lab.suites.linux_guard import administrator_python, guard_owner, root_directory, root_path
 from test_helper_exec_observer_native import FIXTURE
 
@@ -31,6 +32,27 @@ for command in sys.stdin.buffer:
  code=subprocess.run([sys.argv[1],'capabilities'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode
  sys.stdout.buffer.write(str(code).encode()+b'\\n');sys.stdout.buffer.flush()
 '''
+
+
+class DesktopExecSourceControls(unittest.TestCase):
+    def test_append_observer_source_admits_only_the_two_desktop_actions(self):
+        client = DesktopAppendExecClient.__new__(DesktopAppendExecClient)
+        client.helper_path = '/usr/lib/lurker/bin/lurker-helper'
+        program = ast.parse(client._source())
+        program.body.pop()  # Leave the privileged stdin entry point uncalled.
+        namespace = {}
+        exec(compile(program, '<observer>', 'exec'), namespace)
+        activity = namespace['DesktopAppendExecActivity'](None, None, None, None, None)
+        with self.assertRaises(ValueError):
+            activity.advance('create')
+        activity.advance('open-append')
+        with self.assertRaises(ValueError):
+            activity.advance('close-append')
+        activity.phases[0]['executions'] = 1
+        activity.advance('close-append')
+        with self.assertRaises(ValueError):
+            activity.advance('open-verify')
+        self.assertEqual(tuple(row['name'] for row in activity.phases), client.activity.PHASES)
 
 
 @unittest.skipUnless(platform.system() == 'Linux' and os.environ.get('LURKER_LAB_ISOLATION_HOST'),
