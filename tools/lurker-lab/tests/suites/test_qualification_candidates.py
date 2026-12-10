@@ -143,11 +143,12 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertTrue(any('1 Linux L03' in gap for gap in other_qualification_gaps(missing)))
 
     def test_linux_ufs1_lifecycle_reuses_the_assigned_native_module_checks(self):
-        hosts = ['archlinux', 'ubuntu']
+        hosts = ['archlinux', 'gentoo', 'ubuntu']
         _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='distribution')
         routes = [row for row in rows if row['id'] == 'V01']
-        self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), 4)
+        self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in routes},
+                         {(host, backend) for host in hosts for backend in ('luks', 'luks1', 'veracrypt')})
+        self.assertEqual(len(routes), 3 * len(hosts))
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
@@ -189,18 +190,21 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
         self.assertEqual(catalog['kind'], 'directory-metadata-pilot')
         profiles = [row for row in rows if row['id'] == 'V09']
-        self.assertEqual(len(profiles), 2 * (len(hosts) - 1) + len(LINUX) + 5)
+        self.assertEqual(len(profiles), 3 * (len(hosts) - 2) + 4)
         for host in hosts:
-            backends = {'cryfs'} if host == 'netbsd' else {'gocryptfs', 'cryptomator'}
-            if host in LINUX or host == 'macos':
-                backends.add('cryfs')
+            backends = {'cryfs'} if host in {'netbsd', 'openbsd'} else {'cryfs', 'gocryptfs', 'cryptomator'}
             if host == 'freebsd':
-                backends.update(('cryfs', 'pefs'))
+                backends.add('pefs')
             expected = {key for key in metadata_scope_keys(host) if key.split('/')[2] in backends}
             self.assertEqual({row['key'] for row in profiles if row['host'] == host}, expected)
         for row in profiles:
             if '/cryfs/' in row['key']:
                 frozen = catalog['recipes'][row['recipe_sha256']]
+                if row['host'] in {'openbsd', 'dragonflybsd'}:
+                    self.assertEqual(frozen['parameters']['cryfs_metadata'],
+                                     {'cipher': 'aes-256-gcm', 'filesystem_version': '0.10', 'block_size': 16384})
+                    self.assertIn('file.cms-shared', required_capabilities(frozen))
+                    continue
                 diagnostics = frozen['parameters']['private_diagnostics']['cryfs-profile']
                 self.assertEqual(set(diagnostics), {'filesystem-version', 'cipher', 'block-size'})
                 self.assertEqual(output_options(True, diagnostics)['diagnostics'], diagnostics)
