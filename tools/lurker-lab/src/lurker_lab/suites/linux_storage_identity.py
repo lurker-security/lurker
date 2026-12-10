@@ -12,6 +12,7 @@ from .linux_loop_identity import decode_loop_status,observe_linux_loop,storage_s
 from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import decode_luks2_copy,project_luks2_profile,read_luks2_profile
 from .linux_mapper_superblock import observe_mapper_superblock
+from .linux_ntfs_identity import decode_ntfs_boot_sector, linux_ntfs_identity
 from .linux_state import mount_inventory
 from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
 from .linux_ufs2_identity import UFS2_OBSERVERS, observe_linux_ufs2
@@ -98,7 +99,7 @@ def linux_storage_route(request, owner, *, allow_ufs=False, native_filesystem=No
     if not isinstance(route, dict):
         raise ValueError("native storage route is outside its frozen observer")
     kind = route.get("type")
-    if (kind in ("ext4", "xfs") and kind == native_filesystem and set(route) == {"type"}
+    if (kind in ("ext4", "xfs", "ntfs") and kind == native_filesystem and set(route) == {"type"}
             and owner.get("host_id") in {"archlinux", "debian", "fedora", "gentoo", "opensuse", "ubuntu"}):
         return route
     if not allow_ufs:
@@ -166,6 +167,8 @@ def linux_storage_mount_chain(descriptor, mount, profile, route, *, luks_format=
             filesystem = linux_ext4_identity(mount, mapper)
         elif kind == "xfs":
             filesystem = linux_xfs_identity(mount, mapper)
+        elif kind == "ntfs":
+            filesystem = linux_ntfs_identity(mount, mapper)
         else:
             raise ValueError("unknown native storage filesystem")
     return filesystem, mapper
@@ -265,10 +268,11 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
 
 
 def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luks_format='luks2'):
-    if native_filesystem not in (None, "ext4", "xfs"):
+    if native_filesystem not in (None, "ext4", "xfs", "ntfs"):
         raise ValueError("unknown native Linux block filesystem")
     if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and allow_ufs
-            or luks_format == 'tcrypt' and native_filesystem is not None):
+            or luks_format == 'tcrypt' and native_filesystem is not None
+            or luks_format == 'luks1' and native_filesystem == 'ntfs'):
         raise ValueError('unknown native Linux encrypted filesystem route')
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,
@@ -289,6 +293,8 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
         functions += [observe_mapper_superblock, decode_ext4_superblock, linux_ext4_identity]
     if native_filesystem == "xfs":
         functions += [observe_mapper_superblock, decode_xfs_superblock, linux_xfs_identity]
+    if native_filesystem == "ntfs":
+        functions += [observe_mapper_superblock, decode_ntfs_boot_sector, linux_ntfs_identity]
     source='import json,os,re,stat,sys\nfrom pathlib import Path\n'+'\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''
 try:

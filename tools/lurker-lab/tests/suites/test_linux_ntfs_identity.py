@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.linux_ntfs_identity import decode_ntfs_boot_sector, linux_ntfs_identity
+from lurker_lab.suites.linux_storage_identity import administrator_storage_source, linux_storage_route
 
 
 class LinuxNtfsIdentityTests(unittest.TestCase):
@@ -32,3 +33,16 @@ class LinuxNtfsIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'writable mapper'):
                 linux_ntfs_identity(mount, mapper)
         opening.assert_not_called()
+
+    def test_ntfs_requires_its_own_linux_luks2_observer(self):
+        request = {'filesystem': {'type': 'ntfs'}}
+        owner = {'host_id': 'archlinux'}
+        self.assertEqual(linux_storage_route(request, owner, native_filesystem='ntfs'), request['filesystem'])
+        with self.assertRaises(ValueError):
+            linux_storage_route(request, owner, native_filesystem='ext4')
+        with self.assertRaises(ValueError):
+            administrator_storage_source(native_filesystem='ntfs', luks_format='luks1')
+        source = administrator_storage_source(native_filesystem='ntfs')
+        compile(source, 'ntfs-mapper-observer', 'exec')
+        self.assertIn('def linux_ntfs_identity(', source)
+        self.assertNotIn('def linux_ntfs_identity(', administrator_storage_source())
