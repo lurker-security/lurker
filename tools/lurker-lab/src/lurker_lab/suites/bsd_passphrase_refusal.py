@@ -12,6 +12,7 @@ from .storage_refusal_observation import closed_ciphertext_digest, observe_close
 ROUTES = {
     'freebsd': ('geli', 'Wrong key for md', ('kernel_mds',)),
     'dragonflybsd': ('luks1', 'No key available with this passphrase.', ('kernel_vnodes', 'kernel_mappers')),
+    'netbsd': ('cgd', 'verification failed', ('kernel_cgd', 'kernel_vnodes')),
 }
 
 

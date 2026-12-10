@@ -86,6 +86,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual({row['key'] for row in routes}, {
             'dragonflybsd/V04/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default',
             'freebsd/V04/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default',
+            'netbsd/V04/cgd/ufs2/inner/file/mixed/cli/passphrase/aes/default',
         })
         for route in routes:
             self.assertIn(route['key'], refusal_scope_keys(route['host']))
@@ -99,7 +100,7 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, focused = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-refusals')
         self.assertEqual(catalog['kind'], 'bsd-file-refusals-pilot')
         cases = [row for row in focused if row['id'].startswith('V')]
-        self.assertEqual(len(cases), 18)
+        self.assertEqual(len(cases), 19)
         self.assertEqual(cases, [row for row in combined if row['id'] in {'V04', 'V05', 'V06', 'V07'} and '/inner/file/' in row['key']])
         duplicate = [row for row in cases if row['id'] == 'V05']
         self.assertEqual({row['host'] for row in duplicate}, set(hosts))
@@ -118,7 +119,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_registered_bsd_file_refusals_enter_the_default_native_fixture(self):
         families = ((DragonFlyStorageFixture, 'dragonflybsd', 'DragonFly', 'x86_64', '/usr/local/bin/sudo', ('V04', 'V05', 'V06')),
-                    (NetBSDStorageFixture, 'netbsd', 'NetBSD', 'amd64', '/usr/pkg/bin/sudo', ('V05', 'V06')),
+                    (NetBSDStorageFixture, 'netbsd', 'NetBSD', 'amd64', '/usr/pkg/bin/sudo', ('V04', 'V05', 'V06')),
                     (OpenBSDStorageFixture, 'openbsd', 'OpenBSD', 'amd64', '/usr/local/bin/sudo', ('V05', 'V06')))
         with tempfile.TemporaryDirectory() as temporary:
             work = Path(temporary)
