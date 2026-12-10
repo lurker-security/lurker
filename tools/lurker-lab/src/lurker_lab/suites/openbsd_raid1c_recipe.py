@@ -6,6 +6,9 @@ from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
 
 OPERATION = 'openbsd-raid1c-metadata'
 REFUSAL_OPERATION = 'openbsd-raid1c-refusal'
+REOPEN_CHECKS = (assertion('reopen-terminal-protocol'), assertion('reopen-exit', 0),
+                 assertion('reopened-original-ffs2-and-members'), assertion('reopened-payload-match'),
+                 assertion('reopen-close-exit', 0), assertion('reopen-resources-released'))
 
 
 def openbsd_raid1c_metadata_recipe():
@@ -38,7 +41,21 @@ def openbsd_raid1c_passphrase_recipe():
     checks[before_final:before_final] = [
         assertion('wrong-passphrase-terminal-protocol'), assertion('wrong-passphrase-refused'),
         assertion('wrong-passphrase-native-state-preserved'), assertion('wrong-passphrase-members-preserved'),
-        assertion('reopen-terminal-protocol'), assertion('reopen-exit', 0), assertion('reopened-original-ffs2-and-members'),
-        assertion('reopened-payload-match'), assertion('reopen-close-exit', 0), assertion('reopen-resources-released'),
+        *REOPEN_CHECKS,
     ]
+    return recipe
+
+
+def openbsd_raid1c_busy_recipe():
+    recipe = openbsd_raid1c_metadata_recipe()
+    recipe.update(id='V06', key=recipe['key'].replace('/V09/', '/V06/'), operation=REFUSAL_OPERATION)
+    recipe['parameters']['private_diagnostics'] = {'busy-close': {
+        'device-busy': 'Device busy', 'resource-busy': 'Device or resource busy'}}
+    checks = recipe['assertions']
+    before_close = next(index for index, item in enumerate(checks) if item['id'] == 'close-exit')
+    checks[before_close:before_close] = [assertion(name) for name in (
+        'written-payload-match', 'busy-consumer-admitted', 'busy-close-terminal-protocol', 'busy-close-refused',
+        'busy-original-mount-and-members', 'busy-payload-unchanged', 'busy-consumer-released')]
+    before_final = next(index for index, item in enumerate(checks) if item['id'] == 'native-profiles-stable')
+    checks[before_final:before_final] = REOPEN_CHECKS
     return recipe

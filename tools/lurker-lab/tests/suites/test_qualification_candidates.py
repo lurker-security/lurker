@@ -254,7 +254,7 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, focused = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-refusals')
         self.assertEqual(catalog['kind'], 'bsd-file-refusals-pilot')
         cases = [row for row in focused if row['id'].startswith('V')]
-        self.assertEqual(len(cases), 30)
+        self.assertEqual(len(cases), 31)
         self.assertEqual(cases, [row for row in combined if row['id'] in {'V04', 'V05', 'V06', 'V07'} and '/inner/file/' in row['key']])
         duplicate = [row for row in cases if row['id'] == 'V05']
         self.assertEqual({row['host'] for row in duplicate}, set(hosts))
@@ -265,10 +265,11 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertIn('duplicate-leaves-retired', row['assertions'])
         busy = [row for row in cases if row['id'] == 'V06']
         self.assertEqual({row['host'] for row in busy}, set(hosts))
+        busy_assertions = {'veracrypt': 'busy-mount-and-payload-stable', 'raid1c': 'busy-original-mount-and-members'}
         for row in busy:
             self.assertIn(row['key'], refusal_scope_keys(row['host']))
-            self.assertIn('busy-mount-and-payload-stable' if '/veracrypt/' in row['key'] else
-                          'busy-close-native-storage-unchanged', row['assertions'])
+            backend = row['key'].split('/')[2]
+            self.assertIn(busy_assertions.get(backend, 'busy-close-native-storage-unchanged'), row['assertions'])
             self.assertNotIn('configured-source-protected', row['assertions'])
         with self.assertRaisesRegex(ValueError, 'requires native BSD hosts'):
             development_catalog(['debian'], '1' * 64, self.registered, suite='bsd-file-refusals')
