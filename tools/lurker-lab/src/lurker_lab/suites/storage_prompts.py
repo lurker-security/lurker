@@ -10,11 +10,17 @@ from .catalog import LINUX
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
 from .native_probe import NativeProbeTimeout
-from .storage_commands import LINUX_STORAGE_FILESYSTEMS, linux_explicit_create_profile, storage_paths
+from .storage_commands import (LINUX_STORAGE_FILESYSTEMS, linux_explicit_create_profile,
+                               linux_veracrypt_create_cipher, storage_paths)
+
+
+VERACRYPT_ENTRY = (b'Enter password:', b'Re-enter password:')
 
 
 def storage_prompt_sequence(context):
     if context["action"] == "create":
+        if context.get('create_profile', {}).get('backend') == 'veracrypt':
+            return ['linux-veracrypt-password', 'linux-veracrypt-confirm', 'linux-initialize']
         return ["linux-format", "linux-verify", "linux-initialize"]
     return ["linux-open"] * (3 if context.get("wrong_passphrase") else 1)
 
@@ -46,9 +52,15 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
             or wrong_passphrase and (action != "open-write" or lease_tools is None)):
         raise ValueError("wrong-passphrase retries require the installed explicit LUKS open")
     if create_profile is not None:
-        if action != 'create' or lease_tools is None:
-            raise ValueError('explicit Linux LUKS prompts require the installed create command and lease proof')
-        linux_explicit_create_profile(create_profile, filesystem)
+        veracrypt = isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt'
+        if veracrypt:
+            if action != 'create' or filesystem is not None or lease_tools is not None:
+                raise ValueError('Linux VeraCrypt prompts require the fixed closed file create command')
+            linux_veracrypt_create_cipher(create_profile)
+        else:
+            if action != 'create' or lease_tools is None:
+                raise ValueError('explicit Linux LUKS prompts require the installed create command and lease proof')
+            linux_explicit_create_profile(create_profile, filesystem)
     if open_backend is not None and (action != 'open-write' or open_backend != 'luks1' or lease_tools is None):
         raise ValueError('explicit LUKS1 prompts require the first installed open and its lease proof')
     if replace_source is not None and (action != 'create' or lease_tools is None or filesystem is not None
@@ -93,6 +105,7 @@ class LinuxStoragePrompts:
         self.pid,self.observe_loop=pid,observe_loop
         self.staged=None;self.bound=None;self.loop=None;self.next_prompt=0
         self.prompts=storage_prompt_sequence(self.context)
+        self.veracrypt = self.context.get('create_profile', {}).get('backend') == 'veracrypt'
         self.replacement = self.context.get('replace_source')
         if self.replacement is not None:
             parent = open_mount_directory(str(Path(self.context['image']).parent))
@@ -170,8 +183,12 @@ class LinuxStoragePrompts:
     def match(self, tail, supplied):
         if supplied!=self.next_prompt:return 'unexpected-credential-prompt'
         line=tail.split(b'\n')[-1].lstrip(b'\r').rstrip(b' \t')
+        if line in VERACRYPT_ENTRY:
+            if self.veracrypt and supplied < len(VERACRYPT_ENTRY) and line == VERACRYPT_ENTRY[supplied]:
+                return 'prompt'
+            return 'unexpected-credential-prompt'
         if line==b'Verify passphrase:':
-            if self.context['action']!='create' or supplied!=1:return 'unexpected-credential-prompt'
+            if self.veracrypt or self.context['action']!='create' or supplied!=1:return 'unexpected-credential-prompt'
             try:self._stage(self.staged);self._create_proof(supplied)
             except NativeProbeTimeout:return 'storage-prompt-proof-unavailable'
             except (OSError,ValueError,TypeError):return 'storage-prompt-source-mismatch'
@@ -182,7 +199,7 @@ class LinuxStoragePrompts:
             try:
                 path=line[len(prefix):-1].decode('utf-8','strict')
                 if self.context['action']=='create':
-                    if supplied not in {0,2}:return 'unexpected-credential-prompt'
+                    if supplied not in ({2} if self.veracrypt else {0,2}):return 'unexpected-credential-prompt'
                     self._stage(path)
                     self._create_proof(supplied)
                 else:
@@ -197,6 +214,20 @@ class LinuxStoragePrompts:
 
     def before_submit(self, supplied):
         if supplied!=self.next_prompt:raise ValueError('cryptsetup prompt submission order changed')
+        if self.veracrypt:
+            image = Path(self.context['image'])
+            parent = open_mount_directory(str(image.parent))
+            try:
+                try:
+                    os.stat(image.name, dir_fd=parent, follow_symlinks=False)
+                except FileNotFoundError:
+                    pass
+                else:
+                    raise ValueError('VeraCrypt create destination is no longer absent')
+            finally:
+                os.close(parent)
+            if supplied < len(VERACRYPT_ENTRY):
+                return
         if self.context['action']=='create':self._stage(self.staged);self._create_proof(supplied)
         else:self._loop(self.loop)
 

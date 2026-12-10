@@ -17,7 +17,7 @@ from lurker_lab.common.records import atomic_json,read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.commands import utc_now,utc_text
 from lurker_lab.suites.native_probe import NativeProbeTimeout
-from lurker_lab.suites.storage_prompts import linux_prompt_context
+from lurker_lab.suites.storage_prompts import linux_prompt_context, storage_prompt_sequence
 from lurker_lab.suites.terminal import execute_terminal,retained_guardians
 from lurker_lab.suites import terminal_worker
 
@@ -47,11 +47,11 @@ class StorageTerminalControls(unittest.TestCase):
         self.context=linux_prompt_context('debian','create',str(self.image),str(self.mountpoint),self.owner)
         self.binary=self.directory/'lurker-fixture'
 
-    def execute(self,code,**changes):
+    def execute(self,code,*,argv=None,**changes):
         self.binary.write_text('#!'+sys.executable+'\n'+code);self.binary.chmod(0o700)
         options={'prompts':['linux-format','linux-verify','linux-initialize'],'credentials':[SECRET]*3,
                  'withhold_output':True,'storage_context':self.context}|changes
-        return execute_terminal([str(self.binary),'create',str(self.image),'0.5'],self.directory,
+        return execute_terminal(argv or [str(self.binary),'create',str(self.image),'0.5'],self.directory,
                                 {'HOME':str(self.directory),'PATH':'/usr/bin:/bin'},self.root,5,
                                 utc_text(utc_now()+timedelta(seconds=10)),python=sys.executable,
                                 tools_archive=self.archive,tools_sha256=self.packaged['sha256'],**options)
@@ -80,6 +80,41 @@ stage.rename(image)
         result=self.execute(code)
         self.assertEqual((result['status'],result['exit'],result['prompts'],result['retained']),('completed',0,3,False))
         self.assertTrue(result['protocol_valid']);self.assertEqual(self.image.stat().st_size,536870912);self.assert_private()
+
+    def execute_veracrypt(self, code):
+        profile = {'backend': 'veracrypt', 'cipher': 'serpent'}
+        context = linux_prompt_context(
+            'debian', 'create', str(self.image), str(self.mountpoint), self.owner, create_profile=profile,
+        )
+        argv = [str(self.binary), 'create', '--type', 'veracrypt', '--cipher', 'serpent', str(self.image), '0.5']
+        header = HIDDEN.replace('sys.argv[2]', 'sys.argv[-2]')
+        return self.execute(header + code, argv=argv, storage_context=context, prompts=storage_prompt_sequence(context))
+
+    def test_veracrypt_create_confirms_password_before_the_original_stage_prompt(self):
+        code = '''values=[]
+for prompt in (b'Enter password: ', b'Re-enter password: ', b'Enter passphrase for '+os.fsencode(stage)+b': '):
+ tty.write(prompt);values.append(tty.readline())
+tty.write(b'\\nopaque storage output\\n')
+if not (len(values[0])>16 and values[0]==values[1]==values[2]):raise SystemExit(9)
+stage.rename(image)
+'''
+        result = self.execute_veracrypt(code)
+        self.assertEqual((result['status'], result['exit'], result['prompts'], result['protocol_valid']),
+                         ('completed', 0, 3, True))
+        self.assertEqual(self.image.stat().st_size, 536870912)
+        self.assert_private()
+
+    def test_veracrypt_create_withholds_password_when_the_destination_appears(self):
+        code = """tty.write(b'Enter password: ')
+time.sleep(0.03);image.write_bytes(b'new protected entry');time.sleep(0.5)
+marker.write_text('input' if select.select([tty],[],[],0)[0] else 'no-input')
+"""
+        result = self.execute_veracrypt(code)
+        self.assertEqual((result['protocol_error'], result['prompts']), ('storage-prompt-source-mismatch', 0))
+        self.finish(result)
+        self.assertEqual((self.directory / 'marker.txt').read_text(), 'no-input')
+        self.assertEqual(self.image.read_bytes(), b'new protected entry')
+        self.assert_private()
 
     def test_replaced_stage_during_the_echo_interval_receives_no_private_input(self):
         code=HIDDEN+'''tty.write(b'Enter passphrase for '+os.fsencode(stage)+b': ')
