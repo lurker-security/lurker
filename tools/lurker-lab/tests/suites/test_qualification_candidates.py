@@ -56,6 +56,10 @@ class QualificationCandidateTests(unittest.TestCase):
         without_arch_close = [row for row in rows if not row['key'].startswith('archlinux/R04/')]
         self.assertIn("1 R04 configured-close routes, starting with archlinux/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default",
                       other_qualification_gaps(without_arch_close))
+        dragonfly_key = "dragonflybsd/R04/luks1/ufs1/container/file/mixed/cli/passphrase/aes/default"
+        alternate = [row | {"key": dragonfly_key.replace("/ufs1/", "/hammer2/")} if row["key"] == dragonfly_key else row
+                     for row in rows]
+        self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
         self.assertIn("platform procedures, starting with archlinux/L03", gaps)
         self.assertIn("18 Linux L05 UFS2 routes, starting with archlinux/L05/cryfs/ufs2/backing/", gaps)
 
