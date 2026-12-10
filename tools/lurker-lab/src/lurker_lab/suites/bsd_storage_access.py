@@ -12,7 +12,7 @@ from .bundles import load_json
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
 from .isolation_authority import native_guards
-from .mount_paths import mount_root_metadata, open_mount_directory
+from .mount_paths import mount_root_metadata
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
 from .payload_files import PAYLOAD_DIRECTORY
@@ -50,7 +50,8 @@ def probe_bsd_access(request):
     if foreign.pw_uid in {0, owner['uid']} or foreign.pw_gid in {0, request['owner_gid']}:
         raise ValueError('BSD access requires a distinct unprivileged account')
     drop_control_user(foreign)
-    descriptor = open_mount_directory(str(parent))
+    os.chdir(parent)
+    descriptor = os.open('.', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         observed_parent = mount_root_metadata(os.fstat(descriptor))
         if observed_parent != expected_parent:
@@ -82,7 +83,7 @@ def administrator_bsd_access_source(system):
     guards = native_guards(system)
     boot = [guards.boot_fields, guards.boot_matches] if system in {'FreeBSD', 'DragonFly'} else [guards.boot_identity]
     functions = (unique_object, reject_constant, load_json, guards.root_path, *boot, guards.guard_owner,
-                 mount_root_metadata, open_mount_directory, drop_control_user, probe_bsd_access)
+                 mount_root_metadata, drop_control_user, probe_bsd_access)
     source = ('import json,sys\n' + f'BASE = {BASES[system]!r}\nACTIONS = {ACTIONS!r}\nPAYLOAD_DIRECTORY = {PAYLOAD_DIRECTORY!r}\n'
               + '\n'.join(inspect.getsource(function) for function in functions))
     return source + '''
