@@ -2,7 +2,7 @@
 
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX
-from .development_catalog import DEVELOPMENT_SUITES, DISTRIBUTION_CASES, STORAGE_HOSTS, development_catalog
+from .development_catalog import DEVELOPMENT_SUITES, DISTRIBUTION_CASES, development_catalog
 from .schema import plan_row
 from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 
@@ -10,7 +10,6 @@ from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 # Unrestricted selections use the full host list. These selections have
 # platform-specific native dependencies or executables.
 SELECTION_HOSTS = {
-    "storage": STORAGE_HOSTS,
     "linux-btrfs": LINUX,
     "linux-preferences": LINUX,
     "linux-luks1": LINUX,

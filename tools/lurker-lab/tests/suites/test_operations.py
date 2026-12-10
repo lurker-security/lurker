@@ -59,7 +59,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
-                                                            "macos-preferences", "macos-veracrypt-keyfile"})
+                                                            "macos-preferences", "macos-veracrypt-keyfile", "cli-storage", "helper-storage"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -173,7 +173,16 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                context['archive'], context['lock'])
                 self.assertEqual(required_capabilities(case.recipe), {'setting.openbsd.memory-maps'} if host == 'openbsd' else set())
                 self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-        self.assertTrue({'cli-storage', 'helper-storage'}.isdisjoint(supported_operations('macos')))
+        for identifier in ('S03', 'S04'):
+            case = SimpleNamespace(recipe=storage_case_recipe('macos', identifier))
+            context = {'inputs': object(), 'identity': SimpleNamespace(host_id='macos'), 'state': {},
+                       'archive': '/frozen/inputs', 'lock': object()}
+            with patch('lurker_lab.suites.operations.macos_storage_smoke', return_value='native') as native:
+                self.assertEqual(execute_case(case, context), 'native')
+            native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
+                                           context['archive'], context['lock'])
+            self.assertEqual(required_capabilities(case.recipe), set())
+            self.assertEqual(required_tools(case.recipe), {'python'})
 
     def test_desktop_storage_requires_its_native_tools_capability_inputs_and_original_lock(self):
         from lurker_lab.suites.catalog import LINUX

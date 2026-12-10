@@ -40,6 +40,7 @@ from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_case
 from .macos_keyfile_case import OPERATION as MACOS_KEYFILE, macos_keyfile_case
 from .macos_image_case import macos_image_case
+from .macos_storage_smoke import macos_storage_smoke
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_device_policy, macos_guardian_case
 from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
@@ -109,7 +110,8 @@ def supported_operations(host_id):
         result.add(STORAGE_OPTION_REFUSAL)
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
-                       MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, 'macos-device-policy'})
+                       MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, 'macos-device-policy',
+                       'cli-storage', 'helper-storage'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
@@ -189,6 +191,8 @@ def execute_case(case, context):
             return netbsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         if identity.host_id in {'openbsd', 'dragonflybsd'}:
             return installed_storage_smoke(case, inputs, identity, state, context['archive'], context['lock'])
+        if identity.host_id == 'macos':
+            return macos_storage_smoke(case, inputs, identity, state, context['archive'], context['lock'])
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == "linux-create-policy":
         return linux_create_policy(case, inputs, identity, state)

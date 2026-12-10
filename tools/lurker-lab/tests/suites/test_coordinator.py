@@ -322,7 +322,7 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch("lurker_lab.suites.coordinator.observe_host", side_effect=AssertionError("unreachable hosts must not dispatch")):
             result = collect_round(root, self.site, wait=False)
         self.assertEqual((result["verdict"], result["counts"]["MISSING"], result["counts"]["planned"]),
-                         ("INCOMPLETE", 349, 349))
+                         ("INCOMPLETE", 351, 351))
         self.assertEqual({host["host"] for host in result["hosts"]}, set(HOST_IDS))
         for host in HOST_IDS:
             report = root / "reports/1/hosts" / host

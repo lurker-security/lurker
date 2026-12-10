@@ -211,20 +211,20 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 349)
+        self.assertEqual(len(rows), 351)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
             _, subset = development_catalog(list(HOST_IDS), "1" * 64, registered, suite=suite)
             expected.update(row["key"] for row in subset)
-        _, storage = development_catalog(sorted(LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}), "1" * 64, registered, suite="storage")
+        _, storage = development_catalog(sorted(HOST_IDS), "1" * 64, registered, suite="storage")
         expected.update(row["key"] for row in storage)
         _, policy = development_catalog(sorted(LINUX), "1" * 64, registered, suite="policy")
         expected.update(row["key"] for row in policy)
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             35 if host in LINUX else 29 if host == 'netbsd' else 26 if host == 'macos' else 28)
+                             35 if host in LINUX else 29 if host == 'netbsd' else 28)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -277,12 +277,19 @@ class DevelopmentCatalogTests(unittest.TestCase):
             if row["id"] in {"S03","S04"}:
                 self.assertEqual(row["requires"][0].split("/")[1], "B05")
                 self.assertEqual(catalog["recipes"][row["recipe_sha256"]]["operation"], "cli-storage" if row["id"]=="S03" else "helper-storage")
-        for host in set(HOST_IDS) - (LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}):
-            with self.subTest(host=host), self.assertRaisesRegex(ValueError, "requires Linux"):
-                development_catalog([host], "1" * 64, supported_operations(host), suite="storage")
         for operation in ("cli-storage","helper-storage"):
             with self.assertRaisesRegex(ValueError, operation):
                 development_catalog(["debian"], "1" * 64, supported_operations("debian") - {operation}, suite="storage")
+
+    def test_mac_storage_selection_freezes_the_two_native_default_frontends(self):
+        catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='storage')
+        selected = {row['id']: catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] in {'S03', 'S04'}}
+        self.assertEqual(set(selected), {'S03', 'S04'})
+        for identifier, recipe in selected.items():
+            frontend = 'cli' if identifier == 'S03' else 'helper'
+            self.assertEqual(recipe['key'], f'macos/{identifier}/apple/apfs/container/file/login-user/{frontend}/passphrase/aes/happy-only')
+            self.assertEqual(recipe['requires'][0].split('/')[:2], ['macos', 'B05'])
+            self.assertEqual(recipe['parameters']['profile']['logical_image_bytes'], 512 * 1024**2)
 
     def test_freebsd_storage_selection_keeps_b05_dependencies_and_rejects_missing_native_adapters(self):
         registry = {'freebsd': supported_operations('freebsd')}

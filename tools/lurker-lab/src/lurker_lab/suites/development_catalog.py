@@ -97,8 +97,6 @@ STORAGE_HOSTS = LINUX | BSD_STORAGE_HOSTS
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite not in DEVELOPMENT_SUITES:
         raise ValueError("unknown development suite")
-    if suite == 'storage' and not set(hosts) <= STORAGE_HOSTS:
-        raise ValueError('storage development selection requires Linux or BSD hosts')
     if suite == 'storage-options' and not set(hosts) <= STORAGE_OPTION_HOSTS:
         raise ValueError('V08 selection requires a supported native file fixture')
     if suite == "linux-btrfs" and not set(hosts) <= LINUX:
@@ -232,7 +230,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(macos_keyfile_recipe(negative) for negative in (False, True))
         if suite == "linux-preferences":
             additions.extend(linux_preferences_recipe(host, backend) for backend in DIRECTORY_ENGINES)
-        if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:
+        if suite in {"storage", "implemented"}:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":
                 additions.append(netbsd_recovery_recipe(host))

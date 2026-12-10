@@ -45,6 +45,7 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(len(expected_file), 16)
             self.assertTrue(expected_file <= keys)
         gaps = "; ".join(other_qualification_gaps(rows))
+        self.assertNotIn('B01–B06, S01–S04, S08 or E01–E11 recipes', gaps)
         self.assertIn("11 full S05 procedures, starting with archlinux/S05", gaps)
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
         self.assertIn("R01–R08 procedures, starting with archlinux/R06", gaps)

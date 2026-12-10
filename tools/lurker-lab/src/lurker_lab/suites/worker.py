@@ -94,7 +94,7 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage','sqlite-profile'}:
         if recipe['host'] == 'openbsd':
             return {'setting.openbsd.memory-maps'}
-        return set() if recipe['host'] in {'freebsd', 'netbsd', 'dragonflybsd'} else {'kernel.module.dm_crypt'}
+        return set() if recipe['host'] in {'freebsd', 'netbsd', 'dragonflybsd', 'macos'} else {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'linux-create-policy':
         return {'host.linux-filesystem'}
     if recipe['operation'] == 'linux-create-refusal' and recipe['privilege'] == 'login-user':
@@ -142,6 +142,8 @@ def required_tools(recipe):
     if operation == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'python'}
     if operation == 'bsd-veracrypt-keyfile':
+        return {'python'}
+    if operation in {'cli-storage', 'helper-storage'} and recipe['host'] == 'macos':
         return {'python'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
