@@ -39,8 +39,10 @@ def other_qualification_gaps(rows):
     regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
                   if i != 2 and (host != "macos" or i not in (4, 5))}
     regression.difference_update(f"{host}/R03" for host in LINUX)
+    regression.difference_update(f"{host}/R04" for host in LINUX)
     preferences = {key for host in HOST_IDS for key in preferences_scope_keys(host)}
     worker_loss = {linux_worker_loss_key(host, backend) for host in LINUX for backend in DIRECTORY_ENGINES}
+    configured_close = {f"{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     platforms = {f"{host}/{DISTRIBUTION_CASES[host]}" for host in LINUX}
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9))
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
@@ -60,6 +62,7 @@ def other_qualification_gaps(rows):
         ("R01–R08 procedures", regression - procedures),
         ("R02 default directory routes", preferences - admitted),
         ("Linux R03 worker-loss routes", worker_loss - admitted),
+        ("Linux R04 configured-close routes", configured_close - admitted),
         ("platform procedures", platforms - procedures),
         ("Linux L05 UFS2 routes", linux_ufs2 - admitted),
         ("FreeBSD F02 routes", guardian - admitted),

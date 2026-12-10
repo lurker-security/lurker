@@ -47,12 +47,15 @@ class QualificationCandidateTests(unittest.TestCase):
         gaps = "; ".join(other_qualification_gaps(rows))
         self.assertIn("11 full S05 procedures, starting with archlinux/S05", gaps)
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
-        self.assertIn("R01–R08 procedures, starting with archlinux/R04", gaps)
+        self.assertIn("R01–R08 procedures, starting with archlinux/R06", gaps)
         self.assertIn("5 R02 default directory routes, starting with dragonflybsd/R02/cryfs/hammer2/backing/", gaps)
         self.assertNotIn("Linux R03 worker-loss routes", gaps)
         without_arch_cryfs = [row for row in rows if not row['key'].startswith('archlinux/R03/cryfs/')]
         self.assertIn("1 Linux R03 worker-loss routes, starting with archlinux/R03/cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default",
                       other_qualification_gaps(without_arch_cryfs))
+        without_arch_close = [row for row in rows if not row['key'].startswith('archlinux/R04/')]
+        self.assertIn("1 Linux R04 configured-close routes, starting with archlinux/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default",
+                      other_qualification_gaps(without_arch_close))
         self.assertIn("platform procedures, starting with archlinux/L03", gaps)
         self.assertIn("18 Linux L05 UFS2 routes, starting with archlinux/L05/cryfs/ufs2/backing/", gaps)
 

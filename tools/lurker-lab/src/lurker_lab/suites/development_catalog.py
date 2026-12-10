@@ -150,6 +150,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(sqlite_profile_recipe(host))
             if host in LINUX:
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
+                additions.append(linux_busy_recipe(host, identifier='R04'))
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == "linux-btrfs":

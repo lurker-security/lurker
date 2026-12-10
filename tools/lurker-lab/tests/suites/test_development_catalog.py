@@ -90,10 +90,18 @@ class DevelopmentCatalogTests(unittest.TestCase):
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'linux-folder-recovery')
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
+        closes = [row for row in rows if row['id'] == 'R04']
+        self.assertEqual({row['key'] for row in closes},
+                         {f'{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
+        for row in closes:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['operation'], 'cli-storage')
+            self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
+            self.assertIn('configured-source-protected', {check['id'] for check in recipe['assertions']})
         preferences = [row for row in rows if row['id'] == 'R02']
         self.assertEqual(len(preferences), 4)
         self.assertEqual({row['host'] for row in preferences}, {'freebsd'})
-        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(preferences))
+        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes) + len(preferences))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')
