@@ -31,6 +31,7 @@ from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
 from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, freebsd_keyfile_regression_recipe,
                                          linux_keyfile_regression_recipe)
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
+from .macos_keyfile_case import macos_keyfile_recipe
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
 from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
 from .macos_directory_case import ROUTES as MACOS_DIRECTORY_ROUTES, macos_directory_recipe
@@ -225,6 +226,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(macos_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
             preferences = macos_preferences_recipe('cryfs')
             additions.extend((directory_credential_recipe(preferences), macos_credential_refusal_recipe(preferences)))
+            additions.extend(macos_keyfile_recipe(negative) for negative in (False, True))
         if suite == "linux-preferences":
             additions.extend(linux_preferences_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:

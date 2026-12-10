@@ -35,6 +35,24 @@ class MacPreferencesTests(unittest.TestCase):
         self.assertEqual(required_capabilities(blocked), set())
         self.assertEqual(blocked['parameters']['negative_policy'], 'physical-mac-happy-only')
 
+    def test_keyfile_refusal_is_reported_without_running_the_shared_mac_case(self):
+        catalog, rows = development_catalog(['macos'], '1' * 64, supported_operations('macos'), suite='macos-preferences')
+        cases = {row['key'].split('/')[-1]: catalog['recipes'][row['recipe_sha256']] for row in rows if row['id'] == 'R08'}
+        self.assertEqual(set(cases), {'happy-only', 'negative-policy-blocked'})
+        self.assertEqual(required_capabilities(cases['happy-only']), {'macos.macfuse-installation'})
+        blocked = cases['negative-policy-blocked']
+        self.assertEqual((blocked['requires'], required_tools(blocked), required_capabilities(blocked)), ([], set(), set()))
+        case = Mock(recipe=blocked)
+        case.block.side_effect = RuntimeError('record policy block')
+        from lurker_lab.suites.macos_keyfile_case import macos_keyfile_case
+        with (patch('lurker_lab.suites.macos_keyfile_case.admit_image_case'),
+              patch('lurker_lab.suites.macos_keyfile_case.MacVeraCryptKeyfile') as lifecycle,
+              self.assertRaisesRegex(RuntimeError, 'record policy block')):
+            macos_keyfile_case(case, Mock(), Mock(), {})
+        lifecycle.assert_not_called()
+        case.block.assert_called_once_with('setup', {'capability': 'physical-mac-happy-only',
+                                                    'operation': 'changed-binary-keyfile-refusal'})
+
     def test_df_selects_one_native_mount_and_preserves_spaces(self):
         header = 'Filesystem 512-blocks Used Available Capacity Mounted on\n'
         native = '/dev/disk1s1 10000 100 9900 1% /Volumes/Fast Data\n'
