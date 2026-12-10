@@ -47,7 +47,7 @@ def linux_create_cipher(profile):
 
 def linux_explicit_create_profile(profile, filesystem):
     backend, cipher = linux_create_cipher(profile)
-    if filesystem is not None and (filesystem not in ('ext4', 'xfs', 'ntfs', 'exfat') or (backend, cipher) != ('luks1', 'aes')):
+    if filesystem is not None and (filesystem not in ('ext4', 'xfs', 'ntfs', 'exfat', 'ufs2') or (backend, cipher) != ('luks1', 'aes')):
         raise ValueError('the explicit Linux LUKS profile has no admitted filesystem combination')
     return backend, cipher
 

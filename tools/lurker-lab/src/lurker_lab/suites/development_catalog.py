@@ -303,7 +303,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(cross_mode_recipe(host))
         if suite == "linux-ufs2-namespace":
             additions.append(storage_case_recipe(host, "L05"))
-            additions.append(storage_case_recipe(host, 'V01', filesystem='ufs2'))
+            additions.extend(storage_case_recipe(host, 'V01', filesystem='ufs2', backend=backend) for backend in ('luks', 'luks1'))
         if suite == "linux-tagged-mount":
             additions.append(tagged_mount_recipe(host))
         if suite == "linux-ntfs":

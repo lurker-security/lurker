@@ -15,9 +15,9 @@ UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
     linux_backend = 'luks' if backend is None else backend
     if identifier == 'V01':
-        if filesystem == 'ufs2' and linux_backend == 'luks':
+        if filesystem == 'ufs2':
             from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
-            return linux_ufs2_namespace_recipe(host, identifier)
+            return linux_ufs2_namespace_recipe(host, identifier, backend=linux_backend)
         if filesystem == 'ntfs':
             from .linux_ntfs_case import linux_ntfs_recipe
             return linux_ntfs_recipe(host, identifier, backend=linux_backend)
