@@ -10,7 +10,8 @@ from .storage_commands import default_storage_profile
 
 
 UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
-UFS1_FILE_PACKAGES = {host: package for host, package in UFS1_FILE_CASES.values()} | {'gentoo': 'portage'}
+UFS1_FILE_PACKAGES = {'archlinux': 'arch', 'debian': 'deb', 'fedora': 'rpm',
+                     'gentoo': 'portage', 'opensuse': 'rpm', 'ubuntu': 'deb'}
 
 
 def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, credential=None, cipher=None):

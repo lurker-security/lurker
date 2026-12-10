@@ -9,6 +9,7 @@ import re
 import shutil
 
 from .bundles import load_json
+from .catalog import LINUX
 from .encrypted_control import encrypted_control_unreferenced
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import administrator_loop_source, observe_linux_loop, storage_source_record
@@ -29,7 +30,6 @@ IMAGE_BYTES = 512 * 1024**2
 FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F', '-t', 'ext4'),
               'xfs': ('mkfs.xfs', '-q', '-f'), 'exfat': ('mkfs.exfat',), 'ntfs': ('mkntfs', '-F', '-Q')}
 PROJECTED_OWNERS = ('exfat', 'ntfs')
-UFS1_HOSTS = ('archlinux', 'gentoo', 'ubuntu')
 
 
 def plain_tool(name):
@@ -147,7 +147,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
         raise ValueError('Plain Linux backing requires its fixed machine lock and transaction')
     owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
-    if filesystem == 'ufs1' and owner['host_id'] not in UFS1_HOSTS:
+    if filesystem == 'ufs1' and owner['host_id'] not in LINUX:
         raise ValueError('Plain UFS1 backing requires an assigned host')
     base = PLAIN_BASE if filesystem == 'btrfs' else PLAIN_BASE.with_name('plain-' + filesystem)
     prefix = base / transaction
@@ -291,7 +291,7 @@ def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=No
     source = administrator_loop_source().split('\ntry:\n raw=', 1)[0]
     source += '\nimport hashlib,os,pwd,re,shutil\nfrom pathlib import Path\n_storage_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\nFORMATTERS={FORMATTERS!r}\n'
-    source += f'PROJECTED_OWNERS={PROJECTED_OWNERS!r}\nUFS1_HOSTS={UFS1_HOSTS!r}\n'
+    source += f'PROJECTED_OWNERS={PROJECTED_OWNERS!r}\nLINUX={tuple(sorted(LINUX))!r}\n'
     functions = (
         root_directory, save_record, mount_root_metadata, mount_inventory, mount_unescape, linux_mount_identity,
         decode_btrfs_identity, linux_btrfs_identity, storage_native_command, encrypted_control_unreferenced,

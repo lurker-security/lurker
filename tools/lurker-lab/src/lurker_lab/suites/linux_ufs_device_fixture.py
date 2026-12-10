@@ -34,7 +34,6 @@ from .mounted_identity import linux_mount_identity, mount_unescape
 UFS_DEVICE_BASE = '/var/db/lurker-lab/ufs1-devices'
 UFS_DEVICE_BYTES = 536870912
 BTRFS_DEVICE_BASE = '/var/db/lurker-lab/btrfs-devices'
-UFS1_DEVICE_HOSTS = {'archlinux', 'gentoo', 'ubuntu'}
 DEVICE_BASES = {'ufs1': UFS_DEVICE_BASE, 'ufs2': '/var/db/lurker-lab/ufs2-devices', 'btrfs': BTRFS_DEVICE_BASE,
                 'ext4': '/var/db/lurker-lab/ext4-devices', 'xfs': '/var/db/lurker-lab/xfs-devices',
                 'exfat': '/var/db/lurker-lab/exfat-devices', 'ntfs': '/var/db/lurker-lab/ntfs-devices'}
@@ -140,8 +139,7 @@ def ufs_device_operation(request, *, filesystem='ufs1', luks_format='luks2', ufs
         raise ValueError('Device fixture request does not match its fixed operation')
     owner = guard_owner(request['lock'])
     if (filesystem not in DEVICE_BASES or owner['host_id'] not in LINUX or luks_format not in {'luks1', 'luks2', 'tcrypt'}
-            or not valid_device_driver(filesystem, ufs2_driver_sha256)
-            or filesystem == 'ufs1' and owner['host_id'] not in UFS1_DEVICE_HOSTS):
+            or not valid_device_driver(filesystem, ufs2_driver_sha256)):
         raise ValueError('Device fixture requires its assigned native Linux host and filesystem')
     uses_ufs2 = filesystem == 'ufs2'
     transaction, action = request['transaction'], request['action']
@@ -251,7 +249,6 @@ def administrator_ufs_device_source(*, filesystem='ufs1', luks_format='luks2', u
                                           allow_ufs=uses_ufs2).rsplit('\ntry:\n raw=', 1)[0]
     source += '\nimport os,pwd,re\nfrom pathlib import Path\n'
     source += f'\nUFS_DEVICE_BYTES={UFS_DEVICE_BYTES!r}\nDEVICE_BASES={DEVICE_BASES!r}\nLINUX={tuple(sorted(LINUX))!r}\n'
-    source += f'UFS1_DEVICE_HOSTS={tuple(sorted(UFS1_DEVICE_HOSTS))!r}\n'
     source += f'DEVICE_SUPERBLOCKS={{{filesystem!r}:{observer.__name__}}}\n' if observer else 'DEVICE_SUPERBLOCKS={}\n'
     filesystem_helpers = (linux_original_process_absence,) if uses_ufs2 else (
         check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity,

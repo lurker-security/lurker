@@ -16,7 +16,7 @@ from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_feature
                                    observe_xfs_features)
 from .linux_guard import administrator_python
 from .linux_ntfs_case import require_native_ntfs
-from .linux_ufs_device_fixture import DEVICE_BASES, UFS1_DEVICE_HOSTS, UFS_DEVICE_BYTES
+from .linux_ufs_device_fixture import DEVICE_BASES, UFS_DEVICE_BYTES
 from .linux_ufs_module import admit_corrected_ufs2_driver, admit_writable_ufs1, read_ufs_formatter, read_ufs_module
 from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions
@@ -39,8 +39,7 @@ OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_featur
 
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
-    if (host not in LINUX or filesystem not in OBSERVE_FEATURES or backend not in FORMATS
-            or filesystem == 'ufs1' and host not in UFS1_DEVICE_HOSTS):
+    if host not in LINUX or filesystem not in OBSERVE_FEATURES or backend not in FORMATS:
         raise ValueError('Encrypted device storage requires an assigned native Linux filesystem and backend')
     luks_format = FORMATS[backend]
     steps = [assertion('installed-artifact-match')]

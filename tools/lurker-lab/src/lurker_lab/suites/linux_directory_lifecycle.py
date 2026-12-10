@@ -8,7 +8,7 @@ from .directory_preferences import directory_preferences_recipe
 from .linux_directory_access import directory_access_and_features
 from .directory_lifecycle import directory_lifecycle_assertions, exercise_directory_lifecycle
 from .linux_preferences import LinuxPreferences
-from .linux_plain_btrfs import FORMATTERS, UFS1_HOSTS
+from .linux_plain_btrfs import FORMATTERS
 from .linux_ufs_module import read_ufs_module
 from .opensuse_ufs2_access import unrelated_account
 from .payload_spec import storage_sources
@@ -20,7 +20,7 @@ OPERATION = 'linux-directory-lifecycle'
 
 
 def linux_directory_lifecycle_recipe(host, backend, filesystem='btrfs', *, identifier='V02'):
-    allowed = {*FORMATTERS, 'ufs2'} | ({'ufs1'} if host in UFS1_HOSTS else set())
+    allowed = {*FORMATTERS, 'ufs1', 'ufs2'}
     if (host not in LINUX or backend not in DIRECTORY_ENGINES or filesystem not in allowed
             or identifier not in ('V02', 'L05') or identifier == 'L05' and filesystem != 'ufs2'):
         raise ValueError('Directory lifecycle requires its assigned Linux host and engine')

@@ -143,7 +143,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertTrue(any('1 Linux L03' in gap for gap in other_qualification_gaps(missing)))
 
     def test_linux_ufs1_lifecycle_reuses_the_assigned_native_module_checks(self):
-        hosts = ['archlinux', 'gentoo', 'ubuntu']
+        hosts = sorted(LINUX)
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='distribution')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in routes},
@@ -164,11 +164,11 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.ufs'})
 
     def test_linux_ufs1_directory_lifecycle_requires_the_original_loaded_module(self):
-        hosts = ['archlinux', 'fedora', 'gentoo', 'ubuntu']
+        hosts = sorted(LINUX)
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='linux-directory')
         cases = [row for row in rows if row['id'] == 'V02' and '/ufs1/' in row['key']]
         self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in cases},
-                         {(host, backend) for host in hosts if host != 'fedora'
+                         {(host, backend) for host in hosts
                           for backend in ('gocryptfs', 'cryfs', 'cryptomator')})
         for row in cases:
             recipe = catalog['recipes'][row['recipe_sha256']]
