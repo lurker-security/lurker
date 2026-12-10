@@ -102,7 +102,8 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
             options = {}
         else:
             context = linux_prompt_context(fixture.identity.host_id, 'create', image, mountpoint, fixture.owner,
-                                           lease_tools=linux_installed_lease_tools(state, binary), create_profile=profile)
+                                           lease_tools=None if veracrypt else linux_installed_lease_tools(state, binary),
+                                           create_profile=profile)
             prompts = storage_prompt_sequence(context)
             options = {'storage_context': context}
         result = case.private_terminal_operation('metadata-create', create, case.work, environment, inputs,

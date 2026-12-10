@@ -27,17 +27,16 @@ class LinuxMetadataControls(unittest.TestCase):
         self.assertEqual(len(actual), 72)
         self.assertEqual(set(actual), expected)
 
-    def test_veracrypt_registration_covers_login_user_and_mixed_keyfile_scope(self):
+    def test_veracrypt_registration_covers_every_linux_cipher_credential_and_mode(self):
         from lurker_lab.common.inventory import HOST_IDS
 
         registry = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-veracrypt-metadata')
         expected = {key for host in LINUX for key in metadata_scope_keys(host)
-                    if '/veracrypt/btrfs/inner/file/' in key
-                    and '/mixed/cli/passphrase/' not in key}
+                    if '/veracrypt/btrfs/inner/file/' in key}
         self.assertEqual(catalog['kind'], 'veracrypt-metadata-pilot')
         actual = [row['key'] for row in rows if row['id'] == 'V09']
-        self.assertEqual(len(actual), 54)
+        self.assertEqual(len(actual), 72)
         self.assertEqual(set(actual), expected)
         _, qualification = qualification_candidates('1' * 64, registry)
         self.assertTrue(expected <= {row['key'] for row in qualification})
@@ -149,4 +148,17 @@ class LinuxMetadataControls(unittest.TestCase):
         self.assertEqual(create.args[5], ['Passphrase: ', 'Confirm passphrase: '])
         self.assertEqual(read.args[1], [self.cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode', self.image])
         self.assertEqual(create.args[6], read.args[6] * 2)
+        self.assertNotIn(read.args[6][0].decode(), str(case.add_evidence.call_args_list))
+
+    @unittest.skipIf(os.getuid() == 0, 'native prompt context requires a login user')
+    def test_mixed_veracrypt_binds_the_native_prompt_sequence_to_its_original_stage(self):
+        case, fixture = self.make_case('passphrase', 'veracrypt')
+        case.private_terminal_operation.return_value['tcrypt_header'] = expected_tcrypt_header('twofish')
+        with patch('lurker_lab.suites.linux_metadata.closed_ciphertext_digest', return_value='a'*64):
+            self.exercise('passphrase', case, fixture)
+        create, read = case.private_terminal_operation.call_args_list
+        self.assertEqual(create.args[1], [self.binary, 'create', '--type', 'veracrypt', '--cipher', 'twofish', self.image, '0.5'])
+        self.assertEqual(create.args[5], ['linux-veracrypt-password', 'linux-veracrypt-confirm', 'linux-initialize'])
+        self.assertEqual(create.kwargs['storage_context']['image'], self.image)
+        self.assertEqual(create.args[6], read.args[6] * 3)
         self.assertNotIn(read.args[6][0].decode(), str(case.add_evidence.call_args_list))

@@ -13,8 +13,7 @@ VERACRYPT_OPERATION = 'linux-veracrypt-metadata'
 METADATA_PROFILES = tuple(product(('luks1', 'luks'), ('aes', 'serpent', 'twofish'), ('passphrase', 'keyfile')))
 VERACRYPT_METADATA_PROFILES = tuple(
     ('veracrypt', cipher, credential, privilege)
-    for privilege, credentials in (('mixed', ('keyfile',)), ('login-user', ('passphrase', 'keyfile')))
-    for cipher, credential in product(TCRYPT_CIPHERS, credentials)
+    for cipher, credential, privilege in product(TCRYPT_CIPHERS, ('passphrase', 'keyfile'), ('mixed', 'login-user'))
 )
 
 
@@ -25,9 +24,8 @@ def linux_metadata_recipe(host, backend, cipher, credential, privilege='mixed'):
         linux_veracrypt_create_cipher(profile)
     else:
         linux_create_cipher(profile)
-    credentials = (('keyfile',) if veracrypt and privilege == 'mixed' else ('passphrase', 'keyfile'))
     if (host not in LINUX or privilege not in (('mixed', 'login-user') if veracrypt else ('mixed',))
-            or credential not in credentials):
+            or credential not in ('passphrase', 'keyfile')):
         raise ValueError('V09 requires its assigned Linux file and credential profile')
     names = ('installed-artifact-match', 'storage-inventory-readable', 'metadata-source-admitted',
              *(('metadata-keyfile-private',) if credential == 'keyfile' else ()),

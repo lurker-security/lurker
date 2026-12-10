@@ -205,13 +205,13 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertTrue(all(row['requires'] == [install] for row in selected))
         self.assertIn('V09 LUKS1 and LUKS2 profiles', frozen['presentation']['limits'][0])
 
-    def test_veracrypt_metadata_freezes_nine_installed_linux_cases(self):
+    def test_veracrypt_metadata_freezes_twelve_installed_linux_cases(self):
         frozen = verify_archive(self.prepare(host='debian', suite='linux-veracrypt-metadata'))
         rows = frozen['plan']['plan']
         selected = [row for row in rows if row['id'] == 'V09']
         install = next(row['key'] for row in rows if row['id'] == 'B05')
         self.assertEqual(frozen['catalog']['kind'], 'veracrypt-metadata-pilot')
-        self.assertEqual(len(selected), 9)
+        self.assertEqual(len(selected), 12)
         self.assertEqual({row['key'].split('/')[-2] for row in selected}, {'aes', 'serpent', 'twofish'})
         self.assertTrue(all(row['requires'] == [install] for row in selected))
         self.assertIn('V09 VeraCrypt kernel-backed and login-user profiles', frozen['presentation']['limits'][0])
