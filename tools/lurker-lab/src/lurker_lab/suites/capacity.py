@@ -135,7 +135,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work = 2 * recipe['parameters']['image_mib'] * MIB
     elif operation == 'macos-native-reopen' and recipe['parameters']['backend'] == 'veracrypt':
         work = 2 * recipe['parameters']['image_mib'] * MIB
-    elif operation == 'bsd-veracrypt-keyfile' or host_id == 'macos' and operation in {'cli-storage', 'helper-storage'}:
+    elif (operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}
+          or host_id == 'macos' and operation in {'cli-storage', 'helper-storage'}):
         work = GIB
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)

@@ -104,6 +104,13 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertEqual(result["paths"]["encrypted-fixture"]["additional_bytes"], 4 * GIB)
 
+    def test_bsd_veracrypt_cases_reserve_space_before_creating_their_full_images(self):
+        for operation in ('bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'):
+            with self.subTest(operation=operation):
+                result = self.measure(operation, phase='exercise', free=GIB, host='dragonflybsd')
+                self.assertFalse(result['ready'])
+                self.assertEqual(result['paths']['work']['additional_bytes'], GIB)
+
     def test_existing_target_is_credited_against_total_source_phase_budget(self):
         result = self.measure("workspace-tests", free=3 * GIB, target=7 * GIB)
         self.assertTrue(result["ready"])
