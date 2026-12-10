@@ -71,11 +71,13 @@ Select `--suite regression` on an assigned Linux test host. The suite runs one i
 
 The script commits fixed file and database data in a new vault. It identifies the original worker and sends SIGKILL through its PID file descriptor. It uses ordinary CLI close with the original ciphertext path. Require a failed close, an archived record for the original session, and evidence of the worker signal or of the missing exit result. Reopen the original vault. Verify the file bytes and the database before normal close.
 
-## R04 Linux configured close
+## R04 configured close
 
 Select `--suite regression` on a Linux host with device mapper encryption and Btrfs. The suite creates a default LUKS2 file vault. After creation, it gives the administrator ownership of the source directory and checks that the original container stays in that directory.
 
 The suite keeps a process in the original mount and runs `sudo -n -- /usr/lib/lurker/bin/lurker session-close --type luks -- "$source"`. Require a busy error. Verify the same mount, device chain, source and payload. Then release the process from the mount and run the same command. Require exit zero with no input. Verify every reopened payload and release the native resources before removing the fixture.
+
+On FreeBSD, select the same suite. The administrator creates the GELI file vault in an administrator-owned source directory with a writable UFS2 payload. Use `sudo -n -- /usr/local/bin/lurker session-close --type geli -- "$source"` for both close attempts. Check the original vnode, memory disk, GELI provider and UFS2 mount after the busy refusal. After the successful close, verify release before the next reopen.
 
 ## R05 bounded close control
 
