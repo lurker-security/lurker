@@ -31,7 +31,7 @@ class LinuxPlainBackingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'does not fit'):
             backing.plain_ufs1_geometry(bytes(packet), backing.IMAGE_BYTES - 512)
     def test_administrator_source_refuses_foreign_and_oversized_requests(self):
-        for filesystem in backing.FORMATTERS:
+        for filesystem in (*backing.FORMATTERS, 'zfs'):
             code = backing.administrator_plain_btrfs_source(filesystem)
             compile(code, '<plain-linux-backing>', 'exec')
             self.assertNotIn('lurker_lab.', code)
@@ -40,6 +40,18 @@ class LinuxPlainBackingTests(unittest.TestCase):
                                            input=packet, capture_output=True, timeout=5)
                 self.assertEqual(completed.returncode, 1)
                 self.assertEqual(json.loads(completed.stdout)['status'], 'refused')
+
+    def test_openzfs_excludes_an_additional_root_mount_or_dataset(self):
+        claim = {'transaction': 'b' * 32}
+        name = backing.plain_zfs_name(claim)
+        row = {'source': name, 'filesystem': 'zfs', 'mountpoint': '/fixture'}
+        for source in (name, name + '/dataset', name + '@snapshot'):
+            extra = row | {'source': source, 'mountpoint': '/unassigned'}
+            with (patch.object(backing, 'mount_inventory', return_value=[row, extra]),
+                  patch.object(backing, 'read_linux_zfs_pool') as observer,
+                  self.assertRaisesRegex(ValueError, 'unassigned root or dataset')):
+                backing.plain_zfs_observation(claim, row)
+            observer.assert_not_called()
 
     def test_ntfs_requires_the_selected_native_kernel_driver(self):
         point = str(Path(self.enterContext(tempfile.TemporaryDirectory())).resolve())

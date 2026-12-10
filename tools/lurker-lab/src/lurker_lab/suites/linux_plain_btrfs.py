@@ -21,6 +21,7 @@ from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_state import mount_inventory
 from .linux_ufs1_identity import decode_ufs1_superblock
 from .linux_xfs_identity import decode_xfs_superblock
+from .linux_zfs_identity import decode_zfs_pool, protected_zfs_tool, read_linux_zfs_pool
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 from .storage_native_command import storage_native_command
@@ -31,6 +32,7 @@ IMAGE_BYTES = 512 * 1024**2
 FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F', '-t', 'ext4'),
               'xfs': ('mkfs.xfs', '-q', '-f'), 'exfat': ('mkfs.exfat',), 'ntfs': ('mkntfs', '-F', '-Q'),
               'hammer2': ('newfs_hammer2', '-L', 'DATA')}
+DIRECTORY_FILESYSTEMS = (*FORMATTERS, 'zfs', 'ufs1', 'ufs2')
 PROJECTED_OWNERS = ('exfat', 'ntfs')
 
 
@@ -88,6 +90,37 @@ def plain_ufs1_geometry(packet, image_bytes):
     return known | {'filesystem_bytes': extent}
 
 
+def plain_zfs_name(claim):
+    return 'lurker_qa_' + claim['transaction']
+
+
+def plain_zfs_present(pool):
+    import subprocess
+
+    result = subprocess.run([protected_zfs_tool('zpool'), 'list', '-H', '-o', 'name'], stdin=subprocess.DEVNULL,
+                            capture_output=True, timeout=10, check=False,
+                            env={'LC_ALL': 'C', 'PATH': '/usr/sbin:/usr/bin:/sbin:/bin'})
+    if result.returncode != 0 or result.stderr or len(result.stdout) > 16384:
+        raise ValueError('Plain OpenZFS pool inventory is unavailable')
+    return pool in result.stdout.decode('ascii', 'strict').splitlines()
+
+
+def plain_zfs_observation(claim, row):
+    pool = plain_zfs_name(claim)
+    rows = mount_inventory(Path('/proc/self/mountinfo').read_text())
+    related = [mount for mount in rows if mount['filesystem'] == 'zfs'
+               and mount_unescape(mount['source']).split('/', 1)[0].split('@', 1)[0] == pool]
+    if related != ([] if row is None else [row]):
+        raise ValueError('Plain OpenZFS has an unassigned root or dataset mount')
+    image = Path(claim['image'])
+    if storage_source_record(image.lstat()) != claim['source']:
+        raise ValueError('Plain OpenZFS has a different original backing image')
+    observed = read_linux_zfs_pool(pool, str(image), claim['source']['bytes'], mounted=row is not None)
+    if storage_source_record(image.lstat()) != claim['source'] or plain_mount_row(claim['mountpoint']) != row:
+        raise ValueError('Plain OpenZFS changed during its original vdev observation')
+    return observed
+
+
 def plain_backing_observation(claim, row, kind='btrfs', *, native_filesystem=None, require_private_root=True, allow_readonly=False):
     native_filesystem = native_filesystem or kind
     source = mount_unescape(row['source'])
@@ -105,6 +138,13 @@ def plain_backing_observation(claim, row, kind='btrfs', *, native_filesystem=Non
         if (mount['source'] != source or mount['filesystem'] != native_filesystem or mount['readonly'] is not readonly
                 or mount['mount_id'] != str(row['id']) or not ownership):
             raise ValueError('Held backing directory differs from the assigned native mount row')
+        if kind == 'zfs':
+            if source != plain_zfs_name(claim):
+                raise ValueError('Plain OpenZFS mounted a different pool')
+            filesystem = plain_zfs_observation(claim, row)
+            if linux_mount_identity(claim['mountpoint'], descriptor) != mount:
+                raise ValueError('Plain OpenZFS backing changed during observation')
+            return {'mount': mount, 'filesystem': filesystem}
         request = {'schema': 1, 'lock': claim['lock'], 'image': claim['image'],
                    'expected_image': claim['source'], 'loop': source}
         loop = observe_linux_loop(request, live_payload=True)
@@ -165,6 +205,8 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
             with formatter.open('rb') as stream:
                 if hashlib.file_digest(stream, 'sha256').hexdigest() != ufs1_formatter['sha256']:
                     raise ValueError('Plain UFS1 formatter differs from its admitted bytes')
+        elif filesystem == 'zfs':
+            formatter = protected_zfs_tool('zpool')
         else:
             program, *format_options = FORMATTERS[filesystem]
             formatter = plain_tool(program)
@@ -203,19 +245,23 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 seed = root_directory(journal / 'seed')
                 format_args = ['-t', 'ffs', '-B', 'little', '-o', 'version=1,bsize=32768,fsize=4096',
                                '-s', str(IMAGE_BYTES), str(image), str(seed)]
+            elif filesystem == 'zfs':
+                format_args = ['create', '-m', 'legacy', '-o', 'cachefile=none', '-O', 'canmount=noauto',
+                               plain_zfs_name(claim), str(image)]
             else:
                 format_args = [*format_options, str(image)]
             storage_native_command(journal, 'format-' + filesystem, [str(formatter), *format_args],
                                    allow_executable_hardlinks=True)
-            mount_options = 'loop,nodev,nosuid,noexec'
+            mount_options = 'nodev,nosuid,noexec' if filesystem == 'zfs' else 'loop,nodev,nosuid,noexec'
             if filesystem == 'ufs1':
                 seed.rmdir()
                 mount_options += ',ufstype=44bsd'
             if filesystem in PROJECTED_OWNERS:
                 mount_options += f",uid={owner['uid']},gid={gid},umask=0077"
             mount_command = [mount, '-i'] if filesystem in {'ntfs', 'hammer2'} else [mount]
+            mount_source = plain_zfs_name(claim) if filesystem == 'zfs' else str(image)
             storage_native_command(journal, 'mount-' + filesystem, [*mount_command, '-t', native_filesystem, '-o', mount_options,
-                                                                    str(image), str(mountpoint)])
+                                                                    mount_source, str(mountpoint)])
             if filesystem == 'ntfs':
                 # The kernel can give a fresh NTFS root mode 0777 despite dmask.
                 # Publish access only after the root and the data directory are private.
@@ -242,7 +288,17 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                                                        require_private_root=not unpublished, allow_readonly=not opened_path.exists())
                 if opened_path.exists() and load_json(root_path(opened_path).read_bytes())['backing'] != observation:
                     raise ValueError('Plain Btrfs backing changed before its ordinary unmount')
-                storage_native_command(journal, 'unmount-' + filesystem, [plain_tool('umount'), str(mountpoint)])
+                if filesystem != 'zfs':
+                    storage_native_command(journal, 'unmount-' + filesystem, [plain_tool('umount'), str(mountpoint)])
+            if filesystem == 'zfs':
+                pool = plain_zfs_name(claim)
+                if plain_zfs_present(pool):
+                    if row is None:
+                        plain_zfs_observation(claim, None)
+                    storage_native_command(journal, 'export-zfs', [protected_zfs_tool('zpool'), 'export', pool],
+                                           allow_executable_hardlinks=True)
+                if plain_zfs_present(pool):
+                    raise ValueError('Plain OpenZFS pool remains imported after ordinary export')
             if plain_mount_row(claim['mountpoint']) is not None:
                 raise ValueError('Plain Btrfs backing still has its original native mount')
             if mount_root_metadata(mountpoint.lstat()) != claim['underlay'] or any(mountpoint.iterdir()):
@@ -283,7 +339,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
 def plain_native_filesystem(filesystem, native_filesystem):
     native_filesystem = native_filesystem or filesystem
     allowed = {'ntfs': {'ntfs', 'ntfs3'}, 'ufs1': {'ufs'}}.get(filesystem, {filesystem})
-    if filesystem not in {*FORMATTERS, 'ufs1'} or native_filesystem not in allowed:
+    if filesystem not in set(DIRECTORY_FILESYSTEMS) - {'ufs2'} or native_filesystem not in allowed:
         raise ValueError('Plain Linux backing filesystem is not assigned')
     return native_filesystem
 
@@ -297,7 +353,7 @@ def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=No
     source = administrator_loop_source().split('\ntry:\n raw=', 1)[0]
     source += '\nimport hashlib,os,pwd,re,shutil\nfrom pathlib import Path\n_storage_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\nFORMATTERS={FORMATTERS!r}\n'
-    source += f'PROJECTED_OWNERS={PROJECTED_OWNERS!r}\nLINUX={tuple(sorted(LINUX))!r}\n'
+    source += f'PROJECTED_OWNERS={PROJECTED_OWNERS!r}\nLINUX={tuple(sorted(LINUX))!r}\nDIRECTORY_FILESYSTEMS={DIRECTORY_FILESYSTEMS!r}\n'
     functions = (
         root_directory, save_record, mount_root_metadata, mount_inventory, mount_unescape, linux_mount_identity,
         decode_btrfs_identity, linux_btrfs_identity, storage_native_command, encrypted_control_unreferenced,
@@ -307,6 +363,8 @@ def administrator_plain_btrfs_source(filesystem='btrfs', *, native_filesystem=No
         functions += (decode_ext4_superblock, decode_xfs_superblock, decode_exfat_boot_sector, decode_ntfs_boot_sector,
                       hammer2_header_crc, decode_hammer2_superblock, decode_ufs1_superblock, plain_ufs1_geometry,
                       plain_block_identity)
+    if filesystem == 'zfs':
+        functions += (decode_zfs_pool, protected_zfs_tool, read_linux_zfs_pool, plain_zfs_name, plain_zfs_observation, plain_zfs_present)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += f'''
 try:
