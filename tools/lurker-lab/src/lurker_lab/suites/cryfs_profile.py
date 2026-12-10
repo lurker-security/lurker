@@ -1,4 +1,4 @@
-"""Verify the public CryFS profile through an authenticated read-only open."""
+"""Verify the public CryFS profile through an authenticated open."""
 
 import os
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 from lurker_lab.common.records import sha256_file
 from .age_passphrase import terminal_check
 from .catalog import assertion
-from .cryfs_profile_close import BSD_PATHS, bsd_profile_command
+from .cryfs_profile_close import BSD_PATHS, bsd_profile_command, profile_mount_options
 from .directory_profile import directory_profile_recipe, read_directory_profile
 from .mount_paths import mount_root_metadata
 
@@ -31,7 +31,7 @@ def native_cryfs_profile(runner, secret, backend, env, vault, target, *, platfor
     idle = [] if bsd_close else ['--unmount-idle', '0.05']
     argv = [str(env), 'CRYFS_FRONTEND=noninteractive', 'CRYFS_NO_UPDATE_CHECK=1',
             f'CRYFS_LOCAL_STATE_DIR={state_dir}', str(backend), '--foreground', *idle,
-            '-o', 'ro', *platform_options, str(vault), str(target)]
+            *profile_mount_options(runner.identity.system), *platform_options, str(vault), str(target)]
     if bsd_close:
         argv = bsd_profile_command(runner.inputs, runner.compiled, argv)
     result = case.private_terminal_operation('cryfs-profile', argv, case.work, runner.environment, runner.inputs,

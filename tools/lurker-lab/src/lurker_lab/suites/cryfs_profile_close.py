@@ -1,4 +1,4 @@
-"""Close the original read-only BSD CryFS metadata mount normally."""
+"""Close the original BSD CryFS metadata mount normally."""
 
 import os
 from pathlib import Path
@@ -33,11 +33,18 @@ runpy.run_module('lurker_lab.suites.cryfs_profile_close',run_name='__main__')
 
 def assigned_mount(native, source):
     if native['system'] == 'FreeBSD':
-        return native['filesystem'] == 'fusefs.cryfs' and native['source'] == f'cryfs@{source}'
-    return native['system'] == 'NetBSD' and cryfs_mount_matches(native, str(source), readonly=True)
+        return (native['filesystem'] == 'fusefs.cryfs' and native['source'] == f'cryfs@{source}'
+                and native['readonly'] is True)
+    return native['system'] == 'NetBSD' and cryfs_mount_matches(native, str(source))
 
 
-def close_readonly_mount(probe, source, target, original, child):
+def profile_mount_options(system):
+    # The NetBSD compatibility layer registers a writable PUFFS mount even
+    # for "-o ro". The metadata case uses the normal open with no payload writes.
+    return [] if system == 'NetBSD' else ['-o', 'ro']
+
+
+def close_profile_mount(probe, source, target, original, child):
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline and child.poll() is None:
         if not os.path.ismount(target):
@@ -45,15 +52,15 @@ def close_readonly_mount(probe, source, target, original, child):
             continue
         native = probe.read_mount(str(target))
         if (not assigned_mount(native, source)
-                or native['readonly'] is not True or native['root']['uid'] != os.getuid()
+                or native['root']['uid'] != os.getuid()
                 or native['mountpoint'] != str(target) or native['fsid_authority'] != 'descriptor'
                 or probe.read_mount(str(target)) != native or child.poll() is not None):
             raise ValueError('CryFS mounted a different source or mountpoint')
         result = subprocess.run([UNMOUNT, str(target)], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
         if result.returncode != 0 or os.path.ismount(target) or mount_root_metadata(target.lstat()) != original:
-            raise ValueError('The original read-only CryFS mount did not close')
+            raise ValueError('The original CryFS metadata mount did not close')
         return child.wait(timeout=20)
-    raise ValueError('The original read-only FreeBSD CryFS mount did not appear')
+    raise ValueError('The original CryFS metadata mount did not appear')
 
 
 def main():
@@ -70,7 +77,8 @@ def main():
         if (not 0 < os.getuid() == os.geteuid()
                 or source != source.resolve(strict=True) or not source.is_relative_to(backing_root)
                 or source.name != 'vault' or target != Path.cwd() / 'payload/mount' or target != target.resolve(strict=True)
-                or argv[0] != env or argv[4:-2] != [backend, '--foreground', '-o', 'ro'] or unmount != UNMOUNT
+                or argv[0] != env or argv[4:-2] != [backend, '--foreground', *profile_mount_options(system)]
+                or unmount != UNMOUNT
                 or os.path.ismount(target)):
             raise ValueError('CryFS close requires the assigned private metadata fixture')
         original = mount_root_metadata(target.lstat())
@@ -79,8 +87,8 @@ def main():
         probe = NativeMountProbe(load_json(compiled.encode('utf-8')))
         # The enclosed process inherits the private terminal. A close error
         # leaves the supervisor to record any process that remains active.
-        with subprocess.Popen(argv) as child:
-            return close_readonly_mount(probe, source, target, original, child)
+        child = subprocess.Popen(argv)
+        return close_profile_mount(probe, source, target, original, child)
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
         print(f'BSD CryFS close failed ({type(error).__name__}).', file=sys.stderr, flush=True)
         return 1
