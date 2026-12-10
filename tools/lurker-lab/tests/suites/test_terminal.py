@@ -72,10 +72,11 @@ class PrivateTerminalTests(unittest.TestCase):
             with self.subTest(command=command, target=target), self.assertRaises(ValueError):
                 veracrypt_quick_format_loop(command, target)
 
-    def test_quick_format_sends_a_public_reply_before_private_password_input(self):
+    def test_quick_format_preserves_the_password_cursor_after_ansi_output(self):
+        banner = b'\x1b[1;32m\x1b]0;starting native tool\x07Formatting original fixture\x1b[0m\n'
         code = f"""import termios
 tty=open('/dev/tty','r+b',buffering=0)
-tty.write({QUICK_FORMAT_PROMPT!r} + b' ')
+tty.write({banner!r} + {QUICK_FORMAT_PROMPT!r} + b' ')
 assert tty.readline() == b'y\\n'
 flags=termios.tcgetattr(tty.fileno());flags[3]&=~(termios.ECHO|termios.ECHONL)
 termios.tcsetattr(tty.fileno(),termios.TCSANOW,flags)

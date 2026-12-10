@@ -20,7 +20,7 @@ from .storage_prompt_authority import LinuxPromptAuthority
 from .storage_create_authority import LinuxCreatePromptAuthority
 from .storage_prompts import LinuxStoragePrompts
 from .storage_commands import storage_cli_command
-from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt
+from .terminal_protocol import terminal_diagnostics, terminal_echo, terminal_prompt, visible_terminal_text
 from .terminal_credentials import PASSPHRASE_ENTRY, decode_terminal_credentials
 from .generated_passphrase import generated_passphrase_valid
 from .tcrypt_header import tcrypt_header_profile
@@ -159,7 +159,8 @@ def serve(root, credentials):
                 if event not in {'prompt','waiting'}:
                     failure = event
                     break
-                if quick_image is not None and bytes(transcript[consumed:]).rstrip(b' \t').splitlines()[-1:] == [QUICK_FORMAT_PROMPT]:
+                visible = visible_terminal_text(transcript) if quick_image is not None else b''
+                if quick_image is not None and visible[consumed:].rstrip(b' \t').splitlines()[-1:] == [QUICK_FORMAT_PROMPT]:
                     if confirmed or supplied or pending is not None or event != 'waiting':
                         failure = 'unexpected-veracrypt-quick-format-confirmation'
                         break
@@ -172,7 +173,7 @@ def serve(root, credentials):
                         failure = 'deadline'
                         break
                     os.write(master, b'y\n')
-                    consumed = len(transcript)
+                    consumed = len(visible)
                     confirmed = True
                 if event == 'prompt':
                     if quick_image is not None and not confirmed:

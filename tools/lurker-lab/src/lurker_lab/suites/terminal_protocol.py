@@ -10,11 +10,14 @@ OSC = re.compile(rb"\x1b\].*?(?:\x07|\x1b\\)", re.S)
 CSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
+def visible_terminal_text(transcript):
+    data = bytes(transcript)
+    return CSI.sub(b'', OSC.sub(b'', data)) if b'\x1b' in data else data
+
+
 def terminal_prompt(transcript, consumed, prompts, supplied, pending, matcher=None):
-    visible = bytes(transcript)
-    plain = b'\x1b' not in visible
-    if not plain:
-        visible = CSI.sub(b'', OSC.sub(b'', visible))
+    visible = visible_terminal_text(transcript)
+    plain = b'\x1b' not in transcript
     tail = visible[consumed:]
     if AUTHORIZATION.search(tail):
         return 'authorization-prompt', consumed
