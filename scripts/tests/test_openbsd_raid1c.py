@@ -128,6 +128,39 @@ class Raid1cHarnessTests(unittest.TestCase):
                     self.assertIsNone(suite.held_member)
                     self.assertEqual(member.read_bytes(), b"member")
 
+    def test_o02_checks_ordinary_open_and_each_explicit_survivor_before_restore(self):
+        for survivor in ("primary", "secondary"):
+            with self.subTest(survivor=survivor), tempfile.TemporaryDirectory() as directory:
+                suite = object.__new__(SUITE.MirrorSuite)
+                suite.root = Path(directory)
+                suite.source, suite.peer, suite.mountpoint = (suite.root / name for name in ("primary", "secondary", "mnt"))
+                suite.source.write_bytes(b"primary")
+                suite.peer.write_bytes(b"secondary")
+                suite.options = SimpleNamespace(binary=Path("/owned/lurker"), size_gb="0.125")
+                suite.password = b"fixture passphrase"
+                suite.footprint = lambda: {"vnconfig": "vnd0: not in use\n", "bioctl": "", "sessions": {}}
+                present = suite.root / survivor
+                missing = suite.peer if survivor == "primary" else suite.source
+                calls = []
+
+                def while_held(action):
+                    self.assertTrue(present.is_file())
+                    self.assertFalse(missing.exists())
+                    self.assertEqual(suite.held.read_bytes(), missing.name.encode())
+                    calls.append(action)
+
+                suite.guarded_rejection = mock.Mock(side_effect=lambda *args, **kwargs: while_held("refused"))
+                suite.mount = mock.Mock(side_effect=lambda **kwargs: while_held("opened"))
+                suite.degraded_status = lambda label: while_held(label)
+                suite.verify = lambda: while_held("payload")
+                suite.close = lambda: while_held("closed")
+                suite.degraded_recovery(survivor)
+                ordinary = suite.guarded_rejection.call_args.args[0]
+                self.assertEqual(ordinary[2:], ["mount", "--type", "auto", str(suite.source), str(suite.mountpoint)])
+                suite.mount.assert_called_once_with(source=present, kind="raid1c", degraded=True)
+                self.assertEqual(calls, ["refused", "opened", f"{survivor}-survives", "payload", "closed"])
+                self.assertEqual(missing.read_bytes(), missing.name.encode())
+
     def test_descriptor_stays_absent_until_the_explicit_mount_closes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -316,6 +316,20 @@ class MirrorSuite(BASE.Suite):
         self.result.setdefault("native_degraded_status", {})[case] = listing
         self.save()
 
+    def degraded_recovery(self, survivor):
+        missing = self.peer if survivor == "primary" else self.source
+        present = self.source if survivor == "primary" else self.peer
+        require_idle(self.footprint())
+        self.held = self.root / "held absent member.img"
+        self.held_member = missing
+        missing.rename(self.held)
+        self.guarded_rejection(self.command("mount", mountpoint=self.mountpoint), password=self.password)
+        self.mount(source=present, kind="raid1c", degraded=True)
+        self.degraded_status(f"{survivor}-survives")
+        self.verify()
+        self.close()
+        self.restore_held_member()
+
     def degraded_survivor(self):
         self.held = self.root / "held missing primary.img"
         self.held_member = self.source
@@ -377,34 +391,45 @@ class MirrorSuite(BASE.Suite):
         if self.held is not None and self.held.exists():
             self.restore_held_member()
 
+    def exercise(self):
+        descriptor_only = getattr(self.options, "descriptor_recovery", False)
+        if not descriptor_only:
+            self.case("no-overwrite", lambda: self.guarded_rejection(self.create_args(), password=self.password))
+        self.case("auto-descriptor-mount", self.mount)
+        self.case("file-fsync-atomic-sqlite-wal", self.write_workload)
+        if not descriptor_only:
+            self.case("active-members-and-hardlink-aliases-refused", self.active_aliases)
+            self.case("busy-close-preserves-array-and-journal", self.busy_session)
+        self.case("normal-close", self.close)
+        self.case("descriptor-recovery-with-explicit-membership", self.absent_descriptor_diagnostic)
+        if not descriptor_only:
+            self.case("o03-duplicate-member-refused", self.duplicate_member)
+            self.case("o03-crypto-keyfile-refused", self.crypto_keyfile)
+            self.case("wrong-password-no-resources-or-byte-mutation", lambda: self.guarded_rejection(
+                self.command("mount", mountpoint=self.mountpoint), password=self.wrong))
+            self.case("explicit-peer-mount", lambda: self.mount(kind="raid1c", peer=self.peer))
+            self.case("o01-explicit-peer-native-healthy", self.healthy_status)
+            self.case("explicit-peer-persistence", self.verify)
+            self.case("explicit-peer-close", self.close)
+        self.case("auto-reopen", self.mount)
+        self.case("auto-reopen-persistence", self.verify)
+        self.case("auto-reclose", self.close)
+        if not descriptor_only:
+            self.case("missing-primary-explicit-survivor-and-offline-return", self.degraded_survivor)
+
     def run(self):
         try:
             self.case("quiet-native-window", lambda: require_idle(self.footprint()))
             self.case("create-two-members-and-descriptor", self.create)
-            descriptor_only = getattr(self.options, "descriptor_recovery", False)
-            if not descriptor_only:
-                self.case("no-overwrite", lambda: self.guarded_rejection(self.create_args(), password=self.password))
-            self.case("auto-descriptor-mount", self.mount)
-            self.case("file-fsync-atomic-sqlite-wal", self.write_workload)
-            if not descriptor_only:
-                self.case("active-members-and-hardlink-aliases-refused", self.active_aliases)
-                self.case("busy-close-preserves-array-and-journal", self.busy_session)
-            self.case("normal-close", self.close)
-            self.case("descriptor-recovery-with-explicit-membership", self.absent_descriptor_diagnostic)
-            if not descriptor_only:
-                self.case("o03-duplicate-member-refused", self.duplicate_member)
-                self.case("o03-crypto-keyfile-refused", self.crypto_keyfile)
-                self.case("wrong-password-no-resources-or-byte-mutation", lambda: self.guarded_rejection(
-                    self.command("mount", mountpoint=self.mountpoint), password=self.wrong))
-                self.case("explicit-peer-mount", lambda: self.mount(kind="raid1c", peer=self.peer))
-                self.case("o01-explicit-peer-native-healthy", self.healthy_status)
-                self.case("explicit-peer-persistence", self.verify)
-                self.case("explicit-peer-close", self.close)
-            self.case("auto-reopen", self.mount)
-            self.case("auto-reopen-persistence", self.verify)
-            self.case("auto-reclose", self.close)
-            if not descriptor_only:
-                self.case("missing-primary-explicit-survivor-and-offline-return", self.degraded_survivor)
+            survivor = getattr(self.options, "degraded_recovery", None)
+            if survivor:
+                self.payload = b"Lurker OpenBSD RAID1C degraded recovery.\n"
+                self.case("auto-descriptor-mount", self.mount)
+                self.case("file-fsync-atomic-sqlite-wal", self.write_workload)
+                self.case("normal-close", self.close)
+                self.case(f"o02-{survivor}-survives", lambda: self.degraded_recovery(survivor))
+            else:
+                self.exercise()
             self.result["status"] = "passed"
         except Exception as error:
             self.result.update(status="failed", diagnostic=str(error))
@@ -603,6 +628,8 @@ def parse_args(argv=None):
     parser.add_argument("--full-storage", action="store_true", help="Run the bounded ENOSPC and recovery workload on a new mirror")
     selection.add_argument("--descriptor-recovery", action="store_true",
                            help="Run only the closed-descriptor recovery sequence on a new mirror")
+    selection.add_argument("--degraded-recovery", choices=("primary", "secondary"),
+                           help="Test one surviving member on a new mirror, with ordinary and degraded open")
     options = parser.parse_args(argv)
     if platform.system() != "OpenBSD" or os.geteuid() != 0:
         parser.error("Run as root on the assigned disposable OpenBSD host")
@@ -610,6 +637,8 @@ def parse_args(argv=None):
         parser.error("Use a full lowercase source SHA and positive timeout")
     if options.descriptor_recovery and options.full_storage:
         parser.error("--descriptor-recovery requires the ordinary storage workload")
+    if options.degraded_recovery and options.full_storage:
+        parser.error("--degraded-recovery requires the ordinary storage workload")
     if options.firefox:
         if not options.owner_user:
             parser.error("--firefox requires --owner-user")
