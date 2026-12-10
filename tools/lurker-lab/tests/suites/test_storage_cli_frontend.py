@@ -116,7 +116,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
             call=self.case.private_terminal_operation.call_args
             self.assertEqual(call.args[5],['Passphrase: ','Confirm passphrase: ']);self.assertNotIn('storage_context',call.kwargs)
-            prefix=[self.identity.sudo,'-n','--'] if system in {'FreeBSD','NetBSD','OpenBSD'} else []
+            prefix=[self.identity.sudo,'-n','--'] if system in {'FreeBSD','NetBSD','OpenBSD','DragonFly'} else []
             self.assertEqual(call.args[1],prefix+['/admitted/lurker','create','/owned/image','0.5'])
 
     def test_netbsd_refuses_an_unassigned_sudo_before_dispatch(self):

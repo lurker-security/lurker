@@ -95,7 +95,7 @@ def supported_operations(host_id):
         raise ValueError("unknown native case host")
     result = set(SOURCE) | set(FILE) | {"release-build"}
     if host_id == "dragonflybsd":
-        result.add(DRAGONFLY_GO_ABI)
+        result.update({DRAGONFLY_GO_ABI, 'cli-storage', 'helper-storage', 'sqlite-profile'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id in STORAGE_OPTION_HOSTS:
@@ -172,7 +172,7 @@ def execute_case(case, context):
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         if identity.host_id == 'netbsd':
             return netbsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
-        if identity.host_id == 'openbsd':
+        if identity.host_id in {'openbsd', 'dragonflybsd'}:
             return installed_storage_smoke(case, inputs, identity, state, context['archive'], context['lock'])
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == "linux-create-policy":

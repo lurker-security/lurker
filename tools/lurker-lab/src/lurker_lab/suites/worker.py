@@ -83,7 +83,7 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage','sqlite-profile'}:
         if recipe['host'] == 'openbsd':
             return {'setting.openbsd.memory-maps'}
-        return set() if recipe['host'] in {'freebsd', 'netbsd'} else {'kernel.module.dm_crypt'}
+        return set() if recipe['host'] in {'freebsd', 'netbsd', 'dragonflybsd'} else {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'linux-create-policy':
         return {'host.linux-filesystem'}
     if recipe['operation'] == 'linux-create-refusal' and recipe['privilege'] == 'login-user':

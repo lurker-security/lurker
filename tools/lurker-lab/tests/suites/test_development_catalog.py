@@ -68,7 +68,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(["freebsd"], "1" * 64, supported_operations("freebsd"), suite="distribution")
 
     def test_regression_selection_freezes_r01_only_on_admitted_native_hosts(self):
-        sqlite_hosts = sorted(LINUX | {'freebsd', 'netbsd', 'openbsd'})
+        sqlite_hosts = sorted(LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'})
         hosts = sorted(set(HOST_IDS) - {'macos'})
         registered = {host: supported_operations(host) for host in HOST_IDS}
         catalog, rows = development_catalog(hosts, '1' * 64, registered, suite='regression')
@@ -96,7 +96,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
                          {f'{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX}
                          | {'freebsd/R04/geli/ufs2/container/file/mixed/cli/passphrase/aes/default',
                             'netbsd/R04/cgd/ufs2/container/file/mixed/cli/passphrase/aes/default',
-                            'openbsd/R04/softraid/ufs2/container/file/mixed/cli/passphrase/aes/default'})
+                            'openbsd/R04/softraid/ufs2/container/file/mixed/cli/passphrase/aes/default',
+                            'dragonflybsd/R04/luks1/ufs1/container/file/mixed/cli/passphrase/aes/default'})
         for row in closes:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'cli-storage')
@@ -171,20 +172,20 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 347)
+        self.assertEqual(len(rows), 349)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
             _, subset = development_catalog(list(HOST_IDS), "1" * 64, registered, suite=suite)
             expected.update(row["key"] for row in subset)
-        _, storage = development_catalog(sorted(LINUX | {'freebsd', 'netbsd', 'openbsd'}), "1" * 64, registered, suite="storage")
+        _, storage = development_catalog(sorted(LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}), "1" * 64, registered, suite="storage")
         expected.update(row["key"] for row in storage)
         _, policy = development_catalog(sorted(LINUX), "1" * 64, registered, suite="policy")
         expected.update(row["key"] for row in policy)
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             35 if host in LINUX else 29 if host == 'netbsd' else 28 if host in {'freebsd', 'openbsd'} else 26)
+                             35 if host in LINUX else 29 if host == 'netbsd' else 26 if host == 'macos' else 28)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -237,7 +238,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             if row["id"] in {"S03","S04"}:
                 self.assertEqual(row["requires"][0].split("/")[1], "B05")
                 self.assertEqual(catalog["recipes"][row["recipe_sha256"]]["operation"], "cli-storage" if row["id"]=="S03" else "helper-storage")
-        for host in set(HOST_IDS) - (LINUX | {'freebsd', 'netbsd', 'openbsd'}):
+        for host in set(HOST_IDS) - (LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}):
             with self.subTest(host=host), self.assertRaisesRegex(ValueError, "requires Linux"):
                 development_catalog([host], "1" * 64, supported_operations(host), suite="storage")
         for operation in ("cli-storage","helper-storage"):

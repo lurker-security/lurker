@@ -73,14 +73,16 @@ class CliStorageFrontend:
         if configured_close and self.case.recipe['id'] == 'R04' and action.startswith('close-'):
             backend = self.case.recipe['parameters']['profile']['backend']
             root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path,
-                         'NetBSD': netbsd_root_path, 'OpenBSD': openbsd_root_path}[self.identity.system]
+                         'NetBSD': netbsd_root_path, 'OpenBSD': openbsd_root_path,
+                         'DragonFly': freebsd_root_path}[self.identity.system]
             sudo = root_path(self.identity.sudo)
             if not os.access(sudo, os.X_OK):
                 raise ValueError('Configured close requires an executable administrator sudo')
             return [str(sudo), '-n', '--', self.binary, 'session-close', '--type', backend, '--', image]
-        if self.identity.system=='FreeBSD':
-            if self.identity.host_id!='freebsd' or self.identity.sudo!='/usr/local/bin/sudo':
-                raise ValueError('FreeBSD CLI storage requires its assigned native sudo')
+        if self.identity.system in {'FreeBSD', 'DragonFly'}:
+            assigned = {'FreeBSD': 'freebsd', 'DragonFly': 'dragonflybsd'}[self.identity.system]
+            if self.identity.host_id != assigned or self.identity.sudo != '/usr/local/bin/sudo':
+                raise ValueError('BSD CLI storage requires its assigned native sudo')
             sudo,_=administrator_file(self.identity.sudo)
             return [sudo,'-n','--',*argv]
         if self.identity.system == "NetBSD":

@@ -7,7 +7,7 @@ from .storage_recipe import storage_smoke_recipe
 
 
 def sqlite_profile_recipe(host):
-    if host not in LINUX | {'freebsd', 'netbsd', 'openbsd'}:
+    if host not in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
         raise ValueError('installed SQLite lifecycle requires an implemented native storage adapter')
     recipe = storage_smoke_recipe(host, 'S03')
     recipe.update(key=recipe['key'].replace('/S03/', '/R01/', 1), id='R01', suite='regression', operation='sqlite-profile')

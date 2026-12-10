@@ -40,7 +40,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
                                                        "storage-option-refusal", "freebsd-preferences"}
-        self.assertEqual(supported_operations("dragonflybsd"), bsd_base | {"dragonfly-go-abi"})
+        self.assertEqual(supported_operations("dragonflybsd"),
+                         bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})
@@ -156,12 +157,12 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_bsd_storage_dispatch_uses_native_adapter_and_no_linux_module_capability(self):
         from lurker_lab.suites.storage_recipe import storage_case_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
-        for host in ('freebsd', 'netbsd', 'openbsd'):
+        for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'):
             for identifier in ('S03', 'S04', 'R01', 'R04'):
                 case = SimpleNamespace(recipe=storage_case_recipe(host, identifier))
                 context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {},
                            'archive': '/frozen/inputs', 'lock': object()}
-                name = 'installed_storage_smoke' if host == 'openbsd' else f'{host}_storage_smoke'
+                name = 'installed_storage_smoke' if host in {'openbsd', 'dragonflybsd'} else f'{host}_storage_smoke'
                 adapter = 'lurker_lab.suites.operations.' + name
                 with (patch(adapter, return_value='native') as native,
                       patch('lurker_lab.suites.operations.linux_storage_smoke', side_effect=AssertionError('wrong OS adapter'))):
@@ -170,8 +171,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                context['archive'], context['lock'])
                 self.assertEqual(required_capabilities(case.recipe), {'setting.openbsd.memory-maps'} if host == 'openbsd' else set())
                 self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-        for host in ('dragonflybsd', 'macos'):
-            self.assertTrue({'cli-storage', 'helper-storage'}.isdisjoint(supported_operations(host)))
+        self.assertTrue({'cli-storage', 'helper-storage'}.isdisjoint(supported_operations('macos')))
 
     def test_desktop_storage_requires_its_native_tools_capability_inputs_and_original_lock(self):
         from lurker_lab.suites.catalog import LINUX

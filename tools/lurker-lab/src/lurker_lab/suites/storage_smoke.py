@@ -6,6 +6,8 @@ import secrets
 
 from lurker_lab.common.records import json_bytes
 from .debian_ufs2_admission import admit_debian_ufs2
+from .dragonfly_fixture_case import DragonFlyStorageFixture
+from .dragonfly_luks1_chain import dragonfly_chain_matches
 from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
@@ -69,7 +71,8 @@ def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2'
             or profile.get('cipher')!='aes-xts-plain64' or profile.get('key_bits')!=512):
         return False
     if luks_format=='luks1':
-        return (profile.get('kdf')=='pbkdf2' and profile.get('kdf_hash')=='sha512'
+        digest = 'sha256' if system == 'DragonFly' else 'sha512'
+        return (profile.get('kdf')=='pbkdf2' and profile.get('kdf_hash') == digest
                 and profile.get('sector_bytes')==512 and profile.get('keyslots')==1)
     return (luks_format=='luks2' and profile.get('kdf')=='argon2id'
             and profile.get('metadata_copies')==2 and profile.get('metadata_checksums_valid') is True)
@@ -102,6 +105,7 @@ def storage_open_chain_matches(chain,claim,identity):
     if identity.system=='FreeBSD':return freebsd_chain_matches(chain,claim,identity)
     if identity.system=='NetBSD':return netbsd_chain_matches(chain,claim,identity.boot)
     if identity.system=='OpenBSD':return openbsd_chain_matches(chain,claim,identity.boot)
+    if identity.system=='DragonFly':return dragonfly_chain_matches(chain,claim,identity.boot)
     try:
         route=claim.get('filesystem',{'type':'btrfs'})
         kind=route['type'];filesystem=chain[kind];mount=chain['mount'];mapper=chain['mapper']
@@ -137,7 +141,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                                              filesystem=case.recipe['parameters'].get('filesystem_option'),
                                              backend=case.recipe['parameters']['profile']['backend'])
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
-            or identity.system not in {'Linux','FreeBSD','NetBSD','OpenBSD'}
+            or identity.system not in {'Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'}
             or platform.system()!=identity.system or case.status!='PASS' or case.retained
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
         raise ValueError('installed storage lifecycle requires its original frozen assigned native recipe')
@@ -208,7 +212,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     case.check('storage-inventory-readable',True)
     fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 or l05 else {}
     fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture,
-                'OpenBSD': OpenBSDStorageFixture}
+                'OpenBSD': OpenBSDStorageFixture, 'DragonFly': DragonFlyStorageFixture}
     try:fixture=fixtures[identity.system](case,inputs,identity,environment,owner,**fixture_options)
     except (OSError,ValueError):
         case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
@@ -242,7 +246,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                 profile,identity.system,luks_format=bound.get('luks_format','luks2')))
         if configured_close:
             root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path, 'NetBSD': netbsd_root_path,
-                         'OpenBSD': openbsd_root_path}[identity.system]
+                         'OpenBSD': openbsd_root_path, 'DragonFly': freebsd_root_path}[identity.system]
             try:
                 protected = mount_root_metadata(root_path(bound['source_parent'], True).lstat())
             except (OSError, ValueError):
@@ -301,7 +305,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')
             release = released['state']['release']
             resources = {'Linux': ('kernel_loops',), 'FreeBSD': ('kernel_mds',),
-                         'NetBSD': ('kernel_vnodes', 'kernel_cgd'), 'OpenBSD': ('kernel_vnodes', 'kernel_softraid')}[identity.system]
+                         'NetBSD': ('kernel_vnodes', 'kernel_cgd'), 'OpenBSD': ('kernel_vnodes', 'kernel_softraid'),
+                         'DragonFly': ('kernel_vnodes', 'kernel_mappers')}[identity.system]
             case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
                        and all(release[name] == 0 for name in (*resources, 'process_references')))
             if l05:
