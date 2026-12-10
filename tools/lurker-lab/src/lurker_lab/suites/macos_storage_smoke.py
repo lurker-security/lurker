@@ -86,7 +86,7 @@ class MacStorageLifecycle(MacImageLifecycle):
             request['expected_profile'] = self.profile_identity
         else:
             request['inputs'] = str(self.payload_inputs)
-        operation = case.operation('mounted-' + phase, argv, case.work, self.environment, timeout_seconds=600,
+        operation = case.operation('mounted-' + phase + '-worker', argv, case.work, self.environment, timeout_seconds=600,
                                    control_input=json_bytes(request))
         if operation['status'] != 'completed' or case.retained:
             case.check(prefix + actions[0], False, failure_reason='timeout')
