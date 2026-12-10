@@ -47,6 +47,7 @@ from .linux_metadata_recipe import METADATA_PROFILES, VERACRYPT_METADATA_PROFILE
 from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, freebsd_keyfile_regression_recipe,
                                          linux_keyfile_regression_recipe)
 from .bsd_veracrypt_keyfile import ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_recipe
+from .bsd_veracrypt_refusal import bsd_veracrypt_refusal_recipe
 from .bsd_destination_refusal import ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_metadata_recipe, macos_image_recipe
 from .macos_veracrypt_profile import CIPHERS as MACOS_VERACRYPT_CIPHERS, CREDENTIALS as MACOS_VERACRYPT_CREDENTIALS, macos_veracrypt_profile_recipe
@@ -337,6 +338,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
+            if host in BSD_VERACRYPT_ROUTES:
+                additions.append(bsd_veracrypt_refusal_recipe(host))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(storage_case_recipe(host, 'V05'))
                 additions.append(storage_case_recipe(host, 'V06'))

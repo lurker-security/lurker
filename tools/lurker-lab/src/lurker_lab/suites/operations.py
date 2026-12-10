@@ -7,6 +7,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from .age_passphrase import age_passphrase
 from .age_recipients import age_recipients
 from .bsd_veracrypt_keyfile import OPERATION as BSD_VERACRYPT_KEYFILE, ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_case
+from .bsd_veracrypt_refusal import OPERATION as BSD_VERACRYPT_REFUSAL, bsd_veracrypt_refusal_case
 from .gpg_passphrase import gpg_passphrase
 from .gpg_recipients import gpg_recipients
 from .gpg_mixed import gpg_mixed
@@ -113,7 +114,7 @@ def supported_operations(host_id):
         raise ValueError("unknown native case host")
     result = set(SOURCE) | set(FILE) | {"release-build"}
     if host_id in BSD_VERACRYPT_ROUTES:
-        result.add(BSD_VERACRYPT_KEYFILE)
+        result.update({BSD_VERACRYPT_KEYFILE, BSD_VERACRYPT_REFUSAL})
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_GO_ABI, DRAGONFLY_PREFERENCES, 'cli-storage', 'helper-storage', 'sqlite-profile'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
@@ -262,6 +263,8 @@ def execute_case(case, context):
         return macos_veracrypt_profile_case(case, inputs, identity, state)
     if operation == BSD_VERACRYPT_KEYFILE:
         return bsd_veracrypt_keyfile_case(case, inputs, identity, state, context['lock'])
+    if operation == BSD_VERACRYPT_REFUSAL:
+        return bsd_veracrypt_refusal_case(case, inputs, identity, state, context['lock'])
     if operation == MACOS_NATIVE_REOPEN:
         if case.recipe['parameters']['backend'] in MACOS_FUSE_REOPEN_BACKENDS:
             return macos_fuse_reopen_case(case, inputs, identity, state, context['archive'])

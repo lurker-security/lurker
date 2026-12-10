@@ -172,7 +172,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_bsd_file_passphrase_refusals_keep_the_closed_vault_before_reopen(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
-        routes = [row for row in rows if row['id'] == 'V04' and '/inner/file/' in row['key']]
+        routes = [row for row in rows if row['id'] == 'V04' and '/inner/file/' in row['key'] and '/veracrypt/' not in row['key']]
         self.assertEqual({row['key'] for row in routes}, {
             'dragonflybsd/V04/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default',
             'freebsd/V04/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default',
@@ -183,6 +183,13 @@ class QualificationCandidateTests(unittest.TestCase):
             checks = route['assertions']
             self.assertLess(checks.index('close-write-native-resources-released'), checks.index('wrong-passphrase-refused'))
             self.assertLess(checks.index('wrong-passphrase-ciphertext-stable'), checks.index('open-append-completed'))
+        vera = [row for row in rows if row['id'] == 'V04' and '/veracrypt/' in row['key']]
+        self.assertEqual({row['host'] for row in vera}, {'dragonflybsd', 'freebsd', 'openbsd'})
+        for row in vera:
+            self.assertIn(row['key'], refusal_scope_keys(row['host']))
+            checks = row['assertions']
+            self.assertLess(checks.index('write-released'), checks.index('wrong-passphrase-refused'))
+            self.assertLess(checks.index('wrong-ciphertext-unchanged'), checks.index('verify-native-filesystem-match'))
 
     def test_focused_bsd_file_refusals_use_the_same_recipes_and_omit_directory_cases(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
@@ -190,7 +197,7 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, focused = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-refusals')
         self.assertEqual(catalog['kind'], 'bsd-file-refusals-pilot')
         cases = [row for row in focused if row['id'].startswith('V')]
-        self.assertEqual(len(cases), 19)
+        self.assertEqual(len(cases), 22)
         self.assertEqual(cases, [row for row in combined if row['id'] in {'V04', 'V05', 'V06', 'V07'} and '/inner/file/' in row['key']])
         duplicate = [row for row in cases if row['id'] == 'V05']
         self.assertEqual({row['host'] for row in duplicate}, set(hosts))

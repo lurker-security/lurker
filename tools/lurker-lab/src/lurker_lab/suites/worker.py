@@ -79,7 +79,7 @@ def required_capabilities(recipe):
         return set() if recipe['parameters']['negative'] else {'macos.macfuse-installation'}
     if recipe['operation'] == 'macos-veracrypt-profile':
         return {'macos.macfuse-installation'}
-    if recipe['operation'] == 'bsd-veracrypt-keyfile':
+    if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal'}:
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
     if recipe['operation'] in {'linux-preferences', 'linux-directory-refusal', 'linux-directory-wrong-credential',
@@ -162,7 +162,7 @@ def required_tools(recipe):
         return set() if recipe['parameters']['negative'] else {'python'}
     if operation == 'macos-veracrypt-profile':
         return {'python'}
-    if operation in {'bsd-veracrypt-keyfile', 'bsd-file-destination-refusal', 'linux-userspace-veracrypt-refusal',
+    if operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-file-destination-refusal', 'linux-userspace-veracrypt-refusal',
                      'linux-userspace-veracrypt-file'}:
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:

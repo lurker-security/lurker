@@ -55,6 +55,8 @@ def bsd_veracrypt_keyfile_recipe(host):
 
 
 class BSDVeraCryptKeyfile:
+    payload_bytes = PAYLOAD
+
     def __init__(self, case, inputs, identity, state, owner):
         self.case, self.inputs, self.identity, self.owner = case, inputs, identity, owner
         self.binary = installed_candidate(case, state)
@@ -129,11 +131,11 @@ class BSDVeraCryptKeyfile:
                         or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
                     raise ValueError('VeraCrypt payload does not belong to the held private mount')
                 if write:
-                    file.write(PAYLOAD)
+                    file.write(self.payload_bytes)
                     file.flush()
                     os.fsync(file.fileno())
-                    return hashlib.sha256(PAYLOAD).hexdigest()
-                return hashlib.sha256(file.read(len(PAYLOAD) + 1)).hexdigest()
+                    return hashlib.sha256(self.payload_bytes).hexdigest()
+                return hashlib.sha256(file.read(len(self.payload_bytes) + 1)).hexdigest()
         finally:
             os.close(descriptor)
 
@@ -210,7 +212,7 @@ class BSDVeraCryptKeyfile:
         self.baseline = self.sessions('sessions-before')
         case.check('session-baseline-readable', True)
         # BSD statfs and FUSE paths have short native bounds. The image stays in case work.
-        parent = Path(tempfile.mkdtemp(prefix='lurker-r08-', dir=Path('/tmp').resolve(strict=True)))
+        parent = Path(tempfile.mkdtemp(prefix='lurker-' + case.recipe['id'].lower() + '-', dir=Path('/tmp').resolve(strict=True)))
         mountpoint = parent / 'mnt'
         mountpoint.mkdir(mode=0o700)
         self.mountpoint = str(mountpoint)
@@ -233,13 +235,16 @@ class BSDVeraCryptKeyfile:
         case.check('cleanup-complete', clean['clean'])
 
 
-def bsd_veracrypt_keyfile_case(case, inputs, identity, state, owner):
-    expected = bsd_veracrypt_keyfile_recipe(identity.host_id)
+def admit_bsd_veracrypt_case(case, identity, owner, expected):
     if (case.recipe != expected or case.planned['key'] != expected['key'] or case.retained or case.status != 'PASS'
             or identity.system != ROUTES[identity.host_id][0] or identity.system != platform.system()
             or not 0 < os.getuid() == os.geteuid() == identity.uid or identity.sudo != '/usr/local/bin/sudo'
             or not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
             or owner.get('boot') != identity.boot or owner.get('machine') != identity.machine):
-        raise ValueError('Native VeraCrypt keyfile requires its assigned login and original package case')
+        raise ValueError('Native VeraCrypt requires its assigned login and original package case')
     case.guard()
+
+
+def bsd_veracrypt_keyfile_case(case, inputs, identity, state, owner):
+    admit_bsd_veracrypt_case(case, identity, owner, bsd_veracrypt_keyfile_recipe(identity.host_id))
     BSDVeraCryptKeyfile(case, inputs, identity, state, owner).run()
