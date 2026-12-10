@@ -1,0 +1,34 @@
+import unittest
+
+from lurker_lab.suites.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
+
+
+class BSDVeraCryptEvidenceTests(unittest.TestCase):
+    def test_the_installed_listing_must_add_the_original_source_and_target_only(self):
+        old = native_session_listing(b'"/old image" mounted at "/old mount"\n')
+        new = native_session_listing(b'"/old image" mounted at "/old mount"\n"/our image" mounted at "/our mount"\n')
+        self.assertTrue(owned_native_session(old, new, '/our image', '/our mount'))
+        self.assertFalse(owned_native_session(old, new, '/other image', '/our mount'))
+        self.assertFalse(owned_native_session([], new, '/our image', '/our mount'))
+        self.assertEqual(native_session_listing(b'No active native volumes.\n'), [])
+        with self.assertRaises(ValueError):
+            native_session_listing(b'Unknown output\n')
+
+    def test_exact_assigned_native_filesystem_and_known_auxiliary_mount(self):
+        root = {'source': '/dev/base', 'type': 'ufs', 'target': '/', 'flags': ['rw']}
+        sister = {'source': '/dev/other', 'type': 'fusefs', 'target': '/other', 'flags': ['rw']}
+        aux = {'source': 'fuse', 'type': 'fusefs', 'target': '/tmp/.veracrypt_aux_mnt-' + 'a' * 32, 'flags': ['rw']}
+        before = {'valid': True, 'mounts': [root, sister]}
+        routes = [('FreeBSD', 'ufs', '/dev/md1', [aux]), ('OpenBSD', 'ffs', '/dev/vnd12a', [aux]),
+                  ('DragonFly', 'hammer2', '/dev/mapper/lurker_vc_12_3_4@DATA', [])]
+        for system, filesystem, source, extra in routes:
+            with self.subTest(system=system):
+                row = {'source': source, 'type': filesystem, 'target': '/tmp/owned/mnt', 'flags': ['rw']}
+                after = {'valid': True, 'mounts': [root, *extra, sister, row]}
+                self.assertEqual(bsd_veracrypt_mount(system, before, after, row['target']),
+                                 {'source': source, 'mountpoint': row['target'], 'filesystem': filesystem})
+                for invalid in ([root, row], [root, sister, row | {'source': '/dev/foreign'}],
+                                [root, sister, row | {'flags': ['read-only']}],
+                                [root, sister, row, aux | {'target': '/unrelated'}]):
+                    with self.assertRaises(ValueError):
+                        bsd_veracrypt_mount(system, before, {'valid': True, 'mounts': invalid}, row['target'])

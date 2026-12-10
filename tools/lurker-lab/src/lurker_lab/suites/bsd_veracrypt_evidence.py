@@ -1,0 +1,50 @@
+"""Match the original installed BSD VeraCrypt session and its native filesystem."""
+
+import json
+import re
+
+from .mounted_identity import mount_unescape
+
+
+def native_session_listing(output):
+    if type(output) is not bytes or not 0 < len(output) <= 1024**2 or b'\0' in output:
+        raise ValueError('Native volume list is absent or exceeds its bound')
+    lines = output.decode('utf-8', 'strict').splitlines()
+    if lines == ['No active native volumes.']:
+        return []
+    if not lines or any(not line.startswith('"/') or '" ' not in line for line in lines) or len(set(lines)) != len(lines):
+        raise ValueError('Native volume list contains an unknown or repeated record')
+    return sorted(lines)
+
+
+def owned_native_session(before, after, source, target):
+    expected = f'{json.dumps(str(source), ensure_ascii=False)} mounted at {json.dumps(target, ensure_ascii=False)}'
+    return expected not in before and len(after) == len(before) + 1 and expected in after and [
+        line for line in after if line != expected] == before
+
+
+def bsd_veracrypt_mount(system, before, after, target):
+    if before.get('valid') is not True or after.get('valid') is not True:
+        raise ValueError('Native storage inventory is unavailable')
+    expected = {'FreeBSD': ('ufs', r'/dev/md(?:0|[1-9][0-9]{0,7})'),
+                'OpenBSD': ('ffs', r'/dev/vnd(?:0|[1-9][0-9]{0,4})a'),
+                'DragonFly': ('hammer2', r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+(?:@DATA)?')}
+    if system not in expected:
+        raise ValueError('Native VeraCrypt mount requires an assigned BSD host')
+    filesystem, pattern = expected[system]
+    def selected(inventory):
+        return [row for row in inventory['mounts'] if mount_unescape(row['target']) == target]
+    mounted = selected(after)
+    if selected(before) or len(mounted) != 1:
+        raise ValueError('Native mount inventory does not contain one new test mount')
+    row = mounted[0]
+    source = mount_unescape(row['source'])
+    remaining = [other for other in after['mounts'] if other is not row]
+    extras = [other for other in remaining if other not in before['mounts']]
+    auxiliary = re.compile(r'/tmp/\.veracrypt_aux_mnt(?:[0-9]+|-[a-f0-9]{32})')
+    if (row['type'] != filesystem or re.fullmatch(pattern, source) is None or {'ro', 'read-only'} & set(row['flags'])
+            or [other for other in remaining if other not in extras] != before['mounts'] or len(extras) > 1
+            or extras and (system == 'DragonFly' or not extras[0]['type'].startswith('fuse')
+                           or auxiliary.fullmatch(mount_unescape(extras[0]['target'])) is None)):
+        raise ValueError('The new mount does not identify the native VeraCrypt filesystem')
+    return {'source': source, 'mountpoint': target, 'filesystem': filesystem}
