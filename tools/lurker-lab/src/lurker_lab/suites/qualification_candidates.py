@@ -36,6 +36,7 @@ SELECTION_HOSTS = {
     "openbsd-softraid-metadata": {"openbsd"},
     "netbsd": {"netbsd"},
     "dragonfly-abi": {"dragonflybsd"},
+    "dragonfly-platform": {"dragonflybsd"},
     "dragonfly-luks1-metadata": {"dragonflybsd"},
     "dragonfly-disk-metadata": {"dragonflybsd"},
     "macos-images": {"macos"},

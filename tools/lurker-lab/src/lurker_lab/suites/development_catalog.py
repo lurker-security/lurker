@@ -104,7 +104,7 @@ from .wayland_recipe import wayland_recipe
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-force", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
-                      "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
+                      "distribution", "openbsd", "netbsd", "dragonfly-abi", "dragonfly-platform", "macos-images", "macos-reopen", "macos-platform",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
                       "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata",
@@ -120,6 +120,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "cross-mode-pilot": "linux-cross-mode", "force-pilot": "linux-force", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
+                  "dragonfly-platform-pilot": "dragonfly-platform",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform",
                   "macos-directory-pilot": "macos-directory", "macos-preferences-pilot": "macos-preferences",
                   "linux-preferences-pilot": "linux-preferences",
@@ -204,6 +205,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("OpenBSD development selection requires the OpenBSD host")
     if suite == "netbsd" and set(hosts) != {"netbsd"}:
         raise ValueError("NetBSD development selection requires the NetBSD host")
+    if suite == 'dragonfly-platform' and set(hosts) != {'dragonflybsd'}:
+        raise ValueError('DragonFly platform development requires the DragonFly BSD host')
     if suite in {"macos-images", "macos-reopen", "macos-platform", "macos-directory", "macos-preferences"} and set(hosts) != {"macos"}:
         raise ValueError("Mac development selection requires the macOS host")
     if suite == "dragonfly-abi":
@@ -346,6 +349,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             else:
                 backing = [netbsd_preferences_recipe() if host == 'netbsd' else openbsd_preferences_recipe()]
             additions.extend(bsd_directory_lifecycle_recipe(recipe) for recipe in backing)
+        if suite == 'dragonfly-platform':
+            additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
+                              dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))

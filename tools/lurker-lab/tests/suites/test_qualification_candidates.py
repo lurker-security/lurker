@@ -282,6 +282,15 @@ class QualificationCandidateTests(unittest.TestCase):
             command = storage_cli_command('dragonflybsd', '/usr/local/bin/lurker', phase, '/tmp/image', '/tmp/mnt')
             self.assertEqual(command[1:4], ['mount', '--type', kind])
 
+    def test_dragonfly_platform_selection_uses_one_package_cycle_for_its_native_storage_cases(self):
+        _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
+        self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')], ['Y01', 'Y01', 'Y05', 'Y08'])
+        self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
+        self.assertEqual(sum(row['id'] == 'B05' for row in rows), 1)
+        self.assertEqual(sum(row['id'] == 'B06' for row in rows), 1)
+        with self.assertRaisesRegex(ValueError, 'requires the DragonFly BSD host'):
+            development_catalog(['freebsd'], '1' * 64, self.registered, suite='dragonfly-platform')
+
     def test_dragonfly_y01_veracrypt_requires_its_original_native_profile_and_payload(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         [row] = [row for row in rows if row['id'] == 'Y01' and '/veracrypt/' in row['key']]
