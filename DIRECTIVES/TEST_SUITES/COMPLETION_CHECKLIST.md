@@ -191,6 +191,8 @@ Stock openSUSE repeat `pilot-20261210T184424Z-366e2f31` used the same product an
 
 Stock openSUSE pilot `pilot-20261210T191821Z-857e318f` used product `a9086a00` and suite `2f7f6155`. All eleven cases passed. V01 verified the original writable XFS filesystem, five hashes, and unrelated account denial in a suite-owned LUKS2 block device. The LUKS2 and VeraCrypt XFS file routes also passed. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
 
+Stock openSUSE repeat `pilot-20261210T201108Z-2dcf579c` used the same boot, setup, tools, product, suite, inventory, and fixture digests. All eleven verdicts and all 389 ordered assertion observations matched. The rebuilt RPM had a different digest. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
+
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
 Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
@@ -314,6 +316,8 @@ Stock Arch pilot `pilot-20261210T080754Z-85ce3ae7` used product `37e41152` and s
 Stock Ubuntu pilot `pilot-20261210T101910Z-7e5cc103` used product `1eed894b` and suite `bd396dad`. All fourteen NTFS cases passed. Cryptomator passed the fixed-file reads, namespace actions, both account checks, and final hashes in V02. The LUKS1 and LUKS2 file cases and both other directory engine cases also passed. The worker restored the package state and released its lock. Offline replay reproduced all seven report files.
 
 Stock Debian pilot `pilot-20261210T190709Z-153e4f28` used product `782f51a6` and suite `3eceaa10`. All seventeen cases passed. V01 verified the native writable NTFS driver on separate suite-owned LUKS1 and LUKS2 block devices. Both cases checked the login user and unrelated account on each open. The three NTFS file routes, all three V02 directory routes, and L04 also passed. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
+
+Stock Debian repeat `pilot-20261210T201108Z-0592f642` used the same boot, setup, tools, product, suite, inventory, and fixture digests. All seventeen verdicts and all 1,010 ordered assertion observations matched. The rebuilt DEB had a different digest. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
 
 Stock Ubuntu distribution pilot `pilot-20261210T105859Z-beabfc6e` used the same product and suite `e249ccd5`. Eight cases passed. D03 and both UFS1 V01 cases recorded a setup block before any vault creation. The verified stock package configuration disabled UFS write support. The worker restored the package state and released its lock. Offline replay reproduced all seven report files.
 
