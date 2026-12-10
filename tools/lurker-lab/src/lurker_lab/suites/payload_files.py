@@ -140,21 +140,37 @@ class PayloadDirectory:
         self.check()
         descriptor,before=self._open_regular(name,os.O_RDONLY)
         try:
-            chunks,offset=[],0
-            while offset<=before['bytes']:
-                packet=os.pread(descriptor,min(65536,before['bytes']+1-offset),offset)
-                if not packet:break
-                chunks.append(packet)
-                offset+=len(packet)
-            data=b''.join(chunks)
-            named=payload_file_record(os.stat(name,dir_fd=self.descriptor,follow_symlinks=False))
-            held = payload_file_record(os.fstat(descriptor))
-            if len(data) != before['bytes'] or held != before or named != before:
-                raise PayloadMismatch({'before': before, 'descriptor_after': held, 'path_after': named,
-                                       'observed_bytes': len(data)}, 'payload entry changed during its byte observation')
-            self.guard.check_descriptor(descriptor)
-            self.check()
-            return data,before|{'sha256':hashlib.sha256(data).hexdigest()}
+            first_data = None
+            for attempt in range(2):
+                chunks,offset=[],0
+                while offset<=before['bytes']:
+                    packet=os.pread(descriptor,min(65536,before['bytes']+1-offset),offset)
+                    if not packet:break
+                    chunks.append(packet)
+                    offset+=len(packet)
+                data=b''.join(chunks)
+                named=payload_file_record(os.stat(name,dir_fd=self.descriptor,follow_symlinks=False))
+                held = payload_file_record(os.fstat(descriptor))
+                self.guard.check_descriptor(descriptor)
+                self.check()
+                same_content = first_data is None or data == first_data
+                if len(data) == before['bytes'] and held == named == before and same_content:
+                    return data,before|{'sha256':hashlib.sha256(data).hexdigest()}
+
+                # The Linux Cryptomator mount can replace a cached modification
+                # time with the backing filesystem's coarser value on the first read.
+                mount = self.guard.expected
+                refreshed = (mount['system'] == 'Linux' and mount.get('filesystem') == 'fuse.fuse-nio-adapter'
+                             and len(data) == before['bytes'] and held == named
+                             and held['mtime_ns'] < before['mtime_ns']
+                             and held == before | {'mtime_ns': held['mtime_ns']})
+                if attempt or not refreshed:
+                    observation = {'before': before, 'descriptor_after': held, 'path_after': named,
+                                   'observed_bytes': len(data)}
+                    if attempt:
+                        observation['repeated_bytes_match'] = same_content
+                    raise PayloadMismatch(observation, 'payload entry changed during its byte observation')
+                first_data, before = data, held
         finally:os.close(descriptor)
 
     def _write(self, descriptor, data):

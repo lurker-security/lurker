@@ -68,6 +68,40 @@ class PayloadFileControls(unittest.TestCase):
             self.assertEqual(observation['descriptor_after'], observation['path_after'])
             self.assertNotEqual(observation['before']['mtime_ns'], observation['path_after']['mtime_ns'])
 
+    @unittest.skipUnless(platform.system() == 'Linux', 'requires the Linux Cryptomator mount type')
+    def test_cryptomator_time_refresh_requires_identical_bytes_on_a_second_read(self):
+        self.guard.expected['filesystem'] = 'fuse.fuse-nio-adapter'
+        native_read = os.pread
+        with PayloadDirectory(self.guard, True) as payload:
+            canonical = payload.create('file', b'fixed bytes')
+            native_open = payload._open_regular
+
+            def open_with_cached_time(name, flags):
+                descriptor, record = native_open(name, flags)
+                return descriptor, record | {'mtime_ns': record['mtime_ns'] + 1416032}
+
+            for original_bytes in (b'fixed bytes', b'other bytes'):
+                with self.subTest(original_bytes=original_bytes):
+                    reads = []
+
+                    def read(descriptor, count, offset):
+                        if offset == 0:
+                            reads.append(offset)
+                            if len(reads) == 1:
+                                return original_bytes
+                        return native_read(descriptor, count, offset)
+
+                    with patch.object(payload, '_open_regular', side_effect=open_with_cached_time), patch('os.pread', side_effect=read):
+                        if original_bytes == b'fixed bytes':
+                            data, record = payload.read('file')
+                            self.assertEqual(data, b'fixed bytes')
+                            self.assertEqual(record['mtime_ns'], canonical['mtime_ns'])
+                        else:
+                            with self.assertRaises(PayloadMismatch) as caught:
+                                payload.read('file')
+                            self.assertFalse(caught.exception.observation['repeated_bytes_match'])
+                    self.assertEqual(len(reads), 2)
+
     def test_links_fifo_and_multiple_links_are_refused_before_the_entry_is_opened(self):
         with PayloadDirectory(self.guard,True) as payload:
             payload.create('original',b'original')
