@@ -114,6 +114,7 @@ def main():
         target.chmod(0o700)
         mount()
         source_replacement_mount = owned_mount()
+        report['source_replacement_fsid'] = source_replacement_mount['fsid']
         original_source = source.stat()
         moved = fixture / 'moved'
         cipher.rename(moved)
@@ -137,6 +138,7 @@ def main():
         mount()
         check('held source preserved ciphertext across ancestor rename', (target / 'application').read_bytes() == payload)
         target_replacement_mount = owned_mount()
+        report['target_replacement_fsid'] = target_replacement_mount['fsid']
         moved_plain = fixture / 'moved-plain'
         plain.rename(moved_plain)
         plain.mkdir(mode=0o700)
