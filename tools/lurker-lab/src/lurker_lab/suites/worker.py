@@ -52,7 +52,7 @@ def required_capabilities(recipe):
         if recipe['host'] == 'gentoo' and 'cryptomator' in backends:
             required.add('sdk.java-runtime-image')
         return required
-    if recipe['operation'] == 'netbsd-cryfs-mapping' or recipe.get('id') in {'N03', 'N04'}:
+    if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences'} or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
     if recipe['operation'] in {'freebsd-pefs-ufs2', 'freebsd-cryfs-backing'}:
         return set()
@@ -128,7 +128,7 @@ def required_tools(recipe):
         return {'python', 'cc'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
-                     "linux-ufs2-namespace", "netbsd-cryfs-mapping"}:
+                     "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences"}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}

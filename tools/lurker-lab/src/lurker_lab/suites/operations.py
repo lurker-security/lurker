@@ -69,6 +69,7 @@ from .freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
 from .netbsd_storage_smoke import netbsd_storage_smoke
 from .netbsd_mapping_case import netbsd_mapping_case
 from .netbsd_mapping_recipe import OPERATION as NETBSD_CRYFS_MAPPING
+from .netbsd_preferences import OPERATION as NETBSD_PREFERENCES, netbsd_preferences_case
 from .linux_create_policy import linux_create_policy
 from .linux_destination_recipe import OPERATION as LINUX_CREATE_REFUSAL
 from .linux_destination_refusal import linux_destination_refusal
@@ -108,7 +109,8 @@ def supported_operations(host_id):
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_PREFERENCES})
     if host_id == 'netbsd':
-        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA})
+        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
+                       NETBSD_PREFERENCES})
     if host_id == "openbsd":
         result.update({"cli-storage", "helper-storage", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT})
     if host_id in LINUX:
@@ -158,6 +160,8 @@ def execute_case(case, context):
         return bsd_reader_case(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == NETBSD_CRYFS_MAPPING:
         return netbsd_mapping_case(case, inputs, identity, state)
+    if operation == NETBSD_PREFERENCES:
+        return netbsd_preferences_case(case, inputs, identity, state, context["lock"])
     if operation == NETBSD_CGD_METADATA:
         return netbsd_cgd_metadata_case(case, inputs, identity, state, context["lock"])
     if operation == LINUX_FOLDER_RECOVERY:

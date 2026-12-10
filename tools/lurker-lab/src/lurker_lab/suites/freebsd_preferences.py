@@ -3,9 +3,8 @@
 import os
 import platform
 
-from .bundles import load_json
 from .directory_preferences import (DirectoryPreferences, case_sessions, directory_preferences_recipe,
-                                    writable_freebsd_preferences_mount)
+                                    registered_native_mount_matches, writable_freebsd_preferences_mount)
 from .freebsd_backing_case import PEFS_TOOLS
 from .freebsd_plain_ufs2 import administrator_plain_ufs2_source
 from .freebsd_state import storage_restored
@@ -32,14 +31,7 @@ def registered_mount_matches(identity, mount):
     if not identity.startswith('freebsd-fsid:'):
         prefix = f"{mount['source']} on {mount['mountpoint']} ({mount['filesystem']}"
         return identity.startswith(prefix + ',') or identity == prefix + ')'
-    try:
-        native = load_json(identity.removeprefix('freebsd-fsid:').encode())
-        fsid = native['fsid']
-        return (isinstance(fsid, list) and len(fsid) == 8 and all(type(value) is int and 0 <= value <= 255 for value in fsid)
-                and mount['mount_id'] == 'fsid:' + bytes(fsid).hex() and native['source'] == mount['source']
-                and native['target'] == mount['mountpoint'] and native['filesystem'] == mount['filesystem'])
-    except (KeyError, TypeError, ValueError):
-        return False
+    return registered_native_mount_matches(identity, mount, 'freebsd')
 
 
 class FreeBSDPreferences(DirectoryPreferences):

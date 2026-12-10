@@ -42,6 +42,7 @@ from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
+from .netbsd_preferences import netbsd_preferences_recipe
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
@@ -154,6 +155,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(linux_busy_recipe(host, identifier='R04'))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_configured_close_recipe(host))
+            if host == 'netbsd':
+                additions.append(netbsd_preferences_recipe())
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == "linux-btrfs":

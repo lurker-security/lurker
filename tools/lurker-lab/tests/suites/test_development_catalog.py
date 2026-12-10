@@ -111,8 +111,11 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 self.assertIn('open-write-source-chain-match', checks)
             self.assertEqual(required_capabilities(recipe), capabilities)
         preferences = [row for row in rows if row['id'] == 'R02']
-        self.assertEqual(len(preferences), 4)
-        self.assertEqual({row['host'] for row in preferences}, {'freebsd'})
+        self.assertEqual(len(preferences), 5)
+        self.assertEqual({row['host'] for row in preferences}, {'freebsd', 'netbsd'})
+        [netbsd] = [row for row in preferences if row['host'] == 'netbsd']
+        self.assertEqual(netbsd['key'], 'netbsd/R02/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default')
+        self.assertEqual(required_capabilities(catalog['recipes'][netbsd['recipe_sha256']]), {'host.netbsd-fuse'})
         self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes) + len(preferences))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):

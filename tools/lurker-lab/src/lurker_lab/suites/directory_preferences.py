@@ -18,6 +18,7 @@ from .mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
 from .mounted_preferences import preferences_expected, run_preferences_phase
+from .netbsd_cryfs_mapping import cryfs_mount_matches
 from .private_cleanup import cleanup_private_trees
 from .qualification_scope import DIRECTORY_ENGINES
 from .storage_inventory import capture_storage
@@ -59,22 +60,42 @@ def writable_freebsd_preferences_mount(mount, backend):
     return mount['filesystem'] in filesystems and mount['readonly'] is False
 
 
+def registered_native_mount_matches(identity, mount, system):
+    prefix = f'{system}-fsid:'
+    if not isinstance(identity, str) or not identity.startswith(prefix):
+        return False
+    try:
+        native = load_json(identity.removeprefix(prefix).encode())
+        fsid = native['fsid']
+        return (isinstance(fsid, list) and len(fsid) == 8 and all(type(value) is int and 0 <= value <= 255 for value in fsid)
+                and mount['mount_id'] == 'fsid:' + bytes(fsid).hex() and native['source'] == mount['source']
+                and native['target'] == mount['mountpoint'] and native['filesystem'] == mount['filesystem'])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def login_preferences(request):
     system = platform.system()
     required = {'schema', 'phase', 'mount', 'work'}
     if system == 'FreeBSD':
         required.update(('backend', 'compiled'))
-    if (system not in {'Linux', 'FreeBSD'} or not 0 < os.getuid() == os.geteuid()
+    if system == 'NetBSD':
+        required.update(('compiled', 'vault'))
+    if (system not in {'Linux', 'FreeBSD', 'NetBSD'} or not 0 < os.getuid() == os.geteuid()
             or not isinstance(request, dict) or set(request) != required
             or type(request['schema']) is not int or request['schema'] != 1 or request['phase'] not in PHASES):
         raise ValueError('Preferences require the assigned login and fixed phase request')
     work, mount = Path(request['work']), request['mount']
-    writable = (writable_fuse(mount) if system == 'Linux'
-                else writable_freebsd_preferences_mount(mount, request['backend']))
+    if system == 'Linux':
+        writable = writable_fuse(mount)
+    elif system == 'FreeBSD':
+        writable = writable_freebsd_preferences_mount(mount, request['backend'])
+    else:
+        writable = cryfs_mount_matches(mount, request['vault'])
     if (work != work.resolve(strict=True) or mount['mountpoint'] != str(work / 'payload/mount')
             or mount['system'] != system or not writable):
         raise ValueError('Preferences require the exact writable mount in the case directory')
-    options = {'probe': NativeMountProbe(request['compiled'])} if system == 'FreeBSD' else {}
+    options = {'probe': NativeMountProbe(request['compiled'])} if system in {'FreeBSD', 'NetBSD'} else {}
     with MountGuard(mount['mountpoint'], mount, os.getuid(), **options) as guard:
         records = run_preferences_phase(guard, request['phase'])
     return {'schema': 1, 'status': 'PASS', 'uid': os.getuid(), 'phase': request['phase'], 'mount': mount, 'records': records}
@@ -153,6 +174,12 @@ class DirectoryPreferences:
     def close_argv(self):
         return self.cli_argv('unmount', [self.point])
 
+    def payload_request(self, phase, mount):
+        request = {'schema': 1, 'phase': phase, 'mount': mount, 'work': str(self.case.work)}
+        if self.compiled is not None:
+            request.update(backend=self.backend, compiled=self.compiled)
+        return request
+
     def payload(self, phase, mount):
         tools = self.inputs.tools_archive
         if tools is None or sha256_file(tools) != self.inputs.tools_sha256:
@@ -160,9 +187,7 @@ class DirectoryPreferences:
         program = ('import sys;sys.path.insert(0,sys.argv.pop(1));'
                    'from lurker_lab.suites.directory_preferences import main;raise SystemExit(main())')
         argv = [self.inputs.tools['python'], '-I', '-S', '-B', '-c', program, str(tools)]
-        request = {'schema': 1, 'phase': phase, 'mount': mount, 'work': str(self.case.work)}
-        if self.compiled is not None:
-            request.update(backend=self.backend, compiled=self.compiled)
+        request = self.payload_request(phase, mount)
         result = self.case.operation(phase + '-preferences', argv, self.case.work, self.environment, timeout_seconds=120,
                                      control_input=json_bytes(request))
         try:
