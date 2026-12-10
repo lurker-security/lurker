@@ -74,3 +74,27 @@ class MacPayloadMountControls(unittest.TestCase):
             held.assert_called_once_with(mount['mountpoint'], probe.return_value.identity.return_value, 501,
                                          probe=probe.return_value)
             namespace.assert_called_once_with(guard.__enter__.return_value, inputs.return_value, 'write', request['journal'])
+
+    def test_sqlite_reopen_requires_an_admitted_apfs_mount_and_original_profile(self):
+        mount = {'mountpoint': str(self.root / 'mnt'), 'volume': 'disk10s1', 'uuid': self.probe.uuid}
+        Path(mount['mountpoint']).mkdir()
+        profile = {'directory': {'inode': 3}, 'database': {'inode': 4}}
+        request = {'schema': 1, 'phase': 'append', 'journal': str(self.root / 'sqlite'),
+                   'expected_profile': profile, 'mount': mount}
+        with (patch('lurker_lab.suites.macos_payload.platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.macos_payload.os.getuid', return_value=501),
+              patch('lurker_lab.suites.macos_payload.os.geteuid', return_value=501),
+              patch('lurker_lab.suites.macos_payload.load_payload_inputs') as inputs,
+              patch('lurker_lab.suites.macos_payload.MacImageMountProbe') as probe,
+              patch('lurker_lab.suites.macos_payload.MountGuard') as held,
+              patch('lurker_lab.suites.macos_payload.run_mounted_sqlite') as sqlite):
+            self.assertIs(run_phase(request), sqlite.return_value)
+            held.assert_called_once_with(mount['mountpoint'], probe.return_value.identity.return_value, 501,
+                                         probe=probe.return_value)
+            sqlite.assert_called_once_with(held.return_value.__enter__.return_value, 'append', request['journal'], profile)
+            inputs.assert_not_called()
+            with self.assertRaisesRegex(ValueError, 'original profile identity'):
+                run_phase(request | {'expected_profile': None})
+            with self.assertRaisesRegex(ValueError, 'exact volume identity'):
+                run_phase(request | {'mount': {'mountpoint': mount['mountpoint'], 'filesystem': 'fuse-t'}})
+            sqlite.assert_called_once()

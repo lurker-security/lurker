@@ -1,4 +1,4 @@
-"""Run the shared five-file workload on an identified native Mac mount."""
+"""Run the fixed file and SQLite workloads on an identified native Mac mount."""
 
 import json
 import os
@@ -15,6 +15,7 @@ from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
 from .mounted_namespace import run_namespace_phase
 from .mounted_payload import PayloadFailure, run_payload_phase
+from .mounted_sqlite import run_mounted_sqlite
 from .payload_inputs import load_payload_inputs
 
 
@@ -49,17 +50,23 @@ class MacImageMountProbe:
 
 def run_phase(request):
     required = {'schema', 'phase', 'journal', 'inputs', 'mount'}
+    sqlite_fields = (required - {'inputs'}) | {'expected_profile'}
     if (platform.system() != 'Darwin' or os.getuid() != os.geteuid() or os.getuid() <= 0
-            or not isinstance(request, dict) or set(request) not in (required, required | {'compiled'})
+            or not isinstance(request, dict) or set(request) not in (required, required | {'compiled'}, sqlite_fields)
             or type(request['schema']) is not int or request['schema'] != 1
             or request['phase'] not in {'write', 'append', 'verify', 'namespace'}):
         raise ValueError('Mac payload phase requires the assigned login user and fixed input schema')
+    sqlite = 'expected_profile' in request
+    if sqlite and (request['phase'] == 'namespace'
+                   or (request['expected_profile'] is not None if request['phase'] == 'write'
+                       else not isinstance(request['expected_profile'], dict))):
+        raise ValueError('Mac SQLite workload requires the original profile identity on reopen')
     mount = request['mount']
     if (not isinstance(mount, dict) or mount.get('mountpoint') in (None, '/')
             or not Path(mount['mountpoint']).is_relative_to(Path(request['journal']).parent)
             or Path(request['journal']).is_relative_to(Path(mount['mountpoint']))):
         raise ValueError('Mac payload mount must belong to the private test work directory')
-    source = load_payload_inputs(request['inputs'])
+    source = None if sqlite else load_payload_inputs(request['inputs'])
     if 'compiled' in request:
         if (request['phase'] == 'namespace' or mount.get('system') != 'Darwin' or mount.get('filesystem') not in {'fuse-t', 'macfuse'}
                 or mount.get('readonly') is not False):
@@ -75,6 +82,8 @@ def run_phase(request):
         finally:
             os.close(descriptor)
     with MountGuard(mount['mountpoint'], expected, os.getuid(), probe=probe) as guard:
+        if sqlite:
+            return run_mounted_sqlite(guard, request['phase'], request['journal'], request['expected_profile'])
         if request['phase'] == 'namespace':
             return run_namespace_phase(guard, source, 'write', request['journal'])
         return run_payload_phase(guard, source, request['phase'], request['journal'])
