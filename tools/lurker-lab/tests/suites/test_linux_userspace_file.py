@@ -2,12 +2,12 @@ import struct
 import unittest
 import uuid
 
-from lurker_lab.suites.linux_userspace_btrfs import OPERATION, RAW_BYTES, decode_raw_btrfs, linux_userspace_btrfs_recipe
+from lurker_lab.suites.linux_userspace_file import OPERATION, RAW_BYTES, decode_raw_btrfs, linux_userspace_file_recipe
 from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities
 
 
-class UserspaceBtrfsTests(unittest.TestCase):
+class UserspaceFileTests(unittest.TestCase):
     def test_raw_btrfs_requires_the_primary_single_device_superblock_within_the_image(self):
         packet = bytearray(4096)
         fsid = uuid.UUID('901c9cc5-ada2-4bbe-bf10-2ab88721c7e1')
@@ -24,12 +24,14 @@ class UserspaceBtrfsTests(unittest.TestCase):
                 decode_raw_btrfs(bytes(invalid), RAW_BYTES)
 
     def test_v01_uses_the_scoped_login_user_route_and_all_three_payload_phases(self):
-        recipe = linux_userspace_btrfs_recipe('debian')
-        self.assertEqual(recipe['operation'], OPERATION)
-        self.assertIn(recipe['key'], storage_scope_keys('debian'))
-        self.assertEqual(required_capabilities(recipe), {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'})
-        assertions = [step['id'] for step in recipe['assertions']]
-        self.assertIn('namespace-payload-move-file-between-parents', assertions)
-        self.assertEqual([name for name in assertions if name.endswith('-filesystem-match')],
-                         ['write-filesystem-match', 'append-filesystem-match', 'verify-filesystem-match'])
-        self.assertLess(assertions.index('unrelated-access-denied'), assertions.index('verify-close-exit'))
+        for filesystem in ('btrfs', 'ext4'):
+            with self.subTest(filesystem=filesystem):
+                recipe = linux_userspace_file_recipe('debian', filesystem)
+                self.assertEqual(recipe['operation'], OPERATION)
+                self.assertIn(recipe['key'], storage_scope_keys('debian'))
+                self.assertEqual(required_capabilities(recipe), {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'})
+                assertions = [step['id'] for step in recipe['assertions']]
+                self.assertIn('namespace-payload-move-file-between-parents', assertions)
+                self.assertEqual([name for name in assertions if name.endswith('-filesystem-match')],
+                                 ['write-filesystem-match', 'append-filesystem-match', 'verify-filesystem-match'])
+                self.assertLess(assertions.index('unrelated-access-denied'), assertions.index('verify-close-exit'))

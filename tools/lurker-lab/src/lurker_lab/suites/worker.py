@@ -44,7 +44,7 @@ from .workspace import BuildInputs
 
 
 def required_capabilities(recipe):
-    if recipe['operation'] in {'linux-userspace-veracrypt-refusal', 'linux-userspace-veracrypt-btrfs'}:
+    if recipe['operation'] in {'linux-userspace-veracrypt-refusal', 'linux-userspace-veracrypt-file'}:
         return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'}
     if recipe['operation'] == 'release-build':
         backends = recipe['parameters']['backends']
@@ -159,7 +159,7 @@ def required_tools(recipe):
     if operation == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'python'}
     if operation in {'bsd-veracrypt-keyfile', 'bsd-file-destination-refusal', 'linux-userspace-veracrypt-refusal',
-                     'linux-userspace-veracrypt-btrfs'}:
+                     'linux-userspace-veracrypt-file'}:
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:
         return {'python', 'cc'}

@@ -63,6 +63,8 @@ def linux_userspace_veracrypt_recipe(host, identifier='V04'):
 
 
 class UserspaceVeraCrypt:
+    filesystem_name = 'btrfs'
+
     def __init__(self, case, inputs, identity, state):
         self.case, self.inputs, self.identity = case, inputs, identity
         self.binary = installed_candidate(case, state)
@@ -117,7 +119,7 @@ class UserspaceVeraCrypt:
                 if info.st_uid != self.identity.uid or info.st_mode != mode:
                     raise ValueError('VeraCrypt session is outside the private login-user runtime')
         source = self.original['device'], self.original['inode']
-        reference = prove_login_backing(self.source, source, self.target, row, sessions, (), filesystem='btrfs')
+        reference = prove_login_backing(self.source, source, self.target, row, sessions, (), filesystem=self.filesystem_name)
         opened = {reference[0], reference[1]}
         if [item for item in current['mounts'] if item['id'] not in opened] != self.before['mounts']:
             raise ValueError('VeraCrypt login-user open changed unrelated mounts')
@@ -208,7 +210,8 @@ class UserspaceVeraCrypt:
 
     def create(self, secret):
         case = self.case
-        result = self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', 'btrfs', self.source, '0.5'], secret)
+        options = ['--cipher', 'aes', '--filesystem', self.filesystem_name, self.source, '0.5']
+        result = self.terminal('create', 'create', options, secret)
         case.check('create-exit', result['exit'])
         self.original = self.source_record()
         case.check('created-source-owned', self.released('created-closed'))

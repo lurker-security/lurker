@@ -1,4 +1,4 @@
-"""Check the installed login-user VeraCrypt file lifecycle on Btrfs."""
+"""Check the installed login-user VeraCrypt file lifecycle."""
 
 import os
 from pathlib import Path
@@ -13,6 +13,7 @@ from .directory_payload import directory_payload_actions
 from .directory_payload_case import execute_directory_payload
 from .linux_btrfs_features import observe_file_features
 from .linux_directory_access import observe_unrelated_directory_access
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import administrator_python, root_path
 from .linux_process_fds import linux_fdinfo
 from .linux_userspace_veracrypt import IMAGE_BYTES, UserspaceVeraCrypt, run_user_veracrypt
@@ -23,14 +24,14 @@ from .payload_spec import storage_sources
 from .storage_case_inputs import prepare_storage_case_inputs
 
 
-OPERATION = 'linux-userspace-veracrypt-btrfs'
+OPERATION = 'linux-userspace-veracrypt-file'
 PHASES = ('write', 'append', 'verify')
 RAW_BYTES = IMAGE_BYTES - 2 * (128 * 1024)
 
 
-def linux_userspace_btrfs_recipe(host):
-    if host not in LINUX:
-        raise ValueError('Login-user Btrfs lifecycle requires a Linux host')
+def linux_userspace_file_recipe(host, filesystem):
+    if host not in LINUX or filesystem not in FILESYSTEM_READERS:
+        raise ValueError('Login-user VeraCrypt lifecycle requires an admitted Linux filesystem')
     names = ('installed-artifact-match', 'pinned-inputs-match', 'native-inventory-readable')
     checks = [assertion(name) for name in names]
     checks.extend((assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('created-source-owned')))
@@ -41,15 +42,16 @@ def linux_userspace_btrfs_recipe(host):
         if phase == 'write':
             checks.extend(assertion('namespace-payload-' + name) for name in directory_payload_actions('namespace'))
         if phase == 'verify':
-            checks.extend(assertion(name) for name in ('owner-access', 'unrelated-access-denied', 'btrfs-features-recorded'))
+            checks.extend(assertion(name) for name in ('owner-access', 'unrelated-access-denied', 'filesystem-features-recorded'))
         checks.extend((assertion(phase + '-source-stable'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-resources-released')))
     checks.append(assertion('cleanup-complete'))
     return {'schema': 1, 'id': 'V01', 'host': host, 'suite': 'storage', 'operation': OPERATION,
-            'key': f'{host}/V01/veracrypt/btrfs/inner/file/login-user/cli/passphrase/aes/default',
+            'key': f'{host}/V01/veracrypt/{filesystem}/inner/file/login-user/cli/passphrase/aes/default',
             'artifact_kind': 'installed', 'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')],
             'fixture': 'private-files', 'privilege': 'login-user', 'phase': 'exercise',
-            'cleanup': 'release-owned-storage', 'parameters': {'inputs': storage_sources()}, 'assertions': checks}
+            'cleanup': 'release-owned-storage', 'parameters': {'inputs': storage_sources(), 'filesystem': filesystem},
+            'assertions': checks}
 
 
 def decode_raw_btrfs(packet, raw_bytes):
@@ -67,10 +69,21 @@ def decode_raw_btrfs(packet, raw_bytes):
             'sector_bytes': sector, 'node_bytes': node}
 
 
-class UserspaceBtrfs(UserspaceVeraCrypt):
+FILESYSTEM_READERS = {'btrfs': (65536, 4096, decode_raw_btrfs), 'ext4': (1024, 1024, decode_ext4_superblock)}
+
+
+def journal_observation(filesystem):
+    if filesystem['filesystem'] == 'btrfs':
+        return {'status': 'inapplicable', 'observation': 'Btrfs tree log', 'filesystem_uuid': filesystem['uuid']}
+    return {'status': 'supported' if filesystem['has_journal'] else 'unsupported',
+            'observation': 'ext4 superblock HAS_JOURNAL', 'filesystem_uuid': filesystem['filesystem_id']}
+
+
+class UserspaceFile(UserspaceVeraCrypt):
     def __init__(self, case, inputs, identity, state):
         super().__init__(case, inputs, identity, state)
         self.point = self.target
+        self.filesystem_name = case.recipe['parameters']['filesystem']
         self.source = case.work / 'home/container/image'
         self.source.parent.mkdir(mode=0o700)
         try:
@@ -101,10 +114,11 @@ class UserspaceBtrfs(UserspaceVeraCrypt):
                 if (not stat.S_ISREG(info.st_mode) or info.st_size != RAW_BYTES or info.st_dev != mount['root']['device']
                         or identity['mount_id'] != self.raw_mount_id):
                     raise ValueError('The decrypted file does not provide the original VeraCrypt data extent')
-                observed = decode_raw_btrfs(os.pread(descriptor, 4096, 65536), info.st_size)
+                offset, length, decode = FILESYSTEM_READERS[self.filesystem_name]
+                observed = decode(os.pread(descriptor, length, offset), info.st_size)
                 if (not os.path.samestat(info, os.stat('volume', dir_fd=directory, follow_symlinks=False))
                         or linux_mount_identity(str(raw), directory) != mount):
-                    raise ValueError('The decrypted file changed during its Btrfs observation')
+                    raise ValueError('The decrypted file changed during its filesystem observation')
                 return observed
             finally:
                 os.close(descriptor)
@@ -122,9 +136,9 @@ class UserspaceBtrfs(UserspaceVeraCrypt):
                    failure_reason='timeout' if case.retained else 'assertion')
         with MountGuard(str(self.target), mount, uid) as guard:
             features = observe_file_features(guard, self.account.pw_uid)
-            features['journal'] = {'status': 'inapplicable', 'observation': 'Btrfs tree log', 'filesystem_uuid': filesystem['uuid']}
-        case.add_evidence('btrfs-features', features)
-        case.check('btrfs-features-recorded', features.keys() == {'journal', 'copy-on-write', 'acl'})
+            features['journal'] = journal_observation(filesystem)
+        case.add_evidence('filesystem-features', features)
+        case.check('filesystem-features-recorded', features.keys() == {'journal', 'copy-on-write', 'acl'})
 
     def exercise(self):
         case = self.case
@@ -149,11 +163,11 @@ class UserspaceBtrfs(UserspaceVeraCrypt):
             case.check(phase + '-resources-released', self.released(phase + '-closed'))
 
 
-def linux_userspace_btrfs_case(case, inputs, identity, state, archive):
-    expected = linux_userspace_btrfs_recipe(identity.host_id)
+def linux_userspace_file_case(case, inputs, identity, state, archive):
+    expected = linux_userspace_file_recipe(identity.host_id, case.recipe['parameters']['filesystem'])
     if (identity.system != 'Linux' or platform.system() != 'Linux' or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key'] or case.retained):
         raise ValueError('VeraCrypt lifecycle requires the original Linux login-user recipe')
-    lifecycle = UserspaceBtrfs(case, inputs, identity, state)
+    lifecycle = UserspaceFile(case, inputs, identity, state)
     prepare_storage_case_inputs(case, archive)
     run_user_veracrypt(lifecycle)
