@@ -21,6 +21,13 @@ class NetBSDFfsIdentityTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 ffs_superblock_identity(invalid, "/dev/rcgd0d")
 
+    def test_plain_vnode_requires_its_assigned_raw_provider(self):
+        plain = SUPERBLOCK.replace("rcgd0d", "rvnd0d")
+        self.assertEqual(ffs_superblock_identity(plain, "/dev/rvnd0d", provider="vnd")["filesystem"], "ufs2")
+        for device, provider in (("/dev/rvnd0d", "cgd"), ("/dev/rvnd1d", "vnd"), ("/dev/rcgd0d", "vnd")):
+            with self.subTest(device=device, provider=provider), self.assertRaises(ValueError):
+                ffs_superblock_identity(plain, device, provider=provider)
+
     def test_read_write_and_journaling_are_required_for_the_exact_held_mount(self):
         descriptor = {"system": "NetBSD", "filesystem": "ffs", "fsid_authority": "descriptor", "readonly": False,
                       "mountpoint": "/work/mnt", "source": "/dev/cgd0d"}

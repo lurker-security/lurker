@@ -1,0 +1,223 @@
+"""Own one plain NetBSD FFSv2 image for an installed directory case."""
+
+import fcntl
+import inspect
+import os
+from pathlib import Path
+import platform
+import pwd
+import re
+import stat
+import tempfile
+
+from lurker_lab.common.records import reject_constant, unique_object
+from .bsd_mounts import parse_native_mounts
+from .bsd_vnodes import bsd_active_references
+from .bundles import load_json
+from .linux_guard import save_record
+from .linux_loop_identity import storage_source_record
+from .mount_paths import mount_root_metadata
+from .native_probe import NativeProbeTimeout, native_query
+from .netbsd_cgd_chain import vnode_backing_identity
+from .netbsd_ffs_identity import ffs_superblock_identity
+from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
+from .netbsd_storage import device_units
+from .netbsd_storage_fixture import netbsd_fixture_query
+from .netbsd_storage_release import netbsd_storage_released
+
+
+NETBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/netbsd-plain-ffs'
+NETBSD_PLAIN_FFS_BYTES = 512 * 1024**2
+
+
+def plain_ffs_vnode_idle(unit, output):
+    if (re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', unit) is None or not output.startswith(unit + ': ')
+            or output.count('\n') != 1 or not output.endswith('\n')):
+        raise ValueError('NetBSD vnode listing does not identify the requested unit')
+    return output == unit + ': not in use\n'
+
+
+def plain_ffs_mount(claim, output):
+    target = claim['mountpoint']
+    source = '/dev/' + claim['unit'] + 'd'
+    rows = parse_native_mounts(output, 'NetBSD')
+    selected = [row for row in rows if row['target'] == target or row['source'] == source]
+    if any(row['target'].startswith(target + '/') for row in rows):
+        raise ValueError('NetBSD plain FFS fixture has an unexpected nested mount')
+    if not selected:
+        return None
+    if (len(selected) != 1 or selected[0]['target'] != target or selected[0]['source'] != source
+            or selected[0]['type'] != 'ffs' or 'read-only' in selected[0]['flags']):
+        raise ValueError('NetBSD plain FFS mount differs from the assigned writable vnode')
+    return selected[0]
+
+
+def plain_ffs_vnode(claim):
+    record = storage_source_record(Path(claim['image']).lstat())
+    if record != claim['source']:
+        raise ValueError('NetBSD plain FFS image differs from its original file')
+    vnode = vnode_backing_identity(claim['unit'])
+    if (vnode['source_device'], vnode['source_inode']) != (record['device'], record['inode']):
+        raise ValueError('NetBSD plain FFS vnode belongs to a different image')
+    return vnode
+
+
+def plain_ffs_observation(claim, mount, output):
+    if mount is None:
+        raise ValueError('NetBSD plain FFS fixture has no mounted backing')
+    vnode = plain_ffs_vnode(claim)
+    raw = '/dev/r' + claim['unit'] + 'd'
+    block, raw_node = (Path(path).lstat() for path in (mount['source'], raw))
+    root = mount_root_metadata(Path(claim['mountpoint']).lstat())
+    if (not stat.S_ISBLK(block.st_mode) or not stat.S_ISCHR(raw_node.st_mode)
+            or block.st_uid != 0 or raw_node.st_uid != 0 or os.minor(block.st_rdev) != os.minor(raw_node.st_rdev)
+            or root['device'] != block.st_rdev or root['uid'] != 0 or not stat.S_ISDIR(root['mode'])):
+        raise ValueError('NetBSD plain FFS root and vnode device do not identify the same backing')
+    superblock = ffs_superblock_identity(output(['/usr/sbin/dumpfs', '-s', raw]), raw, provider='vnd')
+    if plain_ffs_vnode(claim) != vnode or plain_ffs_mount(claim, output(['/sbin/mount'])) != mount:
+        raise ValueError('NetBSD plain FFS changed during native observation')
+    return {'vnode': vnode, 'mount': mount, 'root': root, 'superblock': superblock}
+
+
+def netbsd_plain_ffs_operation(request):
+    if (platform.system() != 'NetBSD' or platform.machine() not in {'amd64', 'x86_64'}
+            or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
+            or type(request['schema']) is not int or request['schema'] != 1
+            or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
+            or request['action'] not in ('prepare', 'observe', 'retire')):
+        raise ValueError('NetBSD plain FFS requires its fixed native fixture action')
+    owner = guard_owner(request['lock'])
+    action, transaction = request['action'], request['transaction']
+    prefix = Path(NETBSD_PLAIN_FFS_BASE) / transaction
+    if action == 'prepare':
+        space = os.statvfs(prefix.parent.parent)
+        free = space.f_bavail * space.f_frsize
+        if free < NETBSD_PLAIN_FFS_BYTES:
+            return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(prefix.parent.parent),
+                    'required_bytes': NETBSD_PLAIN_FFS_BYTES, 'available_bytes': free}
+        root_directory(prefix.parent, 0o755)
+        prefix.mkdir(mode=0o711)
+        prefix.chmod(0o711)
+    root_path(prefix, True)
+    journal = root_directory(prefix / 'journal')
+    image, backing = journal / 'plain.img', prefix / 'backing'
+    descriptor = os.open(journal / 'guard', os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        root_path(journal / 'guard', single=True)
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        operation = Path(tempfile.mkdtemp(prefix=action + '-', dir=journal))
+        sequence = 0
+
+        def query(argv):
+            nonlocal sequence
+            sequence += 1
+            return netbsd_fixture_query(operation, f'native-{sequence}', argv)
+
+        def output(argv):
+            root_path(argv[0])
+            result = query(argv)
+            if result['exit'] != 0 or result['stderr']:
+                raise ValueError(f'NetBSD native command refused its plain FFS fixture action: {argv[0]}')
+            return result['stdout']
+
+        def idle(unit):
+            return plain_ffs_vnode_idle(unit, output(['/usr/sbin/vndconfig', '-l', unit]))
+
+        claim_path, mounted_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
+        if action == 'prepare':
+            unit = next((name for name in device_units('vnd') if idle(name)), None)
+            if unit is None:
+                raise ValueError('NetBSD has no available native vnode unit')
+            backing.mkdir(mode=0o700)
+            file = os.open(image, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+            try:
+                os.ftruncate(file, NETBSD_PLAIN_FFS_BYTES)
+                os.fsync(file)
+                source = storage_source_record(os.fstat(file))
+            finally:
+                os.close(file)
+            claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source,
+                     'source_parent': str(journal), 'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat()),
+                     'gid': pwd.getpwuid(owner['uid']).pw_gid, 'unit': unit}
+            save_record(claim_path, claim)
+            output(['/sbin/newfs', '-F', '-O', '2', '-S', '512', '-s', str(NETBSD_PLAIN_FFS_BYTES // 512),
+                    '-b', '32768', '-f', '4096', str(image)])
+            if storage_source_record(image.lstat()) != source or not idle(unit):
+                raise ValueError('NetBSD image or unallocated vnode changed before attach')
+            output(['/usr/sbin/vndconfig', '-c', unit, str(image)])
+            plain_ffs_vnode(claim)
+            output(['/sbin/mount', '-t', 'ffs', '/dev/' + unit + 'd', str(backing)])
+        else:
+            claim = load_json(root_path(claim_path, single=True).read_bytes())
+            if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
+                    or claim['source_parent'] != str(journal) or claim['mountpoint'] != str(backing)
+                    or re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', claim['unit']) is None):
+                raise ValueError('NetBSD plain FFS differs from its original transaction')
+            if retired_path.exists():
+                raise ValueError('NetBSD plain FFS transaction is already retired')
+        observed = plain_ffs_mount(claim, output(['/sbin/mount']))
+        directory = backing / 'data'
+        if action == 'retire':
+            if observed is not None:
+                current = plain_ffs_observation(claim, observed, output)
+                if mounted_path.exists() and load_json(root_path(mounted_path, single=True).read_bytes())['backing'] != current:
+                    raise ValueError('NetBSD plain FFS native backing changed before close')
+                output(['/sbin/umount', str(backing)])
+            if (plain_ffs_mount(claim, output(['/sbin/mount'])) is not None
+                    or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir())):
+                raise ValueError('NetBSD plain FFS mountpoint did not return to its original underlay')
+            unit = claim['unit']
+            if not idle(unit):
+                plain_ffs_vnode(claim)
+                output(['/usr/sbin/vndconfig', '-u', unit])
+            if not idle(unit) or storage_source_record(image.lstat()) != claim['source']:
+                raise ValueError('NetBSD plain FFS vnode has not released its original image')
+            release = netbsd_storage_released(claim, None, query)
+            image.unlink()
+            backing.rmdir()
+            result = {'schema': 1, 'transaction': transaction, 'status': 'retired', 'release': release}
+            save_record(retired_path, result)
+        else:
+            current = plain_ffs_observation(claim, observed, output)
+            if action == 'prepare':
+                directory.mkdir(mode=0o700)
+                os.chown(directory, owner['uid'], claim['gid'])
+                directory.chmod(0o700)
+            data = mount_root_metadata(directory.lstat())
+            if ((data['uid'], data['gid'], data['mode']) != (owner['uid'], claim['gid'], 0o40700)
+                    or data['device'] != current['root']['device']):
+                raise ValueError('NetBSD plain FFS data directory has a different owner or filesystem')
+            result = {'schema': 1, 'transaction': transaction, 'status': 'ready',
+                      'backing': current, 'directory': {'path': str(directory), **data}}
+            if action == 'prepare':
+                save_record(mounted_path, result)
+            elif result != load_json(root_path(mounted_path, single=True).read_bytes()):
+                raise ValueError('NetBSD plain FFS differs from its original mounted identity')
+        guard_owner(owner)
+        return result
+    finally:
+        os.close(descriptor)
+
+
+def administrator_netbsd_plain_ffs_source():
+    source = ('import fcntl,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
+              'from pathlib import Path\n_probe_children=[]\n')
+    source += f'NETBSD_PLAIN_FFS_BASE={NETBSD_PLAIN_FFS_BASE!r}\nNETBSD_PLAIN_FFS_BYTES={NETBSD_PLAIN_FFS_BYTES}\n'
+    functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
+                 save_record, NativeProbeTimeout, native_query, netbsd_fixture_query, bsd_active_references,
+                 parse_native_mounts, storage_source_record, mount_root_metadata, vnode_backing_identity, device_units,
+                 ffs_superblock_identity, netbsd_storage_released, plain_ffs_vnode_idle, plain_ffs_mount,
+                 plain_ffs_vnode, plain_ffs_observation, netbsd_plain_ffs_operation)
+    source += '\n'.join(inspect.getsource(function) for function in functions)
+    source += '''
+try:
+ raw=sys.stdin.buffer.read(16385)
+ if len(raw)>16384:raise ValueError('NetBSD plain FFS request exceeds its bound')
+ print(json.dumps(netbsd_plain_ffs_operation(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+except Exception as error:
+ print(json.dumps({'schema':1,'status':'refused','problem':str(error)},sort_keys=True),flush=True)
+ raise SystemExit(1)
+finally:
+ while any(child.poll() is None for child in _probe_children):time.sleep(0.05)
+'''
+    return source
