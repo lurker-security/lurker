@@ -7,7 +7,7 @@ from .openbsd_guard import root_path
 from .openbsd_storage import parse_disks, vnode_nodes
 
 
-def openbsd_crypto_released(claim, chain, query):
+def openbsd_crypto_released(claim, chain, query, *, additional_paths=()):
     for path in ('/sbin/mount', '/sbin/sysctl', '/sbin/vnconfig', '/bin/ps', '/usr/sbin/procmap', '/usr/bin/fstat'):
         root_path(path)
 
@@ -51,7 +51,7 @@ def openbsd_crypto_released(claim, chain, query):
                 raise ValueError('OpenBSD vnode still references the original container')
 
     check_vnodes()
-    paths = [claim['source_parent'], mountpoint]
+    paths = [claim['source_parent'], mountpoint, *additional_paths]
     if source is not None:
         paths.append(claim['image'])
     processes = bsd_active_references(paths, query, 'OpenBSD')

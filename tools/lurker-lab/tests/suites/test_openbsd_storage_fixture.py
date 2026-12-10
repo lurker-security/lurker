@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json
 from lurker_lab.suites import openbsd_storage_fixture as fixture
+from lurker_lab.suites.openbsd_plain_ffs import openbsd_plain_ffs_label
 
 
 class OpenBSDStorageAuthorityTests(unittest.TestCase):
@@ -18,6 +19,18 @@ class OpenBSDStorageAuthorityTests(unittest.TestCase):
                                 capture_output=True, check=False, timeout=10)
         self.assertEqual((result.returncode, result.stderr), (1, b''))
         self.assertEqual(json.loads(result.stdout), {'schema': 1, 'state': 'refused', 'error_type': 'ValueError'})
+
+    def test_plain_ffs_partition_stays_within_its_original_vnode(self):
+        header = '# /dev/rvnd0c:\nbytes/sector: 512\n16 partitions:\n'
+        whole = '  c: 131072 0 unused\n'
+        data = '  a: 131008 64 4.2BSD 2048 16384 1\n'
+        self.assertEqual(openbsd_plain_ffs_label('vnd0', header + whole, partitioned=False), header + whole)
+        ready = header + data + whole
+        self.assertEqual(openbsd_plain_ffs_label('vnd0', ready, partitioned=True), ready)
+        for bad in (ready.replace('vnd0', 'vnd1'), ready.replace(' 64 ', ' 0 '),
+                    ready.replace('131072', '131073'), ready + '  b: 64 0 swap\n'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                openbsd_plain_ffs_label('vnd0', bad, partitioned=True)
 
 
 class OpenBSDStorageFixtureTests(unittest.TestCase):

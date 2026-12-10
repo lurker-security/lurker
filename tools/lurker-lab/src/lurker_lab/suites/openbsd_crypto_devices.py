@@ -25,7 +25,7 @@ def node_identity(info):
 @contextmanager
 def raw_node(name):
     if (platform.system() != "OpenBSD" or platform.machine() != "amd64" or os.geteuid() != 0
-            or not re.fullmatch(r"r(?:vnd(?:0|[1-9][0-9]{0,4})c|sd(?:0|[1-9][0-9]{0,4})a)", name)):
+            or not re.fullmatch(r"r(?:vnd(?:0|[1-9][0-9]{0,4})[ac]|sd(?:0|[1-9][0-9]{0,4})a)", name)):
         raise ValueError("Storage observation requires an OpenBSD amd64 administrator and an exact raw device")
     path = root_path("/dev", True) / name
     before = path.lstat()
@@ -72,9 +72,10 @@ def ffs2_identity(superblock):
             "block_bytes": block, "fragment_bytes": fragment, "filesystem_bytes": fragment * fragments}
 
 
-def raw_ffs2_identity(disk, block_device):
-    if not isinstance(disk, str) or not re.fullmatch(r"sd(?:0|[1-9][0-9]{0,4})", disk):
-        raise ValueError("FFSv2 observation requires one OpenBSD softraid disk unit")
+def raw_ffs2_identity(disk, block_device, *, provider="sd"):
+    if (provider not in {"sd", "vnd"} or not isinstance(disk, str)
+            or not re.fullmatch(rf"{provider}(?:0|[1-9][0-9]{{0,4}})", disk)):
+        raise ValueError("FFSv2 observation requires its assigned OpenBSD disk unit")
     with raw_node("r" + disk + "a") as (descriptor, info):
         if os.minor(info.st_rdev) != os.minor(block_device):
             raise ValueError("OpenBSD raw and block device nodes select different partitions")
