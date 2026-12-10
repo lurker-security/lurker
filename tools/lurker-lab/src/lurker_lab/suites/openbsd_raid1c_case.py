@@ -17,7 +17,8 @@ from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_guard import administrator_python, root_path
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
-from .openbsd_raid1c_recipe import openbsd_raid1c_busy_recipe, openbsd_raid1c_metadata_recipe, openbsd_raid1c_passphrase_recipe
+from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
+                                     openbsd_raid1c_metadata_recipe, openbsd_raid1c_passphrase_recipe)
 from .openbsd_softraid_profile import read_softraid_file_profile
 from .private_cleanup import cleanup_private_trees
 from .storage_inventory import capture_storage
@@ -29,8 +30,8 @@ PAYLOAD = b'Lurker OpenBSD RAID1C refusal proof.\n'
 
 class OpenBSDRaid1c:
     def __init__(self, case, inputs, identity, package, owner):
-        recipes = {'V04': openbsd_raid1c_passphrase_recipe, 'V06': openbsd_raid1c_busy_recipe,
-                   'V09': openbsd_raid1c_metadata_recipe}
+        recipes = {'V04': openbsd_raid1c_passphrase_recipe, 'V05': openbsd_raid1c_duplicate_recipe,
+                   'V06': openbsd_raid1c_busy_recipe, 'V09': openbsd_raid1c_metadata_recipe}
         expected = recipes[case.recipe['id']]()
         if (case.recipe != expected or case.planned['key'] != expected['key']
                 or case.retained or case.status != 'PASS' or identity.host_id != 'openbsd' or identity.system != 'OpenBSD'
@@ -103,8 +104,9 @@ class OpenBSDRaid1c:
     def close_argv(self):
         return [*self.sudo, self.binary, 'unmount', '--type', 'raid1c', str(self.target)]
 
-    def mount_command(self):
-        return ['mount', '--type', 'raid1c', '--member', str(self.peer), str(self.image), str(self.target)]
+    def mount_command(self, *, primary=None, peer=None, target=None):
+        return ['mount', '--type', 'raid1c', '--member', str(peer or self.peer),
+                str(primary or self.image), str(target or self.target)]
 
     def create(self, password):
         case = self.case
@@ -215,6 +217,47 @@ class OpenBSDRaid1c:
             os.close(original)
         case.check('busy-consumer-released', released)
 
+    def duplicate(self, snapshot, payload_digest):
+        case = self.case
+        primary, peer = (self.sources / name for name in ('primary-alias', 'peer-alias'))
+        target = self.target.with_name('duplicate')
+        target.mkdir(mode=0o700)
+        underlay = mount_root_metadata(target.lstat())
+        original_members = self.members
+        aliases = {}
+        retired = False
+        try:
+            for original, alias in ((self.image, primary), (self.peer, peer)):
+                os.link(original, alias, follow_symlinks=False)
+                aliases[alias] = self.original[original.name] | {'links': 2}
+                self.members = {index: value | {'source': value['source'] | {'links': 2}}
+                                if value['path'] == str(original) else value for index, value in self.members.items()}
+            def aliases_match():
+                return all(storage_source_record(path.lstat()) == state for path, state in aliases.items())
+
+            current = self.observe_open('duplicate-original-mirror')
+            case.check('duplicate-fixture-ready', aliases_match() and current == snapshot and not os.path.ismount(target))
+            pairs = ((self.image, self.peer), (primary, self.peer), (self.image, peer))
+            for label, (source, member) in zip(MIRROR_DUPLICATES, pairs, strict=True):
+                command = self.mount_command(primary=source, peer=member, target=target)
+                result = case.private_operation(label, [*self.sudo, self.binary, *command], case.work,
+                                                self.environment, self.inputs, timeout_seconds=90)
+                terminal_check(case, label + '-terminal-protocol', result)
+                case.check(label + '-refused', result['exit'] == 1 and result['diagnostics'].get('native-session-held') is True)
+                case.check(label + '-source-stable', aliases_match() and self.observe_open(label + '-after') == snapshot
+                           and not os.path.ismount(target) and self.payload(snapshot, write=False) == payload_digest)
+        finally:
+            if (not case.retained and not os.path.ismount(target) and mount_root_metadata(target.lstat()) == underlay
+                    and self.observe_open('duplicate-retire-check', cleanup=True) == snapshot
+                    and all(storage_source_record(path.lstat()) == state for path, state in aliases.items())):
+                for path in aliases:
+                    path.unlink()
+                self.members = original_members
+                target.rmdir()
+                retired = all(self.private_record(self.sources / name, image=True) == record
+                              for name, record in self.original.items())
+        case.check('duplicate-leaves-retired', retired)
+
     def verify_reopen(self, password, original_fs, payload_digest):
         case = self.case
         self.close_dispatched = False
@@ -239,6 +282,8 @@ class OpenBSDRaid1c:
         if identifier != 'V09':
             digest = hashlib.sha256(PAYLOAD).hexdigest()
             case.check('written-payload-match', self.payload(snapshot, write=True) == digest)
+        if identifier == 'V05':
+            self.duplicate(snapshot, digest)
         if identifier == 'V06':
             self.busy_close(snapshot, digest)
         self.close('closed', 'close-exit', 'native-resources-released')

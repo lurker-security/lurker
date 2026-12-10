@@ -6,6 +6,7 @@ from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
 
 OPERATION = 'openbsd-raid1c-metadata'
 REFUSAL_OPERATION = 'openbsd-raid1c-refusal'
+MIRROR_DUPLICATES = ('duplicate-original', 'duplicate-primary-hardlink', 'duplicate-peer-hardlink')
 REOPEN_CHECKS = (assertion('reopen-terminal-protocol'), assertion('reopen-exit', 0),
                  assertion('reopened-original-ffs2-and-members'), assertion('reopened-payload-match'),
                  assertion('reopen-close-exit', 0), assertion('reopen-resources-released'))
@@ -56,6 +57,23 @@ def openbsd_raid1c_busy_recipe():
     checks[before_close:before_close] = [assertion(name) for name in (
         'written-payload-match', 'busy-consumer-admitted', 'busy-close-terminal-protocol', 'busy-close-refused',
         'busy-original-mount-and-members', 'busy-payload-unchanged', 'busy-consumer-released')]
+    before_final = next(index for index, item in enumerate(checks) if item['id'] == 'native-profiles-stable')
+    checks[before_final:before_final] = REOPEN_CHECKS
+    return recipe
+
+
+def openbsd_raid1c_duplicate_recipe():
+    recipe = openbsd_raid1c_metadata_recipe()
+    recipe.update(id='V05', key=recipe['key'].replace('/V09/', '/V05/'), operation=REFUSAL_OPERATION)
+    diagnostic = 'Container has an active or recoverable BSD session; close it first.'
+    recipe['parameters']['private_diagnostics'] = {label: {'native-session-held': diagnostic} for label in MIRROR_DUPLICATES}
+    checks = recipe['assertions']
+    before_close = next(index for index, item in enumerate(checks) if item['id'] == 'close-exit')
+    duplicate_checks = [assertion('written-payload-match'), assertion('duplicate-fixture-ready')]
+    for label in MIRROR_DUPLICATES:
+        duplicate_checks.extend(assertion(label + suffix) for suffix in ('-terminal-protocol', '-refused', '-source-stable'))
+    duplicate_checks.append(assertion('duplicate-leaves-retired'))
+    checks[before_close:before_close] = duplicate_checks
     before_final = next(index for index, item in enumerate(checks) if item['id'] == 'native-profiles-stable')
     checks[before_final:before_final] = REOPEN_CHECKS
     return recipe
