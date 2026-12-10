@@ -15,6 +15,8 @@ Test each with password and binary keyfile. The other directory engines use pass
 PEFS on HAMMER2 requires a compatible plaintext mountpoint. Exclude ZFS as its plaintext mountpoint.
 Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for their respective cases.
 
+The native GELI UFS1 control formatted a private memory disk with the FreeBSD `newfs` command. It verified the original 536,866,816-byte decrypted provider, 4,096-byte fragments, and one persistent filesystem ID. Normal detach removed the GELI and memory disk providers. This control verifies the observer. The installed V01 file cases still require native results for UFS1.
+
 | ID | Procedure | Required result |
 | --- | --- | --- |
 | F01 | Inspect a new GELI provider for each of XFS, Btrfs and UFS2. | Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count. |
