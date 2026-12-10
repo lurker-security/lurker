@@ -258,7 +258,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             for backend in ('luks', 'veracrypt'):
                 additions.extend((linux_btrfs_recipe(host, backend=backend), linux_duplicate_recipe(host, backend=backend),
                                   linux_busy_recipe(host, backend=backend), linux_luks_refusal_recipe(host, backend=backend)))
-            additions.append(luks_device_recipe(host, 'btrfs'))
+                additions.append(luks_device_recipe(host, 'btrfs', backend=backend))
             additions.append(storage_options_recipe(host))
         if suite == "linux-luks1":
             additions.extend((linux_btrfs_recipe(host, backend="luks1"),

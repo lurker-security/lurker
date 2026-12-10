@@ -1,4 +1,4 @@
-"""Exercise installed LUKS and the inner filesystem on an owned Linux loop."""
+"""Exercise installed encryption and the inner filesystem on an owned Linux loop."""
 
 import os
 from pathlib import Path
@@ -31,15 +31,17 @@ from .storage_smoke import storage_default_backend_matches
 
 OPERATION = 'linux-luks-device'
 PHASES = ('write', 'append', 'verify')
+FORMATS = {'luks': 'luks2', 'luks1': 'luks1', 'veracrypt': 'tcrypt'}
 OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features, 'xfs': observe_xfs_features,
                     'exfat': observe_exfat_features, 'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features}
 
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
-    if (host not in LINUX or filesystem not in OBSERVE_FEATURES or backend not in {'luks', 'luks1'}
+    if (host not in LINUX or filesystem not in OBSERVE_FEATURES or backend not in FORMATS
+            or backend == 'veracrypt' and filesystem != 'btrfs'
             or filesystem == 'ufs1' and host not in UFS1_DEVICE_HOSTS):
-        raise ValueError('LUKS device storage requires an assigned native Linux filesystem and backend')
-    luks_format = 'luks1' if backend == 'luks1' else 'luks2'
+        raise ValueError('Encrypted device storage requires an assigned native Linux filesystem and backend')
+    luks_format = FORMATS[backend]
     steps = [assertion('installed-artifact-match')]
     if filesystem == 'ntfs':
         steps.append(assertion('native-ntfs-ready'))
@@ -115,11 +117,12 @@ def exercise_features(case, fixture, chain, account):
 def linux_luks_device(case, inputs, identity, state, archive, owner):
     selection = case.recipe['parameters']['profile']
     filesystem, backend = selection['filesystem'], selection['backend']
-    luks_format = 'luks1' if backend == 'luks1' else 'luks2'
+    luks_format = FORMATS[backend]
+    veracrypt = luks_format == 'tcrypt'
     if (identity.system != 'Linux' or os.getuid() != identity.uid or os.geteuid() != identity.uid or identity.uid <= 0
             or case.recipe != luks_device_recipe(identity.host_id, filesystem, backend=backend)
             or any(owner.get(name) != getattr(identity, name) for name in ('host_id', 'uid', 'boot', 'machine'))):
-        raise ValueError('LUKS device storage requires its original native login, recipe and host lock')
+        raise ValueError('Encrypted device storage requires its original native login, recipe and host lock')
     binary = installed_candidate(case, state)
     if not Path('/dev/loop-control').is_char_device():
         case.block('device', {'capability': 'native-loop-control', 'available': False})
@@ -154,9 +157,10 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
     cli = [identity.sudo, '-n', '--', binary]
     secret = secrets.token_urlsafe(32).encode('ascii')
 
-    def terminal(label, command, prompts):
+    def terminal(label, command, prompts, *, quick_image=None):
         result = case.private_terminal_operation(label, [*cli, *command], case.work, environment, inputs,
-                                                 prompts, [secret] * len(prompts), timeout_seconds=900)
+                                                 prompts, [secret] * len(prompts), timeout_seconds=900,
+                                                 owned_quick_format_image=quick_image)
         terminal_check(case, label + '-terminal-protocol', result)
         case.check(label + '-exit', result['exit'])
 
@@ -174,10 +178,14 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
         passphrase_prompt = f"Enter passphrase for {fixture.claim['image']}:"
         release = [*cli, 'unmount', '--type', backend, point]
         case.check('device-identity-before-create', fixture.observe('closed') == closed)
+        prompts = ['Enter password:', 'Re-enter password:', passphrase_prompt] if veracrypt else [
+            passphrase_prompt, 'Verify passphrase:', passphrase_prompt,
+        ]
         terminal('create', ['create', '--type', backend, '--cipher', 'aes', '--filesystem', filesystem, '--force', loop],
-                 [passphrase_prompt, 'Verify passphrase:', passphrase_prompt])
+                 prompts, quick_image=fixture.claim['image'] if veracrypt else None)
         profile = (fixture.observe('profile') or {}).get('profile')
-        case.check(f'device-{luks_format}-profile-match', storage_default_backend_matches(profile, luks_format=luks_format)
+        geometry = profile if not veracrypt or profile is None else {name: profile[name] for name in ('format', 'payload_bytes')}
+        case.check(f'device-{luks_format}-profile-match', storage_default_backend_matches(geometry, luks_format=luks_format)
                    and (filesystem != 'ufs1' or profile['sector_bytes'] == 512))
         for index, phase in enumerate(PHASES):
             case.check('device-identity-before-open-' + phase, fixture.observe('closed') == closed)

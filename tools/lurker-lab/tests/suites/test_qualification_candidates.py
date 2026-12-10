@@ -180,7 +180,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_linux_btrfs_adds_the_kernel_veracrypt_file_lifecycle(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-btrfs')
-        routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/' in row['key']]
+        routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/btrfs/inner/file/' in row['key']]
         self.assertEqual(len(routes), len(LINUX))
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
