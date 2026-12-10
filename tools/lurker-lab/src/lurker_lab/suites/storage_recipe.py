@@ -15,6 +15,11 @@ UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
 def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
     linux_backend = 'luks' if backend is None else backend
     if identifier == 'V01':
+        if filesystem == 'ntfs':
+            from .linux_ntfs_case import linux_ntfs_recipe
+            if linux_backend != 'luks':
+                raise ValueError('The native Linux NTFS lifecycle requires LUKS2')
+            return linux_ntfs_recipe(host, identifier)
         if filesystem is not None:
             from .linux_block_file_recipe import linux_block_file_recipe
             return linux_block_file_recipe(host, filesystem, backend=linux_backend)
