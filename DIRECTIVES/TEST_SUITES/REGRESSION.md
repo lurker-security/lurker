@@ -104,6 +104,12 @@ On Linux and BSD, remove the spaces from the valid password and try to open the 
 
 On the shared Mac, run the successful create, open, and close. Publish a policy block for the three refusals.
 
+## R08 binary keyfiles
+
+Select `--suite regression` on Linux to run the file-backed LUKS and LUKS1 cases with Btrfs. Make three private keyfiles. The original file has a zero byte and a newline byte. The second file has the same bytes. The third file differs in the first byte.
+
+Create the vault with the original file. Open it with the identical copy and verify the normal mounted payload. After the first close, try the changed keyfile. Require the native authentication refusal. Verify that the encrypted image is the same and that no mount, mapper, or loop remains. Open the vault again with the identical copy. Verify the payload and the original keyfiles before cleanup.
+
 ## Separate campaigns
 
 The ordinary round uses orderly shutdown on assigned guests.
