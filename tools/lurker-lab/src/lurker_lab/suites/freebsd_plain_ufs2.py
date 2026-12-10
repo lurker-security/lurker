@@ -17,7 +17,7 @@ from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_md_backing import freebsd_md_backing
 from .freebsd_md_identity import freebsd_md_identity, freebsd_md_units
 from .freebsd_state import parse_mounts
-from .freebsd_storage_release import freebsd_storage_unreferenced
+from .freebsd_storage_release import freebsd_storage_unreferenced, require_released_native_sessions
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
@@ -47,18 +47,6 @@ def plain_mount_row(point, output):
     if len(selected) > 1:
         raise ValueError('Plain UFS2 backing has stacked native mounts')
     return selected[0] if selected else None
-
-
-def require_released_native_sessions(target):
-    registry = Path('/var/run/lurker-bsd')
-    if not os.path.lexists(registry):
-        return
-    for path in root_path(registry, directory=True).glob('*.json'):
-        session = load_json(bounded_regular_file(root_path(path, single=True), 1024**2))
-        for name in ('source', 'create_target'):
-            value = session.get(name)
-            if isinstance(value, str) and Path(value).is_relative_to(target):
-                raise ValueError('A native session still refers to the UFS2 backing')
 
 
 def plain_ufs2_observation(claim, row, output):

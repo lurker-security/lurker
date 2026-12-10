@@ -2,11 +2,12 @@
 
 import inspect
 
+from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .freebsd_md_backing import freebsd_md_backing
 from .freebsd_md_identity import freebsd_md_units
 from .freebsd_storage_identity import administrator_freebsd_storage_source, observe_freebsd_storage
-from .freebsd_storage_release import freebsd_storage_unreferenced
+from .freebsd_storage_release import freebsd_storage_unreferenced, require_released_native_sessions
 from .freebsd_fstat import freebsd_fstat_empty
 from .freebsd_geli_profile import freebsd_geli_image_bytes, read_geli_smoke_profile
 from .freebsd_state import parse_mounts
@@ -256,11 +257,11 @@ def freebsd_fixture_operation(request, *, configured_close=False):
 
 def administrator_freebsd_fixture_source(*, configured_close=False):
     source = administrator_freebsd_storage_source().rsplit('\ntry:\n raw=', 1)[0]
-    source += '\nFREEBSD_STORAGE_FIXTURE_BASE=' + repr(FREEBSD_STORAGE_FIXTURE_BASE) + '\n'
+    source += '\nimport stat\nFREEBSD_STORAGE_FIXTURE_BASE=' + repr(FREEBSD_STORAGE_FIXTURE_BASE) + '\n'
     source += 'CONFIGURED_CLOSE=' + repr(configured_close) + '\n'
     source += '\n'.join(inspect.getsource(function) for function in
                         (save_record, freebsd_md_units, freebsd_md_backing, freebsd_fstat_empty, freebsd_geli_image_bytes,
-                         freebsd_storage_unreferenced,
+                         bounded_regular_file, require_released_native_sessions, freebsd_storage_unreferenced,
                          freebsd_fixture_directories, freebsd_fixture_source, freebsd_fixture_operation))
     source += '''
 try:

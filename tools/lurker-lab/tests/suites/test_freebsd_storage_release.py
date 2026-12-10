@@ -1,5 +1,6 @@
 """Original MD and process reference refusal; no native mutation or product credit."""
 
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -23,7 +24,7 @@ class FreeBSDStorageReleaseControls(unittest.TestCase):
         self.claim = {'lock': {'uid': os.getuid()}, 'source': self.source, 'image': str(self.image),
                       'source_parent': str(self.root), 'mountpoint': str(self.root / 'mnt')}
         self.owner = self.enterContext(patch.object(control, 'guard_owner', side_effect=lambda owner: owner))
-        self.enterContext(patch.object(control, 'root_path', side_effect=lambda path: path))
+        self.root_path = self.enterContext(patch.object(control, 'root_path', side_effect=lambda path: path))
         self.enterContext(patch('pathlib.Path.resolve', autospec=True, side_effect=lambda path, **kwargs: path))
         self.enterContext(patch('os.geteuid', return_value=0))
         self.enterContext(patch('platform.system', return_value='FreeBSD'))
@@ -53,6 +54,19 @@ class FreeBSDStorageReleaseControls(unittest.TestCase):
         self.assertEqual(self.observe(), {'kernel_mds': 0, 'process_references': 0, 'observed_md_units': 0, 'native_fstat_probes': 1})
         self.assertEqual(self.calls, [['/sbin/mdconfig', '-l'], ['/usr/bin/fstat', '-m', str(self.image), str(self.root),
                                       str(self.root / 'mnt')], ['/sbin/mdconfig', '-l']])
+
+    def test_keyfile_release_requires_absence_of_the_original_native_session(self):
+        registry = self.root / 'sessions'
+        registry.mkdir(mode=0o700)
+        record = registry / 'original.json'
+        self.enterContext(patch('os.path.lexists', return_value=True))
+        self.root_path.side_effect = lambda path, **options: registry if options.get('directory') else path
+        claim = self.claim | {'profile_credential': 'keyfile'}
+        record.write_text(json.dumps({'source': '/unrelated/image', 'mounted': {'target': '/unrelated/mnt'}}))
+        self.assertEqual(self.observe(claim)['native_sessions'], 0)
+        record.write_text(json.dumps({'source': '/unrelated/image', 'intended_mountpoint': claim['mountpoint']}))
+        with self.assertRaisesRegex(ValueError, 'session still refers to the original fixture'):
+            self.observe(claim)
 
     def test_original_backing_refuses_even_if_readonly_or_partial(self):
         self.units = b'md7\n'

@@ -1,5 +1,7 @@
 """Require original MD and process references to be absent before source removal."""
 
+from .bsd_reader_admin import bounded_regular_file
+from .bundles import load_json
 from .freebsd_md_backing import freebsd_md_backing
 from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_md_identity import freebsd_md_units
@@ -7,6 +9,28 @@ from .freebsd_fstat import freebsd_fstat_empty
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
 from .pkg_guard import guard_owner, root_path
+
+
+def require_released_native_sessions(*targets):
+    import os
+    from pathlib import Path
+    import stat
+    registry = Path('/var/run/lurker-bsd')
+    if not os.path.lexists(registry):
+        return
+    directory = root_path(registry, directory=True)
+    if stat.S_IMODE(directory.stat().st_mode) != 0o700:
+        raise ValueError('FreeBSD native session directory is not private')
+    records = list(directory.glob('*.json'))
+    if len(records) > 4096:
+        raise ValueError('FreeBSD native session inventory exceeds its bound')
+    for path in records:
+        session = load_json(bounded_regular_file(root_path(path, single=True), 1024**2))
+        mounted = session.get('mounted') or {}
+        for value in (session.get('source'), session.get('create_target'),
+                      session.get('intended_mountpoint'), mounted.get('target')):
+            if isinstance(value, str) and any(Path(value).is_relative_to(target) for target in targets):
+                raise ValueError('A FreeBSD native session still refers to the original fixture')
 
 
 def freebsd_storage_unreferenced(claim, query):
@@ -63,5 +87,10 @@ def freebsd_storage_unreferenced(claim, query):
     if md_references() != before:
         raise ValueError('FreeBSD MD reference inventory changed during source retirement')
     check_source()
+    session_release = {}
+    if claim.get('profile_credential') == 'keyfile' and 'profile_filesystem' not in claim:
+        require_released_native_sessions(claim['source_parent'], claim['mountpoint'])
+        session_release = {'native_sessions': 0}
     guard_owner(owner)
-    return {'kernel_mds': 0, 'process_references': 0, 'observed_md_units': len(before), 'native_fstat_probes': probes}
+    return {'kernel_mds': 0, 'process_references': 0, 'observed_md_units': len(before),
+            'native_fstat_probes': probes, **session_release}
