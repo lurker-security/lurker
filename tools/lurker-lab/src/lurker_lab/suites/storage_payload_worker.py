@@ -22,7 +22,7 @@ from .netbsd_guard import administrator_python as netbsd_administrator_python
 from .netbsd_storage_fixture import administrator_netbsd_fixture_source
 from .netbsd_storage_smoke import netbsd_chain_matches
 from .payload_inputs import load_payload_inputs
-from .storage_payload_profile import SQLITE_PROFILES, stable_storage_chain, storage_payload_profile
+from .storage_payload_profile import NETBSD_CONFIGURED_CLOSE, SQLITE_PROFILES, stable_storage_chain, storage_payload_profile
 from . import native_probe
 
 
@@ -129,7 +129,7 @@ def run_storage_payload(manifest,result):
         program = administrator_freebsd_storage_source()
     else:
         python = netbsd_administrator_python()
-        program = administrator_netbsd_fixture_source()
+        program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE)
     request = manifest['chain_request']
     if system == 'NetBSD':
         request = {name: request[name] for name in ('schema', 'lock', 'transaction', 'expected_mount')}

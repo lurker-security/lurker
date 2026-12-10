@@ -66,6 +66,13 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
                 worker.storage_payload_manifest(path)
 
     def test_worker_passes_only_fixed_mount_observation_to_netbsd_administrator(self):
+        self.check_worker(False)
+
+    def test_configured_close_worker_binds_the_protected_fixture(self):
+        self.manifest['profile'] = 'installed-netbsd-configured-close-v1'
+        self.check_worker(True)
+
+    def check_worker(self, configured_close):
         packets = []
 
         def query(journal, label, argv, **options):
@@ -79,7 +86,7 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
 
         with (patch.object(worker, "load_payload_inputs"),
               patch.object(worker, "netbsd_administrator_python", return_value="/usr/pkg/bin/python3.14"),
-              patch.object(worker, "administrator_netbsd_fixture_source", return_value="netbsd-fixture-program"),
+              patch.object(worker, "administrator_netbsd_fixture_source", return_value="netbsd-fixture-program") as source,
               patch.object(worker.native_probe, "native_query", side_effect=query),
               patch.object(worker, "compile_mount_probe", return_value={}),
               patch.object(worker, "NativeMountProbe"),
@@ -89,5 +96,6 @@ class NetBSDStoragePayloadTests(unittest.TestCase):
             worker.run_storage_payload(self.manifest, result)
         expected = {"schema": 1, "action": "observe-payload", "lock": self.request["lock"],
                     "transaction": self.transaction, "expected_mount": self.mount}
+        source.assert_called_once_with(configured_close=configured_close)
         self.assertEqual(packets, [expected, expected])
         self.assertEqual(result["status"], "PASS")

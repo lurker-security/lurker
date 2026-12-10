@@ -11,7 +11,7 @@ from .mounted_payload import payload_actions
 from .storage_fixture_case import LinuxStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .netbsd_fixture_case import NetBSDStorageFixture
-from .storage_payload_profile import stable_storage_chain
+from .storage_payload_profile import NETBSD_CONFIGURED_CLOSE, stable_storage_chain
 
 
 def storage_payload_bootstrap():
@@ -51,6 +51,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
     chain = fixture.state['current_chain']
     if isinstance(fixture, NetBSDStorageFixture):
         profile = 'installed-netbsd-sqlite-v1' if sqlite else 'installed-netbsd-storage-v1'
+        if fixture.configured_close:
+            profile = NETBSD_CONFIGURED_CLOSE
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, FreeBSDStorageFixture):
         profile = 'installed-freebsd-sqlite-v1' if sqlite else 'installed-freebsd-storage-v1'
