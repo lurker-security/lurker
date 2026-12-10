@@ -125,6 +125,9 @@ class NativeArchPackageControls(unittest.TestCase):
             else:
                 path.write_bytes(self.contents[name])
                 path.chmod(0o755 if record['executable'] else 0o644)
+        for directory in image.rglob('*'):
+            if directory.is_dir() and not directory.is_symlink():
+                directory.chmod(0o755)
         requirements = ' '.join(shlex.quote(value) for value in sorted(DEPENDENCIES | {'glibc>=2.39'}))
         text = "pkgname=lurker\npkgver=0.1.0\npkgrel=1\npkgdesc='Inert tool control'\narch=('x86_64')\nlicense=('GPL-3.0-only')\ndepends=(" + requirements + ")\noptions=('!strip' '!debug' '!lto' '!purge' '!zipman')\n"
         if install_script:
