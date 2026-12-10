@@ -117,6 +117,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-ext4": "build, installed LUKS2/ext4 V01 on Linux files, S01 and age passphrase cases",
                      "linux-xfs": "build, installed LUKS2/XFS V01 on Linux files, S01 and age passphrase cases",
                      "linux-ntfs": "build, Linux L04 access and V01 native NTFS storage in LUKS1 and LUKS2 files, S01 and age passphrase cases",
+                     "linux-exfat": "build, installed V01 native exFAT storage in LUKS1 and LUKS2 files, S01 and age passphrase cases",
                      "linux-create-refusal": "build, Linux V07 disk-file refusals, S01 and age passphrase cases",
                      "freebsd-profile": "build, installed FreeBSD F01–F05 including assigned F02 partitions, R02, V03, GELI V09, S01 and age passphrase cases",
                      "openbsd": "build, installed OpenBSD O04 CryFS authorization, V03 and O05 reader imports, S01 and age passphrase cases",

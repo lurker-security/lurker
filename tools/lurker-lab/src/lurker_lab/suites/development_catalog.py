@@ -68,7 +68,7 @@ from .linux_tagged_mount import tagged_mount_recipe
 from .wayland_recipe import wayland_recipe
 
 
-DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-create-refusal",
+DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
@@ -76,7 +76,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
-                  "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs",
+                  "ext4-pilot": "linux-ext4", "xfs-pilot": "linux-xfs", "ntfs-pilot": "linux-ntfs", "exfat-pilot": "linux-exfat",
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
@@ -112,6 +112,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("XFS development selection requires Linux hosts")
     if suite == "linux-ntfs" and not set(hosts) <= LINUX:
         raise ValueError("NTFS development selection requires Linux hosts")
+    if suite == "linux-exfat" and not set(hosts) <= LINUX:
+        raise ValueError("exFAT development selection requires Linux hosts")
     if suite == "linux-create-refusal" and not set(hosts) <= LINUX:
         raise ValueError("Destination refusal development selection requires Linux hosts")
     if suite == 'policy' and not set(hosts) <= LINUX:
@@ -260,6 +262,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "linux-ntfs":
             additions.append(storage_case_recipe(host, 'L04'))
             additions.extend(storage_case_recipe(host, 'V01', filesystem='ntfs', backend=backend) for backend in ('luks', 'luks1'))
+        if suite == "linux-exfat":
+            additions.extend(storage_case_recipe(host, 'V01', filesystem='exfat', backend=backend) for backend in ('luks', 'luks1'))
         if suite == "linux-wayland":
             additions.append(wayland_recipe(host))
         if suite == "distribution":
