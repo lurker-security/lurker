@@ -93,30 +93,29 @@ def login_preferences(request):
         raise ValueError('Preferences require the assigned login and fixed phase request')
     work, mount = Path(request['work']), request['mount']
     target = work / 'payload/mount'
-    options = {}
     if system == 'Linux':
         writable = writable_fuse(mount)
     elif system == 'FreeBSD':
         writable = writable_freebsd_preferences_mount(mount, request['backend'])
-        options['probe'] = NativeMountProbe(request['compiled'])
     elif system == 'NetBSD':
         writable = cryfs_mount_matches(mount, request['vault'])
-        options['probe'] = NativeMountProbe(request['compiled'])
     else:
         paths, observer = ((openbsd_preferences_paths, openbsd_preferences_observer) if system == 'OpenBSD'
                            else (dragonfly_preferences_paths, dragonfly_preferences_observer))
         _, target = paths(request['transaction'])
         if not isinstance(request['lock'], dict) or request['lock'].get('uid') != os.getuid():
             raise ValueError('Native preferences require the assigned lock login')
-        read = observer(request['lock'], request['transaction'])
         writable = mount['filesystem'] == 'fuse' and mount['readonly'] is False
-        if system == 'OpenBSD':
-            options['probe'] = NativeMountProbe(request['compiled'], openbsd_authority=lambda path: read('mount'))
-        else:
-            options['probe'] = NativeMountProbe(request['compiled'], dragonfly_authority=lambda path: read('mount'))
     if (work != work.resolve(strict=True) or mount['mountpoint'] != str(target)
             or mount['system'] != system or not writable):
         raise ValueError('Preferences require the exact writable mount in the case directory')
+    options = {}
+    if system in {'FreeBSD', 'NetBSD'}:
+        options['probe'] = NativeMountProbe(request['compiled'])
+    if system in {'OpenBSD', 'DragonFly'}:
+        read = observer(request['lock'], request['transaction'])
+        authority = 'openbsd_authority' if system == 'OpenBSD' else 'dragonfly_authority'
+        options['probe'] = NativeMountProbe(request['compiled'], **{authority: lambda path: read('mount')})
     with MountGuard(mount['mountpoint'], mount, os.getuid(), **options) as guard:
         records = run_preferences_phase(guard, request['phase'])
     return {'schema': 1, 'status': 'PASS', 'uid': os.getuid(), 'phase': request['phase'], 'mount': mount, 'records': records}
