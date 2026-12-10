@@ -4,7 +4,7 @@ Install the [common build tools](COMMON.md) on each x86_64 host. Prepare both a 
 Setup checks `xkbcommon`, `xkbcommon-x11`, and `wayland-client` separately through
 the selected `pkg-config`. A base xkbcommon library does not prove that its X11
 development interface or the Wayland client interface is available.
-On Fedora, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver.
+On Fedora and Arch Linux, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. The native NTFS test cases also need the writable kernel driver.
 For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Debian setup installs the `sway` and `wtype` packages. The case starts a private display under the test account.
 
 | Host | Install and configure | Ready when |
