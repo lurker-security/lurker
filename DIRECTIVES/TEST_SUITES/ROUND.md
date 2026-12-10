@@ -96,6 +96,7 @@ Use `--suite linux-wayland` for L07. The script starts a private Sway compositor
 Provide `sway`, `swaymsg`, and `wtype` on the selected Linux host.
 Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
+On Arch Linux and Ubuntu, this selection also runs V01 on LUKS2 with native UFS1. It checks both accounts and records the optional filesystem features before close. When the verified Ubuntu kernel configuration disables UFS write support, the suite blocks the writable case before it creates a vault.
 Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.
 This gives 35 cases per Linux host, 29 on NetBSD, and 28 on each other host.
 Build and install once. Run each case once. Restore the initial package state after the final case.

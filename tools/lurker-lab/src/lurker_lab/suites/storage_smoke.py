@@ -16,7 +16,7 @@ from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter
 from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features,
-                                   observe_ntfs_features, observe_ufs2_features, observe_xfs_features)
+                                   observe_ntfs_features, observe_ufs1_features, observe_ufs2_features, observe_xfs_features)
 from .storage_duplicate import observe_file_duplicate_opens
 from .linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
@@ -200,7 +200,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.block('setup',{'capability':'kernel.module.ufs','observed':module})
         case.add_evidence('ufs-module-selection',module)
         case.check('ufs-module-selected',True)
-        if expected["id"] == "D03":
+        if identity.host_id == 'ubuntu':
             support = ubuntu_ufs_write_support(identity.release, module["module"])
             case.add_evidence("ufs-write-support", support)
             if support["status"] == "disabled":
@@ -323,7 +323,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     if not ntfs:
                         verify_reopened_access(case,fixture,unrelated,filesystem=filesystem)
                     observe_features = {'btrfs': observe_btrfs_features, 'exfat': observe_exfat_features, 'ext4': observe_ext4_features,
-                                        'ntfs': observe_ntfs_features, 'ufs2': observe_ufs2_features,
+                                        'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features, 'ufs2': observe_ufs2_features,
                                         'xfs': observe_xfs_features}[filesystem]
                     try:
                         with fixture.mount_guard() as guard:

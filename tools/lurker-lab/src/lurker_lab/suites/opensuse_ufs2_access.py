@@ -96,12 +96,13 @@ def unrelated_account():
 
 def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="verify"):
     admitted_phases = ("write", "append", "verify") if filesystem == "ntfs" else ("verify",)
-    if (filesystem not in {"ufs2", "btrfs", "ext4", "xfs", "ntfs", "exfat"} or phase not in admitted_phases
+    native_filesystem = 'ufs' if filesystem == 'ufs1' else filesystem
+    if (filesystem not in {"ufs1", "ufs2", "btrfs", "ext4", "xfs", "ntfs", "exfat"} or phase not in admitted_phases
             or fixture.state["status"] != "open" or fixture.state["next_phase"] != ("write", "append", "verify").index(phase)
             or (filesystem == 'ufs2' and fixture.identity.host_id != 'opensuse'
                 and case.recipe.get('operation') != 'linux-ufs2-namespace')
             or filesystem == "ntfs" and fixture.state["current_chain"]["mount"]["filesystem"] not in {"ntfs", "ntfs3"}
-            or filesystem not in {"ufs2", "ntfs"} and fixture.state["current_chain"]["mount"]["filesystem"] != filesystem):
+            or filesystem not in {"ufs2", "ntfs"} and fixture.state["current_chain"]["mount"]["filesystem"] != native_filesystem):
         raise ValueError("Linux access check requires its original open filesystem and phase")
 
     owner_uid, owner_gid = fixture.identity.uid, fixture.claim["gid"]

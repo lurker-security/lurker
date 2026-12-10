@@ -351,6 +351,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(wayland_recipe(host))
         if suite == "distribution":
             additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
+            if host in {'archlinux', 'ubuntu'}:
+                additions.append(storage_case_recipe(host, 'V01', filesystem='ufs1'))
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
             if host in LINUX:

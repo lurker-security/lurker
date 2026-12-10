@@ -28,6 +28,8 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
         if filesystem == 'ufs2':
             from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
             return linux_ufs2_namespace_recipe(host, identifier, backend=linux_backend)
+        if filesystem == 'ufs1':
+            return linux_ufs1_lifecycle_recipe(host, linux_backend)
         if filesystem == 'ntfs':
             from .linux_ntfs_case import linux_ntfs_recipe
             return linux_ntfs_recipe(host, identifier, backend=linux_backend)
@@ -110,6 +112,21 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if identifier in UFS1_FILE_CASES:
         return ufs1_distribution_recipe(host, identifier)
     return storage_smoke_recipe(host, identifier)
+
+
+def linux_ufs1_lifecycle_recipe(host, backend):
+    source = {'archlinux': 'D01', 'ubuntu': 'D03'}.get(host)
+    if source is None or backend != 'luks':
+        raise ValueError('V01 requires the assigned Linux LUKS2 UFS1 profile')
+    recipe = ufs1_distribution_recipe(host, source)
+    key = f'{host}/V01/luks/ufs1/inner/file/mixed/cli/passphrase/aes/default'
+    case_key(key)
+    recipe.update(key=key, id='V01', suite='storage')
+    checks = recipe['assertions']
+    offset = next(i + 1 for i, check in enumerate(checks) if check['id'] == 'payload-verify-source-chain-stable')
+    checks[offset:offset] = [assertion(name) for name in ('reopened-ufs1-owner-access', 'reopened-ufs1-unrelated-access-denied',
+                                                         'ufs1-filesystem-features-recorded')]
+    return recipe
 
 
 def ufs1_distribution_recipe(host, identifier):

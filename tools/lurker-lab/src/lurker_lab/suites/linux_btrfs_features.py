@@ -136,3 +136,13 @@ def observe_ufs2_features(guard, native_ufs2, unrelated_uid):
     return {'journal': {'status': 'unknown', 'observation': 'UFS2 identity fields do not report journal state',
                         'filesystem_id': native_ufs2['filesystem_id']},
             **observe_file_features(guard, unrelated_uid)}
+
+
+def observe_ufs1_features(guard, native, unrelated_uid):
+    mount = guard.check(writable=True)
+    if (mount['filesystem'] != 'ufs' or native['filesystem'] != 'ufs1'
+            or native['sector_bytes'] != 512 or unrelated_uid in {0, os.getuid()}):
+        raise ValueError('UFS1 features require the original native 44bsd filesystem and an unrelated caller')
+    return {'journal': {'status': 'unknown', 'observation': 'UFS1 identity fields do not report journal state',
+                        'filesystem_id': native['filesystem_id']},
+            **observe_file_features(guard, unrelated_uid)}

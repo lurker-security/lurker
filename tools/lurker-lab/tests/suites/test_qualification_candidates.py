@@ -43,6 +43,20 @@ class QualificationCandidateTests(unittest.TestCase):
         missing = [row for row in combined if row['key'] != cases[0]['key']]
         self.assertTrue(any('1 Linux L03' in gap for gap in other_qualification_gaps(missing)))
 
+    def test_linux_ufs1_lifecycle_reuses_the_assigned_native_module_checks(self):
+        hosts = ['archlinux', 'ubuntu']
+        _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='distribution')
+        routes = [row for row in rows if row['id'] == 'V01']
+        self.assertEqual({row['host'] for row in routes}, set(hosts))
+        self.assertEqual(len(routes), 2)
+        for row in routes:
+            self.assertIn(row['key'], storage_scope_keys(row['host']))
+            steps = row['assertions']
+            self.assertLess(steps.index('ufs-module-selected'), steps.index('create-exit'))
+            self.assertLess(steps.index('open-verify-ufs-module-match'), steps.index('reopened-ufs1-owner-access'))
+            self.assertLess(steps.index('reopened-ufs1-unrelated-access-denied'), steps.index('ufs1-filesystem-features-recorded'))
+            self.assertLess(steps.index('ufs1-filesystem-features-recorded'), steps.index('close-verify-completed'))
+
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
