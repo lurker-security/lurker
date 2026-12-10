@@ -109,6 +109,8 @@ Standing Mac pilot `pilot-20261209T234625Z-9447998b` used product `ff6bfb9f` and
 
 Standing Mac pilot `pilot-20261210T001144Z-2de71d1f` used the same product `ff6bfb9f` and suite `9b81f583`. It passed all eleven cases, including R02 on gocryptfs, CryFS, and Cryptomator. Each R02 case verified two published files, the expected hash after each preferences write, the unchanged sentinel hash, and the two permitted AppleDouble sidecars. It restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
 
+Repeat pilot `pilot-20261210T003844Z-c9555cf0` used the same Mac boot, setup record, tools, product, suite, and fixture lock. All eleven verdicts matched. The three R02 cases recorded the same file hashes, file counts, AppleDouble names, and sync results. The repeat restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
+
 Stock Fedora pilot `pilot-20261210T002513Z-fc51ee93` used product `63b6c378` and suite `e0ae7b45`. R02 passed on gocryptfs, CryFS, and Cryptomator. Each case verified the two preferences writes, the unchanged sentinel, and the final file count on the original Btrfs backing. Ten cases passed. E01 was blocked because the pinned Bitcoin PDF was absent. The pilot restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
 
 ### Platform cases
