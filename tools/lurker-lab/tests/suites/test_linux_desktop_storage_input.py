@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from lurker_lab.suites.desktop_exec import DesktopExecActivity
 from lurker_lab.suites.linux_desktop_storage_input import LinuxDesktopStorageInput
+from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.x11_input_owner import DesktopInputUnavailable
 
@@ -101,6 +102,26 @@ class DesktopStorageInputControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.flow()
         self.assertEqual(self.owner.requests, [])
+
+    def test_append_opens_the_bound_cli_file_without_a_create_action(self):
+        source = Path(self.claim['image'])
+        with source.open('xb') as stream:
+            stream.truncate(536870912)
+        source.chmod(0o600)
+        self.claim.update(source=storage_source_record(source.lstat()), profile={'format': 'luks2'})
+        flow = self.flow(append_only=True)
+        with self.assertRaises(ValueError):
+            flow.create()
+        self.assertEqual(self.owner.requests, [])
+        flow.open('append')
+        flow.close('append')
+        with self.assertRaises(ValueError):
+            flow.open('verify')
+        self.assertEqual(self.executions, ['open-append', 'close-append'])
+        self.assertFalse(any(request.get('key') == 'create-view' for request in self.owner.requests))
+        source.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, 'original private CLI file'):
+            self.flow(append_only=True)
 
     def test_missing_control_state_keeps_the_failed_action_unavailable_for_replay(self):
         flow = self.flow()

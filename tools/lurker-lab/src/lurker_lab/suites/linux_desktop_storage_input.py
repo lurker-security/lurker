@@ -1,4 +1,4 @@
-"""Fixed S06 UI actions; the caller must verify the native fixture and payload."""
+"""Fixed desktop storage UI actions; the caller verifies the native fixture and payload."""
 
 import os
 from pathlib import Path
@@ -6,22 +6,28 @@ import re
 import stat
 import time
 
-from .desktop_exec import DesktopExecActivity
+from .desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
 from .linux_create_mismatch import _field, _wait
+from .linux_loop_identity import storage_source_record
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE
 from .mount_paths import mount_root_metadata
 from .x11_input_owner import DesktopInputUnavailable
 
 
 class LinuxDesktopStorageInput:
-    def __init__(self, owner, execution, claim, secret, *, timeout=60):
+    def __init__(self, owner, execution, claim, secret, *, timeout=60, append_only=False):
         if (type(timeout) not in (int, float) or not 1 <= timeout <= 60 or type(secret) is not bytes
                 or not 32 <= len(secret) <= 64 or any(value < 32 or value > 126 for value in secret)
                 or not isinstance(claim, dict) or claim.get('scope') != 'installed-storage-fixture'
                 or claim.get('lock', {}).get('uid') != os.getuid() or os.geteuid() != os.getuid() or os.getuid() == 0
                 or not isinstance(claim.get('transaction'), str) or not re.fullmatch('[a-f0-9]{32}', claim['transaction'])
-                or claim.get('source') is not None or claim.get('profile') is not None):
-            raise ValueError('desktop storage input requires its original empty caller fixture and private credential')
+                or type(append_only) is not bool):
+            raise ValueError('desktop storage input requires its original caller fixture and private credential')
+        if append_only:
+            if not isinstance(claim.get('source'), dict) or not isinstance(claim.get('profile'), dict):
+                raise ValueError('desktop append requires the bound CLI source and native profile')
+        elif claim.get('source') is not None or claim.get('profile') is not None:
+            raise ValueError('desktop creation requires an empty caller fixture')
         prefix = Path(STORAGE_FIXTURE_BASE) / claim['transaction']
         expected = {'source_parent': str(prefix / 'source'), 'mountpoint': str(prefix / 'mnt'), 'image': str(prefix / 'source/image')}
         if any(claim.get(name) != value for name, value in expected.items()):
@@ -29,21 +35,29 @@ class LinuxDesktopStorageInput:
         for name in ('source_parent', 'mountpoint'):
             path = Path(claim[name])
             info = path.lstat()
+            expected_names = {'image'} if append_only and name == 'source_parent' else set()
             if (str(path.resolve(strict=True)) != claim[name] or not stat.S_ISDIR(info.st_mode)
                     or stat.S_IMODE(info.st_mode) != 0o700 or info.st_uid != os.getuid() or info.st_gid != os.getgid()
-                    or mount_root_metadata(info) != claim[name + '_identity'] or list(path.iterdir())):
-                raise ValueError('desktop storage input fixture leaf is not its private empty original directory')
+                    or mount_root_metadata(info) != claim[name + '_identity']
+                    or {entry.name for entry in path.iterdir()} != expected_names):
+                raise ValueError('desktop storage input fixture leaf differs from its private original directory')
+        if append_only:
+            original = storage_source_record(Path(claim['image']).lstat())
+            if (original != claim['source'] or original['mode'] != 0o100600 or original['links'] != 1
+                    or original['uid'] != os.getuid() or original['gid'] != os.getgid() or original['bytes'] != 536870912):
+                raise ValueError('desktop append source differs from the original private CLI file')
         paths = [(claim['source_parent'] + '/').encode('ascii'), claim['image'].encode('ascii'), claim['mountpoint'].encode('ascii')]
         if any(not 1 <= len(value) <= 4096 or any(char < 32 or char > 126 for char in value) for value in paths):
             raise ValueError('desktop storage input requires bounded printable fixture paths')
         self.owner, self.execution, self._secret = owner, execution, secret
         self._location, self._image, self._mount = paths
         self.timeout, self.next_action, self.failed = timeout, 0, False
+        self.actions = DesktopAppendExecActivity.PHASES if append_only else DesktopExecActivity.PHASES
         self.source_activated = False
         self.phases = []
 
     def _start(self, action):
-        if self.failed or self._secret is None or self.next_action >= 7 or action != DesktopExecActivity.PHASES[self.next_action]:
+        if self.failed or self._secret is None or self.next_action >= len(self.actions) or action != self.actions[self.next_action]:
             raise ValueError('desktop storage input cannot skip, repeat, or replace its original action')
         # A failure after any input must leave this action unavailable for replay.
         self.failed = True
