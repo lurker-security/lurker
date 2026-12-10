@@ -6,10 +6,20 @@ Keep each stock image receipt and the full tool output in the lab records. The d
 
 | Host | Stock image digest | First Apply | Repeat Apply | Verify |
 | --- | --- | --- | --- | --- |
+| Debian | SHA-256 `de9d63f5e5ec5927` | `20261210T051056Z-a5a5faaa` | `20261210T052655Z-43579630` | `20261210T052712Z-c5bf5beb` |
+| Ubuntu | SHA-256 `9ef2243a4319e431` | `20261207T033910Z-f7101b83` | `20261207T045153Z-a18921b4` | `20261207T045211Z-0520c351` |
+| Arch Linux | SHA-256 `794eb4889b39e1f0` | `20261207T033802Z-6b82b3d6` | `20261207T045153Z-97463cb1` | `20261207T045211Z-29c88d58` |
+| Fedora | SHA-256 `50bdc5e70f6a24f5` | `20261207T040701Z-dedace2e` | `20261207T044104Z-cfd6ad09` | `20261207T044119Z-3f3b8693` |
+| openSUSE Leap | SHA-256 `1e326a82dc5f3118` | `20261207T041339Z-024ac50e` | `20261207T044108Z-53571f79` | `20261207T044127Z-5d07e01a` |
+| Gentoo | SHA-256 `66f35977cbddbd8e` | `20261207T194044Z-bf3d1972` | `20261207T195702Z-134c1b2a` | `20261207T195836Z-1d32f9dd` |
+| FreeBSD 15.1-RELEASE-p8 | SHA-256 `a5289152ea5b9145` | `20261207T032003Z-8e00aa39` | `20261207T032911Z-f1c39b93` | `20261207T032926Z-cdab5dc7` |
 | NetBSD 11.1 amd64 | SHA-512 `7a65863f0d14cfcc` | `20261207T193619Z-aad48b1a` | `20261207T194445Z-25b34311` | `20261207T194733Z-997ff379` |
 | OpenBSD 8.0 amd64 | SHA-256 `bc85d747c6ee4354` | `20261207T205620Z-4ef5c103` | `20261207T205736Z-e44465f3` | `20261207T205856Z-36c13094` |
+| DragonFly BSD 6.5-DEVELOPMENT | SHA-256 `6a7f2d13cf1bbabe` | `20261207T210513Z-2ccab127` | `20261207T211618Z-ffdf760a` | `20261207T212247Z-adeb725b` |
 
-NetBSD started without Git and Python. Native bootstrap installed both tools. Both hosts completed setup, made zero changes during repeat and Verify, and preserved their tracked local edit.
+FreeBSD and NetBSD started without Git and Python. Native bootstrap installed both tools. Each listed host made zero changes during Repeat Apply and Verify. The Debian, NetBSD, and OpenBSD records include the preserved tracked local edit. The Linux and DragonFly BSD records include the results of optional kernel and encryption capability checks. Review the host rows in the [completion checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md) for the native package results and open prerequisites.
+
+The standing arm64 Mac passed the DMG package cycle. Clean Mac setup and operator approvals remain open.
 
 ## Repeat after qualification
 
