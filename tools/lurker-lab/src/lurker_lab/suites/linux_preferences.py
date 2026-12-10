@@ -33,7 +33,7 @@ class LinuxPreferences(DirectoryPreferences):
         super().__init__(case, inputs, identity, state, owner)
         self.filesystem = case.recipe['parameters'].get('filesystem', 'btrfs')
         try:
-            self.sudo = str(root_path(identity.sudo))
+            self.sudo = str(root_path(Path(identity.sudo).resolve(strict=True)))
             self.admin = administrator_python()
             for name in (FORMATTERS[self.filesystem][0], 'mount', 'umount'):
                 plain_tool(name)
