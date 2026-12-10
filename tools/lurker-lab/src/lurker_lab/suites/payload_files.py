@@ -50,18 +50,18 @@ def scan_payload_names(descriptor, expected, check_descriptor=None):
         os.close(scan)
 
 
-def scan_freebsd_fuse(descriptor, expected):
-    # FreeBSD FUSE can reuse the directory handle for the same process.
+def scan_bsd_fuse(descriptor, expected):
+    # BSD FUSE can reuse the directory handle for the same process.
     # Reopen the inherited directory in a separate process for each scan.
     source = 'import json,os,sys\n' + inspect.getsource(mount_root_metadata) + inspect.getsource(scan_payload_names)
     source += '\nprint(json.dumps(sorted(scan_payload_names(int(sys.argv[1]),json.load(sys.stdin)))))\n'
     result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', source, str(descriptor)],
                             input=json_bytes(expected), capture_output=True, pass_fds=(descriptor,), timeout=30)
     if result.returncode != 0 or result.stderr or len(result.stdout) > 65536:
-        raise ValueError('FreeBSD FUSE directory inventory did not complete')
+        raise ValueError('BSD FUSE directory inventory did not complete')
     names = load_json(result.stdout)
     if not isinstance(names, list) or len(names) > 16 or any(not isinstance(name, str) for name in names):
-        raise ValueError('FreeBSD FUSE directory inventory is malformed')
+        raise ValueError('BSD FUSE directory inventory is malformed')
     return set(names)
 
 
@@ -107,8 +107,9 @@ class PayloadDirectory:
 
     def names(self):
         self.check()
-        if self.guard.expected['system'] == 'FreeBSD' and self.guard.expected.get('filesystem') == 'fusefs':
-            names = scan_freebsd_fuse(self.descriptor, self.original)
+        native = self.guard.expected['system'], self.guard.expected.get('filesystem')
+        if native in {('FreeBSD', 'fusefs'), ('DragonFly', 'fuse')}:
+            names = scan_bsd_fuse(self.descriptor, self.original)
         else:
             names = scan_payload_names(self.descriptor, self.original, self.guard.check_descriptor)
         self.check()
