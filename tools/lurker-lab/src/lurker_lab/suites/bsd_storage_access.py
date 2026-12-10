@@ -84,7 +84,7 @@ def probe_bsd_access(request):
         os.close(descriptor)
 
 
-def probe_bsd_directory_access(request):
+def probe_bsd_directory_access(request, *, mount_leaf='mount'):
     import os
     import pwd
 
@@ -106,17 +106,20 @@ def probe_bsd_directory_access(request):
         with os.fdopen(marker, 'rb') as control:
             if control.read(len(TRAVERSAL_CONTROL) + 1) != TRAVERSAL_CONTROL:
                 raise ValueError('Unrelated user did not read the assigned traversal control')
-        return bsd_access_record(descriptor, 'mount', expected)
+        return bsd_access_record(descriptor, mount_leaf, expected)
     finally:
         os.close(descriptor)
 
 
-def administrator_bsd_access_source(system, *, directory=False):
+def administrator_bsd_access_source(system, *, directory=False, mount_leaf='mount'):
     if system not in BASES:
         raise ValueError('BSD access requires an assigned file fixture')
+    if mount_leaf not in ('mount', 'mnt') or not directory and mount_leaf != 'mount':
+        raise ValueError('BSD access requires its fixed plaintext directory name')
     guards = native_guards(system)
     boot = [guards.boot_fields, guards.boot_matches] if system in {'FreeBSD', 'DragonFly'} else [guards.boot_identity]
     probe = probe_bsd_directory_access if directory else probe_bsd_access
+    arguments = f'load_json(raw), mount_leaf={mount_leaf!r}' if directory else 'load_json(raw)'
     functions = (unique_object, reject_constant, load_json, guards.root_path, *boot, guards.guard_owner,
                  mount_root_metadata, drop_control_user, bsd_access_record, probe)
     source = ('import json,sys\n' + f'BASE = {BASES[system]!r}\nACTIONS = {ACTIONS!r}\nPAYLOAD_DIRECTORY = {PAYLOAD_DIRECTORY!r}\n'
@@ -127,11 +130,11 @@ try:
     raw = sys.stdin.buffer.read(8193)
     if len(raw) > 8192:
         raise ValueError('BSD access request exceeds its bound')
-    print(json.dumps(PROBE(load_json(raw)), sort_keys=True))
+    print(json.dumps(ACCESS_PROBE, sort_keys=True))
 except (OSError, ValueError, KeyError, TypeError) as error:
     print(json.dumps({'error_type': type(error).__name__}))
     raise SystemExit(1)
-'''.replace('PROBE(', probe.__name__ + '(')
+'''.replace('ACCESS_PROBE', f'{probe.__name__}({arguments})')
 
 
 def unrelated_bsd_access_denied(value, parent, uid, gid):

@@ -17,13 +17,15 @@ from .payload_inputs import load_payload_inputs
 def observe_unrelated_directory(lifecycle, user):
     case = lifecycle.case
     parent = lifecycle.point.parent
+    leaf = lifecycle.point.name
+    program = administrator_bsd_access_source(lifecycle.identity.system, directory=True, mount_leaf=leaf)
     held = open_mount_directory(str(parent))
     marker = 'traversal-control'
     original_marker = None
     try:
         info = os.fstat(held)
         if (info.st_uid != lifecycle.identity.uid or info.st_mode != 0o40700
-                or os.listdir(held) != [lifecycle.point.name] or lifecycle.point.name != 'mount'):
+                or os.listdir(held) != [leaf]):
             raise ValueError('BSD directory access requires the original private mount parent')
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
         descriptor = os.open(marker, flags, 0o644, dir_fd=held)
@@ -33,8 +35,8 @@ def observe_unrelated_directory(lifecycle, user):
             os.fchmod(stream.fileno(), 0o644)
         os.fchmod(held, 0o711)
         expected = mount_root_metadata(os.fstat(held))
-        command = [lifecycle.sudo, '-n', '--', lifecycle.admin, '-I', '-S', '-B', '-c',
-                   administrator_bsd_access_source(lifecycle.identity.system, directory=True)]
+        sudo = [lifecycle.sudo, '-n', '--'] if isinstance(lifecycle.sudo, str) else lifecycle.sudo
+        command = [*sudo, lifecycle.admin, '-I', '-S', '-B', '-c', program]
         request = {'schema': 1, 'lock': lifecycle.owner, 'parent': expected}
         result = case.operation('directory-unrelated-access', command, parent, lifecycle.environment, timeout_seconds=30,
                                 control_input=json_bytes(request))

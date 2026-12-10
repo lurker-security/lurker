@@ -35,9 +35,13 @@ class BSDStorageAccessTests(unittest.TestCase):
                 self.assertNotIn('from lurker_lab', source)
                 source = administrator_bsd_access_source(system, directory=True)
                 compile(source, '<bsd-directory-access-probe>', 'exec')
-                self.assertIn("bsd_access_record(descriptor, 'mount', expected)", source)
+                self.assertIn("probe_bsd_directory_access(load_json(raw), mount_leaf='mount')", source)
                 self.assertIn('drop_control_user(foreign)', source)
                 self.assertIn('Unrelated user did not read the assigned traversal control', source)
+                source = administrator_bsd_access_source(system, directory=True, mount_leaf='mnt')
+                self.assertIn("probe_bsd_directory_access(load_json(raw), mount_leaf='mnt')", source)
+                with self.assertRaises(ValueError):
+                    administrator_bsd_access_source(system, directory=True, mount_leaf='other')
 
     def test_directory_access_restores_the_original_parent_when_sharing_the_control_fails(self):
         with tempfile.TemporaryDirectory() as root:
