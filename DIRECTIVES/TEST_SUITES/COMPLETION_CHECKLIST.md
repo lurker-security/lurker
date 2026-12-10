@@ -17,7 +17,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 | Arch Linux | The stock package cycle passed. Setup `20261210T064758Z-d6e586c9` verified matching kernel headers. It lists missing HAMMER2, ZFS, and GnuPG post-quantum support. |
 | Fedora | The stock RPM cycle passed. Setup `20261210T070954Z-c011e043` lists missing matching kernel headers, UFS, HAMMER2, ZFS, and GnuPG post-quantum support. |
 | openSUSE | The stock Leap RPM cycle passed. Setup `20261210T063807Z-dfd2961c` lists missing UFS, HAMMER2, ZFS, GnuPG post-quantum support, and CMS ML-KEM-768 and ML-KEM-1024. |
-| Gentoo | The stock Portage package cycle passed. Stock UFS write support is unavailable. The standing host has writable UFS and passed a fresh release build after the lab administrator supplied more space. D06 remains open. |
+| Gentoo | The stock Portage package cycle passed. Stock UFS write support is unavailable. The standing host has writable UFS and passed D06 after the lab administrator supplied a separate scratch disk. |
 | FreeBSD | Stock setup `20261210T063806Z-7f6d0fbb` passed. The native package built and installed after the lab administrator supplied more root filesystem space. Earlier attempts correctly stopped at the capacity check. |
 | NetBSD | Stock bootstrap and repeat setup passed. The native package installed and the standing CryFS R02 case used native FUSE. The complete platform evidence remains open. |
 | OpenBSD | Stock setup passed. Native packaging still stops at B04. The stock package rejects its `libffi` dependency. The standing build stopped when the compiler ran out of memory. |
@@ -73,11 +73,13 @@ The following pilots passed B01–B06, S01, and E01. Use each round's package an
 | NetBSD | `pilot-20261209T193216Z-a742749b` | `29af1edf` | `22e9fc2b` |
 | Gentoo | `pilot-20261209T194948Z-fec820e6` | `40e3d9d9` | `29d54274` |
 
-The Gentoo package cycle passed. D06 remains open. The stock kernel has UFS write support disabled. The standing host has writable UFS. The lab administrator archived an old build target and supplied enough free space for a fresh release build.
+The Gentoo package cycle passed. The stock kernel has UFS write support disabled. The standing host has writable UFS. The lab administrator archived an old build target and supplied enough free space for a fresh release build.
 
 Standing Gentoo pilot `pilot-20261210T143624Z-00cbdcd0` used product `40e3d9d9` and suite `bf3608e1`. The eight base cases passed. D06 verified the pinned inputs and the native UFS1 mount. Its payload observer could not read the fixture parent at mode `0711`. The worker retired the fixture, restored the package state, and released the host lock. Offline replay reproduced all seven report files. Suite `af1ab940` gives the login user read access to that parent. The journal and mounted payload each use mode `0700`.
 
 Standing Gentoo repeat `pilot-20261210T154201Z-b2d38887` used the same product and suite `af1ab940`. B04 measured 14,043,545,600 available bytes and required 14,763,950,080 bytes on the working filesystem. It stopped before the release build. D06 remained blocked by that dependency. Three cases passed and six were blocked. The host released its lock. Offline replay reproduced all seven report files. For the next run, the lab administrator attached a separate scratch disk and assigned it as the work root in the private site file.
+
+Standing Gentoo repeat `pilot-20261210T160040Z-ec8892f6` used product `40e3d9d9` and suite `134bc8a3`. All nine cases passed. D06 verified the installed Portage artifact, the original UFS1 mount, and all five final file hashes. It released the native resources after each close. The worker restored the initial package state and released its host lock. Offline replay reproduced all seven report files.
 
 Stock OpenBSD pilot `pilot-20261209T173417Z-4b4f8731` used product `d05832e0` and suite `78fa50cf`. The Rust release build completed. During B04, the private VeraCrypt build used wxWidgets with Secret Service support. This added a runtime dependency chain through `libsecret` and GLib to `/usr/local/lib/libffi.so.2.7`. The product packaging check refused that path. B05, B06, and the installed cases stayed blocked. The host released its lock with clean state. A separate configure check with `--disable-secretstore` removed the Secret Service link flags. The full native package cycle remains open.
 
