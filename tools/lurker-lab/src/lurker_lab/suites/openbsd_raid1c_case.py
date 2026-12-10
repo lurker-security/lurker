@@ -17,9 +17,9 @@ from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_guard import administrator_python, root_path
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
-from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
+from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
                                      openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
-                                     openbsd_raid1c_passphrase_recipe)
+                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_survivor_recipe)
 from .openbsd_softraid_profile import read_softraid_file_profile
 from .private_cleanup import cleanup_private_trees
 from .storage_inventory import capture_storage
@@ -34,7 +34,9 @@ class OpenBSDRaid1c:
         recipes = {'O01': openbsd_raid1c_lifecycle_recipe, 'O03': openbsd_raid1c_input_refusal_recipe,
                    'V04': openbsd_raid1c_passphrase_recipe, 'V05': openbsd_raid1c_duplicate_recipe,
                    'V06': openbsd_raid1c_busy_recipe, 'V09': openbsd_raid1c_metadata_recipe}
-        expected = recipes[case.recipe['id']]()
+        identifier = case.recipe['id']
+        expected = (openbsd_raid1c_survivor_recipe(case.recipe['parameters']['survivor']) if identifier == 'O02'
+                    else recipes[identifier]())
         if (case.recipe != expected or case.planned['key'] != expected['key']
                 or case.retained or case.status != 'PASS' or identity.host_id != 'openbsd' or identity.system != 'OpenBSD'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid
@@ -53,6 +55,8 @@ class OpenBSDRaid1c:
         self.image, self.peer, self.descriptor = (self.sources / name for name in ('image', 'peer', 'image.raid1c.json'))
         self.close_dispatched = False
         self.members = None
+        self.survivor_slot = None
+        self.held = None
 
     def native(self, label, argv, *, cleanup=False, control_input=None):
         operation = self.case.cleanup_operation if cleanup else self.case.operation
@@ -95,11 +99,13 @@ class OpenBSDRaid1c:
         return records
 
     def observe_open(self, label, *, cleanup=False):
+        members = self.members if self.survivor_slot is None else {self.survivor_slot: self.members[self.survivor_slot]}
+        source = self.image if self.survivor_slot is None else members[self.survivor_slot]['path']
         if not owned_native_session(self.original_sessions, self.sessions(label + '-sessions', cleanup=cleanup),
-                                    self.image, str(self.target)):
+                                    source, str(self.target)):
             raise ValueError('Installed RAID1C session differs from the original fixture')
         argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', administrator_raid1c_observer_source()]
-        request = {'schema': 1, 'lock': self.owner, 'path': str(self.target), 'members': self.members}
+        request = {'schema': 1, 'lock': self.owner, 'path': str(self.target), 'members': members}
         snapshot = self.native(label, argv, cleanup=cleanup, control_input=json_bytes(request))
         return load_json(snapshot)
 
@@ -166,11 +172,14 @@ class OpenBSDRaid1c:
             os.close(directory)
 
     def hashes(self):
-        folder = open_mount_directory(str(self.sources))
-        try:
-            members = {name: storage_fixture_image_hash(folder, record, name=name) for name, record in self.original.items()}
-        finally:
-            os.close(folder)
+        members = {}
+        for name, record in self.original.items():
+            parent = self.held.parent if self.held is not None and name == self.held.name else self.sources
+            folder = open_mount_directory(str(parent))
+            try:
+                members[name] = storage_fixture_image_hash(folder, record, name=name)
+            finally:
+                os.close(folder)
         descriptor = bounded_regular_file(self.descriptor, 4096)
         if self.private_record(self.descriptor, image=False) != self.descriptor_record or descriptor != self.descriptor_bytes:
             raise ValueError('RAID1C descriptor changed during credential refusal')
@@ -271,6 +280,51 @@ class OpenBSDRaid1c:
         case.check('reopened-payload-match', self.payload(snapshot, write=False) == payload_digest)
         self.close('reopened-and-closed', 'reopen-close-exit', 'reopen-resources-released')
 
+    def restore_held_member(self):
+        held = self.held
+        missing = self.sources / held.name
+        record = self.original[missing.name]
+        if os.path.lexists(missing) or self.private_record(held, image=True) != record:
+            raise ValueError('The closed RAID1C member cannot return to its original path')
+        held.rename(missing)
+        self.held = None
+        held.parent.rmdir()
+        return self.private_record(missing, image=True) == record
+
+    def verify_survivor(self, password, original_fs, payload_digest):
+        case = self.case
+        slot = SURVIVOR_SLOTS[case.recipe['parameters']['survivor']]
+        active = Path(self.members[slot]['path'])
+        missing = self.peer if active == self.image else self.image
+        hold_dir = self.sources / 'held'
+        hold_dir.mkdir(mode=0o700)
+        held = hold_dir / missing.name
+        missing.rename(held)
+        self.held = held
+        initial = self.hashes()
+        case.check('only-assigned-member-present', not os.path.lexists(missing)
+                   and self.private_record(active, image=True) == self.original[active.name])
+        ordinary = ['mount', '--type', 'auto', str(self.image), str(self.target)]
+        result = case.private_operation('ordinary-open', [*self.sudo, self.binary, *ordinary], case.work,
+                                        self.environment, self.inputs, timeout_seconds=90)
+        terminal_check(case, 'ordinary-open-terminal-protocol', result)
+        matches = result['diagnostics']
+        case.check('ordinary-open-refused', result['exit'] == 1 and matches.get('missing-member') is True
+                   and (slot == '1' or matches.get('missing-file') is True))
+        case.check('ordinary-open-state-preserved', self.released('ordinary-refused') and initial == self.hashes()
+                   and not os.path.lexists(missing))
+        self.survivor_slot = slot
+        self.close_dispatched = False
+        command = ['mount', '--type', 'raid1c', '--degraded', str(active), str(self.target)]
+        self.terminal('degraded-open', command, ['Passphrase: '], password)
+        snapshot = self.observe_open('degraded-native-raid1c')
+        case.add_evidence('raid1c-degraded-native-volume', snapshot | {'original_survivor_slot': slot})
+        case.check('degraded-original-filesystem-and-survivor', snapshot['filesystem'] == original_fs
+                   and snapshot['array'].get('degraded') is True and set(snapshot['array']['vnodes']) == {slot})
+        case.check('degraded-payload-match', self.payload(snapshot, write=False) == payload_digest)
+        self.close('degraded-closed', 'degraded-close-exit', 'degraded-resources-released')
+        case.check('held-member-restored', self.restore_held_member())
+
     def refuse_member_and_keyfile(self):
         case = self.case
         initial = self.hashes()
@@ -317,6 +371,9 @@ class OpenBSDRaid1c:
         if identifier == 'V06':
             self.busy_close(snapshot, digest)
         self.close('closed', 'close-exit', 'native-resources-released')
+        if identifier == 'O02':
+            self.verify_survivor(password, snapshot['filesystem'], digest)
+            return
         if identifier == 'V04':
             self.wrong_passphrase(password)
         if identifier != 'V09':
@@ -338,6 +395,8 @@ class OpenBSDRaid1c:
             if not self.released('cleanup-released', cleanup=True):
                 return False
         if mount_root_metadata(self.target.lstat()) != self.underlay:
+            return False
+        if self.held is not None and not self.restore_held_member():
             return False
         self.target.rmdir()
         self.target.parent.rmdir()

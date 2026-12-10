@@ -78,9 +78,9 @@ from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_preferences_
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_preferences_recipe
-from .openbsd_raid1c_recipe import (openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
+from .openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
                                      openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
-                                     openbsd_raid1c_passphrase_recipe)
+                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_survivor_recipe)
 from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
@@ -286,6 +286,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
             additions.extend((openbsd_raid1c_lifecycle_recipe(), openbsd_raid1c_input_refusal_recipe()))
+            additions.extend(openbsd_raid1c_survivor_recipe(route) for route in SURVIVOR_SLOTS)
             additions.extend(openbsd_reader_recipe(filesystem, identifier)
                              for filesystem in READER_TOOLS for identifier in ("V03", "O05"))
         if suite == "netbsd":

@@ -7,6 +7,7 @@ from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
 OPERATION = 'openbsd-raid1c-metadata'
 REFUSAL_OPERATION = 'openbsd-raid1c-refusal'
 MIRROR_DUPLICATES = ('duplicate-original', 'duplicate-primary-hardlink', 'duplicate-peer-hardlink')
+SURVIVOR_SLOTS = {'primary-survives': '0', 'secondary-survives': '1'}
 REOPEN_CHECKS = (assertion('reopen-terminal-protocol'), assertion('reopen-exit', 0),
                  assertion('reopened-original-ffs2-and-members'), assertion('reopened-payload-match'),
                  assertion('reopen-close-exit', 0), assertion('reopen-resources-released'))
@@ -55,6 +56,29 @@ def openbsd_raid1c_lifecycle_recipe():
     checks.insert(before_close, assertion('written-payload-match'))
     before_final = next(index for index, item in enumerate(checks) if item['id'] == 'native-profiles-stable')
     checks[before_final:before_final] = REOPEN_CHECKS
+    return recipe
+
+
+def openbsd_raid1c_survivor_recipe(route):
+    if route not in SURVIVOR_SLOTS:
+        raise ValueError('O02 requires one original RAID1C survivor')
+    recipe = openbsd_raid1c_lifecycle_recipe()
+    recipe.update(id='O02', key=recipe['key'].replace('/O01/', '/O02/').removesuffix('/default') + '/' + route,
+                  operation=REFUSAL_OPERATION)
+    recipe['parameters'].update(survivor=route, private_diagnostics={'ordinary-open': {
+        'missing-member': 'Inspect RAID1C member' if route == 'primary-survives' else 'Source does not exist',
+        'missing-file': 'No such file or directory',
+    }})
+    checks = recipe['assertions']
+    first_reopen = next(index for index, item in enumerate(checks) if item['id'] == 'reopen-terminal-protocol')
+    recipe['assertions'] = checks[:first_reopen] + [
+        assertion('only-assigned-member-present'), assertion('ordinary-open-terminal-protocol'),
+        assertion('ordinary-open-refused'), assertion('ordinary-open-state-preserved'),
+        assertion('degraded-open-terminal-protocol'), assertion('degraded-open-exit', 0),
+        assertion('degraded-original-filesystem-and-survivor'), assertion('degraded-payload-match'),
+        assertion('degraded-close-exit', 0), assertion('degraded-resources-released'),
+        assertion('held-member-restored'), assertion('cleanup-complete'),
+    ]
     return recipe
 
 

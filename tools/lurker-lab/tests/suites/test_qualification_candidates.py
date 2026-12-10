@@ -239,6 +239,22 @@ class QualificationCandidateTests(unittest.TestCase):
                         row['assertions'].index('reopened-payload-match'))
         self.assertIn('reopen-resources-released', row['assertions'])
 
+    def test_openbsd_o02_requires_both_independent_installed_survivor_routes(self):
+        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd')
+        survivors = {row['key'].split('/')[-1]: row for row in rows if row['id'] == 'O02'}
+        self.assertEqual(set(survivors), {'primary-survives', 'secondary-survives'})
+        for route, row in survivors.items():
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['operation'], 'openbsd-raid1c-refusal')
+            self.assertEqual(recipe['parameters']['survivor'], route)
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            checks = row['assertions']
+            self.assertLess(checks.index('ordinary-open-state-preserved'), checks.index('degraded-open-exit'))
+            self.assertLess(checks.index('degraded-resources-released'), checks.index('held-member-restored'))
+        missing = survivors['secondary-survives']['key']
+        partial = [row for row in rows if row['key'] != missing]
+        self.assertIn('1 OpenBSD O02 survivor routes, starting with ' + missing, other_qualification_gaps(partial))
+
     def test_openbsd_o03_freezes_both_refusals_and_checks_preservation(self):
         catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd')
         [row] = [row for row in rows if row['id'] == 'O03']
