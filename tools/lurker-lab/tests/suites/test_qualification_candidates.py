@@ -76,7 +76,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertLess(checks.index('busy-consumer-admitted'), checks.index('busy-exit'))
                 self.assertLess(checks.index('busy-payload-unchanged'), checks.index('busy-consumer-released'))
                 self.assertLess(checks.index('busy-consumer-released'), checks.index('first-close-exit'))
-                for filesystem in ('btrfs', 'ext4', 'xfs'):
+                for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat'):
                     key = f'{host}/V02/{backend}/{filesystem}/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                     [row] = [item for item in rows if item['key'] == key]
                     self.assertIn('namespace-payload-move-file-between-parents', row['assertions'])

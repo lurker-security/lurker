@@ -12,6 +12,7 @@ from .encrypted_control import encrypted_control_unreferenced
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import administrator_loop_source, observe_linux_loop, storage_source_record
 from .linux_btrfs_identity import decode_btrfs_identity, linux_btrfs_identity
+from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_state import mount_inventory
 from .linux_xfs_identity import decode_xfs_superblock
@@ -22,7 +23,8 @@ from .storage_native_command import storage_native_command
 
 PLAIN_BASE = Path('/var/db/lurker-lab/plain-btrfs')
 IMAGE_BYTES = 512 * 1024**2
-FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F', '-t', 'ext4'), 'xfs': ('mkfs.xfs', '-q', '-f')}
+FORMATTERS = {'btrfs': ('mkfs.btrfs', '-q'), 'ext4': ('mkfs.ext4', '-q', '-F', '-t', 'ext4'),
+              'xfs': ('mkfs.xfs', '-q', '-f'), 'exfat': ('mkfs.exfat',)}
 
 
 def plain_tool(name):
@@ -43,8 +45,8 @@ def plain_mount_row(mountpoint):
 def plain_block_identity(claim, mount, loop, filesystem):
     if mount['filesystem_device'] != f"{os.major(loop['block_device'])}:{os.minor(loop['block_device'])}":
         raise ValueError('Plain Linux mount uses a different whole loop device')
-    decoder, offset, size = {'ext4': (decode_ext4_superblock, 1024, 1024),
-                              'xfs': (decode_xfs_superblock, 0, 512)}[filesystem]
+    decoder, offset, size = {'ext4': (decode_ext4_superblock, 1024, 1024), 'xfs': (decode_xfs_superblock, 0, 512),
+                             'exfat': (decode_exfat_boot_sector, 0, 512)}[filesystem]
     source = Path(claim['image'])
     parent = open_mount_directory(str(source.parent))
     try:
@@ -71,8 +73,10 @@ def plain_backing_observation(claim, row, kind='btrfs'):
     descriptor = open_mount_directory(claim['mountpoint'])
     try:
         mount = linux_mount_identity(claim['mountpoint'], descriptor)
+        ownership = (mount['root']['uid'] == claim['lock']['uid'] and mount['root']['gid'] == claim['gid']
+                     and mount['root']['mode'] == 0o40700) if kind == 'exfat' else mount['root']['uid'] == 0
         if (mount['source'] != source or mount['filesystem'] != kind or mount['readonly'] is not False
-                or mount['mount_id'] != str(row['id']) or mount['root']['uid'] != 0):
+                or mount['mount_id'] != str(row['id']) or not ownership):
             raise ValueError('Held backing directory differs from the assigned native mount row')
         request = {'schema': 1, 'lock': claim['lock'], 'image': claim['image'],
                    'expected_image': claim['source'], 'loop': source}
@@ -115,7 +119,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs'):
     base = PLAIN_BASE if filesystem == 'btrfs' else PLAIN_BASE.with_name('plain-' + filesystem)
     prefix = base / transaction
     if action == 'prepare':
-        program, *options = FORMATTERS[filesystem]
+        program, *format_options = FORMATTERS[filesystem]
         formatter, mount = plain_tool(program), plain_tool('mount')
         capacity = os.statvfs(base.parent)
         available = capacity.f_bavail * capacity.f_frsize
@@ -147,8 +151,11 @@ def plain_btrfs_operation(request, *, filesystem='btrfs'):
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': identity,
                      'mountpoint': str(mountpoint), 'underlay': mount_root_metadata(mountpoint.lstat()), 'gid': gid}
             save_record(claim_path, claim)
-            storage_native_command(journal, 'format-' + filesystem, [formatter, *options, str(image)])
-            storage_native_command(journal, 'mount-' + filesystem, [mount, '-t', filesystem, '-o', 'loop,nodev,nosuid,noexec',
+            storage_native_command(journal, 'format-' + filesystem, [formatter, *format_options, str(image)])
+            mount_options = 'loop,nodev,nosuid,noexec'
+            if filesystem == 'exfat':
+                mount_options += f",uid={owner['uid']},gid={gid},umask=0077"
+            storage_native_command(journal, 'mount-' + filesystem, [mount, '-t', filesystem, '-o', mount_options,
                                                                     str(image), str(mountpoint)])
         else:
             claim = load_json(root_path(claim_path).read_bytes())
@@ -187,7 +194,8 @@ def plain_btrfs_operation(request, *, filesystem='btrfs'):
             if action == 'prepare':
                 directory = mountpoint / 'data'
                 directory.mkdir(mode=0o700)
-                os.chown(directory, owner['uid'], claim['gid'])
+                if filesystem != 'exfat':
+                    os.chown(directory, owner['uid'], claim['gid'])
             receipt = {'schema': 1, 'transaction': transaction, 'status': 'ready',
                        'backing': backing, 'directory': plain_login_directory(claim, backing)}
             if action == 'prepare':
@@ -211,7 +219,7 @@ def administrator_plain_btrfs_source(filesystem='btrfs'):
         decode_btrfs_identity, linux_btrfs_identity, storage_native_command, encrypted_control_unreferenced,
         plain_tool, plain_mount_row, plain_backing_observation, plain_login_directory, plain_btrfs_operation)
     if filesystem != 'btrfs':
-        functions += (decode_ext4_superblock, decode_xfs_superblock, plain_block_identity)
+        functions += (decode_ext4_superblock, decode_xfs_superblock, decode_exfat_boot_sector, plain_block_identity)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += f'''
 try:

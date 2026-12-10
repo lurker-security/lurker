@@ -12,7 +12,7 @@ from lurker_lab.suites import linux_plain_btrfs as backing
 
 class LinuxPlainBackingTests(unittest.TestCase):
     def test_administrator_source_refuses_foreign_and_oversized_requests(self):
-        for filesystem in ('btrfs', 'ext4', 'xfs'):
+        for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat'):
             code = backing.administrator_plain_btrfs_source(filesystem)
             compile(code, '<plain-linux-backing>', 'exec')
             self.assertNotIn('lurker_lab.', code)
@@ -27,6 +27,26 @@ class LinuxPlainBackingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'different whole loop'):
                 backing.plain_block_identity({}, {'filesystem_device': '7:12'}, {'block_device': 1805}, 'ext4')
         opening.assert_not_called()
+
+    def test_exfat_backing_requires_the_private_projected_login_owner(self):
+        point = str(Path(self.enterContext(tempfile.TemporaryDirectory())).resolve())
+        claim = {'mountpoint': point, 'image': '/protected/backing.img', 'source': {'inode': 77},
+                 'lock': {'uid': 1001}, 'gid': 1002}
+        row = {'id': 14, 'source': '/dev/loop12', 'root': '/', 'filesystem': 'exfat',
+               'options': ['rw', 'nodev', 'nosuid', 'noexec']}
+        owner = {'uid': 1001, 'gid': 1002, 'mode': 0o40700}
+        mount = {'source': row['source'], 'filesystem': 'exfat', 'readonly': False, 'mount_id': '14', 'root': owner}
+        loop = {'loop': '/dev/loop12', 'readonly': False, 'autoclear': True, 'bytes': backing.IMAGE_BYTES}
+        geometry = {'filesystem_bytes': backing.IMAGE_BYTES, 'filesystem_id': '0123abcd'}
+        with (patch.object(backing, 'linux_mount_identity', return_value=mount) as mount_probe,
+              patch.object(backing, 'observe_linux_loop', return_value=loop),
+              patch.object(backing, 'plain_block_identity', return_value=geometry) as filesystem):
+            self.assertEqual(backing.plain_backing_observation(claim, row, 'exfat')['filesystem'], geometry)
+            filesystem.reset_mock()
+            mount_probe.return_value = mount | {'root': owner | {'mode': 0o40755}}
+            with self.assertRaisesRegex(ValueError, 'assigned native mount row'):
+                backing.plain_backing_observation(claim, row, 'exfat')
+            filesystem.assert_not_called()
 
     def test_capacity_refuses_before_creating_an_image_or_mountpoint(self):
         owner = {'uid': 1001}
