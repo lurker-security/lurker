@@ -18,7 +18,8 @@ from .mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_guard import administrator_python, root_path
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
 from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
-                                     openbsd_raid1c_metadata_recipe, openbsd_raid1c_passphrase_recipe)
+                                     openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
+                                     openbsd_raid1c_passphrase_recipe)
 from .openbsd_softraid_profile import read_softraid_file_profile
 from .private_cleanup import cleanup_private_trees
 from .storage_inventory import capture_storage
@@ -30,7 +31,8 @@ PAYLOAD = b'Lurker OpenBSD RAID1C refusal proof.\n'
 
 class OpenBSDRaid1c:
     def __init__(self, case, inputs, identity, package, owner):
-        recipes = {'V04': openbsd_raid1c_passphrase_recipe, 'V05': openbsd_raid1c_duplicate_recipe,
+        recipes = {'O01': openbsd_raid1c_lifecycle_recipe,
+                   'V04': openbsd_raid1c_passphrase_recipe, 'V05': openbsd_raid1c_duplicate_recipe,
                    'V06': openbsd_raid1c_busy_recipe, 'V09': openbsd_raid1c_metadata_recipe}
         expected = recipes[case.recipe['id']]()
         if (case.recipe != expected or case.planned['key'] != expected['key']

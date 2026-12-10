@@ -228,6 +228,17 @@ class QualificationCandidateTests(unittest.TestCase):
                     self.assertIn(f'reopened-{filesystem}-unrelated-access-denied', row['assertions'])
                 self.assertIn(f'{filesystem}-feature-observations-recorded', row['assertions'])
 
+    def test_openbsd_o01_plans_both_native_members_and_a_payload_reopen(self):
+        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd')
+        [row] = [row for row in rows if row['id'] == 'O01']
+        recipe = catalog['recipes'][row['recipe_sha256']]
+        self.assertEqual(recipe['parameters']['native_profile']['member_count'], 2)
+        self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+        self.assertLess(row['assertions'].index('written-payload-match'), row['assertions'].index('close-exit'))
+        self.assertLess(row['assertions'].index('reopened-original-ffs2-and-members'),
+                        row['assertions'].index('reopened-payload-match'))
+        self.assertIn('reopen-resources-released', row['assertions'])
+
     def test_dragonfly_go_replacement_requires_the_installed_control_and_native_fuse(self):
         from pathlib import Path
         from lurker_lab.suites.dragonfly_go_replacement import CHECKS, replacement_receipt

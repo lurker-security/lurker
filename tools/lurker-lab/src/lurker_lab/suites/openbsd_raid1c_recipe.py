@@ -1,4 +1,4 @@
-"""Freeze the OpenBSD RAID1C metadata and credential refusal cases."""
+"""Freeze the OpenBSD RAID1C lifecycle, metadata, and refusal cases."""
 
 from .catalog import assertion, key_for
 from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
@@ -44,6 +44,17 @@ def openbsd_raid1c_passphrase_recipe():
         assertion('wrong-passphrase-native-state-preserved'), assertion('wrong-passphrase-members-preserved'),
         *REOPEN_CHECKS,
     ]
+    return recipe
+
+
+def openbsd_raid1c_lifecycle_recipe():
+    recipe = openbsd_raid1c_metadata_recipe()
+    recipe.update(id='O01', key=recipe['key'].replace('/V09/', '/O01/'), suite='platform')
+    checks = recipe['assertions']
+    before_close = next(index for index, item in enumerate(checks) if item['id'] == 'close-exit')
+    checks.insert(before_close, assertion('written-payload-match'))
+    before_final = next(index for index, item in enumerate(checks) if item['id'] == 'native-profiles-stable')
+    checks[before_final:before_final] = REOPEN_CHECKS
     return recipe
 
 
