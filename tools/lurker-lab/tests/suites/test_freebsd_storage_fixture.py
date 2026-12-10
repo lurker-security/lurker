@@ -26,7 +26,9 @@ class FreeBSDFixtureControls(unittest.TestCase):
         self.enterContext(patch.object(control, 'root_path', side_effect=lambda path, *args: Path(path)))
         def directory(path, mode=0o700):
             path = Path(path)
-            path.mkdir(mode=mode, parents=True, exist_ok=True)
+            if not path.exists():
+                path.mkdir(mode=mode, parents=True)
+                path.chmod(mode)
             return path
         self.enterContext(patch.object(control, 'root_directory', side_effect=directory))
         self.enterContext(patch.object(control, 'save_record', side_effect=lambda path, value: Path(path).write_text(json.dumps(value))))
