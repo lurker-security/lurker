@@ -62,10 +62,17 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
         self.assertEqual(catalog['kind'], 'directory-metadata-pilot')
         profiles = [row for row in rows if row['id'] == 'V09']
-        self.assertEqual(len(profiles), 2 * len(hosts))
+        self.assertEqual(len(profiles), 2 * len(hosts) + len(LINUX))
         for host in hosts:
-            expected = {key for key in metadata_scope_keys(host) if key.split('/')[2] in ('gocryptfs', 'cryptomator')}
+            backends = ('gocryptfs', 'cryptomator', 'cryfs') if host in LINUX else ('gocryptfs', 'cryptomator')
+            expected = {key for key in metadata_scope_keys(host) if key.split('/')[2] in backends}
             self.assertEqual({row['key'] for row in profiles if row['host'] == host}, expected)
+        for row in profiles:
+            if '/cryfs/' in row['key']:
+                frozen = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(set(frozen['parameters']['private_diagnostics']['cryfs-profile']),
+                                 {'filesystem_version', 'cipher', 'block_size'})
+                self.assertLess(row['assertions'].index('cryfs-profile-exit'), row['assertions'].index('native-create-profile-match'))
         _, linux = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-directory')
         self.assertEqual([row for row in profiles if row['host'] in LINUX], [row for row in linux if row['id'] == 'V09'])
 

@@ -1,9 +1,11 @@
 """Read the public create profile from an assigned directory vault."""
 
+import hashlib
 import os
 import stat
+import struct
 
-from .catalog import assertion
+from .catalog import LINUX, assertion
 from .cryptomator_profile import cryptomator_create_profile
 from .file_objects import identity as file_identity
 from .gocryptfs_profile import gocryptfs_create_profile
@@ -14,10 +16,26 @@ PROFILE_READERS = {
     'gocryptfs': (gocryptfs_create_profile, ('gocryptfs.conf',)),
     'cryptomator': (cryptomator_create_profile, ('vault.cryptomator', 'masterkey.cryptomator')),
 }
+CRYFS_MAGIC = b'cryfs.config;1;scrypt\0'
+
+
+def cryfs_create_profile(packet):
+    """Read the pinned CryFS public envelope without decoding secret fields."""
+    if len(packet) != 1134 or not packet.startswith(CRYFS_MAGIC):
+        raise ValueError('CryFS configuration differs from the stable scrypt envelope')
+    # The length, N, r and p precede a 32-byte salt and the encrypted profile.
+    if struct.unpack_from('<QQII', packet, len(CRYFS_MAGIC)) != (48, 1048576, 4, 8):
+        raise ValueError('CryFS configuration differs from the pinned scrypt cost')
+    return {'format': 'cryfs', 'envelope_version': 1, 'kdf': 'scrypt', 'n': 1048576,
+            'r': 4, 'p': 8, 'salt_bytes': 32, 'config_sha256': hashlib.sha256(packet).hexdigest()}
+
+
+LINUX_PROFILE_READERS = PROFILE_READERS | {'cryfs': (cryfs_create_profile, ('cryfs.config',))}
 
 
 def directory_profile_recipe(preferences):
-    if preferences['id'] != 'R02' or preferences['parameters']['backend'] not in PROFILE_READERS:
+    readers = LINUX_PROFILE_READERS if preferences['host'] in LINUX else PROFILE_READERS
+    if preferences['id'] != 'R02' or preferences['parameters']['backend'] not in readers:
         raise ValueError('Directory create profile requires an assigned fixture and metadata reader')
     checks = preferences['assertions']
     profile_checks = [assertion('native-create-profile-match'), assertion('created-vault-closed')]
@@ -44,7 +62,7 @@ def read_profile_file(directory, metadata, leaf):
 
 
 def read_directory_profile(vault, expected, backing, backend):
-    reader, leaves = PROFILE_READERS[backend]
+    reader, leaves = LINUX_PROFILE_READERS[backend]
     parent_path = vault.parent
     if not parent_path.is_absolute() or '..' in parent_path.parts or str(parent_path) != backing['path']:
         raise ValueError('Create profile requires its assigned backing directory path')

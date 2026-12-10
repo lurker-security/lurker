@@ -11,7 +11,7 @@ from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphr
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS, linux_force_recipe
 from .linux_preferences import linux_preferences_recipe
-from .directory_profile import PROFILE_READERS, directory_profile_recipe
+from .directory_profile import LINUX_PROFILE_READERS, PROFILE_READERS, directory_profile_recipe
 from .linux_directory_profile import linux_directory_profile_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
 from .linux_directory_busy import linux_directory_busy_recipe
@@ -280,7 +280,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_wrong_credential_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_duplicate_recipe(host, backend) for backend in DIRECTORY_ENGINES)
             additions.extend(linux_directory_busy_recipe(host, backend) for backend in DIRECTORY_ENGINES)
-            additions.extend(linux_directory_profile_recipe(host, backend) for backend in PROFILE_READERS)
+            additions.extend(linux_directory_profile_recipe(host, backend) for backend in LINUX_PROFILE_READERS)
         if suite in {"storage", "implemented"}:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":
@@ -308,7 +308,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_metadata_recipe(host, *profile) for profile in VERACRYPT_METADATA_PROFILES)
         if suite == 'directory-metadata':
             if host in LINUX:
-                additions.extend(linux_directory_profile_recipe(host, backend) for backend in PROFILE_READERS)
+                additions.extend(linux_directory_profile_recipe(host, backend) for backend in LINUX_PROFILE_READERS)
             else:
                 preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
                 additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)
