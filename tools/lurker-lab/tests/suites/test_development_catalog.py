@@ -12,6 +12,21 @@ from test_schema import plan
 
 
 class DevelopmentCatalogTests(unittest.TestCase):
+    def test_directory_metadata_includes_the_assigned_cryfs_profiles_on_both_bsd_hosts(self):
+        from lurker_lab.suites.qualification_scope import metadata_scope_keys
+
+        hosts = ['dragonflybsd', 'openbsd']
+        registry = {host: supported_operations(host) for host in hosts}
+        catalog, rows = development_catalog(hosts, '1' * 64, registry, suite='directory-metadata')
+        profiles = [row for row in rows if row['id'] == 'V09' and '/cryfs/' in row['key']]
+        self.assertEqual({row['host'] for row in profiles}, set(hosts))
+        self.assertEqual(len(profiles), 2)
+        for row in profiles:
+            self.assertIn(row['key'], metadata_scope_keys(row['host']))
+            self.assertIn('file.cms-shared', required_capabilities(catalog['recipes'][row['recipe_sha256']]))
+            self.assertIn('native-create-profile-match', row['assertions'])
+            self.assertIn('created-vault-closed', row['assertions'])
+
     def test_linux_btrfs_selection_implements_both_frozen_v01_rows_per_linux_host(self):
         from lurker_lab.suites.qualification_scope import refusal_scope_keys, storage_scope_keys
 

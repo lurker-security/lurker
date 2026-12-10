@@ -6,6 +6,8 @@ from pathlib import Path
 from lurker_lab.common.records import sha256_file
 from .age_passphrase import terminal_check
 from .catalog import assertion
+from .cms_selection import select_provider
+from .cryfs_envelope import EXPECTED_FIELDS, CryFSMetadataCrypto, authenticated_create_profile
 from .cryfs_profile_close import BSD_PATHS, bsd_profile_command, profile_mount_options
 from .directory_profile import directory_profile_recipe, read_directory_profile
 from .mount_paths import mount_root_metadata
@@ -22,6 +24,41 @@ def cryfs_profile_recipe(preferences, *, cleanup_checks=3):
     recipe['assertions'][6:6] = [assertion('cryfs-profile-source-ready'), assertion('cryfs-profile-terminal-protocol'),
                                  assertion('cryfs-profile-exit', 0)]
     return recipe
+
+
+def offline_cryfs_profile_recipe(preferences):
+    recipe = directory_profile_recipe(preferences, authenticated_cryfs=True)
+    recipe['parameters'] = recipe['parameters'] | {'cryfs_metadata': dict(EXPECTED_FIELDS)}
+    return recipe
+
+
+def offline_cryfs_crypto(case, inputs):
+    selected = select_provider(inputs)
+    try:
+        if selected is None:
+            raise ValueError('Setup did not verify the native crypto library')
+        return CryFSMetadataCrypto(selected['library'])
+    except (OSError, ValueError, AttributeError) as error:
+        case.block('setup', {'capability': 'cryfs.metadata-crypto', 'problem': str(error)})
+
+
+def inspect_offline_cryfs_create_profile(runner, secret, crypto):
+    case = runner.case
+    runner.create_vault(secret)
+    underlay = mount_root_metadata(runner.point.lstat())
+    location = (runner.vault, runner.cipher, runner.backing['directory'], runner.backend)
+    try:
+        profile = read_directory_profile(*location, authenticate=lambda packet: authenticated_create_profile(packet, secret, crypto))
+        public_after = read_directory_profile(*location)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        profile, public_after = {'error_type': type(error).__name__}, {}
+    case.add_evidence('directory-create-profile', profile)
+    expected = case.recipe['parameters']['cryfs_metadata']
+    case.check('native-create-profile-match', bool(public_after) and profile == (public_after | expected))
+    case.check('created-vault-closed', not os.path.ismount(runner.point) and not runner.session_remains()
+               and underlay['uid'] == runner.identity.uid and underlay['mode'] == 0o40700
+               and mount_root_metadata(runner.point.lstat()) == underlay
+               and runner.backing_action('observe', 'profile-backing') == runner.backing)
 
 
 def native_cryfs_profile(runner, secret, backend, env, vault, target, *, platform_options=(), bsd_close=False):

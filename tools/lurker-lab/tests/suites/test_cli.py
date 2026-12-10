@@ -123,7 +123,7 @@ class ReportCommandTests(unittest.TestCase):
         self.assertIn("V01–V03 recipes", output.getvalue())
         self.assertIn("archlinux/V01/", output.getvalue())
         self.assertNotIn("V04–V08 recipes", output.getvalue())
-        self.assertIn("V09 recipes", output.getvalue())
+        self.assertNotIn("V09 recipes", output.getvalue())
         self.assertIn("V10 recipes", output.getvalue())
         self.assertIn("S06–S07 procedures", output.getvalue())
         self.assertIn("R01–R08 procedures", output.getvalue())

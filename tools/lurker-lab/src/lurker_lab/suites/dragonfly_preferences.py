@@ -4,6 +4,7 @@ import os
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .cryfs_profile import inspect_offline_cryfs_create_profile, offline_cryfs_crypto, offline_cryfs_profile_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
 from .directory_duplicate import directory_duplicate_recipe
@@ -29,11 +30,17 @@ def dragonfly_preferences_recipe(backend):
     return directory_preferences_recipe('dragonflybsd', backend, 'hammer2', OPERATION)
 
 
+def dragonfly_directory_profile_recipe(backend):
+    preferences = dragonfly_preferences_recipe(backend)
+    return offline_cryfs_profile_recipe(preferences) if backend == 'cryfs' else directory_profile_recipe(preferences)
+
+
 class DragonFlyPreferences(DirectoryPreferences):
     filesystem = 'hammer2'
 
-    def __init__(self, case, inputs, identity, state, owner):
+    def __init__(self, case, inputs, identity, state, owner, crypto=None):
         super().__init__(case, inputs, identity, state, owner)
+        self.cryfs_crypto = crypto
         if self.cli != '/usr/local/bin/lurker':
             raise ValueError('DragonFly preferences require the native installed CLI')
         try:
@@ -62,6 +69,11 @@ class DragonFlyPreferences(DirectoryPreferences):
 
     def session_remains(self):
         return bool(self.read('sessions')['sessions'])
+
+    def exercise_create_profile(self, secret):
+        if self.backend == 'cryfs':
+            return inspect_offline_cryfs_create_profile(self, secret, self.cryfs_crypto)
+        return super().exercise_create_profile(secret)
 
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
@@ -98,9 +110,10 @@ def dragonfly_preferences_case(case, inputs, identity, state, owner, archive=Non
     elif case.recipe['id'] == 'V07':
         expected = directory_destination_recipe(expected)
     elif case.recipe['id'] == 'V09':
-        expected = directory_profile_recipe(expected)
+        expected = dragonfly_directory_profile_recipe(case.recipe['parameters']['backend'])
     if (identity.system != 'DragonFly' or platform.system() != 'DragonFly' or identity.host_id != 'dragonflybsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('DragonFly preferences require the original assigned login and recipe')
-    return run_bsd_directory_case(DragonFlyPreferences(case, inputs, identity, state, owner), archive)
+    crypto = offline_cryfs_crypto(case, inputs) if expected['id'] == 'V09' and expected['parameters']['backend'] == 'cryfs' else None
+    return run_bsd_directory_case(DragonFlyPreferences(case, inputs, identity, state, owner, crypto), archive)

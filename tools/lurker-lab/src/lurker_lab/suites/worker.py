@@ -47,6 +47,10 @@ from .workspace import BuildInputs
 
 
 def required_capabilities(recipe):
+    if (recipe['operation'] in {'dragonfly-preferences', 'openbsd-preferences'}
+            and recipe['id'] == 'V09' and recipe['parameters']['backend'] == 'cryfs'):
+        return {'file.cms-shared'} | ({'setting.openbsd.memory-maps'} if recipe['host'] == 'openbsd'
+                                       else {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
     if recipe['operation'] in {'linux-userspace-veracrypt-refusal', 'linux-userspace-veracrypt-file'}:
         return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'}
     if recipe['operation'] == 'release-build':

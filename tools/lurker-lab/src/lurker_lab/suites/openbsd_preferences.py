@@ -4,6 +4,7 @@ import os
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .cryfs_profile import inspect_offline_cryfs_create_profile, offline_cryfs_crypto, offline_cryfs_profile_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
 from .directory_duplicate import directory_duplicate_recipe
@@ -24,11 +25,16 @@ def openbsd_preferences_recipe():
     return directory_preferences_recipe('openbsd', 'cryfs', 'ufs2', OPERATION)
 
 
+def openbsd_cryfs_profile_recipe():
+    return offline_cryfs_profile_recipe(openbsd_preferences_recipe())
+
+
 class OpenBSDPreferences(DirectoryPreferences):
     filesystem = 'ufs2'
 
-    def __init__(self, case, inputs, identity, state, owner):
+    def __init__(self, case, inputs, identity, state, owner, crypto=None):
         super().__init__(case, inputs, identity, state, owner)
+        self.cryfs_crypto = crypto
         if self.cli != '/usr/local/bin/lurker':
             raise ValueError('OpenBSD preferences require the native installed CLI')
         try:
@@ -54,6 +60,9 @@ class OpenBSDPreferences(DirectoryPreferences):
 
     def session_remains(self):
         return bool(self.read('sessions')['sessions'])
+
+    def exercise_create_profile(self, secret):
+        return inspect_offline_cryfs_create_profile(self, secret, self.cryfs_crypto)
 
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
@@ -89,8 +98,11 @@ def openbsd_preferences_case(case, inputs, identity, state, owner, archive=None)
         expected = directory_busy_recipe(expected)
     elif case.recipe['id'] == 'V07':
         expected = directory_destination_recipe(expected)
+    elif case.recipe['id'] == 'V09':
+        expected = openbsd_cryfs_profile_recipe()
     if (identity.system != 'OpenBSD' or platform.system() != 'OpenBSD' or identity.host_id != 'openbsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('OpenBSD preferences require the original assigned login and recipe')
-    return run_bsd_directory_case(OpenBSDPreferences(case, inputs, identity, state, owner), archive)
+    crypto = offline_cryfs_crypto(case, inputs) if expected['id'] == 'V09' else None
+    return run_bsd_directory_case(OpenBSDPreferences(case, inputs, identity, state, owner, crypto), archive)

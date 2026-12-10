@@ -61,7 +61,7 @@ def read_profile_file(directory, metadata, leaf):
         os.close(descriptor)
 
 
-def read_directory_profile(vault, expected, backing, backend):
+def read_directory_profile(vault, expected, backing, backend, *, authenticate=None):
     reader, leaves = DIRECTORY_PROFILE_READERS[backend]
     parent_path = vault.parent
     if not parent_path.is_absolute() or '..' in parent_path.parts or str(parent_path) != backing['path']:
@@ -83,7 +83,7 @@ def read_directory_profile(vault, expected, backing, backend):
                     or any(observed != file_identity(os.stat(leaf, dir_fd=directory, follow_symlinks=False))
                            for leaf, (_, observed) in observations.items())):
                 raise ValueError('Directory metadata changed before the observation was complete')
-            return reader(*(packet for packet, _ in observations.values()))
+            return (authenticate or reader)(*(packet for packet, _ in observations.values()))
         finally:
             os.close(directory)
     finally:

@@ -11,7 +11,7 @@ from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphr
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS, linux_force_recipe
 from .linux_preferences import linux_preferences_recipe
-from .directory_profile import DIRECTORY_PROFILE_READERS, PROFILE_READERS, directory_profile_recipe
+from .directory_profile import DIRECTORY_PROFILE_READERS
 from .linux_directory_profile import linux_directory_profile_recipe
 from .linux_directory_lifecycle import linux_directory_lifecycle_recipe
 from .linux_directory_busy import linux_directory_busy_recipe
@@ -21,7 +21,7 @@ from .linux_directory_wrong_credential import linux_directory_wrong_credential_r
 from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe)
-from .dragonfly_preferences import dragonfly_preferences_recipe
+from .dragonfly_preferences import dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
 from .directory_duplicate import directory_duplicate_recipe
@@ -74,7 +74,7 @@ from .netbsd_mapping_recipe import netbsd_mapping_recipe
 from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_preferences_recipe
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
-from .openbsd_preferences import openbsd_preferences_recipe
+from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_preferences_recipe
 from .openbsd_raid1c_recipe import (openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
                                      openbsd_raid1c_metadata_recipe, openbsd_raid1c_passphrase_recipe)
 from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
@@ -131,7 +131,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | BSD_STORAGE_HOSTS
-DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'netbsd', 'dragonflybsd', 'macos'}
+DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -182,7 +182,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite == 'linux-userspace-veracrypt' and not set(hosts) <= LINUX:
         raise ValueError('Login-user VeraCrypt selection requires Linux hosts')
     if suite == 'directory-metadata' and not set(hosts) <= DIRECTORY_METADATA_HOSTS:
-        raise ValueError('Directory metadata selection requires a Linux, FreeBSD, NetBSD, DragonFly or macOS host')
+        raise ValueError('Directory metadata selection requires a supported host')
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
         raise ValueError("cross-mode development selection requires Linux hosts")
     if suite == "linux-force" and not set(hosts) <= LINUX:
@@ -359,8 +359,10 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             elif host == 'freebsd':
                 additions.extend(freebsd_directory_profile_recipe(backend) for backend in DIRECTORY_PROFILE_READERS)
                 additions.extend(freebsd_pefs_metadata_recipe(credential) for credential in ('passphrase', 'keyfile'))
-            else:
-                additions.extend(directory_profile_recipe(dragonfly_preferences_recipe(backend)) for backend in PROFILE_READERS)
+            elif host == 'openbsd':
+                additions.append(openbsd_cryfs_profile_recipe())
+            elif host == 'dragonflybsd':
+                additions.extend(dragonfly_directory_profile_recipe(backend) for backend in DIRECTORY_PROFILE_READERS)
         if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
