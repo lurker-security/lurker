@@ -40,3 +40,9 @@ Ubuntu Apply installed one rebuilt Linux filesystem helper. Repeat Apply and Ver
 NetBSD and FreeBSD reported ready. NetBSD passed the package cycle with product `29af1edf` in round `pilot-20261210T094303Z-9b12be25`. FreeBSD passed the package cycle with product `ff6bfb9f` in round `pilot-20261210T145126Z-8385d079`. The FreeBSD repeat also verified the setup after the V10 reboot.
 
 OpenBSD reported ready. The package cycle stays open because the native packaging check rejected a VeraCrypt runtime dependency. See the [OpenBSD results in the completion checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md).
+
+## Capacity
+
+Stock Debian Apply `20261210T163639Z-b980a374` used tool revision `dfba5a32`. The lab operator assigned a temporary source filesystem with 134,217,728 available bytes. Setup required 2,147,483,648 bytes on that filesystem. It reported the source path, both byte counts, the host and boot identities, and the requested product revision. It exited 2 before it cloned or changed packages. The package inventory hash stayed the same, and the host lock was released. The lab operator removed the temporary filesystem.
+
+Standing Gentoo B04 also stopped before it used a working filesystem with less than the required space. A later run used an operator-provided scratch disk and passed D06. See the [Gentoo results in the completion checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md).
