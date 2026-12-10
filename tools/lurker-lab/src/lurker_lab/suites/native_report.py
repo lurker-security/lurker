@@ -8,6 +8,7 @@ from .bundles import publish_manifest, verify_bundle
 from .collection import ingest
 from .frozen import freeze_archive, verify_archive
 from .publication import publish_snapshot, replay_snapshot
+from .schema import timestamp
 
 
 def publish_host_report(archive, host, facts, destination, cutoff):
@@ -31,7 +32,9 @@ def publish_host_report(archive, host, facts, destination, cutoff):
         raise ValueError("native case evidence did not enter its local snapshot")
     inputs = [accepted if name == host else {"host": name, "manifest_sha256": None, "transfer": "missing", "reason": "no-host"}
               for name in plan["hosts"]]
-    publish_snapshot(local, inputs, cutoff)
+    # The coordinator can create the round just ahead of the target clock.
+    # The snapshot starts at the round boundary. The receipts keep their native times.
+    publish_snapshot(local, inputs, max(cutoff, plan["created"], key=timestamp))
     results = replay_snapshot(local, scope=host)
     closed = verify_bundle(local / "hosts" / host / base.manifest_sha256, plan["round"], host, plan_sha, base.manifest_sha256)
     for name in sorted(closed.files):

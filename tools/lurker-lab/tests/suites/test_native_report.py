@@ -36,3 +36,14 @@ class NativeHostPublicationTests(unittest.TestCase):
         report.write_bytes(report.read_bytes() + b"changed")
         with self.assertRaisesRegex(ValueError, "bytes differ"):
             verify_bundle(self.destination, self.fixture.plan["round"], "debian", self.fixture.frozen["plan_sha256"], result["manifest_sha256"])
+
+    def test_native_snapshot_can_publish_when_target_clock_is_behind_round_start(self):
+        result = publish_host_report(self.fixture.root, "debian", self.facts, self.destination,
+                                     "2025-12-31T23:59:59.000Z")
+        plan = self.fixture.plan
+        self.assertEqual(result["results"]["cutoff"], plan["created"])
+        native = self.destination / "native" / plan["round"]
+        self.assertEqual(replay_snapshot(native, scope="debian"), result["results"])
+        bundle = verify_bundle(self.destination, plan["round"], "debian", self.fixture.frozen["plan_sha256"],
+                               result["manifest_sha256"])
+        self.assertEqual(bundle.read("host.json"), (self.facts / "host.json").read_bytes())
