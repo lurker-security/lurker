@@ -36,6 +36,7 @@ For the Y08 development control, set `control` to the absolute path of an admini
 The `--suite bsd-file-storage` selection includes Y08 on DragonFly BSD. It builds and installs the native package. The test login writes and synchronizes a fixed exchange file. The suite checks the FAT32 geometry and caller ownership before and after reopen. It verifies the original file hash and normal release. The suite reads the FAT32 boot sector through the verified mapper with administrator authority.
 For the development CLI and helper component tests in `product.py`, use `--fixture-root` to select the assigned plain filesystem for the ciphertext. Use `--mount-root` to select a separate parent directory for the plaintext mountpoints. Use `--payload` to select the directory of fixed payload files for both frontends.
 For the source and target replacement controls in `recovery.py`, use `--fixture-root` to select the assigned directory for disposable files.
+The `--suite bsd-directory-storage` selection includes Y05 on DragonFly BSD. The worker uses the installed gocryptfs engine and helper with a private fixture. It verifies the same native FSID after each replacement attempt. It checks the replacement sentinel, the refused startup, and the original storage inventory after the last close.
 Use the [CryFS component recipe](../recipes/dragonfly-retained-fixes.json) for the block publication and workspace controls.
 Verify the private Java runtime and stock libfuse2 route for Cryptomator.
 Exclude full-storage workloads and kernel-panic reproduction.
