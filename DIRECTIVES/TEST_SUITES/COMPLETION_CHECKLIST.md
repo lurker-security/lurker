@@ -177,6 +177,8 @@ Stock openSUSE control `opensuse-native-luks1-btrfs-device.VrpDAd` used suite `d
 
 Stock openSUSE installed pilot `pilot-20261210T182434Z-42c2c64e` used product `a9086a00` and suite `86a809d5`. It stopped at the original device prompt check during LUKS1 creation. It sent no credential. Seven cases passed, two failed, and eight stayed blocked. The lab stopped the original waiting format process, retired the verified loop, restored the initial package state, and released the host lock. Offline replay reproduced all seven report files. The repeat uses the corrected prompt check.
 
+Stock openSUSE repeat `pilot-20261210T184424Z-366e2f31` used the same product and suite `fa85c583`. All seventeen cases passed. Three LUKS1 device cases verified Btrfs, ext4, and XFS on their original mappers. Each verified the namespace changes, final hashes, both accounts, and complete resource release. B06 restored the initial package state. The worker released the host lock. Offline replay reproduced all seven report files.
+
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
 Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
