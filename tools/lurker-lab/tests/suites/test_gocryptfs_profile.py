@@ -35,6 +35,7 @@ class GocryptfsProfileTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 gocryptfs_create_profile(json.dumps(self.record | change).encode())
 
+    @unittest.skipUnless(hasattr(os, 'O_PATH'), 'requires native Linux directory traversal')
     def test_only_an_owned_private_file_inside_the_admitted_directory_is_read(self):
         with tempfile.TemporaryDirectory() as root:
             vault = Path(root).resolve()
@@ -53,3 +54,27 @@ class GocryptfsProfileTests(unittest.TestCase):
             config.chmod(0o664)
             with self.assertRaisesRegex(ValueError, 'protected regular file'):
                 read_linux_directory_profile(vault, expected, os.getuid(), os.getgid(), 'gocryptfs')
+
+    @unittest.skipUnless(hasattr(os, 'O_PATH') and os.geteuid() > 0, 'requires a native Linux login')
+    def test_profile_read_can_traverse_an_unlistable_parent_without_following_links(self):
+        with tempfile.TemporaryDirectory() as root:
+            parent = Path(root).resolve() / 'unlistable'
+            parent.mkdir(mode=0o700)
+            vault = parent / 'vault'
+            vault.mkdir(mode=0o700)
+            config = vault / 'gocryptfs.conf'
+            config.write_text(json.dumps(self.record))
+            config.chmod(0o600)
+            alias = parent / 'alias'
+            alias.symlink_to(vault, target_is_directory=True)
+            expected = mount_root_metadata(vault.lstat())
+            parent.chmod(0o111)
+            try:
+                with self.assertRaises(PermissionError):
+                    os.listdir(parent)
+                observed = read_linux_directory_profile(vault, expected, os.getuid(), os.getgid(), 'gocryptfs')
+                self.assertEqual(observed['format'], 'gocryptfs')
+                with self.assertRaises(OSError):
+                    read_linux_directory_profile(alias, expected, os.getuid(), os.getgid(), 'gocryptfs')
+            finally:
+                parent.chmod(0o700)

@@ -1,7 +1,7 @@
 """Open canonical directory components without following a mount-path link."""
 
 
-def open_mount_directory(value):
+def open_mount_directory(value, *, traverse_only=False):
     import os
     from pathlib import Path
     if not isinstance(value, str) or '\x00' in value or len(os.fsencode(value)) > 4096:
@@ -9,7 +9,8 @@ def open_mount_directory(value):
     path = Path(value)
     if not path.is_absolute() or str(path) != value or '..' in path.parts:
         raise ValueError('mount path is not a canonical absolute directory')
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    access = os.O_PATH if traverse_only else os.O_RDONLY
+    flags = access | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
     descriptor = os.open('/', flags)
     try:
         for name in path.parts[1:]:

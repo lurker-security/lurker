@@ -49,7 +49,7 @@ def read_profile_file(directory, metadata, leaf):
 
 def read_linux_directory_profile(vault, expected, uid, gid, backend):
     reader, leaves = PROFILE_READERS[backend]
-    directory = open_mount_directory(str(vault))
+    directory = open_mount_directory(str(vault), traverse_only=True)
     try:
         if (mount_root_metadata(os.fstat(directory)) != expected or expected['mode'] != 0o40700
                 or (expected['uid'], expected['gid']) != (uid, gid)):
