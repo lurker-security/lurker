@@ -58,20 +58,23 @@ class StorageOptionControls(unittest.TestCase):
             else:
                 self.assertNotIn('refusal_prompts', recipe['parameters'])
 
-    def test_bsd_file_refusals_use_the_native_single_file_routes(self):
+    def test_bsd_file_refusals_cover_the_native_file_routes(self):
         hosts = ('dragonflybsd', 'freebsd', 'netbsd', 'openbsd')
         registry = {host: supported_operations(host) for host in hosts}
         catalog, rows = development_catalog(hosts, '1' * 64, registry, suite='storage-options')
         refusals = [row for row in rows if row['id'] == 'V07' and '/inner/' in row['key']]
         expected = {key for host in hosts for key in refusal_scope_keys(host)
-                    if '/V07/' in key and '/inner/' in key and '/raid1c/' not in key}
-        self.assertEqual(len(refusals), 7)
+                    if '/V07/' in key and '/inner/' in key}
+        self.assertEqual(len(refusals), 8)
         self.assertEqual({row['key'] for row in refusals}, expected)
         for row in refusals:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'bsd-file-destination-refusal')
             self.assertFalse(recipe['parameters']['force'])
             self.assertIn('no-active-create-lease', row['assertions'])
+            if '/raid1c/' in row['key']:
+                self.assertIn('RAID1C never replaces existing member files',
+                              recipe['parameters']['private_diagnostics']['refuse']['existing-destination'])
 
     @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')
     def test_shared_mac_records_policy_before_creating_or_opening_a_fixture(self):
