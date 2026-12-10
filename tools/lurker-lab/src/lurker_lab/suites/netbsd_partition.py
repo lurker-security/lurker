@@ -90,7 +90,7 @@ def node_identity(path, *, block=False):
     return {'device': info.st_dev, 'inode': info.st_ino, 'rdev': info.st_rdev}
 
 
-def assigned_partition(assignment):
+def assigned_partition(assignment, *, mounted_on=None):
     if platform.system() != 'NetBSD' or os.geteuid() != 0:
         raise ValueError('the assigned wedge check requires a native NetBSD administrator')
     partition_uuid = UUID(assignment['partition_uuid'])
@@ -139,6 +139,7 @@ def assigned_partition(assignment):
                              'index': index, 'offset_bytes': offset * sector, 'length_bytes': size, 'sector_bytes': sector})
         if len(selected) != 1:
             raise ValueError('the assigned GPT UUID does not identify one native FFS data wedge')
+        result, = selected
         related = {disk, *siblings}
         related_paths = {'/dev/' + item for name in related for item in (name, 'r' + name)}
         related_paths.update('/dev/' + prefix + disk + suffix for prefix in ('', 'r') for suffix in 'abcdefghijklmnop')
@@ -147,21 +148,39 @@ def assigned_partition(assignment):
         swaps = native_output('/sbin/swapctl', '-s')
         if swaps != 'no swap devices configured\n':
             swaps = native_output('/sbin/swapctl', '-l')
-        mappings = native_output('/sbin/cgdconfig', '-lv')
-        mapped_sources = {field.rstrip(',').removeprefix('/dev/') for field in mappings.split()}
+        mappings = native_output('/sbin/cgdconfig', '-lv').splitlines()
+        active_mapping = None
+        if mounted_on is not None:
+            wedge = Path(result['source']).name
+            matches = [(row, match[1]) for row in mappings
+                       if (match := re.fullmatch(rf'(cgd(?:0|[1-9][0-9]{{0,4}})): {wedge} aes-xts', row))]
+            if len(matches) != 1:
+                raise ValueError('the original GPT wedge lacks its one native AES-XTS mapping')
+            row, unit = matches[0]
+            mappings.remove(row)
+            mapped_path = '/dev/' + unit + 'd'
+            expected_mounts = [mount for mount in mounts if mount['target'] == mounted_on or mount['source'] == mapped_path]
+            if (len(expected_mounts) != 1 or expected_mounts[0]['target'] != mounted_on
+                    or expected_mounts[0]['source'] != mapped_path or expected_mounts[0]['type'] != 'ffs'
+                    or 'log' not in expected_mounts[0]['flags'] or 'read-only' in expected_mounts[0]['flags']):
+                raise ValueError('the original CGD mapping has no writable WAPBL mount at the assigned target')
+            active_mapping = {'unit': unit, 'path': mapped_path, 'mount': expected_mounts[0]}
+        mapped_sources = {field.rstrip(',').removeprefix('/dev/') for row in mappings for field in row.split()}
         if (not root or root in related or root in related_paths or sum(row['target'] == '/' for row in mounts) != 1
                 or any(row['source'] in related_paths for row in mounts)
                 or any(row.split() and row.split()[0] in related_paths for row in swaps.splitlines())
                 or related & mapped_sources or any(path.removeprefix('/dev/') in mapped_sources for path in related_paths)):
             raise ValueError('the assigned disk or one of its wedges is active')
-        result, = selected
         nodes = [disk_path, *sorted('/dev/' + prefix + sibling for sibling in siblings for prefix in ('', 'r'))]
         references = native_output('/usr/bin/fstat', *nodes).splitlines()
         if len(references) != 1 or references[0].split()[:3] != ['USER', 'CMD', 'PID']:
             raise ValueError('a process still holds a device node on the assigned disk')
-        return result | {'disk': disk_path, 'serial': serial, 'transport': transport, 'disk_bytes': disk_bytes,
-                         'disk_node': node_identity(disk_path), 'source_node': node_identity(result['source'], block=True),
-                         'raw_node': node_identity(result['raw'])}
+        observation = result | {'disk': disk_path, 'serial': serial, 'transport': transport, 'disk_bytes': disk_bytes,
+                                'disk_node': node_identity(disk_path), 'source_node': node_identity(result['source'], block=True),
+                                'raw_node': node_identity(result['raw'])}
+        if active_mapping is not None:
+            observation['mapping'] = active_mapping
+        return observation
 
     original = snapshot()
     if snapshot() != original:

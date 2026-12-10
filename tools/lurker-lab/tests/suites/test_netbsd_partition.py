@@ -65,3 +65,13 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: aes-xts, 512 bits, backing disk: dk2\n'
         with self.assertRaisesRegex(ValueError, 'active'):
             assigned_partition(ASSIGNMENT)
+
+    def test_only_the_assigned_writable_cgd_mount_can_hold_the_wedge(self):
+        self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: dk2 aes-xts\n'
+        self.native['/sbin/mount',] += '/dev/cgd0d on /fixture type ffs (log, local)\n'
+        self.assertEqual(assigned_partition(ASSIGNMENT, mounted_on='/fixture')['mapping']['path'], '/dev/cgd0d')
+        with self.assertRaisesRegex(ValueError, 'no writable WAPBL mount'):
+            assigned_partition(ASSIGNMENT, mounted_on='/different')
+        self.native['/sbin/cgdconfig', '-lv'] += 'cgd1: dk3 aes-xts\n'
+        with self.assertRaisesRegex(ValueError, 'active'):
+            assigned_partition(ASSIGNMENT, mounted_on='/fixture')
