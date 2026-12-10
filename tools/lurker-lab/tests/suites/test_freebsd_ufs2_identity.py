@@ -37,6 +37,14 @@ class FreeBSDUfs2IdentityControls(unittest.TestCase):
         changed = changed.replace('fsmnt\t', 'fsmnt\t/another/observed/mount')
         self.assertEqual(self.observe(changed), self.observe())
 
+    def test_plain_ufs2_requires_the_full_memory_disk_and_its_own_superblock_geometry(self):
+        plain = LISTING.replace('size\t131071', 'size\t131072')
+        observed = freebsd_ufs2_identity(plain, 536870912, plain=True)
+        self.assertEqual((observed['bytes'], observed['fragments']), (536870912, 131072))
+        for content, size in ((LISTING, 536870912), (plain, 536866816)):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                freebsd_ufs2_identity(content, size, plain=True)
+
     def test_different_format_or_zero_filesystem_id_is_refused(self):
         for before, after in [('19540119 (UFS2)', '11954 (UFS1)'), ('6b18db9c', '00000000'),
                               ('12b32089', '00000000'), ('65536', '8192')]:

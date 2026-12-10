@@ -1,11 +1,12 @@
 """Read stable UFS2 superblock facts from bounded native dumpfs output."""
 
 
-def freebsd_ufs2_identity(content, provider_bytes):
+def freebsd_ufs2_identity(content, provider_bytes, *, plain=False):
     import re
     import sys
-    if type(provider_bytes) is not int or provider_bytes != 536866816:
-        raise ValueError('FreeBSD UFS2 smoke identity requires its complete GELI extent')
+    expected_bytes = 536870912 if plain else 536866816
+    if type(plain) is not bool or type(provider_bytes) is not int or provider_bytes != expected_bytes:
+        raise ValueError('FreeBSD UFS2 identity requires the complete extent of the selected fixture')
     if not isinstance(content, str) or not 0 < len(content.encode('utf-8')) <= 65536:
         raise ValueError('FreeBSD UFS2 superblock observation exceeds its bound')
     patterns = {
