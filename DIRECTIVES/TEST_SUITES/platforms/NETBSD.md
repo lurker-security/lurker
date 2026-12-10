@@ -55,7 +55,9 @@ N02 checks the wedge before create, binds its original root-owned CGD recovery r
 
 V01 starts with a fresh CGD vault on the same assigned wedge. It runs the namespace actions after the first write. After the last reopen, it verifies the payload, checks access for the owner and a separate account, and records WAPBL, clone, and ACL observations. Both cases verify the assigned wedge again before each close.
 
-The staged CLI control `netbsd-n02-staged-control.wOjtTY` used product `29af1edf` from an archived pkgsrc package. It created CGD on the assigned data partition. During explicit open, `cgdconfig` identified the original wedge. Auto reopened the data and all five control hashes matched. The UUID-keyed recovery record kept the same digest. Normal close restored the native storage inventory and released the host lock. The installed-package pilot remains open.
+The staged CLI control `netbsd-n02-staged-control.wOjtTY` used product `29af1edf` from an archived pkgsrc package. It created CGD on the assigned data partition. During explicit open, `cgdconfig` identified the original wedge. Auto reopened the data and all five control hashes matched. The UUID-keyed recovery record kept the same digest. Normal close restored the native storage inventory and released the host lock.
+
+Installed pilot `pilot-20261210T214509Z-ae70e0d4` used product `29af1edf` and suite `0ba221fc`. N02 stopped when the suite refused its pinned inputs. The case stopped before it created the fixture. The missing Bitcoin PDF blocked E01. The socket buffer limit blocked N03 and N04. Nine cases passed. B06 restored the package state, and the host released its lock. Offline replay reproduced all seven report files. Suite `d34f22fa` permits the original pinned inputs for N02 and the separate V01 wedge case.
 
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
 Use `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md` for the exact host prerequisites.
