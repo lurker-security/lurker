@@ -59,6 +59,8 @@ CryFS control `bsd-cryfs-envelope-native.GCntoj` used suite `be87e098` on stock 
 
 Stock DragonFly BSD directory metadata pilot `pilot-20261210T172641Z-58c29d32` used product `223bfa40` and suite `8ca16300`. All eleven cases passed. The three V09 cases verified metadata for CryFS, gocryptfs, and Cryptomator on plain HAMMER2. The CryFS case authenticated the configuration that the installed package created and read its fixed cipher, format, and block size. B06 restored the initial package state. The worker released the host lock. Offline replay reproduced all seven report files.
 
+Standing DragonFly BSD pilot `pilot-20261210T190721Z-e3a20413` used product `223bfa40` and suite `3eceaa10`. B04 required 13,690,208,256 bytes on its working filesystem. It measured 12,388,794,368 available bytes and stopped before the release build. Y05 remained blocked because the candidate package was unavailable. Three cases passed and nine were blocked. The host released its lock. Offline replay reproduced all seven report files.
+
 ### Build, install, and restore
 
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
