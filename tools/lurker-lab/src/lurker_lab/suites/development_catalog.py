@@ -81,6 +81,7 @@ from .linux_destination_recipe import LINUX_DESTINATION_ROUTES, linux_destinatio
 from .linux_keyslot_payload import keyslot_payload_recipe
 from .linux_keyslots_recipe import linux_keyslots_recipe
 from .linux_cross_mode import cross_mode_recipe
+from .linux_userspace_btrfs import linux_userspace_btrfs_recipe
 from .linux_userspace_veracrypt import linux_userspace_veracrypt_recipe
 from .linux_tagged_mount import tagged_mount_recipe
 from .wayland_recipe import wayland_recipe
@@ -316,6 +317,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'linux-veracrypt-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in VERACRYPT_METADATA_PROFILES)
         if suite == 'linux-userspace-veracrypt':
+            additions.append(linux_userspace_btrfs_recipe(host))
             additions.extend(linux_userspace_veracrypt_recipe(host, identifier) for identifier in ('V04', 'V05', 'V06'))
         if suite == 'directory-metadata':
             if host in LINUX:

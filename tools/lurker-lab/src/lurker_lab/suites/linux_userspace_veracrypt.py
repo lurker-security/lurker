@@ -62,7 +62,7 @@ def linux_userspace_veracrypt_recipe(host, identifier='V04'):
             'parameters': {'private_diagnostics': diagnostic}, 'assertions': checks}
 
 
-class UserspaceVeraCryptRefusal:
+class UserspaceVeraCrypt:
     def __init__(self, case, inputs, identity, state):
         self.case, self.inputs, self.identity = case, inputs, identity
         self.binary = installed_candidate(case, state)
@@ -96,7 +96,7 @@ class UserspaceVeraCryptRefusal:
         value = storage_source_record(self.source.lstat())
         if (value['uid'], value['gid'], value['mode'], value['links'], value['bytes']) != (
                 self.identity.uid, os.getgid(), 0o100600, links, IMAGE_BYTES):
-            raise ValueError('VeraCrypt refusal requires its original private regular file')
+            raise ValueError('The VeraCrypt case requires its original private regular file')
         return value
 
     def observe(self, label, *, cleanup=False, alias=None):
@@ -129,6 +129,7 @@ class UserspaceVeraCryptRefusal:
         if (mount['mount_id'] != str(reference[0]) or mount['readonly'] or mount['root']['uid'] != self.identity.uid
                 or mount['namespace'] != self.before['mount_namespace']):
             raise ValueError('VeraCrypt held mount differs from the original login-user session')
+        self.raw_mount_id = reference[1]
         self.case.add_evidence(label + '-mount', {'mount': mount, 'raw_mount_id': reference[1], 'source': self.original})
         return mount
 
@@ -205,14 +206,18 @@ class UserspaceVeraCryptRefusal:
             os.close(original)
         case.check('busy-consumer-released', released)
 
+    def create(self, secret):
+        case = self.case
+        result = self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', 'btrfs', self.source, '0.5'], secret)
+        case.check('create-exit', result['exit'])
+        self.original = self.source_record()
+        case.check('created-source-owned', self.released('created-closed'))
+
     def exercise(self):
         case = self.case
         correct = secrets.token_urlsafe(24).encode('ascii')
         wrong = correct + b'Z'
-        result = self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', 'btrfs', self.source, '0.5'], correct)
-        case.check('create-exit', result['exit'])
-        self.original = self.source_record()
-        case.check('created-source-owned', self.released('created-closed'))
+        self.create(correct)
         for phase in ('write', 'verify'):
             result = self.terminal(phase, 'mount', [self.source, self.target], correct)
             case.check(phase + '-exit', result['exit'])
@@ -261,7 +266,11 @@ def linux_userspace_veracrypt_case(case, inputs, identity, state):
     if (identity.system != 'Linux' or platform.system() != 'Linux' or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key'] or case.retained):
         raise ValueError('VeraCrypt refusal requires the original Linux login-user recipe')
-    lifecycle = UserspaceVeraCryptRefusal(case, inputs, identity, state)
+    run_user_veracrypt(UserspaceVeraCrypt(case, inputs, identity, state))
+
+
+def run_user_veracrypt(lifecycle):
+    case = lifecycle.case
     lifecycle.before = lifecycle.inventory('before')
     if lifecycle.before.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory'})
@@ -274,11 +283,11 @@ def linux_userspace_veracrypt_case(case, inputs, identity, state):
     try:
         lifecycle.exercise()
     except (OSError, ValueError, TypeError, KeyError) as error:
-        case.add_evidence('native-refusal-error', {'problem': str(error)})
-        case.check(expected['assertions'][len(case.steps)]['id'], False)
+        case.add_evidence('userspace-veracrypt-error', {'problem': str(error)})
+        case.check(case.recipe['assertions'][len(case.steps)]['id'], False)
     finally:
         cleanup = lifecycle.cleanup()
-        case.add_evidence('native-refusal-cleanup', cleanup)
+        case.add_evidence('userspace-veracrypt-cleanup', cleanup)
         case.cleanup = 'clean' if cleanup['clean'] else 'retained'
         if not cleanup['clean'] and not case.retained:
             case.retained.append({'kind': 'userspace-veracrypt-fixture', 'operation': str(lifecycle.source), 'reason': 'protocol'})

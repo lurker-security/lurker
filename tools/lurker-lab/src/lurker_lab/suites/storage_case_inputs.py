@@ -64,7 +64,7 @@ def prepare_storage_case_inputs(case,archive):
             or (not bsd_lifecycle and operation not in {'cli-storage','helper-storage','desktop-storage','linux-ufs1-file',
                                                         'fedora-ufs2-namespace','gentoo-ufs1-device','debian-ufs2-helper',
                                                         'linux-ufs2-namespace','linux-directory-lifecycle',
-                                                        'macos-native-reopen','macos-directory-backing'})
+                                                        'macos-native-reopen','macos-directory-backing','linux-userspace-veracrypt-btrfs'})
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):
         raise ValueError('storage inputs require the original installed case and its next frozen assertion')
