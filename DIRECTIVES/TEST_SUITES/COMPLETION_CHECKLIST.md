@@ -33,6 +33,8 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 - [ ] Verify the [host administration boundary](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md#host-administration-boundary). Run setup and a test pilot as an ordinary user on a coordinator with the [listed requirements](../ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements). Use SSH and passwordless sudo for target access. Keep any VM creation or disk resizing by a lab agent separate from the public commands.
 - [ ] Bind the setup record to the host, boot, profile, tool versions, and product revision. Record what changed and which capabilities are available. Link the record to the native package result from Goal 2.
 
+Stock Debian setup `20261210T051056Z-a5a5faaa` used suite `bb8c40c2` from an external installation. It used a different SSH alias and separate remote roots. Setup transferred local commit `2950c8e7` and verified its original tree. The lab closed the SSH connection while the package installer was active. The resumed command used the same operation ID. The native package log recorded one installation of the missing `bc` package. Repeat setup `20261210T052655Z-43579630` made zero changes. It preserved the local branch and the edited file. Verify `20261210T052712Z-c5bf5beb` also made zero changes. The receipts identify unavailable kernel and encryption capabilities. The tool-path and eleven-host acceptance checks remain open.
+
 **Completion condition.** An operator with the documented starting system can obtain an editable clone, prepare build and packaging tools, repeat setup safely, and identify each outstanding prerequisite. Each of the eleven profiles has release evidence or an explicit outstanding item.
 
 ## Goal 2 — Test Suites
