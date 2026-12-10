@@ -2,6 +2,7 @@
 
 import os
 import secrets
+import stat
 
 from .age_passphrase import terminal_check
 from .catalog import assertion
@@ -65,21 +66,27 @@ def keyfile_lifecycle_recipe(recipe, wrong_key_message):
     return recipe
 
 
-def prepare_binary_keyfiles(case):
-    directory = case.work / 'payload'
+def prepare_binary_keyfiles(case, *, negative=True):
+    parent = case.work / 'payload'
+    parent.mkdir(mode=0o700, exist_ok=True)
+    info = parent.lstat()
+    if not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700 or info.st_uid != os.getuid():
+        raise ValueError('Binary keyfiles require the private case payload directory')
+    directory = parent / 'keyfiles'
     directory.mkdir(mode=0o700)
-    paths = {name: directory / name for name in KEYFILES}
+    names = KEYFILES if negative else KEYFILES[:2]
+    paths = {name: directory / name for name in names}
     original = b'\x00\x0a' + secrets.token_bytes(30)
-    values = (original, original, b'\x01' + original[1:])
-    for name, value in zip(KEYFILES, values, strict=True):
+    values = (original, original, b'\x01' + original[1:]) if negative else (original, original)
+    for name, value in zip(names, values, strict=True):
         # Write the original inode directly so UFS does not defer its rename ctime.
         descriptor = os.open(paths[name], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
         with os.fdopen(descriptor, 'wb') as stream:
             stream.write(value)
     initial = {name: keyfile_snapshot(path) for name, path in paths.items()}
     valid = all(initial[name] is not None and initial[name][1] == value
-                for name, value in zip(KEYFILES, values, strict=True))
-    case.check('binary-keyfiles-private', valid and len({record[0][:2] for record in initial.values()}) == len(KEYFILES))
+                for name, value in zip(names, values, strict=True))
+    case.check('binary-keyfiles-private', valid and len({record[0][:2] for record in initial.values()}) == len(names))
     return paths, initial
 
 
@@ -93,7 +100,7 @@ def keyfile_arguments(argv, case, action, keyfile):
         name = 'clone.bin'
     else:
         raise ValueError('Binary keyfile requires an admitted create or open')
-    if path != case.work / 'payload' / name or original is None or keyfile_snapshot(path) != original:
+    if path != case.work / 'payload' / 'keyfiles' / name or original is None or keyfile_snapshot(path) != original:
         raise ValueError('Binary keyfile differs from its original private input path')
     return [*argv[:-2], '--key-file', str(path), *argv[-2:]]
 
