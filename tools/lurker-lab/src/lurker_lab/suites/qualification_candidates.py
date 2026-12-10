@@ -37,6 +37,7 @@ SELECTION_HOSTS = {
     "netbsd": {"netbsd"},
     "dragonfly-abi": {"dragonflybsd"},
     "dragonfly-luks1-metadata": {"dragonflybsd"},
+    "dragonfly-disk-metadata": {"dragonflybsd"},
     "macos-images": {"macos"},
     "macos-reopen": {"macos"},
     "macos-platform": {"macos"},

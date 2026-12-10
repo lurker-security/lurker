@@ -110,6 +110,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         selection = {"smoke": "build, installed CLI and age passphrase cases",
                      "dragonfly-abi": "DragonFly Y03 pinned Go and FUSE ABI controls",
                      "dragonfly-luks1-metadata": "build, DragonFly LUKS1 V09 create profiles and UFS1 authentication",
+                     "dragonfly-disk-metadata": "one build, DragonFly LUKS1 and VeraCrypt V09, S01 and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
                      "frontend": "build, S01, S02, S08, S05, Linux S06/S07 and age passphrase cases",
                      "storage": "build, installed native S03/S04, S01 and age passphrase cases",

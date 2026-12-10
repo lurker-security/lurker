@@ -61,6 +61,16 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(profile['kdf'], 'HMAC-SHA-512')
             self.assertIn('original-headers-preserved', row['assertions'])
 
+    def test_dragonfly_disk_metadata_reuses_one_package_for_both_formats(self):
+        host = 'dragonflybsd'
+        _, rows = development_catalog([host], '1' * 64, self.registered, suite='dragonfly-disk-metadata')
+        expected = {key for key in metadata_scope_keys(host) if key.split('/')[2] in {'luks1', 'veracrypt'}}
+        self.assertEqual({row['key'] for row in rows if row['id'] == 'V09'}, expected)
+        self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
+        self.assertEqual(sum(row['id'] == 'B05' for row in rows), 1)
+        with self.assertRaisesRegex(ValueError, 'requires the DragonFly BSD host'):
+            development_catalog(['freebsd'], '1' * 64, self.registered, suite='dragonfly-disk-metadata')
+
     def test_openbsd_softraid_metadata_binds_the_native_profile_to_ffs2(self):
         host = 'openbsd'
         catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='openbsd-softraid-metadata')
