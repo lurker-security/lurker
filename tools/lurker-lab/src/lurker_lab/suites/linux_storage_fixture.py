@@ -120,7 +120,6 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     kind=route['type']
     route_field={'filesystem':route} if kind!='btrfs' else {}
     if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and allow_metadata
-            or luks_format == 'luks1' and kind == 'ufs1'
             or luks_format == 'tcrypt' and kind != 'btrfs'):
         raise ValueError('installed storage format is outside its frozen fixture route')
     if configured_close and (kind != 'btrfs' or luks_format != 'luks2' or allow_metadata):

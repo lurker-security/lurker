@@ -10,7 +10,7 @@ DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
 LINUX_UFS_PROFILES = {'installed-linux-ufs1-v1': 'ufs1', 'installed-linux-ufs2-v1': 'ufs2',
-                      'installed-linux-luks1-ufs2-v1': 'ufs2'}
+                      'installed-linux-luks1-ufs1-v1': 'ufs1', 'installed-linux-luks1-ufs2-v1': 'ufs2'}
 
 
 def storage_payload_profile(name):
@@ -38,6 +38,7 @@ def storage_payload_profile(name):
         'installed-dragonfly-sqlite-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
         'installed-linux-ufs1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
         'installed-linux-ufs2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
+        'installed-linux-luks1-ufs1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
         'installed-linux-luks1-ufs2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
         'installed-linux-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
         'installed-linux-xfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'xfs', False),

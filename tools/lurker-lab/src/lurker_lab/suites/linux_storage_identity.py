@@ -218,9 +218,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
     owner=guard_owner(request['lock'])
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
-    if (luks_format not in {'luks1','luks2','tcrypt'}
-            or luks_format == 'luks1' and kind not in {'btrfs','ext4','xfs','ntfs','exfat','ufs2'}
-            or luks_format == 'tcrypt' and (allow_ufs or kind != 'btrfs')):
+    if luks_format not in {'luks1', 'luks2', 'tcrypt'} or luks_format == 'tcrypt' and (allow_ufs or kind != 'btrfs'):
         raise ValueError('native storage format is outside its frozen filesystem route')
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
     descriptor=open_mount_directory(request['mountpoint'])

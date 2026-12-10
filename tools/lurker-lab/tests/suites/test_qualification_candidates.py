@@ -48,7 +48,7 @@ class QualificationCandidateTests(unittest.TestCase):
         _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='distribution')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), 2)
+        self.assertEqual(len(routes), 4)
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']

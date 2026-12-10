@@ -88,6 +88,22 @@ class StoragePayloadManifestControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'driver differs from the setup digest'):
             self.load()
 
+    def test_luks1_ufs1_payload_keeps_both_the_header_and_host_checks(self):
+        self.value['profile'] = 'installed-linux-luks1-ufs1-v1'
+        request = self.value['chain_request']
+        request['filesystem'] = {'type': 'ufs1'}
+        request['lock']['host_id'] = 'archlinux'
+        chain = self.value['expected_chain']
+        del chain['btrfs']
+        chain['ufs1'] = {'filesystem': 'ufs1'}
+        with self.assertRaisesRegex(ValueError, 'original Linux crypt source chain'):
+            self.load()
+        chain['profile']['format'] = 'luks1'
+        self.assertEqual(self.load(), self.value)
+        request['lock']['host_id'] = 'debian'
+        with self.assertRaisesRegex(ValueError, 'route is not assigned to this host'):
+            self.load()
+
     def test_luks1_native_block_profiles_check_both_format_and_filesystem(self):
         original = self.value
         for filesystem in ('ext4', 'xfs', 'ntfs', 'exfat'):
