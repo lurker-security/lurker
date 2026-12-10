@@ -101,12 +101,14 @@ class StoragePayloadManifestControls(unittest.TestCase):
         chain['profile']['format'] = 'luks1'
         self.assertEqual(self.load(), self.value)
         request['lock']['host_id'] = 'debian'
+        self.assertEqual(self.load(), self.value)
+        request['lock']['host_id'] = 'netbsd'
         with self.assertRaisesRegex(ValueError, 'route is not assigned to this host'):
             self.load()
 
     def test_luks1_native_block_profiles_check_both_format_and_filesystem(self):
         original = self.value
-        for filesystem in ('ext4', 'xfs', 'ntfs', 'exfat'):
+        for filesystem in ('ext4', 'xfs', 'ntfs', 'exfat', 'hammer2'):
             self.value = json.loads(json.dumps(original))
             self.value['profile'] = f'installed-linux-luks1-{filesystem}-v1'
             request = self.value['chain_request']
@@ -135,7 +137,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
 
     def test_tcrypt_native_block_profiles_bind_the_exact_filesystem(self):
         original = self.value
-        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
+        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs', 'hammer2'):
             self.value = json.loads(json.dumps(original))
             self.value['profile'] = f'installed-linux-tcrypt-{filesystem}-v1'
             request = self.value['chain_request']
@@ -180,6 +182,8 @@ class StoragePayloadManifestControls(unittest.TestCase):
         chain['profile'] = {'format': 'tcrypt', 'payload_bytes': 512 * 1024**2 - 256 * 1024}
         self.assertEqual(self.load(), self.value)
         request['lock']['host_id'] = 'debian'
+        self.assertEqual(self.load(), self.value)
+        request['lock']['host_id'] = 'netbsd'
         with self.assertRaisesRegex(ValueError, 'route is not assigned to this host'):
             self.load()
 
