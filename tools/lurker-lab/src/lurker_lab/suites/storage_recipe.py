@@ -10,6 +10,7 @@ from .storage_commands import default_storage_profile
 
 
 UFS1_FILE_CASES = {"D01": ("archlinux", "arch"), "D03": ("ubuntu", "deb")}
+UFS1_FILE_PACKAGES = {host: package for host, package in UFS1_FILE_CASES.values()} | {'gentoo': 'portage'}
 
 
 def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, credential=None, cipher=None):
@@ -127,13 +128,10 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
 
 
 def linux_ufs1_lifecycle_recipe(host, backend):
-    source = {'archlinux': 'D01', 'ubuntu': 'D03'}.get(host)
-    if source is None or backend not in {'luks', 'luks1', 'veracrypt'}:
+    if host not in UFS1_FILE_PACKAGES or backend not in {'luks', 'luks1', 'veracrypt'}:
         raise ValueError('V01 requires the assigned Linux UFS1 file profile')
-    recipe = ufs1_distribution_recipe(host, source)
     key = f'{host}/V01/{backend}/ufs1/inner/file/mixed/cli/passphrase/aes/default'
-    case_key(key)
-    recipe.update(key=key, id='V01', suite='storage')
+    recipe = ufs1_file_recipe(host, 'V01', key, 'storage', UFS1_FILE_PACKAGES[host])
     if backend != 'luks':
         recipe['parameters']['profile']['backend'] = backend
         recipe['parameters']['create_profile'] = {'backend': backend, 'cipher': 'aes'}
@@ -147,19 +145,19 @@ def linux_ufs1_lifecycle_recipe(host, backend):
 def ufs1_distribution_recipe(host, identifier):
     if identifier not in UFS1_FILE_CASES or host != UFS1_FILE_CASES[identifier][0]:
         raise ValueError("UFS1 distribution case requires its assigned native host")
+    key = f"{host}/{identifier}/luks/ufs1/container/file/mixed/cli/passphrase/aes/default"
+    return ufs1_file_recipe(host, identifier, key, 'platform', UFS1_FILE_CASES[identifier][1])
+
+
+def ufs1_file_recipe(host, identifier, key, suite, package_format):
+    case_key(key)
     recipe = storage_smoke_recipe(host, "S03")
-    recipe.update(
-        key=f"{host}/{identifier}/luks/ufs1/container/file/mixed/cli/passphrase/aes/default",
-        id=identifier,
-        suite="platform",
-        operation="linux-ufs1-file",
-    )
-    case_key(recipe["key"])
+    recipe.update(key=key, id=identifier, suite=suite, operation='linux-ufs1-file')
     parameters = recipe["parameters"]
     parameters.update(
         create_selection="explicit-native-cli",
         filesystem_option="ufs1",
-        package_format=UFS1_FILE_CASES[identifier][1],
+        package_format=package_format,
     )
     parameters["profile"].update(filesystem="ufs1", native_filesystem="ufs", sector_bytes=512)
     assertions = []

@@ -153,7 +153,7 @@ def supported_operations(host_id):
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
                        LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE, USERSPACE_VERACRYPT_REFUSAL, USERSPACE_VERACRYPT_FILE})
-    if host_id in {"archlinux", "ubuntu"}:
+    if host_id in {"archlinux", "gentoo", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
         result.add("fedora-ufs2-namespace")

@@ -5,6 +5,7 @@ import platform
 import secrets
 
 from lurker_lab.common.records import json_bytes
+from lurker_lab.environment.linux_kernel import ufs_boot_configuration
 from .bsd_file_lifecycle import observe_bsd_file_lifecycle
 from .bsd_passphrase_refusal import observe_bsd_passphrase_refusal
 from .credential_smoke import keyfile_snapshot
@@ -12,6 +13,7 @@ from .debian_ufs2_admission import admit_debian_ufs2
 from .dragonfly_fixture_case import DragonFlyStorageFixture
 from .dragonfly_luks1_chain import dragonfly_chain_matches
 from .fedora_ufs2_admission import admit_fedora_ufs2
+from .gentoo_ufs_module import gentoo_ufs_write_support
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter
@@ -201,8 +203,13 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             case.block('setup',{'capability':'kernel.module.ufs','observed':module})
         case.add_evidence('ufs-module-selection',module)
         case.check('ufs-module-selected',True)
-        write_probe = {'archlinux': arch_ufs_write_support, 'ubuntu': ubuntu_ufs_write_support}[identity.host_id]
-        support = write_probe(identity.release, module["module"])
+        if identity.host_id == 'gentoo':
+            if not module['module'].get('srcversion') and not module['selected_build_id']:
+                case.block('setup', {'capability': 'verify-loaded-ufs-driver', 'kernel': identity.release})
+            support = gentoo_ufs_write_support(identity.release, module['module'], ufs_boot_configuration())
+        else:
+            write_probe = {'archlinux': arch_ufs_write_support, 'ubuntu': ubuntu_ufs_write_support}[identity.host_id]
+            support = write_probe(identity.release, module['module'])
         case.add_evidence("ufs-write-support", support)
         if support["status"] == "disabled":
             case.block("setup", {"capability": "kernel.module.ufs-write",
