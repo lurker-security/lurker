@@ -245,6 +245,8 @@ Stock NetBSD pilot `pilot-20261210T083053Z-d8c50c6f` used the same product and s
 
 Standing NetBSD pilot `pilot-20261210T084647Z-13111775` used product `29af1edf` and suite `0f584c49`. Twelve cases passed, including the CryFS V04 wrong-passphrase, V06 busy-close, and V07 destination tests on FFSv2. The older check of the execute-only `sudo` file blocked CGD V07 before the create request. The worker restored the package state and released its lock. Offline replay reproduced all seven report files.
 
+Stock NetBSD pilot `pilot-20261210T094303Z-9b12be25` used product `29af1edf` and suite `d4730e76`. All fourteen cases passed. CryFS passed V04 through V07, including the duplicate-open requests. CGD passed the V07 destination refusal with the executable check for `sudo`. The worker restored the package state and released the lock. Offline replay reproduced all seven report files.
+
 Standing NetBSD pilot `pilot-20261210T023709Z-2c3b0f64` used product `29af1edf` and suite `ebfaafb0`. All twelve cases passed, including R01, R02, and R04. The R02 case verified both preferences writes and the original sentinel through three opens. The pilot restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
 
 Suite `44549121` adds the equivalent OpenBSD R02 route. The standing host check verified the FFSv2 image, wrote and read data as the test login, and verified release of the image and device. The full installed CryFS case still requires its native result.
