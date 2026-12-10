@@ -25,7 +25,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")
         linux_common = debian - {"debian-ufs2-helper"}
-        self.assertEqual(len(debian), 47)
+        self.assertEqual(len(debian), 49)
         self.assertIn("debian-ufs2-helper", debian)
         self.assertIn("credential-smoke", linux_common)
         self.assertEqual(supported_operations("ubuntu"), linux_common | {"linux-ufs1-file"})
@@ -35,7 +35,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", "linux-create-refusal",
                                           "linux-luks-metadata", "linux-veracrypt-metadata", "linux-folder-recovery", "linux-preferences",
                                           "linux-directory-lifecycle", "linux-directory-refusal", "linux-directory-wrong-credential",
-                                          "linux-directory-duplicate", "linux-directory-busy-close", "linux-directory-create-profile"})
+                                          "linux-directory-duplicate", "linux-directory-busy-close", "linux-directory-create-profile",
+                                          "linux-userspace-veracrypt-file", "linux-userspace-veracrypt-refusal"})
                          | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
                             "bsd-veracrypt-keyfile", "bsd-file-destination-refusal"})
@@ -62,7 +63,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          (bsd_base - {"desktop-smoke", "bsd-file-destination-refusal"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
-                                                            "macos-preferences", "macos-veracrypt-keyfile", "cli-storage",
+                                                            "macos-preferences", "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",
                                                             "helper-storage", "sqlite-profile"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")

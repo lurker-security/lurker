@@ -5,7 +5,13 @@ from pathlib import PurePosixPath
 from .macos_images import DEVICE, native_plist
 
 
-def veracrypt_listing(exit_value, output):
+PROFILE_FIELDS = {'Type': 'type', 'Encryption Algorithm': 'cipher', 'Primary Key Size': 'primary-key-size',
+                  'Secondary Key Size (XTS Mode)': 'xts-key-size', 'Block Size': 'block-size',
+                  'Mode of Operation': 'mode', 'KDF': 'kdf', 'Volume Format Version': 'format-version',
+                  'Embedded Backup Header': 'backup-header'}
+
+
+def veracrypt_listing(exit_value, output, *, profile_source=None):
     if type(exit_value) is not int or type(output) is not bytes or len(output) > 1024**2 or b'\0' in output:
         raise ValueError('VeraCrypt inventory must be one bounded native result')
     if exit_value == 1 and output.strip() == b'Error: No volumes mounted.':
@@ -18,6 +24,12 @@ def veracrypt_listing(exit_value, output):
         name, _, value = line.partition(': ')
         if name == 'Volume':
             rows.append({})
+        if profile_source is not None and rows and rows[-1].get('source') == profile_source and name in PROFILE_FIELDS:
+            public = rows[-1].setdefault('profile', {})
+            field = PROFILE_FIELDS[name]
+            if field in public or not value or any(ord(char) < 32 for char in value):
+                raise ValueError('VeraCrypt profile contains an incomplete or repeated native field')
+            public[field] = value
         if name not in fields:
             continue
         key = fields[name]

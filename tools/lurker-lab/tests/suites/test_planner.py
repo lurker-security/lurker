@@ -184,13 +184,13 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         images = [row for row in rows if row['id'] == 'M01']
         install = next(row for row in rows if row['id'] == 'B05')
         self.assertEqual(frozen['catalog']['kind'], 'macos-images-pilot')
-        self.assertEqual(len(rows), 12)
+        self.assertEqual(len(rows), 18)
         self.assertEqual({row['key'].split('/')[2] for row in images}, {'apfs', 'apple'})
         for row in images:
             self.assertEqual(row['requires'], [install['key']])
             self.assertEqual(row['key'].split('/')[5], 'file')
             self.assertIn('macos-native-image', supported_operations('macos'))
-        metadata = {row['key'].split('/')[2]: row for row in rows if row['id'] == 'V09'}
+        metadata = {row['key'].split('/')[2]: row for row in rows if row['id'] == 'V09' and '/veracrypt/' not in row['key']}
         self.assertEqual(set(metadata), {'apfs', 'apple'})
         for backend, row in metadata.items():
             self.assertEqual(row['key'], f'macos/V09/{backend}/apfs/inner/file/login-user/cli/passphrase/aes/default')
@@ -198,6 +198,11 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(metadata['apfs']['assertions'][-3:],
                          ['new-apfs-volume-locked', 'native-apfs-create-profile-match', 'cleanup-complete'])
         self.assertIn('apple-image-create-profile-match', metadata['apple']['assertions'])
+        vera = [row for row in rows if row['id'] == 'V09' and '/veracrypt/' in row['key']]
+        self.assertEqual({row['key'] for row in vera},
+                         {f'macos/V09/veracrypt/exfat/inner/file/login-user/cli/{credential}/{cipher}/default'
+                          for cipher in ('aes', 'serpent', 'twofish') for credential in ('passphrase', 'keyfile')})
+        self.assertTrue(all(row['requires'] == [install['key']] and 'original-headers-preserved' in row['assertions'] for row in vera))
         self.assertNotIn('macos-native-image', supported_operations('freebsd'))
         self.assertIn('M01 Apple and APFS file cases', frozen['presentation']['limits'][0])
         with self.assertRaisesRegex(ValueError, 'requires the macOS host'):

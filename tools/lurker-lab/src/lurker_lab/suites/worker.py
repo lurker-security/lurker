@@ -77,6 +77,8 @@ def required_capabilities(recipe):
         return {'macos.fuse-t-installation'}
     if recipe['operation'] == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'macos.macfuse-installation'}
+    if recipe['operation'] == 'macos-veracrypt-profile':
+        return {'macos.macfuse-installation'}
     if recipe['operation'] == 'bsd-veracrypt-keyfile':
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
@@ -158,6 +160,8 @@ def required_tools(recipe):
         return set()
     if operation == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'python'}
+    if operation == 'macos-veracrypt-profile':
+        return {'python'}
     if operation in {'bsd-veracrypt-keyfile', 'bsd-file-destination-refusal', 'linux-userspace-veracrypt-refusal',
                      'linux-userspace-veracrypt-file'}:
         return {'python'}

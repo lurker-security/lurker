@@ -23,6 +23,15 @@ class MacVeraCryptEvidenceTests(unittest.TestCase):
         self.assertEqual(veracrypt_listing(1, b'Error: No volumes mounted.\n'), [])
         self.assertEqual(veracrypt_listing(0, b''), [])
 
+    def test_profile_keeps_only_public_fields_for_the_requested_source(self):
+        observed = (self.output + b'Encryption Algorithm: AES\nKDF: HMAC-SHA-512\n'
+                    b'Volume: /private/tmp/unrelated.hc\nEncryption Algorithm: Twofish\n')
+        target, unrelated = veracrypt_listing(0, observed, profile_source=self.source)
+        self.assertEqual(target['profile'], {'cipher': 'AES', 'kdf': 'HMAC-SHA-512'})
+        self.assertNotIn('profile', unrelated)
+        with self.assertRaisesRegex(ValueError, 'repeated native field'):
+            veracrypt_listing(0, self.output + b'KDF: HMAC-SHA-512\nKDF: another\n', profile_source=self.source)
+
     def test_wrong_or_existing_native_session_cannot_supply_the_case_mount(self):
         listing = veracrypt_listing(0, self.output)
         for rows, before in ((listing, listing), (listing * 2, []),

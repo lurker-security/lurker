@@ -40,6 +40,7 @@ from .macos_smoke import cli_smoke as macos_cli_smoke
 from .macos_desktop_smoke import desktop_smoke as macos_desktop_smoke
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_case
 from .macos_keyfile_case import OPERATION as MACOS_KEYFILE, macos_keyfile_case
+from .macos_veracrypt_profile import OPERATION as MACOS_VERACRYPT_PROFILE, macos_veracrypt_profile_case
 from .macos_image_case import macos_image_case
 from .macos_storage_smoke import macos_storage_smoke
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
@@ -123,7 +124,7 @@ def supported_operations(host_id):
         result.add(BSD_DESTINATION_REFUSAL)
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
-                       MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, 'macos-device-policy',
+                       MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
                        'cli-storage', 'helper-storage', 'sqlite-profile'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
@@ -257,6 +258,8 @@ def execute_case(case, context):
         return macos_image_case(case, inputs, identity, state)
     if operation == MACOS_KEYFILE:
         return macos_keyfile_case(case, inputs, identity, state)
+    if operation == MACOS_VERACRYPT_PROFILE:
+        return macos_veracrypt_profile_case(case, inputs, identity, state)
     if operation == BSD_VERACRYPT_KEYFILE:
         return bsd_veracrypt_keyfile_case(case, inputs, identity, state, context['lock'])
     if operation == MACOS_NATIVE_REOPEN:
