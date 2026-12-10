@@ -44,6 +44,7 @@ from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_di
 from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
 from .linux_folder_recovery import OPERATION as LINUX_FOLDER_RECOVERY, linux_folder_recovery_case
 from .linux_preferences import OPERATION as LINUX_PREFERENCES, linux_preferences_case
+from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
 from .netbsd_install import cycle_netbsd, install_netbsd
@@ -104,7 +105,8 @@ def supported_operations(host_id):
                        MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, 'macos-device-policy'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
-                       FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE})
+                       FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
+                       FREEBSD_PREFERENCES})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA})
     if host_id == "openbsd":
@@ -162,6 +164,8 @@ def execute_case(case, context):
         return linux_folder_recovery_case(case, inputs, identity, state)
     if operation == LINUX_PREFERENCES:
         return linux_preferences_case(case, inputs, identity, state, context['lock'])
+    if operation == FREEBSD_PREFERENCES:
+        return freebsd_preferences_case(case, inputs, identity, state, context['lock'])
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
                      "debian-ufs2-helper", "fedora-ufs2-namespace", "linux-ufs2-namespace"}:
         if identity.host_id == 'freebsd':

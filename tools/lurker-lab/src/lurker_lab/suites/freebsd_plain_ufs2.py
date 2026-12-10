@@ -10,6 +10,7 @@ import stat
 import uuid
 
 from lurker_lab.common.records import reject_constant, unique_object
+from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .freebsd_fstat import freebsd_fstat_empty
 from .freebsd_geli_profile import freebsd_geli_image_bytes
@@ -46,6 +47,18 @@ def plain_mount_row(point, output):
     if len(selected) > 1:
         raise ValueError('Plain UFS2 backing has stacked native mounts')
     return selected[0] if selected else None
+
+
+def require_released_native_sessions(target):
+    registry = Path('/var/run/lurker-bsd')
+    if not os.path.lexists(registry):
+        return
+    for path in root_path(registry, directory=True).glob('*.json'):
+        session = load_json(bounded_regular_file(root_path(path, single=True), 1024**2))
+        for name in ('source', 'create_target'):
+            value = session.get(name)
+            if isinstance(value, str) and Path(value).is_relative_to(target):
+                raise ValueError('A native session still refers to the UFS2 backing')
 
 
 def plain_ufs2_observation(claim, row, output):
@@ -151,6 +164,7 @@ def plain_ufs2_operation(request):
                 return receipt
         row = plain_mount_row(claim['mountpoint'], output)
         if action == 'retire':
+            require_released_native_sessions(target)
             if row is not None:
                 observed = plain_ufs2_observation(claim, row, output)
                 if opened_path.exists() and load_json(root_path(opened_path, single=True).read_bytes())['backing'] != observed:
@@ -195,10 +209,11 @@ def administrator_plain_ufs2_source():
     source = 'import os,platform,pwd,re,stat,sys,json,uuid,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
-        unique_object, reject_constant, load_json, root_path, root_directory, save_record, boot_fields, boot_matches, guard_owner,
+        unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory, save_record, boot_fields, boot_matches, guard_owner,
         NativeProbeTimeout, native_query, freebsd_fstat_empty, freebsd_geli_image_bytes, freebsd_md_backing, freebsd_md_identity,
         freebsd_md_units, freebsd_storage_unreferenced, freebsd_ufs2_identity, open_mount_directory, storage_source_record,
-        mount_root_metadata, mount_unescape, parse_mounts, plain_md, plain_mount_row, plain_ufs2_observation, plain_ufs2_operation))
+        mount_root_metadata, mount_unescape, parse_mounts, plain_md, plain_mount_row, require_released_native_sessions,
+        plain_ufs2_observation, plain_ufs2_operation))
     source += '''
 try:
  os.umask(0o077)

@@ -90,7 +90,10 @@ class DevelopmentCatalogTests(unittest.TestCase):
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'linux-folder-recovery')
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
-        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + 3 * len(LINUX))
+        preferences = [row for row in rows if row['id'] == 'R02']
+        self.assertEqual(len(preferences), 4)
+        self.assertEqual({row['host'] for row in preferences}, {'freebsd'})
+        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(preferences))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')

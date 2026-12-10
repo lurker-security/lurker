@@ -7,6 +7,7 @@ from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
+from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
@@ -149,6 +150,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(sqlite_profile_recipe(host))
             if host in LINUX:
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
+        if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
+            additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == "linux-btrfs":
             additions.extend((linux_btrfs_recipe(host), linux_luks_refusal_recipe(host),
                               linux_duplicate_recipe(host), linux_busy_recipe(host), storage_options_recipe(host)))

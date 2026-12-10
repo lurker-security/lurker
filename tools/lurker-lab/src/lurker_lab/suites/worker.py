@@ -64,6 +64,8 @@ def required_capabilities(recipe):
         return {'macos.fuse-t-installation'}
     if recipe['operation'] == 'linux-preferences':
         return {'fuse.device-access', 'kernel.module.btrfs'}
+    if recipe['operation'] == 'freebsd-preferences':
+        return set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
@@ -123,7 +125,7 @@ def required_tools(recipe):
     if operation == 'macos-native-reopen' and recipe['parameters']['backend'] in {'veracrypt', 'gocryptfs', 'cryfs', 'cryptomator'}:
         return {'python', 'cc'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",
-                     "sqlite-profile", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
+                     "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping"}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':

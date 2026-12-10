@@ -61,7 +61,9 @@ Require one R02 case for each directory engine in the host profile on its defaul
 On macOS, record valid AppleDouble metadata for the two published files. Count the two payload files and reject any extra entry for the temporary file.
 Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase.
 
-On a Linux test host, select `--suite linux-preferences`. Use native FUSE and the Btrfs tools from environment setup. The suite creates a private plain Btrfs image and checks the original loop device. It runs the directory engines and all three phases as the test login. It verifies normal close, then releases the Btrfs backing and removes the image. The BSD routes remain open.
+On a Linux test host, select `--suite linux-preferences`. Use native FUSE and the Btrfs tools from environment setup. The suite creates a private plain Btrfs image and checks the original loop device. It runs the directory engines and all three phases as the test login. It verifies normal close, then releases the Btrfs backing and removes the image.
+
+On FreeBSD, select `--suite regression` or `--suite freebsd-profile`. Run gocryptfs, CryFS, Cryptomator, and PEFS on a private plain UFS2 memory disk. Use native FUSE for the first three engines and the matching PEFS module for PEFS. The suite uses administrator authority for the backing image and PEFS commands. Run all three preferences phases as the test login. Verify normal close before the suite detaches and removes the UFS2 image.
 
 ## R03 Linux folder worker recovery
 

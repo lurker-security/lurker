@@ -24,7 +24,7 @@ Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for
 | F05 | Keep a Cryptomator mount busy, then release it and close normally. | Managed close retains the JVM on busy refusal. Native FSID and FUSE loop completion precede disposal. |
 | F06 | On an assigned guest, run the configured shutdown cohort with a mounted GELI/XFS file. | Verify the enabled shutdown service and its watchdog budget before reboot. Require a new boot identity and five matching hashes. |
 
-Run the F01–F05, V03, and GELI V09 development selection with the private site file and the product revision. Before the run, install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site fixture cache.
+Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and the product revision. In the site fixture cache, stage the fixed PDF by its SHA-256 file name. Install the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the same cache. Use the Bitcoin row in the [storage fixture table](../FIXTURES.md) for the expected length and digest.
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host freebsd --suite freebsd-profile
