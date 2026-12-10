@@ -74,7 +74,7 @@ def required_capabilities(recipe):
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
     if recipe['operation'] in {'linux-preferences', 'linux-directory-refusal', 'linux-directory-wrong-credential',
-                               'linux-directory-duplicate', 'linux-directory-busy-close'}:
+                               'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-gocryptfs-profile'}:
         return {'fuse.device-access', 'kernel.module.btrfs'}
     if recipe['operation'] == 'linux-directory-lifecycle':
         return {'fuse.device-access', 'kernel.module.' + recipe['parameters'].get('filesystem', 'btrfs')}

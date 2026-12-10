@@ -25,7 +25,10 @@ def gocryptfs_create_profile(packet):
     # https://github.com/rfjakob/gocryptfs/blob/master/Documentation/MANPAGE.md
     if type(packet) is not bytes or not 0 < len(packet) <= 16384:
         raise ValueError('gocryptfs config exceeds its fixed observation bound')
-    value = load_json(packet)
+    try:
+        value = load_json(packet)
+    except (ValueError, RecursionError):
+        raise ValueError('gocryptfs config is not valid bounded JSON') from None
     if (not isinstance(value, dict) or set(value) != {'Creator', 'Version', 'EncryptedKey', 'ScryptObject', 'FeatureFlags'}
             or type(value['Version']) is not int or value['Version'] != 2):
         raise ValueError('gocryptfs config differs from the fixed on-disk format')

@@ -2,9 +2,14 @@
 
 import base64
 import json
+import os
+from pathlib import Path
+import tempfile
 import unittest
 
 from lurker_lab.suites.gocryptfs_profile import gocryptfs_create_profile
+from lurker_lab.suites.linux_gocryptfs_profile import read_linux_gocryptfs_profile
+from lurker_lab.suites.mount_paths import mount_root_metadata
 
 
 class GocryptfsProfileTests(unittest.TestCase):
@@ -29,3 +34,22 @@ class GocryptfsProfileTests(unittest.TestCase):
         for change in changes:
             with self.assertRaises(ValueError):
                 gocryptfs_create_profile(json.dumps(self.record | change).encode())
+
+    def test_only_an_owned_private_file_inside_the_admitted_directory_is_read(self):
+        with tempfile.TemporaryDirectory() as root:
+            vault = Path(root).resolve()
+            expected = mount_root_metadata(vault.lstat())
+            config = vault / 'gocryptfs.conf'
+            original = vault / 'elsewhere'
+            original.write_text(json.dumps(self.record))
+            original.chmod(0o600)
+            config.symlink_to(original)
+            with self.assertRaises(OSError):
+                read_linux_gocryptfs_profile(vault, expected, os.getuid(), os.getgid())
+            config.unlink()
+            original.rename(config)
+            observed = read_linux_gocryptfs_profile(vault, expected, os.getuid(), os.getgid())
+            self.assertEqual(observed['format'], 'gocryptfs')
+            config.chmod(0o644)
+            with self.assertRaisesRegex(ValueError, 'private regular file'):
+                read_linux_gocryptfs_profile(vault, expected, os.getuid(), os.getgid())
