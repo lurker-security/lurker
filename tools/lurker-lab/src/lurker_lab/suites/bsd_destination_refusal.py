@@ -12,7 +12,7 @@ from .file_objects import object_snapshot, same_protected_object
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_destination_refusal import original_lease_released
-from .pkg_inputs import administrator_file
+from .pkg_guard import root_path
 from .private_cleanup import cleanup_private_trees
 from .storage_inventory import capture_storage
 
@@ -55,7 +55,9 @@ def bsd_destination_refusal(case, inputs, identity, state):
     binary = installed_candidate(case, state)
     environment = private_environment(case, inputs)
     try:
-        sudo, _ = administrator_file(identity.sudo)
+        sudo = str(root_path(identity.sudo, single=True))
+        if not os.access(sudo, os.X_OK):
+            raise ValueError('The protected BSD sudo command is not executable by the test login')
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': 'protected-bsd-sudo', 'problem': str(error)})
 
