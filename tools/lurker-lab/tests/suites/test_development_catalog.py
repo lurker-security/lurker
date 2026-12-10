@@ -92,6 +92,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(catalog["kind"], "distribution-pilot")
         ufs1 = {f'{host}/V01/{backend}/ufs1/inner/file/mixed/cli/passphrase/aes/default'
                 for host in ('archlinux', 'gentoo', 'ubuntu') for backend in ('luks', 'luks1', 'veracrypt')}
+        ufs1.update(f'{host}/V01/{backend}/ufs1/inner/device/mixed/cli/passphrase/aes/default'
+                    for host in ('archlinux', 'gentoo', 'ubuntu') for backend in ('luks', 'luks1'))
         self.assertEqual({row['key'] for row in rows if row['id'] == 'V01'}, ufs1)
         directories = {f'{host}/V02/{backend}/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                        for host in ('archlinux', 'gentoo', 'ubuntu') for backend in ('gocryptfs', 'cryfs', 'cryptomator')}

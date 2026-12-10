@@ -144,18 +144,24 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_linux_ufs1_lifecycle_reuses_the_assigned_native_module_checks(self):
         hosts = ['archlinux', 'gentoo', 'ubuntu']
-        _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='distribution')
+        catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='distribution')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in routes},
                          {(host, backend) for host in hosts for backend in ('luks', 'luks1', 'veracrypt')})
-        self.assertEqual(len(routes), 3 * len(hosts))
+        self.assertEqual(len(routes), 5 * len(hosts))
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
+            device = '/device/' in row['key']
             self.assertLess(steps.index('ufs-module-selected'), steps.index('create-exit'))
-            self.assertLess(steps.index('open-verify-ufs-module-match'), steps.index('reopened-ufs1-owner-access'))
+            match = 'open-verify-ufs-driver-match' if device else 'open-verify-ufs-module-match'
+            close = 'close-verify-exit' if device else 'close-verify-completed'
+            self.assertLess(steps.index(match), steps.index('reopened-ufs1-owner-access'))
             self.assertLess(steps.index('reopened-ufs1-unrelated-access-denied'), steps.index('ufs1-feature-observations-recorded'))
-            self.assertLess(steps.index('ufs1-feature-observations-recorded'), steps.index('close-verify-completed'))
+            self.assertLess(steps.index('ufs1-feature-observations-recorded'), steps.index(close))
+            if device:
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.ufs'})
 
     def test_linux_ufs1_directory_lifecycle_requires_the_original_loaded_module(self):
         hosts = ['archlinux', 'fedora', 'gentoo', 'ubuntu']
