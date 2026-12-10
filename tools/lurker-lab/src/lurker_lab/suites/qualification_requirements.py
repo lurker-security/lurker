@@ -3,7 +3,7 @@
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
-from .dragonfly_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
+from .bsd_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
 from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
 from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS
 from .openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe

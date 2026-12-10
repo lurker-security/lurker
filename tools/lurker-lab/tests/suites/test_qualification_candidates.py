@@ -506,13 +506,20 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts))
+        self.assertEqual(len(routes), len(hosts) + 3)
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
-            self.assertLess(steps.index('payload-verify-source-chain-stable'), steps.index('bsd-owner-access'))
+            if '/veracrypt/' in row['key']:
+                self.assertIn('native-encryption-profile-match', steps)
+                self.assertIn('namespace-protected-before', steps)
+                self.assertLess(steps.index('payload-verify-phase-complete'), steps.index('bsd-owner-access'))
+                close = 'verify-close-exit'
+            else:
+                self.assertLess(steps.index('payload-verify-source-chain-stable'), steps.index('bsd-owner-access'))
+                close = 'close-verify-completed'
             self.assertLess(steps.index('bsd-unrelated-access-denied'), steps.index('bsd-filesystem-features-recorded'))
-            self.assertLess(steps.index('bsd-filesystem-features-recorded'), steps.index('close-verify-completed'))
+            self.assertLess(steps.index('bsd-filesystem-features-recorded'), steps.index(close))
 
     def test_bsd_directory_lifecycle_uses_the_assigned_native_backings_and_ordered_payload(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']

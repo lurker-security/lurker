@@ -1,12 +1,16 @@
-"""Verify the DragonFly VeraCrypt profile and original payload through explicit and Auto opens."""
+"""Verify the original BSD VeraCrypt filesystem through explicit and Auto opens."""
 
 import os
+from pathlib import Path
+import pwd
 import secrets
 from uuid import UUID
 
 from lurker_lab.common.records import json_bytes
+from .bsd_directory_access import observe_unrelated_directory
+from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS, observe_pathconf_feature
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
-from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
+from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_profile import BSDVeraCryptProfile, bsd_veracrypt_profile_recipe
 from .bundles import load_json
 from .catalog import assertion
@@ -14,10 +18,12 @@ from .dragonfly_mount import administrator_dragonfly_mount_source
 from .dragonfly_veracrypt_header import native_header_profiles
 from .installed_helper import installed_package_unchanged
 from .mounted_identity import MountGuard
-from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
+from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .mount_probe import case_mount_probe
 from .native_probe import NativeProbeTimeout
+from .openbsd_guard import administrator_python as openbsd_python
+from .openbsd_mount import administrator_mount_source as openbsd_mount_source
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources
 from .pkg_program import administrator_python
@@ -28,21 +34,34 @@ from .storage_source_digest import read_veracrypt_header_regions
 def dragonfly_veracrypt_lifecycle_recipe(identifier='Y01'):
     if identifier not in {'Y01', 'Y02'}:
         raise ValueError('VeraCrypt HAMMER2 file requires its assigned DragonFly case')
-    recipe = bsd_veracrypt_profile_recipe('dragonflybsd', 'aes', 'passphrase')
-    recipe.update(id=identifier, key=recipe['key'].replace('/V09/', f'/{identifier}/'), suite='platform', timeout_seconds=2400)
+    return bsd_veracrypt_lifecycle_recipe('dragonflybsd', identifier)
+
+
+def bsd_veracrypt_lifecycle_recipe(host, identifier='V01'):
+    if identifier != 'V01' and (host != 'dragonflybsd' or identifier not in {'Y01', 'Y02'}):
+        raise ValueError('VeraCrypt requires its assigned BSD file lifecycle')
+    recipe = bsd_veracrypt_profile_recipe(host, 'aes', 'passphrase')
+    system, filesystem = ROUTES[host]
+    recipe.update(id=identifier, key=recipe['key'].replace('/V09/', f'/{identifier}/'),
+                  suite='storage' if identifier == 'V01' else 'platform', timeout_seconds=2400)
     recipe['parameters']['inputs'] = storage_sources()
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable',
                                          'pinned-inputs-match', 'create-terminal-protocol')]
-    checks.extend((assertion('create-exit', 0), assertion('created-source-owned'), assertion('create-left-no-attachment'),
-                   assertion('native-encryption-profile-match')))
+    checks.extend((assertion('create-exit', 0), assertion('created-source-owned'), assertion('create-left-no-attachment')))
+    if system == 'DragonFly':
+        checks.append(assertion('native-encryption-profile-match'))
     for phase in ('write', 'append', 'verify'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
-                       assertion(phase + '-original-hammer2-mount')))
+                       assertion(phase + '-original-' + filesystem + '-mount')))
+        if system != 'DragonFly' and phase == 'write':
+            checks.append(assertion('native-encryption-profile-match'))
         if identifier == 'Y02':
             checks.append(assertion(phase + '-hammer2-data-cluster-stable'))
         checks.extend(assertion(f'payload-{phase}-{action}') for action in payload_actions(phase))
-        if identifier == 'Y02' and phase == 'write':
+        if identifier != 'Y01' and phase == 'write':
             checks.extend(assertion('namespace-' + action) for action in NAMESPACE_ACTIONS)
+        if identifier == 'V01' and phase == 'verify':
+            checks.extend(assertion(name) for name in BSD_FILE_ASSERTIONS)
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-released')))
     checks.extend(assertion(name) for name in ('original-headers-preserved', 'installed-source-unchanged', 'cleanup-complete'))
@@ -50,12 +69,14 @@ def dragonfly_veracrypt_lifecycle_recipe(identifier='Y01'):
     return recipe
 
 
-class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
+class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
     def read_mount_as_administrator(self, path):
         if path != self.mountpoint:
-            raise ValueError('HAMMER2 statfs requires the original VeraCrypt mountpoint')
+            raise ValueError('BSD statfs requires the original VeraCrypt mountpoint')
         self.mount_observations += 1
-        argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', administrator_dragonfly_mount_source(veracrypt=True)]
+        source = (administrator_dragonfly_mount_source(veracrypt=True) if self.identity.system == 'DragonFly'
+                  else openbsd_mount_source())
+        argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', source]
         request = {'schema': 1, 'lock': self.owner, 'path': path}
         result = self.native(f'veracrypt-mount-statfs-{self.mount_observations}', argv, control_input=json_bytes(request))
         return load_json(result)
@@ -80,13 +101,13 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
         case = self.case
         try:
             with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
-                receipt = run_namespace_phase(guard, payloads, 'write', case.work / 'hammer2-namespace')
+                receipt = run_namespace_phase(guard, payloads, 'write', case.work / 'veracrypt-namespace')
         except PayloadFailure as error:
             receipt = error.receipt
         except NativeProbeTimeout as error:
             case.retained.append({'kind': 'process', **error.activity, 'reason': 'timeout'})
             case.check('namespace-' + NAMESPACE_ACTIONS[0], False, failure_reason='timeout')
-        case.add_evidence('hammer2-namespace', receipt)
+        case.add_evidence('veracrypt-namespace', receipt)
         entries = receipt['actions']
         for index, action in enumerate(NAMESPACE_ACTIONS):
             case.check('namespace-' + action, index < len(entries) and entries[index]['id'] == action
@@ -100,11 +121,37 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
             raise ValueError('HAMMER2 DATA requires a canonical cluster identity')
         return value
 
+    def verify_access(self, mount, payloads):
+        case = self.case
+        with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
+            snapshot = protected_payload_snapshot(guard, payloads, 'verify')
+            root = mount['root']
+            private = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == 0o100600
+                          for item in snapshot['files'].values())
+            case.add_evidence('bsd-owner-payload', snapshot)
+            case.check('bsd-owner-access', snapshot['all_bytes_match'] and private
+                       and all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode')))
+            denied = observe_unrelated_directory(self, pwd.getpwnam('nobody'))
+            case.check('bsd-unrelated-access-denied', denied and guard.check(writable=True) == mount,
+                       failure_reason='timeout' if case.retained else 'assertion')
+            case.add_evidence('bsd-filesystem-features', {
+                'journal': {'status': 'unknown', 'filesystem': mount['filesystem']},
+                'copy-on-write': observe_pathconf_feature(guard.descriptor, ('PC_CLONE', 'PC_REFLINK')),
+                'acl': observe_pathconf_feature(guard.descriptor, ('PC_ACL_EXTENDED', 'PC_ACL_NFS4')),
+            })
+            case.check('bsd-filesystem-features-recorded', guard.check(writable=True) == mount)
+
     def exercise(self):
         case = self.case
+        identifier = case.recipe['id']
+        system, inner = ROUTES[self.identity.host_id]
         payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, self.archive)))
         _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
-        self.probe.dragonfly_authority = self.read_mount_as_administrator
+        if system == 'DragonFly':
+            self.probe.dragonfly_authority = self.read_mount_as_administrator
+        elif system == 'OpenBSD':
+            self.probe.openbsd_authority = self.read_mount_as_administrator
+        self.point = Path(self.mountpoint)
         self.mount_observations = 0
         secret = secrets.token_urlsafe(24).encode('ascii')
         self.source.parent.mkdir(mode=0o700)
@@ -114,12 +161,12 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
         case.check('created-source-owned', True)
         case.check('create-left-no-attachment', self.released('created'))
         header_digests = self.header_digests()
-        regions = read_veracrypt_header_regions(self.source, self.header_identity())
-        profiles = native_header_profiles(regions, 'aes', secret, self.header_library)
-        case.add_evidence('native-encryption-profile', profiles)
         expected = case.recipe['parameters']['native_profile']
-        case.check('native-encryption-profile-match', profiles['profiles'] == {'primary': expected, 'backup': expected})
-        namespace = case.recipe['id'] == 'Y02'
+        if system == 'DragonFly':
+            regions = read_veracrypt_header_regions(self.source, self.header_identity())
+            profiles = native_header_profiles(regions, 'aes', secret, self.header_library)
+            case.add_evidence('native-encryption-profile', profiles)
+            case.check('native-encryption-profile-match', profiles['profiles'] == {'primary': expected, 'backup': expected})
         original_fs = original_cluster = None
         for phase in ('write', 'append', 'verify'):
             backend = 'veracrypt' if phase == 'write' else 'auto'
@@ -129,20 +176,27 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
             filesystem = native_veracrypt_filesystem(self, phase + '-filesystem', self.volume)
             mount = self.probe.read_mount(self.mountpoint)
             case.add_evidence(phase + '-native-filesystem', {'filesystem': filesystem, 'mount': mount, 'selection': backend})
-            case.check(phase + '-original-hammer2-mount', filesystem['filesystem'] == mount['filesystem'] == 'hammer2'
+            case.check(phase + '-original-' + inner + '-mount', filesystem['filesystem'] == inner
+                       and mount['filesystem'] == self.volume['filesystem']
                        and mount['source'].removesuffix('@DATA') == self.volume['source'].removesuffix('@DATA')
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
                        and mount['root']['mode'] == 0o40700 and mount['readonly'] is False and original_fs in (None, filesystem))
             original_fs = filesystem
-            if namespace:
+            if system != 'DragonFly' and phase == 'write':
+                profile = self.native_profile()
+                case.add_evidence('native-encryption-profile', profile)
+                case.check('native-encryption-profile-match', profile == expected)
+            if identifier == 'Y02':
                 cluster = self.hammer2_cluster(phase)
                 case.add_evidence(phase + '-hammer2-data', {'cluster_uuid': cluster, 'filesystem_uuid': filesystem['id']})
                 case.check(phase + '-hammer2-data-cluster-stable', mount['source'].endswith('@DATA')
                            and original_cluster in (None, cluster) and self.probe.read_mount(self.mountpoint) == mount)
                 original_cluster = cluster
             self.verify_payload(phase, mount, payloads)
-            if namespace and phase == 'write':
+            if identifier != 'Y01' and phase == 'write':
                 self.verify_namespace(mount, payloads)
+            if identifier == 'V01' and phase == 'verify':
+                self.verify_access(mount, payloads)
             case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
@@ -154,12 +208,12 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
         case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
 
 
-def dragonfly_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
-    admit_bsd_veracrypt_case(case, identity, owner, dragonfly_veracrypt_lifecycle_recipe(case.recipe['id']))
+def bsd_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
+    admit_bsd_veracrypt_case(case, identity, owner, bsd_veracrypt_lifecycle_recipe(identity.host_id, case.recipe['id']))
     try:
-        python = administrator_python()
+        python = openbsd_python() if identity.system == 'OpenBSD' else administrator_python()
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-administrator-python'})
-    lifecycle = DragonFlyVeraCryptLifecycle(case, inputs, identity, state, owner)
-    lifecycle.archive, lifecycle.package, lifecycle.python = archive, state, python
+    lifecycle = BSDVeraCryptLifecycle(case, inputs, identity, state, owner)
+    lifecycle.archive, lifecycle.package, lifecycle.admin = archive, state, python
     lifecycle.run()
