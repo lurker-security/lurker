@@ -487,3 +487,8 @@ class NativeToolScopeTests(unittest.TestCase):
         self.assertTrue({"go", "java", "maven"}.issubset(required_tools(recipe)))
         recipe["host"] = "macos"
         self.assertTrue({"uv", "pkg-config"}.issubset(required_tools(recipe)))
+
+    def test_openbsd_requires_the_native_uv_tool_for_the_cryfs_release_stage(self):
+        recipe = {"host": "openbsd", "operation": "release-build", "parameters": {"backends": ["softraid", "cryfs"]}}
+        self.assertTrue({"uv", "pkg-config"} <= required_tools(recipe))
+        self.assertNotIn("uv", required_tools(recipe | {"parameters": {"backends": ["softraid"]}}))

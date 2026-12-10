@@ -91,6 +91,8 @@ def probe_capabilities(host, identity, profile, alias_directory=None):
         "pkg-config": ["--version"], "gpg": ["--version"], "openssl": ["version"], "readelf": ["--version"],
     }
     engines = profile.get("directory_engines", ["gocryptfs", "cryfs", "cryptomator"])
+    if identity.system == "OpenBSD" and "cryfs" in engines:
+        definitions["uv"] = ["--version"]
     if "gocryptfs" not in engines:
         definitions.pop("go")
     if "cryptomator" not in engines:

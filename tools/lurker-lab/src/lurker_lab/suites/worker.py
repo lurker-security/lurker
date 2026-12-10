@@ -150,7 +150,7 @@ def required_tools(recipe):
             tools.update({"java", "maven"})
             if recipe["host"] == "dragonflybsd":
                 tools.add("jextract")
-        if recipe["host"] == "macos":
+        if recipe["host"] == "macos" or (recipe["host"] == "openbsd" and "cryfs" in backends):
             tools.update({"uv", "pkg-config"})
         return tools
     return {"python"}

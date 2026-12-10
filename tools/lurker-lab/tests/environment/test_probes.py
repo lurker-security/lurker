@@ -45,11 +45,13 @@ class ProbeTests(unittest.TestCase):
 
     def test_cryfs_only_profiles_select_their_own_build_tools(self):
         profile = {"manager": "pkg_add", "rust": "system", "directory_engines": ["cryfs"]}
+        self.assertIn("uv", load_profile("openbsd")["packages"])
         identity = SimpleNamespace(system="OpenBSD", release="8.0")
         with patch("lurker_lab.environment.probes.tool_probe", return_value={}) as probe, \
              patch("lurker_lab.environment.probes.resolve_tool", return_value="/usr/sbin/pkg_create"):
             probe_capabilities(self.host, identity, profile)
         names = [call.args[0] for call in probe.call_args_list]
+        self.assertIn("uv", names)
         self.assertNotIn("go", names)
         self.assertNotIn("java", names)
         self.assertNotIn("maven", names)
