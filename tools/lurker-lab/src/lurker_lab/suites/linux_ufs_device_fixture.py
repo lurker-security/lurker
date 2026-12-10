@@ -98,8 +98,10 @@ def ufs_device_operation(request):
     prefix = Path(UFS_DEVICE_BASE)/transaction
     if action == 'prepare':
         root_directory(UFS_DEVICE_BASE, 0o755)
-        prefix.mkdir(mode=0o711)
-        prefix.chmod(0o711)
+        # The login-user observer opens each component as a directory. The
+        # journal and mounted payload have their own mode 0700 boundaries.
+        prefix.mkdir(mode=0o755)
+        prefix.chmod(0o755)
     root_path(prefix, True)
     journal = root_directory(prefix/'journal')
     descriptor = os.open(journal/'guard', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
