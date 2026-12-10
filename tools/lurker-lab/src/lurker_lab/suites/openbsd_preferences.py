@@ -1,0 +1,84 @@
+"""Run R02 with the installed OpenBSD CryFS engine on plain FFSv2."""
+
+import os
+import platform
+
+from .directory_preferences import DirectoryPreferences, directory_preferences_recipe
+from .mount_paths import mount_root_metadata
+from .mount_probe import case_mount_probe
+from .openbsd_guard import administrator_python, root_path
+from .openbsd_plain_ffs import administrator_openbsd_plain_ffs_source
+from .openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
+
+
+OPERATION = 'openbsd-preferences'
+
+
+def openbsd_preferences_recipe():
+    return directory_preferences_recipe('openbsd', 'cryfs', 'ufs2', OPERATION)
+
+
+class OpenBSDPreferences(DirectoryPreferences):
+    filesystem = 'ufs2'
+
+    def __init__(self, case, inputs, identity, state, owner):
+        super().__init__(case, inputs, identity, state, owner)
+        if self.cli != '/usr/local/bin/lurker':
+            raise ValueError('OpenBSD preferences require the native installed CLI')
+        try:
+            if identity.sudo != '/usr/local/bin/sudo' or not os.access(root_path(identity.sudo, single=True), os.X_OK):
+                raise ValueError('OpenBSD preferences require native executable sudo')
+            self.sudo = identity.sudo
+            self.admin = administrator_python()
+        except (OSError, ValueError) as error:
+            case.block('setup', {'capability': 'openbsd.ffs2-preferences-tools', 'problem': str(error)})
+        self.program = administrator_openbsd_plain_ffs_source()
+        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
+        _, self.point = openbsd_preferences_paths(self.transaction)
+        self.read = openbsd_preferences_observer(owner, self.transaction)
+        self.probe.openbsd_authority = self.observe_native_mount
+
+    def cli_argv(self, action, operands):
+        return [self.sudo, '-n', '--', *super().cli_argv(action, operands)]
+
+    def observe_native_mount(self, path):
+        if path != str(self.point):
+            raise ValueError('OpenBSD preferences observer requires the original mountpoint')
+        return self.read('mount')
+
+    def prepare_mountpoint(self):
+        expected = {'path': str(self.point.parent), **mount_root_metadata(self.point.parent.lstat())}
+        if self.backing['payload'] != expected:
+            raise ValueError('OpenBSD preferences mount parent differs from its native fixture')
+        self.point.mkdir(mode=0o700)
+
+    def session_remains(self):
+        return bool(self.read('sessions')['sessions'])
+
+    def observe_mount(self):
+        current = self.probe.read_mount(str(self.point))
+        if (self.cipher is None or mount_root_metadata(self.vault.lstat()) != self.cipher
+                or current['filesystem'] != 'fuse' or current['readonly'] is not False
+                or current['root']['uid'] != self.identity.uid):
+            raise ValueError('OpenBSD plaintext mount differs from the original CryFS vault')
+        [session] = self.read('sessions')['sessions']
+        if not self.native_session_matches(session, current, 'openbsd'):
+            raise ValueError('OpenBSD CryFS session differs from the native folder mount')
+        return current
+
+    def payload_request(self, phase, mount):
+        return {'schema': 1, 'phase': phase, 'mount': mount, 'work': str(self.case.work),
+                'compiled': self.compiled, 'transaction': self.transaction, 'lock': self.owner}
+
+    @staticmethod
+    def storage_restored(before, after):
+        return before == after
+
+
+def openbsd_preferences_case(case, inputs, identity, state, owner):
+    expected = openbsd_preferences_recipe()
+    if (identity.system != 'OpenBSD' or platform.system() != 'OpenBSD' or identity.host_id != 'openbsd'
+            or not 0 < os.getuid() == os.geteuid() == identity.uid
+            or case.recipe != expected or case.planned['key'] != expected['key']):
+        raise ValueError('OpenBSD preferences require the original assigned login and recipe')
+    OpenBSDPreferences(case, inputs, identity, state, owner).run()

@@ -19,6 +19,7 @@ from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
 from .mounted_preferences import preferences_expected, run_preferences_phase
 from .netbsd_cryfs_mapping import cryfs_mount_matches
+from .openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
 from .private_cleanup import cleanup_private_trees
 from .qualification_scope import DIRECTORY_ENGINES
 from .storage_inventory import capture_storage
@@ -81,21 +82,33 @@ def login_preferences(request):
         required.update(('backend', 'compiled'))
     if system == 'NetBSD':
         required.update(('compiled', 'vault'))
-    if (system not in {'Linux', 'FreeBSD', 'NetBSD'} or not 0 < os.getuid() == os.geteuid()
+    if system == 'OpenBSD':
+        required.update(('compiled', 'transaction', 'lock'))
+    if (system not in {'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD'} or not 0 < os.getuid() == os.geteuid()
             or not isinstance(request, dict) or set(request) != required
             or type(request['schema']) is not int or request['schema'] != 1 or request['phase'] not in PHASES):
         raise ValueError('Preferences require the assigned login and fixed phase request')
     work, mount = Path(request['work']), request['mount']
+    target = work / 'payload/mount'
+    options = {}
     if system == 'Linux':
         writable = writable_fuse(mount)
     elif system == 'FreeBSD':
         writable = writable_freebsd_preferences_mount(mount, request['backend'])
-    else:
+        options['probe'] = NativeMountProbe(request['compiled'])
+    elif system == 'NetBSD':
         writable = cryfs_mount_matches(mount, request['vault'])
-    if (work != work.resolve(strict=True) or mount['mountpoint'] != str(work / 'payload/mount')
+        options['probe'] = NativeMountProbe(request['compiled'])
+    else:
+        _, target = openbsd_preferences_paths(request['transaction'])
+        if not isinstance(request['lock'], dict) or request['lock'].get('uid') != os.getuid():
+            raise ValueError('OpenBSD preferences require the assigned lock login')
+        read = openbsd_preferences_observer(request['lock'], request['transaction'])
+        writable = mount['filesystem'] == 'fuse' and mount['readonly'] is False
+        options['probe'] = NativeMountProbe(request['compiled'], lambda path: read('mount'))
+    if (work != work.resolve(strict=True) or mount['mountpoint'] != str(target)
             or mount['system'] != system or not writable):
         raise ValueError('Preferences require the exact writable mount in the case directory')
-    options = {'probe': NativeMountProbe(request['compiled'])} if system in {'FreeBSD', 'NetBSD'} else {}
     with MountGuard(mount['mountpoint'], mount, os.getuid(), **options) as guard:
         records = run_preferences_phase(guard, request['phase'])
     return {'schema': 1, 'status': 'PASS', 'uid': os.getuid(), 'phase': request['phase'], 'mount': mount, 'records': records}
@@ -151,6 +164,13 @@ class DirectoryPreferences:
     def session_remains(self):
         return self.vault is not None and bool(case_sessions(self.vault, self.point))
 
+    def native_session_matches(self, session, mount, system):
+        return (session['backend'] == self.backend and session['source'] == str(self.vault)
+                and session['mountpoint'] == str(self.point) and session['readonly'] is False
+                and session['source_identity'] == {name: self.cipher[name] for name in ('device', 'inode')}
+                and session['mounted_directory'] == {name: mount['root'][name] for name in ('device', 'inode')}
+                and registered_native_mount_matches(session['mount_identity'], mount, system))
+
     def backing_action(self, action, label, *, cleanup=False):
         request = {'schema': 1, 'action': action, 'transaction': self.transaction, 'lock': self.owner}
         argv = [self.sudo, '-n', '--', self.admin, '-I', '-S', '-B', '-c', self.program]
@@ -173,6 +193,10 @@ class DirectoryPreferences:
 
     def close_argv(self):
         return self.cli_argv('unmount', [self.point])
+
+    def prepare_mountpoint(self):
+        self.point.parent.mkdir(mode=0o700)
+        self.point.mkdir(mode=0o700)
 
     def payload_request(self, phase, mount):
         request = {'schema': 1, 'phase': phase, 'mount': mount, 'work': str(self.case.work)}
@@ -207,8 +231,7 @@ class DirectoryPreferences:
         self.cipher = mount_root_metadata(self.vault.lstat())
         case.check('ciphertext-directory-owned', stat.S_ISDIR(self.cipher['mode']) and self.cipher['uid'] == self.identity.uid
                    and self.cipher['device'] == self.backing['directory']['device'])
-        self.point.parent.mkdir(mode=0o700)
-        self.point.mkdir(mode=0o700)
+        self.prepare_mountpoint()
         for phase in PHASES:
             self.terminal(phase, 'mount', [self.vault, self.point], secret)
             try:

@@ -3,8 +3,7 @@
 import os
 import platform
 
-from .directory_preferences import (DirectoryPreferences, case_sessions, directory_preferences_recipe,
-                                    registered_native_mount_matches)
+from .directory_preferences import DirectoryPreferences, case_sessions, directory_preferences_recipe
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .netbsd_cryfs_mapping import cryfs_mount_matches
@@ -43,11 +42,7 @@ class NetBSDPreferences(DirectoryPreferences):
                 or not cryfs_mount_matches(current, str(self.vault))):
             raise ValueError('NetBSD plaintext mount differs from the original CryFS vault')
         [session] = case_sessions(self.vault, self.point)
-        if (session['backend'] != 'cryfs' or session['source'] != str(self.vault) or session['mountpoint'] != str(self.point)
-                or session['readonly'] is not False
-                or session['source_identity'] != {name: self.cipher[name] for name in ('device', 'inode')}
-                or session['mounted_directory'] != {name: current['root'][name] for name in ('device', 'inode')}
-                or not registered_native_mount_matches(session['mount_identity'], current, 'netbsd')):
+        if not self.native_session_matches(session, current, 'netbsd'):
             raise ValueError('NetBSD CryFS session differs from the native folder mount')
         return current
 

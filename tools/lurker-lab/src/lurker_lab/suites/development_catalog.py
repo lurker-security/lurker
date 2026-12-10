@@ -45,6 +45,7 @@ from .netbsd_mapping_recipe import netbsd_mapping_recipe
 from .netbsd_preferences import netbsd_preferences_recipe
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
+from .openbsd_preferences import openbsd_preferences_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from .qualification_scope import DIRECTORY_ENGINES
 from .schema import case_key, fields, slug
@@ -157,6 +158,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(bsd_configured_close_recipe(host))
             if host == 'netbsd':
                 additions.append(netbsd_preferences_recipe())
+            if host == 'openbsd':
+                additions.append(openbsd_preferences_recipe())
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == "linux-btrfs":
