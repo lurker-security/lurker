@@ -5,8 +5,9 @@ import platform
 
 from .directory_credential_recipe import directory_credential_recipe
 
-from .directory_preferences import (DirectoryPreferences, case_sessions, directory_preferences_recipe,
-                                    registered_native_mount_matches, writable_freebsd_preferences_mount)
+from .directory_preferences import (DirectoryPreferences, case_sessions, directory_destination_recipe,
+                                    directory_preferences_recipe, registered_native_mount_matches,
+                                    writable_freebsd_preferences_mount)
 from .freebsd_backing_case import PEFS_TOOLS
 from .freebsd_plain_ufs2 import administrator_plain_ufs2_source
 from .freebsd_state import storage_restored
@@ -82,6 +83,8 @@ def freebsd_preferences_case(case, inputs, identity, state, owner):
     expected = freebsd_preferences_recipe(case.recipe['parameters']['backend'])
     if case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
+    elif case.recipe['id'] == 'V07':
+        expected = directory_destination_recipe(expected)
     if (identity.system != 'FreeBSD' or platform.system() != 'FreeBSD' or identity.host_id != 'freebsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):

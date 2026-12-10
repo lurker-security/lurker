@@ -17,6 +17,7 @@ from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
 from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
 from .dragonfly_preferences import dragonfly_preferences_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
+from .directory_preferences import directory_destination_recipe
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
@@ -271,6 +272,16 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
         if suite == 'storage-options':
             additions.append(storage_options_recipe(host))
+            if host == 'freebsd':
+                additions.extend(directory_destination_recipe(freebsd_preferences_recipe(backend))
+                                 for backend in FREEBSD_PREFERENCES_BACKENDS)
+            elif host == 'netbsd':
+                additions.append(directory_destination_recipe(netbsd_preferences_recipe()))
+            elif host == 'openbsd':
+                additions.append(directory_destination_recipe(openbsd_preferences_recipe()))
+            elif host == 'dragonflybsd':
+                additions.extend(directory_destination_recipe(dragonfly_preferences_recipe(backend))
+                                 for backend in DIRECTORY_ENGINES)
         if suite == "linux-cross-mode":
             additions.append(cross_mode_recipe(host))
         if suite == "linux-ufs2-namespace":

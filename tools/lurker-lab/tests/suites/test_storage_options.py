@@ -36,6 +36,21 @@ class StorageOptionControls(unittest.TestCase):
                          [row for row in separate if row['id'] == 'V08'])
         self.assertEqual({row['id'] for row in combined if row['id'].startswith('V')}, {'V01', 'V04', 'V05', 'V06', 'V08'})
 
+    def test_bsd_selection_covers_each_required_directory_destination(self):
+        hosts = ('dragonflybsd', 'freebsd', 'netbsd', 'openbsd')
+        registry = {host: supported_operations(host) for host in hosts}
+        catalog, rows = development_catalog(hosts, '1' * 64, registry, suite='storage-options')
+        refusals = [row for row in rows if row['id'] == 'V07']
+        expected = {key for host in hosts for key in refusal_scope_keys(host)
+                    if '/V07/' in key and '/backing/' in key}
+        self.assertEqual(len(refusals), 9)
+        self.assertEqual({row['key'] for row in refusals}, expected)
+        for row in refusals:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertFalse(recipe['parameters']['force'])
+            self.assertIn('destination-unchanged', row['assertions'])
+            self.assertIn('no-active-create-session', row['assertions'])
+
     @unittest.skipIf(os.getuid() == 0, 'native case requires a login user')
     def test_shared_mac_records_policy_before_creating_or_opening_a_fixture(self):
         recipe = storage_options_recipe('macos')
