@@ -63,6 +63,19 @@ class FreeBSDUfs2IdentityControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             freebsd_ufs2_identity(LISTING, 536608768, veracrypt=True)
 
+    def test_ufs1_checks_the_extent_of_each_encrypted_provider(self):
+        ufs1 = LISTING.replace('19540119 (UFS2)', '11954 (UFS1)\ttime\tThu Dec 10 22:04:43 2026')
+        ufs1 = ufs1.replace('superblock location\t65536\tid', 'id')
+        observed = freebsd_ufs2_identity(ufs1, 536866816, filesystem='ufs1')
+        self.assertEqual((observed['filesystem'], observed['fragments']), ('ufs1', 131071))
+        with self.assertRaises(ValueError):
+            freebsd_ufs2_identity(ufs1, 536866816)
+        with self.assertRaises(ValueError):
+            freebsd_ufs2_identity(ufs1, 536608768, veracrypt=True, filesystem='ufs1')
+        veracrypt = freebsd_ufs2_identity(ufs1.replace('size\t131071', 'size\t131008'), 536608768,
+                                         veracrypt=True, filesystem='ufs1')
+        self.assertEqual((veracrypt['filesystem'], veracrypt['fragments']), ('ufs1', 131008))
+
     def test_different_format_or_zero_filesystem_id_is_refused(self):
         for before, after in [('19540119 (UFS2)', '11954 (UFS1)'), ('6b18db9c', '00000000'),
                               ('12b32089', '00000000'), ('65536', '8192')]:

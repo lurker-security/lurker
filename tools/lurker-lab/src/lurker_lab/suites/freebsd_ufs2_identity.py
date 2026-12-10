@@ -5,7 +5,7 @@ def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=Fal
     import re
     import sys
     expected_bytes = 536870912 if plain else 536608768 if veracrypt else 536866816
-    if (filesystem not in ('ufs1', 'ufs2') or filesystem == 'ufs1' and plain is not True
+    if (filesystem not in ('ufs1', 'ufs2')
             or type(plain) is not bool or type(veracrypt) is not bool or plain and veracrypt
             or type(provider_bytes) is not int or provider_bytes != expected_bytes):
         raise ValueError('FreeBSD UFS2 identity requires the complete extent of the selected fixture')
