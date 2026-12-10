@@ -3,7 +3,6 @@
 import hashlib
 import os
 from pathlib import Path
-import platform
 import secrets
 
 from lurker_lab.common.records import atomic_json, json_bytes
@@ -13,7 +12,7 @@ from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, PayloadMismatch, payload_journal_path
 from .namespace_directory import NamespaceDirectory
 from .native_probe import native_query
-from .payload_files import PayloadDirectory
+from .payload_files import PayloadDirectory, appledouble_records
 from .payload_spec import payload_expectations, verified_payloads
 
 
@@ -40,12 +39,7 @@ def namespace_bytes():
 def protected_payload_snapshot(guard, inputs, phase):
     expected=verified_payloads(inputs,phase)
     with PayloadDirectory(guard) as directory:
-        names=directory.names();sidecars={}
-        if platform.system()=='Darwin':
-            for name in sorted(names-set(expected)):
-                if name.startswith('._') and name[2:] in expected:
-                    data,record=directory.read(name)
-                    if len(data)<=1024*1024 and data.startswith(b'\x00\x05\x16\x07'):sidecars[name]=record
+        names=directory.names();sidecars=appledouble_records(directory,names,expected)
         if names-set(sidecars)!=set(expected):raise PayloadMismatch({'protected_inventory_match':False})
         records={}
         for name,data in expected.items():

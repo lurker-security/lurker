@@ -64,3 +64,22 @@ class PreferencesWorkloadTests(unittest.TestCase):
             self.phase("second")
         self.assertEqual((self.directory / "preferences").read_bytes(), b"first")
         self.assertFalse((self.directory / "preferences.tmp").exists())
+
+    def test_mac_metadata_counts_only_sidecars_of_the_two_published_files(self):
+        self.phase("first")
+        for name in ("._preferences", "._unrelated"):
+            (self.directory / name).write_bytes(b"\x00\x05\x16\x07native metadata")
+        with patch.dict(self.mount, {"system": "Darwin"}), patch("platform.system", return_value="Darwin"):
+            after = self.phase("second")
+            self.assertEqual(after["entries"], 2)
+            self.assertEqual(after["appledouble"], ["._preferences", "._unrelated"])
+            self.assertEqual(self.phase("verify"), {key: value for key, value in after.items()
+                                                   if key not in {"file_synced", "parent_synced"}})
+            extra = self.directory / "._preferences.tmp"
+            extra.write_bytes(b"\x00\x05\x16\x07")
+            with self.assertRaisesRegex(ValueError, "preferences.tmp"):
+                self.phase("verify")
+            extra.unlink()
+            (self.directory / "._preferences").write_bytes(b"unexpected plaintext")
+            with self.assertRaisesRegex(ValueError, "Unexpected .*preferences"):
+                self.phase("verify")

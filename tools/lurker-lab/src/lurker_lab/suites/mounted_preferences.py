@@ -2,7 +2,7 @@
 
 import os
 
-from .payload_files import PayloadDirectory
+from .payload_files import PayloadDirectory, appledouble_records
 
 
 PREFERENCES = "preferences"
@@ -14,13 +14,18 @@ CONTENTS = {"first": b"first", "second": b"second"}
 
 def check_records(directory, expected):
     entries = directory.names()
-    if entries != {PREFERENCES, SENTINEL}:
-        raise ValueError("preferences fixture must contain exactly two files")
+    content_names = {PREFERENCES, SENTINEL}
+    sidecars = appledouble_records(directory, entries, content_names)
+    content = entries - set(sidecars)
+    if content != content_names:
+        missing = sorted(content_names - content)
+        unexpected = sorted(content - content_names)
+        raise ValueError(f"preferences fixture must contain exactly two files. Missing {missing}. Unexpected {unexpected}.")
     preferences, published = directory.read(PREFERENCES)
     sentinel, unchanged = directory.read(SENTINEL)
     if preferences != expected or sentinel != SENTINEL_BYTES:
         raise ValueError("mounted preferences or unrelated bytes differ from the fixed workload")
-    return {"entries": len(entries), "temporary_absent": True,
+    return {"entries": len(content), "appledouble": sorted(sidecars), "temporary_absent": True,
             "preferences_sha256": published["sha256"], "sentinel_sha256": unchanged["sha256"]}
 
 

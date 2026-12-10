@@ -15,7 +15,7 @@ from .macos_guardian_evidence import mount_record
 from .macos_image_case import MacImageLifecycle, admit_image_case
 from .mount_probe import NativeMountProbe, case_mount_probe
 from .mounted_identity import MountGuard
-from .mounted_preferences import CONTENTS, SENTINEL_BYTES, run_preferences_phase
+from .mounted_preferences import CONTENTS, PREFERENCES, SENTINEL, SENTINEL_BYTES, run_preferences_phase
 from .private_cleanup import cleanup_private_trees
 from .qualification_scope import DIRECTORY_ENGINES
 
@@ -53,9 +53,12 @@ def containing_mount(output):
     return fields[5]
 
 
-def preferences_expected(phase):
+def preferences_expected(phase, sidecars=()):
+    allowed = ((), ('._' + PREFERENCES,), ('._' + SENTINEL,), ('._' + PREFERENCES, '._' + SENTINEL))
+    if not isinstance(sidecars, (list, tuple)) or tuple(sidecars) not in allowed:
+        raise ValueError('Mac R02 reported unexpected metadata files')
     value = CONTENTS['first' if phase == 'first' else 'second']
-    expected = {'entries': 2, 'temporary_absent': True, 'preferences_sha256': hashlib.sha256(value).hexdigest(),
+    expected = {'entries': 2, 'appledouble': list(sidecars), 'temporary_absent': True, 'preferences_sha256': hashlib.sha256(value).hexdigest(),
                 'sentinel_sha256': hashlib.sha256(SENTINEL_BYTES).hexdigest()}
     return expected if phase == 'verify' else expected | {'file_synced': True, 'parent_synced': True}
 
@@ -140,9 +143,15 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         except (ValueError, OSError):
             observation = {}
         case.add_evidence(phase + '-preferences-observation', observation)
-        expected = {'schema': 1, 'status': 'PASS', 'uid': self.identity.uid, 'phase': phase,
-                    'mount': self.volume, 'records': preferences_expected(phase)}
-        case.check(phase + '-preferences-match', result['exit'] == 0 and not case.retained and observation == expected,
+        matched = False
+        if result['exit'] == 0 and not case.retained:
+            try:
+                records = preferences_expected(phase, observation['records']['appledouble'])
+                matched = observation == {'schema': 1, 'status': 'PASS', 'uid': self.identity.uid, 'phase': phase,
+                                          'mount': self.volume, 'records': records}
+            except (KeyError, TypeError, ValueError):
+                pass
+        case.check(phase + '-preferences-match', matched,
                    argv=argv, exit_value=result['exit'], duration_ms=result['duration_ms'], log=result['published_log'])
 
     def exercise(self, passphrase):

@@ -3,6 +3,7 @@
 import hashlib
 import inspect
 import os
+import platform
 import stat
 import subprocess
 import sys
@@ -15,6 +16,18 @@ from .mounted_identity import MountGuard
 
 PAYLOAD_DIRECTORY = 'Lurker test payload'
 MAX_PAYLOAD_FILE = 4*1024*1024
+
+
+def appledouble_records(directory, names, expected):
+    if platform.system() != 'Darwin':
+        return {}
+    sidecars = {}
+    for name in sorted(names - set(expected)):
+        if name.startswith('._') and name[2:] in expected:
+            data, record = directory.read(name)
+            if len(data) <= 1024 * 1024 and data.startswith(b'\x00\x05\x16\x07'):
+                sidecars[name] = record
+    return sidecars
 
 
 def scan_payload_names(descriptor, expected, check_descriptor=None):

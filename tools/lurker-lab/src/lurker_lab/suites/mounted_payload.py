@@ -3,7 +3,6 @@
 import hashlib
 import os
 from pathlib import Path
-import platform
 
 from lurker_lab.common.records import atomic_json, json_bytes
 from lurker_lab.common.source import private_directory
@@ -11,7 +10,7 @@ from .bundles import load_json
 from .mounted_identity import MountGuard
 from .mount_paths import open_mount_directory
 from .native_probe import native_query
-from .payload_files import PayloadDirectory
+from .payload_files import PayloadDirectory, appledouble_records
 from .payload_spec import PAGE_APPEND, SECOND, payload_expectations, verified_payloads
 
 
@@ -113,14 +112,7 @@ def run_payload_phase(guard, inputs, phase, journal):
 
     def inventory(expected):
         names=directory.names()
-        extra=names-set(expected)
-        allowed={}
-        if platform.system()=='Darwin':
-            for name in sorted(extra):
-                if not name.startswith('._') or name[2:] not in expected:continue
-                data,record=directory.read(name)
-                if len(data)<=1024*1024 and data.startswith(b'\x00\x05\x16\x07'):
-                    allowed[name]=record
+        allowed=appledouble_records(directory,names,expected)
         if names-set(allowed) != set(expected):
             raise PayloadMismatch({'inventory_match':False,'observed_entries':len(names),
                                    'expected_entries':len(expected),'missing_expected':sorted(set(expected)-names),
