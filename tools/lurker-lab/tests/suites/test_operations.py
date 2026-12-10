@@ -38,7 +38,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-directory-duplicate", "linux-directory-busy-close", "linux-directory-create-profile"})
                          | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
-                            "bsd-veracrypt-keyfile"})
+                            "bsd-veracrypt-keyfile", "bsd-file-destination-refusal"})
         bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
@@ -59,7 +59,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
+                         (bsd_base - {"desktop-smoke", "bsd-file-destination-refusal"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                             "macos-preferences", "macos-veracrypt-keyfile", "cli-storage",

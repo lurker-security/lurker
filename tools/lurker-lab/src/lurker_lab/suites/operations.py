@@ -92,6 +92,7 @@ from .linux_keyslots import linux_keyslots
 from .linux_metadata import linux_metadata
 from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA
 from .storage_options import storage_option_refusal
+from .bsd_destination_refusal import OPERATION as BSD_DESTINATION_REFUSAL, ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_refusal
 from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, OPERATION as STORAGE_OPTION_REFUSAL
 from .linux_cross_mode import cross_mode
 from .linux_tagged_mount import tagged_mount
@@ -116,6 +117,8 @@ def supported_operations(host_id):
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id in STORAGE_OPTION_HOSTS:
         result.add(STORAGE_OPTION_REFUSAL)
+    if host_id in BSD_DESTINATION_ROUTES:
+        result.add(BSD_DESTINATION_REFUSAL)
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
                        MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, 'macos-device-policy',
@@ -230,6 +233,8 @@ def execute_case(case, context):
         return linux_metadata(case, inputs, identity, state, context['lock'])
     if operation == STORAGE_OPTION_REFUSAL:
         return storage_option_refusal(case, inputs, identity, state, context['lock'])
+    if operation == BSD_DESTINATION_REFUSAL:
+        return bsd_destination_refusal(case, inputs, identity, state)
     if operation == "linux-cross-mode":
         return cross_mode(case, inputs, identity, state)
     if operation == "linux-tagged-mount":

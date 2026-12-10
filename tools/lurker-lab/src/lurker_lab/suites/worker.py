@@ -150,7 +150,7 @@ def required_tools(recipe):
         return set()
     if operation == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'python'}
-    if operation == 'bsd-veracrypt-keyfile':
+    if operation in {'bsd-veracrypt-keyfile', 'bsd-file-destination-refusal'}:
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:
         return {'python', 'cc'}

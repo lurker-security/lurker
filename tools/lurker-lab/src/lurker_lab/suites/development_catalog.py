@@ -40,6 +40,7 @@ from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
 from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, freebsd_keyfile_regression_recipe,
                                          linux_keyfile_regression_recipe)
 from .bsd_veracrypt_keyfile import ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_recipe
+from .bsd_destination_refusal import ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
 from .macos_keyfile_case import macos_keyfile_recipe
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
@@ -284,6 +285,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)
         if suite == 'storage-options':
             additions.append(storage_options_recipe(host))
+            if host in BSD_DESTINATION_ROUTES:
+                additions.extend(bsd_destination_recipe(host, backend) for backend in BSD_DESTINATION_ROUTES[host])
             if host == 'macos':
                 additions.extend(macos_storage_refusal_recipe(key) for key in refusal_scope_keys(host) if '/V08/' not in key)
             elif host == 'freebsd':
