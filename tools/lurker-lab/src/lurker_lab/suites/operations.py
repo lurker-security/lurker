@@ -43,6 +43,7 @@ from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_devic
 from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
 from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
 from .linux_folder_recovery import OPERATION as LINUX_FOLDER_RECOVERY, linux_folder_recovery_case
+from .linux_preferences import OPERATION as LINUX_PREFERENCES, linux_preferences_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
 from .netbsd_install import cycle_netbsd, install_netbsd
@@ -112,7 +113,7 @@ def supported_operations(host_id):
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
                        "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", LINUX_CREATE_REFUSAL,
-                       LINUX_LUKS_METADATA, LINUX_FOLDER_RECOVERY})
+                       LINUX_LUKS_METADATA, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -159,6 +160,8 @@ def execute_case(case, context):
         return netbsd_cgd_metadata_case(case, inputs, identity, state, context["lock"])
     if operation == LINUX_FOLDER_RECOVERY:
         return linux_folder_recovery_case(case, inputs, identity, state)
+    if operation == LINUX_PREFERENCES:
+        return linux_preferences_case(case, inputs, identity, state, context['lock'])
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
                      "debian-ufs2-helper", "fedora-ufs2-namespace", "linux-ufs2-namespace"}:
         if identity.host_id == 'freebsd':

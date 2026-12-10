@@ -62,6 +62,8 @@ def required_capabilities(recipe):
         return {'host.freebsd-guardian', 'fuse.device-access'}
     if recipe['operation'] == 'macos-preferences':
         return {'macos.fuse-t-installation'}
+    if recipe['operation'] == 'linux-preferences':
+        return {'fuse.device-access', 'kernel.module.btrfs'}
     if recipe.get('id') == 'D05':
         return {'kernel.module.dm_crypt', 'kernel.module.fuse', 'kernel.module.ufs', 'host.linux-ufs2'}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:

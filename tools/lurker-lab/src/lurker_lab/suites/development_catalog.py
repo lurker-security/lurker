@@ -6,6 +6,7 @@ from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .linux_folder_recovery import linux_folder_recovery_recipe
+from .linux_preferences import linux_preferences_recipe
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
@@ -61,7 +62,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
-                      "macos-directory", "macos-preferences", "linux-luks-metadata", "storage-options")
+                      "macos-directory", "macos-preferences", "linux-preferences", "linux-luks-metadata", "storage-options")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
@@ -75,6 +76,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform",
                   "macos-directory-pilot": "macos-directory", "macos-preferences-pilot": "macos-preferences",
+                  "linux-preferences-pilot": "linux-preferences",
                   "luks-metadata-pilot": "linux-luks-metadata",
                   "storage-options-pilot": "storage-options"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
@@ -91,6 +93,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('V08 selection requires a supported native file fixture')
     if suite == "linux-btrfs" and not set(hosts) <= LINUX:
         raise ValueError("Btrfs development selection requires Linux hosts")
+    if suite == "linux-preferences" and not set(hosts) <= LINUX:
+        raise ValueError("Linux preferences selection requires Linux hosts")
     if suite == "linux-luks1" and not set(hosts) <= LINUX:
         raise ValueError("LUKS1/Btrfs development selection requires Linux hosts")
     if suite == "linux-ext4" and not set(hosts) <= LINUX:
@@ -191,6 +195,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)
         if suite == "macos-preferences":
             additions.extend(macos_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
+        if suite == "linux-preferences":
+            additions.extend(linux_preferences_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite in {"storage", "implemented"} and host in STORAGE_HOSTS:
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":

@@ -59,7 +59,9 @@ Supply a held native descriptor for the assigned plaintext mount. Run `first`, c
 The write phases sync the temporary file, replace the preferences file by rename, then sync its parent. The second phase first verifies the original bytes and the sentinel. The last phase checks that exactly two files remain and verifies both digests.
 Require one R02 case for each directory engine in the host profile on its default backing filesystem. Count each case by its full key before dispatch.
 On macOS, record valid AppleDouble metadata for the two published files. Count the two payload files and reject any extra entry for the temporary file.
-Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase. The installed vault lifecycle for the other host routes remains open.
+Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase.
+
+On a Linux test host, select `--suite linux-preferences`. Use native FUSE and the Btrfs tools from environment setup. The suite creates a private plain Btrfs image and checks the original loop device. It runs the directory engines and all three phases as the test login. It verifies normal close, then releases the Btrfs backing and removes the image. The BSD routes remain open.
 
 ## R03 Linux folder worker recovery
 
