@@ -33,7 +33,7 @@ def linux_ufs2_mapper_path(mounted, mapper):
     return alias
 
 
-def linux_ufs2_driver_arguments(raw, driver_path, aliases, mountpoint):
+def linux_ufs2_driver_arguments(raw, driver_path, aliases, mountpoint, option_suffix=''):
     import os
 
     if type(raw) is not bytes or len(raw) > 16384 or not raw.endswith(b"\x00"):
@@ -43,11 +43,11 @@ def linux_ufs2_driver_arguments(raw, driver_path, aliases, mountpoint):
         return False
     source = arguments[3]
     return (source in {os.fsencode(path) for path in aliases}
-            and arguments[2] == b"rw,allow_other,fsname=" + source
+            and arguments[2] == b"rw,allow_other,fsname=" + source + os.fsencode(option_suffix)
             and arguments[4] == os.fsencode(mountpoint))
 
 
-def linux_ufs2_driver(mounted, mapper, alias, driver_sha256):
+def linux_ufs2_attached_driver(mounted, aliases, backing, driver_sha256, option_suffix=''):
     import os
     from pathlib import Path
     import stat
@@ -68,32 +68,37 @@ def linux_ufs2_driver(mounted, mapper, alias, driver_sha256):
                 continue
             with (entry / "cmdline").open("rb") as stream:
                 arguments = stream.read(16385)
-            if not linux_ufs2_driver_arguments(arguments, driver_path, (alias, mapper["path"]), mounted["mountpoint"]):
+            if not linux_ufs2_driver_arguments(arguments, driver_path, aliases, mounted["mountpoint"], option_suffix):
                 continue
             process = linux_process_identity(int(entry.name))
             if (process["uids"] != [0] * 4 or process["namespaces"]["mnt"] != mounted["namespace"]
                     or process["state"] in {"Z", "X", "x"}):
                 continue
             descriptors = linux_process_descriptors(process["pid"])
-            mapper_held = any(item["kind"] == "block" and item["rdevice"] == mapper["block_device"]
-                              and item["flags"] & os.O_ACCMODE == os.O_RDWR
-                              and not item["flags"] & os.O_PATH for item in descriptors)
+            backing_held = any(all(item.get(name) == value for name, value in backing.items())
+                               and item["flags"] & os.O_ACCMODE == os.O_RDWR
+                               and not item["flags"] & os.O_PATH for item in descriptors)
             fuse_held = any(stat.S_ISCHR(item["mode"]) and item["rdevice"] == fuse.st_rdev
                             and item["flags"] & os.O_ACCMODE == os.O_RDWR
                             and not item["flags"] & os.O_PATH for item in descriptors)
-            if not (mapper_held and fuse_held):
+            if not (backing_held and fuse_held):
                 continue
             executable = trusted_process_executable(process["pid"], driver_path, driver_sha256)
             if linux_process_stat(process["pid"])["start_ticks"] != process["start_ticks"]:
                 raise ValueError("UFS2 driver birth changed during observation")
             if candidate is not None:
-                raise ValueError("more than one corrected UFS2 driver holds the case mapper and mountpoint")
+                raise ValueError("more than one corrected UFS2 driver holds the case backing and mountpoint")
             candidate = {"process": process, "executable": executable}
         except (FileNotFoundError, ProcessLookupError, PermissionError):
             continue
     if candidate is None:
-        raise ValueError("no corrected UFS2 driver holds the case mapper and mountpoint")
+        raise ValueError("no corrected UFS2 driver holds the case backing and mountpoint")
     return candidate
+
+
+def linux_ufs2_driver(mounted, mapper, alias, driver_sha256):
+    backing = {"kind": "block", "rdevice": mapper["block_device"]}
+    return linux_ufs2_attached_driver(mounted, (alias, mapper["path"]), backing, driver_sha256)
 
 
 def decode_ufs2_superblock(raw):
@@ -150,5 +155,6 @@ UFS2_OBSERVERS = (
     linux_proc_bytes, decode_linux_process_stat, decode_linux_process_status,
     linux_process_boot, linux_process_stat, linux_process_identity,
     linux_fdinfo, linux_process_descriptors, trusted_process_executable,
-    linux_ufs2_mapper_path, linux_ufs2_driver_arguments, linux_ufs2_driver, decode_ufs2_superblock, observe_linux_ufs2,
+    linux_ufs2_mapper_path, linux_ufs2_driver_arguments, linux_ufs2_attached_driver, linux_ufs2_driver,
+    decode_ufs2_superblock, observe_linux_ufs2,
 )
