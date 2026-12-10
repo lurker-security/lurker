@@ -104,7 +104,10 @@ class PrivateWaylandDesktop:
     def input(self):
         if owned_wayland_window(self.ipc('get_tree'), self.app.pid) != self.window or self.events()['keys']:
             raise ValueError('original Wayland window or input baseline changed')
-        result = subprocess.run([self.tools['wtype']['path'], '-P', 'Tab', '-p', 'Tab'], stdin=subprocess.DEVNULL,
+        # The headless seat initially has no keyboard. Give the application
+        # time to bind the new keyboard before the fixed press and release.
+        argv = [self.tools['wtype']['path'], '-s', '1000', '-P', 'Tab', '-s', '200', '-p', 'Tab']
+        result = subprocess.run(argv, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=10,
                                 env=self.environment | {'WAYLAND_DEBUG': 'client'})
         sent = wayland_input_events(result.stderr)['sent']

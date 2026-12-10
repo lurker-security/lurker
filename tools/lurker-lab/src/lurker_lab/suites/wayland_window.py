@@ -34,7 +34,7 @@ def owned_wayland_window(tree, pid):
 
 
 TRACE_PREFIX = rb'^\[[\d .]+\]\s+(?:\{[^{}\r\n]+\}\s+)?'
-KEY_EVENT = re.compile(TRACE_PREFIX + rb'wl_keyboard[@#]\d+\.key\(\s*\d+,\s*\d+,\s*(\d+),\s*([01])\s*\)$')
+KEY_EVENT = re.compile(TRACE_PREFIX + rb'wl_keyboard[@#](\d+)\.key\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([01])\s*\)$')
 SENT_KEY_EVENT = re.compile(TRACE_PREFIX + rb'->\s+zwp_virtual_keyboard_v1[@#]\d+\.key\(\s*\d+,\s*(\d+),\s*([01])\s*\)$')
 CLOSE_EVENT = re.compile(TRACE_PREFIX + rb'xdg_toplevel[@#]\d+\.close\(\s*\)$')
 TOPLEVEL_SURFACE = re.compile(rb'->\s+xdg_wm_base[@#]\d+\.get_xdg_surface\(new id xdg_surface[@#](\d+),\s*wl_surface[@#](\d+)\)')
@@ -70,14 +70,24 @@ def software_toplevel_presented(trace):
 def wayland_input_events(trace):
     if not isinstance(trace, bytes) or len(trace) > 1024**2:
         raise ValueError('Wayland protocol observation exceeds its log bound')
-    keys, sent, closes = [], [], 0
+    keys, sent, closes, observations, deliveries = [], [], 0, {}, 0
     for line in trace.splitlines():
         received = KEY_EVENT.fullmatch(line)
         emitted = SENT_KEY_EVENT.fullmatch(line)
-        event = received or emitted
-        if event:
-            if len(keys) + len(sent) >= 32:
+        if received or emitted:
+            deliveries += 1
+            if deliveries > 32:
                 raise ValueError('Wayland native input exceeds the fixed action count')
-            (keys if received else sent).append([int(event[1]), int(event[2])])
+        if received:
+            observer, serial, timestamp, code, state = map(int, received.groups())
+            event = (serial, timestamp, code, state)
+            copies = observations.setdefault(event, set())
+            if observer in copies:
+                raise ValueError('one Wayland keyboard received the same native input serial twice')
+            if not copies:
+                keys.append([code, state])
+            copies.add(observer)
+        elif emitted:
+            sent.append([int(emitted[1]), int(emitted[2])])
         closes += CLOSE_EVENT.fullmatch(line) is not None
     return {'keys': keys, 'sent': sent, 'closes': closes}
