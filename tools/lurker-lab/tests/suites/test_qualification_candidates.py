@@ -1,17 +1,25 @@
 """Check that full-round candidates match their executable native selections."""
 
 import hashlib
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.catalog import LINUX, qualification_catalog
 from lurker_lab.suites.development_catalog import DIRECTORY_METADATA_HOSTS, development_catalog
+from lurker_lab.suites.dragonfly_fixture_case import DragonFlyStorageFixture
+from lurker_lab.suites.netbsd_fixture_case import NetBSDStorageFixture
 from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.openbsd_fixture_case import OpenBSDStorageFixture
 from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps, required_fixed_keys
 from lurker_lab.suites.qualification_scope import metadata_scope_keys, refusal_scope_keys
+from lurker_lab.suites.storage_recipe import storage_case_recipe
 from lurker_lab.suites.worker import required_capabilities
 
 
@@ -107,6 +115,38 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertNotIn('configured-source-protected', row['assertions'])
         with self.assertRaisesRegex(ValueError, 'requires native BSD hosts'):
             development_catalog(['debian'], '1' * 64, self.registered, suite='bsd-file-refusals')
+
+    def test_registered_bsd_file_refusals_enter_the_default_native_fixture(self):
+        families = ((DragonFlyStorageFixture, 'dragonflybsd', 'DragonFly', 'x86_64', '/usr/local/bin/sudo', ('V04', 'V05', 'V06')),
+                    (NetBSDStorageFixture, 'netbsd', 'NetBSD', 'amd64', '/usr/pkg/bin/sudo', ('V05', 'V06')),
+                    (OpenBSDStorageFixture, 'openbsd', 'OpenBSD', 'amd64', '/usr/local/bin/sudo', ('V05', 'V06')))
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            targets = work / 'mapper.log'
+            targets.write_text('crypt v1\nlinear v1\n')
+            for kind, host, system, machine, sudo, identifiers in families:
+                identity = SimpleNamespace(host_id=host, system=system, machine='machine', boot='boot', uid=os.getuid(), sudo=sudo)
+                owner = {'uid': identity.uid, 'host_id': host, 'machine': identity.machine, 'boot': identity.boot}
+                inputs = SimpleNamespace(tools={'cc': '/usr/bin/cc'})
+                module = kind.__module__
+                with (patch('platform.system', return_value=system), patch('platform.machine', return_value=machine),
+                      patch(module + '.administrator_python', return_value='/usr/bin/python3'),
+                      patch(module + '.root_path', create=True, side_effect=lambda path, *, single: Path(path)),
+                      patch(module + '.case_mount_probe', create=True, return_value=({}, Mock())),
+                      patch(module + '.compile_mount_probe', create=True, return_value={}),
+                      patch(module + '.NativeMountProbe', create=True, return_value=Mock())):
+                    for identifier in identifiers:
+                        with self.subTest(host=host, identifier=identifier):
+                            recipe = storage_case_recipe(host, identifier)
+                            case = SimpleNamespace(recipe=recipe, planned={'key': recipe['key']}, plan_sha256='1' * 64,
+                                                   status='PASS', retained=[], work=work, guard=Mock(), add_evidence=Mock(),
+                                                   operation=Mock(return_value={'status': 'completed', 'exit': 0, 'log': str(targets)}))
+                            fixture = kind(case, inputs, identity, {}, owner)
+                            self.assertFalse(fixture.configured_close)
+                            self.assertEqual(fixture.owner, owner)
+                            case.planned['key'] = 'different-route'
+                            with self.assertRaises(ValueError):
+                                kind(case, inputs, identity, {}, owner)
 
     def test_bsd_directory_duplicate_opens_preserve_the_original_mount_and_payload(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']

@@ -20,7 +20,7 @@ class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         expected = storage_case_recipe(identity.host_id, case.recipe.get("id"))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04", "R01", "R04", "V08", "V09"}
+                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04", "R01", "R04", "V05", "V06", "V08", "V09"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
                 or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
