@@ -37,9 +37,10 @@ Linux S07 checks the shipping create form, disabled submission, normal cancellat
 Non-Linux S07 remains unimplemented. See [the Linux mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux S06 checks the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
 Non-Linux S06 remains unimplemented. See [the Linux desktop storage contract](DESKTOP_STORAGE.md).
-Use `--suite storage` on a Linux, FreeBSD, or NetBSD host for the original eight cases plus S03 and S04.
+Use `--suite storage` on any assigned host for the original eight cases plus S03 and S04.
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 S04 runs the same sequence through private installed-helper JSON requests.
+On macOS, both cases use an encrypted Apple disk image with APFS. They use normal open and close operations on the assigned private files.
 Both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
 Use `--suite linux-btrfs` for the V01, V04–V06, and V08 LUKS2 regular-file cases on a Linux host. The cases use Btrfs inside each container.
@@ -78,8 +79,8 @@ L06 opens two disposable LUKS2 files with separate tags. It closes the selected 
 Provide native loop and dm-crypt support, `cryptsetup`, `losetup`, writable ext4 support, and passwordless sudo for the login user.
 Use `--suite distribution` on one of the six Linux hosts for the original eight cases plus its assigned filesystem case D01–D06.
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
-Use `--suite implemented` to combine file, frontend, Linux, FreeBSD and NetBSD S03/S04, and all five Linux L08 cases.
-This gives 35 cases per Linux host, 29 on NetBSD, 28 on FreeBSD, and 26 on each other host.
+Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.
+This gives 35 cases per Linux host, 29 on NetBSD, and 28 on each other host.
 Build and install once. Run each case once. Restore the initial package state after the final case.
 All selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
