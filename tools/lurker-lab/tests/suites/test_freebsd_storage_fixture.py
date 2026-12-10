@@ -85,6 +85,20 @@ class FreeBSDFixtureControls(unittest.TestCase):
         self.assertEqual(self.action('inspect')['state']['pending_action'], 'retire')
         self.release.assert_not_called()
 
+    def test_configured_close_fixture_has_a_protected_source_and_its_own_policy(self):
+        def action(name):
+            return control.freebsd_fixture_operation(self.request | {'action': name}, configured_close=True)
+
+        claim = action('prepare')['claim']
+        self.assertIs(claim['configured_close'], True)
+        source = Path(claim['source_parent'])
+        self.assertEqual(source.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(Path(claim['mountpoint']).stat().st_mode & 0o777, 0o700)
+        with self.assertRaises(ValueError):
+            self.action('inspect')
+        self.assertEqual(action('inspect')['claim'], claim)
+        self.assertEqual(action('retire')['state']['status'], 'retired')
+
     def test_bind_cannot_repeat_and_closed_verification_rechecks_native_references(self):
         claim = self.bind()
         self.release.reset_mock()

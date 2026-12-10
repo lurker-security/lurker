@@ -31,6 +31,8 @@ def freebsd_fixture_directories(claim, query, *, mounted=False):
     rows = parse_mounts(result['stdout'].decode('utf-8', 'strict'))
     for name in (('source_parent',) if mounted else ('source_parent', 'mountpoint')):
         path = claim[name]
+        if name == 'source_parent' and claim.get('configured_close'):
+            root_path(path, True)
         if any(mount_unescape(row['target']) == path or mount_unescape(row['target']).startswith(path + '/') for row in rows):
             raise ValueError('FreeBSD fixture leaf still has a native mount')
         descriptor = open_mount_directory(path)
@@ -72,7 +74,7 @@ def freebsd_fixture_source(claim):
     finally: os.close(descriptor)
 
 
-def freebsd_fixture_operation(request):
+def freebsd_fixture_operation(request, *, configured_close=False):
     import fcntl
     import os
     from pathlib import Path
@@ -89,6 +91,8 @@ def freebsd_fixture_operation(request):
         actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}
     if profile_credential is not None and (profile_credential != 'keyfile' or profile_filesystem != 'ufs2'):
         raise ValueError('native GELI keyfile profile requires its closed UFS2 fixture')
+    if configured_close and profile_filesystem is not None:
+        raise ValueError('configured close requires the default native GELI fixture')
     if (platform.system() != 'FreeBSD' or not isinstance(request, dict) or type(request.get('schema')) is not int
             or request['schema'] != 1 or not isinstance(request.get('action'), str) or request['action'] not in actions
             or not isinstance(request.get('transaction'), str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
@@ -110,6 +114,9 @@ def freebsd_fixture_operation(request):
         user = pwd.getpwuid(owner['uid'])
         for name in ('source', 'mnt'):
             leaf = prefix / name
+            if name == 'source' and configured_close:
+                root_directory(leaf, 0o755)
+                continue
             leaf.mkdir(mode=0o700)
             os.chown(leaf, user.pw_uid, user.pw_gid)
             leaf.chmod(0o700)
@@ -121,6 +128,8 @@ def freebsd_fixture_operation(request):
             claim['profile_filesystem'] = profile_filesystem
         if profile_credential is not None:
             claim['profile_credential'] = profile_credential
+        if configured_close:
+            claim['configured_close'] = True
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_chain': None, 'current_chain': None}
         save_record(journal / 'claim.json', claim)
@@ -136,6 +145,7 @@ def freebsd_fixture_operation(request):
         state = load_json(root_path(journal / 'state.json').read_bytes())
         if (claim['scope'] != 'installed-freebsd-storage-fixture' or claim['lock'] != owner or claim['transaction'] != transaction
                 or claim.get('profile_filesystem') != profile_filesystem or claim.get('profile_credential') != profile_credential
+                or claim.get('configured_close', False) is not configured_close
                 or claim['image'] != str(prefix / 'source/image') or claim['source_parent'] != str(prefix / 'source')
                 or claim['mountpoint'] != str(prefix / 'mnt') or state['status'] not in {'prepared', 'closed', 'open', 'retired'}
                 or type(state['next_phase']) is not int or not 0 <= state['next_phase'] <= 3
@@ -243,9 +253,10 @@ def freebsd_fixture_operation(request):
     finally: os.close(descriptor)
 
 
-def administrator_freebsd_fixture_source():
+def administrator_freebsd_fixture_source(*, configured_close=False):
     source = administrator_freebsd_storage_source().rsplit('\ntry:\n raw=', 1)[0]
     source += '\nFREEBSD_STORAGE_FIXTURE_BASE=' + repr(FREEBSD_STORAGE_FIXTURE_BASE) + '\n'
+    source += 'CONFIGURED_CLOSE=' + repr(configured_close) + '\n'
     source += '\n'.join(inspect.getsource(function) for function in
                         (save_record, freebsd_md_units, freebsd_md_backing, freebsd_fstat_empty, freebsd_geli_image_bytes,
                          freebsd_storage_unreferenced,
@@ -254,7 +265,7 @@ def administrator_freebsd_fixture_source():
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('FreeBSD fixture request exceeds its bound')
- print(json.dumps(freebsd_fixture_operation(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(freebsd_fixture_operation(load_json(raw),configured_close=CONFIGURED_CLOSE),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)
