@@ -12,15 +12,21 @@ from lurker_lab.suites import linux_plain_btrfs as backing
 
 class LinuxPlainBackingTests(unittest.TestCase):
     def test_administrator_source_refuses_foreign_and_oversized_requests(self):
-        code = backing.administrator_plain_btrfs_source()
-        compile(code, '<plain-btrfs>', 'exec')
-        self.assertNotIn('lurker_lab.', code)
-        for packet in (b'{}', b'{"schema":1,"schema":1}', b'x' * 16385):
-            with self.subTest(packet=packet[:30]):
+        for filesystem in ('btrfs', 'ext4', 'xfs'):
+            code = backing.administrator_plain_btrfs_source(filesystem)
+            compile(code, '<plain-linux-backing>', 'exec')
+            self.assertNotIn('lurker_lab.', code)
+            for packet in (b'{}', b'{"schema":1,"schema":1}', b'x' * 16385):
                 completed = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', code],
                                            input=packet, capture_output=True, timeout=5)
                 self.assertEqual(completed.returncode, 1)
                 self.assertEqual(json.loads(completed.stdout)['status'], 'refused')
+
+    def test_an_unrelated_loop_is_refused_before_reading_the_image_superblock(self):
+        with patch.object(backing, 'open_mount_directory') as opening:
+            with self.assertRaisesRegex(ValueError, 'different whole loop'):
+                backing.plain_block_identity({}, {'filesystem_device': '7:12'}, {'block_device': 1805}, 'ext4')
+        opening.assert_not_called()
 
     def test_capacity_refuses_before_creating_an_image_or_mountpoint(self):
         owner = {'uid': 1001}
