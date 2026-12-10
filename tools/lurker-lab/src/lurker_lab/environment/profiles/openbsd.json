@@ -14,7 +14,7 @@
   "packages": [
     "age",
     "direnv", "bash", "gpatch",
-    "git", "python", "rust", "gmake", "cmake-core", "ninja", "boost", "range-v3", "fmt",
+    "git", "python", "uv", "rust", "gmake", "cmake-core", "ninja", "boost", "range-v3", "fmt",
     "gcc", "binutils", "gsed", "coreutils",
     "spdlog", "jsoncpp", "libxkbcommon", "epoll-shim", "wayland", "e2fsprogs", "ntfs_3g",
     "libfsapfs", "libfsxfs",
