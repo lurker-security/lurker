@@ -85,7 +85,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         catalog, rows = development_catalog(sorted(expected), "1" * 64, registry, suite="distribution")
         self.assertEqual(catalog["kind"], "distribution-pilot")
         ufs1 = {f'{host}/V01/{backend}/ufs1/inner/file/mixed/cli/passphrase/aes/default'
-                for host in ('archlinux', 'ubuntu') for backend in ('luks', 'luks1')}
+                for host in ('archlinux', 'ubuntu') for backend in ('luks', 'luks1', 'veracrypt')}
         self.assertEqual({row['key'] for row in rows if row['id'] == 'V01'}, ufs1)
         self.assertEqual(len(rows), 9 * len(expected) + len(ufs1))
         self.assertEqual({row["host"]: row["id"] for row in rows if row["id"].startswith("D")}, expected)

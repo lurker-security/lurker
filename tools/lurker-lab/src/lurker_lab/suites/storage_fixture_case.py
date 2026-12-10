@@ -122,7 +122,7 @@ class LinuxStorageFixture(StorageFixture):
         self.luks_format = {'luks1': 'luks1', 'veracrypt': 'tcrypt'}.get(backend, 'luks2')
         selected = 'btrfs' if self.metadata_profile is not None else expected['parameters']['profile']['filesystem']
         self.native_filesystem = selected if selected in {'ext4', 'xfs', 'ntfs', 'exfat'} else None
-        if selected == 'ufs2' and self.luks_format == 'tcrypt':
+        if selected in {'ufs1', 'ufs2'} and self.luks_format == 'tcrypt':
             self.native_filesystem = selected
         if selected=='btrfs':
             if ufs2_driver_sha256 is not None:

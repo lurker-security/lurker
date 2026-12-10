@@ -416,7 +416,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(gentoo_device_recipe() if host == "gentoo" else storage_case_recipe(host, DISTRIBUTION_CASES[host]))
             if host in {'archlinux', 'ubuntu'}:
                 additions.extend(storage_case_recipe(host, 'V01', filesystem='ufs1', backend=backend)
-                                 for backend in ('luks', 'luks1'))
+                                 for backend in ('luks', 'luks1', 'veracrypt'))
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
             if host in LINUX:

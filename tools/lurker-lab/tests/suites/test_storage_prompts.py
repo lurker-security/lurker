@@ -67,13 +67,13 @@ class StoragePromptControls(unittest.TestCase):
 
     def test_explicit_veracrypt_create_keeps_the_private_terminal_bound_to_its_filesystem(self):
         context = self.context() | {'create_profile': {'backend': 'veracrypt', 'cipher': 'aes'}}
-        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
+        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs', 'ufs1', 'ufs2'):
             selected = context | {'filesystem': filesystem}
             self.assertEqual(validate_linux_prompt_context(selected), selected)
             self.assertEqual(storage_prompt_sequence(selected),
                              ['linux-veracrypt-password', 'linux-veracrypt-confirm', 'linux-initialize'])
         with self.assertRaises(ValueError):
-            validate_linux_prompt_context(context | {'filesystem': 'ufs1'})
+            validate_linux_prompt_context(context | {'filesystem': 'zfs'})
 
     def test_luks1_first_open_is_bound_at_both_terminal_dispatch_checks(self):
         base = self.context('open-write')

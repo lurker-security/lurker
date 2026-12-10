@@ -128,13 +128,13 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
 
 def linux_ufs1_lifecycle_recipe(host, backend):
     source = {'archlinux': 'D01', 'ubuntu': 'D03'}.get(host)
-    if source is None or backend not in {'luks', 'luks1'}:
-        raise ValueError('V01 requires the assigned Linux LUKS UFS1 profile')
+    if source is None or backend not in {'luks', 'luks1', 'veracrypt'}:
+        raise ValueError('V01 requires the assigned Linux UFS1 file profile')
     recipe = ufs1_distribution_recipe(host, source)
     key = f'{host}/V01/{backend}/ufs1/inner/file/mixed/cli/passphrase/aes/default'
     case_key(key)
     recipe.update(key=key, id='V01', suite='storage')
-    if backend == 'luks1':
+    if backend != 'luks':
         recipe['parameters']['profile']['backend'] = backend
         recipe['parameters']['create_profile'] = {'backend': backend, 'cipher': 'aes'}
     checks = recipe['assertions']
