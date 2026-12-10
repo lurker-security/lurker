@@ -150,6 +150,16 @@ def credential_scope_keys(host):
     return key,
 
 
+def keyfile_regression_keys(host):
+    if host not in HOST_IDS:
+        raise ValueError('unknown qualification host')
+    family = 'linux' if host in LINUX else host
+    variants = ('happy-only', 'negative-policy-blocked') if host == 'macos' else ('default',)
+    return tuple('/'.join((host, 'R08', backend, filesystem, role, source, privilege, 'cli', 'keyfile', 'aes', variant))
+                 for backend, filesystem, role, source, privilege in default_storage_routes(family, alternate_privilege=False)
+                 if role == 'inner' and backend in BINARY_KEYFILE_BACKENDS for variant in variants)
+
+
 def linux_worker_loss_key(host, backend):
     if host not in LINUX or backend not in DIRECTORY_ENGINES:
         raise ValueError("R03 requires an installed Linux supervised directory engine")

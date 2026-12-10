@@ -4,7 +4,7 @@ import unittest
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.catalog import BACKENDS, LINUX
 from lurker_lab.suites.qualification_scope import (
-    FILESYSTEMS, filesystem_scope, metadata_scope_keys, preferences_scope_keys, reboot_scope_keys, refusal_scope_keys,
+    FILESYSTEMS, filesystem_scope, keyfile_regression_keys, metadata_scope_keys, preferences_scope_keys, reboot_scope_keys, refusal_scope_keys,
     storage_scope_keys,
 )
 from lurker_lab.suites.schema import case_key
@@ -122,3 +122,15 @@ class QualificationStorageScopeTests(unittest.TestCase):
                 keys = preferences_scope_keys(host)
                 self.assertEqual(keys, tuple(sorted(expected)))
                 self.assertTrue(all(case_key(key)[1] == "R02" for key in keys))
+
+    def test_binary_keyfile_regression_selects_disk_backends_and_the_mac_policy(self):
+        expected = {'freebsd': {'geli', 'veracrypt'}, 'netbsd': set(), 'openbsd': {'veracrypt'},
+                    'dragonflybsd': {'luks1', 'veracrypt'}, 'macos': {'veracrypt'}}
+        for host in HOST_IDS:
+            keys = [case_key(key) for key in keyfile_regression_keys(host)]
+            backends = {'luks', 'luks1', 'veracrypt'} if host in LINUX else expected[host]
+            self.assertEqual({row[2] for row in keys}, backends)
+            for row in keys:
+                self.assertEqual((row[1], row[4], row[5], row[7], row[8]), ('R08', 'inner', 'file', 'cli', 'keyfile'))
+            if host == 'macos':
+                self.assertEqual({row[-1] for row in keys}, {'happy-only', 'negative-policy-blocked'})
