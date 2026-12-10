@@ -83,6 +83,8 @@ Stock OpenBSD repeat `pilot-20261210T021923Z-025fcf3a` used the same product and
 
 A separate stock OpenBSD control used the archived CLI build from product `829a66f6`. Both softraid CRYPTO and RAID1C refused one wrong password with native status 1. The kernel reported an incorrect key or passphrase for both vaults. The file hashes and native inventories stayed the same. Both vaults reopened with their correct passwords and closed normally. The control retired its files and released its lock. Suite `761ae454` uses the observed diagnostic for the installed softraid V04 case. The native package failure still blocks the installed case.
 
+Other controls used the same stock guest and archived CLI. The metadata read verified format 6, AES-XTS with two 256-bit keys, and bcrypt PBKDF on CRYPTO and RAID1C. The live observer verified two distinct RAID1C vnodes and the original FFSv2 filesystem. RAID1C refused an ordinary close while a process held the mount. It also refused three duplicate opens that used the original members and both hard links. Each refusal preserved the original payload and native array. The control closed then retired its fixtures and released the host lock. The installed RAID1C V04, V05, V06, and V09 cases still require a native package result.
+
 ### Installed application cases
 
 | Cases | Work and acceptance |
