@@ -318,7 +318,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                         with fixture.mount_guard() as guard:
                             features=observe_features(guard,chain[filesystem],unrelated.pw_uid)
                     except (OSError, ValueError) as error:
-                        features={'error_type':type(error).__name__}
+                        features={'error_type':type(error).__name__, 'errno':getattr(error, 'errno', None)}
                     case.add_evidence(filesystem+'-filesystem-features',features)
                     case.check(filesystem+'-feature-observations-recorded',
                                features.keys()=={'journal','copy-on-write','acl'})

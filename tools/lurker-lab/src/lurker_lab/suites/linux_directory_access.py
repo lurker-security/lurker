@@ -65,6 +65,6 @@ def directory_access_and_features(lifecycle, mount, account):
             features = observe_file_features(guard, account.pw_uid)
             features['journal'] = {'status': 'inapplicable', 'observation': 'FUSE directory vault has no native journal superblock'}
     except (OSError, ValueError) as error:
-        features = {'error_type': type(error).__name__}
+        features = {'error_type': type(error).__name__, 'errno': getattr(error, 'errno', None)}
     case.add_evidence('directory-filesystem-features', features)
     case.check('directory-feature-observations-recorded', features.keys() == {'journal', 'copy-on-write', 'acl'})
