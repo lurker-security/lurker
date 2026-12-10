@@ -72,9 +72,9 @@ class StoragePayloadManifestControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load()
 
-    def test_luks1_ext4_and_xfs_profiles_check_both_format_and_filesystem(self):
+    def test_luks1_native_block_profiles_check_both_format_and_filesystem(self):
         original = self.value
-        for filesystem in ('ext4', 'xfs'):
+        for filesystem in ('ext4', 'xfs', 'ntfs', 'exfat'):
             self.value = json.loads(json.dumps(original))
             self.value['profile'] = f'installed-linux-luks1-{filesystem}-v1'
             request = self.value['chain_request']
