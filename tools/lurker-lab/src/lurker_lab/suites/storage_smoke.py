@@ -40,6 +40,7 @@ from .storage_inventory import capture_storage
 from .storage_payload_case import storage_payload_case
 from .storage_recipe import storage_case_recipe
 from .storage_smoke_cleanup import cleanup_storage_smoke
+from .linux_ntfs_case import require_native_ntfs
 from .linux_ufs_module import admit_corrected_ufs2_driver, read_ufs_formatter, read_ufs_module, ubuntu_ufs_write_support
 
 
@@ -120,6 +121,10 @@ def storage_open_chain_matches(chain,claim,identity):
             matched=(mount['filesystem']==kind and mount['filesystem_device']==mapper['device']
                      and filesystem['filesystem']==kind and filesystem['device']==mapper['device']
                      and 0<filesystem['filesystem_bytes']<=mapper['bytes'])
+        elif kind == 'ntfs':
+            matched = (mount['filesystem'] in {'ntfs3', 'ntfs'} and mount['filesystem_device'] == mapper['device']
+                       and filesystem['filesystem'] == 'ntfs' and filesystem['device'] == mapper['device']
+                       and mapper['bytes'] - filesystem['filesystem_bytes'] in {0, filesystem['sector_bytes']})
         elif kind=='ufs1':
             matched=(mount['filesystem']=='ufs' and filesystem['filesystem']=='ufs1'
                      and mount['filesystem_device']==mapper['device'] and filesystem['sector_bytes']==512)
@@ -158,17 +163,19 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     d02=expected['operation']=='debian-ufs2-helper'
     d04=expected['operation']=='fedora-ufs2-namespace'
     d05 = expected['id'] == 'D05'
+    ntfs = expected['id'] == 'L04'
     l05 = expected['id'] == 'L05'
     v01 = expected['id'] == 'V01'
     binary_keyfiles = expected['id'] == 'R08'
     filesystem = expected['parameters']['profile']['filesystem']
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
+    ntfs_driver = require_native_ntfs(case, identity, environment) if ntfs else None
     driver_sha256 = None
     if d02:
         driver_sha256 = admit_debian_ufs2(case,inputs,identity,state)
     elif d04:
         driver_sha256 = admit_fedora_ufs2(case,inputs,identity,state)
-    elif d05 or v01:
+    elif d05 or v01 or ntfs:
         try:
             unrelated=unrelated_account()
         except (KeyError,OSError,ValueError) as error:
@@ -268,6 +275,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
             chain=opened['state']['current_chain']
             case.check('open-'+phase+'-source-chain-match',storage_open_chain_matches(chain,bound,identity)
+                       and (not ntfs or chain['mount']['filesystem'] == ntfs_driver)
                        and (not helper or not linux or helper_opened_source_matches(opened_result,chain,phase)))
             try:
                 with fixture.mount_guard() as guard:mounted=guard.check()
@@ -294,6 +302,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                         observe_busy_close(case, frontend, fixture, payloads)
                 if d05 and phase=='verify':
                     verify_reopened_access(case,fixture,unrelated)
+                if ntfs:
+                    verify_reopened_access(case, fixture, unrelated, filesystem='ntfs', phase=phase)
                 if v01 and phase=='verify':
                     verify_reopened_access(case,fixture,unrelated,filesystem=filesystem)
                     observe_features = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features,

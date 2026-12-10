@@ -128,6 +128,21 @@ class StorageCliFrontendControls(unittest.TestCase):
                 self.assertNotIn("filesystem", call.kwargs.get("storage_context", {}))
         self.assertEqual(self.frontend.next_action, len(STORAGE_COMMANDS))
 
+    def test_linux_ntfs_admits_only_explicit_create_and_phase_bound_access_checks(self):
+        self.setup_host('debian', 'Linux', 'L04')
+        self.complete_until('create-installed-source-match')
+        self.frontend.command('create', '/owned/image', '/protected/mount', b'Private-CLI-NTFS-Secret')
+        invocation = self.case.private_terminal_operation.call_args
+        self.assertEqual(invocation.args[1], [self.frontend.binary, 'create', '--type', 'luks', '--filesystem',
+                                              'ntfs', '/owned/image', '0.5'])
+        self.assertEqual(invocation.kwargs['storage_context']['filesystem'], 'ntfs')
+        assertions = [step['id'] for step in self.case.recipe['assertions']]
+        self.assertEqual(assertions[1], 'native-ntfs-ready')
+        for phase in ('write', 'append', 'verify'):
+            owner = assertions.index(phase + '-ntfs-owner-access')
+            self.assertEqual(assertions[owner + 1:owner + 3],
+                             [phase + '-ntfs-unrelated-access-denied', 'close-' + phase + '-installed-source-match'])
+
     def test_all_bsd_and_mac_frontends_use_only_their_declared_literal_prompts(self):
         for host,system in (('freebsd','FreeBSD'),('netbsd','NetBSD'),('openbsd','OpenBSD'),
                             ('dragonflybsd','DragonFly'),('macos','Darwin')):

@@ -40,6 +40,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
     if identifier == 'L05':
         from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)
+    if identifier == 'L04':
+        from .linux_ntfs_case import linux_ntfs_recipe
+        if filesystem not in (None, 'ntfs') or backend not in (None, 'luks'):
+            raise ValueError('L04 requires the assigned LUKS2 NTFS profile')
+        return linux_ntfs_recipe(host)
     if identifier == 'D02':
         from .debian_ufs2_recipe import debian_ufs2_recipe
         if host != 'debian':

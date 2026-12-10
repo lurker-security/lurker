@@ -1,0 +1,64 @@
+"""Freeze the Linux L04 access procedure and admit its native NTFS tools."""
+
+from pathlib import Path
+import shutil
+
+from .catalog import LINUX, assertion
+from .linux_guard import root_path
+from .storage_recipe import storage_smoke_recipe
+
+
+def linux_ntfs_recipe(host):
+    if host not in LINUX:
+        raise ValueError('L04 requires an assigned Linux host')
+    recipe = storage_smoke_recipe(host, 'S03')
+    recipe.update(key=f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default', id='L04', suite='platform')
+    parameters = recipe['parameters']
+    parameters.update(create_selection='explicit-native-cli', filesystem_option='ntfs', mount_driver='native-kernel')
+    parameters['profile'].update(filesystem='ntfs', native_filesystem='ntfs')
+    checks = []
+    for item in recipe['assertions']:
+        name = item['id']
+        checks.append(item)
+        if name == 'installed-artifact-match':
+            checks.append(assertion('native-ntfs-ready'))
+        elif name in {'namespace-source-chain-stable', 'payload-append-source-chain-stable', 'payload-verify-source-chain-stable'}:
+            phase = 'write' if name.startswith('namespace') else name.split('-')[1]
+            checks.extend((assertion(phase + '-ntfs-owner-access'), assertion(phase + '-ntfs-unrelated-access-denied')))
+    recipe['assertions'] = checks
+    return recipe
+
+
+def require_native_ntfs(case, identity, environment):
+    def tool(name):
+        discovered = shutil.which(name, path=environment['PATH'])
+        if discovered is not None:
+            root_path(Path(discovered).parent.resolve(strict=True), directory=True)
+            root_path(Path(discovered).resolve(strict=True))
+        return discovered
+
+    try:
+        formatter, modinfo = tool('mkntfs'), tool('modinfo')
+    except (OSError, ValueError) as error:
+        case.block('setup', {'capability': 'native-ntfs-tools', 'problem': str(error)})
+    if not formatter:
+        case.block('setup', {'capability': 'tool.mkntfs', 'problem': 'native-ntfs-formatter-unavailable'})
+    filesystems = Path('/proc/filesystems').read_text(encoding='ascii').split()
+    driver = 'ntfs3' if 'ntfs3' in filesystems else None
+    if driver is None and modinfo is not None:
+        for name in ('ntfs3', 'ntfs'):
+            observed = case.operation(name + '-module-description', [modinfo, '-k', identity.release, '-F', 'description', name],
+                                      case.work, environment, timeout_seconds=30)
+            if case.retained or observed['status'] != 'completed':
+                case.check('native-ntfs-ready', False, failure_reason='timeout')
+            with Path(observed['log']).open('rb') as stream:
+                description = stream.read(4097)
+            if (observed['exit'] == 0 and len(description) <= 4096
+                    and (name == 'ntfs3' or b'NTFS read-write filesystem driver' in description.splitlines())):
+                driver = name
+                break
+    if driver is None:
+        case.block('setup', {'capability': 'native-ntfs-kernel-driver', 'problem': 'writable-native-ntfs-unavailable'})
+    case.add_evidence('native-ntfs', {'driver': driver, 'formatter': formatter, 'release': identity.release})
+    case.check('native-ntfs-ready', True)
+    return driver
