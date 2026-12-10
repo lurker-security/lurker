@@ -79,6 +79,8 @@ The suite keeps a process in the original mount and runs `sudo -n -- /usr/lib/lu
 
 On FreeBSD, select the same suite. The administrator creates the GELI file vault in an administrator-owned source directory with a writable UFS2 payload. Use `sudo -n -- /usr/local/bin/lurker session-close --type geli -- "$source"` for both close attempts. Check the original vnode, memory disk, GELI provider and UFS2 mount after the busy refusal. After the successful close, verify release before the next reopen.
 
+On NetBSD, the suite creates the CGD vault in an administrator-owned source directory. The image and its CGD parameter file stay in that directory. Use `sudo -n -- /usr/pkg/bin/lurker session-close --type cgd -- "$source"` for both close attempts. Check the original mount, vnode disk and CGD mapping after the busy refusal. Check the FFSv2 identity after each reopen and verify that the CGD and vnode units are clear after each close.
+
 ## R05 bounded close control
 
 Select `--suite regression` on Linux or BSD. Run the exact Rust test `session_close::tests::timeout_leaves_worker_alive_to_complete` from the frozen product checkout. The test starts an isolated child, observes that the deadline expires, then waits for the same child to exit successfully.
