@@ -57,6 +57,17 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(profile['kdf'], 'HMAC-SHA-512')
             self.assertIn('original-headers-preserved', row['assertions'])
 
+    def test_openbsd_softraid_metadata_binds_the_native_profile_to_ffs2(self):
+        host = 'openbsd'
+        catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='openbsd-softraid-metadata')
+        row, = (row for row in rows if row['id'] == 'V09')
+        self.assertIn(row['key'], metadata_scope_keys(host))
+        recipe = catalog['recipes'][row['recipe_sha256']]
+        self.assertEqual(recipe['parameters']['native_profile']['kdf'], 'bcrypt-pbkdf')
+        self.assertEqual(required_capabilities(recipe), {'setting.openbsd.memory-maps'})
+        self.assertLess(row['assertions'].index('native-profile-match'), row['assertions'].index('original-ffs2-authenticated'))
+        self.assertLess(row['assertions'].index('original-ffs2-authenticated'), row['assertions'].index('native-profile-stable'))
+
     def test_login_user_veracrypt_refuses_wrong_input_before_the_verified_reopen(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-userspace-veracrypt')
         cases = [row for row in rows if row['id'] == 'V04']
@@ -277,7 +288,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_registered_bsd_file_cases_enter_the_default_native_fixture(self):
         families = ((DragonFlyStorageFixture, 'dragonflybsd', 'DragonFly', 'x86_64', '/usr/local/bin/sudo', ('V01', 'V04', 'V05', 'V06')),
                     (NetBSDStorageFixture, 'netbsd', 'NetBSD', 'amd64', '/usr/pkg/bin/sudo', ('V01', 'V04', 'V05', 'V06')),
-                    (OpenBSDStorageFixture, 'openbsd', 'OpenBSD', 'amd64', '/usr/local/bin/sudo', ('V01', 'V04', 'V05', 'V06')))
+                    (OpenBSDStorageFixture, 'openbsd', 'OpenBSD', 'amd64', '/usr/local/bin/sudo', ('V01', 'V04', 'V05', 'V06', 'V09')))
         with tempfile.TemporaryDirectory() as temporary:
             work = Path(temporary)
             targets = work / 'mapper.log'

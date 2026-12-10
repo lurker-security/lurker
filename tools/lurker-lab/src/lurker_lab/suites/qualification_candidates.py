@@ -33,6 +33,7 @@ SELECTION_HOSTS = {
     "linux-wayland": LINUX,
     "distribution": DISTRIBUTION_CASES.keys(),
     "openbsd": {"openbsd"},
+    "openbsd-softraid-metadata": {"openbsd"},
     "netbsd": {"netbsd"},
     "dragonfly-abi": {"dragonflybsd"},
     "dragonfly-luks1-metadata": {"dragonflybsd"},

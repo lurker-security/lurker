@@ -137,6 +137,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-luks-metadata": "build, Linux V09 LUKS1 and LUKS2 profiles, S01 and age passphrase cases",
                      "linux-veracrypt-metadata": "build, Linux V09 VeraCrypt kernel-backed and login-user profiles, S01 and age passphrase cases",
                      "bsd-veracrypt-metadata": "build, FreeBSD and OpenBSD VeraCrypt V09 with AES, Serpent and Twofish, passphrase and keyfile, S01 and age passphrase cases",
+                     "openbsd-softraid-metadata": "build, OpenBSD CRYPTO V09 with native metadata and FFSv2 authentication",
                      "directory-metadata": "build, V09 gocryptfs and Cryptomator profiles on Linux, FreeBSD, DragonFly and macOS, CryFS on Linux, FreeBSD, NetBSD and macOS, PEFS on FreeBSD, S01 and age passphrase cases",
                      "storage-options": "build, V08 installed storage option refusals, BSD V04–V07 file and directory refusals, S01 and age passphrase cases",
                      "bsd-file-refusals": "build, BSD V04 wrong passphrase, V05 duplicate opens, V06 busy close and V07 protected file destination refusals, S01 and age passphrase cases",

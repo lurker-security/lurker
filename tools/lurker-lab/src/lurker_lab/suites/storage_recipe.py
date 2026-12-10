@@ -67,6 +67,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if identifier == 'V09' and host == 'netbsd':
         from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
         return netbsd_cgd_metadata_recipe()
+    if identifier == 'V09' and host == 'openbsd':
+        from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
+        if filesystem is not None or backend not in (None, 'softraid') or credential not in (None, 'passphrase'):
+            raise ValueError('OpenBSD V09 requires the assigned softraid CRYPTO passphrase route')
+        return openbsd_softraid_metadata_recipe()
     if identifier == 'L05':
         from .linux_ufs2_namespace_recipe import linux_ufs2_namespace_recipe
         return linux_ufs2_namespace_recipe(host)

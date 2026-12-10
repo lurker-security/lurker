@@ -8,6 +8,7 @@ from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .linux_metadata_recipe import VERACRYPT_OPERATION
 from .linux_state import storage_restored as linux_storage_restored
 from .netbsd_cgd_metadata_recipe import OPERATION as NETBSD_CGD_METADATA
+from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .storage_inventory import capture_storage
 
 
@@ -20,7 +21,7 @@ def cleanup_storage_smoke(case,inputs,identity,environment,frontend,fixture,befo
                                                       'linux-ufs1-file','fedora-ufs2-namespace','freebsd-geli-profile',
                                                       'debian-ufs2-helper','linux-ufs2-namespace','linux-luks-metadata',
                                                       'storage-option-refusal', NETBSD_CGD_METADATA, VERACRYPT_OPERATION,
-                                                      DRAGONFLY_LUKS1_PROFILE}
+                                                      DRAGONFLY_LUKS1_PROFILE, OPENBSD_SOFTRAID_METADATA}
             or case.recipe.get('cleanup')!='release-owned-storage' or getattr(case,'_storage_cleanup_started',False)):
         raise ValueError('storage cleanup requires one original assigned native smoke case')
     case._storage_cleanup_started=True

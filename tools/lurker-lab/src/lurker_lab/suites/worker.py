@@ -36,6 +36,7 @@ from .execution_order import execution_order
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
 from .native_report import publish_host_report
+from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
 from .qualification_scope import filesystem_scope
 from .receipts import host_record
@@ -61,7 +62,7 @@ def required_capabilities(recipe):
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'macos':
         return set()
-    if recipe['operation'] == 'openbsd-preferences':
+    if recipe['operation'] in {'openbsd-preferences', OPENBSD_SOFTRAID_METADATA}:
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'dragonfly-preferences':
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
@@ -176,7 +177,7 @@ def required_tools(recipe):
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "openbsd-preferences",
-                     "dragonfly-preferences", DRAGONFLY_LUKS1_PROFILE}:
+                     "dragonfly-preferences", DRAGONFLY_LUKS1_PROFILE, OPENBSD_SOFTRAID_METADATA}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}

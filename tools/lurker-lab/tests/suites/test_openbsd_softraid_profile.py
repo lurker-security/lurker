@@ -1,7 +1,12 @@
 import hashlib
+from pathlib import Path
 import struct
+import tempfile
 import unittest
 
+from lurker_lab.suites.linux_loop_identity import storage_source_record
+from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.openbsd_softraid_case import read_original_profile
 from lurker_lab.suites.openbsd_softraid_profile import decode_softraid_profile
 
 
@@ -22,6 +27,21 @@ def native_profile(members, index, level, *, algorithm=2):
 
 
 class OpenBSDSoftraidProfileTests(unittest.TestCase):
+    def test_closed_file_read_requires_the_original_source_inode(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            image = root / 'image'
+            image.write_bytes(bytes(8192) + native_profile(1, 0, 67))
+            image.chmod(0o600)
+            claim = {'source_parent': str(root), 'source_parent_identity': mount_root_metadata(root.lstat()),
+                     'source': storage_source_record(image.lstat())}
+            self.assertEqual(read_original_profile(claim)['kdf_rounds'], 313)
+            image.rename(root / 'original')
+            image.write_bytes((root / 'original').read_bytes())
+            image.chmod(0o600)
+            with self.assertRaisesRegex(ValueError, 'differs from the original file'):
+                read_original_profile(claim)
+
     def test_reads_public_profile_for_both_native_layouts(self):
         first = decode_softraid_profile(native_profile(1, 0, 67), 'softraid')
         second = decode_softraid_profile(native_profile(2, 1, 28), 'raid1c')
