@@ -13,7 +13,7 @@ from .installed import installed_candidate, private_environment
 from .linux_create_policy import no_private_sessions
 from .linux_cross_mode_control import mount_at, prove_login_backing
 from .linux_loop_identity import storage_source_record
-from .mount_paths import open_mount_directory
+from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import MountGuard, linux_mount_identity
 from .private_cleanup import cleanup_private_trees
 from .storage_inventory import capture_storage
@@ -28,12 +28,14 @@ DUPLICATES = ('duplicate-original', 'duplicate-hardlink')
 
 
 def linux_userspace_veracrypt_recipe(host, identifier='V04'):
-    if host not in LINUX or identifier not in {'V04', 'V05'}:
+    if host not in LINUX or identifier not in {'V04', 'V05', 'V06'}:
         raise ValueError('Login-user VeraCrypt refusal requires a Linux host')
     diagnostic = {'wrong': {'passphrase': 'Incorrect password.',
                             'passphrase-or-format': 'Incorrect password or not a VeraCrypt volume'}}
     if identifier == 'V05':
         diagnostic = {label: {'active-session': 'Container has an active userspace session.'} for label in DUPLICATES}
+    elif identifier == 'V06':
+        diagnostic = {'busy': {'fuse-close': 'fusermount3 failed:', 'device-busy': 'Device or resource busy'}}
     checks = [assertion('installed-artifact-match'), assertion('native-inventory-readable'),
               assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('created-source-owned')]
     for phase in ('write', 'verify'):
@@ -44,6 +46,9 @@ def linux_userspace_veracrypt_recipe(host, identifier='V04'):
             for label in DUPLICATES:
                 checks.extend(assertion(label + suffix) for suffix in ('-terminal-protocol', '-refused', '-source-stable'))
             checks.append(assertion('duplicate-leaves-retired'))
+        elif phase == 'write' and identifier == 'V06':
+            checks.extend(assertion(name) for name in ('busy-consumer-admitted', 'busy-terminal-protocol', 'busy-close-refused',
+                                                        'busy-source-stable', 'busy-consumer-released'))
         checks.extend((assertion(phase + '-close-exit', 0), assertion(phase + '-resources-released')))
         if phase == 'write' and identifier == 'V04':
             checks.extend(assertion(name) for name in ('wrong-terminal-protocol', 'wrong-credential-refused',
@@ -175,6 +180,31 @@ class UserspaceVeraCryptRefusal:
                 retired = self.source_record() == self.original and not alias.exists() and not other.exists()
         case.check('duplicate-leaves-retired', retired)
 
+    def busy(self, mount, digest):
+        case = self.case
+        original = open_mount_directory(os.getcwd())
+        try:
+            with MountGuard(str(self.target), mount, self.identity.uid) as guard:
+                os.fchdir(guard.descriptor)
+                try:
+                    held = (os.getcwd() == str(self.target) and mount_root_metadata(os.stat('.')) == mount['root']
+                            and guard.check(writable=True) == mount)
+                    case.add_evidence('busy-consumer', {'pid': os.getpid(), 'cwd_is_owned_mount': held})
+                    case.check('busy-consumer-admitted', held)
+                    result = case.private_operation('busy', self.argv('unmount', [self.target]), case.work,
+                                                    self.environment, self.inputs, timeout_seconds=90)
+                    terminal_check(case, 'busy-terminal-protocol', result)
+                    case.check('busy-close-refused', type(result['exit']) is int and result['exit'] > 0
+                               and result['diagnostics'] == {'fuse-close': True, 'device-busy': True})
+                    case.check('busy-source-stable', self.observe('busy-after') == mount and guard.check(writable=True) == mount
+                               and self.payload(mount, write=False) == digest)
+                finally:
+                    os.fchdir(original)
+            released = mount_root_metadata(os.stat('.')) == mount_root_metadata(os.fstat(original))
+        finally:
+            os.close(original)
+        case.check('busy-consumer-released', released)
+
     def exercise(self):
         case = self.case
         correct = secrets.token_urlsafe(24).encode('ascii')
@@ -194,6 +224,8 @@ class UserspaceVeraCryptRefusal:
                        and self.observe(phase + '-before-close') == mount)
             if phase == 'write' and case.recipe['id'] == 'V05':
                 self.duplicate(correct, mount, digest)
+            elif phase == 'write' and case.recipe['id'] == 'V06':
+                self.busy(mount, digest)
             case.command(phase + '-close-exit', self.argv('unmount', [self.target]), case.work, self.environment)
             case.check(phase + '-resources-released', self.released(phase + '-closed'))
             if phase == 'write' and case.recipe['id'] == 'V04':

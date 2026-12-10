@@ -53,6 +53,16 @@ class QualificationCandidateTests(unittest.TestCase):
                              'duplicate-hardlink-terminal-protocol', 'duplicate-hardlink-refused',
                              'duplicate-hardlink-source-stable', 'duplicate-leaves-retired', 'write-close-exit'])
 
+    def test_login_user_veracrypt_busy_close_requires_the_original_consumer_and_payload(self):
+        _, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-userspace-veracrypt')
+        cases = [row for row in rows if row['id'] == 'V06']
+        self.assertEqual({row['key'] for row in cases},
+                         {key for host in LINUX for key in refusal_scope_keys(host)
+                          if '/V06/veracrypt/' in key and '/login-user/' in key})
+        for row in cases:
+            self.assertEqual(row['assertions'][9:16], ['busy-consumer-admitted', 'busy-terminal-protocol', 'busy-close-refused',
+                             'busy-source-stable', 'busy-consumer-released', 'write-close-exit', 'write-resources-released'])
+
     def test_linux_force_requires_both_credentials_and_the_closed_and_attached_checks(self):
         _, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-force')
         cases = [row for row in rows if row['id'] == 'L03']

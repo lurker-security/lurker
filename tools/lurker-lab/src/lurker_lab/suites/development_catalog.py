@@ -316,7 +316,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'linux-veracrypt-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in VERACRYPT_METADATA_PROFILES)
         if suite == 'linux-userspace-veracrypt':
-            additions.extend(linux_userspace_veracrypt_recipe(host, identifier) for identifier in ('V04', 'V05'))
+            additions.extend(linux_userspace_veracrypt_recipe(host, identifier) for identifier in ('V04', 'V05', 'V06'))
         if suite == 'directory-metadata':
             if host in LINUX:
                 additions.extend(linux_directory_profile_recipe(host, backend) for backend in DIRECTORY_PROFILE_READERS)
