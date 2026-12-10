@@ -1,0 +1,42 @@
+import plistlib
+import unittest
+
+from lurker_lab.suites.macos_veracrypt_evidence import mounted_exfat_volume, veracrypt_listing
+
+
+class MacVeraCryptEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.source = '/private/tmp/test path/source.hc'
+        self.target = '/private/tmp/test path/mount'
+        self.output = (f'Slot: 1\nVolume: {self.source}\nVirtual Device: /dev/disk4\n'
+                       f'Mount Directory: {self.target}\nRead-Only: No\n').encode()
+        self.details = {'MountPoint': self.target, 'DeviceNode': '/dev/disk4s1', 'ParentWholeDisk': 'disk4',
+                        'FilesystemType': 'exfat', 'WritableVolume': True}
+
+    def observe(self, listing=None, before=None, details=None):
+        return mounted_exfat_volume(veracrypt_listing(0, self.output) if listing is None else listing,
+                                    [] if before is None else before, self.source, self.target,
+                                    plistlib.dumps(self.details if details is None else details))
+
+    def test_original_path_and_native_partition_identity_match(self):
+        self.assertEqual(self.observe(), {'device': 'disk4s1', 'parent': 'disk4', 'mountpoint': self.target})
+        self.assertEqual(veracrypt_listing(1, b'Error: No volumes mounted.\n'), [])
+        self.assertEqual(veracrypt_listing(0, b''), [])
+
+    def test_wrong_or_existing_native_session_cannot_supply_the_case_mount(self):
+        listing = veracrypt_listing(0, self.output)
+        for rows, before in ((listing, listing), (listing * 2, []),
+                             ([listing[0] | {'source': '/other/file.hc'}], []),
+                             ([listing[0] | {'read_only': 'Yes'}], [])):
+            with self.subTest(rows=rows, before=before), self.assertRaises(ValueError):
+                self.observe(rows, before)
+        for change in ({'DeviceNode': '/dev/disk7s1'}, {'ParentWholeDisk': 'disk7'}, {'WritableVolume': False},
+                       {'MountPoint': '/other/mount'}, {'FilesystemType': 'apfs'}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.observe(details=self.details | change)
+
+    def test_failed_ambiguous_or_unstructured_list_is_refused(self):
+        for exit_value, output in ((1, b'permission denied'), (0, b'unknown'), (0, self.output * 2),
+                                   (0, self.output + b'Virtual Device: /dev/disk3\n')):
+            with self.subTest(exit_value=exit_value, output=output), self.assertRaises(ValueError):
+                veracrypt_listing(exit_value, output)
