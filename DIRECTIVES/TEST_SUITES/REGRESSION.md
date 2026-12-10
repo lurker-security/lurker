@@ -106,7 +106,7 @@ On the shared Mac, run the successful create, open, and close. Publish a policy 
 
 ## R08 binary keyfiles
 
-Select `--suite regression` to run the file-backed LUKS, LUKS1, and VeraCrypt cases with Btrfs on Linux, GELI with UFS2 on FreeBSD, and LUKS1 with UFS1 on DragonFly BSD. Make three private keyfiles. The original file has a zero byte and a newline byte. The second file has the same bytes. The third file differs in the first byte.
+Select `--suite regression` to run the file-backed cases. On Linux, use LUKS, LUKS1, and VeraCrypt with Btrfs. On FreeBSD, use GELI and VeraCrypt with UFS2. On OpenBSD, use VeraCrypt with FFSv2. On DragonFly BSD, use LUKS1 with UFS1 and VeraCrypt with HAMMER2. Make three private keyfiles. The original file has a zero byte and a newline byte. The second file has the same bytes. The third file differs in the first byte.
 
 Create the vault with the original file. Open it with the identical copy and verify the normal mounted payload. After the first close, try the changed keyfile. Require the native authentication refusal. Verify that the encrypted image is the same. Verify that the host released the mount and its native storage devices. Open the vault again with the identical copy. Verify the payload and the original keyfiles before cleanup.
 
