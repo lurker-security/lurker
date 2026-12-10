@@ -744,6 +744,19 @@ class QualificationCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'V10 recipes, starting with freebsd/V10'):
             qualification_catalog('1' * 64, reboot_hosts={'freebsd'})
 
+    def test_platform_reboot_policy_applies_only_to_hosts_without_an_assignment(self):
+        from lurker_lab.suites.reboot_policy import PLATFORM_REBOOT_KEYS, apply_reboot_assignments
+
+        catalog, rows = qualification_candidates('1' * 64, self.registered)
+        catalog, rows = apply_reboot_assignments(catalog, rows, {'dragonflybsd'})
+        platform = {row['key']: row for row in rows if row['id'] in {'F06', 'N06', 'Y07'}}
+        self.assertEqual(set(platform), {PLATFORM_REBOOT_KEYS['freebsd'], PLATFORM_REBOOT_KEYS['netbsd']})
+        for row in platform.values():
+            self.assertEqual(row['requires'], [])
+            self.assertEqual(row['suite'], 'platform')
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertIs(recipe['parameters']['site_reboot_assignment'], False)
+
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
         selected = {row['key']: row for row in rows if row['id'].startswith('V')}
