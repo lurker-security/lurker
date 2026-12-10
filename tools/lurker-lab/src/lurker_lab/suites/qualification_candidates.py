@@ -38,6 +38,7 @@ SELECTION_HOSTS = {
     "openbsd": {"openbsd"},
     "openbsd-softraid-metadata": {"openbsd"},
     "netbsd": {"netbsd"},
+    "netbsd-wedge": {"netbsd"},
     "dragonfly-abi": {"dragonflybsd"},
     "dragonfly-platform": {"dragonflybsd"},
     "dragonfly-luks1-metadata": {"dragonflybsd"},

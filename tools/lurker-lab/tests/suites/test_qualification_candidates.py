@@ -500,6 +500,15 @@ class QualificationCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires native BSD hosts'):
             development_catalog(['debian'], '1' * 64, self.registered, suite='bsd-file-refusals')
 
+    def test_netbsd_wedge_selection_keeps_the_native_device_recipes_and_base_cycle(self):
+        _, platform = development_catalog(['netbsd'], '1' * 64, self.registered, suite='netbsd')
+        _, wedge = development_catalog(['netbsd'], '1' * 64, self.registered, suite='netbsd-wedge')
+        self.assertEqual([row for row in wedge if row['id'] in {'N02', 'V01'}],
+                         [row for row in platform if row['id'] in {'N02', 'V01'}])
+        self.assertEqual({row['id'] for row in wedge}, {'B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'E01', 'S01', 'N02', 'V01'})
+        with self.assertRaisesRegex(ValueError, 'requires the NetBSD host'):
+            development_catalog(['freebsd'], '1' * 64, self.registered, suite='netbsd-wedge')
+
     def test_bsd_default_file_lifecycle_checks_access_and_native_features_before_close(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-storage')

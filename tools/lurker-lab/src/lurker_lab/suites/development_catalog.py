@@ -105,7 +105,7 @@ from .wayland_recipe import wayland_recipe
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-force", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
-                      "distribution", "openbsd", "netbsd", "dragonfly-abi", "dragonfly-platform", "macos-images", "macos-reopen", "macos-platform",
+                      "distribution", "openbsd", "netbsd", "netbsd-wedge", "dragonfly-abi", "dragonfly-platform", "macos-images", "macos-reopen", "macos-platform",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
                       "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata",
@@ -121,6 +121,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "force-pilot": "linux-force", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
+                  "netbsd-wedge-pilot": "netbsd-wedge",
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
                   "dragonfly-platform-pilot": "dragonfly-platform",
                   "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform",
@@ -207,7 +208,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("distribution development requires an implemented native distribution case for every selected host")
     if suite == "openbsd" and set(hosts) != {"openbsd"}:
         raise ValueError("OpenBSD development selection requires the OpenBSD host")
-    if suite == "netbsd" and set(hosts) != {"netbsd"}:
+    if suite in {"netbsd", "netbsd-wedge"} and set(hosts) != {"netbsd"}:
         raise ValueError("NetBSD development selection requires the NetBSD host")
     if suite == 'dragonfly-platform' and set(hosts) != {'dragonflybsd'}:
         raise ValueError('DragonFly platform development requires the DragonFly BSD host')
@@ -299,7 +300,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for filesystem in READER_TOOLS for identifier in ("V03", "O05"))
         if suite == "netbsd":
             additions.extend((netbsd_ntfs_recipe(), netbsd_cryfs_namespace_recipe(), netbsd_mapping_recipe(),
-                              netbsd_cgd_metadata_recipe(), netbsd_partition_recipe()))
+                              netbsd_cgd_metadata_recipe()))
+        if suite in {"netbsd", "netbsd-wedge"}:
+            additions.append(netbsd_partition_recipe())
             additions.extend(netbsd_partition_recipe('V01', filesystem=filesystem) for filesystem in ('ufs1', 'ufs2'))
         if suite in {"macos-images", "macos-reopen"}:
             additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
