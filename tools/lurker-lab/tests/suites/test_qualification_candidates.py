@@ -44,7 +44,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_bsd_directory_wrong_passphrase_checks_default_backings_and_reopens(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
-        routes = [row for row in rows if row['id'] == 'V04']
+        routes = [row for row in rows if row['id'] == 'V04' and '/file-backed-dir/' in row['key']]
         self.assertEqual(len(routes), 9)
         for host in hosts:
             expected = {key for key in refusal_scope_keys(host) if '/V04/' in key and '/file-backed-dir/' in key}
@@ -54,6 +54,20 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('first-detached'), checks.index('wrong-exit'))
             self.assertLess(checks.index('wrong-native-resources-absent'), checks.index('second-preferences-match'))
             self.assertIn('native-inventory-restored', checks)
+
+    def test_bsd_file_passphrase_refusals_keep_the_closed_vault_before_reopen(self):
+        hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
+        _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
+        routes = [row for row in rows if row['id'] == 'V04' and '/inner/file/' in row['key']]
+        self.assertEqual({row['key'] for row in routes}, {
+            'dragonflybsd/V04/luks1/ufs1/inner/file/mixed/cli/passphrase/aes/default',
+            'freebsd/V04/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default',
+        })
+        for route in routes:
+            self.assertIn(route['key'], refusal_scope_keys(route['host']))
+            checks = route['assertions']
+            self.assertLess(checks.index('close-write-native-resources-released'), checks.index('wrong-passphrase-refused'))
+            self.assertLess(checks.index('wrong-passphrase-ciphertext-stable'), checks.index('open-append-completed'))
 
     def test_bsd_directory_duplicate_opens_preserve_the_original_mount_and_payload(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']

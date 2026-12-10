@@ -27,6 +27,9 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
         from .linux_btrfs_recipe import linux_btrfs_recipe
         return linux_btrfs_recipe(host, backend=linux_backend)
     if identifier == 'V04':
+        from .bsd_passphrase_refusal import ROUTES, bsd_passphrase_refusal_recipe
+        if host in ROUTES:
+            return bsd_passphrase_refusal_recipe(host, backend)
         from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
         return linux_luks_refusal_recipe(host, backend=linux_backend)
     if identifier == 'V05':

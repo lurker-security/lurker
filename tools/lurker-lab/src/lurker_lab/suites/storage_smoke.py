@@ -5,6 +5,7 @@ import platform
 import secrets
 
 from lurker_lab.common.records import json_bytes
+from .bsd_passphrase_refusal import observe_bsd_passphrase_refusal
 from .credential_smoke import keyfile_snapshot
 from .debian_ufs2_admission import admit_debian_ufs2
 from .dragonfly_fixture_case import DragonFlyStorageFixture
@@ -336,7 +337,10 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             if phase == 'write' and expected['id'] == 'N01':
                 netbsd_missing_sidecar(case, frontend, fixture, secret)
             if phase == 'write' and expected['id'] == 'V04':
-                observe_wrong_luks_passphrase(case, frontend, fixture, secret)
+                if linux:
+                    observe_wrong_luks_passphrase(case, frontend, fixture, secret)
+                else:
+                    observe_bsd_passphrase_refusal(case, frontend, fixture, secret)
             if phase == 'write' and binary_keyfiles:
                 observe_changed_keyfile(case, frontend, fixture, (keys['changed.bin'], original_keys['changed.bin']))
         final=observe('verify-closed','source-identity-stable')

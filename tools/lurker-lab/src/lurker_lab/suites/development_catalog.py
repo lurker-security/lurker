@@ -5,6 +5,7 @@ import hashlib
 from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
+from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
 from .directory_profile import PROFILE_READERS, directory_profile_recipe
@@ -287,6 +288,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)
         if suite == 'storage-options':
             additions.append(storage_options_recipe(host))
+            if host in BSD_PASSPHRASE_ROUTES:
+                additions.append(bsd_passphrase_refusal_recipe(host))
             if host in BSD_DESTINATION_ROUTES:
                 additions.extend(bsd_destination_recipe(host, backend) for backend in BSD_DESTINATION_ROUTES[host])
             if host == 'macos':
