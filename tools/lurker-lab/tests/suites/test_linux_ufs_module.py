@@ -5,10 +5,10 @@ import struct
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.suites.linux_ufs_module import (
-    arch_ufs_write_support, loaded_build_id, module_build_id, read_ufs_formatter, read_ufs_module,
+    admit_writable_ufs1, arch_ufs_write_support, loaded_build_id, module_build_id, read_ufs_formatter, read_ufs_module,
     ubuntu_ufs_write_support,
 )
 
@@ -41,6 +41,18 @@ class LinuxUfsModuleTests(unittest.TestCase):
         self.assertEqual(result["boot"], "assigned-boot")
         self.assertEqual(result["module"]["sha256"], "a" * 64)
         self.assertFalse(read_ufs_module(self.identity, require_loaded=True)["ready"])
+
+    def test_boot_configuration_alone_does_not_describe_an_independent_module(self):
+        self.identity.host_id = 'debian'
+        configuration = {'available': True, 'options': {'CONFIG_UFS_FS_WRITE': 'n'}}
+        case = Mock()
+        with patch('lurker_lab.suites.linux_ufs_module.ufs_boot_configuration', return_value=configuration):
+            self.assertEqual(admit_writable_ufs1(case, self.identity), self.source['sha256'])
+        case.block.assert_not_called()
+        label, evidence = case.add_evidence.call_args.args
+        self.assertEqual(label, 'ufs-write-support')
+        self.assertEqual(evidence['status'], 'unknown')
+        self.assertEqual(evidence['configuration'], configuration)
 
     def test_loaded_module_requires_matching_source(self):
         self.source["loaded"] = True

@@ -205,9 +205,13 @@ def admit_writable_ufs1(case, identity):
         if not module.get('srcversion') and not selected['selected_build_id']:
             case.block('setup', {'capability': 'verify-loaded-ufs-driver', 'kernel': identity.release})
         support = gentoo_ufs_write_support(identity.release, module, ufs_boot_configuration())
-    else:
+    elif identity.host_id in {'archlinux', 'ubuntu'}:
         probe = {'archlinux': arch_ufs_write_support, 'ubuntu': ubuntu_ufs_write_support}[identity.host_id]
         support = probe(identity.release, module)
+    else:
+        # The running kernel config cannot prove a separately supplied module's options.
+        support = {'status': 'unknown', 'configuration': ufs_boot_configuration(),
+                   'reason': 'the selected module lacks verified build configuration'}
     case.add_evidence('ufs-write-support', support)
     if support['status'] == 'disabled':
         case.block('setup', {'capability': 'kernel.module.ufs-write',
