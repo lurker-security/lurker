@@ -109,6 +109,12 @@ def observe_xfs_features(guard, native_xfs, unrelated_uid):
     return observe_block_features(guard, native_xfs, unrelated_uid, "xfs", journal)
 
 
+def observe_exfat_features(guard, native_exfat, unrelated_uid):
+    journal = {"status": "unsupported", "observation": "native exFAT single-FAT profile",
+               "fat_count": native_exfat["fat_count"]}
+    return observe_block_features(guard, native_exfat, unrelated_uid, "exfat", journal)
+
+
 def observe_ntfs_features(guard, native_ntfs, unrelated_uid):
     mount = guard.check(writable=True)
     if (mount['filesystem'] not in {'ntfs3', 'ntfs'} or native_ntfs['filesystem'] != 'ntfs'

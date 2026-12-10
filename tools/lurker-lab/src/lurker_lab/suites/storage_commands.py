@@ -7,7 +7,7 @@ from .helper_recipe import helper_system
 
 
 STORAGE_COMMANDS=('create','open-write','close-write','open-append','close-append','open-verify','close-verify')
-LINUX_STORAGE_FILESYSTEMS = ("ext4", "xfs", "ufs1", "ufs2", "ntfs")
+LINUX_STORAGE_FILESYSTEMS = ("ext4", "xfs", "ufs1", "ufs2", "ntfs", "exfat")
 
 
 def default_storage_profile(host):
@@ -47,7 +47,7 @@ def linux_create_cipher(profile):
 
 def linux_explicit_create_profile(profile, filesystem):
     backend, cipher = linux_create_cipher(profile)
-    if filesystem is not None and (filesystem not in ('ext4', 'xfs', 'ntfs') or (backend, cipher) != ('luks1', 'aes')):
+    if filesystem is not None and (filesystem not in ('ext4', 'xfs', 'ntfs', 'exfat') or (backend, cipher) != ('luks1', 'aes')):
         raise ValueError('the explicit Linux LUKS profile has no admitted filesystem combination')
     return backend, cipher
 

@@ -86,7 +86,7 @@ def unrelated_account():
 
 def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="verify"):
     admitted_phases = ("write", "append", "verify") if filesystem == "ntfs" else ("verify",)
-    if (filesystem not in {"ufs2", "btrfs", "ext4", "xfs", "ntfs"} or phase not in admitted_phases
+    if (filesystem not in {"ufs2", "btrfs", "ext4", "xfs", "ntfs", "exfat"} or phase not in admitted_phases
             or fixture.state["status"] != "open" or fixture.state["next_phase"] != ("write", "append", "verify").index(phase)
             or filesystem == "ufs2" and fixture.identity.host_id != "opensuse"
             or filesystem == "ntfs" and fixture.state["current_chain"]["mount"]["filesystem"] not in {"ntfs", "ntfs3"}
@@ -113,6 +113,9 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="
             return
         case.add_evidence(owner_log, {"mount": mount, "directory": meta, "page": page})
         expected = payload_expectations(phase)["page.txt"]
+        # The kernel projects exFAT modes from mount options. Its private
+        # file mode can include owner execute even when creation requested 0600.
+        private_file_modes = {0o600, 0o700} if filesystem == "exfat" else {0o600}
         case.check(
             owner_assertion,
             os.getuid() == os.geteuid() == owner_uid
@@ -120,7 +123,7 @@ def verify_reopened_access(case, fixture, account, *, filesystem="ufs2", phase="
             and all(item["uid"] == owner_uid and item["gid"] == owner_gid
                     for item in (mount["root"], meta, page))
             and stat.S_IMODE(mount["root"]["mode"]) == stat.S_IMODE(meta["mode"]) == 0o700
-            and stat.S_IMODE(page["mode"]) == 0o600
+            and stat.S_IMODE(page["mode"]) in private_file_modes
             and all(page[key] == expected[key] for key in ("bytes", "sha256")),
         )
         argv = [

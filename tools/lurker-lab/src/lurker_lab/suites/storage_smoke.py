@@ -12,7 +12,8 @@ from .dragonfly_luks1_chain import dragonfly_chain_matches
 from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features, observe_ntfs_features, observe_xfs_features
+from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features,
+                                   observe_ntfs_features, observe_xfs_features)
 from .linux_duplicate import observe_linux_duplicate_opens
 from .linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
@@ -117,7 +118,7 @@ def storage_open_chain_matches(chain,claim,identity):
         kind=route['type'];filesystem=chain[kind];mount=chain['mount'];mapper=chain['mapper']
         if kind=='btrfs':
             matched=mount['filesystem']=='btrfs' and filesystem['device_bytes']==mapper['bytes']
-        elif kind in ('ext4','xfs'):
+        elif kind in ('ext4','xfs','exfat'):
             matched=(mount['filesystem']==kind and mount['filesystem_device']==mapper['device']
                      and filesystem['filesystem']==kind and filesystem['device']==mapper['device']
                      and 0<filesystem['filesystem_bytes']<=mapper['bytes'])
@@ -307,7 +308,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                 if v01 and phase=='verify':
                     if not ntfs:
                         verify_reopened_access(case,fixture,unrelated,filesystem=filesystem)
-                    observe_features = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_features,
+                    observe_features = {'btrfs': observe_btrfs_features, 'exfat': observe_exfat_features, 'ext4': observe_ext4_features,
                                         'ntfs': observe_ntfs_features, 'xfs': observe_xfs_features}[filesystem]
                     try:
                         with fixture.mount_guard() as guard:
