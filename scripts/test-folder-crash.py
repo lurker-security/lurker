@@ -146,6 +146,15 @@ def sqlite_worker(mountpoint):
     os._exit(0)
 
 
+def save_committed_database(mountpoint, evidence):
+    # SQLite owns recovery of its shared-memory file. Preserve only the
+    # database and WAL bytes that the workload explicitly synchronized.
+    evidence.mkdir(mode=0o700)
+    for name in ("profile.sqlite", "profile.sqlite-wal"):
+        if (mountpoint / name).is_file():
+            shutil.copyfile(mountpoint / name, evidence / name)
+
+
 def check(cli, backend, root):
     phase = "create"
     result = {"backend": backend, "retained": str(root)}
@@ -195,16 +204,12 @@ def check(cli, backend, root):
         result["normal_close_diagnostic"] = close.stderr.replace(secret, "<redacted>")[-1500:]
         mounts = Path("/proc/self/mountinfo").read_text().splitlines()
         result.update(verify_failed_close(close, session_path, record, mounts))
-        phase = "reopen-durability"
+        phase = "reopen-vault"
         CLI_TEST.terminal([cli, "mount", "--type", backend, str(vault), str(mountpoint)], [secret])
-        # Preserve the raw test database before SQLite's normal WAL recovery
-        # can change it. This is disposable fixture data, never credentials.
-        evidence = root / "evidence"
-        evidence.mkdir(mode=0o700)
+        phase = "save-committed-database"
         result["reopened_entries"] = {path.name: path.stat().st_size for path in mountpoint.iterdir()}
-        for name in ("profile.sqlite", "profile.sqlite-wal", "profile.sqlite-shm"):
-            if (mountpoint / name).is_file():
-                shutil.copyfile(mountpoint / name, evidence / name)
+        save_committed_database(mountpoint, root / "evidence")
+        phase = "reopen-durability"
         assert (mountpoint / "durable data").read_bytes() == payload, "Committed file changed after daemon crash"
         assert (mountpoint / "profile.sqlite").stat().st_size, "Committed SQLite database is empty after daemon crash"
         with closing(sqlite3.connect((mountpoint / "profile.sqlite").as_uri() + "?mode=rw", uri=True)) as connection:

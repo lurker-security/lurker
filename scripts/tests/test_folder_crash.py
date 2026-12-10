@@ -72,3 +72,25 @@ class FolderCrashCloseTests(unittest.TestCase):
             parent.chmod(0o755)
             with self.assertRaisesRegex(ValueError, "must have mode 0700"):
                 CRASH.sqlite_worker_mount(mount)
+
+    def test_saves_committed_bytes_without_opening_transient_shared_memory(self):
+        base = self.archive.parent
+        mount = base / "mounted vault"
+        mount.mkdir()
+        (mount / "profile.sqlite").write_bytes(b"database")
+        (mount / "profile.sqlite-wal").write_bytes(b"committed write")
+        shared_memory = mount / "profile.sqlite-shm"
+        shared_memory.touch()
+        copyfile = CRASH.shutil.copyfile
+
+        def copy_committed_file(source, target):
+            if source == shared_memory:
+                raise OSError("cannot read shared memory after the worker exits")
+            return copyfile(source, target)
+
+        evidence = base / "evidence"
+        with patch.object(CRASH.shutil, "copyfile", side_effect=copy_committed_file):
+            CRASH.save_committed_database(mount, evidence)
+        self.assertEqual({path.name: path.read_bytes() for path in evidence.iterdir()},
+                         {"profile.sqlite": b"database", "profile.sqlite-wal": b"committed write"})
+        self.assertTrue(shared_memory.exists())
