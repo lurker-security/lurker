@@ -19,7 +19,7 @@ from .linux_directory_duplicate import linux_directory_duplicate_recipe
 from .linux_directory_refusal import linux_directory_refusal_recipe
 from .linux_directory_wrong_credential import linux_directory_wrong_credential_recipe
 from .linux_plain_btrfs import FORMATTERS as DIRECTORY_BACKINGS
-from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_profile_recipe,
+from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe)
 from .dragonfly_preferences import dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
 from .directory_busy import directory_busy_recipe
@@ -345,14 +345,16 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                                   dragonfly_veracrypt_lifecycle_recipe('Y02'),
                                   dragonfly_fat32_recipe()))
         if suite == 'bsd-directory-storage':
-            if host == 'dragonflybsd':
+            if host == 'freebsd':
+                additions.extend(freebsd_directory_lifecycle_recipe(backend, filesystem)
+                                 for filesystem in ('ufs1', 'ufs2') for backend in FREEBSD_PREFERENCES_BACKENDS)
+            elif host == 'dragonflybsd':
                 additions.append(dragonfly_go_replacement_recipe())
-            if host in {'freebsd', 'dragonflybsd'}:
-                preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
-                backing = [preferences(backend) for backend in DIRECTORY_ENGINES]
+                additions.extend(bsd_directory_lifecycle_recipe(dragonfly_preferences_recipe(backend))
+                                 for backend in DIRECTORY_ENGINES)
             else:
-                backing = [netbsd_preferences_recipe() if host == 'netbsd' else openbsd_preferences_recipe()]
-            additions.extend(bsd_directory_lifecycle_recipe(recipe) for recipe in backing)
+                backing = netbsd_preferences_recipe() if host == 'netbsd' else openbsd_preferences_recipe()
+                additions.append(bsd_directory_lifecycle_recipe(backing))
         if suite == 'dragonfly-platform':
             additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                               dragonfly_veracrypt_lifecycle_recipe('Y02'),

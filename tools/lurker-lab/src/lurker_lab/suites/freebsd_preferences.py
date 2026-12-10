@@ -1,4 +1,4 @@
-"""Run installed R02 directory engines on their plain FreeBSD UFS2 backing."""
+"""Run installed directory engines on their assigned plain FreeBSD UFS backing."""
 
 import os
 from pathlib import Path
@@ -37,6 +37,16 @@ def freebsd_preferences_recipe(backend):
     return directory_preferences_recipe('freebsd', backend, 'ufs2', OPERATION)
 
 
+def freebsd_directory_lifecycle_recipe(backend, filesystem='ufs2'):
+    if filesystem not in ('ufs1', 'ufs2') or backend not in BACKENDS:
+        raise ValueError('FreeBSD V02 requires a native UFS backing and its assigned engine')
+    base = directory_preferences_recipe('freebsd', backend, filesystem, OPERATION)
+    recipe = bsd_directory_lifecycle_recipe(base)
+    if filesystem == 'ufs1':
+        recipe['parameters']['filesystem'] = filesystem
+    return recipe
+
+
 def freebsd_directory_profile_recipe(backend):
     preferences = freebsd_preferences_recipe(backend)
     profile_recipe = cryfs_profile_recipe if backend == 'cryfs' else directory_profile_recipe
@@ -58,6 +68,7 @@ class FreeBSDPreferences(DirectoryPreferences):
 
     def __init__(self, case, inputs, identity, state, owner):
         super().__init__(case, inputs, identity, state, owner)
+        self.filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
         if self.cli != '/usr/local/bin/lurker':
             raise ValueError('FreeBSD preferences require the native installed CLI')
         try:
@@ -67,8 +78,8 @@ class FreeBSDPreferences(DirectoryPreferences):
                 for name in PEFS_TOOLS:
                     administrator_file(name)
         except (OSError, ValueError) as error:
-            case.block('setup', {'capability': 'freebsd.ufs2-preferences-tools', 'problem': str(error)})
-        self.program = administrator_plain_ufs2_source()
+            case.block('setup', {'capability': f'freebsd.{self.filesystem}-preferences-tools', 'problem': str(error)})
+        self.program = administrator_plain_ufs2_source(self.filesystem)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         self.installed = state['installed']
 
@@ -104,7 +115,8 @@ class FreeBSDPreferences(DirectoryPreferences):
 def freebsd_preferences_case(case, inputs, identity, state, owner, archive=None):
     expected = freebsd_preferences_recipe(case.recipe['parameters']['backend'])
     if case.recipe['id'] == 'V02':
-        expected = bsd_directory_lifecycle_recipe(expected)
+        expected = freebsd_directory_lifecycle_recipe(case.recipe['parameters']['backend'],
+                                                      case.recipe['parameters'].get('filesystem', 'ufs2'))
     elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
