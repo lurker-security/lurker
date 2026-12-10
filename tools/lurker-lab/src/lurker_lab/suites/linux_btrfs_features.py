@@ -1,6 +1,6 @@
 """Observe optional filesystem features on the original V01 Linux mount."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import errno
 import fcntl
 import os
@@ -12,6 +12,7 @@ UNSUPPORTED = {errno.ENOTTY, errno.ENOSYS, errno.EOPNOTSUPP}
 ACL = "system.posix_acl_access"
 
 
+@contextmanager
 def probe_file(guard, name):
     guard.check(writable=True)
     root = guard.descriptor
@@ -20,12 +21,16 @@ def probe_file(guard, name):
     try:
         guard.check_descriptor(descriptor, writable=True)
         if not os.path.samestat(os.fstat(descriptor), os.stat(name, dir_fd=root, follow_symlinks=False)):
-            raise ValueError("Btrfs feature probe lost its original file identity")
-        os.unlink(name, dir_fd=root)
-        return descriptor
-    except BaseException:
-        os.close(descriptor)
-        raise
+            raise ValueError("Filesystem feature probe lost its original file identity")
+        yield descriptor
+    finally:
+        try:
+            guard.check(writable=True)
+            if not os.path.samestat(os.fstat(descriptor), os.stat(name, dir_fd=root, follow_symlinks=False)):
+                raise ValueError("Filesystem feature probe lost its original file identity")
+            os.unlink(name, dir_fd=root)
+        finally:
+            os.close(descriptor)
 
 
 def observe_reflink(source, target):
@@ -46,7 +51,7 @@ def observe_reflink(source, target):
 
 
 def observe_acl(descriptor, unrelated_uid):
-    # Linux version-2 ACL on an anonymous test inode.
+    # Linux version-2 ACL on a private test inode.
     none = 0xffffffff
     expected = struct.pack("<I", 2) + b"".join(
         struct.pack("<HHI", tag, perm, uid)
@@ -64,10 +69,8 @@ def observe_acl(descriptor, unrelated_uid):
 
 def observe_file_features(guard, unrelated_uid):
     with ExitStack() as descriptors:
-        source = probe_file(guard, "lurker-feature-source")
-        descriptors.callback(os.close, source)
-        target = probe_file(guard, "lurker-feature-clone")
-        descriptors.callback(os.close, target)
+        source = descriptors.enter_context(probe_file(guard, "lurker-feature-source"))
+        target = descriptors.enter_context(probe_file(guard, "lurker-feature-clone"))
         copy_on_write = observe_reflink(source, target)
         acl = observe_acl(source, unrelated_uid)
         guard.check(writable=True)

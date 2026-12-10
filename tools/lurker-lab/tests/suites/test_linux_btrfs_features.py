@@ -28,6 +28,7 @@ class BtrfsFeatureControls(unittest.TestCase):
 
         def clone(target, command, source):
             self.assertEqual(command, FICLONE)
+            self.assertEqual((os.fstat(source).st_nlink, os.fstat(target).st_nlink), (1, 1))
             os.pwrite(target, os.pread(source, 128, 0), 0)
 
         def set_acl(fd, name, value):
@@ -49,6 +50,12 @@ class BtrfsFeatureControls(unittest.TestCase):
         self.assertEqual((result["copy-on-write"]["status"], result["copy-on-write"]["errno"]),
                          ("unsupported", errno.EOPNOTSUPP))
         self.assertEqual((result["acl"]["status"], result["acl"]["errno"]), ("unknown", errno.EPERM))
+        self.assertEqual(list(self.directory.iterdir()), [])
+
+    def test_failed_probe_releases_both_owned_names(self):
+        with patch("os.pwrite", side_effect=OSError(errno.EIO, "write failed")):
+            with self.assertRaises(OSError):
+                observe_btrfs_features(self.guard, self.native, self.unrelated)
         self.assertEqual(list(self.directory.iterdir()), [])
 
     def test_xfs_log_observation_uses_only_the_bound_native_device(self):
