@@ -93,13 +93,15 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
         closes = [row for row in rows if row['id'] == 'R04']
         self.assertEqual({row['key'] for row in closes},
-                         {f'{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
+                         {f'{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX}
+                         | {'freebsd/R04/geli/ufs2/container/file/mixed/cli/passphrase/aes/default'})
         for row in closes:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'cli-storage')
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
             self.assertIn('configured-source-protected', {check['id'] for check in recipe['assertions']})
-            self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.btrfs'})
+            capabilities = {'kernel.module.dm_crypt', 'kernel.module.btrfs'} if row['host'] in LINUX else set()
+            self.assertEqual(required_capabilities(recipe), capabilities)
         preferences = [row for row in rows if row['id'] == 'R02']
         self.assertEqual(len(preferences), 4)
         self.assertEqual({row['host'] for row in preferences}, {'freebsd'})

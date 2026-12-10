@@ -54,7 +54,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn("1 Linux R03 worker-loss routes, starting with archlinux/R03/cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default",
                       other_qualification_gaps(without_arch_cryfs))
         without_arch_close = [row for row in rows if not row['key'].startswith('archlinux/R04/')]
-        self.assertIn("1 Linux R04 configured-close routes, starting with archlinux/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default",
+        self.assertIn("1 R04 configured-close routes, starting with archlinux/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default",
                       other_qualification_gaps(without_arch_close))
         self.assertIn("platform procedures, starting with archlinux/L03", gaps)
         self.assertIn("18 Linux L05 UFS2 routes, starting with archlinux/L05/cryfs/ufs2/backing/", gaps)

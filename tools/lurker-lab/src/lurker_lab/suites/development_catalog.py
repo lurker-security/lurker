@@ -22,7 +22,7 @@ from .file_truncated_recipe import file_truncated_recipe
 from .helper_recipe import helper_smoke_recipe
 from .linux_block_file_recipe import linux_block_file_recipe
 from .linux_btrfs_recipe import linux_btrfs_recipe
-from .linux_busy_recipe import linux_busy_recipe
+from .storage_busy_recipe import freebsd_configured_close_recipe, linux_busy_recipe
 from .linux_duplicate_recipe import linux_duplicate_recipe
 from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
@@ -151,6 +151,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in LINUX:
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
                 additions.append(linux_busy_recipe(host, identifier='R04'))
+            if host == 'freebsd':
+                additions.append(freebsd_configured_close_recipe())
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == "linux-btrfs":
