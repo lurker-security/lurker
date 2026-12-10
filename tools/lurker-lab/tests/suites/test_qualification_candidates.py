@@ -200,17 +200,26 @@ class QualificationCandidateTests(unittest.TestCase):
                 else:
                     self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', f'kernel.module.{filesystem}'})
 
-    def test_linux_block_device_selections_match_frozen_ext4_and_xfs_cases(self):
-        for filesystem in ('ext4', 'xfs'):
+    def test_linux_block_device_selections_match_the_frozen_cases(self):
+        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
             catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite=f'linux-{filesystem}')
             routes = [row for row in rows if row['id'] == 'V01' and '/device/' in row['key']]
+            backends = ('luks', 'luks1') if filesystem in ('exfat', 'ntfs') else ('luks',)
             self.assertEqual({row['key'] for row in routes}, {
-                f'{host}/V01/luks/{filesystem}/inner/device/mixed/cli/passphrase/aes/default' for host in LINUX})
+                f'{host}/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
+                for host in LINUX for backend in backends})
             for row in routes:
                 self.assertIn(row['key'], storage_scope_keys(row['host']))
                 recipe = catalog['recipes'][row['recipe_sha256']]
-                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', f'kernel.module.{filesystem}'})
-                self.assertIn(f'reopened-{filesystem}-unrelated-access-denied', row['assertions'])
+                kernel = set() if filesystem == 'ntfs' else {f'kernel.module.{filesystem}'}
+                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt'} | kernel)
+                self.assertIs(recipe['parameters']['profile']['physical_device_credit'], False)
+                if filesystem == 'ntfs':
+                    self.assertIn('native-ntfs-ready', row['assertions'])
+                    for phase in ('write', 'append', 'verify'):
+                        self.assertIn(f'{phase}-ntfs-unrelated-access-denied', row['assertions'])
+                else:
+                    self.assertIn(f'reopened-{filesystem}-unrelated-access-denied', row['assertions'])
                 self.assertIn(f'{filesystem}-feature-observations-recorded', row['assertions'])
 
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
