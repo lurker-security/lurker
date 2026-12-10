@@ -37,7 +37,7 @@ def ufs_device_loop(claim):
                               'expected_image': claim['source'], 'loop': claim['loop']['loop']},
                              live_payload=True)
     if loop != claim['loop'] or policy_device_node(loop['loop']) != claim['node']:
-        raise ValueError('UFS1 device does not match its original owned loop')
+        raise ValueError('The device does not match its original owned loop')
     return loop
 
 
@@ -46,7 +46,7 @@ def ufs_device_profile(claim, *, luks_format='luks2'):
     descriptor = os.open(image, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         if storage_source_record(os.fstat(descriptor)) != claim['source']:
-            raise ValueError('UFS1 device changed its original source before metadata verification')
+            raise ValueError('The device changed its original source before metadata verification')
         if luks_format == 'luks1':
             return read_luks1_profile(descriptor, cipher='aes')
         return read_luks2_profile(descriptor)
@@ -90,17 +90,17 @@ def ufs_device_observation(claim, mounted, *, filesystem='ufs1', luks_format='lu
                 or mount['root']['mode'] != 0o40700):
             raise ValueError('Mounted device does not match its LUKS profile and private caller root')
         if ufs_device_loop(claim) != loop:
-            raise ValueError('UFS1 device loop changed during mount verification')
+            raise ValueError('The device loop changed during mount verification')
         if filesystem == 'btrfs':
             identity = {name: value for name, value in identity.items() if name != 'bytes_used'}
         return {'loop': loop, 'profile': profile, 'mapper': mapper, 'mount': mount, filesystem: identity}
     loop_number = '7:' + str(loop['number'])
     if holders or matches or any(row['device'] == loop_number for row in rows):
-        raise ValueError('UFS1 device or its owned mountpoint is still in use')
+        raise ValueError('The device or its owned mountpoint is still in use')
     descriptor = open_mount_directory(claim['mountpoint'])
     try:
         if mount_root_metadata(os.fstat(descriptor)) != claim['leaf'] or os.listdir(descriptor):
-            raise ValueError('UFS1 device mountpoint no longer has its original empty leaf')
+            raise ValueError('The device mountpoint no longer has its original empty directory')
     finally:
         os.close(descriptor)
     return {'loop': loop}
@@ -162,7 +162,7 @@ def ufs_device_operation(request, *, filesystem='ufs1', luks_format='luks2'):
             loop = observe_linux_loop({'schema': 1, 'lock': owner, 'image': str(image),
                                         'expected_image': source, 'loop': path})
             if loop['readonly'] or loop['autoclear']:
-                raise ValueError('UFS1 device needs its original whole persistent writable loop')
+                raise ValueError('The device needs its original whole writable loop')
             claim.update(loop=loop, node=policy_device_node(path), new_unit=loop['number'] not in units)
             save_record(claim_path, claim)
             observed = ufs_device_observation(claim, False, filesystem=filesystem, luks_format=luks_format)
@@ -174,7 +174,7 @@ def ufs_device_operation(request, *, filesystem='ufs1', luks_format='luks2'):
                     or claim.get('filesystem', 'ufs1') != filesystem
                     or claim.get('luks_format', 'luks2') != luks_format
                     or claim['image'] != str(journal/'image') or claim['mountpoint'] != str(prefix/'mnt')):
-                raise ValueError('UFS1 device changed its protected original claim')
+                raise ValueError('The device changed its protected original claim')
             observed = ufs_device_observation(claim, action == 'mounted', filesystem=filesystem, luks_format=luks_format)
             if action == 'profile':
                 observed['profile'] = ufs_device_profile(claim, luks_format=luks_format)
@@ -219,5 +219,5 @@ except Exception as error:
  raise SystemExit(1)
 '''
     if len(source.encode()) >= 128 * 1024:
-        raise ValueError('UFS1 device fixture program exceeds its byte limit')
+        raise ValueError('The device fixture program exceeds its byte limit')
     return source
