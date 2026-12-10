@@ -12,17 +12,17 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 | Host | Work and acceptance |
 | --- | --- |
-| Debian | Check the missing HAMMER2 module and the two missing OpenSSL ML-KEM functions. Record each unavailable capability and the cases that need it. Use a current setup record for the full DEB pilot. |
-| Ubuntu | Check the required GnuPG post-quantum function and the writable UFS module for the running kernel. Build and install the Ubuntu DEB. |
-| Arch Linux | Preserve the existing package and pilot results. Verify the running kernel and matching headers. Resolve or document the missing GnuPG post-quantum function. |
-| Fedora | Check the GnuPG post-quantum function. On the stock guest, verify the kernel headers and required filesystem modules. Complete the RPM build and installation. |
-| openSUSE | Match the headers to the running kernel. Check the GnuPG and OpenSSL capabilities that blocked earlier runs. Complete the Leap RPM build and installation. |
-| Gentoo | Compare the configured host with the stock guest. The stock guest reported missing headers, modules, and encryption functions. Verify the source downloads, Portage settings, distfile, and package installation. |
-| FreeBSD | Verify the tools and backends needed for a fresh native package. Install it through the normal console procedure. An earlier storage test used a saved package. A later fresh build stopped at the space check. |
-| NetBSD | Use the successful stock bootstrap and repeat-setup checks. Build and install the native package. Verify that the installed product can use the specified FUSE libraries. |
-| OpenBSD | Use the successful stock setup checks. Verify the selected OpenSSL tools, X sets, and native permissions. Diagnose the invalid setup record from an earlier multi-host run. Build and install the native package. |
-| DragonFly BSD | Check the two missing OpenSSL ML-KEM functions. Obtain and build the pinned native backend inputs with an empty cache. Complete the native package run. |
-| arm64 macOS | Verify setup on a clean Mac when one is available. Cover missing Xcode tools, Homebrew, FUSE components, the graphical login, and operator approvals. Build the DMG, copy the application, detach the DMG, and check the installed copy. Keep the clean-Mac check open until a suitable host is available. |
+| Debian | Stock setup, repeat, repair, SSH recovery, and DEB installation passed. Verify `20261210T065038Z-2ec923fa` lists missing matching headers, UFS, HAMMER2, ZFS, GnuPG post-quantum support, and CMS ML-KEM-768 and ML-KEM-1024. These capabilities affect the cases that use them. |
+| Ubuntu | The stock DEB cycle passed. Setup `20261210T064758Z-28778bcd` lists missing HAMMER2 and GnuPG post-quantum support. Verify the remaining tests that use these capabilities. |
+| Arch Linux | The stock package cycle passed. Setup `20261210T064758Z-d6e586c9` verified matching kernel headers. It lists missing HAMMER2, ZFS, and GnuPG post-quantum support. |
+| Fedora | The stock RPM cycle passed. Setup `20261210T070954Z-c011e043` lists missing matching kernel headers, UFS, HAMMER2, ZFS, and GnuPG post-quantum support. |
+| openSUSE | The stock Leap RPM cycle passed. Setup `20261210T063807Z-dfd2961c` lists missing UFS, HAMMER2, ZFS, GnuPG post-quantum support, and CMS ML-KEM-768 and ML-KEM-1024. |
+| Gentoo | The stock Portage package cycle passed. Stock UFS write support is unavailable. The standing host has writable UFS and needs more free space for a fresh release build. D06 remains open. |
+| FreeBSD | Stock setup `20261210T063806Z-7f6d0fbb` passed. The native package built and installed after the lab administrator supplied more root filesystem space. Earlier attempts correctly stopped at the capacity check. |
+| NetBSD | Stock bootstrap and repeat setup passed. The native package installed and the standing CryFS R02 case used native FUSE. The complete platform evidence remains open. |
+| OpenBSD | Stock setup passed. Native packaging still stops at B04. The stock package rejects its `libffi` dependency. The standing build stopped when the compiler ran out of memory. |
+| DragonFly BSD | The stock native package cycle passed. Setup `20261210T070449Z-1172aacc` lists missing CMS ML-KEM-768 and ML-KEM-1024. The standing native build still needs the required runtime license for `fusefs-libs`. |
+| arm64 macOS | The standing DMG cycle passed. On a clean Mac, verify Xcode tools, Homebrew, FUSE components, the graphical login, and operator approvals. The clean Mac check remains open. |
 
 ### Acceptance for another operator's hosts
 
@@ -45,7 +45,7 @@ The lab then removed only `bc` on the same disposable Debian guest. Setup `20261
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `c8176f59`, `--suite implemented` selects 351 case keys. The full set of development selections registers 940 unique keys. It includes S03, S04, R01, and V08 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, six Linux R06 routes, the R07 CryFS route on each host, and all 25 required R08 keys. Each Linux host has an L04 kernel NTFS route, V01 file routes for NTFS and exFAT in LUKS1 and LUKS2, V02 routes for three directory engines on each of Btrfs, ext4, XFS, and exFAT, and an L07 Wayland route. Linux V04–V07 cover the three directory engines on the default Btrfs backing. Linux V09 includes the gocryptfs and Cryptomator create profiles. Native results remain open for some routes. OpenBSD still needs a successful native package installation. The shared Mac policy blocks the planned negative tests for R07, R08, and V08. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `ca96ae67`, `--suite implemented` selects 351 case keys. The full set of development selections registers 958 unique keys. It includes S03, S04, R01, and V08 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, six Linux R06 routes, the R07 CryFS route on each host, and all 25 required R08 keys. Each Linux host has an L04 kernel NTFS route, V01 file routes for NTFS and exFAT in LUKS1 and LUKS2, V02 routes for three directory engines on each of Btrfs, ext4, XFS, exFAT, and NTFS, and an L07 Wayland route. Linux V04–V07 cover the three directory engines on the default Btrfs backing. Linux V09 includes the gocryptfs and Cryptomator create profiles. Native results remain open for some routes. OpenBSD still needs a successful native package installation. The shared Mac policy blocks the planned negative tests for R07, R08, and V08. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
@@ -164,6 +164,10 @@ Stock openSUSE pilot `pilot-20261210T060659Z-90214731` used product `a9086a00` a
 Stock Arch pilot `pilot-20261210T061543Z-9d9b4c08` used product `37e41152` and suite `780453e3`. Fourteen cases passed, including all six V02 cases on Btrfs and XFS backing. Three ext4 cases stopped before fixture creation because the suite rejected the system formatter's hard links. Suite `cb811634` accepts hard links to the protected system formatter and requests ext4 explicitly. The pilot restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
 
 Stock Fedora pilot `pilot-20261210T062807Z-99e86c94` used product `63b6c378` and suite `f1ca50e0`. Twenty-three cases passed, including all nine V04–V06 directory cases. Each engine refused a wrong passphrase and duplicate opens. Each refused to close a busy mount, then closed after the process left. The three ext4 lifecycle cases stopped at the same formatter check as Arch. The pilot restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
+
+The Arch repeat `pilot-20261210T064818Z-09345800` used the same product and suite `b650e559`. Twenty-three cases passed. Three ext4 cases passed the first formatter check and failed when the command runner rejected the same system hard links. Suite `ca96ae67` permits the protected formatter's hard links in both checks. The fourth failure was the gocryptfs V09 metadata read. The pilot restored the package state and released the host lock. Offline replay reproduced all seven report files.
+
+Stock openSUSE pilot `pilot-20261210T063824Z-3058b4fc` used the same product and suite `336ca403`. Twenty-three cases passed and three ext4 cases stopped at the formatter check. The V09 gocryptfs case failed because the metadata reader needed permission to list a parent directory. Suite `c8176f59` opens the parent for traversal and keeps its existing access permissions. The pilot restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
 
 Stock Ubuntu pilot `pilot-20261210T062031Z-af60ac04` used product `1eed894b` and suite `5b9f7709`. Twelve cases passed. Three V07 directory cases stopped because the suite rejected the system's `sudo` symlink. Suite `b650e559` verifies the protected executable at the end of that link. All 15 cases passed on repeat `pilot-20261210T064817Z-c11ba8a2`. An SSH timeout interrupted collection. A second collection read the original worker's results and published revision 2. The pilot restored the initial package state, and offline replay reproduced all seven revision 2 report files.
 
