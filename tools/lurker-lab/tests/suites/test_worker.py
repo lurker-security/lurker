@@ -94,8 +94,9 @@ class NativeWorkerControlTests(unittest.TestCase):
     def test_worker_revalidates_an_admitted_full_round_before_native_phases(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
 
-        def control_catalog(lockfile_sha256, *, mac_usb_assigned):
+        def control_catalog(lockfile_sha256, *, mac_usb_assigned, reboot_hosts):
             self.assertFalse(mac_usb_assigned)
+            self.assertEqual(reboot_hosts, set())
             catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
             return catalog | {"kind": "qualification"}, rows
 
@@ -105,7 +106,8 @@ class NativeWorkerControlTests(unittest.TestCase):
         request = self.packet(archive)
         with patch("lurker_lab.suites.worker.qualification_catalog", side_effect=control_catalog) as admission:
             self.check_stale_setup(request, 8)
-            admission.assert_called_once_with(sha256_file(self.fixture.source / "Cargo.lock"), mac_usb_assigned=False)
+            admission.assert_called_once_with(sha256_file(self.fixture.source / "Cargo.lock"), mac_usb_assigned=False,
+                                              reboot_hosts=set())
 
     def test_storage_selection_reports_every_linux_case_when_setup_is_unavailable(self):
         archive = self.fixture.prepare(identifier="pilot-storage-control", suite="storage")

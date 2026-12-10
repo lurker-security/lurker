@@ -270,8 +270,9 @@ class ConsoleCollectionControls(unittest.TestCase):
         guard = Lock()
         popen = subprocess.Popen
 
-        def catalog(lockfile_sha256, *, mac_usb_assigned):
+        def catalog(lockfile_sha256, *, mac_usb_assigned, reboot_hosts):
             self.assertFalse(mac_usb_assigned)
+            self.assertEqual(reboot_hosts, set())
             registered = {host: supported_operations(host) for host in HOST_IDS}
             base, rows = self.reduced_catalog(HOST_IDS, lockfile_sha256, registered)
             recipes, selected = {}, []

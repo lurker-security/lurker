@@ -85,6 +85,7 @@ from .bsd_reader_case import bsd_reader_case
 from .bsd_reader_recipe import FREEBSD as FREEBSD_READER_IMPORT, OPENBSD as OPENBSD_READER_IMPORT
 from .openbsd_smoke import cli_smoke as openbsd_cli_smoke
 from .pkg_install import cycle_pkg, install_pkg
+from .reboot_policy import OPERATION as GUEST_REBOOT_POLICY, guest_reboot_policy
 from .rpm_install import cycle_rpm, install_rpm
 from .release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
@@ -141,6 +142,8 @@ def supported_operations(host_id):
         result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
                        MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'macos-desktop-mismatch-policy'})
+    else:
+        result.add(GUEST_REBOOT_POLICY)
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
@@ -177,6 +180,8 @@ def execute_case(case, context):
         raise ValueError("native case adapter is not implemented for this host")
     if operation in SOURCE:
         return SOURCE[operation](case, inputs)
+    if operation == GUEST_REBOOT_POLICY:
+        return guest_reboot_policy(case, identity, context['reboot_guest'])
     if operation == DRAGONFLY_GO_ABI:
         return run_dragonfly_abi(case, inputs, identity, context["roots"])
     if operation == DRAGONFLY_FAT32:

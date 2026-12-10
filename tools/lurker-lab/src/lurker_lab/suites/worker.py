@@ -264,7 +264,8 @@ def execute(request, job):
         if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
             raise ValueError("native qualification requires the complete eleven-host assignment")
         usb = any(device["kind"] == "physical-sample" for device in inventory["hosts"]["macos"]["devices"])
-        expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb)
+        reboot_hosts = {name for name, entry in inventory['hosts'].items() if entry['reboot_guest']}
+        expected_catalog, expected_rows = qualification_catalog(lockfile_sha256, mac_usb_assigned=usb, reboot_hosts=reboot_hosts)
         matrix = {name: filesystem_scope(name, mac_usb_assigned=usb and name == "macos") for name in plan["hosts"]}
         if frozen["presentation"]["kind"] != "qualification" or frozen["presentation"]["matrix"] != matrix:
             raise ValueError("native qualification filesystem scope differs from the fixed profile")
@@ -322,7 +323,7 @@ def execute(request, job):
         raise ValueError("native integration assets differ from the selected product")
     selected_assets = MACOS_ASSETS if host.id == "macos" else LINUX_ASSETS
     context = {"inputs": inputs, "identity": identity, "state": state, "roots": roots, "lock": owner,
-               "assigned_devices": host.devices,
+               "assigned_devices": host.devices, "reboot_guest": host.reboot_guest,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
     outcomes = {}

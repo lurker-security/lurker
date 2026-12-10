@@ -25,7 +25,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_scope_admits_only_implemented_native_package_adapters(self):
         debian = supported_operations("debian")
         linux_common = debian - {"debian-ufs2-helper"}
-        self.assertEqual(len(debian), 50)
+        self.assertEqual(len(debian), 51)
         self.assertIn("debian-ufs2-helper", debian)
         self.assertIn("linux-luks-device", linux_common)
         self.assertIn("credential-smoke", linux_common)
@@ -65,7 +65,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "openbsd-raid1c-metadata", "openbsd-raid1c-refusal", "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke", "bsd-file-destination-refusal"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
+                         (bsd_base - {"desktop-smoke", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                             "macos-preferences", "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",

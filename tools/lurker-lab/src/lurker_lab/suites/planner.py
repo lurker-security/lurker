@@ -60,7 +60,9 @@ def prepare_qualification(site, repo, revision, *, version=None, identifier=None
     if set(site.hosts) != set(HOST_IDS):
         raise ValueError("full qualification requires all eleven configured host IDs")
     usb = any(device["kind"] == "physical-sample" for device in site.hosts["macos"].devices)
-    return prepare_round(site, repo, revision, sorted(HOST_IDS), partial(qualification_catalog, mac_usb_assigned=usb),
+    reboot_hosts = {host.id for host in site.hosts.values() if host.reboot_guest}
+    return prepare_round(site, repo, revision, sorted(HOST_IDS),
+                         partial(qualification_catalog, mac_usb_assigned=usb, reboot_hosts=reboot_hosts),
                          version=version, identifier=identifier, mac_usb_assigned=usb)
 
 

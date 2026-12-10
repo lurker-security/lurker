@@ -69,8 +69,9 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_admitted_round_freezes_all_hosts_scope_and_exact_source_revision(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
 
-        def control_catalog(lockfile_sha256, *, mac_usb_assigned):
+        def control_catalog(lockfile_sha256, *, mac_usb_assigned, reboot_hosts):
             self.assertFalse(mac_usb_assigned)
+            self.assertEqual(reboot_hosts, set())
             catalog, rows = pilot_catalog(HOST_IDS, lockfile_sha256, registered)
             return catalog | {"kind": "qualification"}, rows
 

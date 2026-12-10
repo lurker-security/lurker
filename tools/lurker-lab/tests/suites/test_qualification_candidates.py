@@ -715,6 +715,35 @@ class QualificationCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "V10 .*recipes"):
             qualification_catalog(lockfile)
 
+    def test_unassigned_hosts_freeze_v10_policy_and_assigned_guests_still_require_native_cases(self):
+        from lurker_lab.suites.cases import CaseBlocked
+        from lurker_lab.suites.operations import execute_case
+        from lurker_lab.suites.qualification_scope import reboot_scope_keys
+        from lurker_lab.suites.reboot_policy import apply_reboot_assignments
+
+        original_catalog, original_rows = qualification_candidates('1' * 64, self.registered)
+        catalog, rows = apply_reboot_assignments(original_catalog, original_rows, {'freebsd'})
+        selected = {row['key']: row for row in rows if row['id'] == 'V10'}
+        expected = {key for host in HOST_IDS if host != 'freebsd' for key in reboot_scope_keys(host)}
+        self.assertEqual(set(selected), expected)
+        key = reboot_scope_keys('debian')[0]
+        row = selected[key]
+        recipe = catalog['recipes'][row['recipe_sha256']]
+        case = Mock(recipe=recipe, planned=row)
+        case.block.side_effect = CaseBlocked('setup')
+        context = {'inputs': None, 'identity': SimpleNamespace(host_id='debian'), 'state': {}, 'reboot_guest': False}
+        with self.assertRaises(CaseBlocked):
+            execute_case(case, context)
+        case.block.assert_called_once_with('setup', {'capability': 'disposable-reboot-guest',
+                                                    'policy': 'site-reboot-guest-unassigned'})
+        with self.assertRaisesRegex(ValueError, 'without a reboot guest'):
+            execute_case(case, context | {'reboot_guest': True})
+        with self.assertRaises(ValueError) as unassigned:
+            qualification_catalog('1' * 64, reboot_hosts=set())
+        self.assertNotIn('V10 recipes', str(unassigned.exception))
+        with self.assertRaisesRegex(ValueError, 'V10 recipes, starting with freebsd/V10'):
+            qualification_catalog('1' * 64, reboot_hosts={'freebsd'})
+
     def test_luks1_development_selection_contains_distinct_lifecycle_and_refusal_cases(self):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-luks1')
         selected = {row['key']: row for row in rows if row['id'].startswith('V')}

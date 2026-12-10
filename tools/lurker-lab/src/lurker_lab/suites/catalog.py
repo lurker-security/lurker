@@ -210,15 +210,17 @@ def pilot_catalog(hosts, lockfile_sha256, registered):
     return {"schema": 1, "kind": "pilot", "recipes": recipes}, sorted(rows, key=lambda row: row["key"])
 
 
-def qualification_catalog(lockfile_sha256="0" * 64, *, mac_usb_assigned=False):
+def qualification_catalog(lockfile_sha256="0" * 64, *, mac_usb_assigned=False, reboot_hosts=None):
     from .operations import supported_operations
     from .qualification_candidates import qualification_candidates
     from .qualification_requirements import other_qualification_gaps
     from .qualification_scope import metadata_scope_keys, reboot_scope_keys, refusal_scope_keys, storage_scope_keys
+    from .reboot_policy import apply_reboot_assignments
 
     registered = {host: supported_operations(host) for host in HOST_IDS}
     digest(lockfile_sha256)
     catalog, rows = qualification_candidates(lockfile_sha256, registered)
+    catalog, rows = apply_reboot_assignments(catalog, rows, reboot_hosts)
     admitted = {row["key"] for row in rows}
     required = {key for host in HOST_IDS for key in storage_scope_keys(
         host, mac_usb_assigned=mac_usb_assigned and host == "macos")}
