@@ -141,6 +141,12 @@ def preferences_scope_keys(host):
     return tuple(sorted(keys))
 
 
+def linux_worker_loss_key(host, backend):
+    if host not in LINUX or backend not in DIRECTORY_ENGINES:
+        raise ValueError("R03 requires an installed Linux supervised directory engine")
+    return f"{host}/R03/{backend}/none/none/file-backed-dir/login-user/cli/passphrase/none/default"
+
+
 def refusal_scope_keys(host):
     if host not in HOST_IDS:
         raise ValueError("unknown qualification host")

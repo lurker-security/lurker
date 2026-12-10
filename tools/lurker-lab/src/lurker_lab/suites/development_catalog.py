@@ -5,6 +5,7 @@ import hashlib
 from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
+from .linux_folder_recovery import linux_folder_recovery_recipe
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
@@ -142,6 +143,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(bounded_close_recipe(host))
             if host in STORAGE_HOSTS:
                 additions.append(sqlite_profile_recipe(host))
+            if host in LINUX:
+                additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
         if suite == "linux-btrfs":
             additions.extend((linux_btrfs_recipe(host), linux_luks_refusal_recipe(host),
                               linux_duplicate_recipe(host), linux_busy_recipe(host), storage_options_recipe(host)))

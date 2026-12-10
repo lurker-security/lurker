@@ -126,7 +126,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "macos-directory": "build, macOS M03 gocryptfs and CryFS directory cases, S01 and age passphrase cases",
                      "macos-preferences": "build, macOS R02 preferences on three installed directory engines, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
-                     "regression": "build, Linux and BSD R05, installed Linux, FreeBSD and NetBSD R01, S01 and age passphrase cases",
+                     "regression": "build, installed Linux R03, Linux and BSD R05, installed Linux, FreeBSD and NetBSD R01, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header and mounted payload checks, S01 and age passphrase cases",
                      "linux-luks-metadata": "build, Linux V09 LUKS1 and LUKS2 profiles, S01 and age passphrase cases",
                      "storage-options": "build, V08 installed storage option refusals, S01 and age passphrase cases",

@@ -56,7 +56,7 @@ def required_capabilities(recipe):
         return {'host.netbsd-fuse'}
     if recipe['operation'] in {'freebsd-pefs-ufs2', 'freebsd-cryfs-backing'}:
         return set()
-    if recipe['operation'] == FREEBSD_CRYPTOMATOR:
+    if recipe['operation'] in {FREEBSD_CRYPTOMATOR, 'linux-folder-recovery'}:
         return {'fuse.device-access'}
     if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE}:
         return {'host.freebsd-guardian', 'fuse.device-access'}

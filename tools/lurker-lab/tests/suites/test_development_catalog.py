@@ -83,7 +83,14 @@ class DevelopmentCatalogTests(unittest.TestCase):
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual((recipe['artifact_kind'], recipe['phase'], row['requires']), ('source', 'source', []))
             self.assertEqual(recipe['parameters']['exact_test'], 'session_close::tests::timeout_leaves_worker_alive_to_complete')
-        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts))
+        recovery = [row for row in rows if row['id'] == 'R03']
+        self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in recovery},
+                         {(host, backend) for host in LINUX for backend in ('gocryptfs', 'cryfs', 'cryptomator')})
+        for row in recovery:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['operation'], 'linux-folder-recovery')
+            self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
+        self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + 3 * len(LINUX))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):
             development_catalog(hosts, '1' * 64, registered, suite='regression')

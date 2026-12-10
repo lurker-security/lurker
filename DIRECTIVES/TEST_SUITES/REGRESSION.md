@@ -60,6 +60,12 @@ The write phases sync the temporary file, replace the preferences file by rename
 Require one R02 case for each directory engine in the host profile on its default backing filesystem. Count each case by its full key before dispatch.
 Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase. The installed vault lifecycle for the other host routes remains open.
 
+## R03 Linux folder worker recovery
+
+Select `--suite regression` on an assigned Linux test host. The suite runs one installed case for each of gocryptfs, CryFS, and Cryptomator. Use native FUSE, Python with SQLite, and Linux PID file descriptor support.
+
+The script commits fixed file and database data in a new vault. It identifies the original worker and sends SIGKILL through its PID file descriptor. It uses ordinary CLI close with the original ciphertext path. Require a failed close, an archived record for the original session, and evidence of the worker signal or of the missing exit result. Reopen the original vault. Verify the file bytes and the database before normal close.
+
 ## R05 bounded close control
 
 Select `--suite regression` on Linux or BSD. Run the exact Rust test `session_close::tests::timeout_leaves_worker_alive_to_complete` from the frozen product checkout. The test starts an isolated child, observes that the deadline expires, then waits for the same child to exit successfully.

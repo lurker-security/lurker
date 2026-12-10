@@ -5,6 +5,8 @@ from pathlib import Path
 
 ASSETS = {"_assets/report.html.j2": "DIRECTIVES/TEST_SUITES/report.html.j2",
           "_assets/reader-seeds.json": "DIRECTIVES/TEST_SUITES/recipes/reader-seeds.json",
+          "_assets/linux-recovery/test-folder-crash.py": "scripts/test-folder-crash.py",
+          "_assets/linux-recovery/test-folder-backends.py": "scripts/test-folder-backends.py",
           "_assets/bsd-readers/test-openbsd-filesystem-imports.py": "scripts/test-openbsd-filesystem-imports.py",
           "_assets/bsd-readers/test-freebsd-filesystem-imports.py": "scripts/test-freebsd-filesystem-imports.py",
           "_assets/bsd-readers/test-filesystem-cli.py": "scripts/test-filesystem-cli.py",

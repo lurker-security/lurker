@@ -4,7 +4,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
 from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
-from .qualification_scope import DIRECTORY_ENGINES, preferences_scope_keys
+from .qualification_scope import DIRECTORY_ENGINES, linux_worker_loss_key, preferences_scope_keys
 from .storage_recipe import storage_smoke_key
 
 
@@ -38,7 +38,9 @@ def other_qualification_gaps(rows):
     frontend = {f"{host}/{identifier}" for host in HOST_IDS for identifier in ("S06", "S07")}
     regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
                   if i != 2 and (host != "macos" or i not in (4, 5))}
+    regression.difference_update(f"{host}/R03" for host in LINUX)
     preferences = {key for host in HOST_IDS for key in preferences_scope_keys(host)}
+    worker_loss = {linux_worker_loss_key(host, backend) for host in LINUX for backend in DIRECTORY_ENGINES}
     platforms = {f"{host}/{DISTRIBUTION_CASES[host]}" for host in LINUX}
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9))
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
@@ -57,6 +59,7 @@ def other_qualification_gaps(rows):
         ("S06–S07 procedures", frontend - procedures),
         ("R01–R08 procedures", regression - procedures),
         ("R02 default directory routes", preferences - admitted),
+        ("Linux R03 worker-loss routes", worker_loss - admitted),
         ("platform procedures", platforms - procedures),
         ("Linux L05 UFS2 routes", linux_ufs2 - admitted),
         ("FreeBSD F02 routes", guardian - admitted),
