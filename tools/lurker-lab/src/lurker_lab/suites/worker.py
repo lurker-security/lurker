@@ -26,6 +26,7 @@ from .catalog import LINUX, qualification_catalog
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
 from .dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
+from .dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
@@ -92,6 +93,8 @@ def required_capabilities(recipe):
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
     if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE}:
         return {'setting.dragonfly.device-mapper'}
+    if recipe['operation'] == DRAGONFLY_GO_REPLACEMENT:
+        return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {'linux-preferences', 'linux-directory-refusal', 'linux-directory-wrong-credential',
                                'linux-directory-duplicate', 'linux-directory-busy-close', 'linux-directory-create-profile'}:
         return {'fuse.device-access', 'kernel.module.btrfs'}

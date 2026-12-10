@@ -222,6 +222,28 @@ class QualificationCandidateTests(unittest.TestCase):
                     self.assertIn(f'reopened-{filesystem}-unrelated-access-denied', row['assertions'])
                 self.assertIn(f'{filesystem}-feature-observations-recorded', row['assertions'])
 
+    def test_dragonfly_go_replacement_requires_the_installed_control_and_native_fuse(self):
+        from pathlib import Path
+        from lurker_lab.suites.dragonfly_go_replacement import CHECKS, replacement_receipt
+
+        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-directory-storage')
+        [row] = [row for row in rows if row['id'] == 'Y05']
+        recipe = catalog['recipes'][row['recipe_sha256']]
+        self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
+        self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+        names = ('bin/lurker', 'bin/lurker-helper', 'libexec/lurker/backends/gocryptfs',
+                 'libexec/lurker/backends/lurker-dragonfly-native')
+        files = {'usr/local/' + name: {'sha256': '1' * 64} for name in names}
+        commit = '2' * 40
+        root = Path('/tmp/lurker-control')
+        report = {'manifest': {'source': commit, 'sha256': dict.fromkeys(names, '1' * 64)}, 'prefix': '/usr/local',
+                  'status': 'passed', 'fixture': str(root / 'lg-recover-abcdef123456'),
+                  'checks': [{'name': name, 'passed': True} for name in CHECKS],
+                  'source_replacement_fsid': '0123456789abcdef', 'target_replacement_fsid': 'abcdef0123456789'}
+        self.assertTrue(replacement_receipt(report, root, commit, files)['valid'])
+        self.assertFalse(replacement_receipt(report | {'target_replacement_fsid': '0' * 16}, root, commit, files)['valid'])
+        self.assertFalse(replacement_receipt(report | {'checks': report['checks'][:-1]}, root, commit, files)['valid'])
+
     def test_dragonfly_fat32_exchange_is_selected_with_installed_file_storage(self):
         from lurker_lab.suites.dragonfly_fat32_case import administrator_fat32_source
 
