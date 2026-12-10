@@ -14,13 +14,27 @@ CRYFS_PROFILE_LINES = {'filesystem-version': '- Filesystem format version: 0.10'
                        'cipher': '- Cipher: aes-256-gcm', 'block-size': '- Blocksize: 16384 bytes'}
 
 
-def cryfs_profile_recipe(preferences):
-    recipe = directory_profile_recipe(preferences, authenticated_cryfs=True)
+def cryfs_profile_recipe(preferences, *, cleanup_checks=3):
+    recipe = directory_profile_recipe(preferences, cleanup_checks=cleanup_checks, authenticated_cryfs=True)
     recipe['parameters'] = recipe['parameters'] | {
         'private_diagnostics': {'cryfs-profile': {name: {'line': line} for name, line in CRYFS_PROFILE_LINES.items()}}}
     recipe['assertions'][6:6] = [assertion('cryfs-profile-source-ready'), assertion('cryfs-profile-terminal-protocol'),
                                  assertion('cryfs-profile-exit', 0)]
     return recipe
+
+
+def native_cryfs_profile(runner, secret, backend, env, vault, target, *, fuse_options='ro'):
+    case = runner.case
+    state_dir = Path(runner.environment['HOME']) / 'cryfs-profile'
+    state_dir.mkdir(mode=0o700)
+    argv = [str(env), 'CRYFS_FRONTEND=noninteractive', 'CRYFS_NO_UPDATE_CHECK=1',
+            f'CRYFS_LOCAL_STATE_DIR={state_dir}', str(backend), '--foreground', '--unmount-idle', '0.05',
+            '-o', fuse_options, str(vault), str(target)]
+    result = case.private_terminal_operation('cryfs-profile', argv, case.work, runner.environment, runner.inputs,
+                                             ['Password: '], [secret], timeout_seconds=120)
+    terminal_check(case, 'cryfs-profile-terminal-protocol', result)
+    case.check('cryfs-profile-exit', result['exit'])
+    return {name: line for name, line in CRYFS_PROFILE_LINES.items() if result['diagnostics'][name]}
 
 
 def inspect_cryfs_create_profile(runner, secret, backend_path, installed, root_path):
@@ -39,22 +53,12 @@ def inspect_cryfs_create_profile(runner, secret, backend_path, installed, root_p
         ready = False
     case.check('cryfs-profile-source-ready', ready)
 
-    state_dir = Path(runner.environment['HOME']) / 'cryfs-profile'
-    state_dir.mkdir(mode=0o700)
     env = root_path(Path('/usr/bin/env').resolve(strict=True), single=False)
-    argv = [str(env), 'CRYFS_FRONTEND=noninteractive', 'CRYFS_NO_UPDATE_CHECK=1',
-            f'CRYFS_LOCAL_STATE_DIR={state_dir}', str(backend_path), '--foreground', '--unmount-idle', '0.05',
-            '-o', 'ro', str(runner.vault), str(runner.point)]
-    result = case.private_terminal_operation('cryfs-profile', argv, case.work, runner.environment, runner.inputs,
-                                             ['Password: '], [secret], timeout_seconds=120)
-    terminal_check(case, 'cryfs-profile-terminal-protocol', result)
-    case.check('cryfs-profile-exit', result['exit'])
-
+    confirmed = native_cryfs_profile(runner, secret, backend_path, env, runner.vault, runner.point)
     try:
         after = read_directory_profile(runner.vault, runner.cipher, runner.backing['directory'], runner.backend)
     except (OSError, ValueError, KeyError) as error:
         after = {'problem': str(error)}
-    confirmed = {name: line for name, line in CRYFS_PROFILE_LINES.items() if result['diagnostics'][name]}
     case.add_evidence('directory-create-profile', {'config_before': before, 'config_after': after,
                                                    'confirmed_native_fields': confirmed})
     case.check('native-create-profile-match', before == after and confirmed == CRYFS_PROFILE_LINES)
