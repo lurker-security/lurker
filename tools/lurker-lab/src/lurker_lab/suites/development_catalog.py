@@ -259,7 +259,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(tagged_mount_recipe(host))
         if suite == "linux-ntfs":
             additions.append(storage_case_recipe(host, 'L04'))
-            additions.append(storage_case_recipe(host, 'V01', filesystem='ntfs'))
+            additions.extend(storage_case_recipe(host, 'V01', filesystem='ntfs', backend=backend) for backend in ('luks', 'luks1'))
         if suite == "linux-wayland":
             additions.append(wayland_recipe(host))
         if suite == "distribution":

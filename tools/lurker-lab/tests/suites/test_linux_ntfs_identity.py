@@ -34,14 +34,15 @@ class LinuxNtfsIdentityTests(unittest.TestCase):
                 linux_ntfs_identity(mount, mapper)
         opening.assert_not_called()
 
-    def test_ntfs_requires_its_own_linux_luks2_observer(self):
+    def test_ntfs_requires_its_own_linux_luks_observer(self):
         request = {'filesystem': {'type': 'ntfs'}}
         owner = {'host_id': 'archlinux'}
         self.assertEqual(linux_storage_route(request, owner, native_filesystem='ntfs'), request['filesystem'])
         with self.assertRaises(ValueError):
             linux_storage_route(request, owner, native_filesystem='ext4')
         with self.assertRaises(ValueError):
-            administrator_storage_source(native_filesystem='ntfs', luks_format='luks1')
+            administrator_storage_source(native_filesystem='ntfs', luks_format='tcrypt')
+        compile(administrator_storage_source(native_filesystem='ntfs', luks_format='luks1'), 'ntfs-luks1-observer', 'exec')
         source = administrator_storage_source(native_filesystem='ntfs')
         compile(source, 'ntfs-mapper-observer', 'exec')
         self.assertIn('def linux_ntfs_identity(', source)

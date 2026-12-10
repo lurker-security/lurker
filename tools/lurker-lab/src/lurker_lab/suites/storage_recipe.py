@@ -17,9 +17,7 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
     if identifier == 'V01':
         if filesystem == 'ntfs':
             from .linux_ntfs_case import linux_ntfs_recipe
-            if linux_backend != 'luks':
-                raise ValueError('The native Linux NTFS lifecycle requires LUKS2')
-            return linux_ntfs_recipe(host, identifier)
+            return linux_ntfs_recipe(host, identifier, backend=linux_backend)
         if filesystem is not None:
             from .linux_block_file_recipe import linux_block_file_recipe
             return linux_block_file_recipe(host, filesystem, backend=linux_backend)

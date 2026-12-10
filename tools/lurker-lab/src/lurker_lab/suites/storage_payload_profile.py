@@ -19,6 +19,7 @@ def storage_payload_profile(name):
         LINUX_TCRYPT: ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-linux-luks1-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
         'installed-linux-luks1-xfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'xfs', False),
+        'installed-linux-luks1-ntfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ntfs', False),
         'native-linux-encrypted-control-v1': ('Linux', 'encrypted-controls', '/usr/bin/sudo', 'btrfs', True),
         'installed-freebsd-storage-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         FREEBSD_KEYFILE: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),

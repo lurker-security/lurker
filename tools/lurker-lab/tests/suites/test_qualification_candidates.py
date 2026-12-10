@@ -53,9 +53,10 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
         for host in LINUX:
-            key = f'{host}/V01/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default'
-            [ntfs] = [row for row in rows if row['key'] == key]
-            self.assertIn('ntfs-feature-observations-recorded', ntfs['assertions'])
+            for backend in ('luks', 'luks1'):
+                key = f'{host}/V01/{backend}/ntfs/inner/file/mixed/cli/passphrase/aes/default'
+                [ntfs] = [row for row in rows if row['key'] == key]
+                self.assertIn('ntfs-feature-observations-recorded', ntfs['assertions'])
         self.assertEqual({row['host'] for row in rows if row['id'] == 'L07'}, LINUX)
         self.assertNotIn("R02 default directory routes", gaps)
         default_hammer2 = "dragonflybsd/R02/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default"

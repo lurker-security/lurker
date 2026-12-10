@@ -216,7 +216,7 @@ def observe_linux_storage(request, *, allow_ufs=False, native_filesystem=None, l
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     if (luks_format not in {'luks1','luks2','tcrypt'}
-            or luks_format == 'luks1' and (allow_ufs or kind not in {'btrfs','ext4','xfs'})
+            or luks_format == 'luks1' and (allow_ufs or kind not in {'btrfs','ext4','xfs','ntfs'})
             or luks_format == 'tcrypt' and (allow_ufs or kind != 'btrfs')):
         raise ValueError('native storage format is outside its frozen filesystem route')
     if request['mountpoint']=='/':raise ValueError('native storage admission cannot select the OS root')
@@ -271,8 +271,7 @@ def administrator_storage_source(*, allow_ufs=False, native_filesystem=None, luk
     if native_filesystem not in (None, "ext4", "xfs", "ntfs"):
         raise ValueError("unknown native Linux block filesystem")
     if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and allow_ufs
-            or luks_format == 'tcrypt' and native_filesystem is not None
-            or luks_format == 'luks1' and native_filesystem == 'ntfs'):
+            or luks_format == 'tcrypt' and native_filesystem is not None):
         raise ValueError('unknown native Linux encrypted filesystem route')
     functions=[unique_object,reject_constant,json_bytes,load_json,root_path,guard_owner,open_mount_directory,
                mount_root_metadata,mount_inventory,mount_unescape,linux_mount_identity,storage_source_record,

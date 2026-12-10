@@ -8,15 +8,18 @@ from .linux_guard import root_path
 from .storage_recipe import storage_smoke_recipe
 
 
-def linux_ntfs_recipe(host, identifier='L04'):
-    if host not in LINUX or identifier not in {'L04', 'V01'}:
+def linux_ntfs_recipe(host, identifier='L04', *, backend='luks'):
+    if (host not in LINUX or identifier not in {'L04', 'V01'} or backend not in {'luks', 'luks1'}
+            or identifier == 'L04' and backend != 'luks'):
         raise ValueError('The native NTFS lifecycle requires an assigned Linux case')
     recipe = storage_smoke_recipe(host, 'S03')
-    recipe.update(key=f'{host}/{identifier}/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default',
+    recipe.update(key=f'{host}/{identifier}/{backend}/ntfs/inner/file/mixed/cli/passphrase/aes/default',
                   id=identifier, suite='platform' if identifier == 'L04' else 'storage')
     parameters = recipe['parameters']
     parameters.update(create_selection='explicit-native-cli', filesystem_option='ntfs', mount_driver='native-kernel')
-    parameters['profile'].update(filesystem='ntfs', native_filesystem='ntfs')
+    parameters['profile'].update(backend=backend, filesystem='ntfs', native_filesystem='ntfs')
+    if backend == 'luks1':
+        parameters['create_profile'] = {'backend': backend, 'cipher': 'aes'}
     checks = []
     for item in recipe['assertions']:
         name = item['id']
