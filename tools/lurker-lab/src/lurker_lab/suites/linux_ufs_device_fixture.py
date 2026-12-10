@@ -11,6 +11,7 @@ from .catalog import LINUX
 from .encrypted_control import (encrypted_control_attach, encrypted_control_release_loop,
                                 encrypted_control_source_check, encrypted_control_unreferenced)
 from .linux_btrfs_identity import linux_btrfs_identity
+from .linux_ext4_identity import linux_ext4_identity
 from .linux_guard import guard_owner, root_directory, root_path, save_record
 from .linux_loop_identity import observe_linux_loop, storage_source_record
 from .linux_luks2_profile import read_luks2_profile
@@ -18,6 +19,7 @@ from .linux_policy_device import policy_device_node, policy_loop_units, remove_n
 from .linux_state import mount_inventory
 from .linux_storage_identity import administrator_storage_source, linux_mapper_identity
 from .linux_ufs1_identity import check_ufs1_mount, decode_ufs1_superblock, linux_ufs1_identity
+from .linux_xfs_identity import linux_xfs_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import linux_mount_identity, mount_unescape
 
@@ -25,6 +27,8 @@ from .mounted_identity import linux_mount_identity, mount_unescape
 UFS_DEVICE_BASE = '/var/db/lurker-lab/ufs1-devices'
 UFS_DEVICE_BYTES = 536870912
 BTRFS_DEVICE_BASE = '/var/db/lurker-lab/btrfs-devices'
+DEVICE_BASES = {'ufs1': UFS_DEVICE_BASE, 'btrfs': BTRFS_DEVICE_BASE,
+                'ext4': '/var/db/lurker-lab/ext4-devices', 'xfs': '/var/db/lurker-lab/xfs-devices'}
 
 
 def ufs_device_loop(claim):
@@ -62,13 +66,16 @@ def ufs_device_observation(claim, mounted, *, filesystem='ufs1'):
             mount = linux_mount_identity(claim['mountpoint'], descriptor)
             if filesystem == 'ufs1':
                 identity = linux_ufs1_identity(mount, mapper)
-            else:
+            elif filesystem == 'btrfs':
                 if mount['filesystem'] != 'btrfs' or mount['readonly'] is not False:
                     raise ValueError('The Btrfs device fixture is not mounted writable')
                 identity = linux_btrfs_identity(descriptor)
                 if (identity['device_bytes'] != mapper['bytes']
                         or linux_mapper_identity(identity['device_path']) != mapper):
                     raise ValueError('The Btrfs root does not belong to the original mapper')
+            else:
+                observe = linux_ext4_identity if filesystem == 'ext4' else linux_xfs_identity
+                identity = observe(mount, mapper)
         finally:
             os.close(descriptor)
         profile = ufs_device_profile(claim)
@@ -105,12 +112,11 @@ def ufs_device_operation(request, *, filesystem='ufs1'):
             or request['action'] not in actions):
         raise ValueError('Device fixture request does not match its fixed operation')
     owner = guard_owner(request['lock'])
-    if (filesystem == 'ufs1' and owner['host_id'] != 'gentoo'
-            or filesystem == 'btrfs' and owner['host_id'] not in LINUX
-            or filesystem not in {'ufs1', 'btrfs'}):
+    if (filesystem not in DEVICE_BASES or owner['host_id'] not in LINUX
+            or filesystem == 'ufs1' and owner['host_id'] != 'gentoo'):
         raise ValueError('Device fixture requires its assigned native Linux host and filesystem')
     transaction, action = request['transaction'], request['action']
-    base = UFS_DEVICE_BASE if filesystem == 'ufs1' else BTRFS_DEVICE_BASE
+    base = DEVICE_BASES[filesystem]
     prefix = Path(base)/transaction
     if action == 'prepare':
         root_directory(base, 0o755)
@@ -142,7 +148,7 @@ def ufs_device_operation(request, *, filesystem='ufs1'):
                 os.close(image_fd)
             claim = {'schema': 1, 'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source,
                      'mountpoint': str(mountpoint), 'leaf': mount_root_metadata(mountpoint.lstat()), 'gid': user.pw_gid}
-            if filesystem == 'btrfs':
+            if filesystem != 'ufs1':
                 claim['filesystem'] = filesystem
             save_record(state_path, {'status': 'preparing'})
             units = policy_loop_units()
@@ -174,7 +180,7 @@ def ufs_device_operation(request, *, filesystem='ufs1'):
                 os.rmdir(claim['mountpoint'])
                 save_record(state_path, {'status': 'retired'})
         guard_owner(owner)
-        if filesystem == 'btrfs':
+        if filesystem != 'ufs1':
             # The shared evidence contains the device claim, never the lock credential.
             claim = {key: value for key, value in claim.items() if key != 'lock'}
         return {'schema': 1, 'action': action, 'claim': claim, 'observation': observed}
@@ -183,12 +189,12 @@ def ufs_device_operation(request, *, filesystem='ufs1'):
 
 
 def administrator_ufs_device_source(*, filesystem='ufs1'):
-    if filesystem not in {'ufs1', 'btrfs'}:
+    if filesystem not in DEVICE_BASES:
         raise ValueError('Unknown owned device fixture filesystem')
-    source = administrator_storage_source().rsplit('\ntry:\n raw=', 1)[0]
+    native_filesystem = filesystem if filesystem in {'ext4', 'xfs'} else None
+    source = administrator_storage_source(native_filesystem=native_filesystem).rsplit('\ntry:\n raw=', 1)[0]
     source += '\nimport os,pwd,re\nfrom pathlib import Path\n'
-    source += 'UFS_DEVICE_BASE=' + repr(UFS_DEVICE_BASE) + '\nUFS_DEVICE_BYTES=' + repr(UFS_DEVICE_BYTES) + '\n'
-    source += f'BTRFS_DEVICE_BASE={BTRFS_DEVICE_BASE!r}\nLINUX={tuple(sorted(LINUX))!r}\n'
+    source += f'\nUFS_DEVICE_BYTES={UFS_DEVICE_BYTES!r}\nDEVICE_BASES={DEVICE_BASES!r}\nLINUX={tuple(sorted(LINUX))!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
         root_directory, save_record, encrypted_control_source_check, encrypted_control_attach,
         encrypted_control_release_loop, encrypted_control_unreferenced, policy_device_node, policy_loop_units,
