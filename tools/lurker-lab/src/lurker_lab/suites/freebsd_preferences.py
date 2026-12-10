@@ -5,6 +5,7 @@ import platform
 
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
+from .directory_duplicate import directory_duplicate_recipe
 from .directory_profile import directory_profile_recipe
 
 from .directory_preferences import (DirectoryPreferences, case_sessions, directory_destination_recipe,
@@ -88,6 +89,8 @@ def freebsd_preferences_case(case, inputs, identity, state, owner):
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
         expected = directory_wrong_credential_recipe(expected)
+    elif case.recipe['id'] == 'V05':
+        expected = directory_duplicate_recipe(expected)
     elif case.recipe['id'] == 'V06':
         expected = directory_busy_recipe(expected)
     elif case.recipe['id'] == 'V07':

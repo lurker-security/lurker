@@ -55,6 +55,21 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('wrong-native-resources-absent'), checks.index('second-preferences-match'))
             self.assertIn('native-inventory-restored', checks)
 
+    def test_bsd_directory_duplicate_opens_preserve_the_original_mount_and_payload(self):
+        hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
+        _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
+        routes = [row for row in rows if row['id'] == 'V05']
+        self.assertEqual(len(routes), 9)
+        for host in hosts:
+            expected = {key for key in refusal_scope_keys(host) if '/V05/' in key and '/file-backed-dir/' in key}
+            self.assertEqual({row['key'] for row in routes if row['host'] == host}, expected)
+        for route in routes:
+            checks = route['assertions']
+            self.assertLess(checks.index('first-preferences-match'), checks.index('same-source-exit'))
+            self.assertLess(checks.index('same-source-payload-unchanged'), checks.index('alias-source-exit'))
+            self.assertLess(checks.index('alias-source-payload-unchanged'), checks.index('first-close-exit'))
+            self.assertIn('native-inventory-restored', checks)
+
     def test_bsd_directory_busy_close_releases_the_consumer_before_reopen(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
