@@ -299,7 +299,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for filesystem in READER_TOOLS for identifier in ("V03", "O05"))
         if suite == "netbsd":
             additions.extend((netbsd_ntfs_recipe(), netbsd_cryfs_namespace_recipe(), netbsd_mapping_recipe(),
-                              netbsd_cgd_metadata_recipe(), netbsd_partition_recipe()))
+                              netbsd_cgd_metadata_recipe(), netbsd_partition_recipe(), netbsd_partition_recipe('V01')))
         if suite in {"macos-images", "macos-reopen"}:
             additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
         if suite == 'macos-images':

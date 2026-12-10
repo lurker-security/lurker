@@ -5,7 +5,10 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.netbsd_partition import assigned_partition
+from lurker_lab.suites.netbsd_partition_case import netbsd_partition_recipe
 from lurker_lab.suites.netbsd_partition_fixture import administrator_wedge_source
+from lurker_lab.suites.qualification_scope import storage_scope_keys
+from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 PARTITION = '480a1c02-d6db-11f1-8000-000000000000'
@@ -87,3 +90,17 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stderr, b'')
         self.assertIn('exact native request', json.loads(result.stdout)['refused'])
+
+    def test_v01_adds_namespace_and_account_checks_to_the_original_gpt_wedge(self):
+        native = netbsd_partition_recipe()
+        lifecycle = netbsd_partition_recipe('V01')
+        self.assertEqual(native['fixture'], lifecycle['fixture'])
+        self.assertIn(lifecycle['key'], storage_scope_keys('netbsd'))
+        native_steps = [step['id'] for step in native['assertions']]
+        checks = [step['id'] for step in lifecycle['assertions']]
+        self.assertEqual([step for step in checks if step in native_steps], native_steps)
+        self.assertLess(checks.index('namespace-payload-protected-before'), checks.index('write-identity-before-close'))
+        self.assertLess(checks.index('bsd-owner-access'), checks.index('bsd-unrelated-access-denied'))
+        self.assertLess(checks.index('bsd-filesystem-features-recorded'), checks.index('verify-identity-before-close'))
+        self.assertEqual(required_capabilities(lifecycle), set())
+        self.assertEqual(required_tools(lifecycle), {'python', 'cc'})

@@ -38,6 +38,7 @@ from .execution_order import execution_order
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
 from .native_report import publish_host_report
+from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
@@ -65,6 +66,8 @@ def required_capabilities(recipe):
         return required
     if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences'} or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
+    if recipe['operation'] == NETBSD_CGD_PARTITION:
+        return set()
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'openbsd':
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'macos':

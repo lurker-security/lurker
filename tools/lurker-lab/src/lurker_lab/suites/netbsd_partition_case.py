@@ -4,17 +4,22 @@ import hashlib
 import os
 from pathlib import Path
 import platform
+import pwd
 import secrets
 
 from lurker_lab.common.records import json_bytes
 from .age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
+from .bsd_file_lifecycle import observe_pathconf_feature
+from .bsd_storage_access import unrelated_bsd_access_denied
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
+from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .mounted_identity import MountGuard
+from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .native_probe import NativeProbeTimeout
 from .netbsd_guard import administrator_python, root_path
@@ -30,7 +35,9 @@ OPERATION = 'netbsd-cgd-partition'
 PHASES = ('write', 'append', 'verify')
 
 
-def netbsd_partition_recipe():
+def netbsd_partition_recipe(identifier='N02'):
+    if identifier not in {'N02', 'V01'}:
+        raise ValueError('NetBSD CGD requires its assigned partition case')
     checks = [assertion(name) for name in ('installed-artifact-match', 'pinned-inputs-match', 'storage-inventory-readable',
                                          'assigned-gpt-wedge-ready', 'private-mountpoint-ready', 'create-terminal-protocol')]
     checks.extend((assertion('create-exit', 0), assertion('uuid-recovery-record-bound')))
@@ -38,11 +45,17 @@ def netbsd_partition_recipe():
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-original-wedge-mounted')))
         checks.extend(assertion(phase + '-payload-' + action) for action in payload_actions(phase))
+        if identifier == 'V01' and phase == 'write':
+            checks.extend(assertion('namespace-payload-' + action) for action in NAMESPACE_ACTIONS)
+        if identifier == 'V01' and phase == 'verify':
+            checks.extend(assertion(name) for name in ('bsd-owner-access', 'bsd-unrelated-access-denied',
+                                                       'bsd-filesystem-features-recorded'))
         checks.extend((assertion(phase + '-identity-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-native-mapping-released')))
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'native-inventory-restored', 'cleanup-complete'))
-    return {'schema': 1, 'key': 'netbsd/N02/cgd/ufs2/inner/device/mixed/cli/passphrase/aes/default',
-            'id': 'N02', 'host': 'netbsd', 'suite': 'platform', 'operation': OPERATION, 'artifact_kind': 'installed',
+    return {'schema': 1, 'key': f'netbsd/{identifier}/cgd/ufs2/inner/device/mixed/cli/passphrase/aes/default',
+            'id': identifier, 'host': 'netbsd', 'suite': 'storage' if identifier == 'V01' else 'platform',
+            'operation': OPERATION, 'artifact_kind': 'installed',
             'timeout_seconds': 3600, 'requires': [key_for('netbsd', 'B05')], 'fixture': 'assigned-gpt-wedge',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'inputs': storage_sources()}, 'assertions': checks}
@@ -82,19 +95,48 @@ class NetBsdPartitionCase:
 
     def exercise_payload(self, phase, mount, inputs):
         case = self.case
+        actions = NAMESPACE_ACTIONS if phase == 'namespace' else payload_actions(phase)
         try:
             with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
-                receipt = run_payload_phase(guard, inputs, phase, case.work / ('mounted-' + phase))
+                journal = case.work / ('mounted-' + phase)
+                if phase == 'namespace':
+                    receipt = run_namespace_phase(guard, inputs, 'write', journal)
+                else:
+                    receipt = run_payload_phase(guard, inputs, phase, journal)
         except PayloadFailure as error:
             receipt = error.receipt
         except NativeProbeTimeout as error:
             case.retained.append({'kind': 'process', **error.activity, 'reason': 'timeout'})
-            case.check(phase + '-payload-' + payload_actions(phase)[0], False, failure_reason='timeout')
+            case.check(phase + '-payload-' + actions[0], False, failure_reason='timeout')
         case.add_evidence(phase + '-payload', receipt)
         entries = receipt['actions']
-        for index, action in enumerate(payload_actions(phase)):
+        for index, action in enumerate(actions):
             case.check(phase + '-payload-' + action, index < len(entries) and entries[index]['id'] == action
                        and entries[index]['status'] == 'PASS')
+
+    def exercise_access(self, mount, observed, inputs):
+        case = self.case
+        with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
+            snapshot = protected_payload_snapshot(guard, inputs, 'verify')
+            root = mount['root']
+            private = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == 0o100600
+                          for item in snapshot['files'].values())
+            case.add_evidence('bsd-owner-payload', snapshot)
+            case.check('bsd-owner-access', snapshot['all_bytes_match'] and private
+                       and all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode')))
+            user = pwd.getpwnam('nobody')
+            parent = mount_root_metadata(Path(self.mountpoint).parent.lstat())
+            probe = self.observe('access', 'verify-unrelated-observation') or {}
+            access = probe.pop('access', None)
+            case.check('bsd-unrelated-access-denied', probe == observed
+                       and unrelated_bsd_access_denied(access, parent, user.pw_uid, user.pw_gid)
+                       and guard.check(writable=True) == mount)
+            case.add_evidence('bsd-filesystem-features', {
+                'journal': {'status': 'supported', 'wapbl': True},
+                'copy-on-write': observe_pathconf_feature(guard.descriptor, ('PC_CLONE', 'PC_REFLINK')),
+                'acl': observe_pathconf_feature(guard.descriptor, ('PC_ACL_EXTENDED', 'PC_ACL_NFS4')),
+            })
+            case.check('bsd-filesystem-features-recorded', guard.check(writable=True) == mount)
 
     def exercise(self, inputs):
         case = self.case
@@ -117,6 +159,10 @@ class NetBsdPartitionCase:
                        and mount['root']['mode'] == 0o40700 and original_fs in (None, self.mapping['ffs']))
             original_fs = self.mapping['ffs']
             self.exercise_payload(phase, mount, inputs)
+            if case.recipe['id'] == 'V01' and phase == 'write':
+                self.exercise_payload('namespace', mount, inputs)
+            if case.recipe['id'] == 'V01' and phase == 'verify':
+                self.exercise_access(mount, observed, inputs)
             case.check(phase + '-identity-before-close', self.observe('open', phase + '-before-close') == observed
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.command(phase + '-close-exit', self.close_command, case.work, self.environment)
@@ -151,7 +197,7 @@ class NetBsdPartitionCase:
 
 def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignments):
     if (identity.system != platform.system() or identity.system != 'NetBSD' or identity.host_id != 'netbsd'
-            or not 0 < os.getuid() == os.geteuid() == identity.uid or case.recipe != netbsd_partition_recipe()
+            or not 0 < os.getuid() == os.geteuid() == identity.uid or case.recipe != netbsd_partition_recipe(case.recipe['id'])
             or case.planned['key'] != case.recipe['key'] or identity.sudo != '/usr/pkg/bin/sudo'):
         raise ValueError('the CGD partition case requires its original NetBSD login and recipe')
     selected = [device for device in assignments if 'partition_uuid' in device and device['transport'] in {'ata', 'sata'}]
