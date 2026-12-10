@@ -59,7 +59,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
-                                                            "macos-preferences", "macos-veracrypt-keyfile", "cli-storage", "helper-storage"})
+                                                            "macos-preferences", "macos-veracrypt-keyfile", "cli-storage",
+                                                            "helper-storage", "sqlite-profile"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -173,7 +174,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                context['archive'], context['lock'])
                 self.assertEqual(required_capabilities(case.recipe), {'setting.openbsd.memory-maps'} if host == 'openbsd' else set())
                 self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-        for identifier in ('S03', 'S04'):
+        for identifier in ('S03', 'S04', 'R01'):
             case = SimpleNamespace(recipe=storage_case_recipe('macos', identifier))
             context = {'inputs': object(), 'identity': SimpleNamespace(host_id='macos'), 'state': {},
                        'archive': '/frozen/inputs', 'lock': object()}

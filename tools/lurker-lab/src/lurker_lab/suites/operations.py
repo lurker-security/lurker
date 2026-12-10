@@ -111,7 +111,7 @@ def supported_operations(host_id):
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
                        MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, 'macos-device-policy',
-                       'cli-storage', 'helper-storage'})
+                       'cli-storage', 'helper-storage', 'sqlite-profile'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,

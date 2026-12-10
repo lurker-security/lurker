@@ -224,6 +224,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {"macos-platform", "macos-directory"}:
             additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)
         if suite == "macos-preferences":
+            additions.append(sqlite_profile_recipe(host))
             additions.extend(macos_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
             preferences = macos_preferences_recipe('cryfs')
             additions.extend((directory_credential_recipe(preferences), macos_credential_refusal_recipe(preferences)))

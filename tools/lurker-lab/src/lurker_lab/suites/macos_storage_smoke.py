@@ -17,11 +17,12 @@ from .macos_images import native_plist
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
+from .mounted_sqlite import sqlite_mount_actions
 from .private_cleanup import cleanup_private_trees
-from .storage_case_inputs import prepare_storage_case_inputs
+from .storage_case_inputs import prepare_storage_case_inputs, require_sqlite_runtime
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_helper_frontend import HelperStorageFrontend
-from .storage_recipe import storage_smoke_recipe
+from .storage_recipe import storage_case_recipe
 from .storage_smoke import storage_original_command_terminal
 
 
@@ -30,9 +31,15 @@ class MacStorageLifecycle(MacImageLifecycle):
         self.case, self.inputs, self.identity, self.state = case, inputs, identity, state
         self.environment = private_environment(case, inputs)
         self.helper = case.recipe['id'] == 'S04'
+        self.sqlite = case.recipe['id'] == 'R01'
         frontend = HelperStorageFrontend if self.helper else CliStorageFrontend
         self.frontend = frontend(case, inputs, identity, state, self.environment, owner=owner)
-        self.payload_inputs = prepare_storage_case_inputs(case, archive)
+        self.profile_identity = None
+        if self.sqlite:
+            require_sqlite_runtime(case, inputs, self.environment)
+            self.payload_inputs = None
+        else:
+            self.payload_inputs = prepare_storage_case_inputs(case, archive)
         self.source = case.work / 'payload/image.dmg'
         self.mountpoint = str(self.source.with_name('mnt'))
         self.source_identity = self.volume = self.open_phase = None
@@ -62,7 +69,10 @@ class MacStorageLifecycle(MacImageLifecycle):
     def payload(self, phase):
         case, inputs = self.case, self.inputs
         namespace = phase == 'namespace'
-        actions = list(NAMESPACE_ACTIONS if namespace else payload_actions(phase))
+        if self.sqlite:
+            actions = list(sqlite_mount_actions(phase))
+        else:
+            actions = list(NAMESPACE_ACTIONS if namespace else payload_actions(phase))
         prefix = 'namespace-' if namespace else 'payload-' + phase + '-'
         if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
             raise ValueError('Mac storage payload worker differs from the frozen suite')
@@ -71,7 +81,11 @@ class MacStorageLifecycle(MacImageLifecycle):
         argv = [inputs.tools['python'], '-I', '-S', '-B', '-c', code, str(inputs.tools_archive)]
         journal = case.work / ('mounted-' + phase)
         mount = {'mountpoint': self.mountpoint, 'volume': self.volume['volume'], 'uuid': self.volume['uuid']}
-        request = {'schema': 1, 'phase': phase, 'journal': str(journal), 'inputs': str(self.payload_inputs), 'mount': mount}
+        request = {'schema': 1, 'phase': phase, 'journal': str(journal), 'mount': mount}
+        if self.sqlite:
+            request['expected_profile'] = self.profile_identity
+        else:
+            request['inputs'] = str(self.payload_inputs)
         operation = case.operation('mounted-' + phase, argv, case.work, self.environment, timeout_seconds=600,
                                    control_input=json_bytes(request))
         if operation['status'] != 'completed' or case.retained:
@@ -98,6 +112,12 @@ class MacStorageLifecycle(MacImageLifecycle):
         case.add_evidence('mounted-' + phase + '-receipt', receipt)
         for entry in entries:
             case.check(prefix + entry['id'], entry['status'] == 'PASS')
+        if self.sqlite:
+            profile = receipt['profile_identity']
+            if (claim['expected_profile'] != self.profile_identity or not isinstance(profile, dict)
+                    or (self.profile_identity is not None and profile != self.profile_identity)):
+                raise ValueError('Mac SQLite receipt changed its original profile identity')
+            self.profile_identity = profile
         after = self.observe('after-payload-' + phase)
         case.check(prefix + 'source-chain-stable', passed and operation['exit'] == 0 and after == self.volume)
 
@@ -141,7 +161,7 @@ class MacStorageLifecycle(MacImageLifecycle):
             case.check(opening + '-caller-match', permissions['login_uid'] == self.identity.uid and permissions['login_gid'] == os.getgid())
             case.check(opening + '-writable', all(permissions[name] for name in ('readable', 'writable', 'searchable')))
             self.payload(phase)
-            if phase == 'write':
+            if phase == 'write' and not self.sqlite:
                 self.payload('namespace')
             closing = 'close-' + phase
             result = self.frontend.command(closing, str(self.source), self.mountpoint)
@@ -175,7 +195,9 @@ class MacStorageLifecycle(MacImageLifecycle):
 
 
 def macos_storage_smoke(case, inputs, identity, state, archive, owner):
-    expected = storage_smoke_recipe('macos', case.recipe['id'])
+    if case.recipe['id'] not in {'S03', 'S04', 'R01'}:
+        raise ValueError('Mac native storage requires an assigned default-image case')
+    expected = storage_case_recipe('macos', case.recipe['id'])
     if (case.recipe != expected or case.planned['key'] != expected['key'] or case.status != 'PASS' or case.retained
             or identity.host_id != 'macos' or identity.system != 'Darwin' or platform.system() != 'Darwin'
             or not 0 < os.getuid() == os.geteuid() == identity.uid):

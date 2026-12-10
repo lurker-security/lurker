@@ -27,7 +27,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual({row["host"] for row in rows}, set(HOST_IDS))
         counted = {(row["host"], row["id"]) for row in rows}
         for expected in (("dragonflybsd", "Y03"), ("macos", "M05"), ("archlinux", "L06"), ("gentoo", "D06"),
-                         ("freebsd", "V03"), ("netbsd", "V09"), ("netbsd", "R01"), ("openbsd", "O05")):
+                         ("freebsd", "V03"), ("netbsd", "V09"), ("netbsd", "R01"), ("macos", "R01"), ("openbsd", "O05")):
             self.assertIn(expected, counted)
         self.assertIn("debian/V01/luks/ext4/inner/file/mixed/cli/passphrase/aes/default", available)
         self.assertIn("opensuse/V01/luks/xfs/inner/file/mixed/cli/passphrase/aes/default", available)

@@ -1,13 +1,14 @@
 """Frozen R01 installed default-vault lifecycle with the fixed SQLite workload."""
 
-from .catalog import LINUX, assertion
+from lurker_lab.common.inventory import HOST_IDS
+from .catalog import assertion
 from .mounted_sqlite import sqlite_mount_actions
 from .schema import case_key
 from .storage_recipe import storage_smoke_recipe
 
 
 def sqlite_profile_recipe(host):
-    if host not in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
+    if host not in HOST_IDS:
         raise ValueError('installed SQLite lifecycle requires an implemented native storage adapter')
     recipe = storage_smoke_recipe(host, 'S03')
     recipe.update(key=recipe['key'].replace('/S03/', '/R01/', 1), id='R01', suite='regression', operation='sqlite-profile')

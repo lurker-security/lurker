@@ -143,7 +143,7 @@ def required_tools(recipe):
         return set() if recipe['parameters']['negative'] else {'python'}
     if operation == 'bsd-veracrypt-keyfile':
         return {'python'}
-    if operation in {'cli-storage', 'helper-storage'} and recipe['host'] == 'macos':
+    if operation in {'cli-storage', 'helper-storage', 'sqlite-profile'} and recipe['host'] == 'macos':
         return {'python'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
