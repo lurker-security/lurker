@@ -2,20 +2,23 @@
 
 import hashlib
 import os
+from pathlib import Path
 import secrets
 
 from .age_passphrase import terminal_check
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from .bsd_veracrypt_keyfile import ROUTES, BSDVeraCryptKeyfile, admit_bsd_veracrypt_case
 from .catalog import assertion, key_for
+from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 
 
 OPERATION = 'bsd-veracrypt-refusal'
+DUPLICATES = ('duplicate-original', 'duplicate-hardlink')
 
 
 def bsd_veracrypt_refusal_recipe(host, identifier='V04'):
-    if host not in ROUTES or identifier not in {'V04', 'V06'}:
+    if host not in ROUTES or identifier not in {'V04', 'V05', 'V06'}:
         raise ValueError('Native VeraCrypt refusal requires an assigned BSD host')
     _, filesystem = ROUTES[host]
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable')]
@@ -24,7 +27,12 @@ def bsd_veracrypt_refusal_recipe(host, identifier='V04'):
     for phase in ('write', 'verify'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-native-filesystem-match'), assertion(phase + '-payload-match')))
-        if phase == 'write' and identifier == 'V06':
+        if phase == 'write' and identifier == 'V05':
+            checks.append(assertion('duplicate-fixture-ready'))
+            for label in DUPLICATES:
+                checks.extend(assertion(label + suffix) for suffix in ('-terminal-protocol', '-refused', '-source-stable'))
+            checks.append(assertion('duplicate-leaves-retired'))
+        elif phase == 'write' and identifier == 'V06':
             checks.extend(assertion(name) for name in ('busy-consumer-admitted', 'busy-terminal-protocol', 'busy-close-refused',
                                                         'busy-mount-and-payload-stable', 'busy-consumer-released'))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
@@ -35,8 +43,13 @@ def bsd_veracrypt_refusal_recipe(host, identifier='V04'):
     checks.extend((assertion('source-identity-stable'), assertion('cleanup-complete')))
     diagnostics = ({'authentication': 'VeraCrypt authentication failed.'} if host == 'dragonflybsd' else
                    {'password': 'Incorrect password.', 'password-or-format': 'Incorrect password or not a VeraCrypt volume'})
-    private_diagnostics = ({'wrong': diagnostics} if identifier == 'V04' else
-                           {'busy': {'device-busy': 'Device busy', 'resource-busy': 'Device or resource busy'}})
+    if identifier == 'V04':
+        private_diagnostics = {'wrong': diagnostics}
+    elif identifier == 'V05':
+        held = 'Container has an active or recoverable BSD session; close it first.'
+        private_diagnostics = {label: {'native-session-held': held} for label in DUPLICATES}
+    else:
+        private_diagnostics = {'busy': {'device-busy': 'Device busy', 'resource-busy': 'Device or resource busy'}}
     return {'schema': 1, 'key': f'{host}/{identifier}/veracrypt/{filesystem}/inner/file/mixed/cli/passphrase/aes/default',
             'id': identifier, 'host': host, 'operation': OPERATION, 'suite': 'storage', 'artifact_kind': 'installed',
             'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')], 'fixture': 'private-files',
@@ -84,6 +97,40 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
             os.close(original)
         case.check('busy-consumer-released', released)
 
+    def duplicate(self, digest):
+        case = self.case
+        alias = self.source.with_name('duplicate-source')
+        other = Path(self.mountpoint).with_name('duplicate-mount')
+        other.mkdir(mode=0o700)
+        os.link(self.source, alias, follow_symlinks=False)
+        identity = self.original | {'links': 2}
+        retired = False
+        current = None
+        try:
+            current = self.inventory('duplicate-before')
+            case.check('duplicate-fixture-ready', current.get('valid') is True and not os.path.ismount(other)
+                       and self.observe('duplicate-source', alias=alias) == self.volume)
+            for label, source in zip(DUPLICATES, (self.source, alias), strict=True):
+                argv = [*self.sudo, self.binary, 'mount', '--type', 'veracrypt', str(source), str(other)]
+                result = case.private_operation(label, argv, case.work, self.environment, self.inputs, timeout_seconds=90)
+                terminal_check(case, label + '-terminal-protocol', result)
+                case.check(label + '-refused', type(result['exit']) is int and result['exit'] > 0
+                           and result['diagnostics'].get('native-session-held') is True)
+                after = self.inventory(label + '-preserved')
+                case.check(label + '-source-stable', after == current and not os.path.ismount(other)
+                           and self.observe(label + '-after', alias=alias) == self.volume
+                           and self.payload(self.volume, write=False) == digest)
+        finally:
+            if (not case.retained and current is not None and not os.path.ismount(other)
+                    and self.inventory('duplicate-retire-check', cleanup=True) == current
+                    and self.observe('duplicate-retire-source', cleanup=True, alias=alias) == self.volume
+                    and storage_source_record(alias.lstat()) == identity
+                    and self.source_record(links=2) == identity):
+                alias.unlink()
+                other.rmdir()
+                retired = self.source_record() == self.original and not alias.exists() and not other.exists()
+        case.check('duplicate-leaves-retired', retired)
+
     def exercise(self):
         case = self.case
         secret = secrets.token_urlsafe(24).encode('ascii')
@@ -106,7 +153,9 @@ class BSDVeraCryptRefusal(BSDVeraCryptKeyfile):
             digest = self.payload(self.volume, write=phase == 'write')
             case.add_evidence(phase + '-payload', {'sha256': digest})
             case.check(phase + '-payload-match', digest == hashlib.sha256(self.payload_bytes).hexdigest())
-            if phase == 'write' and case.recipe['id'] == 'V06':
+            if phase == 'write' and case.recipe['id'] == 'V05':
+                self.duplicate(digest)
+            elif phase == 'write' and case.recipe['id'] == 'V06':
                 self.busy(digest)
             case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)

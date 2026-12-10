@@ -197,13 +197,14 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, focused = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-refusals')
         self.assertEqual(catalog['kind'], 'bsd-file-refusals-pilot')
         cases = [row for row in focused if row['id'].startswith('V')]
-        self.assertEqual(len(cases), 25)
+        self.assertEqual(len(cases), 28)
         self.assertEqual(cases, [row for row in combined if row['id'] in {'V04', 'V05', 'V06', 'V07'} and '/inner/file/' in row['key']])
         duplicate = [row for row in cases if row['id'] == 'V05']
         self.assertEqual({row['host'] for row in duplicate}, set(hosts))
         for row in duplicate:
             self.assertIn(row['key'], refusal_scope_keys(row['host']))
-            self.assertIn('duplicate-hardlink-original-mount-stable', row['assertions'])
+            self.assertIn('duplicate-hardlink-source-stable' if '/veracrypt/' in row['key'] else
+                          'duplicate-hardlink-original-mount-stable', row['assertions'])
             self.assertIn('duplicate-leaves-retired', row['assertions'])
         busy = [row for row in cases if row['id'] == 'V06']
         self.assertEqual({row['host'] for row in busy}, set(hosts))

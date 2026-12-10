@@ -89,10 +89,10 @@ class BSDVeraCryptKeyfile:
         same = storage_restored(self.before, current) if self.identity.system == 'FreeBSD' else current == self.before
         return same and self.sessions(label + '-sessions', cleanup=cleanup) == self.baseline
 
-    def source_record(self):
+    def source_record(self, *, links=1):
         value = storage_source_record(self.source.lstat())
         if (value['uid'] != self.identity.uid or value['gid'] != os.getgid() or value['mode'] != 0o100600
-                or value['links'] != 1 or value['bytes'] != 512 * 1024**2):
+                or value['links'] != links or value['bytes'] != 512 * 1024**2):
             raise ValueError('The original VeraCrypt image is no longer a private regular file')
         return value
 
@@ -103,8 +103,11 @@ class BSDVeraCryptKeyfile:
         finally:
             os.close(descriptor)
 
-    def observe(self, label, *, cleanup=False):
-        if self.source_record() != self.original:
+    def observe(self, label, *, cleanup=False, alias=None):
+        links = 1 if alias is None else 2
+        current_source = self.source_record(links=links)
+        if (self.original is None or current_source != (self.original | {'links': links})
+                or alias is not None and storage_source_record(alias.lstat()) != current_source):
             raise ValueError('The original VeraCrypt source changed')
         current = self.inventory(label + '-inventory', cleanup=cleanup)
         volume = bsd_veracrypt_mount(self.identity.system, self.before, current, self.mountpoint)
