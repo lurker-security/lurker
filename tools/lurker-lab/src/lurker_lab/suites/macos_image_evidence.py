@@ -1,5 +1,7 @@
 """Bind a macOS test image to its native APFS store, volume and mount."""
 
+import struct
+
 from .macos_images import WHOLE, native_plist
 from .macos_state import disk_identity, uuid_identity
 
@@ -9,6 +11,24 @@ def disk_image_encryption(data):
     if type(encrypted) is not bool:
         raise ValueError('hdiutil omitted the image encryption flag')
     return encrypted
+
+
+def apple_image_profile(header, file_size):
+    """Inspect the public v2 disk-image prefix and its one credential table row."""
+    # https://docs.rs/fstool/0.4.34/fstool/block/dmg/encrypted/index.html
+    if len(header) != 96 or header[:8] != b'encrcdsa':
+        raise ValueError('Apple image does not begin with the encrypted v2 envelope')
+    version, iv_size, mode, algorithm, key_bits = struct.unpack_from('>5I', header, 8)
+    block_size, plaintext_bytes, data_offset, key_count = struct.unpack_from('>IQQI', header, 0x34)
+    key_type, key_offset, key_size = struct.unpack_from('>IQQ', header, 0x4c)
+    if (version, iv_size, mode, algorithm, key_bits, block_size, key_count, key_type) != (2, 16, 5, 0x80000001, 256, 512, 1, 1):
+        raise ValueError('Apple image does not declare one passphrase and the AES-256 CBC profile')
+    if (not 0 < key_size <= 65536 or key_offset < len(header) or key_offset + key_size > data_offset
+            or not 0 < plaintext_bytes <= file_size or plaintext_bytes % block_size or data_offset % block_size
+            or data_offset + plaintext_bytes > file_size):
+        raise ValueError('Apple image header has inconsistent encrypted data or credential geometry')
+    return {'version': version, 'cipher': 'aes-cbc', 'key_bits': key_bits, 'block_bytes': block_size,
+            'credential': 'passphrase', 'key_entries': key_count}
 
 
 def image_topology(inventory, before, source):

@@ -1,8 +1,9 @@
 from copy import deepcopy
 import plistlib
+import struct
 import unittest
 
-from lurker_lab.suites.macos_image_evidence import apfs_volume, disk_image_encryption, image_topology, mounted_volume
+from lurker_lab.suites.macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology, mounted_volume
 
 
 class MacImageEvidenceControls(unittest.TestCase):
@@ -70,3 +71,20 @@ class MacImageEvidenceControls(unittest.TestCase):
         self.assertIsNone(profile()['encryption_migration'])
         volume['Encryption'] = False
         self.assertIs(profile()['encrypted'], False)
+
+    def test_reads_the_public_apple_image_key_size_and_credential_type(self):
+        header = bytearray(96)
+        header[:8] = b'encrcdsa'
+        struct.pack_into('>5I', header, 8, 2, 16, 5, 0x80000001, 256)
+        struct.pack_into('>IQQI', header, 0x34, 512, 32768, 4096, 1)
+        struct.pack_into('>IQQ', header, 0x4c, 1, 96, 616)
+        self.assertEqual(apple_image_profile(header, 36864),
+                         {'version': 2, 'cipher': 'aes-cbc', 'key_bits': 256, 'block_bytes': 512,
+                          'credential': 'passphrase', 'key_entries': 1})
+        for offset, changed in ((0x18, 128), (0x48, 2), (0x4c, 2), (0x5c, 4010)):
+            original = header[:]
+            struct.pack_into('>I', original, offset, changed)
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                apple_image_profile(original, 36864)
+        with self.assertRaises(ValueError):
+            apple_image_profile(header, 36863)

@@ -9,9 +9,10 @@ import secrets
 import stat
 
 from .age_passphrase import terminal_check
+from .file_objects import identity as file_identity
 from .installed import installed_candidate, private_environment
-from .macos_image_evidence import apfs_volume, disk_image_encryption, image_topology, mounted_volume
-from .macos_image_recipe import PAYLOAD, macos_apfs_metadata_recipe, macos_image_recipe
+from .macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology, mounted_volume
+from .macos_image_recipe import PAYLOAD, macos_image_metadata_recipe, macos_image_recipe
 from .macos_smoke import capture_state
 from .mount_paths import open_mount_directory
 from .private_cleanup import cleanup_private_trees
@@ -110,6 +111,22 @@ class MacImageLifecycle:
     def source_unchanged(self):
         return self.source_identity == image_identity(self.source, os.getuid())
 
+    def apple_create_profile(self):
+        original = file_identity(self.source.lstat())
+        if (not self.source_unchanged()
+                or (original['device'], original['inode']) != self.source_identity):
+            raise ValueError('Apple metadata requires the original private test image')
+        fd = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        try:
+            if file_identity(os.fstat(fd)) != original:
+                raise ValueError('Apple image changed before its public header read')
+            profile = apple_image_profile(os.read(fd, 96), original['bytes'])
+            if file_identity(os.fstat(fd)) != original or file_identity(self.source.lstat()) != original:
+                raise ValueError('Apple image changed during its public header read')
+            return profile
+        finally:
+            os.close(fd)
+
     def observe(self, label, *, locked=False, cleanup=False):
         if not self.source_unchanged():
             raise ValueError('test image changed its original file identity')
@@ -119,7 +136,7 @@ class MacImageLifecycle:
             raise ValueError('locked test APFS volume has an unexpected mount')
         apfs = self.native(label + '-apfs', [DISKUTIL, 'apfs', 'list', '-plist', topology['container']], cleanup=cleanup)
         identity = apfs_volume(apfs, topology, encrypted=self.encrypted_volume, locked=locked,
-                               include_profile=self.case.recipe['id'] == 'V09')
+                               include_profile=self.encrypted_volume and self.case.recipe['id'] == 'V09')
         if locked:
             observed = topology | identity
         else:
@@ -218,9 +235,13 @@ class MacImageLifecycle:
         case, expected = self.case, self.case.recipe['parameters']
         locked_uuid = self.create_image(passphrase)
         if case.recipe['id'] == 'V09':
-            case.check('native-apfs-create-profile-match', self.apfs_create_profile == expected['native_profile']
-                       and self.source_unchanged())
-            return
+            if self.encrypted_volume:
+                case.check('native-apfs-create-profile-match', self.apfs_create_profile == expected['native_profile']
+                           and self.source_unchanged())
+                return
+            profile = self.apple_create_profile()
+            case.add_evidence('apple-image-create-profile', profile)
+            case.check('apple-image-create-profile-match', profile == expected['native_profile'])
         operands = [str(self.source), self.mountpoint]
         self.terminal('open', 'mount', operands, passphrase)
         self.volume = self.observe('opened')
@@ -262,6 +283,7 @@ def admit_image_case(case, identity, expected):
 
 def macos_image_case(case, inputs, identity, state):
     backend = case.recipe['parameters']['backend']
-    expected = macos_apfs_metadata_recipe() if case.recipe['id'] == 'V09' else macos_image_recipe(backend)
+    recipe = macos_image_metadata_recipe if case.recipe['id'] == 'V09' else macos_image_recipe
+    expected = recipe(backend)
     admit_image_case(case, identity, expected)
     MacImageLifecycle(case, inputs, state, backend).run()
