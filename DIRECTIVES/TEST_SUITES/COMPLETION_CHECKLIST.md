@@ -195,6 +195,8 @@ Stock openSUSE pilot `pilot-20261210T191821Z-857e318f` used product `a9086a00` a
 
 Stock openSUSE repeat `pilot-20261210T201108Z-2dcf579c` used the same boot, setup, tools, product, suite, inventory, and fixture digests. All eleven verdicts and all 389 ordered assertion observations matched. The rebuilt RPM had a different digest. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
 
+Stock openSUSE distribution pilot `pilot-20261210T205741Z-38167912` used product `a9086a00` and suite `89f7dc91`. All eight base cases passed. The kernel UFS module was unavailable. D05, the six UFS1 file and device cases, and the three UFS1 directory cases reported that missing prerequisite before fixture creation. B06 restored the package. The host released its lock. Offline replay reproduced all seven report files.
+
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
 Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
