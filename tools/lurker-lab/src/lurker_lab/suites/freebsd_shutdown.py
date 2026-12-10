@@ -1,4 +1,4 @@
-"""Run one F06 case across SSH and an ordinary reboot of the assigned guest."""
+"""Run a FreeBSD shutdown case across SSH and an ordinary reboot of the assigned guest."""
 
 from datetime import datetime, timezone
 from importlib.resources import files
@@ -18,12 +18,13 @@ from lurker_lab.environment.guest_reboot import (
 )
 from .bundles import load_json
 from .fixtures import qualification_fixtures
-from .freebsd_shutdown_payload import FIXTURE_ROOT
+from .freebsd_shutdown_payload import FIXTURE_ROOT, SHUTDOWN_CASES
 from .payload_spec import payload_expectations
 from .schema import digest
 
 
 COHORT = '_assets/freebsd-platform/test-freebsd-shutdown-cohort.py'
+V10_KEY = 'freebsd/V10/geli/ufs2/inner/file/mixed/cli/passphrase/aes/default'
 SELECT_PYTHON = '''import os,re
 from pathlib import Path
 paths = []
@@ -60,9 +61,11 @@ for name,source in json.load(sys.stdin).items():
 
 
 class NativeShutdown:
-    def __init__(self, ssh, identity, local, work, lock, owner, target, candidate):
+    def __init__(self, ssh, identity, local, work, lock, owner, target, candidate, *, case_id='F06'):
         self.ssh, self.identity, self.local, self.work = ssh, identity, local, work
         self.lock, self.owner, self.target, self.candidate = lock, owner, target, candidate
+        self.case_id = case_id
+        _, self.mount_filesystem = SHUTDOWN_CASES[case_id]
         self.python = resolve(ssh)['python']
         if not self.python:
             raise ValueError('Apply setup to provide the FreeBSD login Python')
@@ -97,7 +100,7 @@ class NativeShutdown:
 
     def cohort(self, label, *mode, input_record=None):
         argv = [self.identity.sudo, '-n', '--', self.admin, '-I', '-S', '-B', '-c', self.cohort_source.decode(),
-                '--account', self.account, '--mountpoint', self.target]
+                '--account', self.account, '--mountpoint', self.target, '--mount-filesystem', self.mount_filesystem]
         if mode:
             argv += ['--source', self.target.with_name('vault.img'), *mode]
         return self.record(label, argv, None if input_record is None else json_bytes(input_record))
@@ -108,6 +111,7 @@ class NativeShutdown:
 
     def cli(self, label, action, secret=None):
         return self.module(label, 'freebsd_shutdown_cli', action, '--mountpoint', self.target,
+                           '--case', self.case_id,
                            '--work', self.work / (label + '-work'), '--tools', self.archive,
                            '--tools-sha256', self.archive_sha256, '--cli-sha256', self.candidate,
                            '--sudo', self.identity.sudo, data=secret)
@@ -123,7 +127,7 @@ class NativeShutdown:
             remote = transfer_file(self.ssh, self.python, record, self.work)
             options = ['--before', remote]
         return self.module(phase, 'freebsd_shutdown_payload', phase, '--inputs', self.payloads,
-                           '--work', self.work / (phase + '-work'), *options, data=json_bytes(receipt))
+                           '--case', self.case_id, '--work', self.work / (phase + '-work'), *options, data=json_bytes(receipt))
 
 
 def exercise(case, reboot, secret, shutdown_reserve):
@@ -153,7 +157,9 @@ def exercise(case, reboot, secret, shutdown_reserve):
     return {'boot': boot, 'reopened': reopened, 'files': verified['files'], 'cleanup': 'clean'}
 
 
-def run_shutdown(site, target, candidate, product_commit, shutdown_reserve):
+def run_shutdown(site, target, candidate, product_commit, shutdown_reserve, *, case_id='F06'):
+    if case_id not in SHUTDOWN_CASES:
+        raise ValueError('Select the F06 or V10 FreeBSD shutdown case')
     host, = site.selected('freebsd')
     require_reboot_assignment(host)
     if (not target.is_relative_to(FIXTURE_ROOT) or target == FIXTURE_ROOT or '..' in target.parts
@@ -167,8 +173,10 @@ def run_shutdown(site, target, candidate, product_commit, shutdown_reserve):
     operation = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
     local = private_directory(site.output_root / 'freebsd-shutdown' / operation)
     print('freebsd_shutdown=' + str(local), flush=True)
-    result = {'schema': 1, 'case': 'F06', 'operation': operation, 'status': 'BLOCKED',
+    result = {'schema': 1, 'case': case_id, 'operation': operation, 'status': 'BLOCKED',
               'cleanup': 'not-started', 'lock_retained': False}
+    if case_id == 'V10':
+        result['key'] = V10_KEY
     guard, owner, started = None, None, False
     try:
         identity = tools_identity()
@@ -176,7 +184,7 @@ def run_shutdown(site, target, candidate, product_commit, shutdown_reserve):
         package_tools(archive, identity)
         lock, payloads = qualification_fixtures(site.fixture_cache)
         if not all(item['available'] for item in lock['payloads'].values()):
-            raise ValueError('F06 requires all four pinned input files in the site fixture cache')
+            raise ValueError(f'{case_id} requires all four pinned input files in the site fixture cache')
         inputs = private_directory(local / 'inputs')
         for name, item in lock['payloads'].items():
             atomic_bytes(inputs / name, payloads[item['path']])
@@ -190,12 +198,14 @@ def run_shutdown(site, target, candidate, product_commit, shutdown_reserve):
                     'tools_commit': identity['commit'], 'tools_sha256': sha256_file(archive), 'cli_sha256': candidate,
                     'product_commit': product_commit, 'mountpoint': str(target), 'fixture_lock': lock,
                     'watchdog_reserve_seconds': shutdown_reserve}
+        if case_id == 'V10':
+            manifest.update(case=case_id, key=V10_KEY, inner_filesystem=SHUTDOWN_CASES[case_id][0])
         atomic_json(local / 'manifest.json', manifest)
         atomic_json(local / 'owner.json', owner)
         result['lock_retained'] = True
         if guard.acquire() != owner:
             raise ValueError('The original FreeBSD shutdown machine owner differs from the request')
-        native = NativeShutdown(ssh, before, local, work, guard, owner, target, candidate)
+        native = NativeShutdown(ssh, before, local, work, guard, owner, target, candidate, case_id=case_id)
         native.stage(archive, sorted(inputs.iterdir()))
         preflight = native.cohort('preflight')
         if preflight['status'] != 'configured' or preflight['watchdog_seconds'] <= shutdown_reserve:
