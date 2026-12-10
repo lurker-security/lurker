@@ -11,7 +11,9 @@ from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.linux_metadata import exercise_metadata
 from lurker_lab.suites.linux_metadata_recipe import linux_metadata_recipe
 from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.qualification_candidates import qualification_candidates
 from lurker_lab.suites.qualification_scope import metadata_scope_keys
+from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
 
 
 class LinuxMetadataControls(unittest.TestCase):
@@ -24,10 +26,24 @@ class LinuxMetadataControls(unittest.TestCase):
         self.assertEqual(len(actual), 72)
         self.assertEqual(set(actual), expected)
 
-    def make_case(self, credential):
+    def test_veracrypt_registration_covers_only_the_mixed_binary_keyfile_scope(self):
+        from lurker_lab.common.inventory import HOST_IDS
+
+        registry = {host: supported_operations(host) for host in HOST_IDS}
+        catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-veracrypt-metadata')
+        expected = {key for host in LINUX for key in metadata_scope_keys(host)
+                    if '/veracrypt/btrfs/inner/file/mixed/cli/keyfile/' in key}
+        self.assertEqual(catalog['kind'], 'veracrypt-metadata-pilot')
+        actual = [row['key'] for row in rows if row['id'] == 'V09']
+        self.assertEqual(len(actual), 18)
+        self.assertEqual(set(actual), expected)
+        _, qualification = qualification_candidates('1' * 64, registry)
+        self.assertTrue(expected <= {row['key'] for row in qualification})
+
+    def make_case(self, credential, backend='luks1'):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.binary, self.cryptsetup = '/usr/lib/lurker/bin/lurker', '/usr/bin/cryptsetup'
-        self.recipe = linux_metadata_recipe('debian', 'luks1', 'twofish', credential)
+        self.recipe = linux_metadata_recipe('debian', backend, 'twofish', credential)
         case = Mock(work=root, recipe=self.recipe)
 
         def check(name, value, **_details):
@@ -42,7 +58,8 @@ class LinuxMetadataControls(unittest.TestCase):
         self.image = str(root / 'source' / 'image')
         claim = {'source': None, 'image': self.image, 'mountpoint': str(root / 'mount'),
                  'source_parent': str(root / 'source'), 'source_parent_identity': object(), 'mountpoint_identity': object()}
-        self.header = {'format': 'luks1', 'cipher': 'twofish-xts-plain64', 'key_bits': 512, 'keyslots': 1}
+        self.header = ({'format': 'tcrypt', 'payload_bytes': 536608768} if backend == 'veracrypt'
+                       else {'format': 'luks1', 'cipher': 'twofish-xts-plain64', 'key_bits': 512, 'keyslots': 1})
         bound = {'claim': claim | {'source': {'inode': 1}, 'profile': self.header},
                  'state': {'status': 'closed', 'next_phase': 0, 'release': {'kernel_loops': 0, 'process_references': 0}}}
         fixture = SimpleNamespace(identity=SimpleNamespace(host_id='debian'), environment={},
@@ -86,3 +103,29 @@ class LinuxMetadataControls(unittest.TestCase):
         with self.assertRaisesRegex(CaseFailed, 'metadata-header-matches'):
             self.exercise('keyfile', case, fixture)
         case.private_operation.assert_called_once()
+
+    def test_veracrypt_authenticates_the_original_keyfile_without_opening_a_mapper(self):
+        case, fixture = self.make_case('keyfile', 'veracrypt')
+        case.private_terminal_operation.return_value['tcrypt_header_cipher'] = 'twofish'
+        with patch('lurker_lab.suites.linux_metadata.closed_ciphertext_digest', side_effect=['a'*64, 'a'*64]):
+            self.exercise('keyfile', case, fixture)
+        create = case.private_operation.call_args.args[1]
+        authentication = case.private_terminal_operation.call_args
+        keyfile = case.work / 'payload' / 'credential.bin'
+        self.assertEqual((len(keyfile.read_bytes()), keyfile.read_bytes()[:2]), (32, b'\x00\x0a'))
+        self.assertEqual(create, [self.binary, 'create', '--type', 'veracrypt', '--cipher', 'twofish',
+                                  '--key-file', str(keyfile), self.image, '0.5'])
+        self.assertEqual(authentication.args[1],
+                         [self.cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode', '--key-file', str(keyfile), self.image])
+        self.assertEqual(authentication.args[5:], (['Enter passphrase for ' + self.image + ': '], [b'']))
+        self.assertEqual(authentication.kwargs['output_profile'], 'tcrypt-header')
+        self.assertEqual(authentication.kwargs['credential_mode'], PASSPHRASE_ENTRY)
+        self.assertEqual([call.args[0] for call in fixture.call.call_args_list], ['prepare', 'bind-source', 'verify-closed'])
+
+    def test_veracrypt_retains_a_changed_ciphertext_image(self):
+        case, fixture = self.make_case('keyfile', 'veracrypt')
+        case.private_terminal_operation.return_value['tcrypt_header_cipher'] = 'twofish'
+        with patch('lurker_lab.suites.linux_metadata.closed_ciphertext_digest', side_effect=['a'*64, 'b'*64]):
+            with self.assertRaisesRegex(CaseFailed, 'metadata-closed-source-preserved'):
+                self.exercise('keyfile', case, fixture)
+        self.assertTrue(fixture.uncertain)

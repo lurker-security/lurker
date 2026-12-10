@@ -14,7 +14,7 @@ from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity
 from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .linux_luks2_profile import read_luks2_profile
-from .storage_commands import linux_create_cipher
+from .storage_commands import linux_create_cipher, linux_veracrypt_create_cipher
 
 
 STORAGE_FIXTURE_BASE='/var/db/lurker-lab/storage-fixtures'
@@ -114,12 +114,13 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     if allow_metadata:
         if (metadata is None or request['action'] not in {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire'}):
             raise ValueError('metadata fixture requires its original closed-file profile and action')
-        linux_create_cipher(metadata)
+        validator = linux_veracrypt_create_cipher if luks_format == 'tcrypt' else linux_create_cipher
+        validator(metadata)
     owner=guard_owner(request['lock']);action=request['action'];transaction=request['transaction']
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     route_field={'filesystem':route} if kind!='btrfs' else {}
-    if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and allow_metadata
+    if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format == 'luks1' and allow_metadata
             or luks_format == 'tcrypt' and kind != 'btrfs'):
         raise ValueError('installed storage format is outside its frozen fixture route')
     if configured_close and (kind != 'btrfs' or luks_format != 'luks2' or allow_metadata):
@@ -258,15 +259,17 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
 
 def administrator_storage_fixture_source(*, allow_ufs=False, allow_metadata=False, native_filesystem=None,
                                          luks_format='luks2', configured_close=False):
-    if allow_metadata and luks_format != 'luks2':
-        raise ValueError('closed metadata and mounted fixture profiles are independent')
+    if allow_metadata and luks_format not in {'luks2', 'tcrypt'}:
+        raise ValueError('unknown closed metadata fixture format')
     source=administrator_storage_source(allow_ufs=allow_ufs,native_filesystem=native_filesystem,
                                         luks_format=luks_format).rsplit('\ntry:\n raw=',1)[0]
     source+='\nSTORAGE_FIXTURE_BASE='+repr(STORAGE_FIXTURE_BASE)+'\n'
     functions = [root_directory, save_record, encrypted_control_unreferenced, storage_fixture_directories,
                  protect_configured_close_directory,
                  linux_create_cipher, storage_fixture_source, storage_fixture_operation]
-    if allow_metadata:
+    if allow_metadata and luks_format == 'tcrypt':
+        functions.append(linux_veracrypt_create_cipher)
+    elif allow_metadata:
         functions.extend((decode_luks1_profile, read_luks1_profile))
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source+=f'''

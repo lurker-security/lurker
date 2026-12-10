@@ -1,4 +1,4 @@
-"""Create an installed CLI LUKS fixture and inspect its closed native header."""
+"""Create an installed CLI fixture and inspect its closed native header."""
 
 import os
 from pathlib import Path
@@ -18,8 +18,10 @@ from .storage_commands import storage_cli_command
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
 from .storage_inventory import capture_storage
 from .storage_prompts import linux_prompt_context, storage_prompt_sequence
+from .storage_refusal_observation import closed_ciphertext_digest
 from .storage_smoke import storage_leaf_matches
 from .storage_smoke_cleanup import cleanup_storage_smoke
+from .terminal_credentials import PASSPHRASE_ENTRY
 
 
 def linux_metadata(case, inputs, identity, state, owner):
@@ -70,6 +72,7 @@ def linux_metadata(case, inputs, identity, state, owner):
 
 
 def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile, credential):
+    veracrypt = profile['backend'] == 'veracrypt'
     claim = observe_metadata(case, fixture, 'prepare', 'metadata-source-admitted')['claim']
     image, mountpoint = claim['image'], claim['mountpoint']
     case.check('metadata-source-admitted', claim['source'] is None
@@ -82,7 +85,7 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
         payload = case.work / 'payload'
         payload.mkdir(mode=0o700)
         keyfile = payload / 'credential.bin'
-        atomic_bytes(keyfile, secrets.token_bytes(32))
+        atomic_bytes(keyfile, b'\x00\x0a' + secrets.token_bytes(30) if veracrypt else secrets.token_bytes(32))
         key = keyfile_snapshot(keyfile)
         case.check('metadata-keyfile-private', key is not None)
         result = case.private_operation('metadata-create', [*create[:-2], '--key-file', str(keyfile), *create[-2:]],
@@ -97,29 +100,50 @@ def exercise_metadata(case, inputs, fixture, binary, cryptsetup, state, profile,
                                                 storage_context=context)
     terminal_check(case, 'metadata-create-terminal-protocol', result)
     case.check('metadata-create-exit', result['exit'])
-    original = observe_metadata(case, fixture, 'bind-source', 'metadata-header-matches')
+    admission_check = 'metadata-ciphertext-readable' if veracrypt else 'metadata-header-matches'
+    original = observe_metadata(case, fixture, 'bind-source', admission_check)
     header = original['claim']['profile']
-    version = 'luks1' if profile['backend'] == 'luks1' else 'luks2'
     case.add_evidence('metadata-native-header', header)
-    case.check('metadata-header-matches', header['format'] == version and header['cipher'] == profile['cipher'] + '-xts-plain64'
-               and header['key_bits'] == 512 and header['keyslots'] == 1)
+    if veracrypt:
+        original_hash = closed_ciphertext_digest(fixture)
+        case.check(admission_check, original_hash is not None and header['format'] == 'tcrypt')
+    else:
+        version = 'luks1' if profile['backend'] == 'luks1' else 'luks2'
+        case.check(admission_check, header['format'] == version and header['cipher'] == profile['cipher'] + '-xts-plain64'
+                   and header['key_bits'] == 512 and header['keyslots'] == 1)
 
     if credential == 'keyfile':
         if keyfile_snapshot(keyfile) != key:
             case.check('metadata-authenticate-terminal-protocol', False)
-        result = case.private_operation('metadata-authenticate', [*authenticate, '--key-file', str(keyfile), image],
-                                        case.work, environment, inputs, timeout_seconds=120)
+        if veracrypt:
+            authenticate = [cryptsetup, 'tcryptDump', '--veracrypt', '--batch-mode', '--key-file', str(keyfile), image]
+            result = case.private_terminal_operation(
+                'metadata-authenticate', authenticate, case.work, environment, inputs,
+                ['Enter passphrase for ' + image + ': '], [b''], timeout_seconds=120,
+                credential_mode=PASSPHRASE_ENTRY, output_profile='tcrypt-header')
+        else:
+            result = case.private_operation('metadata-authenticate', [*authenticate, '--key-file', str(keyfile), image],
+                                            case.work, environment, inputs, timeout_seconds=120)
     else:
         result = case.private_terminal_operation('metadata-authenticate', [*authenticate, image], case.work,
                                                 environment, inputs, ['Enter passphrase for ' + image + ': '],
                                                 [passphrase], timeout_seconds=120)
     terminal_check(case, 'metadata-authenticate-terminal-protocol', result)
     case.check('metadata-authenticate-exit', result['exit'])
+    if veracrypt:
+        case.check('metadata-header-matches', result['tcrypt_header_cipher'] == profile['cipher'])
     after = observe_metadata(case, fixture, 'verify-closed', 'metadata-closed-source-preserved')
     release = after['state']['release']
+    ciphertext_unchanged = True
+    if veracrypt:
+        after_hash = closed_ciphertext_digest(fixture)
+        ciphertext_unchanged = original_hash == after_hash
+        if not ciphertext_unchanged:
+            fixture.uncertain = True
+        case.add_evidence('metadata-ciphertext', {'before': original_hash, 'after': after_hash})
     case.check('metadata-closed-source-preserved', after['claim'] == original['claim']
                and after['state']['status'] == 'closed' and after['state']['next_phase'] == 0
-               and release['kernel_loops'] == release['process_references'] == 0
+               and release['kernel_loops'] == release['process_references'] == 0 and ciphertext_unchanged
                and (credential != 'keyfile' or keyfile_snapshot(keyfile) == key))
     installed = installed_package_unchanged(state)
     case.add_evidence('metadata-installed-source-final', installed)

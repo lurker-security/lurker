@@ -45,6 +45,13 @@ def linux_create_cipher(profile):
     return profile['backend'], profile['cipher']
 
 
+def linux_veracrypt_create_cipher(profile):
+    if (not isinstance(profile, dict) or set(profile) != {'backend', 'cipher'}
+            or profile['backend'] != 'veracrypt' or profile['cipher'] not in ('aes', 'serpent', 'twofish')):
+        raise ValueError('unknown explicit Linux VeraCrypt create profile')
+    return profile['backend'], profile['cipher']
+
+
 def linux_explicit_create_profile(profile, filesystem):
     backend, cipher = linux_create_cipher(profile)
     if filesystem is not None and (filesystem not in LINUX_STORAGE_FILESYSTEMS or (backend, cipher) != ('luks1', 'aes')):
@@ -75,9 +82,9 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
         return [binary, 'mount', '--type', open_backend, image, mountpoint]
     if create_profile is not None:
         if host not in LINUX or action != 'create':
-            raise ValueError('explicit Linux LUKS profile requires its create action')
-        if create_profile == {'backend': 'veracrypt', 'cipher': 'aes'} and filesystem is None:
-            backend, cipher = 'veracrypt', 'aes'
+            raise ValueError('explicit Linux crypto profile requires its create action')
+        if isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt' and filesystem is None:
+            backend, cipher = linux_veracrypt_create_cipher(create_profile)
         else:
             backend, cipher = linux_explicit_create_profile(create_profile, filesystem)
         options = ['--filesystem', filesystem] if filesystem is not None else []

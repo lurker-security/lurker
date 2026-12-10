@@ -164,6 +164,21 @@ class StorageFixtureControls(unittest.TestCase):
                 storage_fixture_operation(request | change, allow_metadata=True)
         self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, allow_metadata=True)['state']['status'], 'retired')
 
+    def test_veracrypt_metadata_fixture_admits_its_exact_closed_file_profile(self):
+        profile = {'backend': 'veracrypt', 'cipher': 'serpent'}
+        request = self.request | {'metadata_profile': profile}
+        options = {'allow_metadata': True, 'luks_format': 'tcrypt'}
+        with self.assertRaises(ValueError):
+            storage_fixture_operation(request, allow_metadata=True)
+        prepared = storage_fixture_operation(request, **options)
+        self.assertEqual(prepared['claim']['metadata_profile'], profile)
+        self.assertEqual(prepared['claim']['luks_format'], 'tcrypt')
+        for change in ({'action': 'observe-open-write'},
+                       {'action': 'inspect', 'metadata_profile': profile | {'cipher': 'aes'}}):
+            with self.assertRaises(ValueError):
+                storage_fixture_operation(request | change, **options)
+        self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, **options)['state']['status'], 'retired')
+
     def test_luks1_ufs2_close_proves_the_original_driver_is_terminal_before_release(self):
         self.owner['host_id'] = 'fedora'
         request = self.request | {'filesystem': {'type': 'ufs2', 'driver_sha256': 'a' * 64}}

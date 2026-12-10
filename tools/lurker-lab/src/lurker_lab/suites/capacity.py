@@ -137,7 +137,7 @@ def case_capacity(roots, job, environment, host_id, recipe):
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
     elif operation in {"cli-storage", "helper-storage", "sqlite-profile", "freebsd-geli-profile", "netbsd-cgd-metadata",
                       "linux-ufs1-file", "fedora-ufs2-namespace", "debian-ufs2-helper", "linux-ufs2-namespace",
-                      "linux-luks-metadata"} or (operation == 'storage-option-refusal' and host_id != 'macos'):
+                      "linux-luks-metadata", "linux-veracrypt-metadata"} or (operation == 'storage-option-refusal' and host_id != 'macos'):
         fixture = {"freebsd": "freebsd-storage-fixtures", "netbsd": "netbsd-storage-fixtures"}.get(host_id, "storage-fixtures")
         needed = freebsd_geli_image_bytes(recipe['parameters']['filesystem']) if operation == 'freebsd-geli-profile' else GIB
         allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, max(GIB, needed))

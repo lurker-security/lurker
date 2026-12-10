@@ -205,6 +205,18 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertTrue(all(row['requires'] == [install] for row in selected))
         self.assertIn('V09 LUKS1 and LUKS2 profiles', frozen['presentation']['limits'][0])
 
+    def test_veracrypt_metadata_freezes_three_installed_linux_cases(self):
+        frozen = verify_archive(self.prepare(host='debian', suite='linux-veracrypt-metadata'))
+        rows = frozen['plan']['plan']
+        selected = [row for row in rows if row['id'] == 'V09']
+        install = next(row['key'] for row in rows if row['id'] == 'B05')
+        self.assertEqual(frozen['catalog']['kind'], 'veracrypt-metadata-pilot')
+        self.assertEqual({row['key'].split('/')[-2] for row in selected}, {'aes', 'serpent', 'twofish'})
+        self.assertTrue(all(row['requires'] == [install] for row in selected))
+        self.assertIn('V09 VeraCrypt profiles with binary keyfiles', frozen['presentation']['limits'][0])
+        with self.assertRaisesRegex(ValueError, 'requires Linux hosts'):
+            self.prepare(host='freebsd', suite='linux-veracrypt-metadata')
+
     def test_storage_options_freezes_v08_and_preserves_the_mac_policy(self):
         for host in ('debian', 'netbsd', 'macos'):
             with self.subTest(host=host):

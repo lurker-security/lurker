@@ -8,7 +8,7 @@ import platform
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .linux_guard import administrator_python
-from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, linux_metadata_recipe
+from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION, linux_metadata_recipe
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE,administrator_storage_fixture_source
 from .linux_storage_identity import linux_storage_route
 from .mounted_identity import MountGuard
@@ -96,7 +96,7 @@ class LinuxStorageFixture(StorageFixture):
     def __init__(self,case,inputs,identity,environment,owner,*,ufs2_driver_sha256=None):
         identifier=case.recipe.get('id')
         metadata = None
-        if case.recipe.get('operation') == LINUX_LUKS_METADATA:
+        if case.recipe.get('operation') in {LINUX_LUKS_METADATA, VERACRYPT_OPERATION}:
             parameters = case.recipe['parameters']
             metadata = parameters['metadata_profile']
             expected = linux_metadata_recipe(identity.host_id, **metadata, credential=parameters['credential'])
@@ -116,7 +116,8 @@ class LinuxStorageFixture(StorageFixture):
         case.guard()
         self.configured_close = identifier == 'R04'
         self.metadata_profile = load_json(json_bytes(metadata)) if metadata is not None else None
-        backend = expected['parameters'].get('create_profile', {}).get('backend')
+        backend = ('veracrypt' if expected['operation'] == VERACRYPT_OPERATION
+                   else expected['parameters'].get('create_profile', {}).get('backend'))
         self.luks_format = {'luks1': 'luks1', 'veracrypt': 'tcrypt'}.get(backend, 'luks2')
         selected = 'btrfs' if self.metadata_profile is not None else expected['parameters']['profile']['filesystem']
         if selected=='btrfs':

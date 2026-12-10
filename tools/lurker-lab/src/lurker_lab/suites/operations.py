@@ -90,7 +90,7 @@ from .linux_device_policy import linux_device_policy
 from .linux_keyslot_payload import OPERATION as LINUX_KEYSLOT_PAYLOAD, keyslot_payload
 from .linux_keyslots import linux_keyslots
 from .linux_metadata import linux_metadata
-from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA
+from .linux_metadata_recipe import OPERATION as LINUX_LUKS_METADATA, VERACRYPT_OPERATION
 from .storage_options import storage_option_refusal
 from .bsd_destination_refusal import OPERATION as BSD_DESTINATION_REFUSAL, ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_refusal
 from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, OPERATION as STORAGE_OPTION_REFUSAL
@@ -137,7 +137,7 @@ def supported_operations(host_id):
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
                        "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", LINUX_CREATE_REFUSAL,
-                       LINUX_LUKS_METADATA, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
+                       LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
                        LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE})
     if host_id in {"archlinux", "ubuntu"}:
@@ -229,7 +229,7 @@ def execute_case(case, context):
         return linux_keyslots(case, inputs, identity, state)
     if operation == LINUX_KEYSLOT_PAYLOAD:
         return keyslot_payload(case, inputs, identity, state)
-    if operation == LINUX_LUKS_METADATA:
+    if operation in {LINUX_LUKS_METADATA, VERACRYPT_OPERATION}:
         return linux_metadata(case, inputs, identity, state, context['lock'])
     if operation == STORAGE_OPTION_REFUSAL:
         return storage_option_refusal(case, inputs, identity, state, context['lock'])

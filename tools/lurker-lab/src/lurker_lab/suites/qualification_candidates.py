@@ -39,6 +39,7 @@ SELECTION_HOSTS = {
     "macos-directory": {"macos"},
     "macos-preferences": {"macos"},
     "linux-luks-metadata": LINUX,
+    "linux-veracrypt-metadata": LINUX,
     "directory-metadata": DIRECTORY_METADATA_HOSTS,
     "storage-options": STORAGE_OPTION_HOSTS,
     "bsd-file-refusals": BSD_STORAGE_HOSTS,
