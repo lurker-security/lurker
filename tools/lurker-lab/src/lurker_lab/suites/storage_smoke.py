@@ -14,6 +14,7 @@ from .linux_duplicate import observe_linux_duplicate_opens
 from .linux_guard import root_path as linux_root_path
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
+from .netbsd_guard import root_path as netbsd_root_path
 from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from .pkg_guard import root_path as freebsd_root_path
@@ -216,7 +217,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     try:
         prepared=observe('prepare','source-parent-admitted');claim=prepared['claim']
         parent = claim['source_parent_identity']
-        if configured_close and identity.system == 'FreeBSD':
+        if configured_close and not linux:
             source_ready = storage_leaf_matches(claim['source_parent'], parent, 0, parent['gid'], mode=0o40755)
         else:
             source_ready = storage_leaf_matches(claim['source_parent'], parent, identity.uid, os.getgid())
@@ -232,7 +233,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.check('created-backend-match',storage_default_backend_matches(
             profile,identity.system,luks_format=bound.get('luks_format','luks2')))
         if configured_close:
-            root_path = linux_root_path if linux else freebsd_root_path
+            root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path, 'NetBSD': netbsd_root_path}[identity.system]
             try:
                 protected = mount_root_metadata(root_path(bound['source_parent'], True).lstat())
             except (OSError, ValueError):

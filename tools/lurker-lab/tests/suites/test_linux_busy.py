@@ -9,7 +9,7 @@ from lurker_lab.suites.cases import CaseFailed
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.storage_busy import observe_busy_close
-from lurker_lab.suites.storage_busy_recipe import BUSY_CLOSE_ASSERTIONS, freebsd_configured_close_recipe, linux_busy_recipe
+from lurker_lab.suites.storage_busy_recipe import BUSY_CLOSE_ASSERTIONS, bsd_configured_close_recipe, linux_busy_recipe
 from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
 
 
@@ -106,7 +106,8 @@ class LinuxBusyControls(unittest.TestCase):
         for host, system, binary, sudo, backend, recipe in (
             ('debian', 'Linux', '/usr/lib/lurker/bin/lurker', '/usr/bin/sudo', 'luks',
              linux_busy_recipe('debian', identifier='R04')),
-            ('freebsd', 'FreeBSD', '/usr/local/bin/lurker', '/usr/local/bin/sudo', 'geli', freebsd_configured_close_recipe()),
+            ('freebsd', 'FreeBSD', '/usr/local/bin/lurker', '/usr/local/bin/sudo', 'geli', bsd_configured_close_recipe('freebsd')),
+            ('netbsd', 'NetBSD', '/usr/pkg/bin/lurker', '/usr/pkg/bin/sudo', 'cgd', bsd_configured_close_recipe('netbsd')),
         ):
             with self.subTest(host=host):
                 self.check_configured_close(host, system, binary, sudo, backend, recipe)

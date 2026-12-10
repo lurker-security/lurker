@@ -20,7 +20,7 @@ class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         expected = storage_case_recipe(identity.host_id, case.recipe.get("id"))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04", "R01", "V08", "V09"}
+                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04", "R01", "R04", "V08", "V09"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
                 or case.planned["key"] != expected["key"] or not isinstance(owner, dict)
@@ -34,6 +34,7 @@ class NetBSDStorageFixture(StorageFixture):
         self.transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
         self.python = administrator_python()
         self.filesystem = expected["parameters"]["filesystem_option"] or "ffs"
+        self.configured_close = expected["id"] == "R04"
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
         self.observed_mount = None
@@ -56,7 +57,7 @@ class NetBSDStorageFixture(StorageFixture):
         case.add_evidence("compiled-storage-mount-probe", self.compiled_probe)
 
     def source_program(self):
-        return administrator_netbsd_fixture_source()
+        return administrator_netbsd_fixture_source(configured_close=self.configured_close)
 
     def request_extra(self, action):
         if self.closed_metadata and action not in {"prepare", "inspect", "bind-source", "verify-closed", "retire"}:
@@ -81,6 +82,7 @@ class NetBSDStorageFixture(StorageFixture):
         state = value["state"]
         required = {"schema", "status", "next_phase", "sequence", "pending_action", "ffs_id", "current_chain"}
         if (value["claim"].get("filesystem", "ffs") != self.filesystem
+                or value["claim"].get("configured_close", False) is not self.configured_close
                 or not required <= set(state) <= required | {"release"} or type(state["schema"]) is not int or state["schema"] != 1
                 or type(state["sequence"]) is not int or not 1 <= state["sequence"] < 1000000
                 or action != "inspect" and state["pending_action"] is not None):

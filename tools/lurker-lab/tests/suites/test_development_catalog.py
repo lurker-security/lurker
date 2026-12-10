@@ -94,7 +94,8 @@ class DevelopmentCatalogTests(unittest.TestCase):
         closes = [row for row in rows if row['id'] == 'R04']
         self.assertEqual({row['key'] for row in closes},
                          {f'{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX}
-                         | {'freebsd/R04/geli/ufs2/container/file/mixed/cli/passphrase/aes/default'})
+                         | {'freebsd/R04/geli/ufs2/container/file/mixed/cli/passphrase/aes/default',
+                            'netbsd/R04/cgd/ufs2/container/file/mixed/cli/passphrase/aes/default'})
         for row in closes:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'cli-storage')
