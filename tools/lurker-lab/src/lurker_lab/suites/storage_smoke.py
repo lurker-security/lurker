@@ -12,6 +12,7 @@ from .installed_helper import installed_package_unchanged
 from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features, observe_xfs_features
 from .linux_busy import observe_linux_busy_close
 from .linux_duplicate import observe_linux_duplicate_opens
+from .linux_guard import root_path
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
@@ -224,6 +225,14 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                    and (not helper or d02 or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
         case.check('created-backend-match',storage_default_backend_matches(
             profile,identity.system,luks_format=bound.get('luks_format','luks2')))
+        if expected['id'] == 'R04':
+            try:
+                protected = mount_root_metadata(root_path(bound['source_parent'], True).lstat())
+            except (OSError, ValueError):
+                protected = {}
+            case.add_evidence('configured-source-directory', protected)
+            case.check('configured-source-protected', bound.get('configured_close') is True
+                       and protected == (bound['source_parent_identity'] | {'uid': 0, 'gid': 0, 'mode': 0o40711}))
         for phase in ('write','append','verify'):
             opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,**({'source':original} if linux else {}))
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
@@ -251,7 +260,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     storage_payload_case(case, inputs, fixture, payloads, 'namespace')
                     if expected['id'] == 'V05':
                         observe_linux_duplicate_opens(case, frontend, fixture, payloads)
-                    elif expected['id'] == 'V06':
+                    elif expected['id'] in {'V06', 'R04'}:
                         observe_linux_busy_close(case, frontend, fixture, payloads)
                 if d05 and phase=='verify':
                     verify_reopened_access(case,fixture,unrelated)

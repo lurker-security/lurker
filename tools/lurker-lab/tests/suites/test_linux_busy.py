@@ -10,6 +10,7 @@ from lurker_lab.suites.linux_busy import observe_linux_busy_close
 from lurker_lab.suites.linux_busy_recipe import BUSY_CLOSE_ASSERTIONS, linux_busy_recipe
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
 
 
 class LinuxBusyControls(unittest.TestCase):
@@ -100,3 +101,22 @@ class LinuxBusyControls(unittest.TestCase):
             self.run_case()
         self.assertEqual(os.getcwd(), self.cwd)
         self.assertTrue(self.fixture.uncertain)
+
+    def test_configured_close_uses_the_absolute_source_with_explicit_luks_and_noninteractive_sudo(self):
+        recipe = linux_busy_recipe('debian', identifier='R04')
+        self.case.recipe = recipe
+        offset = next(index for index, row in enumerate(recipe['assertions']) if row['id'] == BUSY_CLOSE_ASSERTIONS[0])
+        self.case.steps = recipe['assertions'][:offset]
+        self.frontend.case = self.case
+        self.frontend.binary = '/usr/lib/lurker/bin/lurker'
+        self.frontend.identity = SimpleNamespace(host_id='debian', system='Linux', sudo='/usr/bin/sudo')
+        self.frontend.command_argv.side_effect = lambda *args: CliStorageFrontend.command_argv(self.frontend, *args)
+        expected = ['/usr/bin/sudo', '-n', '--', self.frontend.binary, 'session-close', '--type', 'luks',
+                    '--', self.fixture.claim['image']]
+        self.case.private_operation.return_value = self.terminal | {'argv': expected}
+        with patch('lurker_lab.suites.storage_cli_frontend.administrator_file', return_value=('/usr/bin/sudo', None)):
+            self.run_case()
+            clean_argv = self.frontend.command_argv('close-verify', self.fixture.claim['image'], str(self.mountpoint))
+        self.assertEqual(self.case.private_operation.call_args.args[1], expected)
+        self.assertEqual(clean_argv, expected)
+        self.assertFalse(self.fixture.uncertain)

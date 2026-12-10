@@ -113,6 +113,7 @@ class LinuxStorageFixture(StorageFixture):
                 or owner.get('machine')!=identity.machine or owner.get('boot')!=identity.boot):
             raise ValueError('installed storage fixture requires its original assigned Linux case')
         case.guard()
+        self.configured_close = identifier == 'R04'
         self.metadata_profile = load_json(json_bytes(metadata)) if metadata is not None else None
         self.luks_format = 'luks1' if expected['parameters'].get('create_profile', {}).get('backend') == 'luks1' else 'luks2'
         selected = 'btrfs' if self.metadata_profile is not None else expected['parameters']['profile']['filesystem']
@@ -141,7 +142,7 @@ class LinuxStorageFixture(StorageFixture):
         return administrator_storage_fixture_source(allow_ufs=kind in {'ufs1','ufs2'},
                                                     native_filesystem=kind if kind in {'ext4','xfs'} else None,
                                                     allow_metadata=self.metadata_profile is not None,
-                                                    luks_format=self.luks_format)
+                                                    luks_format=self.luks_format, configured_close=self.configured_close)
 
     def request_extra(self, action):
         if self.metadata_profile is not None:
@@ -151,5 +152,6 @@ class LinuxStorageFixture(StorageFixture):
     def validate_response(self, action, value):
         if (value['claim'].get('filesystem') != self.filesystem_route
                 or value['claim'].get('metadata_profile') != self.metadata_profile
+                or value['claim'].get('configured_close', False) is not self.configured_close
                 or value['claim'].get('luks_format','luks2') != self.luks_format):
             raise ValueError('installed Linux storage fixture changed its assigned filesystem or encryption format')

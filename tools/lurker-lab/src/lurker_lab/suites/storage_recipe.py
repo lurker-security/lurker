@@ -26,9 +26,9 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
     if identifier == 'V05':
         from .linux_duplicate_recipe import linux_duplicate_recipe
         return linux_duplicate_recipe(host, backend=linux_backend)
-    if identifier == 'V06':
+    if identifier in {'V06', 'R04'}:
         from .linux_busy_recipe import linux_busy_recipe
-        return linux_busy_recipe(host, backend=linux_backend)
+        return linux_busy_recipe(host, backend=linux_backend, identifier=identifier)
     if identifier == 'V08':
         from .storage_options_recipe import storage_options_recipe
         return storage_options_recipe(host)

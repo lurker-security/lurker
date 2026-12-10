@@ -214,6 +214,19 @@ class StorageCliFrontendControls(unittest.TestCase):
             with self.assertRaises(ValueError):self.frontend.cleanup_close('write')
         self.case.cleanup_private_terminal_operation.assert_not_called()
 
+    def test_configured_close_failure_cleanup_uses_ordinary_unmount(self):
+        self.case.recipe['id'] = 'R04'
+        self.case.status = 'FAIL'
+        self.frontend.binding = ('/owned/image', '/protected/mount')
+        self.frontend.next_action = 2
+        self.frontend.last_dispatched = 'open-write'
+        self.case.cleanup_private_terminal_operation = Mock(return_value={'exit': 0})
+        with patch('lurker_lab.suites.storage_cleanup.installed_package_unchanged',
+                   return_value={'bytes_match': True, 'admin_owned': True}):
+            self.frontend.cleanup_close('write')
+        self.assertEqual(self.case.cleanup_private_terminal_operation.call_args.args[1],
+                         [self.frontend.binary, 'unmount', '--type', 'auto', '/protected/mount'])
+
     def test_linux_helper_package_digest_is_mandatory_before_any_command_or_secret(self):
         for record in (None,{}, {'executable':False,'sha256':'d'*64},{'executable':True,'sha256':'bad'}):
             state={'installed':{'files':dict(self.state['installed']['files'])}}
