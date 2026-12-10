@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `f8e8f1c2`, `--suite implemented` selects 345 case keys. The full set of development selections registers 636 unique keys. These counts describe the available recipes. Arch has passing console pilots. FreeBSD has a separate passing installed-storage run. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `e0ae7b45`, `--suite implemented` selects 345 case keys. The full set of development selections registers 675 unique keys. It includes 21 of the 30 required R02 routes. These counts describe the available recipes. Arch has passing console pilots. FreeBSD has a separate passing installed-storage run. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
