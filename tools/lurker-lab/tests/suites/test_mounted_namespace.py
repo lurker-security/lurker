@@ -70,6 +70,24 @@ class MountedNamespaceControls(unittest.TestCase):
         self.assertEqual((namespace/'directory.before/child.bin').read_bytes(),namespace_bytes()[::-1])
         self.assertEqual(json.loads((self.root/'namespace/result.json').read_bytes()),value)
 
+    def test_read_failure_after_rename_reports_the_completed_change(self):
+        original = NamespaceDirectory.read
+
+        def read(directory, name):
+            if name == 'moved.bin':
+                raise FileNotFoundError(errno.ENOENT, 'native message', '/private/path')
+            return original(directory, name)
+
+        with patch.object(NamespaceDirectory, 'read', read), self.assertRaises(NamespaceFailure) as caught:
+            self.run_phase()
+        value = caught.exception.receipt
+        self.assertEqual(value['first_failure'], 'move-file-between-parents')
+        self.assertEqual(value['actions'][-1]['observation'], {'rename_completed': True, 'old_name_absent': True,
+                                                             'operation': 'read-renamed-file', 'native_errno': errno.ENOENT})
+        namespace = self.mount / value['directory']
+        self.assertFalse((namespace / 'after.bin').exists())
+        self.assertEqual((namespace / 'directory.after' / 'moved.bin').read_bytes(), namespace_bytes())
+
     def test_corrupt_protected_file_refuses_before_creating_namespace(self):
         (self.mount/PAYLOAD_DIRECTORY/'page.txt').write_bytes(b'corrupt')
         with self.assertRaises(NamespaceFailure) as caught:self.run_phase()

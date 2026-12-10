@@ -71,7 +71,12 @@ class NamespaceDirectory(PayloadDirectory):
             os.fsync(self.descriptor)
             if target is not self:os.fsync(target.descriptor)
             self.absent(name)
-            received,after=target.read(destination)
+            try:
+                received,after=target.read(destination)
+            except OSError as error:
+                raise PayloadMismatch({'rename_completed': True, 'old_name_absent': True,
+                                       'operation': 'read-renamed-file', 'native_errno': error.errno},
+                                      'namespace target could not be read after rename') from error
             held=payload_file_record(os.fstat(descriptor))
             # Native rename may update ctime. Preserve the original inode,
             # ownership, mode, link count, length, mtime and all file bytes.
