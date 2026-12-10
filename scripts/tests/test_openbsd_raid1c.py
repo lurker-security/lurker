@@ -201,6 +201,8 @@ class Raid1cHarnessTests(unittest.TestCase):
                     SUITE.parse_args(args)
                 options = SUITE.parse_args([*args, "--owner-user", "fixture"])
                 self.assertEqual(options.firefox, binary)
+                self.assertIsNone(options.mount_root)
+                self.assertFalse(options.native_folder_authorization)
 
     def test_retained_header_capture_is_bounded_and_preserves_conflicting_roles(self):
         with tempfile.TemporaryDirectory(prefix="lurker-raid1c-header-", dir="/tmp") as directory:

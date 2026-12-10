@@ -623,6 +623,8 @@ def parse_args(argv=None):
     private_binary(options.binary)
     options.backend = "raid1c"; options.cipher = "aes"; options.auto_detect = True
     options.unprivileged = False
+    options.mount_root = None
+    options.native_folder_authorization = False
     BASE.validate_full_storage(parser, options)
     return options
 
