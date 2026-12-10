@@ -392,6 +392,8 @@ Standing Mac directory metadata pilot `pilot-20261210T130528Z-90c5d065` used pro
 
 Standing Mac image metadata pilot `pilot-20261210T133329Z-b5b03d19` used product `ff6bfb9f` and suite `754ea823`. All eighteen cases passed. The six VeraCrypt cases authenticated AES, Serpent, and Twofish with both passphrases and binary keyfiles. Each case verified the exFAT volume, public encryption fields, and identical header digests before and after the open. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files.
 
+Standing Mac repeat `pilot-20261210T140048Z-43b828b3` used the same host, product, and suite. All eighteen cases passed again. The two runs had the same case keys, verdicts, reasons, and first failure steps. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files from the repeat.
+
 ### Complete qualification and verify repeatability
 
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
