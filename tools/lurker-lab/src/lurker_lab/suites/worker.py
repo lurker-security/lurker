@@ -121,7 +121,7 @@ def required_capabilities(recipe):
         return {'kernel.module.dm_crypt'} if driver == 'ntfs' else {'kernel.module.dm_crypt', 'kernel.module.' + driver}
     if recipe.get('id') == 'V01' and recipe['host'] in LINUX:
         filesystem = recipe['parameters']['filesystem_option']
-        if filesystem in ('ext4', 'xfs', 'exfat', 'hammer2'):
+        if filesystem in ('ext4', 'xfs', 'exfat', 'hammer2', 'zfs'):
             return {'kernel.module.dm_crypt', 'kernel.module.' + filesystem}
     if recipe['operation'] == 'linux-veracrypt-metadata' and recipe['privilege'] == 'login-user':
         return {'fuse.device-access', 'kernel.module.fuse'}

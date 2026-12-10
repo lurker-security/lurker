@@ -455,6 +455,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(luks_device_recipe(host, 'hammer2', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
             additions.extend(linux_directory_lifecycle_recipe(host, backend, 'hammer2') for backend in DIRECTORY_ENGINES)
         if suite == 'linux-zfs':
+            additions.extend(linux_block_file_recipe(host, 'zfs', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
             additions.extend(luks_device_recipe(host, 'zfs', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
         if suite == "linux-wayland":
             additions.append(wayland_recipe(host))

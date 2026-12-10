@@ -16,7 +16,9 @@ from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter, require_hammer2_formatter
 from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features, observe_hammer2_features,
-                                   observe_ntfs_features, observe_ufs1_features, observe_ufs2_features, observe_xfs_features)
+                                   observe_ntfs_features, observe_ufs1_features, observe_ufs2_features, observe_xfs_features,
+                                   observe_zfs_features)
+from .linux_zfs_identity import require_zfs_tools
 from .storage_duplicate import observe_file_duplicate_opens
 from .linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
@@ -126,6 +128,10 @@ def storage_open_chain_matches(chain,claim,identity):
             matched=(mount['filesystem']==kind and mount['filesystem_device']==mapper['device']
                      and filesystem['filesystem']==kind and filesystem['device']==mapper['device']
                      and 0<filesystem['filesystem_bytes']<=mapper['bytes'])
+        elif kind == 'zfs':
+            matched = (mount['filesystem'] == kind and mount['source'] == mapper['name']
+                       and filesystem['filesystem'] == kind and filesystem['device'] == mapper['device']
+                       and filesystem['mount_id'] == mount['mount_id'] and 0 < filesystem['filesystem_bytes'] <= mapper['bytes'])
         elif kind == 'ntfs':
             matched = (mount['filesystem'] in {'ntfs3', 'ntfs'} and mount['filesystem_device'] == mapper['device']
                        and filesystem['filesystem'] == 'ntfs' and filesystem['device'] == mapper['device']
@@ -181,6 +187,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         require_exfat_formatter(case)
     if v01 and linux and filesystem == 'hammer2':
         require_hammer2_formatter(case)
+    if v01 and linux and filesystem == 'zfs':
+        require_zfs_tools(case)
     driver_sha256 = None
     if d02:
         driver_sha256 = admit_debian_ufs2(case,inputs,identity,state)
@@ -317,7 +325,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     observe_features = {'btrfs': observe_btrfs_features, 'exfat': observe_exfat_features, 'ext4': observe_ext4_features,
                                         'hammer2': observe_hammer2_features,
                                         'ntfs': observe_ntfs_features, 'ufs1': observe_ufs1_features, 'ufs2': observe_ufs2_features,
-                                        'xfs': observe_xfs_features}[filesystem]
+                                        'xfs': observe_xfs_features, 'zfs': observe_zfs_features}[filesystem]
                     try:
                         with fixture.mount_guard() as guard:
                             features=observe_features(guard,chain[filesystem],unrelated.pw_uid)

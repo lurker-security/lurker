@@ -30,6 +30,7 @@ def storage_payload_profile(name):
         'installed-linux-luks1-ntfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ntfs', False),
         'installed-linux-luks1-exfat-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'exfat', False),
         'installed-linux-luks1-hammer2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'hammer2', False),
+        'installed-linux-luks1-zfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'zfs', False),
         'native-linux-encrypted-control-v1': ('Linux', 'encrypted-controls', '/usr/bin/sudo', 'btrfs', True),
         'installed-freebsd-storage-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         FREEBSD_KEYFILE: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
@@ -53,6 +54,7 @@ def storage_payload_profile(name):
         'installed-linux-ntfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ntfs', False),
         'installed-linux-exfat-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'exfat', False),
         'installed-linux-hammer2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'hammer2', False),
+        'installed-linux-zfs-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'zfs', False),
     }
     if not isinstance(name, str) or name not in profiles:
         raise ValueError('encrypted payload profile is not implemented')

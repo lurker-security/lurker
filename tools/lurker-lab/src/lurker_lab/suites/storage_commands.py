@@ -7,7 +7,7 @@ from .helper_recipe import helper_system
 
 
 STORAGE_COMMANDS=('create','open-write','close-write','open-append','close-append','open-verify','close-verify')
-LINUX_STORAGE_FILESYSTEMS = ("ext4", "xfs", "ufs1", "ufs2", "ntfs", "exfat", "hammer2")
+LINUX_STORAGE_FILESYSTEMS = ("ext4", "xfs", "ufs1", "ufs2", "ntfs", "exfat", "hammer2", "zfs")
 TCRYPT_BLOCK_FILESYSTEMS = ("ext4", "xfs", "exfat", "ntfs", "hammer2", "zfs")
 TCRYPT_STORAGE_FILESYSTEMS = (*TCRYPT_BLOCK_FILESYSTEMS, "ufs1", "ufs2")
 

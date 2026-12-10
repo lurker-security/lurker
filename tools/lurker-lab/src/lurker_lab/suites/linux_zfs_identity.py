@@ -77,7 +77,8 @@ def linux_zfs_identity(mount, mapper):
     if (mount['filesystem'] != 'zfs' or mount['source'] != mapper['name'] or mount['readonly'] or mapper['readonly']):
         raise ValueError('The OpenZFS mount is outside its original writable mapper')
     facts = read_linux_zfs_pool(mount['source'], mapper['path'], mapper['bytes'], mapper['block_device'])
-    return facts | {'device': mapper['device']}
+    filesystem_id = facts['pool_guid'] + ':' + facts['dataset_guid']
+    return facts | {'device': mapper['device'], 'mount_id': mount['mount_id'], 'filesystem_id': filesystem_id}
 
 
 def require_zfs_tools(case):

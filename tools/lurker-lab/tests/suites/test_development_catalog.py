@@ -265,13 +265,14 @@ class DevelopmentCatalogTests(unittest.TestCase):
         catalog, rows = development_catalog(sorted(LINUX), '1' * 64, registry, suite='linux-zfs')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['key'] for row in routes}, {
-            f'{host}/V01/{backend}/zfs/inner/device/mixed/cli/passphrase/aes/default'
+            f'{host}/V01/{backend}/zfs/inner/{source}/mixed/cli/passphrase/aes/default'
             for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')
+            for source in ('file', 'device')
         })
         for row in routes:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', 'kernel.module.zfs'})
-            self.assertLess(row['assertions'].index('native-openzfs-tools-ready'), row['assertions'].index('device-fixture-ready'))
+            self.assertLess(row['assertions'].index('native-openzfs-tools-ready'), row['assertions'].index('pinned-inputs-match'))
 
     def test_linux_keyslot_selection_requires_admitted_luks_variants(self):
         registry = supported_operations("archlinux")
