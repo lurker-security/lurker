@@ -1,28 +1,31 @@
-"""Hold the original Linux mount busy and verify refusal of ordinary close."""
+"""Hold the original native mount busy and verify refusal of close."""
 
 import os
 
 from .age_passphrase import terminal_check
 from .installed_helper import installed_package_unchanged
-from .linux_busy_recipe import BUSY_CLOSE_ASSERTIONS, linux_busy_recipe
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_namespace import protected_payload_snapshot
 from .payload_inputs import load_payload_inputs
+from .storage_busy_recipe import BUSY_CLOSE_ASSERTIONS
 from .storage_inventory import capture_storage
+from .storage_recipe import storage_case_recipe
 
 
-def observe_linux_busy_close(case, frontend, fixture, input_directory):
+def observe_busy_close(case, frontend, fixture, input_directory):
     case.guard()
     offset = len(case.steps)
-    backend = 'luks1' if fixture.claim.get('luks_format') == 'luks1' else 'luks'
-    if (case.recipe != linux_busy_recipe(fixture.identity.host_id, backend=backend, identifier=case.recipe['id'])
+    profile = case.recipe['parameters']['profile']
+    original_luks1 = fixture.claim.get('luks_format') == 'luks1'
+    if (case.recipe['id'] not in {'V06', 'R04'} or original_luks1 != (profile['backend'] == 'luks1')
+            or case.recipe != storage_case_recipe(fixture.identity.host_id, case.recipe['id'], backend=profile['backend'])
             or case.status != 'PASS' or case.retained or fixture.case is not case or fixture.uncertain
             or [step['id'] for step in case.recipe['assertions'][offset:offset + len(BUSY_CLOSE_ASSERTIONS)]]
             != list(BUSY_CLOSE_ASSERTIONS)
             or fixture.state['status'] != 'open' or fixture.state['next_phase'] != 0
             or frontend.last_dispatched != 'open-write' or frontend.next_action != 2):
-        raise ValueError('Busy close requires its original open LUKS fixture')
+        raise ValueError('Busy close requires its original open native fixture')
     installed = installed_package_unchanged(frontend.state)
     case.add_evidence('busy-close-installed-source', installed)
     case.check(BUSY_CLOSE_ASSERTIONS[0], installed.get('bytes_match') is True and installed.get('admin_owned') is True)

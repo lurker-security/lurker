@@ -45,13 +45,14 @@ class FreeBSDStorageFixture(StorageFixture):
         case.guard()
         self.case, self.inputs, self.identity = case, inputs, identity
         self.environment, self.owner = dict(environment), load_json(json_bytes(owner))
+        self.configured_close = expected['id'] == 'R04'
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.python = administrator_python()
         self.base, self.scope = FREEBSD_STORAGE_FIXTURE_BASE, 'installed-freebsd-storage-fixture'
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
 
     def source_program(self):
-        return administrator_freebsd_fixture_source()
+        return administrator_freebsd_fixture_source(configured_close=self.configured_close)
 
     def request_extra(self, action):
         if not action.startswith('observe-open-'): return {}
@@ -69,6 +70,8 @@ class FreeBSDStorageFixture(StorageFixture):
 
     def validate_response(self, action, value):
         state = value['state']
+        if value['claim'].get('configured_close', False) is not self.configured_close:
+            raise ValueError('FreeBSD fixture changed its configured close policy')
         required = {'schema', 'status', 'next_phase', 'sequence', 'pending_action', 'original_chain', 'current_chain'}
         if (not required <= set(state) <= required | {'release'} or type(state['schema']) is not int or state['schema'] != 1
                 or type(state.get('sequence')) is not int or not 1 <= state['sequence'] < 1000000

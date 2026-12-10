@@ -6,10 +6,10 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from lurker_lab.suites.cases import CaseFailed
-from lurker_lab.suites.linux_busy import observe_linux_busy_close
-from lurker_lab.suites.linux_busy_recipe import BUSY_CLOSE_ASSERTIONS, linux_busy_recipe
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.storage_busy import observe_busy_close
+from lurker_lab.suites.storage_busy_recipe import BUSY_CLOSE_ASSERTIONS, freebsd_configured_close_recipe, linux_busy_recipe
 from lurker_lab.suites.storage_cli_frontend import CliStorageFrontend
 
 
@@ -42,7 +42,7 @@ class LinuxBusyControls(unittest.TestCase):
                                         command_argv=Mock(return_value=self.argv))
         self.inventory = {'valid': True, 'mounts': [mount], 'devices': ['loop0']}
         payload = {'all_bytes_match': True, 'files': {'example': {'sha256': 'a' * 64}}}
-        module = 'lurker_lab.suites.linux_busy.'
+        module = 'lurker_lab.suites.storage_busy.'
         self.capture = self.enterContext(patch(module + 'capture_storage', return_value=(None, self.inventory)))
         self.snapshot = self.enterContext(patch(module + 'protected_payload_snapshot', return_value=payload))
         self.enterContext(patch(module + 'load_payload_inputs', return_value={'example': b'pinned payload'}))
@@ -56,7 +56,7 @@ class LinuxBusyControls(unittest.TestCase):
             raise CaseFailed(name)
 
     def run_case(self):
-        observe_linux_busy_close(self.case, self.frontend, self.fixture, self.case.work)
+        observe_busy_close(self.case, self.frontend, self.fixture, self.case.work)
 
     def test_consumer_is_inside_the_mount_only_during_the_refused_normal_close(self):
         def refuse(label, argv, cwd, *_args, **kwargs):
@@ -83,7 +83,7 @@ class LinuxBusyControls(unittest.TestCase):
 
     def test_luks1_busy_case_requires_its_original_format_and_uses_normal_close(self):
         self.fixture.claim['luks_format'] = 'luks1'
-        with self.assertRaisesRegex(ValueError, 'original open LUKS fixture'):
+        with self.assertRaisesRegex(ValueError, 'original open native fixture'):
             self.run_case()
         self.case.private_operation.assert_not_called()
 
@@ -102,19 +102,27 @@ class LinuxBusyControls(unittest.TestCase):
         self.assertEqual(os.getcwd(), self.cwd)
         self.assertTrue(self.fixture.uncertain)
 
-    def test_configured_close_uses_the_absolute_source_with_explicit_luks_and_noninteractive_sudo(self):
-        recipe = linux_busy_recipe('debian', identifier='R04')
+    def test_configured_close_uses_the_absolute_source_with_explicit_backend_and_noninteractive_sudo(self):
+        for host, system, binary, sudo, backend, recipe in (
+            ('debian', 'Linux', '/usr/lib/lurker/bin/lurker', '/usr/bin/sudo', 'luks',
+             linux_busy_recipe('debian', identifier='R04')),
+            ('freebsd', 'FreeBSD', '/usr/local/bin/lurker', '/usr/local/bin/sudo', 'geli', freebsd_configured_close_recipe()),
+        ):
+            with self.subTest(host=host):
+                self.check_configured_close(host, system, binary, sudo, backend, recipe)
+
+    def check_configured_close(self, host, system, binary, sudo, backend, recipe):
         self.case.recipe = recipe
         offset = next(index for index, row in enumerate(recipe['assertions']) if row['id'] == BUSY_CLOSE_ASSERTIONS[0])
         self.case.steps = recipe['assertions'][:offset]
         self.frontend.case = self.case
-        self.frontend.binary = '/usr/lib/lurker/bin/lurker'
-        self.frontend.identity = SimpleNamespace(host_id='debian', system='Linux', sudo='/usr/bin/sudo')
+        self.frontend.binary = binary
+        self.frontend.identity = self.fixture.identity = SimpleNamespace(host_id=host, system=system, sudo=sudo)
         self.frontend.command_argv.side_effect = lambda *args: CliStorageFrontend.command_argv(self.frontend, *args)
-        expected = ['/usr/bin/sudo', '-n', '--', self.frontend.binary, 'session-close', '--type', 'luks',
+        expected = [sudo, '-n', '--', self.frontend.binary, 'session-close', '--type', backend,
                     '--', self.fixture.claim['image']]
         self.case.private_operation.return_value = self.terminal | {'argv': expected}
-        with patch('lurker_lab.suites.storage_cli_frontend.administrator_file', return_value=('/usr/bin/sudo', None)):
+        with patch('lurker_lab.suites.storage_cli_frontend.administrator_file', return_value=(sudo, None)):
             self.run_case()
             clean_argv = self.frontend.command_argv('close-verify', self.fixture.claim['image'], str(self.mountpoint))
         self.assertEqual(self.case.private_operation.call_args.args[1], expected)

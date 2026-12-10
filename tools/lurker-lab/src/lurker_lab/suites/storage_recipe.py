@@ -27,7 +27,9 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
         from .linux_duplicate_recipe import linux_duplicate_recipe
         return linux_duplicate_recipe(host, backend=linux_backend)
     if identifier in {'V06', 'R04'}:
-        from .linux_busy_recipe import linux_busy_recipe
+        from .storage_busy_recipe import freebsd_configured_close_recipe, linux_busy_recipe
+        if identifier == 'R04' and host == 'freebsd':
+            return freebsd_configured_close_recipe()
         return linux_busy_recipe(host, backend=linux_backend, identifier=identifier)
     if identifier == 'V08':
         from .storage_options_recipe import storage_options_recipe

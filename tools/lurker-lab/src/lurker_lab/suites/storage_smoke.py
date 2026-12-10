@@ -10,13 +10,14 @@ from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features, observe_xfs_features
-from .linux_busy import observe_linux_busy_close
 from .linux_duplicate import observe_linux_duplicate_opens
-from .linux_guard import root_path
+from .linux_guard import root_path as linux_root_path
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
+from .pkg_guard import root_path as freebsd_root_path
+from .storage_busy import observe_busy_close
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture,StorageFixtureFailure
@@ -33,13 +34,13 @@ from .storage_smoke_cleanup import cleanup_storage_smoke
 from .linux_ufs_module import admit_corrected_ufs2_driver, read_ufs_formatter, read_ufs_module, ubuntu_ufs_write_support
 
 
-def storage_leaf_matches(path,expected,uid,gid):
+def storage_leaf_matches(path,expected,uid,gid,*,mode=0o40700):
     descriptor=None
     try:
         descriptor=open_mount_directory(path)
         observed=mount_root_metadata(os.fstat(descriptor))
         with os.scandir(descriptor) as entries:empty=next(entries,None) is None
-        return observed==expected and observed['uid']==uid and observed['gid']==gid and observed['mode']==0o40700 and empty
+        return observed==expected and observed['uid']==uid and observed['gid']==gid and observed['mode']==mode and empty
     except (OSError,ValueError):return False
     finally:
         if descriptor is not None:os.close(descriptor)
@@ -135,6 +136,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
         raise ValueError('installed storage lifecycle requires its original frozen assigned native recipe')
     linux=identity.system=='Linux'
+    configured_close = expected['id'] == 'R04'
     environment=private_environment(case,inputs);helper=expected['parameters']['frontend']=='helper'
     sqlite = expected['operation'] == 'sqlite-profile'
     ufs1=expected['operation']=='linux-ufs1-file'
@@ -213,8 +215,12 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                        failure_reason='timeout' if result.get('status') in {'timeout','observer-timeout'} else 'assertion')
     try:
         prepared=observe('prepare','source-parent-admitted');claim=prepared['claim']
-        case.check('source-parent-admitted',storage_leaf_matches(claim['source_parent'],claim['source_parent_identity'],identity.uid,os.getgid())
-                   and claim['source'] is None)
+        parent = claim['source_parent_identity']
+        if configured_close and identity.system == 'FreeBSD':
+            source_ready = storage_leaf_matches(claim['source_parent'], parent, 0, parent['gid'], mode=0o40755)
+        else:
+            source_ready = storage_leaf_matches(claim['source_parent'], parent, identity.uid, os.getgid())
+        case.check('source-parent-admitted', source_ready and claim['source'] is None)
         case.check('mountpoint-admitted',storage_leaf_matches(claim['mountpoint'],claim['mountpoint_identity'],identity.uid,os.getgid()))
         if helper:frontend.capabilities()
         secret=secrets.token_urlsafe(32).encode('ascii')
@@ -225,14 +231,18 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                    and (not helper or d02 or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
         case.check('created-backend-match',storage_default_backend_matches(
             profile,identity.system,luks_format=bound.get('luks_format','luks2')))
-        if expected['id'] == 'R04':
+        if configured_close:
+            root_path = linux_root_path if linux else freebsd_root_path
             try:
                 protected = mount_root_metadata(root_path(bound['source_parent'], True).lstat())
             except (OSError, ValueError):
                 protected = {}
+            expected_parent = bound['source_parent_identity']
+            if linux:
+                expected_parent = expected_parent | {'uid': 0, 'gid': 0, 'mode': 0o40711}
             case.add_evidence('configured-source-directory', protected)
             case.check('configured-source-protected', bound.get('configured_close') is True
-                       and protected == (bound['source_parent_identity'] | {'uid': 0, 'gid': 0, 'mode': 0o40711}))
+                       and protected == expected_parent)
         for phase in ('write','append','verify'):
             opened_result=frontend.command('open-'+phase,claim['image'],claim['mountpoint'],secret,**({'source':original} if linux else {}))
             opened=observe('observe-open-'+phase,'open-'+phase+'-source-chain-match')
@@ -261,7 +271,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     if expected['id'] == 'V05':
                         observe_linux_duplicate_opens(case, frontend, fixture, payloads)
                     elif expected['id'] in {'V06', 'R04'}:
-                        observe_linux_busy_close(case, frontend, fixture, payloads)
+                        observe_busy_close(case, frontend, fixture, payloads)
                 if d05 and phase=='verify':
                     verify_reopened_access(case,fixture,unrelated)
                 if v01 and phase=='verify':

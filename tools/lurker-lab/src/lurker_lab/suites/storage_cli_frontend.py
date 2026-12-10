@@ -62,14 +62,15 @@ class CliStorageFrontend:
     def cleanup_close(self,phase):
         return cleanup_storage_close(self,phase,'cli')
 
-    def command_argv(self, action, image, mountpoint):
-        argv=storage_cli_command(self.identity.host_id,self.binary,action,image,mountpoint,
-                                 filesystem=self.filesystem if action=='create' else None,
-                                 create_profile=self.create_profile if action=='create' else None,
-                                 open_backend=self.open_backend if action=='open-write' else None)
-        if self.case.recipe['id'] == 'R04' and action.startswith('close-'):
+    def command_argv(self, action, image, mountpoint, *, configured_close=True):
+        argv = storage_cli_command(self.identity.host_id, self.binary, action, image, mountpoint,
+                                   filesystem=self.filesystem if action == 'create' else None,
+                                   create_profile=self.create_profile if action == 'create' else None,
+                                   open_backend=self.open_backend if action == 'open-write' else None)
+        if configured_close and self.case.recipe['id'] == 'R04' and action.startswith('close-'):
+            backend = self.case.recipe['parameters']['profile']['backend']
             sudo, _ = administrator_file(self.identity.sudo)
-            return [sudo, '-n', '--', self.binary, 'session-close', '--type', 'luks', '--', image]
+            return [sudo, '-n', '--', self.binary, 'session-close', '--type', backend, '--', image]
         if self.identity.system=='FreeBSD':
             if self.identity.host_id!='freebsd' or self.identity.sudo!='/usr/local/bin/sudo':
                 raise ValueError('FreeBSD CLI storage requires its assigned native sudo')
