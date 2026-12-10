@@ -54,12 +54,14 @@ Use `--suite linux-ext4` on a Linux host for V01 with an ext4 filesystem inside 
 Use `--suite linux-xfs` for the corresponding XFS file lifecycle. The case checks the original XFS UUID and geometry through the admitted mapper. It records the native log geometry, clone and ACL observations. It verifies the final payload and native release after close.
 Use `--suite linux-ntfs` for L04 and the V01 LUKS1 and LUKS2 file cases. The installed CLI creates each encrypted container with NTFS inside. The suite checks the NTFS serial number, the native mapper, the mounted root, and the payload after each open. The login owner can read the payload. The unrelated account must fail to open the root and its files. V01 records the journal, file clone, and access control observations before the final close.
 Provide `mkntfs` and a writable kernel `ntfs3` or `ntfs` driver. A host with only the NTFS-3G userspace driver reports a block for this procedure.
-Use `--suite storage-options` for V08 on Linux, FreeBSD, or NetBSD. The installed CLI creates a default file container. On the closed file, request a mount with `--readonly`. On a separate empty directory, request directory creation with an inner filesystem option. Require the specified errors, zero credential prompts, unchanged files, and unchanged native storage.
-The macOS selection records the shared Mac policy block. OpenBSD and DragonFly BSD still need their V08 fixture procedures.
+Use `--suite linux-exfat` for the V01 LUKS1 and LUKS2 file cases with native exFAT. The suite checks the original volume serial, mapper, private mount, file hashes, and release after close. Provide `mkfs.exfat` and the exFAT driver for the running kernel.
+Use `--suite linux-directory` for V02 on Btrfs, ext4, and XFS with CryFS, gocryptfs, and Cryptomator. The suite keeps the plain backing mounted during the three vault opens. It checks all file and namespace actions, caller access, and final resource release. On the default Btrfs backing, it also checks V04–V06 refusals and the gocryptfs V09 format and key wrapping parameters.
+Use `--suite storage-options` for V08 on Linux or BSD. The installed CLI creates a default file container. On the closed file, request a mount with `--readonly`. On a separate empty directory, request directory creation with an inner filesystem option. Require the specified errors, zero credential prompts, unchanged files, and unchanged native storage.
+The macOS selection records the shared Mac policy block.
 Use `--suite linux-luks-metadata` for Linux V09. Each host runs twelve regular-file cases. The cases cover LUKS1 and LUKS2, AES, Serpent and Twofish, and passphrase and binary keyfile credentials.
 The installed CLI creates each file with its default Btrfs selection. The suite reads the closed native header, authenticates the original credential with the native tool, and verifies release of the fixture. The passphrase cases also record the verified native format options separately from the stored metadata.
-Use `--suite linux-create-refusal` for the Linux V07 disk-file cases. It checks LUKS1, LUKS2, and both VeraCrypt privilege modes.
-The cases verify that create without replacement permission preserves an existing file and leaves no live lease.
+Use `--suite linux-create-refusal` for the Linux V07 file and directory cases. It checks LUKS1, LUKS2, both VeraCrypt privilege modes, CryFS, gocryptfs, and Cryptomator.
+The cases verify that create preserves the existing destination and leaves no live lease or session.
 Use `--suite policy` on a Linux host for the original eight cases plus four L08 file refusals and one device refusal.
 Require the installed host filesystem helper before the file requests. A missing helper cannot prove their filesystem policy.
 The device policy runs before helper discovery and has no filesystem-helper prerequisite.
@@ -100,7 +102,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 345 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes all 351 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
