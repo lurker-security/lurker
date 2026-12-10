@@ -107,6 +107,25 @@ class DurableCoordinatorTests(unittest.TestCase):
         self.assertEqual(transfer.call_count, 3)
         lock.return_value.acquire.assert_called_once()
 
+    def test_wait_retries_timed_out_observations_without_another_launch(self):
+        from lurker_lab.common.ssh import RemoteTimeout
+
+        observed = [{"status": "absent"}, {"status": "running"}, RemoteTimeout("banner exchange timed out"),
+                    {"status": "process-check-pending"}, {"status": "terminal", "result": {"worker": "original"}}]
+        prefix = "lurker_lab.suites.coordinator."
+        with (patch(prefix + "HostLock") as lock,
+              patch(prefix + "resolve", return_value={"python": self.fixture.runtime["python"]}),
+              patch(prefix + "transfer_file", side_effect=self.transfer) as transfer,
+              patch(prefix + "remote_job", side_effect=observed) as job,
+              patch(prefix + "time.sleep"), redirect_stdout(StringIO()) as output):
+            result = observe_host(self.root, self.site, self.host, self.identity, wait=True)
+        self.assertEqual(result, {"status": "terminal", "result": {"worker": "original"}})
+        self.assertEqual([call.args[4] for call in job.call_args_list], ["observe", "launch", "observe", "observe", "observe"])
+        self.assertIn("waiting for SSH observation", output.getvalue())
+        self.assertIn("waiting for process observation", output.getvalue())
+        self.assertEqual(transfer.call_count, 3)
+        lock.return_value.acquire.assert_called_once()
+
     def test_prepared_transfer_cannot_silently_change_between_dispatch_attempts(self):
         record = prepare_transfer(self.root)
         self.assertEqual(prepare_transfer(self.root), record)

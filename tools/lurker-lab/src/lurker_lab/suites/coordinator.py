@@ -17,7 +17,7 @@ from lurker_lab.common.jobs import remote_job
 from lurker_lab.common.lock import HostLock
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory, transfer_file
-from lurker_lab.common.ssh import SSH, inspect_hosts, ssh_options
+from lurker_lab.common.ssh import RemoteTimeout, SSH, inspect_hosts, ssh_options
 from lurker_lab.environment.bootstrap import resolve
 from .bundles import load_json
 from .collection import collection_lock, ingest
@@ -157,12 +157,17 @@ def observe_host(root, site, host, identity, *, wait):
         if state["status"] == "absent":
             state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "launch", envelope["job_root"],
                                envelope["remote_request"], envelope["request_sha256"], "lurker_lab.suites.worker")
-        while wait and state["status"] in {"running", "process-check-pending"} and utc_now() < timestamp(plan["deadline"]):
+        waiting = {"running": "running", "process-check-pending": "waiting for process observation",
+                   "ssh-observation-pending": "waiting for SSH observation"}
+        while wait and state["status"] in waiting and utc_now() < timestamp(plan["deadline"]):
             atomic_json(local / "state.json", state)
-            label = "running" if state["status"] == "running" else "waiting for process observation"
-            print(host.id + " qualification " + label, flush=True)
+            print(host.id + " qualification " + waiting[state["status"]], flush=True)
             time.sleep(10)
-            state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "observe", envelope["job_root"])
+            try:
+                state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"],
+                                   "observe", envelope["job_root"])
+            except RemoteTimeout as error:
+                state = state | {"status": "ssh-observation-pending", "reason": str(error), "lock_retained": True}
         atomic_json(local / "state.json", state)
         return state
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:

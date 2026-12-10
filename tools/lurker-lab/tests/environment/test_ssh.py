@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from lurker_lab.common.inventory import load_site
-from lurker_lab.common.ssh import RemoteCommandError, RemoteError, SSH, inspect_hosts, parse_identity
+from lurker_lab.common.ssh import RemoteCommandError, RemoteError, RemoteTimeout, SSH, inspect_hosts, parse_identity
 
 
 SITE = load_site(Path(__file__).resolve().parents[2] / "examples/site.toml")
@@ -53,6 +53,14 @@ class SSHTests(unittest.TestCase):
         self.assertEqual(argv[-2], "qa-debian")
         import shlex
         self.assertEqual(shlex.split(argv[-1])[-1], "print('$value; `literal`')")
+
+    def test_local_and_banner_timeouts_are_distinct_from_other_ssh_failures(self):
+        transport = SSH(SITE.hosts["debian"])
+        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("ssh", 60)), self.assertRaises(RemoteTimeout):
+            transport.run(["/usr/bin/true"])
+        refusal = subprocess.CompletedProcess([], 255, b"", b"Connection timed out during banner exchange\r\n")
+        with patch("subprocess.run", return_value=refusal), self.assertRaises(RemoteTimeout):
+            transport.run(["/usr/bin/true"])
 
     def test_identity_guards(self):
         host = SITE.hosts["debian"]

@@ -14,6 +14,10 @@ class RemoteError(RuntimeError):
     """The host could not complete a transport operation."""
 
 
+class RemoteTimeout(RemoteError):
+    """OpenSSH did not finish a request within its time limit."""
+
+
 class RemoteCommandError(RemoteError):
     """A reachable host rejected or failed the requested operation."""
 
@@ -45,12 +49,16 @@ class SSH:
         ]
         try:
             result = subprocess.run(command, input=data, capture_output=True, timeout=timeout)
-        except (OSError, subprocess.TimeoutExpired) as error:
+        except subprocess.TimeoutExpired as error:
+            raise RemoteTimeout(f"{self.host.id}: SSH request timed out") from error
+        except OSError as error:
             raise RemoteError(f"{self.host.id}: SSH observation failed: {error}") from error
         if check and result.returncode:
             diagnostic = result.stderr.decode("utf-8", errors="replace")[-4000:]
             message = f"{self.host.id}: remote exit {result.returncode}: {diagnostic}"
             if result.returncode == 255:
+                if "timed out" in diagnostic.lower():
+                    raise RemoteTimeout(message)
                 raise RemoteError(message)
             raise RemoteCommandError(message, result.returncode)
         return result
