@@ -1,9 +1,8 @@
-"""Use private binary keyfiles on the installed Linux LUKS lifecycle."""
+"""Use private binary keyfiles on an installed native storage lifecycle."""
 
 import os
 import secrets
 
-from lurker_lab.common.records import atomic_bytes
 from .age_passphrase import terminal_check
 from .catalog import assertion
 from .credential_smoke import keyfile_snapshot
@@ -19,10 +18,15 @@ KEYFILES = ('original.bin', 'clone.bin', 'changed.bin')
 
 def linux_keyfile_regression_recipe(host, backend):
     recipe = linux_btrfs_lifecycle_recipe(host, 'R08', backend=backend)
+    return keyfile_lifecycle_recipe(recipe, 'No key available with this passphrase.')
+
+
+def keyfile_lifecycle_recipe(recipe, wrong_key_message):
     recipe['key'] = recipe['key'].replace('/passphrase/', '/keyfile/')
     recipe['suite'] = 'regression'
+    recipe['parameters']['profile']['credential'] = 'keyfile'
     recipe['parameters']['private_diagnostics'] = {
-        'changed-keyfile': {'no-key': 'No key available with this passphrase.'},
+        'changed-keyfile': {'no-key': wrong_key_message},
     }
     checks = []
     for check in recipe['assertions']:
@@ -46,7 +50,10 @@ def prepare_binary_keyfiles(case):
     original = b'\x00\x0a' + secrets.token_bytes(30)
     values = (original, original, b'\x01' + original[1:])
     for name, value in zip(KEYFILES, values, strict=True):
-        atomic_bytes(paths[name], value)
+        # Write the original inode directly so UFS does not defer its rename ctime.
+        descriptor = os.open(paths[name], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        with os.fdopen(descriptor, 'wb') as stream:
+            stream.write(value)
     initial = {name: keyfile_snapshot(path) for name, path in paths.items()}
     valid = all(initial[name] is not None and initial[name][1] == value
                 for name, value in zip(KEYFILES, values, strict=True))

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from lurker_lab.suites.linux_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
+from lurker_lab.suites.storage_keyfile_regression import keyfile_arguments, prepare_binary_keyfiles
 
 
 class LinuxBinaryKeyfileTests(unittest.TestCase):

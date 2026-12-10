@@ -10,7 +10,7 @@ from .bundles import load_json
 from .installed import installed_candidate
 from .installed_helper import installed_package_unchanged
 from .linux_guard import root_path as linux_root_path
-from .linux_keyfile_regression import keyfile_arguments
+from .storage_keyfile_regression import keyfile_arguments
 from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_guard import root_path as openbsd_root_path

@@ -57,7 +57,7 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None):
         from .sqlite_recipe import sqlite_profile_recipe
         return sqlite_profile_recipe(host)
     if identifier == 'R08':
-        from .linux_keyfile_regression import linux_keyfile_regression_recipe
+        from .storage_keyfile_regression import linux_keyfile_regression_recipe
         return linux_keyfile_regression_recipe(host, linux_backend)
     if identifier == 'N01':
         from .netbsd_recovery_recipe import netbsd_recovery_recipe

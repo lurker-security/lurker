@@ -15,7 +15,7 @@ from .installed_helper import installed_package_unchanged
 from .linux_btrfs_features import observe_btrfs_features, observe_ext4_features, observe_xfs_features
 from .linux_duplicate import observe_linux_duplicate_opens
 from .linux_guard import root_path as linux_root_path
-from .linux_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
+from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .netbsd_guard import root_path as netbsd_root_path
