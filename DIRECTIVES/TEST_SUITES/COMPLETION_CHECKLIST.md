@@ -173,6 +173,8 @@ Standing DragonFly pilot `pilot-20261210T030309Z-3723923a` used product `223bfa4
 
 Stock DragonFly repeat `pilot-20261210T032213Z-032576c1` used the same product and suite `e230ef7a`. The package build and install passed. CryFS opened its vault on HAMMER2. The suite set the fixture parent to mode `0711`. The native descriptor check requires read access to that directory. R02 and B06 failed. Six cases were blocked, including R04. The lab verified the original sessions, closed the CryFS vault, released the HAMMER2 image, restored the package state, and released the lock. Offline replay reproduced all seven report files. Suite `357879c9` gives the login read access to the assigned parent. The root-only journal uses mode `0700`.
 
+Stock DragonFly repeat `pilot-20261210T042813Z-64e3eedc` used the same product and suite `14224d60`. R01, R04, R07, and the R02 cases for CryFS and Cryptomator passed. The first gocryptfs directory scan returned an empty listing after the preferences write. Suite `50be38b0` scans DragonFly FUSE directories from a fresh process. In R08, native LUKS1 rejected the changed keyfile. The test still held the source directory open during the reference check. This held the host lock and blocked the VeraCrypt case. The lab verified the original encrypted bytes, retired the detached fixture, restored the package state, and released the lock. Offline replay reproduced all seven report files. Suite `3f8d8d07` closes the descriptor before the native check.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
