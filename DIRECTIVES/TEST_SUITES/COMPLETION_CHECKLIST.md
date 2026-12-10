@@ -275,6 +275,8 @@ The DragonFly repeat `pilot-20261210T070517Z-4026c540` used the same product and
 
 Stock DragonFly repeat `pilot-20261210T074805Z-f4ef9ccf` used product `223bfa40` and suite `b2dc944e`. Sixteen cases passed, including both R08 routes. The gocryptfs R02 directory listing gave zero entries. Reads by the two expected names returned both correct lengths and digests. The worker restored the initial package state and released the lock. The lab recovered the original results in revision 2. Offline replay reproduced all seven report files.
 
+Stock DragonFly pilot `pilot-20261210T094303Z-3833c049` used product `223bfa40` and suite `d4730e76`. Ten cases passed. The LUKS1 V04 case could not enter the file fixture because the adapter allowed only its older case IDs. The worker recorded a setup block, restored the package state, and released the lock. Offline replay reproduced all seven report files. Suite `0d2054f6` admits the registered V04–V06 file cases through the original native fixture.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
