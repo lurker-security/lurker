@@ -69,7 +69,7 @@ def required_capabilities(recipe):
     if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE}:
         return {'host.freebsd-guardian', 'fuse.device-access'}
     if recipe['operation'] == 'macos-preferences':
-        if recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only':
+        if recipe['id'] == 'V09' or recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only':
             return set()
         return {'macos.fuse-t-installation'}
     if recipe['operation'] == 'macos-veracrypt-keyfile':

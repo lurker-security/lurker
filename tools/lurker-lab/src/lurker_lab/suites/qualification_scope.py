@@ -188,14 +188,16 @@ def metadata_scope_keys(host):
         raise ValueError("unknown qualification host")
     family = "linux" if host in LINUX else host
     keys = []
-    for route in default_storage_routes(family):
-        backend, _, role, _, _ = route
+    for backend, filesystem, role, source, privilege in default_storage_routes(family):
+        if family == 'macos' and role == 'backing':
+            privilege = 'login-user'
         ciphers = ("aes" if role == "inner" else "none",)
         if backend in SELECTABLE_CIPHERS:
             ciphers = ("aes", "serpent", "twofish")
         credentials = ("passphrase", "keyfile") if backend in BINARY_KEYFILE_BACKENDS else ("passphrase",)
         for cipher, credential in product(ciphers, credentials):
-            keys.append("/".join((host, "V09", *route, "cli", credential, cipher, "default")))
+            keys.append("/".join((host, "V09", backend, filesystem, role, source, privilege,
+                                  "cli", credential, cipher, "default")))
     return tuple(sorted(keys))
 
 

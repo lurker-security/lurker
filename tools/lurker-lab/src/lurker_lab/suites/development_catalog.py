@@ -52,7 +52,7 @@ from .macos_keyfile_case import macos_keyfile_recipe
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
 from .macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES, macos_device_policy_recipe, macos_guardian_recipe
 from .macos_directory_case import ROUTES as MACOS_DIRECTORY_ROUTES, macos_directory_recipe
-from .macos_preferences import macos_preferences_recipe
+from .macos_preferences import macos_directory_profile_recipe, macos_preferences_recipe
 from .macos_reopen import macos_reopen_recipe
 from .macos_ufs_rename import macos_ufs_rename_recipe
 from .freebsd_geli_recipe import FILESYSTEMS as FREEBSD_GELI_FILESYSTEMS, freebsd_geli_metadata_recipe, freebsd_geli_recipe
@@ -114,7 +114,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 STORAGE_HOSTS = LINUX | BSD_STORAGE_HOSTS
-DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'dragonflybsd'}
+DIRECTORY_METADATA_HOSTS = LINUX | {'freebsd', 'dragonflybsd', 'macos'}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
@@ -157,7 +157,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite == 'linux-veracrypt-metadata' and not set(hosts) <= LINUX:
         raise ValueError('VeraCrypt metadata development selection requires Linux hosts')
     if suite == 'directory-metadata' and not set(hosts) <= DIRECTORY_METADATA_HOSTS:
-        raise ValueError('Directory metadata selection requires a Linux, FreeBSD or DragonFly host')
+        raise ValueError('Directory metadata selection requires a Linux, FreeBSD, DragonFly or macOS host')
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
         raise ValueError("cross-mode development selection requires Linux hosts")
     if suite == "linux-force" and not set(hosts) <= LINUX:
@@ -309,6 +309,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'directory-metadata':
             if host in LINUX:
                 additions.extend(linux_directory_profile_recipe(host, backend) for backend in LINUX_PROFILE_READERS)
+            elif host == 'macos':
+                additions.extend(macos_directory_profile_recipe(backend) for backend in PROFILE_READERS)
             else:
                 preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
                 additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)

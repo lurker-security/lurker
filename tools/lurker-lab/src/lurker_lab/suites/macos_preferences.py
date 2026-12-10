@@ -10,9 +10,11 @@ from lurker_lab.common.records import json_bytes, sha256_file
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .directory_credential_recipe import credential_entry_secret, directory_credential_recipe, macos_credential_refusal_recipe
+from .directory_profile import directory_profile_recipe, read_directory_profile
 from .macos_backing import exact_transport
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import MacImageLifecycle, admit_image_case
+from .mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe, case_mount_probe
 from .mounted_identity import MountGuard
 from .mounted_preferences import preferences_expected, run_preferences_phase
@@ -41,6 +43,10 @@ def macos_preferences_recipe(backend):
             'timeout_seconds': 900, 'requires': [key_for('macos', 'B05')], 'fixture': 'private-files',
             'privilege': 'login-user', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': backend, 'filesystem': 'apfs', 'volume_encrypted': False}, 'assertions': checks}
+
+
+def macos_directory_profile_recipe(backend):
+    return directory_profile_recipe(macos_preferences_recipe(backend), cleanup_checks=1)
 
 
 def containing_mount(output):
@@ -153,6 +159,8 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         self.compiled, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
         partition = self.native('preferences-backing-df', ['/bin/df', '-P', str(self.source.parent)]).decode('utf-8')
         backing_mount = self.probe.read_mount(containing_mount(partition))
+        parent = self.source.parent
+        backing_directory = {'path': str(parent), **mount_root_metadata(parent.lstat())}
         self.backing = self.backing_identity()
         case.add_evidence('preferences-backing', backing_mount | {'directory': self.backing})
         case.check('plain-apfs-backing', backing_mount['filesystem'] == 'apfs' and backing_mount['readonly'] is False
@@ -162,6 +170,12 @@ class MacPreferencesLifecycle(MacImageLifecycle):
         case.check('ciphertext-directory-owned', stat.S_ISDIR(cipher.st_mode) and cipher.st_uid == self.identity.uid
                    and cipher.st_dev == self.backing['device'])
         self.source_identity = (cipher.st_dev, cipher.st_ino)
+        if case.recipe['id'] == 'V09':
+            profile = read_directory_profile(self.source, mount_root_metadata(cipher), backing_directory, self.backend)
+            case.add_evidence('directory-create-profile', profile)
+            case.check('native-create-profile-match', profile['format'] == self.backend)
+            case.check('created-vault-closed', self.closed('profile-closed'))
+            return
         Path(self.mountpoint).mkdir(mode=0o700)
         for phase in ('credential-open',) if credential_entry else PHASES:
             self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase)
@@ -182,6 +196,8 @@ def macos_preferences_case(case, inputs, identity, state):
             admit_image_case(case, identity, macos_credential_refusal_recipe(expected))
             case.block('setup', {'policy': 'physical-mac-happy-only', 'capability': 'credential-refusal-cases'})
         expected = directory_credential_recipe(expected)
+    elif case.recipe['id'] == 'V09':
+        expected = macos_directory_profile_recipe(backend)
     admit_image_case(case, identity, expected)
     MacPreferencesLifecycle(case, inputs, identity, state, backend).run()
 

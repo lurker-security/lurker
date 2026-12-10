@@ -33,14 +33,14 @@ def cryfs_create_profile(packet):
 LINUX_PROFILE_READERS = PROFILE_READERS | {'cryfs': (cryfs_create_profile, ('cryfs.config',))}
 
 
-def directory_profile_recipe(preferences):
+def directory_profile_recipe(preferences, *, cleanup_checks=3):
     readers = LINUX_PROFILE_READERS if preferences['host'] in LINUX else PROFILE_READERS
     if preferences['id'] != 'R02' or preferences['parameters']['backend'] not in readers:
         raise ValueError('Directory create profile requires an assigned fixture and metadata reader')
     checks = preferences['assertions']
     profile_checks = [assertion('native-create-profile-match'), assertion('created-vault-closed')]
     return preferences | {'id': 'V09', 'suite': 'storage', 'key': preferences['key'].replace('/R02/', '/V09/'),
-                          'assertions': checks[:6] + profile_checks + checks[-3:]}
+                          'assertions': checks[:6] + profile_checks + checks[-cleanup_checks:]}
 
 
 def read_profile_file(directory, metadata, leaf):
