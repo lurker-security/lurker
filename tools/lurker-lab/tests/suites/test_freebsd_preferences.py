@@ -51,8 +51,9 @@ class FreeBSDPreferencesTests(unittest.TestCase):
         case.cleanup_operation.assert_not_called()
 
     def test_only_writable_filesystems_for_the_assigned_engine_are_accepted(self):
-        for backend, accepted in (('cryfs', {'fusefs', 'fusefs.cryfs'}), ('pefs', {'pefs'}), ('other', set())):
-            for filesystem in {'fusefs', 'fusefs.cryfs', 'fusefs.other', 'pefs', 'ufs'}:
+        for backend, accepted in (('cryfs', {'fusefs', 'fusefs.cryfs'}), ('pefs', {'pefs'}), ('other', set()),
+                                  ('gocryptfs', {'fusefs', 'fusefs.gocryptfs', 'fusefs.gocryptf'})):
+            for filesystem in {'fusefs', 'fusefs.cryfs', 'fusefs.other', 'pefs', 'ufs', 'fusefs.gocryptfs', 'fusefs.gocryptf'}:
                 with self.subTest(backend=backend, filesystem=filesystem):
                     mount = {'filesystem': filesystem, 'readonly': False}
                     self.assertEqual(writable_freebsd_preferences_mount(mount, backend), filesystem in accepted)

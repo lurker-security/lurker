@@ -51,7 +51,9 @@ def writable_freebsd_preferences_mount(mount, backend):
     if backend == 'pefs':
         filesystems = {'pefs'}
     elif backend in DIRECTORY_ENGINES:
-        filesystems = {'fusefs', f'fusefs.{backend}'}
+        subtype = f'fusefs.{backend}'
+        # FreeBSD statfs reserves one byte of its 16-byte type name for NUL.
+        filesystems = {'fusefs', subtype, subtype[:15]}
     else:
         return False
     return mount['filesystem'] in filesystems and mount['readonly'] is False
