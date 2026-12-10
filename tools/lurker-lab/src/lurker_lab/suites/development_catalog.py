@@ -62,11 +62,11 @@ from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recip
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_preferences_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
-from .qualification_scope import DIRECTORY_ENGINES
+from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
 from .schema import case_key, fields, slug
 from .sqlite_recipe import sqlite_profile_recipe
 from .storage_recipe import storage_case_recipe, storage_smoke_recipe
-from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, storage_options_recipe
+from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, macos_storage_refusal_recipe, storage_options_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
 from .linux_destination_recipe import LINUX_DESTINATION_ROUTES, linux_destination_recipe
@@ -284,7 +284,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)
         if suite == 'storage-options':
             additions.append(storage_options_recipe(host))
-            if host == 'freebsd':
+            if host == 'macos':
+                additions.extend(macos_storage_refusal_recipe(key) for key in refusal_scope_keys(host) if '/V08/' not in key)
+            elif host == 'freebsd':
                 additions.extend(directory_destination_recipe(freebsd_preferences_recipe(backend))
                                  for backend in FREEBSD_PREFERENCES_BACKENDS)
             elif host == 'netbsd':

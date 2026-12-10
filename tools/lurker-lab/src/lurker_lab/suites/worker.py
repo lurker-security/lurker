@@ -56,6 +56,8 @@ def required_capabilities(recipe):
         return {'host.netbsd-fuse'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'openbsd':
         return {'setting.openbsd.memory-maps'}
+    if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'macos':
+        return set()
     if recipe['operation'] == 'openbsd-preferences':
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'dragonfly-preferences':

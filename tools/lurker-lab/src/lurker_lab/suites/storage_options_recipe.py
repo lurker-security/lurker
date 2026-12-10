@@ -1,6 +1,7 @@
 """Freeze the installed V08 storage option refusals."""
 
 from .catalog import LINUX, assertion, key_for
+from .qualification_scope import refusal_scope_keys
 from .storage_commands import default_storage_profile
 from .storage_recipe import storage_command_assertions
 
@@ -9,6 +10,18 @@ OPERATION = 'storage-option-refusal'
 HOSTS = LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'}
 READ_ONLY = 'Option --readonly was removed. Mount access follows filesystem and driver capabilities.'
 DIRECTORY_FILESYSTEM = 'Filesystem selection requires a supported encrypted file container or native device route.'
+
+
+def macos_storage_refusal_recipe(key):
+    if key not in refusal_scope_keys('macos') or '/V08/' in key:
+        raise ValueError('Shared Mac storage refusal requires a planned V04 through V07 case')
+    _, identifier, backend, filesystem, role, _, privilege, *_ = key.split('/')
+    return {'schema': 1, 'key': key, 'id': identifier, 'host': 'macos', 'suite': 'storage',
+            'operation': OPERATION, 'artifact_kind': 'installed', 'timeout_seconds': 60, 'requires': [],
+            'fixture': 'encrypted-directory' if role == 'backing' else 'encrypted-file', 'privilege': privilege,
+            'phase': 'exercise', 'cleanup': 'policy-no-change',
+            'parameters': {'backend': backend, 'filesystem': filesystem, 'negative_tests_permitted': False},
+            'assertions': [assertion('native-negative-procedure-completed')]}
 
 
 def storage_options_recipe(host):

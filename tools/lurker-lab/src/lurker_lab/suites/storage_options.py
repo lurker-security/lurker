@@ -16,7 +16,7 @@ from .private_cleanup import cleanup_private_trees, observe_tree
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
 from .storage_inventory import capture_storage
-from .storage_options_recipe import storage_options_recipe
+from .storage_options_recipe import macos_storage_refusal_recipe, storage_options_recipe
 from .storage_smoke import storage_leaf_matches
 from .storage_smoke_cleanup import cleanup_storage_smoke
 from .storage_source_digest import storage_fixture_image_hash
@@ -24,11 +24,14 @@ from .storage_source_digest import storage_fixture_image_hash
 
 def storage_option_refusal(case, inputs, identity, state, owner):
     case.guard()
-    recipe = storage_options_recipe(identity.host_id)
+    shared_mac = identity.host_id == 'macos'
+    recipe = (macos_storage_refusal_recipe(case.planned['key']) if shared_mac and case.recipe['id'] != 'V08'
+              else storage_options_recipe(identity.host_id))
+    system = 'Darwin' if shared_mac else recipe['parameters']['profile']['system']
     if (case.recipe != recipe or case.planned['key'] != recipe['key'] or case.status != 'PASS' or case.retained
-            or identity.system != recipe['parameters']['profile']['system'] or platform.system() != identity.system
+            or identity.system != system or platform.system() != identity.system
             or os.getuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()):
-        raise ValueError('V08 requires its assigned native login user and original recipe')
+        raise ValueError('Storage refusal requires its assigned native login user and original recipe')
     if not recipe['parameters']['negative_tests_permitted']:
         case.block('setup', {'capability': 'intentional-negative-storage-tests', 'policy': 'physical-mac-happy-only'})
 
