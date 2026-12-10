@@ -31,6 +31,16 @@ class QualificationCandidateTests(unittest.TestCase):
         _, linux = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-directory')
         self.assertEqual([row for row in profiles if row['host'] in LINUX], [row for row in linux if row['id'] == 'V09'])
 
+    def test_ntfs_and_exfat_pilots_use_the_same_directory_lifecycle(self):
+        hosts = ['fedora']
+        _, combined = development_catalog(hosts, '1' * 64, self.registered, suite='linux-directory')
+        for filesystem in ('ntfs', 'exfat'):
+            with self.subTest(filesystem=filesystem):
+                _, rows = development_catalog(hosts, '1' * 64, self.registered, suite=f'linux-{filesystem}')
+                routes = [row for row in rows if row['id'] == 'V02']
+                self.assertEqual(len(routes), 3)
+                self.assertEqual(routes, [row for row in combined if row['id'] == 'V02' and f'/{filesystem}/' in row['key']])
+
     def test_round_contains_platform_and_regression_recipes_with_their_dependencies(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)
         self.assertEqual(catalog["kind"], "qualification")

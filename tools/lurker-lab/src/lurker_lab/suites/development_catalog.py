@@ -307,6 +307,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(storage_case_recipe(host, 'V01', filesystem='ntfs', backend=backend) for backend in ('luks', 'luks1'))
         if suite == "linux-exfat":
             additions.extend(storage_case_recipe(host, 'V01', filesystem='exfat', backend=backend) for backend in ('luks', 'luks1'))
+        if suite in {'linux-ntfs', 'linux-exfat'}:
+            filesystem = suite.removeprefix('linux-')
+            additions.extend(linux_directory_lifecycle_recipe(host, backend, filesystem) for backend in DIRECTORY_ENGINES)
         if suite == "linux-wayland":
             additions.append(wayland_recipe(host))
         if suite == "distribution":
