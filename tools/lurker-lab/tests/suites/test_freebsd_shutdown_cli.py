@@ -17,6 +17,8 @@ class FreeBSDShutdownCliTests(unittest.TestCase):
         self.assertEqual(cli.volume_command('mount', cli.CLI, mount)[-2:], [str(mount.with_name('vault.img')), str(mount)])
         self.assertEqual(cli.volume_command('unmount', cli.CLI, mount)[-1], str(mount.with_name('vault.img')))
         self.assertNotIn('--force', create)
+        normal = cli.volume_command('create', cli.CLI, mount, case_id='V10')
+        self.assertEqual(normal, [*create[:6], 'ufs2', *create[7:]])
         with self.assertRaisesRegex(ValueError, 'unknown'):
             cli.volume_command('delete', cli.CLI, mount)
 

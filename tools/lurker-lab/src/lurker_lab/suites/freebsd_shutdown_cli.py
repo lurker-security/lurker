@@ -11,7 +11,7 @@ import sys
 
 from lurker_lab.common.records import json_bytes
 from .commands import utc_now, utc_text
-from .freebsd_shutdown_payload import FIXTURE_ROOT
+from .freebsd_shutdown_payload import FIXTURE_ROOT, SHUTDOWN_CASES
 from .pkg_guard import root_path
 from .pkg_inputs import administrator_file
 from .schema import digest
@@ -25,10 +25,11 @@ PROMPTS = {'create': ['Passphrase: ', 'Confirm passphrase: '],
            'mount': ['Passphrase: '], 'unmount': []}
 
 
-def volume_command(action, binary, mountpoint):
+def volume_command(action, binary, mountpoint, *, case_id='F06'):
+    filesystem, _ = SHUTDOWN_CASES[case_id]
     source = mountpoint.with_name('vault.img')
     if action == 'create':
-        operands = ['--filesystem', 'xfs', str(source), '0.5']
+        operands = ['--filesystem', filesystem, str(source), '0.5']
     elif action == 'mount':
         operands = [str(source), str(mountpoint)]
     elif action == 'unmount':
@@ -81,20 +82,21 @@ def run_action(args, secret):
     prompts = PROMPTS[args.action]
     if bool(secret) != bool(prompts):
         raise ValueError('supply a private credential on stdin only for create and mount')
-    argv = [sudo, '-n', '--', *volume_command(args.action, binary, args.mountpoint)]
+    argv = [sudo, '-n', '--', *volume_command(args.action, binary, args.mountpoint, case_id=args.case)]
     environment = {'HOME': str(Path.home()), 'PATH': '/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin'}
     timeout = 600
     result = execute_terminal(argv, args.work.parent, environment, args.work, timeout,
                               utc_text(utc_now() + timedelta(seconds=timeout)), prompts=prompts,
                               credentials=[secret] * len(prompts), python=sys.executable,
                               tools_archive=args.tools, tools_sha256=args.tools_sha256, withhold_output=True)
-    return {'schema': 1, 'case': 'F06', 'action': args.action,
+    return {'schema': 1, 'case': args.case, 'action': args.action,
             **{name: result[name] for name in ('status', 'exit', 'protocol_valid', 'protocol_error', 'prompts', 'retained')}}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=PROMPTS)
+    parser.add_argument('--case', choices=SHUTDOWN_CASES, default='F06')
     parser.add_argument('--mountpoint', required=True, type=Path)
     parser.add_argument('--work', required=True, type=Path)
     parser.add_argument('--tools', required=True, type=Path)

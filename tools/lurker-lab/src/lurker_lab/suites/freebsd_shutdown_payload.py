@@ -1,4 +1,4 @@
-"""Run the fixed F06 payload as the FreeBSD login user on the assigned GELI mount."""
+"""Run the fixed shutdown payload as the FreeBSD login user on the assigned GELI mount."""
 
 import argparse
 import os
@@ -20,6 +20,7 @@ from .payload_spec import payload_expectations
 
 FIXTURE_ROOT = Path('/var/db/lurker-lab/freebsd-shutdown-fixture')
 BOOT_QUERY = ['/sbin/sysctl', '-n', 'kern.boottime']
+SHUTDOWN_CASES = {'F06': ('xfs', 'fusefs'), 'V10': ('ufs2', 'ufs')}
 
 
 def mounted_target(receipt, account, boot):
@@ -48,29 +49,34 @@ def pinned_files(phase, result):
     return expected
 
 
-def check_before_reboot(before, mounted):
-    if (not isinstance(before, dict) or before.get('schema') != 1 or before.get('case') != 'F06'
+def check_before_reboot(before, mounted, *, case_id='F06'):
+    if (not isinstance(before, dict) or before.get('schema') != 1 or before.get('case') != case_id
             or before.get('status') != 'PASS' or not isinstance(before.get('mount'), dict)
             or not isinstance(before.get('payload'), dict)):
         raise ValueError('the FreeBSD reopen requires the original passing append result')
     prior = before['mount']
     boot = prior.get('boot')
+    filesystem = SHUTDOWN_CASES[case_id][1]
     if (not isinstance(boot, str) or boot == mounted['boot']
             or any(prior.get(key) != mounted[key] for key in ('mountpoint', 'guest', 'account', 'cohort_sha256'))
+            or any(receipt.get('mount_filesystem', 'fusefs') != filesystem for receipt in (prior, mounted))
             or not isinstance(prior.get('backing'), dict)
             or any(prior['backing'].get(key) != mounted['backing'][key] for key in ('path', 'inode', 'bytes'))):
         raise ValueError('the FreeBSD reopen requires a new boot of the same guest with the original GELI image')
     return pinned_files('append', before['payload'])
 
 
-def run_phase(phase, receipt, work, inputs, compiler, before):
+def run_phase(phase, receipt, work, inputs, compiler, before, *, case_id='F06'):
     uid = os.getuid()
     if platform.system() != 'FreeBSD' or uid <= 0 or uid != os.geteuid():
         raise ValueError('the FreeBSD payload must run as the assigned login user')
     boot = subprocess.run(BOOT_QUERY, capture_output=True, check=True, text=True, timeout=10,
                           env={'LC_ALL': 'C', 'TZ': 'UTC'}).stdout.strip()
     target, provider = mounted_target(receipt, pwd.getpwuid(uid).pw_name, boot)
-    expected = check_before_reboot(before, receipt) if phase == 'verify' else None
+    filesystem = SHUTDOWN_CASES[case_id][1]
+    if receipt.get('mount_filesystem', 'fusefs') != filesystem:
+        raise ValueError('the FreeBSD payload requires its assigned native filesystem')
+    expected = check_before_reboot(before, receipt, case_id=case_id) if phase == 'verify' else None
     if (not work.is_absolute() or work.parent != work.parent.resolve(strict=True)
             or work.is_relative_to(FIXTURE_ROOT) or inputs.is_relative_to(FIXTURE_ROOT)):
         raise ValueError('the FreeBSD payload requires new work outside the test fixture')
@@ -84,7 +90,7 @@ def run_phase(phase, receipt, work, inputs, compiler, before):
     compiled = compile_mount_probe(work / 'native', compiler, compile_native)
     probe = NativeMountProbe(compiled)
     observed = probe.read_mount(target)
-    if (observed['source'] != provider or observed['filesystem'] != 'fusefs' or observed['readonly']
+    if (observed['source'] != provider or observed['filesystem'] != filesystem or observed['readonly']
             or observed['root']['uid'] != uid or observed['root']['gid'] != os.getgid()
             or observed['root']['mode'] != 0o40700):
         raise ValueError('the FreeBSD payload descriptor differs from its original writable caller mount')
@@ -93,7 +99,7 @@ def run_phase(phase, receipt, work, inputs, compiler, before):
     fixed = pinned_files(phase, payload)
     if expected is not None and expected != fixed:
         raise ValueError('the FreeBSD reopen hashes differ from the append result')
-    return {'schema': 1, 'case': 'F06', 'status': 'PASS', 'mount': receipt, 'payload': payload, 'files': fixed}
+    return {'schema': 1, 'case': case_id, 'status': 'PASS', 'mount': receipt, 'payload': payload, 'files': fixed}
 
 
 def bounded_record(stream):
@@ -106,6 +112,7 @@ def bounded_record(stream):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('phase', choices=('write', 'append', 'verify'))
+    parser.add_argument('--case', choices=SHUTDOWN_CASES, default='F06')
     parser.add_argument('--inputs', type=Path, required=True)
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--compiler', type=Path, default=Path('/usr/bin/cc'))
@@ -118,7 +125,8 @@ def main():
         if args.before:
             with args.before.open('rb') as stream:
                 before = bounded_record(stream)
-        receipt = run_phase(args.phase, bounded_record(sys.stdin.buffer), args.work, args.inputs, args.compiler, before)
+        receipt = run_phase(args.phase, bounded_record(sys.stdin.buffer), args.work, args.inputs, args.compiler, before,
+                            case_id=args.case)
     except PayloadFailure as error:
         sys.stdout.buffer.write(json_bytes(error.receipt))
         return 1

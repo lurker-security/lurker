@@ -28,6 +28,11 @@ class FreeBSDShutdownPayloadTests(unittest.TestCase):
         payload = {'phase': 'append', 'status': 'PASS', 'files': self.final}
         before = {'schema': 1, 'case': 'F06', 'status': 'PASS', 'mount': original, 'payload': payload}
         self.assertEqual(check_before_reboot(before, self.mounted), self.final)
+        ufs_before = before | {'case': 'V10', 'mount': original | {'mount_filesystem': 'ufs'}}
+        ufs_after = self.mounted | {'mount_filesystem': 'ufs'}
+        self.assertEqual(check_before_reboot(ufs_before, ufs_after, case_id='V10'), self.final)
+        with self.assertRaises(ValueError):
+            check_before_reboot(ufs_before, self.mounted, case_id='V10')
         self.assertEqual(pinned_files('verify', payload | {'phase': 'verify'}), self.final)
         corrupt = self.final | {'second.txt': {'sha256': '0' * 64, 'bytes': 54}}
         for change in ({'mount': self.mounted}, {'mount': original | {'guest': {'machine': 'other'}}},
