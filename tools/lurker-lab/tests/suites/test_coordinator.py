@@ -330,7 +330,7 @@ class DurableCoordinatorTests(unittest.TestCase):
             self.assertTrue((report / "detail.html").is_file())
             from lurker_lab.suites.catalog import LINUX
             self.assertEqual(read_json(report / "results.json")["counts"]["planned"],
-                             35 if host in LINUX else 29 if host == 'netbsd' else 26 if host == 'macos' else 28)
+                             35 if host in LINUX else 29 if host == 'netbsd' else 28)
 
     def test_invalid_setup_is_reported_without_acquiring_a_host_lock_or_transferring_sources(self):
         from test_handoff import setup_receipt
