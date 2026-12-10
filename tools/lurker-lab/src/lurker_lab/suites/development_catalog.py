@@ -261,8 +261,10 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_block_file_recipe(host, filesystem, backend="luks1")
                              for filesystem in ("ext4", "xfs"))
         if suite in ("linux-ext4", "linux-xfs"):
-            additions.extend(linux_block_file_recipe(host, suite.removeprefix("linux-"), backend=backend)
+            filesystem = suite.removeprefix("linux-")
+            additions.extend(linux_block_file_recipe(host, filesystem, backend=backend)
                              for backend in ('luks', 'veracrypt'))
+            additions.append(luks2_device_recipe(host, filesystem))
         if suite == "linux-create-refusal":
             additions.extend(linux_destination_recipe(host, backend, privilege)
                              for backend, privilege in LINUX_DESTINATION_ROUTES)

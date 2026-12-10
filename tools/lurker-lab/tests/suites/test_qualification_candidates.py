@@ -200,6 +200,19 @@ class QualificationCandidateTests(unittest.TestCase):
                 else:
                     self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', f'kernel.module.{filesystem}'})
 
+    def test_linux_block_device_selections_match_frozen_ext4_and_xfs_cases(self):
+        for filesystem in ('ext4', 'xfs'):
+            catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite=f'linux-{filesystem}')
+            routes = [row for row in rows if row['id'] == 'V01' and '/device/' in row['key']]
+            self.assertEqual({row['key'] for row in routes}, {
+                f'{host}/V01/luks/{filesystem}/inner/device/mixed/cli/passphrase/aes/default' for host in LINUX})
+            for row in routes:
+                self.assertIn(row['key'], storage_scope_keys(row['host']))
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', f'kernel.module.{filesystem}'})
+                self.assertIn(f'reopened-{filesystem}-unrelated-access-denied', row['assertions'])
+                self.assertIn(f'{filesystem}-feature-observations-recorded', row['assertions'])
+
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
