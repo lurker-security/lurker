@@ -20,6 +20,21 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
         self.assertEqual(result.stderr, b"")
         self.assertEqual(json.loads(result.stdout), {"error_type": "ValueError", "schema": 1, "state": "refused"})
 
+    def test_ffs1_requires_its_original_fixture_authority(self):
+        request = {"schema": 1, "action": "prepare", "transaction": "c" * 32, "lock": {}}
+        guard_path = "lurker_lab.suites.netbsd_storage_fixture.guard_owner"
+        with patch(guard_path, side_effect=ValueError("original host lock required")) as guard:
+            with self.assertRaisesRegex(ValueError, "planned filesystem"):
+                netbsd_fixture_operation(request | {"filesystem": "ufs1"})
+            with self.assertRaisesRegex(ValueError, "planned filesystem"):
+                netbsd_fixture_operation(request, ffs1=True)
+            with self.assertRaisesRegex(ValueError, "planned filesystem"):
+                netbsd_fixture_operation(request | {"filesystem": "ntfs"}, ffs1=True)
+            guard.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "original host lock required"):
+                netbsd_fixture_operation(request | {"filesystem": "ufs1"}, ffs1=True)
+            guard.assert_called_once_with(request["lock"])
+
     def test_original_fixture_observation_order_and_retirement(self):
         prefix = "lurker_lab.suites.netbsd_storage_fixture."
         owner = {"uid": os.getuid(), "boot": "123"}

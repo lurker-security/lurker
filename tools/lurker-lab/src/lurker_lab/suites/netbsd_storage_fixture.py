@@ -107,7 +107,7 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount):
     return chain
 
 
-def netbsd_fixture_operation(request, *, configured_close=False):
+def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False):
     actions = {"prepare", "inspect", "bind-source", "verify-closed", "retire", "observe-payload"}
     actions.update(prefix + phase for prefix in ("observe-open-", "observe-close-") for phase in NETBSD_FIXTURE_PHASES)
     if (not isinstance(request, dict) or type(request.get("schema")) is not int or request["schema"] != 1
@@ -117,8 +117,10 @@ def netbsd_fixture_operation(request, *, configured_close=False):
     action, transaction = request["action"], request["transaction"]
     expected_fields = {"schema", "action", "transaction", "lock"}
     filesystem = request.get("filesystem", "ffs")
+    if ffs1 != (filesystem == "ufs1") or ffs1 and configured_close:
+        raise ValueError("NetBSD fixture requires its planned filesystem")
     if "filesystem" in request:
-        if filesystem != "ntfs" or configured_close:
+        if filesystem not in ("ufs1", "ntfs") or configured_close:
             raise ValueError("NetBSD fixture requires its planned filesystem")
         expected_fields.add("filesystem")
     if action.startswith("observe-open-") or action == "observe-payload":
@@ -145,7 +147,7 @@ def netbsd_fixture_operation(request, *, configured_close=False):
                  "source_parent": str(source), "image": str(source / "image"), "mountpoint": str(mountpoint),
                  "source_parent_identity": mount_root_metadata(source.lstat()), "mountpoint_identity": mount_root_metadata(mountpoint.lstat()),
                  "source": None, "profile": None}
-        if filesystem == "ntfs":
+        if filesystem != "ffs":
             claim["filesystem"] = filesystem
         if configured_close:
             claim["configured_close"] = True
@@ -207,10 +209,11 @@ def netbsd_fixture_operation(request, *, configured_close=False):
         elif opening:
             netbsd_fixture_source(claim)
             chain = observe_mounted_cgd(claim, request["expected_mount"], query, filesystem=filesystem)
-            if filesystem == "ffs":
+            if filesystem != "ntfs":
                 fs_id = chain["ffs"]["filesystem_id"]
                 if state["ffs_id"] is not None and state["ffs_id"] != fs_id:
-                    raise ValueError("NetBSD reopened a different FFSv2 filesystem")
+                    version = "FFSv1" if filesystem == "ufs1" else "FFSv2"
+                    raise ValueError(f"NetBSD reopened a different {version} filesystem")
                 state["ffs_id"] = fs_id
             state.update(status="open", current_chain=chain)
         elif action.startswith("observe-close-"):
@@ -241,11 +244,12 @@ def netbsd_fixture_operation(request, *, configured_close=False):
         os.close(descriptor)
 
 
-def administrator_netbsd_fixture_source(*, configured_close=False):
+def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False):
     source = ("import base64,fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n"
               "from pathlib import Path\n_probe_children = []\n")
     for name, value in (("NETBSD_FIXTURE_BASE", NETBSD_FIXTURE_BASE), ("NETBSD_FIXTURE_SCOPE", NETBSD_FIXTURE_SCOPE),
-                        ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES), ("CONFIGURED_CLOSE", configured_close)):
+                        ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES), ("CONFIGURED_CLOSE", configured_close),
+                        ("FFS1", ffs1)):
         source += name + " = " + repr(value) + "\n"
     source += "CGD_PARAMETERS = re.compile(" + repr(CGD_PARAMETERS.pattern) + ")\n"
     source += "\n".join(inspect.getsource(function) for function in (
@@ -260,7 +264,8 @@ try:
     raw = sys.stdin.buffer.read(32769)
     if len(raw) > 32768:
         raise ValueError("NetBSD fixture request exceeds its bound")
-    print(json.dumps(netbsd_fixture_operation(load_json(raw), configured_close=CONFIGURED_CLOSE), sort_keys=True, allow_nan=False), flush=True)
+    result = netbsd_fixture_operation(load_json(raw), configured_close=CONFIGURED_CLOSE, ffs1=FFS1)
+    print(json.dumps(result, sort_keys=True, allow_nan=False), flush=True)
 except Exception as error:
     print(json.dumps({"schema": 1, "state": "refused", "error_type": type(error).__name__}), flush=True)
     raise SystemExit(1)
