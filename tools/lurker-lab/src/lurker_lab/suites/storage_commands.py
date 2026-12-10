@@ -82,6 +82,11 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
             raise ValueError('explicit encrypted open requires the first assigned Linux file mount')
         return [binary, 'mount', '--type', open_backend, image, mountpoint]
     if create_profile is not None:
+        if host == 'dragonflybsd' and action == 'create' and filesystem is None:
+            backend, cipher = linux_create_cipher(create_profile)
+            if backend != 'luks1':
+                raise ValueError('DragonFly explicit create requires its LUKS1 profile')
+            return [binary, 'create', '--type', backend, '--cipher', cipher, image, profile['size_gb']]
         if host not in LINUX or action != 'create':
             raise ValueError('explicit Linux crypto profile requires its create action')
         if isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt':
