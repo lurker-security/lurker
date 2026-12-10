@@ -9,9 +9,14 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
+from lurker_lab.suites.bsd_directory_lifecycle import bsd_directory_lifecycle_recipe
 from lurker_lab.suites.cases import Case,CaseBlocked,CaseFailed
 from lurker_lab.suites.commands import utc_now,utc_text
 from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
+from lurker_lab.suites.dragonfly_preferences import dragonfly_preferences_recipe
+from lurker_lab.suites.freebsd_preferences import freebsd_preferences_recipe
+from lurker_lab.suites.netbsd_preferences import netbsd_preferences_recipe
+from lurker_lab.suites.openbsd_preferences import openbsd_preferences_recipe
 from lurker_lab.suites.storage_case_inputs import bounded_storage_input,prepare_storage_case_inputs
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 
@@ -60,6 +65,24 @@ class StorageCaseInputControls(unittest.TestCase):
         self.assertEqual({path.name:path.read_bytes() for path in target.iterdir()},self.content)
         self.assertEqual(case.steps[-1]['id'],'pinned-inputs-match')
         self.assertEqual(case.cleanup,'not-needed')
+
+    def test_default_bsd_lifecycles_admit_the_pinned_inputs_before_backing_creation(self):
+        preferences = (freebsd_preferences_recipe('cryfs'), dragonfly_preferences_recipe('cryfs'),
+                       netbsd_preferences_recipe(), openbsd_preferences_recipe())
+        for base in preferences:
+            host = base['host']
+            with self.subTest(host=host):
+                recipe = bsd_directory_lifecycle_recipe(base)
+                recipe['parameters']['inputs'] = self.pins
+                planned = {'key': recipe['key'], 'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
+                           'assertions': [step['id'] for step in recipe['assertions']]}
+                case = Case(self.case.plan, planned, recipe, '1'*64, self.root / (host + '-results'),
+                            self.root / (host + '-work'))
+                case.check('installed-artifact-match', True)
+                target = prepare_storage_case_inputs(case, self.archive)
+                self.assertEqual({path.name: path.read_bytes() for path in target.iterdir()}, self.content)
+                self.assertEqual(case.steps[-1]['id'], 'pinned-inputs-match')
+                self.assertEqual(case.cleanup, 'not-needed')
 
     def test_unavailable_pdf_blocks_before_materialization_and_does_not_redefine_its_pin(self):
         record=self.lock['payloads']['ethereum.pdf'];record.update(available=False,path=None,problem='pinned-input-unavailable')
