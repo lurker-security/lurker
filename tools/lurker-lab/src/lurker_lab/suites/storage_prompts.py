@@ -49,7 +49,7 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
                                    or lease_tools is None):
         raise ValueError("Linux filesystem selection requires the installed create command and proof")
     if (type(wrong_passphrase) is not bool
-            or wrong_passphrase and (action != "open-write" or lease_tools is None)):
+            or wrong_passphrase and (action != "open-write" or lease_tools is None or open_backend == 'veracrypt')):
         raise ValueError("wrong-passphrase retries require the installed explicit LUKS open")
     if create_profile is not None:
         veracrypt = isinstance(create_profile, dict) and create_profile.get('backend') == 'veracrypt'
@@ -61,8 +61,8 @@ def linux_prompt_context(host, action, image, mountpoint, owner, source=None, *,
             if action != 'create' or lease_tools is None:
                 raise ValueError('explicit Linux LUKS prompts require the installed create command and lease proof')
             linux_explicit_create_profile(create_profile, filesystem)
-    if open_backend is not None and (action != 'open-write' or open_backend != 'luks1' or lease_tools is None):
-        raise ValueError('explicit LUKS1 prompts require the first installed open and its lease proof')
+    if open_backend is not None and (action != 'open-write' or open_backend not in ('luks1', 'veracrypt') or lease_tools is None):
+        raise ValueError('explicit native open prompts require the first installed open and its lease proof')
     if replace_source is not None and (action != 'create' or lease_tools is None or filesystem is not None
                                        or create_profile is not None or not private_image_record(replace_source, owner['uid'])):
         raise ValueError('Linux replacement prompts require the original private file and the default create proof')

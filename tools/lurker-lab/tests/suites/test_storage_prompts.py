@@ -70,8 +70,11 @@ class StoragePromptControls(unittest.TestCase):
         lease = {'cli_sha256': 'a' * 64, 'helper_sha256': 'b' * 64}
         context = base | {'lease_tools': lease, 'open_backend': 'luks1'}
         self.assertEqual(validate_linux_prompt_context(context), context)
+        veracrypt = context | {'open_backend': 'veracrypt'}
+        self.assertEqual(validate_linux_prompt_context(veracrypt), veracrypt)
         for changed in (base | {'open_backend': 'luks1'}, context | {'open_backend': 'auto'},
-                        context | {'action': 'open-append'}):
+                        context | {'action': 'open-append'}, base | {'open_backend': 'veracrypt'},
+                        veracrypt | {'wrong_passphrase': True}):
             with self.assertRaises(ValueError):
                 validate_linux_prompt_context(changed)
 

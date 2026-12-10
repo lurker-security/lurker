@@ -1,16 +1,16 @@
-"""Freeze V01 for regular LUKS files with a native Btrfs filesystem."""
+"""Freeze V01 for native Btrfs in regular LUKS or VeraCrypt files."""
 
 from .catalog import LINUX, assertion
 from .storage_recipe import storage_smoke_recipe
 
 
 def linux_btrfs_lifecycle_recipe(host, identifier, *, backend):
-    if host not in LINUX or backend not in ("luks", "luks1"):
-        raise ValueError("LUKS/Btrfs requires an admitted format and native Linux host")
+    if host not in LINUX or backend not in ("luks", "luks1", "veracrypt"):
+        raise ValueError("Btrfs storage requires an admitted format and native Linux host")
     recipe = storage_smoke_recipe(host, "S03")
     recipe.update(key=f"{host}/{identifier}/{backend}/btrfs/inner/file/mixed/cli/passphrase/aes/default",
                   id=identifier, suite="storage")
-    if backend == "luks1":
+    if backend != "luks":
         parameters = recipe["parameters"]
         parameters["profile"]["backend"] = backend
         parameters["create_selection"] = "explicit-native-cli"

@@ -17,7 +17,7 @@ from .openbsd_guard import root_path as openbsd_root_path
 from .pkg_guard import root_path as freebsd_root_path
 from .pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
-from .storage_prompts import linux_prompt_context
+from .storage_prompts import linux_prompt_context, storage_prompt_sequence
 from .storage_recipe import UFS1_FILE_CASES, storage_command_assertions,storage_case_recipe
 from .storage_cleanup import cleanup_storage_close
 
@@ -138,11 +138,13 @@ class CliStorageFrontend:
                     raise ValueError('CLI storage changed its original encrypted source identity')
                 self.source_binding=json_bytes(source)
             if keyfile is None:
+                veracrypt_create = action == 'create' and self.open_backend == 'veracrypt'
                 context=linux_prompt_context(self.identity.host_id,action,image,mountpoint,self.owner,source,
-                                             lease_tools=self.lease_tools,filesystem=self.filesystem if action=="create" else None,
+                                             lease_tools=None if veracrypt_create else self.lease_tools,
+                                             filesystem=self.filesystem if action=="create" else None,
                                              create_profile=self.create_profile if action=="create" else None,
                                              open_backend=self.open_backend if action=='open-write' else None)
-                prompts=['linux-format','linux-verify','linux-initialize'] if action=='create' else ['linux-open']
+                prompts=storage_prompt_sequence(context)
             else:
                 prompts=[]
         else:

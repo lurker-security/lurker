@@ -57,6 +57,18 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(steps.index('reopened-ufs1-unrelated-access-denied'), steps.index('ufs1-feature-observations-recorded'))
             self.assertLess(steps.index('ufs1-feature-observations-recorded'), steps.index('close-verify-completed'))
 
+    def test_linux_btrfs_adds_the_kernel_veracrypt_file_lifecycle(self):
+        catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite='linux-btrfs')
+        routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/' in row['key']]
+        self.assertEqual(len(routes), len(LINUX))
+        for row in routes:
+            self.assertIn(row['key'], storage_scope_keys(row['host']))
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['parameters']['create_profile'], {'backend': 'veracrypt', 'cipher': 'aes'})
+            self.assertIn('namespace-move-file-between-parents', row['assertions'])
+            self.assertIn('reopened-btrfs-unrelated-access-denied', row['assertions'])
+            self.assertIn('btrfs-feature-observations-recorded', row['assertions'])
+
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='directory-metadata')
