@@ -46,6 +46,7 @@ from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_device_policy, macos_guardian_case
 from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
 from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
+from .linux_directory_lifecycle import OPERATION as LINUX_DIRECTORY_LIFECYCLE, linux_directory_lifecycle_case
 from .linux_folder_recovery import OPERATION as LINUX_FOLDER_RECOVERY, linux_folder_recovery_case
 from .linux_preferences import OPERATION as LINUX_PREFERENCES, linux_preferences_case
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
@@ -127,7 +128,7 @@ def supported_operations(host_id):
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
                        "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", LINUX_CREATE_REFUSAL,
-                       LINUX_LUKS_METADATA, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES})
+                       LINUX_LUKS_METADATA, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -182,6 +183,8 @@ def execute_case(case, context):
         return linux_folder_recovery_case(case, inputs, identity, state)
     if operation == LINUX_PREFERENCES:
         return linux_preferences_case(case, inputs, identity, state, context['lock'])
+    if operation == LINUX_DIRECTORY_LIFECYCLE:
+        return linux_directory_lifecycle_case(case, inputs, identity, state, context['lock'], context['archive'])
     if operation == FREEBSD_PREFERENCES:
         return freebsd_preferences_case(case, inputs, identity, state, context['lock'])
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",

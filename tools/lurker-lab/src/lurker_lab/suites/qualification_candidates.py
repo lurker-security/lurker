@@ -12,6 +12,7 @@ from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 SELECTION_HOSTS = {
     "linux-btrfs": LINUX,
     "linux-preferences": LINUX,
+    "linux-directory": LINUX,
     "linux-luks1": LINUX,
     "linux-ext4": LINUX,
     "linux-xfs": LINUX,

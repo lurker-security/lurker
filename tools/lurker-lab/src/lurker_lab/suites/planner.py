@@ -128,6 +128,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "macos-directory": "build, macOS M03 gocryptfs and CryFS directory cases, S01 and age passphrase cases",
                      "macos-preferences": "build, Mac R01 SQLite, R02 preferences, R07 password entry, R08 VeraCrypt keyfiles, S01 and age passphrase cases",
                      "linux-preferences": "build, Linux R02 preferences on three installed directory engines, S01 and age passphrase cases",
+                     "linux-directory": "build, Linux V02 file and namespace lifecycle on three directory engines with Btrfs backing, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
                      "regression": "build, Linux and BSD R01, R02, R04, R05, R07 and R08 routes, Linux R03 and R06, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header and mounted payload checks, S01 and age passphrase cases",

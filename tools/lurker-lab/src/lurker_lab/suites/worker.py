@@ -73,7 +73,7 @@ def required_capabilities(recipe):
     if recipe['operation'] == 'bsd-veracrypt-keyfile':
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
-    if recipe['operation'] == 'linux-preferences':
+    if recipe['operation'] in {'linux-preferences', 'linux-directory-lifecycle'}:
         return {'fuse.device-access', 'kernel.module.btrfs'}
     if recipe['operation'] == 'freebsd-preferences':
         return set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}

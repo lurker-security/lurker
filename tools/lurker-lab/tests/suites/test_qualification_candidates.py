@@ -53,6 +53,12 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
         for host in LINUX:
+            for backend in ('cryfs', 'gocryptfs', 'cryptomator'):
+                key = f'{host}/V02/{backend}/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+                [row] = [item for item in rows if item['key'] == key]
+                self.assertIn('namespace-payload-move-file-between-parents', row['assertions'])
+                self.assertIn('directory-unrelated-access-denied', row['assertions'])
+                self.assertIn('verify-payload-verify-second-txt', row['assertions'])
             for backend in ('luks', 'luks1'):
                 for filesystem in ('ntfs', 'exfat'):
                     key = f'{host}/V01/{backend}/{filesystem}/inner/file/mixed/cli/passphrase/aes/default'
