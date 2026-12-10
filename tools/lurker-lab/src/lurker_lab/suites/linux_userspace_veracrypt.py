@@ -119,7 +119,8 @@ class UserspaceVeraCrypt:
                 if info.st_uid != self.identity.uid or info.st_mode != mode:
                     raise ValueError('VeraCrypt session is outside the private login-user runtime')
         source = self.original['device'], self.original['inode']
-        reference = prove_login_backing(self.source, source, self.target, row, sessions, (), filesystem=self.filesystem_name)
+        native_filesystem = 'ntfs3' if self.filesystem_name == 'ntfs' else self.filesystem_name
+        reference = prove_login_backing(self.source, source, self.target, row, sessions, (), filesystem=native_filesystem)
         opened = {reference[0], reference[1]}
         if [item for item in current['mounts'] if item['id'] not in opened] != self.before['mounts']:
             raise ValueError('VeraCrypt login-user open changed unrelated mounts')

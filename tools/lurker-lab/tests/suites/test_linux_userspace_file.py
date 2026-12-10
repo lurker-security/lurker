@@ -24,7 +24,7 @@ class UserspaceFileTests(unittest.TestCase):
                 decode_raw_btrfs(bytes(invalid), RAW_BYTES)
 
     def test_v01_uses_the_scoped_login_user_route_and_all_three_payload_phases(self):
-        for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat'):
+        for filesystem in ('btrfs', 'ext4', 'xfs', 'exfat', 'ntfs'):
             with self.subTest(filesystem=filesystem):
                 recipe = linux_userspace_file_recipe('debian', filesystem)
                 self.assertEqual(recipe['operation'], OPERATION)

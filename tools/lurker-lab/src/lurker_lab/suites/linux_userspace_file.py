@@ -16,6 +16,8 @@ from .linux_directory_access import observe_unrelated_directory_access
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import administrator_python, root_path
+from .linux_ntfs_identity import decode_ntfs_boot_sector
+from .linux_plain_btrfs import FORMATTERS, plain_tool
 from .linux_process_fds import linux_fdinfo
 from .linux_userspace_veracrypt import IMAGE_BYTES, UserspaceVeraCrypt, run_user_veracrypt
 from .linux_xfs_identity import decode_xfs_superblock
@@ -72,7 +74,8 @@ def decode_raw_btrfs(packet, raw_bytes):
 
 
 FILESYSTEM_READERS = {'btrfs': (65536, 4096, decode_raw_btrfs), 'ext4': (1024, 1024, decode_ext4_superblock),
-                      'xfs': (0, 512, decode_xfs_superblock), 'exfat': (0, 512, decode_exfat_boot_sector)}
+                      'xfs': (0, 512, decode_xfs_superblock), 'exfat': (0, 512, decode_exfat_boot_sector),
+                      'ntfs': (0, 512, decode_ntfs_boot_sector)}
 
 
 def journal_observation(filesystem):
@@ -85,6 +88,9 @@ def journal_observation(filesystem):
     if filesystem['filesystem'] == 'exfat':
         return {'status': 'unsupported', 'observation': 'exFAT single-FAT profile',
                 'filesystem_id': filesystem['filesystem_id'], 'fat_count': filesystem['fat_count']}
+    if filesystem['filesystem'] == 'ntfs':
+        return {'status': 'unknown', 'observation': 'NTFS boot sector does not report journal state',
+                'filesystem_id': filesystem['filesystem_id']}
     return {'status': 'supported' if filesystem['has_journal'] else 'unsupported',
             'observation': 'ext4 superblock HAS_JOURNAL', 'filesystem_uuid': filesystem['filesystem_id']}
 
@@ -96,6 +102,11 @@ class UserspaceFile(UserspaceVeraCrypt):
         self.filesystem_name = case.recipe['parameters']['filesystem']
         self.source = case.work / 'home/container/image'
         self.source.parent.mkdir(mode=0o700)
+        formatter = FORMATTERS[self.filesystem_name][0]
+        try:
+            plain_tool(formatter)
+        except (OSError, ValueError) as error:
+            case.block('setup', {'capability': 'tool.' + formatter, 'problem': str(error)})
         try:
             self.account = unrelated_account()
             self.sudo = str(root_path(Path(identity.sudo).resolve(strict=True)))
