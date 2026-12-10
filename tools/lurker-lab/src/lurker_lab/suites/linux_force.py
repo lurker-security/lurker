@@ -29,6 +29,18 @@ def force_command(case, frontend, fixture, keyfile):
     return keyfile_arguments(argv, case, 'create', keyfile) if keyfile is not None else argv
 
 
+def fresh_source_names(parent):
+    # Btrfs can return an empty first scan on the old directory stream after rename.
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    scan = os.open('.', flags, dir_fd=parent)
+    try:
+        if mount_root_metadata(os.fstat(scan)) != mount_root_metadata(os.fstat(parent)):
+            raise ValueError('L03 source scan changed its original directory identity')
+        return set(os.listdir(scan))
+    finally:
+        os.close(scan)
+
+
 def replace_closed_image(case, frontend, fixture, passphrase, keyfile, baseline):
     argv = force_command(case, frontend, fixture, keyfile)
     claim = fixture.claim
@@ -45,7 +57,7 @@ def replace_closed_image(case, frontend, fixture, passphrase, keyfile, baseline)
             _, inventory = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, 'force-closed-before')
             ready = (private_image_record(source, fixture.identity.uid)
                      and mount_root_metadata(os.fstat(parent)) == claim['source_parent_identity']
-                     and set(os.listdir(parent)) == {'image'} and storage_restored(baseline, inventory))
+                     and fresh_source_names(parent) == {'image'} and storage_restored(baseline, inventory))
             case.check('force-closed-original-ready', ready)
             prior = hashlib.file_digest(original, 'sha256').hexdigest()
             header = read_luks2_profile(descriptor)
@@ -69,11 +81,13 @@ def replace_closed_image(case, frontend, fixture, passphrase, keyfile, baseline)
                 replacement_record = storage_source_record(os.fstat(replacement.fileno()))
                 replacement_header = read_luks2_profile(replacement.fileno())
             _, after = capture_storage(case, fixture.inputs, fixture.identity, fixture.environment, 'force-closed-after')
+            single_image = fresh_source_names(parent) == {'image'}
             case.add_evidence('force-closed-publication', {'original': source, 'replacement': replacement_record,
-                                                          'rename_observed': atomic, 'original_sha256': prior,
+                                                          'rename_observed': atomic, 'only_image_remains': single_image,
+                                                          'original_sha256': prior,
                                                           'original_bytes_unchanged': prior_unchanged})
             case.check('force-closed-atomic-publication', atomic and source['device'] == new.st_dev
-                       and source['inode'] != new.st_ino and set(os.listdir(parent)) == {'image'})
+                       and source['inode'] != new.st_ino and single_image)
             case.check('force-closed-original-unchanged', prior_unchanged and retired.st_mtime_ns == initial.st_mtime_ns
                        and storage_source_record(retired) == source | {'links': 0})
             case.check('force-closed-new-header', replacement_record == storage_source_record(new)

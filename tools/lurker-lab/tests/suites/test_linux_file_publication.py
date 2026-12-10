@@ -5,6 +5,7 @@ import unittest
 
 from lurker_lab.suites.linux_file_publication import (CLOSE_WRITE, CREATE, INOTIFY_EVENT, MODIFY, MOVED_FROM, MOVED_TO,
                                                       OVERFLOW, ReplacementWatch, publish_events)
+from lurker_lab.suites.linux_force import fresh_source_names
 
 
 def event(leaf, mask, cookie=0, descriptor=3):
@@ -35,9 +36,11 @@ class FilePublicationTests(unittest.TestCase):
             descriptor = os.open(parent, os.O_DIRECTORY | os.O_RDONLY)
             try:
                 with ReplacementWatch(descriptor) as watch:
+                    self.assertEqual(os.listdir(descriptor), ['image'])
                     stage = parent / f'.image.lurker-tmp-{os.getpid()}-123456789-0'
                     stage.write_bytes(b'replacement')
                     os.replace(stage, target)
                     self.assertTrue(watch.published('image', os.getpid()))
+                    self.assertEqual(fresh_source_names(descriptor), {'image'})
             finally:
                 os.close(descriptor)
