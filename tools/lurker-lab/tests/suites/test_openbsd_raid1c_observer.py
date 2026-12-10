@@ -1,13 +1,18 @@
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_raid1c_observer import administrator_raid1c_observer_source, observe_raid1c, online_raid1c
+from lurker_lab.suites.openbsd_raid1c_observer import administrator_raid1c_observer_source, observe_raid1c, raid1c_status
 
 
 LISTING = """Volume      Status               Size Device
 softraid0 0 Online           66838528 sd1     RAID1C
           0 Online           66838528 0:0.0   noencl <vnd0a>
           1 Online           66838528 0:1.0   noencl <vnd1a>
+"""
+DEGRADED = """Volume      Status               Size Device
+softraid0 0 Degraded        536600576 sd1     RAID1C
+          0 Online          536600576 0:0.0   noencl <vnd0a>
+          1 Offline          key disk 0:1.0   noencl <>
 """
 
 
@@ -23,7 +28,7 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
                 observe_raid1c(request | {'path': '/tmp/lurker-o03-abcdefgh/mnt'})
 
     def test_online_array_identifies_two_distinct_native_members_in_order(self):
-        self.assertEqual(online_raid1c(LISTING, 'sd1'),
+        self.assertEqual(raid1c_status(LISTING, 'sd1'),
                          {'disk': 'sd1', 'volume_bytes': 66838528, 'members': {
                              '0': {'unit': 'vnd0', 'bytes': 66838528}, '1': {'unit': 'vnd1', 'bytes': 66838528}}})
         compile(administrator_raid1c_observer_source(), 'OpenBSD RAID1C authority', 'exec')
@@ -33,4 +38,13 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
                         LISTING.replace('1 Online', '1 Offline'), LISTING.replace('sd1', 'sd2'),
                         LISTING.replace('1 Online           66838528', '1 Online           1000')):
             with self.subTest(listing=listing), self.assertRaises(ValueError):
-                online_raid1c(listing, 'sd1')
+                raid1c_status(listing, 'sd1')
+
+    def test_degraded_array_has_one_online_vnode_and_one_empty_offline_slot(self):
+        self.assertEqual(raid1c_status(DEGRADED, 'sd1', degraded=True),
+                         {'disk': 'sd1', 'volume_bytes': 536600576,
+                          'members': {'0': {'unit': 'vnd0', 'bytes': 536600576}}})
+        for listing in (LISTING, DEGRADED.replace('<>', '<vnd1a>'), DEGRADED.replace('1 Offline', '0 Offline'),
+                        DEGRADED.replace('0 Online', '0 Offline'), DEGRADED.replace('sd1', 'sd2')):
+            with self.subTest(listing=listing), self.assertRaises(ValueError):
+                raid1c_status(listing, 'sd1', degraded=True)

@@ -15,16 +15,22 @@ from .openbsd_guard import root_path
 from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
 
 
-def online_raid1c(output, disk):
+def raid1c_status(output, disk, *, degraded=False):
     rows = [line.split() for line in output.splitlines() if line.strip()]
     if (len(rows) != 4 or rows[0] != ['Volume', 'Status', 'Size', 'Device']
             or re.fullmatch(r'sd(?:0|[1-9][0-9]{0,4})', disk) is None):
         raise ValueError('Native bioctl did not report one RAID1C volume with two members')
     volume, *members = rows[1:]
+    status = 'Degraded' if degraded else 'Online'
     if (len(volume) != 6 or volume[0] != 'softraid0' or not volume[1].isdigit()
-            or volume[2] != 'Online' or volume[4:] != [disk, 'RAID1C']
+            or volume[2] != status or volume[4:] != [disk, 'RAID1C']
             or re.fullmatch(r'[1-9][0-9]{0,19}', volume[3]) is None):
-        raise ValueError('Native bioctl did not report the original online RAID1C volume')
+        raise ValueError('Native bioctl did not report the original RAID1C volume status')
+    if degraded:
+        # softraid assigns slot zero to the surviving vnode in either direction.
+        # Bind that slot to the original file identity when observing the chain.
+        if members.pop() != ['1', 'Offline', 'key', 'disk', '0:1.0', 'noencl', '<>']:
+            raise ValueError('Native RAID1C degradation requires an offline member without a vnode')
     volume_bytes = int(volume[3])
     result = {}
     for index, row in enumerate(members):
@@ -43,9 +49,12 @@ def observe_raid1c(request):
         raise ValueError('RAID1C observation requires an exact native fixture')
     members = request['members']
     path = request['path']
-    if (not isinstance(members, dict) or set(members) != {'0', '1'}
-            or not isinstance(path, str) or re.fullmatch(r'/tmp/lurker-(?:o01|v0[4569])-[a-z0-9_]{8}/mnt', path) is None):
+    scope = re.fullmatch(r'/tmp/lurker-(o0[12]|v0[4569])-[a-z0-9_]{8}/mnt', path) if isinstance(path, str) else None
+    if scope is None or not isinstance(members, dict):
         raise ValueError('RAID1C observation requires its private test mount and member pair')
+    degraded = scope[1] == 'o02' and len(members) == 1
+    if (degraded and set(members) not in ({'0'}, {'1'})) or (not degraded and set(members) != {'0', '1'}):
+        raise ValueError('RAID1C observation requires its original member identities')
     mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
     owner = request['lock']
     mount = observe_openbsd_mount(mount_request)
@@ -65,9 +74,9 @@ def observe_raid1c(request):
                                 capture_output=True, timeout=15, check=True)
         if packet.stderr or len(packet.stdout) > 65536:
             raise ValueError('RAID1C native control output is unavailable')
-        chain = online_raid1c(packet.stdout.decode('ascii', 'strict'), disk)
+        chain = raid1c_status(packet.stdout.decode('ascii', 'strict'), disk, degraded=degraded)
         natives = {}
-        for index, member in chain['members'].items():
+        for index, member in zip(sorted(members), chain['members'].values(), strict=True):
             record = members[index]
             if set(record) != {'path', 'source'} or not isinstance(record['path'], str):
                 raise ValueError('RAID1C member claim differs from the original fixture')
@@ -91,9 +100,9 @@ def observe_raid1c(request):
                     or (node['source_device'], node['source_inode']) != (original['device'], original['inode'])):
                 raise ValueError('RAID1C vnode differs from its original member')
             natives[index] = node
-        if len({(item['source_device'], item['source_inode']) for item in natives.values()}) != 2:
-            raise ValueError('RAID1C native members must have different original identities')
-        return chain | {'vnodes': natives}
+        if len({(item['source_device'], item['source_inode']) for item in natives.values()}) != len(members):
+            raise ValueError('RAID1C native members must each have an original identity')
+        return chain | {'vnodes': natives, **({'degraded': True} if degraded else {})}
 
     chain = native_chain()
     filesystem = raw_ffs2_identity(disk, block.st_rdev)
@@ -111,7 +120,7 @@ def administrator_raid1c_observer_source():
                f'FFS2_OFFSET={FFS2_OFFSET}\nSUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\n'
                'VND_QUERY=struct.Struct("@1024siIQ")\nVNDIOCGET=0xc0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3\n')
     functions = (storage_source_record, node_identity, raw_node, vnode_backing_identity, ffs2_identity, raw_ffs2_identity,
-                 online_raid1c, observe_raid1c)
+                 raid1c_status, observe_raid1c)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
 try:
