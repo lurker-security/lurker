@@ -2,7 +2,8 @@
 
 from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX
-from .development_catalog import DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES, development_catalog
+from .development_catalog import (BSD_STORAGE_HOSTS, DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES,
+                                  development_catalog)
 from .schema import plan_row
 from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 
@@ -39,6 +40,7 @@ SELECTION_HOSTS = {
     "linux-luks-metadata": LINUX,
     "directory-metadata": DIRECTORY_METADATA_HOSTS,
     "storage-options": STORAGE_OPTION_HOSTS,
+    "bsd-file-refusals": BSD_STORAGE_HOSTS,
 }
 
 

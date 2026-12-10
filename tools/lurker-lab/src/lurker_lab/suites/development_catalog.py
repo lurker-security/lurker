@@ -86,7 +86,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
-                      "directory-metadata", "storage-options")
+                      "directory-metadata", "storage-options", "bsd-file-refusals")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
                   "luks1-pilot": "linux-luks1",
@@ -104,7 +104,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "linux-directory-pilot": "linux-directory",
                   "luks-metadata-pilot": "linux-luks-metadata",
                   "directory-metadata-pilot": "directory-metadata",
-                  "storage-options-pilot": "storage-options"}
+                  "storage-options-pilot": "storage-options", "bsd-file-refusals-pilot": "bsd-file-refusals"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
 BSD_STORAGE_HOSTS = {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}
@@ -117,6 +117,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("unknown development suite")
     if suite == 'storage-options' and not set(hosts) <= STORAGE_OPTION_HOSTS:
         raise ValueError('V08 selection requires a supported native file fixture')
+    if suite == 'bsd-file-refusals' and not set(hosts) <= BSD_STORAGE_HOSTS:
+        raise ValueError('File refusal selection requires native BSD hosts')
     if suite == "linux-btrfs" and not set(hosts) <= LINUX:
         raise ValueError("Btrfs development selection requires Linux hosts")
     if suite == "linux-preferences" and not set(hosts) <= LINUX:
@@ -286,12 +288,13 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             else:
                 preferences = freebsd_preferences_recipe if host == 'freebsd' else dragonfly_preferences_recipe
                 additions.extend(directory_profile_recipe(preferences(backend)) for backend in PROFILE_READERS)
-        if suite == 'storage-options':
-            additions.append(storage_options_recipe(host))
+        if suite in {'storage-options', 'bsd-file-refusals'}:
             if host in BSD_PASSPHRASE_ROUTES:
                 additions.append(bsd_passphrase_refusal_recipe(host))
             if host in BSD_DESTINATION_ROUTES:
                 additions.extend(bsd_destination_recipe(host, backend) for backend in BSD_DESTINATION_ROUTES[host])
+        if suite == 'storage-options':
+            additions.append(storage_options_recipe(host))
             if host == 'macos':
                 additions.extend(macos_storage_refusal_recipe(key) for key in refusal_scope_keys(host) if '/V08/' not in key)
             directory_fixtures = []

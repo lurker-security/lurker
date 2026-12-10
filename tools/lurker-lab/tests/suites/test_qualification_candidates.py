@@ -69,6 +69,17 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('close-write-native-resources-released'), checks.index('wrong-passphrase-refused'))
             self.assertLess(checks.index('wrong-passphrase-ciphertext-stable'), checks.index('open-append-completed'))
 
+    def test_focused_bsd_file_refusals_use_the_same_recipes_and_omit_directory_cases(self):
+        hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
+        _, combined = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
+        catalog, focused = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-refusals')
+        self.assertEqual(catalog['kind'], 'bsd-file-refusals-pilot')
+        cases = [row for row in focused if row['id'].startswith('V')]
+        self.assertEqual(len(cases), 10)
+        self.assertEqual(cases, [row for row in combined if row['id'] in {'V04', 'V07'} and '/inner/file/' in row['key']])
+        with self.assertRaisesRegex(ValueError, 'requires native BSD hosts'):
+            development_catalog(['debian'], '1' * 64, self.registered, suite='bsd-file-refusals')
+
     def test_bsd_directory_duplicate_opens_preserve_the_original_mount_and_payload(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         _, rows = development_catalog(hosts, '1' * 64, self.registered, suite='storage-options')
