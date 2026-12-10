@@ -54,6 +54,11 @@ class QualificationCandidateTests(unittest.TestCase):
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
         for host in LINUX:
             for backend in ('cryfs', 'gocryptfs', 'cryptomator'):
+                key = f'{host}/V04/{backend}/btrfs/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+                [row] = [item for item in rows if item['key'] == key]
+                checks = row['assertions']
+                self.assertLess(checks.index('first-detached'), checks.index('wrong-exit'))
+                self.assertLess(checks.index('wrong-native-resources-absent'), checks.index('second-preferences-match'))
                 for filesystem in ('btrfs', 'ext4', 'xfs'):
                     key = f'{host}/V02/{backend}/{filesystem}/backing/file-backed-dir/mixed/cli/passphrase/none/default'
                     [row] = [item for item in rows if item['key'] == key]

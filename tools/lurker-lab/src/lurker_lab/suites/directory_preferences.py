@@ -247,7 +247,7 @@ class DirectoryPreferences:
                    and self.cipher['device'] == self.backing['directory']['device'])
         self.prepare_mountpoint()
 
-    def exercise(self, secret):
+    def exercise(self, secret, *, after_first_close=None):
         case = self.case
         self.create_vault(secret)
         for phase in PHASES:
@@ -269,6 +269,8 @@ class DirectoryPreferences:
             case.check(phase + '-volume-before-close', volume_matches)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
             case.check(phase + '-detached', not os.path.ismount(self.point) and not self.session_remains())
+            if phase == 'first' and after_first_close is not None:
+                after_first_close(secret)
 
     def exercise_credentials(self):
         case = self.case
