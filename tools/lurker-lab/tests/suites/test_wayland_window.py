@@ -1,7 +1,13 @@
 """Check native Wayland evidence against one admitted application process."""
 
+import os
+from pathlib import Path
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
+from lurker_lab.suites.wayland_desktop import run_wayland_desktop
+from lurker_lab.suites.wayland_recipe import wayland_recipe
 from lurker_lab.suites.wayland_window import owned_wayland_window, software_toplevel_presented, wayland_input_events
 
 
@@ -34,3 +40,39 @@ class WaylandWindowTests(unittest.TestCase):
         self.assertFalse(software_toplevel_presented(trace))
         self.assertTrue(software_toplevel_presented(trace + b'[ 100.4] -> wl_surface#10.attach(wl_buffer#14, 0, 0)\n'))
         self.assertFalse(software_toplevel_presented(trace + b'[ 100.4] -> wl_surface#10.attach(wl_buffer#19, 0, 0)\n'))
+
+    def test_l07_requires_its_native_window_input_normal_close_and_clean_session(self):
+        recipe = wayland_recipe('archlinux')
+        owner = {'token': 'original'}
+        identity = SimpleNamespace(host_id='archlinux', system='Linux', uid=os.getuid())
+        case = Mock(recipe=recipe, planned={'key': recipe['key']}, retained=[])
+        state = {'package_transaction': {'lock': owner}}
+        inputs = SimpleNamespace(source=Path('/original'), environment={'PATH': '/usr/bin'})
+        session = Mock(app=SimpleNamespace(pid=100), runtime=Path('/tmp/original-wayland'))
+        session.wait_for.return_value = True
+        session.input.return_value = {'sent': [[1, 1], [1, 0]], 'received': [[1, 1], [1, 0]]}
+        session.close_app.return_value = 0
+        session.events.return_value = {'closes': 1}
+        session.cleanup.return_value = True
+        with (patch('lurker_lab.suites.wayland_desktop.platform.system', return_value='Linux'),
+              patch('lurker_lab.suites.wayland_desktop.installed_desktop') as admitted,
+              patch('lurker_lab.suites.wayland_desktop.software_build', return_value=True),
+              patch('lurker_lab.suites.wayland_desktop.shutil.which', return_value=str(Path(__file__).resolve())),
+              patch('lurker_lab.suites.wayland_desktop.root_path', return_value=Path('/usr/bin/sway')),
+              patch('lurker_lab.suites.wayland_desktop.sha256_file', return_value='a' * 64),
+              patch('lurker_lab.suites.wayland_desktop.private_environment', return_value={}),
+              patch('lurker_lab.suites.wayland_desktop.owned_wayland_window', return_value=None),
+              patch('lurker_lab.suites.wayland_desktop.installed_package_unchanged',
+                    return_value={'bytes_match': True, 'admin_owned': True}),
+              patch('lurker_lab.suites.wayland_desktop.PrivateWaylandDesktop', return_value=session)):
+            def admit(current, original):
+                current.check('installed-artifact-match', True)
+                current.check('installed-desktop-admitted', True)
+                return {'path': '/usr/lib/lurker/bin/lurker-desktop'}
+            admitted.side_effect = admit
+            run_wayland_desktop(case, inputs, identity, state, owner)
+        self.assertEqual([call.args for call in case.check.call_args_list],
+                         [(row['id'], True) for row in recipe['assertions']])
+        self.assertEqual(case.cleanup, 'clean')
+        session.close_app.assert_called_once()
+        session.cleanup.assert_called_once()
