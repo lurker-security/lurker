@@ -108,6 +108,7 @@ class LinuxBusyControls(unittest.TestCase):
              linux_busy_recipe('debian', identifier='R04')),
             ('freebsd', 'FreeBSD', '/usr/local/bin/lurker', '/usr/local/bin/sudo', 'geli', bsd_configured_close_recipe('freebsd')),
             ('netbsd', 'NetBSD', '/usr/pkg/bin/lurker', '/usr/pkg/bin/sudo', 'cgd', bsd_configured_close_recipe('netbsd')),
+            ('openbsd', 'OpenBSD', '/usr/local/bin/lurker', '/usr/local/bin/sudo', 'softraid', bsd_configured_close_recipe('openbsd')),
         ):
             with self.subTest(host=host):
                 self.check_configured_close(host, system, binary, sudo, backend, recipe)

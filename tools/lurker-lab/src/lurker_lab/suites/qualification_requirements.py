@@ -39,12 +39,13 @@ def other_qualification_gaps(rows):
     regression = {f"{host}/R{i:02d}" for host in HOST_IDS for i in range(1, 9)
                   if i != 2 and (host != "macos" or i not in (4, 5))}
     regression.difference_update(f"{host}/R03" for host in LINUX)
-    regression.difference_update(f"{host}/R04" for host in LINUX | {"freebsd", "netbsd"})
+    regression.difference_update(f"{host}/R04" for host in LINUX | {"freebsd", "netbsd", "openbsd"})
     preferences = {key for host in HOST_IDS for key in preferences_scope_keys(host)}
     worker_loss = {linux_worker_loss_key(host, backend) for host in LINUX for backend in DIRECTORY_ENGINES}
     configured_close = {f"{host}/R04/luks/btrfs/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     configured_close.update({"freebsd/R04/geli/ufs2/container/file/mixed/cli/passphrase/aes/default",
-                             "netbsd/R04/cgd/ufs2/container/file/mixed/cli/passphrase/aes/default"})
+                             "netbsd/R04/cgd/ufs2/container/file/mixed/cli/passphrase/aes/default",
+                             "openbsd/R04/softraid/ufs2/container/file/mixed/cli/passphrase/aes/default"})
     platforms = {f"{host}/{DISTRIBUTION_CASES[host]}" for host in LINUX}
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9))
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()

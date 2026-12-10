@@ -62,7 +62,7 @@ from .rpm_install import cycle_rpm, install_rpm
 from .release import build_unix
 from .workspace import script_tests, workspace_check, workspace_tests
 from .catalog import LINUX
-from .storage_smoke import linux_storage_smoke
+from .storage_smoke import installed_storage_smoke, linux_storage_smoke
 from .freebsd_storage_smoke import freebsd_storage_smoke
 from .freebsd_geli_case import freebsd_geli_profile_case
 from .freebsd_geli_recipe import OPERATION as FREEBSD_GELI_PROFILE
@@ -110,7 +110,7 @@ def supported_operations(host_id):
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA})
     if host_id == "openbsd":
-        result.update({OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT})
+        result.update({"cli-storage", "helper-storage", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
                        "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
@@ -172,6 +172,8 @@ def execute_case(case, context):
             return freebsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
         if identity.host_id == 'netbsd':
             return netbsd_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
+        if identity.host_id == 'openbsd':
+            return installed_storage_smoke(case, inputs, identity, state, context['archive'], context['lock'])
         return linux_storage_smoke(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == "linux-create-policy":
         return linux_create_policy(case, inputs, identity, state)

@@ -145,7 +145,7 @@ class Case:
                 or not isinstance(argv,list) or any(not isinstance(value,str) for value in argv)):
             raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
         host = self.recipe.get('host')
-        sudo_prefix = {'freebsd': '/usr/local/bin', 'netbsd': '/usr/pkg/bin'}.get(host)
+        sudo_prefix = {'freebsd': '/usr/local/bin', 'netbsd': '/usr/pkg/bin', 'openbsd': '/usr/local/bin'}.get(host)
         close = argv[3:] if sudo_prefix else argv
         if (len(close)!=5 or close[1:4]!=['unmount','--type','auto']
                 or any(not value.startswith('/') or str(PurePosixPath(value))!=value or '..' in PurePosixPath(value).parts
@@ -162,6 +162,10 @@ class Case:
             from .netbsd_guard import root_path
             if str(root_path(argv[0], single=True)) != argv[0]:
                 raise ValueError('NetBSD cleanup sudo differs from its administrator path')
+        if host == 'openbsd':
+            from .openbsd_guard import root_path
+            if str(root_path(argv[0], single=True)) != argv[0]:
+                raise ValueError('OpenBSD cleanup sudo differs from its administrator path')
         self.cleanup='unknown'
         return self._terminal_operation('cleanup-'+slug(label),argv,cwd,environment,inputs,[],[],timeout_seconds,
                                         {'withhold_output':True,'diagnostics':{}},cleanup=True)

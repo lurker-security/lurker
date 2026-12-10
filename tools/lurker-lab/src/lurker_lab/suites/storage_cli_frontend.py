@@ -11,6 +11,7 @@ from .installed import installed_candidate
 from .installed_helper import installed_package_unchanged
 from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import root_path as netbsd_root_path
+from .openbsd_guard import root_path as openbsd_root_path
 from .pkg_inputs import administrator_file
 from .storage_commands import STORAGE_COMMANDS,storage_cli_command
 from .storage_prompts import linux_prompt_context
@@ -81,6 +82,11 @@ class CliStorageFrontend:
                 raise ValueError("NetBSD CLI storage requires its assigned native sudo")
             sudo = netbsd_root_path(self.identity.sudo, single=True)
             return [str(sudo), "-n", "--", *argv]
+        if self.identity.system == 'OpenBSD':
+            if self.identity.host_id != 'openbsd' or self.identity.sudo != '/usr/local/bin/sudo':
+                raise ValueError('OpenBSD CLI storage requires its assigned native sudo')
+            sudo = openbsd_root_path(self.identity.sudo, single=True)
+            return [str(sudo), '-n', '--', *argv]
         return argv
 
     def command(self, action, image, mountpoint, passphrase=None, *, source=None):

@@ -82,14 +82,14 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "storage-options-pilot": "storage-options"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
                       "opensuse": "D05", "gentoo": "D06"}
-STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd'}
+STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd', 'openbsd'}
 
 
 def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
     if suite not in DEVELOPMENT_SUITES:
         raise ValueError("unknown development suite")
     if suite == 'storage' and not set(hosts) <= STORAGE_HOSTS:
-        raise ValueError('storage development selection currently requires Linux, FreeBSD, or NetBSD hosts')
+        raise ValueError('storage development selection currently requires Linux, FreeBSD, NetBSD, or OpenBSD hosts')
     if suite == 'storage-options' and not set(hosts) <= STORAGE_OPTION_HOSTS:
         raise ValueError('V08 selection requires a supported native file fixture')
     if suite == "linux-btrfs" and not set(hosts) <= LINUX:
@@ -151,7 +151,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in LINUX:
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
                 additions.append(linux_busy_recipe(host, identifier='R04'))
-            if host in {'freebsd', 'netbsd'}:
+            if host in {'freebsd', 'netbsd', 'openbsd'}:
                 additions.append(bsd_configured_close_recipe(host))
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)

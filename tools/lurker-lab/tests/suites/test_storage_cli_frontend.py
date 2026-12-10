@@ -24,6 +24,8 @@ class StorageCliFrontendControls(unittest.TestCase):
                                          return_value=('/usr/local/bin/sudo','f'*64)))
         self.netbsd_sudo = self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.netbsd_root_path',
                                                   return_value=Path('/usr/pkg/bin/sudo')))
+        self.enterContext(patch('lurker_lab.suites.storage_cli_frontend.openbsd_root_path',
+                                return_value=Path('/usr/local/bin/sudo')))
         self.setup_host('debian','Linux')
 
     def admit(self,case,state):
@@ -114,7 +116,7 @@ class StorageCliFrontendControls(unittest.TestCase):
             self.frontend.command('create','/owned/image','/protected/mount',b'Private-CLI-Storage-Secret')
             call=self.case.private_terminal_operation.call_args
             self.assertEqual(call.args[5],['Passphrase: ','Confirm passphrase: ']);self.assertNotIn('storage_context',call.kwargs)
-            prefix=[self.identity.sudo,'-n','--'] if system in {'FreeBSD','NetBSD'} else []
+            prefix=[self.identity.sudo,'-n','--'] if system in {'FreeBSD','NetBSD','OpenBSD'} else []
             self.assertEqual(call.args[1],prefix+['/admitted/lurker','create','/owned/image','0.5'])
 
     def test_netbsd_refuses_an_unassigned_sudo_before_dispatch(self):

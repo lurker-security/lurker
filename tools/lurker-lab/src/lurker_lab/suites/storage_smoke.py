@@ -15,6 +15,9 @@ from .linux_guard import root_path as linux_root_path
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .netbsd_guard import root_path as netbsd_root_path
+from .openbsd_crypto_chain import openbsd_chain_matches
+from .openbsd_fixture_case import OpenBSDStorageFixture
+from .openbsd_guard import root_path as openbsd_root_path
 from .opensuse_ufs2 import verify_leap_rpm, verify_ufs_drivers
 from .opensuse_ufs2_access import unrelated_account, verify_reopened_access
 from .pkg_guard import root_path as freebsd_root_path
@@ -62,6 +65,7 @@ def storage_original_command_terminal(result):
 def storage_default_backend_matches(profile,system='Linux',*,luks_format='luks2'):
     if system=='FreeBSD':return freebsd_backend_matches(profile)
     if system=='NetBSD':return netbsd_backend_matches(profile)
+    if system=='OpenBSD':return profile == {'backend': 'softraid', 'image_bytes': 536870912}
     if (not isinstance(profile,dict) or profile.get('format')!=luks_format
             or profile.get('cipher')!='aes-xts-plain64' or profile.get('key_bits')!=512):
         return False
@@ -98,6 +102,7 @@ def helper_opened_source_matches(result,chain,phase):
 def storage_open_chain_matches(chain,claim,identity):
     if identity.system=='FreeBSD':return freebsd_chain_matches(chain,claim,identity)
     if identity.system=='NetBSD':return netbsd_chain_matches(chain,claim,identity.boot)
+    if identity.system=='OpenBSD':return openbsd_chain_matches(chain,claim,identity.boot)
     try:
         route=claim.get('filesystem',{'type':'btrfs'})
         kind=route['type'];filesystem=chain[kind];mount=chain['mount'];mapper=chain['mapper']
@@ -132,7 +137,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     case.guard();expected=storage_case_recipe(identity.host_id,case.recipe.get('id'),
                                              filesystem=case.recipe['parameters'].get('filesystem_option'),
                                              backend=case.recipe['parameters']['profile']['backend'])
-    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid() or identity.system not in {'Linux','FreeBSD','NetBSD'}
+    if (os.geteuid()==0 or os.getuid()!=os.geteuid() or identity.uid!=os.getuid()
+            or identity.system not in {'Linux','FreeBSD','NetBSD','OpenBSD'}
             or platform.system()!=identity.system or case.status!='PASS' or case.retained
             or json_bytes(case.recipe)!=json_bytes(expected) or case.planned['key']!=expected['key']):
         raise ValueError('installed storage lifecycle requires its original frozen assigned native recipe')
@@ -202,7 +208,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
     fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 or l05 else {}
-    fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture}
+    fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture,
+                'OpenBSD': OpenBSDStorageFixture}
     try:fixture=fixtures[identity.system](case,inputs,identity,environment,owner,**fixture_options)
     except (OSError,ValueError):
         case.block('setup',{'capability':'protected-os-python','problem':'native-storage-authority-unavailable'})
@@ -233,7 +240,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         case.check('created-backend-match',storage_default_backend_matches(
             profile,identity.system,luks_format=bound.get('luks_format','luks2')))
         if configured_close:
-            root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path, 'NetBSD': netbsd_root_path}[identity.system]
+            root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path, 'NetBSD': netbsd_root_path,
+                         'OpenBSD': openbsd_root_path}[identity.system]
             try:
                 protected = mount_root_metadata(root_path(bound['source_parent'], True).lstat())
             except (OSError, ValueError):
@@ -292,7 +300,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')
             release = released['state']['release']
             resources = {'Linux': ('kernel_loops',), 'FreeBSD': ('kernel_mds',),
-                         'NetBSD': ('kernel_vnodes', 'kernel_cgd')}[identity.system]
+                         'NetBSD': ('kernel_vnodes', 'kernel_cgd'), 'OpenBSD': ('kernel_vnodes', 'kernel_softraid')}[identity.system]
             case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
                        and all(release[name] == 0 for name in (*resources, 'process_references')))
             if l05:
