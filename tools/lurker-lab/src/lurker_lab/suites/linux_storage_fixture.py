@@ -119,7 +119,8 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     route_field={'filesystem':route} if kind!='btrfs' else {}
-    if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and (allow_metadata or allow_ufs)
+    if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and allow_metadata
+            or luks_format == 'luks1' and kind == 'ufs1'
             or luks_format == 'tcrypt' and kind != 'btrfs'):
         raise ValueError('installed storage format is outside its frozen fixture route')
     if configured_close and (kind != 'btrfs' or luks_format != 'luks2' or allow_metadata):
@@ -209,7 +210,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             if kind in ('ext4', 'xfs', 'ntfs', 'exfat'):
                 chain = observe_linux_storage(chain_request, native_filesystem=kind, luks_format=luks_format)
             elif route_field:
-                chain = observe_linux_storage(chain_request, allow_ufs=True)
+                chain = observe_linux_storage(chain_request, allow_ufs=True, luks_format=luks_format)
             else:
                 chain = observe_linux_storage(chain_request, luks_format=luks_format)
             if (profile!=chain['profile'] or mounted['root']['uid']!=owner['uid'] or mounted['root']['gid']!=claim['gid']

@@ -182,7 +182,7 @@ class FrozenNativeStorageSourceControls(unittest.TestCase):
         self.assertIn('def observe_linux_ufs2(', source)
         self.assertNotIn('def observe_linux_ufs2(', administrator_storage_source())
 
-    def test_luks1_program_includes_its_reader_and_rejects_ufs_routes(self):
+    def test_luks1_program_includes_its_reader_and_the_selected_ufs2_observer(self):
         source = administrator_storage_source(luks_format='luks1')
         compile(source, '<native-luks1-storage>', 'exec')
         self.assertIn('def read_luks1_profile(', source)
@@ -191,9 +191,12 @@ class FrozenNativeStorageSourceControls(unittest.TestCase):
             program = administrator_storage_source(luks_format='luks1', native_filesystem=filesystem)
             compile(program, '<native-luks1-block-storage>', 'exec')
             self.assertIn(f'def linux_{filesystem}_identity(', program)
-        for options in ({'allow_ufs': True}, {'native_filesystem': 'ufs2'}):
-            with self.assertRaises(ValueError):
-                administrator_storage_source(luks_format='luks1', **options)
+        ufs2 = administrator_storage_source(luks_format='luks1', allow_ufs=True)
+        compile(ufs2, '<native-luks1-ufs2-storage>', 'exec')
+        self.assertIn('def read_luks1_profile(', ufs2)
+        self.assertIn('def observe_linux_ufs2(', ufs2)
+        with self.assertRaises(ValueError):
+            administrator_storage_source(luks_format='tcrypt', allow_ufs=True)
 
 
 class LinuxStorageRouteTests(unittest.TestCase):

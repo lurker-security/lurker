@@ -164,12 +164,12 @@ class StorageFixtureControls(unittest.TestCase):
                 storage_fixture_operation(request | change, allow_metadata=True)
         self.assertEqual(storage_fixture_operation(request | {'action': 'retire'}, allow_metadata=True)['state']['status'], 'retired')
 
-    def test_ufs2_close_proves_the_original_driver_is_terminal_before_release(self):
+    def test_luks1_ufs2_close_proves_the_original_driver_is_terminal_before_release(self):
         self.owner['host_id'] = 'fedora'
         request = self.request | {'filesystem': {'type': 'ufs2', 'driver_sha256': 'a' * 64}}
 
         def action(name):
-            return storage_fixture_operation(request | {'action': name}, allow_ufs=True)
+            return storage_fixture_operation(request | {'action': name}, allow_ufs=True, luks_format='luks1')
 
         claim = action('prepare')['claim']
         Path(claim['image']).write_bytes(b'inert')
@@ -185,9 +185,10 @@ class StorageFixtureControls(unittest.TestCase):
         prefix = 'lurker_lab.suites.linux_storage_fixture.'
         with (patch(prefix+'linux_mount_identity', return_value=mount),
               patch(prefix+'linux_profile_mapper', return_value=mapper),
-              patch(prefix+'observe_linux_storage', return_value=chain),
+              patch(prefix+'observe_linux_storage', return_value=chain) as observe,
               patch(prefix+'linux_process_stat', return_value=process | {'state': 'S'}) as driver):
             action('observe-open-write')
+            self.assertEqual(observe.call_args.kwargs, {'allow_ufs': True, 'luks_format': 'luks1'})
             with self.assertRaisesRegex(ValueError, 'driver remains'):
                 action('observe-close-write')
             self.assertEqual(action('inspect')['state']['status'], 'open')
@@ -199,9 +200,10 @@ class StorageFixtureControls(unittest.TestCase):
 
 class FrozenStorageFixtureControls(unittest.TestCase):
     def test_luks1_program_includes_one_header_reader(self):
-        program = administrator_storage_fixture_source(luks_format='luks1')
-        compile(program, '<installed-luks1-fixture>', 'exec')
-        self.assertEqual(program.count('def read_luks1_profile('), 1)
+        for allow_ufs in (False, True):
+            program = administrator_storage_fixture_source(luks_format='luks1', allow_ufs=allow_ufs)
+            compile(program, '<installed-luks1-fixture>', 'exec')
+            self.assertEqual(program.count('def read_luks1_profile('), 1)
 
     def test_tcrypt_program_includes_the_fixed_geometry_reader(self):
         program = administrator_storage_fixture_source(luks_format='tcrypt')
