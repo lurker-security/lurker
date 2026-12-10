@@ -113,6 +113,8 @@ Repeat pilot `pilot-20261210T003844Z-c9555cf0` used the same Mac boot, setup rec
 
 Stock Fedora pilot `pilot-20261210T002513Z-fc51ee93` used product `63b6c378` and suite `e0ae7b45`. R02 passed on gocryptfs, CryFS, and Cryptomator. Each case verified the two preferences writes, the unchanged sentinel, and the final file count on the original Btrfs backing. Ten cases passed. E01 was blocked because the pinned Bitcoin PDF was absent. The pilot restored the initial package state and released the host lock. Offline replay reproduced all seven report files.
 
+Stock Arch pilot `pilot-20261210T004440Z-3bf12d0e` used product `37e41152` and suite `2cb8a9cf`. It verified R03 worker loss and recovery on gocryptfs and CryFS. The Cryptomator case reopened the vault after the worker stopped. SQLite then reported that it could not open the database. The suite had saved the committed database and WAL bytes before this check. Twelve cases passed and one failed. The pilot restored the initial package state, released the host lock, and reproduced its reports offline.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
