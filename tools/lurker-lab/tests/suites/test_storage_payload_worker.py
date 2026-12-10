@@ -135,7 +135,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
 
     def test_tcrypt_native_block_profiles_bind_the_exact_filesystem(self):
         original = self.value
-        for filesystem in ('ext4', 'xfs', 'exfat'):
+        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
             self.value = json.loads(json.dumps(original))
             self.value['profile'] = f'installed-linux-tcrypt-{filesystem}-v1'
             request = self.value['chain_request']
@@ -148,7 +148,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
                 self.load()
             chain['profile'] = {'format': 'tcrypt', 'payload_bytes': 512 * 1024**2 - 256 * 1024}
             self.assertEqual(self.load(), self.value)
-            request['filesystem'] = {'type': 'ntfs'}
+            request['filesystem'] = {'type': 'ufs1'}
             with self.assertRaises(ValueError):
                 self.load()
 

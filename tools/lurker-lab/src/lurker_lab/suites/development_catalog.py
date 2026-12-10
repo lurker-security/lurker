@@ -356,7 +356,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(tagged_mount_recipe(host))
         if suite == "linux-ntfs":
             additions.append(storage_case_recipe(host, 'L04'))
-            additions.extend(storage_case_recipe(host, 'V01', filesystem='ntfs', backend=backend) for backend in ('luks', 'luks1'))
+            additions.extend(storage_case_recipe(host, 'V01', filesystem='ntfs', backend=backend)
+                             for backend in ('luks', 'luks1', 'veracrypt'))
         if suite == "linux-exfat":
             additions.extend(linux_block_file_recipe(host, 'exfat', backend=backend) for backend in ('luks', 'luks1', 'veracrypt'))
         if suite in {'linux-ntfs', 'linux-exfat'}:

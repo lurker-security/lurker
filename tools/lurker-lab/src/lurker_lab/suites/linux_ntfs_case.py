@@ -9,7 +9,7 @@ from .storage_recipe import storage_smoke_recipe
 
 
 def linux_ntfs_recipe(host, identifier='L04', *, backend='luks'):
-    if (host not in LINUX or identifier not in {'L04', 'V01'} or backend not in {'luks', 'luks1'}
+    if (host not in LINUX or identifier not in {'L04', 'V01'} or backend not in {'luks', 'luks1', 'veracrypt'}
             or identifier == 'L04' and backend != 'luks'):
         raise ValueError('The native NTFS lifecycle requires an assigned Linux case')
     recipe = storage_smoke_recipe(host, 'S03')
@@ -18,7 +18,7 @@ def linux_ntfs_recipe(host, identifier='L04', *, backend='luks'):
     parameters = recipe['parameters']
     parameters.update(create_selection='explicit-native-cli', filesystem_option='ntfs', mount_driver='native-kernel')
     parameters['profile'].update(backend=backend, filesystem='ntfs', native_filesystem='ntfs')
-    if backend == 'luks1':
+    if backend != 'luks':
         parameters['create_profile'] = {'backend': backend, 'cipher': 'aes'}
     checks = []
     for item in recipe['assertions']:

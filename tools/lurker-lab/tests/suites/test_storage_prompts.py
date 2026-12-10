@@ -67,7 +67,7 @@ class StoragePromptControls(unittest.TestCase):
 
     def test_explicit_veracrypt_create_keeps_the_private_terminal_bound_to_its_filesystem(self):
         context = self.context() | {'create_profile': {'backend': 'veracrypt', 'cipher': 'aes'}}
-        for filesystem in ('ext4', 'xfs', 'exfat'):
+        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
             selected = context | {'filesystem': filesystem}
             self.assertEqual(validate_linux_prompt_context(selected), selected)
             self.assertEqual(storage_prompt_sequence(selected),

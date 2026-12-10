@@ -71,7 +71,7 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertIn('btrfs-feature-observations-recorded', row['assertions'])
 
     def test_linux_veracrypt_block_file_selections_keep_the_frozen_filesystem(self):
-        for filesystem in ('ext4', 'xfs', 'exfat'):
+        for filesystem in ('ext4', 'xfs', 'exfat', 'ntfs'):
             catalog, rows = development_catalog(sorted(LINUX), '1' * 64, self.registered, suite=f'linux-{filesystem}')
             routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/' in row['key']]
             self.assertEqual({row['key'] for row in routes}, {
@@ -80,7 +80,11 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertIn(row['key'], storage_scope_keys(row['host']))
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['filesystem_option'], filesystem)
-                self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', f'kernel.module.{filesystem}'})
+                if filesystem == 'ntfs':
+                    self.assertIn('native-ntfs-ready', row['assertions'])
+                    self.assertIn('verify-ntfs-unrelated-access-denied', row['assertions'])
+                else:
+                    self.assertEqual(required_capabilities(recipe), {'kernel.module.dm_crypt', f'kernel.module.{filesystem}'})
 
     def test_directory_metadata_selects_the_default_backing_for_each_reader(self):
         hosts = sorted(DIRECTORY_METADATA_HOSTS)
