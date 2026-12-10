@@ -80,11 +80,18 @@ def main():
     def listing():
         return json.loads(run([prefix / 'bin/lurker-helper', 'list-native']))
 
-    def mounted_session():
-        rows = json.loads(run([prefix / 'libexec/lurker/backends/lurker-dragonfly-native', 'mounts']))
-        rows = [row for row in rows if row['target'] == str(target) and row['filesystem'] == 'fuse']
+    def native_mounts():
+        return json.loads(run([prefix / 'libexec/lurker/backends/lurker-dragonfly-native', 'mounts']))
+
+    def owned_mount():
+        rows = [row for row in native_mounts() if row['target'] == str(target) and row['filesystem'] == 'fuse'
+                and row.get('readonly') is False and row.get('fsid')]
         check('one native target', len(rows) == 1)
-        return json.loads(run(['sudo', '-n', '/bin/cat', Path(rows[0]['source']).parent / 'session.json']))
+        return rows[0]
+
+    def same_native_mount(original):
+        rows = [row for row in native_mounts() if row.get('fsid') == original['fsid']]
+        return len(rows) == 1 and all(rows[0].get(key) == original[key] for key in ('source', 'filesystem', 'readonly'))
 
     def mount():
         helper('mount', source=str(source), mountpoint=str(target), passphrase=secret)
@@ -106,18 +113,20 @@ def main():
         check('public target refusal leaves no empty session', active() == before)
         target.chmod(0o700)
         mount()
+        source_replacement_mount = owned_mount()
         original_source = source.stat()
         moved = fixture / 'moved'
         cipher.rename(moved)
         cipher.mkdir(mode=0o700)
         source.mkdir(mode=0o700)
         replacement = source.stat()
-        payload = os.urandom(65536)
+        payload = bytes(range(256)) * 256
         with (target / 'application').open('xb') as stream:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
         helper('unmount', ok=False, target=str(source))
+        check('source replacement preserves the native FSID', same_native_mount(source_replacement_mount))
         check('source replacement does not replace the live mount', (target / 'application').read_bytes() == payload)
         helper('unmount', target=str(target))
         check('replacement source untouched', source.stat().st_ino == replacement.st_ino and not list(source.iterdir()))
@@ -127,18 +136,21 @@ def main():
         check('original source restored', source.stat().st_ino == original_source.st_ino)
         mount()
         check('held source preserved ciphertext across ancestor rename', (target / 'application').read_bytes() == payload)
+        target_replacement_mount = owned_mount()
         moved_plain = fixture / 'moved-plain'
         plain.rename(moved_plain)
         plain.mkdir(mode=0o700)
         target.mkdir(mode=0o700)
         (target / 'sentinel').write_bytes(b'replacement target\n')
         helper('unmount', ok=False, target=str(target))
+        check('target replacement preserves the native FSID', same_native_mount(target_replacement_mount))
         helper('unmount', target=str(source))
         check('old target replacement untouched', (target / 'sentinel').read_bytes() == b'replacement target\n')
         target = moved_plain / 'mount'
         mount()
         check('target ancestor rename retains original data', (target / 'application').read_bytes() == payload)
-        template = mounted_session()
+        mounted = owned_mount()
+        template = json.loads(run(['sudo', '-n', '/bin/cat', Path(mounted['source']).parent / 'session.json']))
         helper('unmount', target=str(target))
 
         # Deterministic negative input to the actual supervisor. This is an
@@ -156,13 +168,15 @@ def main():
         run(['sudo', '-n', '/usr/bin/install', '-d', '-o', 'root', '-g', 'wheel', '-m', '0700', negative])
         run(['sudo', '-n', '/usr/bin/install', '-o', 'root', '-g', 'wheel', '-m', '0600',
              local_record, negative / 'session.json'])
+        before_refusal = native_mounts()
         run(['sudo', '-n', prefix / 'bin/lurker-helper', '--lurker-folder-supervisor', negative,
              prefix / 'libexec/lurker/backends/gocryptfs', 'mount'], (secret + '\n').encode(), expected=1)
         result = json.loads(run(['sudo', '-n', '/bin/cat', negative / 'backend-result.json']))
         check('prepare refusal is an unsuccessful backend result', result['code'] is None
               and result['signal'] is None and result['closed_ack'] is False)
         files = run(['sudo', '-n', '/bin/ls', '-1', negative]).decode().splitlines()
-        check('prepare refusal starts no backend or native mount', set(files) == {'session.json', 'backend-result.json'})
+        check('prepare refusal starts no backend or native mount', set(files) == {'session.json', 'backend-result.json'}
+              and native_mounts() == before_refusal)
         response = helper('unmount', ok=False, target=str(target))
         check('failed startup is archived without claiming clean close', 'Failed unmounted startup retained' in json.dumps(response)
               and negative.name not in active())
