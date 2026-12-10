@@ -38,7 +38,6 @@ OBSERVE_FEATURES = {'btrfs': observe_btrfs_features, 'ext4': observe_ext4_featur
 
 def luks_device_recipe(host, filesystem, *, backend='luks'):
     if (host not in LINUX or filesystem not in OBSERVE_FEATURES or backend not in FORMATS
-            or backend == 'veracrypt' and filesystem == 'ufs1'
             or filesystem == 'ufs1' and host not in UFS1_DEVICE_HOSTS):
         raise ValueError('Encrypted device storage requires an assigned native Linux filesystem and backend')
     luks_format = FORMATS[backend]
@@ -186,7 +185,7 @@ def linux_luks_device(case, inputs, identity, state, archive, owner):
         profile = (fixture.observe('profile') or {}).get('profile')
         geometry = profile if not veracrypt or profile is None else {name: profile[name] for name in ('format', 'payload_bytes')}
         case.check(f'device-{luks_format}-profile-match', storage_default_backend_matches(geometry, luks_format=luks_format)
-                   and (filesystem != 'ufs1' or profile['sector_bytes'] == 512))
+                   and (filesystem != 'ufs1' or veracrypt or profile['sector_bytes'] == 512))
         for index, phase in enumerate(PHASES):
             case.check('device-identity-before-open-' + phase, fixture.observe('closed') == closed)
             open_type = backend if phase == 'write' else 'auto'
