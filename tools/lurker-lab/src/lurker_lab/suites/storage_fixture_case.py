@@ -122,13 +122,13 @@ class LinuxStorageFixture(StorageFixture):
             if ufs2_driver_sha256 is not None:
                 raise ValueError('default Linux storage case cannot select a UFS2 driver')
             self.filesystem_route=None
-        elif selected in {'ufs1','ufs2','ext4','xfs'}:
+        elif selected in {'ufs1','ufs2','ext4','xfs','ntfs'}:
             route={'type':selected}
             if selected=='ufs2' or ufs2_driver_sha256 is not None:
                 route['driver_sha256']=ufs2_driver_sha256
             self.filesystem_route=linux_storage_route({'filesystem':route},owner,
                                                        allow_ufs=selected in {'ufs1','ufs2'},
-                                                       native_filesystem=selected if selected in {'ext4','xfs'} else None)
+                                                       native_filesystem=selected if selected in {'ext4','xfs','ntfs'} else None)
         else:
             raise ValueError('installed Linux storage requires a supported frozen filesystem')
         self.case,self.inputs,self.identity=case,inputs,identity
@@ -141,7 +141,7 @@ class LinuxStorageFixture(StorageFixture):
     def source_program(self):
         kind = self.filesystem_route['type'] if self.filesystem_route else None
         return administrator_storage_fixture_source(allow_ufs=kind in {'ufs1','ufs2'},
-                                                    native_filesystem=kind if kind in {'ext4','xfs'} else None,
+                                                    native_filesystem=kind if kind in {'ext4','xfs','ntfs'} else None,
                                                     allow_metadata=self.metadata_profile is not None,
                                                     luks_format=self.luks_format, configured_close=self.configured_close)
 

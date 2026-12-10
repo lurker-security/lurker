@@ -206,7 +206,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
             finally:os.close(mount_descriptor)
             chain_request={'schema':1,'lock':owner,'image':claim['image'],'expected_image':source,
                            'loop':mapper['loop'],'mountpoint':claim['mountpoint'],'expected_mount':mounted,**route_field}
-            if kind in ('ext4', 'xfs'):
+            if kind in ('ext4', 'xfs', 'ntfs'):
                 chain = observe_linux_storage(chain_request, native_filesystem=kind, luks_format=luks_format)
             elif route_field:
                 chain = observe_linux_storage(chain_request, allow_ufs=True)

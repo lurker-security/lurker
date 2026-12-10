@@ -33,4 +33,7 @@ def decode_ntfs_boot_sector(data, mapper_bytes):
 
 
 def linux_ntfs_identity(mount, mapper):
-    return observe_mapper_superblock(mount, mapper, 'ntfs3', decode_ntfs_boot_sector, offset=0, size=512)
+    filesystem = mount['filesystem']
+    if filesystem not in {'ntfs3', 'ntfs'}:
+        raise ValueError('Linux NTFS requires a native kernel filesystem')
+    return observe_mapper_superblock(mount, mapper, filesystem, decode_ntfs_boot_sector, offset=0, size=512)

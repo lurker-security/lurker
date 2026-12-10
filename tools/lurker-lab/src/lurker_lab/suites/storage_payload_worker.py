@@ -206,7 +206,11 @@ def run_storage_payload(manifest,result):
             probe = NativeMountProbe(compiled)
     observed=chain('before')
     mount=observed['mount']
-    labels={'fuse','fuse.ufs'} if policy.get('ufs')=='ufs2' else {policy['filesystem']}
+    labels = {policy['filesystem']}
+    if policy.get('ufs') == 'ufs2':
+        labels = {'fuse', 'fuse.ufs'}
+    elif policy['filesystem'] == 'ntfs':
+        labels.add('ntfs3')
     if (mount['filesystem'] not in labels or mount['readonly'] or mount['root']['uid']!=os.getuid()
             or mount['root']['gid']!=os.getgid() or mount['root']['mode']!=0o40700):
         raise ValueError('encrypted mounted payload root lacks its private writable caller identity')
