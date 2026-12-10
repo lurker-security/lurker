@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `400facfd`, `--suite implemented` selects 347 case keys. The full set of development selections registers 691 unique keys. It includes 25 of the 30 required R02 routes and nine of the ten required R04 routes. The implemented R04 routes need native verification. DragonFly BSD still needs an R04 recipe. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `6965a7e8`, `--suite implemented` selects 349 case keys. The full set of development selections registers 695 unique keys. It includes R01 and R04 on all ten required hosts and 25 of the 30 required R02 routes. The remaining native results are open. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
@@ -62,6 +62,8 @@ The following pilots passed B01–B06, S01, and E01. Use each round's package an
 The Gentoo package cycle passed. D06 remains open. The stock kernel has UFS write support disabled. The standing host has writable UFS and insufficient free space for a fresh release build.
 
 Stock OpenBSD pilot `pilot-20261209T173417Z-4b4f8731` used product `d05832e0` and suite `78fa50cf`. The Rust release build completed. During B04, the private VeraCrypt build used wxWidgets with Secret Service support. This added a runtime dependency chain through `libsecret` and GLib to `/usr/local/lib/libffi.so.2.7`. The product packaging check refused that path. B05, B06, and the installed cases stayed blocked. The host released its lock with clean state. A separate configure check with `--disable-secretstore` removed the Secret Service link flags. The full native package cycle remains open.
+
+Stock OpenBSD pilot `pilot-20261210T012406Z-af22acdc` used product `f90f32c3` and suite `400facfd`. B04 stopped before the build because the CryFS build requires `uv`. B02 and B03 also recorded separate failures in the product source tests. The host released its lock with clean state. Suite `af87536e` adds `uv` to OpenBSD setup. Stock Apply verified native `uv` version `0.13.4` on the same guest.
 
 ### Installed application cases
 
@@ -119,7 +121,11 @@ Stock Arch pilot `pilot-20261210T011152Z-4713138a` used the same product `37e411
 
 Stock Fedora pilot `pilot-20261210T005333Z-d9f585a4` used product `63b6c378` and suite `87c01e3b`. Ten cases passed, three failed, and one was blocked. Cryptomator reproduced the R03 SQLite open failure. The R04 script also tried to read `sudo`, which the login user could only execute. R04 stopped before it requested the configured close. The lab verified and released the original test mount, restored the initial package state, and released the host lock. Suite `1aaffd7b` checks permission to execute `sudo`. The original report remains available for offline replay.
 
+The Fedora repeat `pilot-20261210T012914Z-a15d7fd5` used the same product and suite `1aaffd7b`. R04 passed the busy refusal and the later close with no prompt. Thirteen of fourteen cases passed. The Cryptomator R03 case still failed at SQLite open. The pilot restored the initial package state and released the lock. Offline replay reproduced the report.
+
 Stock FreeBSD pilot `pilot-20261210T004110Z-4796cf18` used product `ff6bfb9f` and suite `29088492`. The suite expected `fusefs` for the R02 CryFS mount. FreeBSD reported `fusefs.cryfs`. The worker stopped before it published the host report, so the 31 planned case results remain missing in that report. The lab verified the original mount, retired its backing image, restored the initial package state, detached the assigned test disk, and released the host lock. Suite `fb8cbc8d` accepts the assigned FUSE subtype and records an unverified mount as a case failure. Native results are still open.
+
+Stock FreeBSD repeat `pilot-20261210T013917Z-339a70c6` used the same product and suite `fb8cbc8d`. R01 passed. R02 passed on CryFS and Cryptomator. FreeBSD shortened the gocryptfs filesystem type to `fusefs.gocryptf`. The suite published the case failure and retained the mount. The lab verified the original fixture, closed it, restored the initial package state, and released the host lock. Suite `4e72f4f2` accepts the native 15-byte type name for the assigned backend. The corrected result remains open.
 
 Stock NetBSD pilot `pilot-20261210T010507Z-c89ddee2` used product `29af1edf` and suite `257cacb7`. R01 passed. In R04, the mounted payload script used the ordinary CGD fixture settings for the configured-close mount. The observer refused the request before the suite tried the close. Eight cases passed, two failed, and one was blocked. The lab verified the original CGD mount, closed and retired its fixture, restored the initial package state, and released the host lock. Suite `7a4f9c7a` passes the configured-close settings to the mounted payload script. Native R04 acceptance remains open.
 
