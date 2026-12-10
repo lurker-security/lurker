@@ -81,6 +81,8 @@ Stock OpenBSD pilot `pilot-20261210T012406Z-af22acdc` used product `f90f32c3` an
 
 Stock OpenBSD repeat `pilot-20261210T021923Z-025fcf3a` used the same product and suite `af87536e`. Setup passed with `uv`. B04 built the Rust release and then stopped when product packaging rejected `/usr/local/lib/libffi.so.2.7` for VeraCrypt. B02 and B03 again failed in the product source tests. The result contains two passes, three failures, and six blocked cases. The host released its lock. Offline replay reproduced all seven report files.
 
+A separate stock OpenBSD control used the archived CLI build from product `829a66f6`. Both softraid CRYPTO and RAID1C refused one wrong password with native status 1. The kernel reported an incorrect key or passphrase for both vaults. The file hashes and native inventories stayed the same. Both vaults reopened with their correct passwords and closed normally. The control retired its files and released its lock. Suite `761ae454` uses the observed diagnostic for the installed softraid V04 case. The native package failure still blocks the installed case.
+
 ### Installed application cases
 
 | Cases | Work and acceptance |
