@@ -13,6 +13,7 @@ from .macos_state import disk_identity, uuid_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mount_probe import NativeMountProbe
 from .mounted_identity import MountGuard
+from .mounted_namespace import run_namespace_phase
 from .mounted_payload import PayloadFailure, run_payload_phase
 from .payload_inputs import load_payload_inputs
 
@@ -51,7 +52,7 @@ def run_phase(request):
     if (platform.system() != 'Darwin' or os.getuid() != os.geteuid() or os.getuid() <= 0
             or not isinstance(request, dict) or set(request) not in (required, required | {'compiled'})
             or type(request['schema']) is not int or request['schema'] != 1
-            or request['phase'] not in {'write', 'append', 'verify'}):
+            or request['phase'] not in {'write', 'append', 'verify', 'namespace'}):
         raise ValueError('Mac payload phase requires the assigned login user and fixed input schema')
     mount = request['mount']
     if (not isinstance(mount, dict) or mount.get('mountpoint') in (None, '/')
@@ -60,7 +61,7 @@ def run_phase(request):
         raise ValueError('Mac payload mount must belong to the private test work directory')
     source = load_payload_inputs(request['inputs'])
     if 'compiled' in request:
-        if (mount.get('system') != 'Darwin' or mount.get('filesystem') not in {'fuse-t', 'macfuse'}
+        if (request['phase'] == 'namespace' or mount.get('system') != 'Darwin' or mount.get('filesystem') not in {'fuse-t', 'macfuse'}
                 or mount.get('readonly') is not False):
             raise ValueError('Mac FUSE payload requires a writable native mount identity')
         probe, expected = NativeMountProbe(request['compiled']), mount
@@ -74,6 +75,8 @@ def run_phase(request):
         finally:
             os.close(descriptor)
     with MountGuard(mount['mountpoint'], expected, os.getuid(), probe=probe) as guard:
+        if request['phase'] == 'namespace':
+            return run_namespace_phase(guard, source, 'write', request['journal'])
         return run_payload_phase(guard, source, request['phase'], request['journal'])
 
 
