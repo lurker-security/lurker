@@ -105,6 +105,8 @@ Three stock Fedora pilots passed all nine planned cases per run with product `63
 
 Standing NetBSD pilot `pilot-20261209T202036Z-773d2b68` passed the V09 CGD metadata case and nine other cases. N03 and N04 remained blocked. The host socket buffer limit was 262144 bytes. Both cases require 4194304 bytes. The pilot restored the initial package state and released the host lock. It used product `29af1edf` and suite `64f3faaf`. Offline replay reproduced all seven report files.
 
+Standing Mac pilot `pilot-20261209T234625Z-9447998b` used product `ff6bfb9f` and suite `ce2d5dcc`. It passed eight cases. The three R02 cases passed APFS backing and FSKit mount checks, then failed the first preferences file count. The pilot released all three mounts and the host lock. Earlier native payload runs recorded AppleDouble metadata on the same three directory engines. Suite `9b81f583` checks valid sidecars for the two published files. Confirm the correction in a native repeat.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
