@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.linux_directory_payload import linux_directory_payload
+from lurker_lab.suites.linux_directory_lifecycle import directory_payload_receipt
 
 
 class LinuxDirectoryPayloadTests(unittest.TestCase):
@@ -36,3 +37,16 @@ class LinuxDirectoryPayloadTests(unittest.TestCase):
             phase.assert_called_once_with(original.return_value.__enter__.return_value, {'page.txt': b'p'}, 'write',
                                           work / 'directory-payload-namespace')
             self.assertEqual(actual, {'schema': 1, 'pid': os.getpid(), 'uid': os.getuid(), 'gid': os.getgid(), 'receipt': receipt})
+
+    def test_the_receipt_preserves_the_first_failed_namespace_action(self):
+        mount = {'mount_id': '67'}
+        entries = [{'id': 'protected-before', 'status': 'FAIL', 'mount_before': mount}]
+        receipt = {'phase': 'namespace', 'mount': mount, 'uid': 1024, 'gid': 1025, 'actions': entries,
+                   'status': 'FAIL', 'first_failure': 'protected-before'}
+        envelope = {'schema': 1, 'pid': 34, 'uid': 1024, 'gid': 1025, 'receipt': receipt}
+        observed = {'process': {'pid': 34}, 'exit': 1}
+        self.assertEqual(directory_payload_receipt(envelope, observed, mount, 'namespace', 1024, 1025), entries)
+        with self.assertRaisesRegex(ValueError, 'assigned worker'):
+            directory_payload_receipt(envelope | {'pid': 35}, observed, mount, 'namespace', 1024, 1025)
+        with self.assertRaisesRegex(ValueError, 'terminal state'):
+            directory_payload_receipt(envelope, observed | {'exit': 0}, mount, 'namespace', 1024, 1025)
