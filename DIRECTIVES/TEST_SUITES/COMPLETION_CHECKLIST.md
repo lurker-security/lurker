@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `38072a94`, `--suite implemented` selects 351 case keys. The full set of development selections registers 746 unique keys. It includes S03, S04, and R01 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, six Linux R06 routes, the R07 CryFS route on each host, and all 25 required R08 keys. R07 and R08 each have a separate policy block for negative tests on the shared Mac. Native results remain open for some routes. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `bb8c40c2`, `--suite implemented` selects 351 case keys. The full set of development selections registers 752 unique keys. It includes S03, S04, and R01 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, six Linux R06 routes, the R07 CryFS route on each host, all 25 required R08 keys, and the six Linux L04 kernel NTFS routes. R07 and R08 each have a separate policy block for negative tests on the shared Mac. Native results remain open for some routes. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
