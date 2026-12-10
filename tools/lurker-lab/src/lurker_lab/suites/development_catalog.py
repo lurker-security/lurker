@@ -8,6 +8,7 @@ from .catalog import LINUX, bounded_close_recipe, pilot_catalog
 from .linux_folder_recovery import linux_folder_recovery_recipe
 from .linux_preferences import linux_preferences_recipe
 from .freebsd_preferences import BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_preferences_recipe
+from .dragonfly_preferences import dragonfly_preferences_recipe
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe
@@ -160,6 +161,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(netbsd_preferences_recipe())
             if host == 'openbsd':
                 additions.append(openbsd_preferences_recipe())
+            if host == 'dragonflybsd':
+                additions.extend(dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
         if suite == "linux-btrfs":

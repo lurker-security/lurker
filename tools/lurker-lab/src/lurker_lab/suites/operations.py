@@ -45,6 +45,7 @@ from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences
 from .linux_folder_recovery import OPERATION as LINUX_FOLDER_RECOVERY, linux_folder_recovery_case
 from .linux_preferences import OPERATION as LINUX_PREFERENCES, linux_preferences_case
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
+from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
 from .netbsd_install import cycle_netbsd, install_netbsd
@@ -97,7 +98,7 @@ def supported_operations(host_id):
         raise ValueError("unknown native case host")
     result = set(SOURCE) | set(FILE) | {"release-build"}
     if host_id == "dragonflybsd":
-        result.update({DRAGONFLY_GO_ABI, 'cli-storage', 'helper-storage', 'sqlite-profile'})
+        result.update({DRAGONFLY_GO_ABI, DRAGONFLY_PREFERENCES, 'cli-storage', 'helper-storage', 'sqlite-profile'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id in STORAGE_OPTION_HOSTS:
@@ -140,6 +141,8 @@ def execute_case(case, context):
         return SOURCE[operation](case, inputs)
     if operation == DRAGONFLY_GO_ABI:
         return run_dragonfly_abi(case, inputs, identity, context["roots"])
+    if operation == DRAGONFLY_PREFERENCES:
+        return dragonfly_preferences_case(case, inputs, identity, state, context["lock"])
     if operation == "gentoo-ufs1-device":
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == FREEBSD_GELI_PROFILE:

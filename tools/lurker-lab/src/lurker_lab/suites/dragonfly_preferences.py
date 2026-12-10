@@ -1,0 +1,85 @@
+"""Run R02 with the installed DragonFly directory engines on plain HAMMER2."""
+
+import os
+import platform
+
+from .directory_preferences import DirectoryPreferences, directory_preferences_recipe
+from .dragonfly_plain_hammer2 import administrator_dragonfly_plain_hammer2_source
+from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
+from .mount_paths import mount_root_metadata
+from .mount_probe import case_mount_probe
+from .pkg_guard import root_path
+from .pkg_program import administrator_python
+from .qualification_scope import DIRECTORY_ENGINES
+
+
+OPERATION = 'dragonfly-preferences'
+
+
+def dragonfly_preferences_recipe(backend):
+    if backend not in DIRECTORY_ENGINES:
+        raise ValueError('DragonFly R02 requires an assigned directory engine')
+    return directory_preferences_recipe('dragonflybsd', backend, 'hammer2', OPERATION)
+
+
+class DragonFlyPreferences(DirectoryPreferences):
+    filesystem = 'hammer2'
+
+    def __init__(self, case, inputs, identity, state, owner):
+        super().__init__(case, inputs, identity, state, owner)
+        if self.cli != '/usr/local/bin/lurker':
+            raise ValueError('DragonFly preferences require the native installed CLI')
+        try:
+            if identity.sudo != '/usr/local/bin/sudo' or not os.access(root_path(identity.sudo, single=True), os.X_OK):
+                raise ValueError('DragonFly preferences require native executable sudo')
+            self.sudo = identity.sudo
+            self.admin = administrator_python()
+        except (OSError, ValueError) as error:
+            case.block('setup', {'capability': 'dragonfly.hammer2-preferences-tools', 'problem': str(error)})
+        self.program = administrator_dragonfly_plain_hammer2_source()
+        self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
+        _, self.point = dragonfly_preferences_paths(self.transaction)
+        self.read = dragonfly_preferences_observer(owner, self.transaction)
+        self.probe.dragonfly_authority = self.observe_native_mount
+
+    def cli_argv(self, action, operands):
+        argv = super().cli_argv(action, operands)
+        if action == 'create' and self.backend != 'cryfs':
+            return argv
+        return [self.sudo, '-n', '--', *argv]
+
+    def observe_native_mount(self, path):
+        if path != str(self.point):
+            raise ValueError('DragonFly preferences observer requires the original mountpoint')
+        return self.read('mount')
+
+    def session_remains(self):
+        return bool(self.read('sessions')['sessions'])
+
+    def observe_mount(self):
+        current = self.probe.read_mount(str(self.point))
+        if (self.cipher is None or mount_root_metadata(self.vault.lstat()) != self.cipher
+                or current['filesystem'] != 'fuse' or current['readonly'] is not False
+                or current['root']['uid'] != self.identity.uid):
+            raise ValueError('DragonFly plaintext mount differs from the original directory vault')
+        [session] = self.read('sessions')['sessions']
+        if not self.native_session_matches(session, current, 'dragonfly'):
+            raise ValueError('DragonFly directory session differs from the native folder mount')
+        return current
+
+    def payload_request(self, phase, mount):
+        return {'schema': 1, 'phase': phase, 'mount': mount, 'work': str(self.case.work),
+                'compiled': self.compiled, 'transaction': self.transaction, 'lock': self.owner}
+
+    @staticmethod
+    def storage_restored(before, after):
+        return before == after
+
+
+def dragonfly_preferences_case(case, inputs, identity, state, owner):
+    expected = dragonfly_preferences_recipe(case.recipe['parameters']['backend'])
+    if (identity.system != 'DragonFly' or platform.system() != 'DragonFly' or identity.host_id != 'dragonflybsd'
+            or not 0 < os.getuid() == os.geteuid() == identity.uid
+            or case.recipe != expected or case.planned['key'] != expected['key']):
+        raise ValueError('DragonFly preferences require the original assigned login and recipe')
+    DragonFlyPreferences(case, inputs, identity, state, owner).run()

@@ -111,14 +111,21 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 self.assertIn('open-write-source-chain-match', checks)
             self.assertEqual(required_capabilities(recipe), capabilities)
         preferences = [row for row in rows if row['id'] == 'R02']
-        self.assertEqual(len(preferences), 6)
-        self.assertEqual({row['host'] for row in preferences}, {'freebsd', 'netbsd', 'openbsd'})
+        self.assertEqual(len(preferences), 9)
+        self.assertEqual({row['host'] for row in preferences}, {'dragonflybsd', 'freebsd', 'netbsd', 'openbsd'})
         [netbsd] = [row for row in preferences if row['host'] == 'netbsd']
         self.assertEqual(netbsd['key'], 'netbsd/R02/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default')
         self.assertEqual(required_capabilities(catalog['recipes'][netbsd['recipe_sha256']]), {'host.netbsd-fuse'})
         [openbsd] = [row for row in preferences if row['host'] == 'openbsd']
         self.assertEqual(openbsd['key'], 'openbsd/R02/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default')
         self.assertEqual(required_capabilities(catalog['recipes'][openbsd['recipe_sha256']]), {'setting.openbsd.memory-maps'})
+        dragonfly = [row for row in preferences if row['host'] == 'dragonflybsd']
+        self.assertEqual({row['key'] for row in dragonfly},
+                         {f'dragonflybsd/R02/{engine}/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+                          for engine in ('gocryptfs', 'cryfs', 'cryptomator')})
+        for row in dragonfly:
+            self.assertEqual(required_capabilities(catalog['recipes'][row['recipe_sha256']]),
+                             {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
         self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes) + len(preferences))
         registered['freebsd'].remove('sqlite-profile')
         with self.assertRaisesRegex(ValueError, 'sqlite-profile'):

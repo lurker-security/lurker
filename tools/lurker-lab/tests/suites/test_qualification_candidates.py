@@ -48,7 +48,11 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn("11 full S05 procedures, starting with archlinux/S05", gaps)
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
         self.assertIn("R01–R08 procedures, starting with archlinux/R06", gaps)
-        self.assertIn("3 R02 default directory routes, starting with dragonflybsd/R02/cryfs/hammer2/backing/", gaps)
+        self.assertNotIn("R02 default directory routes", gaps)
+        default_hammer2 = "dragonflybsd/R02/cryfs/hammer2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
+        wrong_hammer2 = [row | {"key": default_hammer2.replace("/hammer2/", "/ufs2/")} if row["key"] == default_hammer2 else row
+                         for row in rows]
+        self.assertIn("1 R02 default directory routes, starting with " + default_hammer2, other_qualification_gaps(wrong_hammer2))
         self.assertNotIn("Linux R03 worker-loss routes", gaps)
         without_arch_cryfs = [row for row in rows if not row['key'].startswith('archlinux/R03/cryfs/')]
         self.assertIn("1 Linux R03 worker-loss routes, starting with archlinux/R03/cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default",

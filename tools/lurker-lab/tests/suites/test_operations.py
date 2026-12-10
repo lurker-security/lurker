@@ -41,7 +41,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
                                                        "storage-option-refusal", "freebsd-preferences"}
         self.assertEqual(supported_operations("dragonflybsd"),
-                         bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile"})
+                         bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})

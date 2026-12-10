@@ -13,6 +13,7 @@ from .age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .catalog import assertion, key_for
+from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .installed import installed_candidate, private_environment
 from .mount_paths import mount_root_metadata
 from .mount_probe import NativeMountProbe
@@ -62,6 +63,8 @@ def writable_freebsd_preferences_mount(mount, backend):
 
 
 def registered_native_mount_matches(identity, mount, system):
+    if system == 'dragonfly':
+        return isinstance(identity, str) and mount['mount_id'] == 'fsid:' + identity
     prefix = f'{system}-fsid:'
     if not isinstance(identity, str) or not identity.startswith(prefix):
         return False
@@ -82,9 +85,9 @@ def login_preferences(request):
         required.update(('backend', 'compiled'))
     if system == 'NetBSD':
         required.update(('compiled', 'vault'))
-    if system == 'OpenBSD':
+    if system in {'OpenBSD', 'DragonFly'}:
         required.update(('compiled', 'transaction', 'lock'))
-    if (system not in {'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD'} or not 0 < os.getuid() == os.geteuid()
+    if (system not in {'Linux', 'FreeBSD', 'NetBSD', 'OpenBSD', 'DragonFly'} or not 0 < os.getuid() == os.geteuid()
             or not isinstance(request, dict) or set(request) != required
             or type(request['schema']) is not int or request['schema'] != 1 or request['phase'] not in PHASES):
         raise ValueError('Preferences require the assigned login and fixed phase request')
@@ -100,12 +103,17 @@ def login_preferences(request):
         writable = cryfs_mount_matches(mount, request['vault'])
         options['probe'] = NativeMountProbe(request['compiled'])
     else:
-        _, target = openbsd_preferences_paths(request['transaction'])
+        paths, observer = ((openbsd_preferences_paths, openbsd_preferences_observer) if system == 'OpenBSD'
+                           else (dragonfly_preferences_paths, dragonfly_preferences_observer))
+        _, target = paths(request['transaction'])
         if not isinstance(request['lock'], dict) or request['lock'].get('uid') != os.getuid():
-            raise ValueError('OpenBSD preferences require the assigned lock login')
-        read = openbsd_preferences_observer(request['lock'], request['transaction'])
+            raise ValueError('Native preferences require the assigned lock login')
+        read = observer(request['lock'], request['transaction'])
         writable = mount['filesystem'] == 'fuse' and mount['readonly'] is False
-        options['probe'] = NativeMountProbe(request['compiled'], lambda path: read('mount'))
+        if system == 'OpenBSD':
+            options['probe'] = NativeMountProbe(request['compiled'], openbsd_authority=lambda path: read('mount'))
+        else:
+            options['probe'] = NativeMountProbe(request['compiled'], dragonfly_authority=lambda path: read('mount'))
     if (work != work.resolve(strict=True) or mount['mountpoint'] != str(target)
             or mount['system'] != system or not writable):
         raise ValueError('Preferences require the exact writable mount in the case directory')
@@ -195,7 +203,12 @@ class DirectoryPreferences:
         return self.cli_argv('unmount', [self.point])
 
     def prepare_mountpoint(self):
-        self.point.parent.mkdir(mode=0o700)
+        if 'payload' in self.backing:
+            expected = {'path': str(self.point.parent), **mount_root_metadata(self.point.parent.lstat())}
+            if self.backing['payload'] != expected:
+                raise ValueError('Preferences mount parent differs from its native fixture')
+        else:
+            self.point.parent.mkdir(mode=0o700)
         self.point.mkdir(mode=0o700)
 
     def payload_request(self, phase, mount):

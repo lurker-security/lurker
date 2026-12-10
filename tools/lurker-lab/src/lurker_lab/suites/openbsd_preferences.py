@@ -46,12 +46,6 @@ class OpenBSDPreferences(DirectoryPreferences):
             raise ValueError('OpenBSD preferences observer requires the original mountpoint')
         return self.read('mount')
 
-    def prepare_mountpoint(self):
-        expected = {'path': str(self.point.parent), **mount_root_metadata(self.point.parent.lstat())}
-        if self.backing['payload'] != expected:
-            raise ValueError('OpenBSD preferences mount parent differs from its native fixture')
-        self.point.mkdir(mode=0o700)
-
     def session_remains(self):
         return bool(self.read('sessions')['sessions'])
 
