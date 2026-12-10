@@ -325,6 +325,8 @@ Stock DragonFly pilot `pilot-20261210T094303Z-3833c049` used product `223bfa40` 
 
 Stock DragonFly repeat `pilot-20261210T104039Z-3941d4b7` used the same product and suite `592ac68f`. V04 passed. V05 correctly refused the duplicate open. The vnode display changed from the original file name to the hard-link name while its device and inode stayed the same. The comparison failed and prevented cleanup. Eight cases passed, two failed, and three were blocked. The lab verified the original mount, vnode, mappers, and payload, removed the two temporary entries, and closed the vault. It restored the package state and released the lock. Offline replay reproduced all seven files from the original report. Suite `af1082b7` permits only the observed filename change on that confirmed vnode.
 
+Stock DragonFly repeat `pilot-20261210T114652Z-59a8f25c` used the same product and suite `af1082b7`. V05 refused both duplicate opens and closed normally. The installed CLI reopened the vault, but the suite stopped before the append because the kernel still displayed the removed hard link. Eight cases passed, two failed, and three were blocked. The lab verified the exact original inode, filesystem, and four file hashes. It closed the vault normally, released both vnodes and mappers, restored the package state, and released the host lock. Offline replay reproduced all seven files from the original report. Suite `460fcdf8` verifies the original inode when the kernel still displays the absent test alias.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
