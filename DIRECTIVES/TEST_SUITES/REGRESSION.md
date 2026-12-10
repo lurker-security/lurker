@@ -44,8 +44,9 @@ Check integrity in every phase. Refuse an attached database, changed schema, une
 Keep the first failed action when normal connection close succeeds later.
 
 Run `test_sqlite_profile.py` for real SQLite controls, including three separate native processes.
-Run the installed lifecycle with `--suite regression` on Linux, FreeBSD, or NetBSD.
+Run the installed lifecycle with `--suite regression` on Linux, FreeBSD, NetBSD, or OpenBSD.
 On NetBSD, use CGD and journaled FFSv2. Record the original vnode and CGD identities, the FFSv2 identity, and active WAPBL in each mounted phase.
+On OpenBSD, use CRYPTO and FFSv2. Record the original vnode and CRYPTO member, the native mount ID, and the FFSv2 identity in each mounted phase.
 Use the native case receipt to verify lifecycle and cleanup. Keep the other host routes open until their installed lifecycles can run.
 
 SQLite WAL reference: https://www.sqlite.org/wal.html
@@ -80,6 +81,8 @@ The suite keeps a process in the original mount and runs `sudo -n -- /usr/lib/lu
 On FreeBSD, select the same suite. The administrator creates the GELI file vault in an administrator-owned source directory with a writable UFS2 payload. Use `sudo -n -- /usr/local/bin/lurker session-close --type geli -- "$source"` for both close attempts. Check the original vnode, memory disk, GELI provider and UFS2 mount after the busy refusal. After the successful close, verify release before the next reopen.
 
 On NetBSD, the suite creates the CGD vault in an administrator-owned source directory. The image and its CGD parameter file stay in that directory. Use `sudo -n -- /usr/pkg/bin/lurker session-close --type cgd -- "$source"` for both close attempts. Check the original mount, vnode disk and CGD mapping after the busy refusal. Check the FFSv2 identity after each reopen and verify that the CGD and vnode units are clear after each close.
+
+On OpenBSD, the suite creates the CRYPTO vault in an administrator-owned source directory. Use `sudo -n -- /usr/local/bin/lurker session-close --type softraid -- "$source"` for both close attempts. After the busy refusal, check the original FFSv2 mount, vnode member, CRYPTO volume, and payload. After each successful close, check that the original CRYPTO disk is absent and that no vnode or process uses the container.
 
 ## R05 bounded close control
 
