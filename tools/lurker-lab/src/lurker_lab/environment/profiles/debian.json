@@ -19,6 +19,6 @@
     "libzstd-dev", "liblzo2-dev", "libjson-c-dev", "golang-go", "openjdk-25-jdk-headless",
     "maven", "python3-venv", "cryptsetup-bin", "btrfs-progs", "xfsprogs", "e2fsprogs",
     "dosfstools", "exfatprogs", "ntfs-3g", "gnupg", "gpgv", "openssl", "pinentry-curses",
-    "fuse3", "xvfb", "xauth", "xdotool", "fontconfig", "fonts-dejavu-core"
+    "fuse3", "xvfb", "xauth", "xdotool", "sway", "wtype", "fontconfig", "fonts-dejavu-core"
   ]
 }
