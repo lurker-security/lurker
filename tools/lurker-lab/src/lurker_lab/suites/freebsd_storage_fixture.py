@@ -75,7 +75,7 @@ def freebsd_fixture_source(claim):
     finally: os.close(descriptor)
 
 
-def freebsd_fixture_operation(request, *, configured_close=False):
+def freebsd_fixture_operation(request, *, configured_close=False, filesystem='ufs2'):
     import fcntl
     import os
     from pathlib import Path
@@ -84,6 +84,9 @@ def freebsd_fixture_operation(request, *, configured_close=False):
     import re
     profile_filesystem = request.get('profile_filesystem') if isinstance(request, dict) else None
     profile_credential = request.get('profile_credential') if isinstance(request, dict) else None
+    if (filesystem not in ('ufs1', 'ufs2') or filesystem == 'ufs1'
+            and (configured_close or profile_filesystem is not None or profile_credential is not None)):
+        raise ValueError('FreeBSD UFS1 requires its own mounted GELI filesystem profile')
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'observe-open-write', 'observe-close-write',
                'observe-open-append', 'observe-close-append', 'observe-open-verify', 'observe-close-verify', 'retire'}
     if profile_filesystem is not None:
@@ -131,6 +134,8 @@ def freebsd_fixture_operation(request, *, configured_close=False):
             claim['profile_credential'] = profile_credential
         if configured_close:
             claim['configured_close'] = True
+        if filesystem == 'ufs1':
+            claim['filesystem'] = filesystem
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_chain': None, 'current_chain': None}
         save_record(journal / 'claim.json', claim)
@@ -147,6 +152,7 @@ def freebsd_fixture_operation(request, *, configured_close=False):
         if (claim['scope'] != 'installed-freebsd-storage-fixture' or claim['lock'] != owner or claim['transaction'] != transaction
                 or claim.get('profile_filesystem') != profile_filesystem or claim.get('profile_credential') != profile_credential
                 or claim.get('configured_close', False) is not configured_close
+                or claim.get('filesystem', 'ufs2') != filesystem
                 or claim['image'] != str(prefix / 'source/image') or claim['source_parent'] != str(prefix / 'source')
                 or claim['mountpoint'] != str(prefix / 'mnt') or state['status'] not in {'prepared', 'closed', 'open', 'retired'}
                 or type(state['next_phase']) is not int or not 0 <= state['next_phase'] <= 3
@@ -213,10 +219,10 @@ def freebsd_fixture_operation(request, *, configured_close=False):
                 raise ValueError('FreeBSD fixture caller mount does not name one GELI provider')
             chain = observe_freebsd_storage({'schema': 1, 'lock': owner, 'image': claim['image'], 'expected_image': source,
                                              'md': match[1], 'mountpoint': claim['mountpoint'], 'expected_mount': mounted},
-                                            query, credential=claim.get('profile_credential', 'passphrase'))
+                                            query, credential=claim.get('profile_credential', 'passphrase'), filesystem=filesystem)
             original = state['original_chain']
             if (chain['profile'] != profile or original is not None and
-                    (original['ufs2']['filesystem_id'] != chain['ufs2']['filesystem_id'] or original['profile'] != profile)):
+                    (original[filesystem]['filesystem_id'] != chain[filesystem]['filesystem_id'] or original['profile'] != profile)):
                 raise ValueError('FreeBSD reopen changed the original filesystem or GELI profile')
             state.update(status='open', original_chain=original or chain, current_chain=chain)
         elif action.startswith('observe-close-'):
@@ -255,8 +261,8 @@ def freebsd_fixture_operation(request, *, configured_close=False):
     finally: os.close(descriptor)
 
 
-def administrator_freebsd_fixture_source(*, configured_close=False):
-    source = administrator_freebsd_storage_source().rsplit('\ntry:\n raw=', 1)[0]
+def administrator_freebsd_fixture_source(*, configured_close=False, filesystem='ufs2'):
+    source = administrator_freebsd_storage_source(filesystem=filesystem).rsplit('\ntry:\n raw=', 1)[0]
     source += '\nimport stat\nFREEBSD_STORAGE_FIXTURE_BASE=' + repr(FREEBSD_STORAGE_FIXTURE_BASE) + '\n'
     source += 'CONFIGURED_CLOSE=' + repr(configured_close) + '\n'
     source += '\n'.join(inspect.getsource(function) for function in
@@ -267,7 +273,7 @@ def administrator_freebsd_fixture_source(*, configured_close=False):
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('FreeBSD fixture request exceeds its bound')
- print(json.dumps(freebsd_fixture_operation(load_json(raw),configured_close=CONFIGURED_CLOSE),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(freebsd_fixture_operation(load_json(raw),configured_close=CONFIGURED_CLOSE,filesystem=FREEBSD_INNER_FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)

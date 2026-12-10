@@ -154,9 +154,30 @@ class FreeBSDFixtureControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.action('observe-open-write', expected_mount=chain['mount'])
             self.action('observe-open-write', expected_mount=chain['mount'], **policy)
-            self.assertEqual(observe.call_args.kwargs, {'credential': 'keyfile'})
+            self.assertEqual(observe.call_args.kwargs, {'credential': 'keyfile', 'filesystem': 'ufs2'})
         self.action('observe-close-write', **policy)
         self.assertEqual(self.action('retire', **policy)['state']['status'], 'retired')
+
+    def test_ufs1_fixture_cannot_switch_filesystems_after_its_first_open(self):
+        def action(name, **fields):
+            return control.freebsd_fixture_operation(self.request | {'action': name} | fields, filesystem='ufs1')
+
+        claim = action('prepare')['claim']
+        self.assertEqual(claim['filesystem'], 'ufs1')
+        Path(claim['image']).write_bytes(b'inert')
+        self.source.return_value = {'device': 1, 'inode': 2}, {'format': 'geli', 'iterations': 600000}
+        claim = action('bind-source')['claim']
+        chain = self.chain(claim)
+        chain['ufs1'] = chain.pop('ufs2')
+        with patch.object(control, 'observe_freebsd_storage', return_value=chain) as observe:
+            with self.assertRaises(ValueError):
+                self.action('observe-open-write', expected_mount=chain['mount'])
+            action('observe-open-write', expected_mount=chain['mount'])
+            self.assertEqual(observe.call_args.kwargs, {'credential': 'passphrase', 'filesystem': 'ufs1'})
+            action('observe-close-write')
+            observe.return_value = chain | {'ufs1': {'filesystem_id': 'different'}}
+            with self.assertRaisesRegex(ValueError, 'reopen changed the original filesystem'):
+                action('observe-open-append', expected_mount=chain['mount'])
 
     def test_failed_reference_observation_retains_pending_action_and_original_source(self):
         claim = self.bind()
