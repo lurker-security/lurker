@@ -60,6 +60,7 @@ Use `--suite storage-options` for V08 on Linux or BSD. The installed CLI creates
 On BSD, the same selection also runs V07 on each default directory backing. The installed CLI must refuse to create a vault at the existing test directory. The test verifies its original file bytes, owner, and modes and checks that no session remains.
 The macOS selection records the shared Mac policy block.
 Use `--suite linux-luks-metadata` for Linux V09. Each host runs twelve regular-file cases. The cases cover LUKS1 and LUKS2, AES, Serpent and Twofish, and passphrase and binary keyfile credentials.
+Use `--suite directory-metadata` for the gocryptfs and Cryptomator V09 cases on Linux, FreeBSD, and DragonFly BSD. It creates a vault on the default native backing and reads the public format and key wrapping parameters. The report excludes key material. It verifies that no vault is open, then releases the backing.
 The installed CLI creates each file with its default Btrfs selection. The suite reads the closed native header, authenticates the original credential with the native tool, and verifies release of the fixture. The passphrase cases also record the verified native format options separately from the stored metadata.
 Use `--suite linux-create-refusal` for the Linux V07 file and directory cases. It checks LUKS1, LUKS2, both VeraCrypt privilege modes, CryFS, gocryptfs, and Cryptomator.
 The cases verify that create preserves the existing destination and leaves no live lease or session.
