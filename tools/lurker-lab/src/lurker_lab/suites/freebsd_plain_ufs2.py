@@ -1,4 +1,4 @@
-"""Assign a verified plain FreeBSD UFS2 image to one directory test."""
+"""Assign a verified plain FreeBSD UFS image to one directory test."""
 
 import inspect
 import os
@@ -49,7 +49,7 @@ def plain_mount_row(point, output):
     return selected[0] if selected else None
 
 
-def plain_ufs2_observation(claim, row, output):
+def plain_ufs2_observation(claim, row, output, *, filesystem='ufs2'):
     device = plain_md(claim, output)
     if (row['source'] != device['path'] or row['type'] != 'ufs'
             or set(row['flags']) & {'rw', 'ro'} != {'rw'}):
@@ -61,16 +61,17 @@ def plain_ufs2_observation(claim, row, output):
     root = mount_root_metadata(target.lstat())
     if root['device'] != info.st_rdev or root['uid'] != 0 or not stat.S_ISDIR(root['mode']):
         raise ValueError('Mounted plain UFS2 root differs from its original native provider')
-    superblock = freebsd_ufs2_identity(output(['/sbin/dumpfs', '-s', device['path']]), device['bytes'], plain=True)
+    superblock = freebsd_ufs2_identity(output(['/sbin/dumpfs', '-s', device['path']]), device['bytes'],
+                                      plain=True, filesystem=filesystem)
     if plain_md(claim, output) != device or plain_mount_row(str(target), output) != row:
         raise ValueError('Plain UFS2 backing changed during native observation')
     return {'device': device, 'row': row, 'root': root, 'superblock': superblock}
 
 
-def plain_ufs2_operation(request):
+def plain_ufs2_operation(request, *, filesystem='ufs2'):
     import fcntl
 
-    if (platform.system() != 'FreeBSD' or not isinstance(request, dict)
+    if (filesystem not in ('ufs1', 'ufs2') or platform.system() != 'FreeBSD' or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
@@ -78,14 +79,15 @@ def plain_ufs2_operation(request):
         raise ValueError('Plain UFS2 requires its fixed FreeBSD machine lock and transaction')
     owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
-    prefix = PLAIN_BASE / transaction
+    base = PLAIN_BASE if filesystem == 'ufs2' else PLAIN_BASE.with_name('plain-ufs1')
+    prefix = base / transaction
     if action == 'prepare':
-        capacity = os.statvfs(PLAIN_BASE.parent)
+        capacity = os.statvfs(base.parent)
         available = capacity.f_bavail * capacity.f_frsize
         if available < IMAGE_BYTES:
-            return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(PLAIN_BASE.parent),
+            return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(base.parent),
                     'required_bytes': IMAGE_BYTES, 'available_bytes': available}
-        root_directory(PLAIN_BASE, 0o755)
+        root_directory(base, 0o755)
         prefix.mkdir(mode=0o711)
         prefix.chmod(0o711)
     root_path(prefix, True)
@@ -135,7 +137,7 @@ def plain_ufs2_operation(request):
             claim['unit'] = unit
             plain_md(claim, output)
             save_record(claim_path, claim)
-            output(['/sbin/newfs', '-O', '2', '-b', '32768', '-f', '4096', '/dev/' + unit])
+            output(['/sbin/newfs', '-O', filesystem[-1], '-b', '32768', '-f', '4096', '/dev/' + unit])
             plain_md(claim, output)
             output(['/sbin/mount', '-t', 'ufs', '/dev/' + unit, str(target)])
         else:
@@ -154,7 +156,7 @@ def plain_ufs2_operation(request):
         if action == 'retire':
             require_released_native_sessions(target)
             if row is not None:
-                observed = plain_ufs2_observation(claim, row, output)
+                observed = plain_ufs2_observation(claim, row, output, filesystem=filesystem)
                 if opened_path.exists() and load_json(root_path(opened_path, single=True).read_bytes())['backing'] != observed:
                     raise ValueError('Plain UFS2 backing changed before ordinary unmount')
                 output(['/sbin/umount', str(target)])
@@ -172,7 +174,7 @@ def plain_ufs2_operation(request):
         else:
             if row is None:
                 raise ValueError('Plain UFS2 has no mounted backing')
-            backing = plain_ufs2_observation(claim, row, output)
+            backing = plain_ufs2_observation(claim, row, output, filesystem=filesystem)
             directory = target / 'data'
             if action == 'prepare':
                 directory.mkdir(mode=0o700)
@@ -193,7 +195,9 @@ def plain_ufs2_operation(request):
         os.close(descriptor)
 
 
-def administrator_plain_ufs2_source():
+def administrator_plain_ufs2_source(filesystem='ufs2'):
+    if filesystem not in ('ufs1', 'ufs2'):
+        raise ValueError('Plain FreeBSD backing requires UFS1 or UFS2')
     source = 'import os,platform,pwd,re,stat,sys,json,uuid,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
@@ -202,14 +206,14 @@ def administrator_plain_ufs2_source():
         freebsd_md_units, freebsd_storage_unreferenced, freebsd_ufs2_identity, open_mount_directory, storage_source_record,
         mount_root_metadata, mount_unescape, parse_mounts, plain_md, plain_mount_row, require_released_native_sessions,
         plain_ufs2_observation, plain_ufs2_operation))
-    source += '''
+    source += f'''
 try:
  os.umask(0o077)
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('Plain UFS2 request exceeds its size bound')
- print(json.dumps(plain_ufs2_operation(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(plain_ufs2_operation(load_json(raw),filesystem={filesystem!r}),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
- print(json.dumps({'schema':1,'status':'refused','problem':str(error)}),flush=True)
+ print(json.dumps({{'schema':1,'status':'refused','problem':str(error)}}),flush=True)
  raise SystemExit(1)
 finally:
  while any(child.poll() is None for child in _probe_children):time.sleep(0.05)

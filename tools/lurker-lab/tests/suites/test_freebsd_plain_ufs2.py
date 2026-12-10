@@ -11,14 +11,15 @@ from lurker_lab.suites import freebsd_plain_ufs2 as backing
 
 class FreeBSDPlainUfs2Tests(unittest.TestCase):
     def test_fixed_program_refuses_malformed_request_without_project_imports(self):
-        source = backing.administrator_plain_ufs2_source()
-        compile(source, '<native-plain-ufs2>', 'exec')
-        self.assertNotIn('lurker_lab.', source)
-        for request in (b'{}', b'{"schema":1,"schema":1}', b'X' * 16385):
-            completed = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', source],
-                                       input=request, capture_output=True, timeout=5)
-            self.assertEqual(completed.returncode, 1)
-            self.assertEqual(json.loads(completed.stdout)['status'], 'refused')
+        for filesystem in ('ufs1', 'ufs2'):
+            source = backing.administrator_plain_ufs2_source(filesystem)
+            compile(source, '<native-plain-ufs>', 'exec')
+            self.assertNotIn('lurker_lab.', source)
+            for request in (b'{}', b'{"schema":1,"schema":1}', b'X' * 16385):
+                completed = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', source],
+                                           input=request, capture_output=True, timeout=5)
+                self.assertEqual(completed.returncode, 1)
+                self.assertEqual(json.loads(completed.stdout)['status'], 'refused')
 
     def test_capacity_is_rejected_before_mutation(self):
         owner = {'uid': 501}
@@ -48,7 +49,9 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
               patch.object(backing, 'freebsd_ufs2_identity', return_value=superblock) as decode):
             observed = backing.plain_ufs2_observation(claim, row, lambda argv: 'native-superblock')
             self.assertEqual(observed, {'device': native, 'row': row, 'root': root, 'superblock': superblock})
-            decode.assert_called_once_with('native-superblock', backing.IMAGE_BYTES, plain=True)
+            decode.assert_called_once_with('native-superblock', backing.IMAGE_BYTES, plain=True, filesystem='ufs2')
+            backing.plain_ufs2_observation(claim, row, lambda argv: 'native-superblock', filesystem='ufs1')
+            decode.assert_called_with('native-superblock', backing.IMAGE_BYTES, plain=True, filesystem='ufs1')
             with self.assertRaisesRegex(ValueError, 'original writable memory disk'):
                 backing.plain_ufs2_observation(claim, row | {'source': '/dev/md6'}, lambda argv: 'native-superblock')
             metadata.return_value = root | {'device': 105}
