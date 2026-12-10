@@ -10,6 +10,9 @@ import sys
 
 from lurker_lab.common.records import atomic_json,json_bytes
 from .bundles import load_json
+from .dragonfly_luks1_chain import dragonfly_chain_matches
+from .dragonfly_mount import administrator_dragonfly_mount_source
+from .dragonfly_storage_fixture import administrator_dragonfly_fixture_source
 from .linux_guard import administrator_python
 from .linux_storage_identity import administrator_storage_source, linux_storage_route
 from .freebsd_storage_identity import administrator_freebsd_storage_source
@@ -26,14 +29,14 @@ from .openbsd_guard import administrator_python as openbsd_administrator_python
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import administrator_openbsd_fixture_source
 from .payload_inputs import load_payload_inputs
-from .storage_payload_profile import (NETBSD_CONFIGURED_CLOSE, OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, OPENBSD_CONFIGURED_CLOSE, SQLITE_PROFILES,
                                       stable_storage_chain, storage_payload_profile)
 from . import native_probe
 
 
 def storage_payload_manifest(path):
     if (os.geteuid()==0 or os.getuid()!=os.geteuid() or os.getgid()!=os.getegid()
-            or platform.system() not in {'Linux','FreeBSD','NetBSD','OpenBSD'}):
+            or platform.system() not in {'Linux','FreeBSD','NetBSD','OpenBSD','DragonFly'}):
         raise ValueError('encrypted mounted payload requires permanent native login-user credentials')
     path=Path(path)
     if not path.is_absolute() or path!=path.resolve(strict=True):
@@ -67,7 +70,7 @@ def storage_payload_manifest(path):
                    or value['phase']!='write' and not isinstance(value['expected_profile'],dict)):
         raise ValueError('encrypted SQLite phase has a different original database identity')
     request=value['chain_request'];expected=value['expected_chain']
-    native_key = {'Linux': 'loop', 'FreeBSD': 'md', 'NetBSD': 'transaction', 'OpenBSD': 'transaction'}[policy['system']]
+    native_key = {'Linux': 'loop', 'FreeBSD': 'md'}.get(policy['system'], 'transaction')
     fields={'schema','lock','image','expected_image',native_key,'mountpoint','expected_mount'}
     if 'ufs' in policy or 'native_filesystem' in policy:
         fields.add('filesystem')
@@ -104,9 +107,10 @@ def storage_payload_manifest(path):
     else:
         claim = {'source': request['expected_image'], 'profile': expected.get('profile'),
                  'image': request['image'], 'mountpoint': request['mountpoint']}
-        matches = {'NetBSD': netbsd_chain_matches, 'OpenBSD': openbsd_chain_matches}[policy['system']]
+        matches, native = {'NetBSD': (netbsd_chain_matches, 'NetBSD CGD/FFSv2'),
+                           'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFSv2'),
+                           'DragonFly': (dragonfly_chain_matches, 'DragonFly LUKS1/UFS1')}[policy['system']]
         if request['transaction'] != value['transaction'] or not matches(expected, claim, request['lock'].get('boot')):
-            native = 'NetBSD CGD/FFSv2' if policy['system'] == 'NetBSD' else 'OpenBSD CRYPTO/FFSv2'
             raise ValueError(f'encrypted mounted payload lacks its original {native} source chain')
     if policy['system'] != 'Linux' and (not isinstance(value['compiler'], str) or not Path(value['compiler']).is_absolute()):
         raise ValueError('encrypted mounted payload lacks its native descriptor probe compiler')
@@ -138,11 +142,14 @@ def run_storage_payload(manifest,result):
     elif system == 'NetBSD':
         python = netbsd_administrator_python()
         program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE)
+    elif system == 'DragonFly':
+        python = freebsd_administrator_python()
+        program = administrator_dragonfly_fixture_source(configured_close=manifest['profile'] == DRAGONFLY_CONFIGURED_CLOSE)
     else:
         python = openbsd_administrator_python()
         program = administrator_openbsd_fixture_source(configured_close=manifest['profile'] == OPENBSD_CONFIGURED_CLOSE)
     request = manifest['chain_request']
-    if system in {'NetBSD', 'OpenBSD'}:
+    if system in {'NetBSD', 'OpenBSD', 'DragonFly'}:
         request = {name: request[name] for name in ('schema', 'lock', 'transaction', 'expected_mount')}
         request['action'] = 'observe-payload'
 
@@ -163,6 +170,12 @@ def run_storage_payload(manifest,result):
         return observe(f'openbsd-mount-{sequence + 1}', administrator_mount_source(),
                        {'schema': 1, 'lock': request['lock'], 'path': path})
 
+    def dragonfly_mount(path):
+        if path != manifest['chain_request']['mountpoint']:
+            raise ValueError('DragonFly payload mount authority requires the original fixture mountpoint')
+        return observe(f'dragonfly-mount-{sequence + 1}', administrator_dragonfly_mount_source(),
+                       {'schema': 1, 'lock': request['lock'], 'transaction': request['transaction'], 'path': path})
+
     def chain(label):
         value = observe(label, program, request)
         actual,expected=stable_storage_chain(value),stable_storage_chain(manifest['expected_chain'])
@@ -177,7 +190,12 @@ def run_storage_payload(manifest,result):
             return {'exit':observed['exit'],'stderr':Path(observed['stderr']['path']).read_bytes()}
         compiled=compile_mount_probe(journal/'native-build',manifest['compiler'],compile_query)
         atomic_json(journal/'compiled-probe.json',compiled)
-        probe=NativeMountProbe(compiled, openbsd_mount) if system == 'OpenBSD' else NativeMountProbe(compiled)
+        if system == 'OpenBSD':
+            probe = NativeMountProbe(compiled, openbsd_mount)
+        elif system == 'DragonFly':
+            probe = NativeMountProbe(compiled, dragonfly_authority=dragonfly_mount)
+        else:
+            probe = NativeMountProbe(compiled)
     observed=chain('before')
     mount=observed['mount']
     labels={'fuse','fuse.ufs'} if policy.get('ufs')=='ufs2' else {policy['filesystem']}

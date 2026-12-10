@@ -6,13 +6,14 @@ from pathlib import Path
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
+from .dragonfly_fixture_case import DragonFlyStorageFixture
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .storage_fixture_case import LinuxStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
-from .storage_payload_profile import NETBSD_CONFIGURED_CLOSE, OPENBSD_CONFIGURED_CLOSE, stable_storage_chain
+from .storage_payload_profile import DRAGONFLY_CONFIGURED_CLOSE, NETBSD_CONFIGURED_CLOSE, OPENBSD_CONFIGURED_CLOSE, stable_storage_chain
 
 
 def storage_payload_bootstrap():
@@ -30,7 +31,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
     if (sqlite and (phase=='namespace' or input_directory is not None)
             or not sqlite and expected_profile is not None):
         raise ValueError('encrypted workload differs from its frozen case inputs')
-    if (not isinstance(fixture,(LinuxStorageFixture,FreeBSDStorageFixture,NetBSDStorageFixture,OpenBSDStorageFixture))
+    if (not isinstance(fixture,(LinuxStorageFixture,FreeBSDStorageFixture,NetBSDStorageFixture,OpenBSDStorageFixture,DragonFlyStorageFixture))
             or fixture.case is not case or phase not in {'write','namespace','append','verify'}
             or case.status!='PASS' or case.retained or fixture.uncertain or fixture.state is None
             or fixture.state['status']!='open' or os.geteuid()==0 or os.getuid()!=fixture.identity.uid):
@@ -60,6 +61,11 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         profile = 'installed-openbsd-sqlite-v1' if sqlite else 'installed-openbsd-storage-v1'
         if fixture.configured_close:
             profile = OPENBSD_CONFIGURED_CLOSE
+        native = {'transaction': fixture.transaction}
+    elif isinstance(fixture, DragonFlyStorageFixture):
+        profile = 'installed-dragonfly-sqlite-v1' if sqlite else 'installed-dragonfly-storage-v1'
+        if fixture.configured_close:
+            profile = DRAGONFLY_CONFIGURED_CLOSE
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, FreeBSDStorageFixture):
         profile = 'installed-freebsd-sqlite-v1' if sqlite else 'installed-freebsd-storage-v1'

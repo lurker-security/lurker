@@ -3,9 +3,10 @@
 from .linux_storage_identity import stable_linux_filesystem
 
 SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1', 'installed-netbsd-sqlite-v1',
-                   'installed-openbsd-sqlite-v1')
+                   'installed-openbsd-sqlite-v1', 'installed-dragonfly-sqlite-v1')
 NETBSD_CONFIGURED_CLOSE = 'installed-netbsd-configured-close-v1'
 OPENBSD_CONFIGURED_CLOSE = 'installed-openbsd-configured-close-v1'
+DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 LINUX_UFS_PROFILES = {'installed-linux-ufs1-v1': 'ufs1', 'installed-linux-ufs2-v1': 'ufs2'}
 
 
@@ -21,10 +22,13 @@ def storage_payload_profile(name):
         NETBSD_CONFIGURED_CLOSE: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         'installed-openbsd-storage-v1': ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
         OPENBSD_CONFIGURED_CLOSE: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
+        'installed-dragonfly-storage-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
+        DRAGONFLY_CONFIGURED_CLOSE: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
         'installed-linux-sqlite-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-freebsd-sqlite-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-netbsd-sqlite-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         'installed-openbsd-sqlite-v1': ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
+        'installed-dragonfly-sqlite-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
         'installed-linux-ufs1-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ufs', False),
         'installed-linux-ufs2-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'fuse-ufs', False),
         'installed-linux-ext4-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'ext4', False),
@@ -44,6 +48,8 @@ def storage_payload_profile(name):
 
 def stable_storage_chain(value):
     if not isinstance(value, dict): return None
+    if value.get('system') == 'DragonFly':
+        return value if isinstance(value.get('filesystem'), dict) else None
     if value.get('system') in {'FreeBSD', 'NetBSD', 'OpenBSD'}:
         filesystem = 'ufs2' if value['system'] == 'FreeBSD' else 'ffs'
         if not isinstance(value.get(filesystem), dict) or 'btrfs' in value: return None
