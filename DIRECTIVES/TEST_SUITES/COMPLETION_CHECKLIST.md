@@ -199,6 +199,8 @@ Stock openSUSE repeat `pilot-20261210T201108Z-2dcf579c` used the same boot, setu
 
 Stock openSUSE distribution pilot `pilot-20261210T205741Z-38167912` used product `a9086a00` and suite `89f7dc91`. All eight base cases passed. The kernel UFS module was unavailable. D05, the six UFS1 file and device cases, and the three UFS1 directory cases reported that missing prerequisite before fixture creation. B06 restored the package. The host released its lock. Offline replay reproduced all seven report files.
 
+Stock openSUSE HAMMER2 pilot `pilot-20261210T215307Z-36828870` used product `a9086a00` and suite `995b6f43`. All eight base cases passed. The three owned-device cases reported the missing HAMMER2 kernel module before fixture creation. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files. The updated suite also provides the HAMMER2 file and directory routes. Writable Linux HAMMER2 results remain open.
+
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
 Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
