@@ -43,7 +43,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         actions=sqlite_mount_actions(phase)
     else:actions=NAMESPACE_ACTIONS if phase=='namespace' else payload_actions(phase)
     prefix='namespace-' if phase=='namespace' else 'payload-'+phase+'-'
-    check_worker_exit=case.recipe.get('id') in {'D04','L05'} and phase=='namespace'
+    check_worker_exit = phase == 'namespace' and (case.recipe.get('id') in {'D04', 'L05'}
+                                                  or case.recipe.get('operation') == 'linux-ufs2-namespace')
     identifiers=[prefix+name for name in actions]
     if check_worker_exit:
         identifiers.append('namespace-worker-exit')

@@ -14,7 +14,7 @@ from .installed import private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_block_file_recipe import require_exfat_formatter
 from .linux_btrfs_features import (observe_btrfs_features, observe_exfat_features, observe_ext4_features,
-                                   observe_ntfs_features, observe_xfs_features)
+                                   observe_ntfs_features, observe_ufs2_features, observe_xfs_features)
 from .linux_duplicate import observe_linux_duplicate_opens
 from .linux_guard import root_path as linux_root_path
 from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_keyfiles
@@ -165,7 +165,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     d02=expected['operation']=='debian-ufs2-helper'
     d04=expected['operation']=='fedora-ufs2-namespace'
     d05 = expected['id'] == 'D05'
-    l05 = expected['id'] == 'L05'
+    ufs2_namespace = expected['operation'] == 'linux-ufs2-namespace'
     v01 = expected['id'] == 'V01'
     binary_keyfiles = expected['id'] == 'R08'
     filesystem = expected['parameters']['profile']['filesystem']
@@ -187,7 +187,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         if d05:
             verify_leap_rpm(case,inputs,identity,state)
             driver_sha256=verify_ufs_drivers(case,identity,inputs.native_providers or {})
-    elif l05:
+    if ufs2_namespace:
         driver_sha256=admit_corrected_ufs2_driver(case,inputs)
     if ufs1:
         module=read_ufs_module(identity)
@@ -201,7 +201,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             if support["status"] == "disabled":
                 case.block("setup", {"capability": "kernel.module.ufs-write",
                                      "problem": "the verified Ubuntu kernel package disabled CONFIG_UFS_FS_WRITE"})
-    if ufs1 or d02 or d04 or d05 or l05:
+    if ufs1 or d02 or d04 or d05 or ufs2_namespace:
         formatter=read_ufs_formatter(environment)
         if not formatter['ready']:
             case.block('setup',{'capability':'tool.makefs-freebsd','observed':formatter})
@@ -219,7 +219,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if before.get('valid') is not True:
         case.block('setup',{'capability':'native-storage-inventory','problem':'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable',True)
-    fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 or l05 else {}
+    fixture_options={'ufs2_driver_sha256':driver_sha256} if d02 or d04 or d05 or ufs2_namespace else {}
     fixtures = {'Linux': LinuxStorageFixture, 'FreeBSD': FreeBSDStorageFixture, 'NetBSD': NetBSDStorageFixture,
                 'OpenBSD': OpenBSDStorageFixture, 'DragonFly': DragonFlyStorageFixture}
     try:fixture=fixtures[identity.system](case,inputs,identity,environment,owner,**fixture_options)
@@ -312,7 +312,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                     if not ntfs:
                         verify_reopened_access(case,fixture,unrelated,filesystem=filesystem)
                     observe_features = {'btrfs': observe_btrfs_features, 'exfat': observe_exfat_features, 'ext4': observe_ext4_features,
-                                        'ntfs': observe_ntfs_features, 'xfs': observe_xfs_features}[filesystem]
+                                        'ntfs': observe_ntfs_features, 'ufs2': observe_ufs2_features,
+                                        'xfs': observe_xfs_features}[filesystem]
                     try:
                         with fixture.mount_guard() as guard:
                             features=observe_features(guard,chain[filesystem],unrelated.pw_uid)
@@ -330,7 +331,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                          'DragonFly': ('kernel_vnodes', 'kernel_mappers')}[identity.system]
             case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
                        and all(release[name] == 0 for name in (*resources, 'process_references')))
-            if l05:
+            if ufs2_namespace:
                 case.check('close-'+phase+'-ufs2-driver-terminal',release.get('ufs2_driver_terminal') is True)
             if phase == 'write' and expected['id'] == 'N01':
                 netbsd_missing_sidecar(case, frontend, fixture, secret)

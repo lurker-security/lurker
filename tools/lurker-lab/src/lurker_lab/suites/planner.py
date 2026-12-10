@@ -136,7 +136,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "directory-metadata": "build, V09 gocryptfs and Cryptomator directory profiles on Linux, FreeBSD and DragonFly, S01 and age passphrase cases",
                      "storage-options": "build, V08 installed storage option refusals, BSD V07 file and directory refusals, S01 and age passphrase cases",
                      "linux-cross-mode": "build, Linux L02 VeraCrypt cross-mode case, S01 and age passphrase cases",
-                     "linux-ufs2-namespace": "build, Linux L05 LUKS2 file case, S01 and age passphrase cases",
+                     "linux-ufs2-namespace": "build, Linux L05 and V01 LUKS2 UFS2 file cases, S01 and age passphrase cases",
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
                      "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",

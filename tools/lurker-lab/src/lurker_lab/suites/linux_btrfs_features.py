@@ -123,3 +123,13 @@ def observe_ntfs_features(guard, native_ntfs, unrelated_uid):
     return {'journal': {'status': 'unknown', 'observation': 'native boot sector does not report journal state',
                         'filesystem_id': native_ntfs['filesystem_id']},
             **observe_file_features(guard, unrelated_uid)}
+
+
+def observe_ufs2_features(guard, native_ufs2, unrelated_uid):
+    mount = guard.check(writable=True)
+    if (mount['filesystem'] not in {'fuse', 'fuse.ufs'} or native_ufs2['filesystem'] != 'ufs2'
+            or native_ufs2['mount_id'] != mount['mount_id'] or unrelated_uid in {0, os.getuid()}):
+        raise ValueError('UFS2 features require the original driver-backed volume and an unrelated caller')
+    return {'journal': {'status': 'unknown', 'observation': 'UFS2 identity fields do not report journal state',
+                        'filesystem_id': native_ufs2['filesystem_id']},
+            **observe_file_features(guard, unrelated_uid)}
