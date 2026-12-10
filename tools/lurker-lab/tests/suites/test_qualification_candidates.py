@@ -57,7 +57,10 @@ class QualificationCandidateTests(unittest.TestCase):
         mac_policy_key = "macos/R07/cryfs/apfs/backing/file-backed-dir/login-user/cli/passphrase/none/negative-policy-blocked"
         only_happy_mac = [row for row in rows if row["key"] != mac_policy_key]
         self.assertIn("1 R07 credential entry routes, starting with " + mac_policy_key, other_qualification_gaps(only_happy_mac))
-        self.assertIn("3 R08 binary keyfile routes, starting with dragonflybsd/R08/veracrypt/hammer2/inner/file/mixed/cli/keyfile/aes/default", gaps)
+        self.assertNotIn("R08 binary keyfile routes", gaps)
+        missing_veracrypt = 'dragonflybsd/R08/veracrypt/hammer2/inner/file/mixed/cli/keyfile/aes/default'
+        remaining = [row for row in rows if row['key'] != missing_veracrypt]
+        self.assertIn('1 R08 binary keyfile routes, starting with ' + missing_veracrypt, other_qualification_gaps(remaining))
         self.assertNotIn("Linux R03 worker-loss routes", gaps)
         without_arch_cryfs = [row for row in rows if not row['key'].startswith('archlinux/R03/cryfs/')]
         self.assertIn("1 Linux R03 worker-loss routes, starting with archlinux/R03/cryfs/none/none/file-backed-dir/login-user/cli/passphrase/none/default",

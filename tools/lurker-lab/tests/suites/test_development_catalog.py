@@ -139,10 +139,16 @@ class DevelopmentCatalogTests(unittest.TestCase):
                          {f'{host}/R08/{backend}/btrfs/inner/file/mixed/cli/keyfile/aes/default'
                           for host in LINUX for backend in ('luks', 'luks1', 'veracrypt')}
                          | {'freebsd/R08/geli/ufs2/inner/file/mixed/cli/keyfile/aes/default',
-                            'dragonflybsd/R08/luks1/ufs1/inner/file/mixed/cli/keyfile/aes/default'})
+                            'dragonflybsd/R08/luks1/ufs1/inner/file/mixed/cli/keyfile/aes/default',
+                            'freebsd/R08/veracrypt/ufs2/inner/file/mixed/cli/keyfile/aes/default',
+                            'openbsd/R08/veracrypt/ufs2/inner/file/mixed/cli/keyfile/aes/default',
+                            'dragonflybsd/R08/veracrypt/hammer2/inner/file/mixed/cli/keyfile/aes/default'})
         for row in keyfiles:
             self.assertIn('changed-keyfile-ciphertext-stable', row['assertions'])
             capabilities = {'kernel.module.dm_crypt', 'kernel.module.btrfs'} if row['host'] in LINUX else set()
+            if row['host'] not in LINUX and row['key'].split('/')[2] == 'veracrypt':
+                capabilities = {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
+                                'dragonflybsd': {'setting.dragonfly.device-mapper'}}[row['host']]
             self.assertEqual(required_capabilities(catalog['recipes'][row['recipe_sha256']]),
                              capabilities)
         self.assertEqual(len(rows), 9 * len(hosts) + len(sqlite_hosts) + len(recovery) + len(closes)

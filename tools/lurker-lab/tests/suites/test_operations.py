@@ -35,13 +35,15 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                           "linux-ufs2-namespace", "linux-tagged-mount", "linux-create-refusal",
                                           "linux-luks-metadata", "linux-folder-recovery", "linux-preferences"})
                          | {"freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
-                            "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences"})
+                            "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
+                            "bsd-veracrypt-keyfile"})
         bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile",
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
-                                                       "storage-option-refusal", "freebsd-preferences"}
+                                                       "storage-option-refusal", "freebsd-preferences", "bsd-veracrypt-keyfile"}
         self.assertEqual(supported_operations("dragonflybsd"),
-                         bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences"})
+                         bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences",
+                                     "bsd-veracrypt-keyfile"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common | {"linux-ufs1-file"})
@@ -51,7 +53,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "netbsd-preferences", "storage-option-refusal"})
         self.assertEqual(supported_operations("openbsd"),
                          bsd_base | {"openbsd-cryfs-authorization", "openbsd-reader-import", "cli-storage",
-                                     "helper-storage", "sqlite-profile", "openbsd-preferences"})
+                                     "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
                          (bsd_base - {"desktop-smoke"}) | {"macos-desktop-smoke", "macos-native-image", "macos-native-reopen",

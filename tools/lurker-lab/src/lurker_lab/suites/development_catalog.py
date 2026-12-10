@@ -30,6 +30,7 @@ from .linux_luks_refusal_recipe import linux_luks_refusal_recipe
 from .linux_metadata_recipe import METADATA_PROFILES, linux_metadata_recipe
 from .storage_keyfile_regression import (dragonfly_keyfile_regression_recipe, freebsd_keyfile_regression_recipe,
                                          linux_keyfile_regression_recipe)
+from .bsd_veracrypt_keyfile import ROUTES as BSD_VERACRYPT_ROUTES, bsd_veracrypt_keyfile_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_recipe
 from .macos_keyfile_case import macos_keyfile_recipe
 from .macos_fuse_reopen import BACKENDS as MACOS_FUSE_REOPEN_BACKENDS, macos_fuse_reopen_recipe
@@ -163,6 +164,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in ('luks', 'luks1', 'veracrypt'))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_configured_close_recipe(host))
+            if host in BSD_VERACRYPT_ROUTES:
+                additions.append(bsd_veracrypt_keyfile_recipe(host))
             if host == 'netbsd':
                 preferences = netbsd_preferences_recipe()
                 additions.extend((preferences, directory_credential_recipe(preferences)))

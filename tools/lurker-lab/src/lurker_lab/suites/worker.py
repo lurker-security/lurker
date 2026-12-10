@@ -70,6 +70,9 @@ def required_capabilities(recipe):
         return {'macos.fuse-t-installation'}
     if recipe['operation'] == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'macos.macfuse-installation'}
+    if recipe['operation'] == 'bsd-veracrypt-keyfile':
+        return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
+                'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
     if recipe['operation'] == 'linux-preferences':
         return {'fuse.device-access', 'kernel.module.btrfs'}
     if recipe['operation'] == 'freebsd-preferences':
@@ -138,6 +141,8 @@ def required_tools(recipe):
         return set()
     if operation == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'python'}
+    if operation == 'bsd-veracrypt-keyfile':
+        return {'python'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing", "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "openbsd-preferences",
