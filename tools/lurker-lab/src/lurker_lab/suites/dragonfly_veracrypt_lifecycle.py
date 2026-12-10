@@ -2,6 +2,7 @@
 
 import os
 import secrets
+from uuid import UUID
 
 from lurker_lab.common.records import json_bytes
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
@@ -13,6 +14,7 @@ from .dragonfly_mount import administrator_dragonfly_mount_source
 from .dragonfly_veracrypt_header import native_header_profiles
 from .installed_helper import installed_package_unchanged
 from .mounted_identity import MountGuard
+from .mounted_namespace import NAMESPACE_ACTIONS, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .mount_probe import case_mount_probe
 from .native_probe import NativeProbeTimeout
@@ -23,9 +25,11 @@ from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_source_digest import read_veracrypt_header_regions
 
 
-def dragonfly_veracrypt_lifecycle_recipe():
+def dragonfly_veracrypt_lifecycle_recipe(identifier='Y01'):
+    if identifier not in {'Y01', 'Y02'}:
+        raise ValueError('VeraCrypt HAMMER2 file requires its assigned DragonFly case')
     recipe = bsd_veracrypt_profile_recipe('dragonflybsd', 'aes', 'passphrase')
-    recipe.update(id='Y01', key=recipe['key'].replace('/V09/', '/Y01/'), suite='platform', timeout_seconds=2400)
+    recipe.update(id=identifier, key=recipe['key'].replace('/V09/', f'/{identifier}/'), suite='platform', timeout_seconds=2400)
     recipe['parameters']['inputs'] = storage_sources()
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable',
                                          'pinned-inputs-match', 'create-terminal-protocol')]
@@ -34,7 +38,11 @@ def dragonfly_veracrypt_lifecycle_recipe():
     for phase in ('write', 'append', 'verify'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-original-hammer2-mount')))
+        if identifier == 'Y02':
+            checks.append(assertion(phase + '-hammer2-data-cluster-stable'))
         checks.extend(assertion(f'payload-{phase}-{action}') for action in payload_actions(phase))
+        if identifier == 'Y02' and phase == 'write':
+            checks.extend(assertion('namespace-' + action) for action in NAMESPACE_ACTIONS)
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-released')))
     checks.extend(assertion(name) for name in ('original-headers-preserved', 'installed-source-unchanged', 'cleanup-complete'))
@@ -68,6 +76,30 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
             case.check(f'payload-{phase}-{action}', index < len(entries)
                        and entries[index]['id'] == action and entries[index]['status'] == 'PASS')
 
+    def verify_namespace(self, mount, payloads):
+        case = self.case
+        try:
+            with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
+                receipt = run_namespace_phase(guard, payloads, 'write', case.work / 'hammer2-namespace')
+        except PayloadFailure as error:
+            receipt = error.receipt
+        except NativeProbeTimeout as error:
+            case.retained.append({'kind': 'process', **error.activity, 'reason': 'timeout'})
+            case.check('namespace-' + NAMESPACE_ACTIONS[0], False, failure_reason='timeout')
+        case.add_evidence('hammer2-namespace', receipt)
+        entries = receipt['actions']
+        for index, action in enumerate(NAMESPACE_ACTIONS):
+            case.check('namespace-' + action, index < len(entries) and entries[index]['id'] == action
+                       and entries[index]['status'] == 'PASS')
+
+    def hammer2_cluster(self, phase):
+        raw = self.native(phase + '-hammer2-clid', [*self.sudo, '/sbin/hammer2', '-s', self.mountpoint, 'pfs-clid', 'DATA'])
+        value = raw.decode('ascii').strip()
+        identifier = UUID(value)
+        if str(identifier) != value or identifier.int == 0:
+            raise ValueError('HAMMER2 DATA requires a canonical cluster identity')
+        return value
+
     def exercise(self):
         case = self.case
         payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, self.archive)))
@@ -87,7 +119,8 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
         case.add_evidence('native-encryption-profile', profiles)
         expected = case.recipe['parameters']['native_profile']
         case.check('native-encryption-profile-match', profiles['profiles'] == {'primary': expected, 'backup': expected})
-        original_fs = None
+        namespace = case.recipe['id'] == 'Y02'
+        original_fs = original_cluster = None
         for phase in ('write', 'append', 'verify'):
             backend = 'veracrypt' if phase == 'write' else 'auto'
             opened = self.terminal(phase, 'mount', [self.source, self.mountpoint], secret, backend=backend)
@@ -101,7 +134,15 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
                        and mount['root']['mode'] == 0o40700 and mount['readonly'] is False and original_fs in (None, filesystem))
             original_fs = filesystem
+            if namespace:
+                cluster = self.hammer2_cluster(phase)
+                case.add_evidence(phase + '-hammer2-data', {'cluster_uuid': cluster, 'filesystem_uuid': filesystem['id']})
+                case.check(phase + '-hammer2-data-cluster-stable', mount['source'].endswith('@DATA')
+                           and original_cluster in (None, cluster) and self.probe.read_mount(self.mountpoint) == mount)
+                original_cluster = cluster
             self.verify_payload(phase, mount, payloads)
+            if namespace and phase == 'write':
+                self.verify_namespace(mount, payloads)
             case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
@@ -114,7 +155,7 @@ class DragonFlyVeraCryptLifecycle(BSDVeraCryptProfile):
 
 
 def dragonfly_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
-    admit_bsd_veracrypt_case(case, identity, owner, dragonfly_veracrypt_lifecycle_recipe())
+    admit_bsd_veracrypt_case(case, identity, owner, dragonfly_veracrypt_lifecycle_recipe(case.recipe['id']))
     try:
         python = administrator_python()
     except (OSError, ValueError):

@@ -350,6 +350,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(bsd_directory_lifecycle_recipe(recipe) for recipe in backing)
         if suite == 'dragonfly-platform':
             additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
+                              dragonfly_veracrypt_lifecycle_recipe('Y02'),
                               dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)

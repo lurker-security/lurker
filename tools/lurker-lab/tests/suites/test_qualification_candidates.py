@@ -286,12 +286,22 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_dragonfly_platform_selection_uses_one_package_cycle_for_its_native_storage_cases(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
-        self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')], ['Y01', 'Y01', 'Y05', 'Y08'])
+        self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')], ['Y01', 'Y01', 'Y02', 'Y05', 'Y08'])
         self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B05' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B06' for row in rows), 1)
         with self.assertRaisesRegex(ValueError, 'requires the DragonFly BSD host'):
             development_catalog(['freebsd'], '1' * 64, self.registered, suite='dragonfly-platform')
+
+    def test_dragonfly_y02_freezes_namespace_and_requires_a_separate_device_route(self):
+        _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
+        [file] = [row for row in rows if row['id'] == 'Y02']
+        checks = file['assertions']
+        self.assertLess(checks.index('write-hammer2-data-cluster-stable'), checks.index('namespace-create-file'))
+        self.assertLess(checks.index('namespace-phase-complete'), checks.index('write-volume-before-close'))
+        self.assertIn('verify-hammer2-data-cluster-stable', checks)
+        device = file['key'].replace('/inner/file/', '/inner/device/')
+        self.assertIn('1 DragonFly Y02 HAMMER2 routes, starting with ' + device, other_qualification_gaps(rows))
 
     def test_dragonfly_y01_veracrypt_requires_its_original_native_profile_and_payload(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
@@ -688,7 +698,8 @@ class QualificationCandidateTests(unittest.TestCase):
         alternate = [row | {"key": dragonfly_key.replace("/ufs1/", "/hammer2/")} if row["key"] == dragonfly_key else row
                      for row in rows]
         self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
-        self.assertIn("platform procedures, starting with dragonflybsd/Y02", gaps)
+        self.assertIn("platform procedures, starting with dragonflybsd/Y04", gaps)
+        self.assertIn("DragonFly Y02 HAMMER2 routes, starting with dragonflybsd/Y02/veracrypt/hammer2/inner/device/", gaps)
         self.assertNotIn('DragonFly Y01 file routes', gaps)
         self.assertNotIn('Linux L05 UFS2 routes', gaps)
         missing_ufs2_directory = 'archlinux/L05/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'

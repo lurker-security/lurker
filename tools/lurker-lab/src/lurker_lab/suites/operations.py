@@ -294,7 +294,7 @@ def execute_case(case, context):
     if operation == BSD_VERACRYPT_KEYFILE:
         return bsd_veracrypt_keyfile_case(case, inputs, identity, state, context['lock'])
     if operation == BSD_VERACRYPT_PROFILE:
-        if case.recipe['id'] == 'Y01':
+        if case.recipe['id'] in {'Y01', 'Y02'}:
             return dragonfly_veracrypt_lifecycle_case(case, inputs, identity, state, context['archive'], context['lock'])
         return bsd_veracrypt_profile_case(case, inputs, identity, state, context['lock'])
     if operation == BSD_VERACRYPT_REFUSAL:
