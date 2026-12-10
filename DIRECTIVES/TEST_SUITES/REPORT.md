@@ -15,6 +15,7 @@ Use only one terminal status per planned key. Apply these rules in order.
 | A required prerequisite, device assignment, display or preceding case prevented execution | BLOCKED | setup, device, display or dependency |
 | A product or build assertion failed | FAIL | assertion |
 | An operation that started exceeded its deadline | FAIL | timeout |
+| The test script stopped with an execution error | FAIL | script-error |
 | Required cleanup failed or its ownership is uncertain after execution | FAIL | cleanup |
 | All mandatory assertions and cleanup conditions match | PASS | ok |
 
@@ -23,6 +24,7 @@ Use PASS or FAIL for executed step assertions. A negative test passes only when 
 An expected recovery case can retain its declared failed-session evidence and still pass.
 An undeclared retained live resource fails cleanup. If a timeout caused retention, keep timeout as the primary reason.
 A valid short FAIL receipt can end at its first failed step. A valid BLOCKED receipt can have zero steps.
+For a script error, keep the observations already made and identify the code location and next assertion. Record any unresolved cleanup. If a script error occurs during cleanup after an assertion fails, keep that assertion as the primary failure.
 A PASS with missing assertions is INVALID. An empty plan is invalid before launch. A displayed empty scope is INCOMPLETE. Record unexpected skips and zero discovered tests as failed build assertions.
 
 A host with any FAIL is FAIL. Otherwise a host with INVALID, MISSING, BLOCKED or unresolved host cleanup is INCOMPLETE.

@@ -24,6 +24,7 @@ REASONS = {"ok": "All mandatory assertions and cleanup conditions match.",
            "dependency": "A required preceding case prevented execution.",
            "assertion": "A product or build assertion failed.",
            "timeout": "A started operation exceeded its deadline.",
+           "script-error": "The test script stopped with an execution error.",
            "cleanup": "Required cleanup failed or ownership is uncertain."}
 UNAVAILABLE = "\u2014"
 

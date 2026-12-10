@@ -2,6 +2,7 @@
 
 import hashlib
 from pathlib import Path
+from subprocess import SubprocessError
 import time
 
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
@@ -289,4 +290,18 @@ class Case:
             operation(self)
         except (CaseFailed, CaseBlocked):
             pass
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError, SubprocessError) as error:
+            self.guard()
+            trace = error.__traceback__
+            while trace.tb_next is not None:
+                trace = trace.tb_next
+            implementation = trace.tb_frame.f_code
+            remaining = self.planned['assertions'][len(self.steps):]
+            self.add_evidence('script-error', {'type': type(error).__name__, 'file': Path(implementation.co_filename).name,
+                                                'function': implementation.co_name, 'line': trace.tb_lineno,
+                                                'next_assertion': remaining[0] if remaining else None})
+            if self.cleanup in {'unknown', 'retained'} and not self.retained:
+                self.retained.append({'kind': 'case-work', 'operation': str(self.work), 'reason': 'protocol'})
+            if self.status != 'FAIL':
+                self.status, self.reason = 'FAIL', 'script-error'
         return self.finish()

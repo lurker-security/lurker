@@ -54,6 +54,34 @@ class CaseExecutionTests(unittest.TestCase):
         self.assertEqual((result["status"], result["reason"]), ("FAIL", "assertion"))
         self.assertEqual(result["steps"][0]["observed"], 1)
 
+    def test_script_error_has_a_receipt_and_retains_unresolved_work(self):
+        def fail(case):
+            case.cleanup = 'unknown'
+            raise ValueError('test diagnostic text')
+
+        case = self.case()
+        result = case.run(fail)
+        self.assertEqual((result['status'], result['reason'], result['steps']), ('FAIL', 'script-error', []))
+        self.assertEqual(result['cleanup'], 'unknown')
+        self.assertTrue(case.retained)
+        [path] = [name for name in result['evidence'] if name.endswith('-script-error.json')]
+        detail = read_json(case.result_root / path)
+        self.assertEqual((detail['type'], detail['function'], detail['next_assertion']), ('ValueError', 'fail', 'compile'))
+        self.assertNotIn('test diagnostic text', json_bytes(detail).decode())
+
+    def test_script_error_during_cleanup_keeps_the_first_failed_assertion(self):
+        def run(case):
+            try:
+                case.check('compile', 1)
+            finally:
+                case.cleanup = 'unknown'
+                raise OSError('test cleanup error')
+
+        result = self.case().run(run)
+        self.assertEqual((result['status'], result['reason']), ('FAIL', 'assertion'))
+        self.assertEqual(result['steps'][0]['observed'], 1)
+        self.assertTrue(any(path.endswith('-script-error.json') for path in result['evidence']))
+
     def test_blocked_probe_is_measured_and_empty_pass_is_rejected(self):
         case = self.case()
         result = case.run(lambda item: item.block("setup", {"capability": "native-tool", "available": False}))

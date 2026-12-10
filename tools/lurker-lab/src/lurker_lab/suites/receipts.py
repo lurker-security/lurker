@@ -5,7 +5,7 @@ from .schema import (CLEANUP, digest, evidence_path, fields, integer, schema,
                      sequence, slug, text, timestamp)
 
 
-REASONS = {"ok", "assertion", "timeout", "cleanup", "setup", "device", "display", "dependency"}
+REASONS = {"ok", "assertion", "timeout", "cleanup", "script-error", "setup", "device", "display", "dependency"}
 
 
 def choice(value, allowed):
@@ -79,6 +79,9 @@ def receipt(value, planned, round_record, plan_sha256, assertions):
     elif reason == "timeout":
         if not results or results[-1] != "FAIL":
             raise ValueError("timeout lacks the started operation's failed observation")
+    elif reason == "script-error":
+        if "FAIL" in results or not any(path.endswith('-script-error.json') for path in value["evidence"]):
+            raise ValueError("script error lacks evidence or replaces a failed assertion")
     else:
         raise ValueError("FAIL has no execution failure reason")
     return value
