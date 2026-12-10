@@ -8,7 +8,7 @@ from .linux_guard import guard_owner,root_directory,root_path,save_record
 from .linux_loop_identity import storage_source_record
 from .linux_btrfs_identity import linux_btrfs_identity
 from .linux_storage_identity import (administrator_storage_source, linux_mapper_identity, linux_profile_mapper,
-                                     linux_storage_route, observe_linux_storage)
+                                     linux_storage_route, observe_linux_storage, read_tcrypt_geometry)
 from .linux_process_identity import linux_process_stat
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import linux_mount_identity
@@ -79,11 +79,14 @@ def storage_fixture_source(claim):
                 or record['links']!=1 or record['bytes']!=536870912
                 or (claim['source'] is not None and record!=claim['source'])):
             raise ValueError('installed storage image differs from its private original source')
-        backend, cipher = linux_create_cipher(claim.get('metadata_profile'))
-        if claim.get('luks_format') == 'luks1':
-            backend = 'luks1'
-        reader = read_luks1_profile if backend == 'luks1' else read_luks2_profile
-        profile = reader(descriptor, cipher=cipher)
+        if claim.get('luks_format') == 'tcrypt':
+            profile = read_tcrypt_geometry(descriptor)
+        else:
+            backend, cipher = linux_create_cipher(claim.get('metadata_profile'))
+            if claim.get('luks_format') == 'luks1':
+                backend = 'luks1'
+            reader = read_luks1_profile if backend == 'luks1' else read_luks2_profile
+            profile = reader(descriptor, cipher=cipher)
         if claim['profile'] is not None and profile!=claim['profile']:
             raise ValueError('installed storage metadata differs from its original created profile')
         if storage_source_record(os.lstat(claim['image']))!=record:
@@ -116,11 +119,12 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
     route=linux_storage_route(request,owner,allow_ufs=allow_ufs,native_filesystem=native_filesystem)
     kind=route['type']
     route_field={'filesystem':route} if kind!='btrfs' else {}
-    if luks_format not in {'luks1','luks2'} or (luks_format == 'luks1' and (allow_metadata or allow_ufs)):
+    if (luks_format not in {'luks1','luks2','tcrypt'} or luks_format != 'luks2' and (allow_metadata or allow_ufs)
+            or luks_format == 'tcrypt' and kind != 'btrfs'):
         raise ValueError('installed storage format is outside its frozen fixture route')
     if configured_close and (kind != 'btrfs' or luks_format != 'luks2' or allow_metadata):
         raise ValueError('configured close requires the default native LUKS2 fixture')
-    format_field={'luks_format':luks_format} if luks_format == 'luks1' else {}
+    format_field={'luks_format':luks_format} if luks_format != 'luks2' else {}
     close_field = {'configured_close': True} if configured_close else {}
     base=Path(STORAGE_FIXTURE_BASE);prefix=base/transaction
     if action=='prepare':
@@ -146,7 +150,7 @@ def storage_fixture_operation(request, *, allow_ufs=False, allow_metadata=False,
         if claim.get('metadata_profile') != metadata:
             raise ValueError('installed storage fixture changed its original metadata profile')
         if claim.get('luks_format','luks2') != luks_format:
-            raise ValueError('installed storage fixture changed its original LUKS format')
+            raise ValueError('installed storage fixture changed its original encrypted format')
         if claim.get('configured_close', False) is not configured_close:
             raise ValueError('installed storage fixture changed its configured close policy')
         if (claim['scope']!='installed-storage-fixture' or claim['lock']!=owner or claim['transaction']!=transaction
