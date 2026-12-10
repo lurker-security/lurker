@@ -37,7 +37,7 @@ The independent `lurker-env` tool has eleven host profiles and the commands `ins
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `6965a7e8`, `--suite implemented` selects 349 case keys. The full set of development selections registers 695 unique keys. It includes R01 and R04 on all ten required hosts and 25 of the 30 required R02 routes. The remaining native results are open. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
+Development pilots, collection, and offline reports already work. At suite revision `ebfaafb0`, `--suite implemented` selects 349 case keys. The full set of development selections registers 696 unique keys. It includes R01 and R04 on all ten required hosts and 26 of the 30 required R02 routes. The R02 routes to add are OpenBSD CryFS and the three DragonFly directory engines. The remaining native results are open. The OpenBSD S03, S04, R01, and R04 recipes require a successful native package installation. The full qualification command still needs its complete catalog. See the [suite implementation plan](IMPLEMENTATION_PLAN.md) and [round procedure](ROUND.md).
 
 ### Build, install, and restore
 
@@ -127,7 +127,11 @@ Stock FreeBSD pilot `pilot-20261210T004110Z-4796cf18` used product `ff6bfb9f` an
 
 Stock FreeBSD repeat `pilot-20261210T013917Z-339a70c6` used the same product and suite `fb8cbc8d`. R01 passed. R02 passed on CryFS and Cryptomator. FreeBSD shortened the gocryptfs filesystem type to `fusefs.gocryptf`. The suite published the case failure and retained the mount. The lab verified the original fixture, closed it, restored the initial package state, and released the host lock. Suite `4e72f4f2` accepts the native 15-byte type name for the assigned backend. The corrected result remains open.
 
-Stock NetBSD pilot `pilot-20261210T010507Z-c89ddee2` used product `29af1edf` and suite `257cacb7`. R01 passed. In R04, the mounted payload script used the ordinary CGD fixture settings for the configured-close mount. The observer refused the request before the suite tried the close. Eight cases passed, two failed, and one was blocked. The lab verified the original CGD mount, closed and retired its fixture, restored the initial package state, and released the host lock. Suite `7a4f9c7a` passes the configured-close settings to the mounted payload script. Native R04 acceptance remains open.
+Stock NetBSD pilot `pilot-20261210T010507Z-c89ddee2` used product `29af1edf` and suite `257cacb7`. R01 passed. In R04, the mounted payload script used the ordinary CGD fixture settings for the configured-close mount. The observer refused the request before the suite tried the close. Eight cases passed, two failed, and one was blocked. The lab verified the original CGD mount, closed and retired its fixture, restored the initial package state, and released the host lock.
+
+Stock NetBSD repeat `pilot-20261210T015511Z-74550aef` used the same product and suite `1aaffd7b`. All eleven cases passed, including R01 and R04. The configured close returned exit code 1 while the mount was busy. It preserved the original storage and payload. After the test process left the mount, the same command returned exit code 0 without a prompt. The script released the native resources, restored the initial package state, and released the host lock. Offline replay reproduced all seven report files.
+
+Suite `ebfaafb0` adds NetBSD R02 with CryFS on a plain FFSv2 image. A standing host check verified the native image and mount, wrote and read data as the test login, and verified release of the image and device. The full installed CryFS case still requires its native result.
 
 ### Platform cases
 
