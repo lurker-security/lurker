@@ -139,6 +139,8 @@ Suite `44549121` adds the equivalent OpenBSD R02 route. The standing host check 
 
 Suite `7f5a7e35` adds the DragonFly R02 routes for CryFS, gocryptfs, and Cryptomator. The standing host check verified the HAMMER2 DATA filesystem and its vnode, wrote and read data as the test login, and verified release of the image and device. The installed directory-engine cases still require their native results.
 
+Stock DragonFly pilot `pilot-20261210T021841Z-529d6907` used product `223bfa40` and suite `6965a7e8`. The fresh package build, package installation, and R01 passed. The R04 storage observation rejected the two active device-mapper names before the busy-close request. The cleanup command also rejected the ordinary DragonFly sudo prefix. The pilot recorded eight passes, two failures, and one case blocked by the retained mount. The lab verified the original mount, closed and retired the native fixture, restored the initial package state, and released the host lock. Offline replay reproduced all seven report files. Suites `cd287332` and `6811acc7` correct the two test errors. The stock repeat still requires its native result.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
