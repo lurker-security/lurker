@@ -9,7 +9,7 @@ from unittest.mock import Mock,patch
 
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory
+from lurker_lab.suites.payload_files import PAYLOAD_DIRECTORY, PayloadDirectory, PayloadMismatch
 
 
 class PayloadFileControls(unittest.TestCase):
@@ -47,6 +47,26 @@ class PayloadFileControls(unittest.TestCase):
             payload.create('file',b'public bytes in several native reads')
             with patch('os.pread',side_effect=lambda fd,count,offset:original(fd,min(count,3),offset)):
                 self.assertEqual(payload.read('file')[0],b'public bytes in several native reads')
+
+    def test_changed_file_metadata_reports_the_held_and_named_observations(self):
+        original = os.pread
+        with PayloadDirectory(self.guard, True) as payload:
+            payload.create('file', b'fixed bytes')
+            path = self.root / PAYLOAD_DIRECTORY / 'file'
+            info = path.stat()
+
+            def read_and_change_timestamp(descriptor, count, offset):
+                if offset == 0:
+                    os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns + 1000000000))
+                return original(descriptor, count, offset)
+
+            with patch('os.pread', side_effect=read_and_change_timestamp), self.assertRaises(PayloadMismatch) as caught:
+                payload.read('file')
+            observation = caught.exception.observation
+            self.assertEqual(observation['observed_bytes'], len(b'fixed bytes'))
+            self.assertEqual(observation['before']['mtime_ns'], info.st_mtime_ns)
+            self.assertEqual(observation['descriptor_after'], observation['path_after'])
+            self.assertNotEqual(observation['before']['mtime_ns'], observation['path_after']['mtime_ns'])
 
     def test_links_fifo_and_multiple_links_are_refused_before_the_entry_is_opened(self):
         with PayloadDirectory(self.guard,True) as payload:

@@ -18,6 +18,12 @@ PAYLOAD_DIRECTORY = 'Lurker test payload'
 MAX_PAYLOAD_FILE = 4*1024*1024
 
 
+class PayloadMismatch(ValueError):
+    def __init__(self, observation, message='mounted payload differs from the fixed bytes'):
+        super().__init__(message)
+        self.observation = observation
+
+
 def appledouble_records(directory, names, expected):
     if platform.system() != 'Darwin':
         return {}
@@ -142,8 +148,10 @@ class PayloadDirectory:
                 offset+=len(packet)
             data=b''.join(chunks)
             named=payload_file_record(os.stat(name,dir_fd=self.descriptor,follow_symlinks=False))
-            if len(data) != before['bytes'] or payload_file_record(os.fstat(descriptor)) != before or named != before:
-                raise ValueError('payload entry changed during its byte observation')
+            held = payload_file_record(os.fstat(descriptor))
+            if len(data) != before['bytes'] or held != before or named != before:
+                raise PayloadMismatch({'before': before, 'descriptor_after': held, 'path_after': named,
+                                       'observed_bytes': len(data)}, 'payload entry changed during its byte observation')
             self.guard.check_descriptor(descriptor)
             self.check()
             return data,before|{'sha256':hashlib.sha256(data).hexdigest()}

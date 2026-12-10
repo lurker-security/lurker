@@ -11,7 +11,7 @@ from .bundles import load_json
 from .mounted_identity import MountGuard
 from .mount_paths import open_mount_directory
 from .native_probe import native_query
-from .payload_files import PayloadDirectory, appledouble_records
+from .payload_files import PayloadDirectory, PayloadMismatch, appledouble_records
 from .payload_spec import PAGE_APPEND, SECOND, payload_expectations, verified_payloads
 
 
@@ -36,12 +36,6 @@ class PayloadFailure(ValueError):
     def __init__(self, receipt):
         super().__init__('mounted payload phase failed')
         self.receipt = load_json(json_bytes(receipt))
-
-
-class PayloadMismatch(ValueError):
-    def __init__(self, observation):
-        super().__init__('mounted payload differs from the fixed bytes')
-        self.observation = observation
 
 
 def payload_journal_path(guard, value):
