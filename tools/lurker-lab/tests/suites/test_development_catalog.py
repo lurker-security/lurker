@@ -260,7 +260,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 351)
+        self.assertEqual(len(rows), 352)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -273,7 +273,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             35 if host in LINUX else 29 if host == 'netbsd' else 28)
+                             35 if host in LINUX else 29 if host in {'macos', 'netbsd'} else 28)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -283,12 +283,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "frontend-pilot")
-        self.assertEqual(len(rows), 133)
+        self.assertEqual(len(rows), 134)
         for host in HOST_IDS:
             expected = ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"]
             expected.insert(-1, "S05")
             if host in LINUX:
                 expected.insert(-1, "S06")
+            if host in LINUX or host == 'macos':
                 expected.insert(-1, "S07")
             self.assertEqual([row["id"] for row in rows if row["host"] == host], expected)
 

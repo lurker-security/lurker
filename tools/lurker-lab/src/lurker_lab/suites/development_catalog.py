@@ -28,7 +28,7 @@ from .directory_duplicate import directory_duplicate_recipe
 from .directory_preferences import directory_destination_recipe, directory_wrong_credential_recipe
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
-from .desktop_mismatch_recipe import desktop_mismatch_recipe
+from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_abi import dragonfly_abi_recipe
 from .dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
@@ -433,6 +433,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in LINUX:
                 additions.append(desktop_storage_recipe(host))
                 additions.append(desktop_mismatch_recipe(host))
+            elif host == 'macos':
+                additions.append(macos_desktop_mismatch_recipe())
         if suite in {"file", "implemented"}:
             additions.extend(factory(host) for factory in (
                 age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,

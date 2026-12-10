@@ -1,4 +1,4 @@
-"""Linux S07: shipping create form refusal and ordinary cancellation."""
+"""Freeze the Linux S07 procedure and the shared Mac policy result."""
 
 from .catalog import LINUX, assertion, key_for
 
@@ -21,3 +21,13 @@ def desktop_mismatch_recipe(host):
             'parameters': {'system': 'Linux', 'display': 'private-authenticated-x11', 'backend': 'winit-software',
                            'profile': 'light-1340x860-100-percent', 'close_protocol': 'WM_DELETE_WINDOW',
                            'helper_observation': 'exact-inode-fanotify-two-controls', 'application_signals': 'forbidden'}}
+
+
+def macos_desktop_mismatch_recipe():
+    parts = key_for('macos', 'S07').split('/')
+    parts[6], parts[7], parts[8], parts[-1] = 'mixed', 'desktop', 'unequal-confirmation', 'negative-policy-blocked'
+    return {'schema': 1, 'key': '/'.join(parts), 'id': 'S07', 'host': 'macos', 'suite': 'smoke',
+            'operation': 'macos-desktop-mismatch-policy', 'artifact_kind': 'installed', 'timeout_seconds': 60,
+            'requires': [], 'fixture': 'installed', 'privilege': 'mixed', 'phase': 'exercise',
+            'cleanup': 'policy-no-change', 'assertions': [assertion('native-negative-procedure-completed')],
+            'parameters': {'negative_tests_permitted': False}}

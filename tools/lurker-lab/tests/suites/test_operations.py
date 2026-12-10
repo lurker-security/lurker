@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.suites.operations import execute_case, supported_operations
 
@@ -69,7 +69,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                             "macos-preferences", "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",
-                                                            "helper-storage", "sqlite-profile"})
+                                                            "helper-storage", "sqlite-profile", "macos-desktop-mismatch-policy"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")
 
@@ -144,6 +144,27 @@ class NativeOperationAdmissionTests(unittest.TestCase):
             self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
         for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'):
             self.assertNotIn('desktop-mismatch', supported_operations(host))
+
+    def test_shared_mac_s07_records_policy_without_launching_the_desktop(self):
+        from lurker_lab.suites.cases import CaseBlocked
+        from lurker_lab.suites.desktop_mismatch_recipe import macos_desktop_mismatch_recipe
+
+        recipe = macos_desktop_mismatch_recipe()
+        identity = SimpleNamespace(host_id='macos', system='Darwin')
+        context = {'inputs': None, 'identity': identity, 'state': {}}
+        with (patch('lurker_lab.suites.desktop_mismatch.platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.desktop_mismatch.installed_desktop') as launch,
+              patch('lurker_lab.suites.desktop_mismatch.desktop_prerequisites') as display):
+            case = SimpleNamespace(recipe=recipe, planned={'key': recipe['key']}, block=Mock(side_effect=CaseBlocked))
+            with self.assertRaises(CaseBlocked):
+                execute_case(case, context)
+            case.block.assert_called_once_with('setup', {'capability': 'intentional-negative-desktop-tests',
+                                                        'policy': 'physical-mac-happy-only'})
+            launch.assert_not_called()
+            display.assert_not_called()
+            identity.host_id = 'freebsd'
+            with self.assertRaisesRegex(ValueError, 'not implemented'):
+                execute_case(case, context)
 
     def test_l05_uses_the_bound_luks2_storage_adapter_and_fuse_capabilities(self):
         from lurker_lab.suites.catalog import LINUX

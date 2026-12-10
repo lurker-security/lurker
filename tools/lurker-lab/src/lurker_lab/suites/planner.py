@@ -165,7 +165,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. S06/S07 remain unimplemented on non-Linux hosts.")
+            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. Non-Linux S06 and BSD S07 remain unimplemented. The shared Mac policy blocks S07.")
             presentation["limits"].append("Linux S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release.")
             presentation["limits"].append("Linux S07 uses the installed create form, normal cancellation, and a native helper execution watch with two controls.")
             presentation["limits"].append("S05 covers window lifecycle only. Font readability remains unverified.")

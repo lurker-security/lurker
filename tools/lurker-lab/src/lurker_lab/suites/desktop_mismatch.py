@@ -6,7 +6,7 @@ import platform
 import shutil
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from .desktop_mismatch_recipe import desktop_mismatch_recipe
+from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
 from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory, software_build
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
@@ -16,6 +16,14 @@ from .x11_probe import compile_x11_probe
 
 
 RETIREMENT = {'schema': 1, 'events': 2, 'allowed': 2, 'mark_removed': True, 'queue_empty': True, 'file_unchanged': True}
+
+
+def macos_desktop_mismatch_policy(case, identity):
+    expected = macos_desktop_mismatch_recipe()
+    if (identity.host_id != 'macos' or identity.system != 'Darwin' or platform.system() != 'Darwin'
+            or case.recipe != expected or case.planned['key'] != expected['key']):
+        raise ValueError('The S07 policy result requires its original shared Mac recipe')
+    case.block('setup', {'capability': 'intentional-negative-desktop-tests', 'policy': 'physical-mac-happy-only'})
 
 
 def mismatch_result(path):

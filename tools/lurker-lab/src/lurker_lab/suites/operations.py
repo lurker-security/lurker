@@ -21,7 +21,7 @@ from .file_dependencies import file_dependencies
 from .helper_smoke import helper_smoke
 from .credential_smoke import credential_smoke
 from .desktop_smoke import desktop_smoke
-from .desktop_mismatch import desktop_mismatch
+from .desktop_mismatch import desktop_mismatch, macos_desktop_mismatch_policy
 from .desktop_storage import desktop_storage
 from .wayland_desktop import run_wayland_desktop
 from .deb_install import cycle_deb, install_deb
@@ -136,7 +136,7 @@ def supported_operations(host_id):
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
                        MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
-                       'cli-storage', 'helper-storage', 'sqlite-profile'})
+                       'cli-storage', 'helper-storage', 'sqlite-profile', 'macos-desktop-mismatch-policy'})
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
@@ -302,6 +302,8 @@ def execute_case(case, context):
         return macos_device_policy(case, identity)
     if operation == 'desktop-mismatch':
         return desktop_mismatch(case, inputs, identity, state, context['lock'])
+    if operation == 'macos-desktop-mismatch-policy':
+        return macos_desktop_mismatch_policy(case, identity)
     if operation == 'desktop-storage':
         return desktop_storage(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == 'wayland-desktop':
