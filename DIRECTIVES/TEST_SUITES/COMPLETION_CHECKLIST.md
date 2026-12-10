@@ -195,6 +195,8 @@ Stock DragonFly repeat `pilot-20261210T032213Z-032576c1` used the same product a
 
 Stock DragonFly repeat `pilot-20261210T042813Z-64e3eedc` used the same product and suite `14224d60`. R01, R04, R07, and the R02 cases for CryFS and Cryptomator passed. The first gocryptfs directory scan returned an empty listing after the preferences write. Suite `50be38b0` scans DragonFly FUSE directories from a fresh process. In R08, native LUKS1 rejected the changed keyfile. The test still held the source directory open during the reference check. This held the host lock and blocked the VeraCrypt case. The lab verified the original encrypted bytes, retired the detached fixture, restored the package state, and released the lock. Offline replay reproduced all seven report files. Suite `3f8d8d07` closes the descriptor before the native check.
 
+Stock DragonFly repeat `pilot-20261210T053650Z-2a351a70` used the same product and suite `07edf5ec`. SSH timed out during the first collection. The first report kept all seventeen cases missing. A later `collect` recovered the original worker's results and preserved the first report. Sixteen cases passed, including both R08 keyfile routes. The gocryptfs R02 listing still omitted both files after the first write. The pilot restored the package state and released the host lock. Offline replay reproduced all seven files from the recovered report.
+
 ### Platform cases
 
 | Platform | Work and acceptance |
