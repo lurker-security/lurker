@@ -133,6 +133,8 @@ Stock openSUSE frontend pilot `pilot-20261210T221034Z-ac69ac0e` used product `a9
 
 Standing Gentoo frontend pilot `pilot-20261210T220345Z-be6728ca` used product `40e3d9d9` and suite `1c9001b3`. Twelve cases passed, including S05 and S07. S06 stopped before it entered the fixed size of 0.5 GiB. The suite found the same text in the JDK version in the tool path. Suite `77270b07` permits the fixed size text there and sends it through the same private input pipe. B06 restored the package state. The host released its lock. Offline replay reproduced all seven original reports.
 
+The Gentoo repeat `pilot-20261210T224013Z-cd78b022` used the same product and suite `77270b07`. All thirteen cases passed. S06 created, opened, and closed the vault in the installed desktop application and verified the reopened payload. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
+
 Stock Ubuntu repeat `pilot-20261210T184346Z-fbe47683` used the same host, boot, product, suite, inventory, and fixtures. All thirteen cases passed again. Every case had the same verdict, reason, cleanup result, and ordered assertion observations. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven files from the repeat report.
 
 Standing Arch pilot `pilot-20261209T204623Z-332ab69b` passed 18 cases. GnuPG E03, E04, E05, E09, and E10 restored the expected bytes with file mode `0644`. The cases require `0600`. The pilot restored the initial package state. It used product `37e41152` and suite `5de908ab`.
