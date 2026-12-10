@@ -108,7 +108,7 @@ def main(argv=None, *, allowed_hosts=None):
     args = parser.parse_args(argv)
     try:
         job, plan, state = local_job(args.plan, args.host, args.result_dir, allowed_hosts=allowed_hosts)
-        while not args.no_wait and state["status"] == "running" and utc_now() < timestamp(plan["deadline"]):
+        while not args.no_wait and state["status"] in {"running", "process-check-pending"} and utc_now() < timestamp(plan["deadline"]):
             print(args.host + " qualification running", flush=True)
             time.sleep(10)
             state = observe_job(job)

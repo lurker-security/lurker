@@ -157,9 +157,10 @@ def observe_host(root, site, host, identity, *, wait):
         if state["status"] == "absent":
             state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "launch", envelope["job_root"],
                                envelope["remote_request"], envelope["request_sha256"], "lurker_lab.suites.worker")
-        while wait and state["status"] == "running" and utc_now() < timestamp(plan["deadline"]):
+        while wait and state["status"] in {"running", "process-check-pending"} and utc_now() < timestamp(plan["deadline"]):
             atomic_json(local / "state.json", state)
-            print(host.id + " qualification running", flush=True)
+            label = "running" if state["status"] == "running" else "waiting for process observation"
+            print(host.id + " qualification " + label, flush=True)
             time.sleep(10)
             state = remote_job(transport, envelope["bootstrap"], request["tools_path"], request["tools_sha256"], "observe", envelope["job_root"])
         atomic_json(local / "state.json", state)

@@ -86,7 +86,14 @@ def observe_job(root):
     identity_path = worker if worker.exists() else launcher
     if identity_path.exists():
         record = read_json(identity_path)
-        if live_identity(record):
+        try:
+            alive = live_identity(record)
+        except subprocess.TimeoutExpired:
+            if terminal.exists():
+                return {"status": "terminal", "result": read_json(terminal), "root": str(root)}
+            return {"status": "process-check-pending", "worker": record, "root": str(root),
+                    "reason": "native process observation reached its time limit"}
+        if alive:
             return {"status": "running", "worker": record, "root": str(root)}
         return {"status": "stopped", "worker": record, "root": str(root),
                 "reason": "worker process is absent or replaced; ownership requires reconciliation"}

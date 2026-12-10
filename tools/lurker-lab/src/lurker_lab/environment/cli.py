@@ -110,7 +110,7 @@ def run_host(site, host, identity, profile, directory, manifest):
             remote_request = transfer_file(transport, request["python"], request_file, roots["work_root"])
             state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "launch", job_root,
                                remote_request, sha256_file(request_file), "lurker_lab.environment.worker")
-        while state["status"] in ("running", "uncertain"):
+        while state["status"] in ("running", "uncertain", "process-check-pending"):
             print(f"{host.id} setup {state['status']}", flush=True)
             time.sleep(10)
             state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "observe", job_root)

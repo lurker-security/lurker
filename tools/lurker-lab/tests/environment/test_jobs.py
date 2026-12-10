@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import subprocess
 import sys
 import time
 import zipfile
@@ -77,6 +78,17 @@ class JobTests(unittest.TestCase):
             self.assertEqual(observe_job(root)["status"], "running")
             atomic_json(root / "worker.json", {"pid": os.getpid(), "signature": "old process"})
             self.assertEqual(observe_job(root)["status"], "stopped")
+
+    def test_process_check_timeout_keeps_the_original_worker_pending_for_recheck(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = {"pid": 42, "signature": "recorded process birth"}
+            atomic_json(root / "worker.json", original)
+            with patch("lurker_lab.common.jobs.process_identity", side_effect=subprocess.TimeoutExpired("ps", 10)):
+                state = observe_job(root)
+                self.assertEqual((state["status"], state["worker"]), ("process-check-pending", original))
+                atomic_json(root / "terminal.json", {"status": "PASS"})
+                self.assertEqual(observe_job(root)["result"], {"status": "PASS"})
 
     def test_native_worker_imports_only_the_verified_explicit_report_runtime(self):
         with tempfile.TemporaryDirectory() as temporary:
