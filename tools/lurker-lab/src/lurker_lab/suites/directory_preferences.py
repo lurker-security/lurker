@@ -357,7 +357,11 @@ class DirectoryPreferences:
         case.check('refuse-diagnostic', result['diagnostics'].get('existing-destination') is True)
         after = {'directory': object_snapshot(self.vault), 'file': object_snapshot(target)}
         case.add_evidence('destination-identity', {'before': before, 'after': after})
-        case.check('destination-unchanged', before == after and self.backing_action('observe', 'refusal-backing') == self.backing)
+        # UFS2 can advance ctime after the sentinel read settles. Keep recording
+        # the timestamp, and compare the identity, permissions and data separately.
+        unchanged = all((original | {'ctime_ns': after[name].get('ctime_ns')}) == after[name]
+                        for name, original in before.items())
+        case.check('destination-unchanged', unchanged and self.backing_action('observe', 'refusal-backing') == self.backing)
         case.check('no-active-create-session', not self.session_remains() and not os.path.ismount(self.point))
 
     def exercise_create_profile(self, secret):
