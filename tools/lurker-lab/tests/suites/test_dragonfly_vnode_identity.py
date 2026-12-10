@@ -1,7 +1,10 @@
+from pathlib import Path
 import struct
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly_vnode_identity import decode_dragonfly_vnode
+from lurker_lab.suites.dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity
 
 
 class DragonFlyVnodeIdentityTests(unittest.TestCase):
@@ -16,3 +19,26 @@ class DragonFlyVnodeIdentityTests(unittest.TestCase):
                                     (4, source, identity | {'device': 65281})):
             with self.subTest(unit=unit, path=path, identity=current), self.assertRaises(ValueError):
                 decode_dragonfly_vnode(packet, unit, path, current)
+
+    @patch('lurker_lab.suites.dragonfly_vnode_identity.read_dragonfly_vnode')
+    def test_only_a_retired_suite_duplicate_can_name_the_bound_original_inode(self, read_vnode):
+        with tempfile.TemporaryDirectory() as temporary:
+            image = Path(temporary).resolve() / 'image'
+            image.touch()
+            alias = image.with_name('duplicate-source')
+            info = image.stat()
+            packet = struct.pack('@i1024s4xI4xQ', 4, bytes(alias), info.st_dev, info.st_ino)
+            read_vnode.return_value = (4, 9, packet)
+            with self.assertRaises(ValueError):
+                dragonfly_vnode_identity('/dev/vn4', str(image))
+            self.assertEqual(dragonfly_vnode_identity('/dev/vn4', str(image), allow_retired_duplicate=True),
+                             {'unit': 4, 'source': str(image), 'device': info.st_dev, 'inode': info.st_ino,
+                              'path': '/dev/vn4', 'rdev': 9})
+            alias.symlink_to(image.with_name('missing'))
+            with self.assertRaises(ValueError):
+                dragonfly_vnode_identity('/dev/vn4', str(image), allow_retired_duplicate=True)
+            alias.unlink()
+            read_vnode.return_value = (4, 9, struct.pack('@i1024s4xI4xQ', 4, bytes(alias),
+                                                      info.st_dev, info.st_ino + 1))
+            with self.assertRaises(ValueError):
+                dragonfly_vnode_identity('/dev/vn4', str(image), allow_retired_duplicate=True)

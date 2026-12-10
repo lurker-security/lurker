@@ -102,7 +102,7 @@ def observe_dragonfly_luks1(claim, mount, query):
     live = dragonfly_live_mount(claim, mount, query)
     layer = session['dragonfly_layer']
     metadata = str(root_path('/var/run/lurker-bsd/' + name + '.luks1-metadata', single=True))
-    original_vnode = dragonfly_vnode_identity(session['backing'], claim['image'])
+    original_vnode = dragonfly_vnode_identity(session['backing'], claim['image'], allow_retired_duplicate=True)
     metadata_vnode = dragonfly_vnode_identity(layer['backing'], metadata)
     for observed, identity in ((original_vnode, session['identity']), (metadata_vnode, layer['identity'])):
         if (observed['device'], observed['inode']) != (identity['dev'], identity['ino']):
