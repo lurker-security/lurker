@@ -45,7 +45,7 @@ The lab then removed only `bc` on the same disposable Debian guest. Setup `20261
 
 ## Goal 2 — Test Suites
 
-Development pilots, collection, and offline reports already work. At suite revision `86a809d5`, `--suite implemented` selects 351 case keys. The full set of development selections registers 1,409 unique keys. It includes S03, S04, R01, and V08 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, six Linux R06 routes, the R07 CryFS route on each host, and all 25 required R08 keys.
+Development pilots, collection, and offline reports already work. At suite revision `bb8f9ee2`, `--suite implemented` selects 352 case keys. The full set of development selections registers 1,410 unique keys. It includes S03, S04, R01, and V08 on all eleven hosts, all 30 required R02 routes, all ten configured-close R04 routes, six Linux R06 routes, the R07 CryFS route on each host, and all 25 required R08 keys. The Mac S07 key reports the shared host policy before desktop launch.
 
 Each Linux host has two L03 force-create routes, an L04 kernel NTFS route, and an L07 Wayland route. V01 has file routes for NTFS, exFAT, and UFS2 in LUKS1 and LUKS2. It also has kernel-backed VeraCrypt cases with Btrfs, ext4, XFS, exFAT, NTFS, and UFS2 inside. The login-user VeraCrypt cases cover Btrfs, ext4, XFS, exFAT, NTFS, and FAT32. V04–V06 cover both Btrfs VeraCrypt routes. V02 has routes for three directory engines on each of Btrfs, ext4, XFS, exFAT, NTFS, and UFS2. Arch Linux, Gentoo, and Ubuntu also have V01 LUKS1, LUKS2, and VeraCrypt file routes with native UFS1. Linux L05 covers LUKS2 and the three directory engines on UFS2. Linux V04–V07 cover the three directory engines on the default Btrfs backing.
 
