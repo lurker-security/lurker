@@ -30,11 +30,11 @@ Replace `debian` with the assigned host ID. This selection plans 23 cases on eac
 B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two variants for E11.
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
 Use `--suite frontend` for the original eight cases plus S02, S05, S08, and Linux S06/S07.
-This gives thirteen cases per Linux host and eleven per BSD or Mac host.
+This gives thirteen cases per Linux host, eleven per BSD host, and twelve on the shared Mac. The Mac count includes the S07 policy block.
 S05 checks window lifecycle. Font readability remains unverified. The Mac variant requires a graphical login and Accessibility approval.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
 Linux S07 checks the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
-Non-Linux S07 remains unimplemented. See [the Linux mismatch contract](DESKTOP_CREATE_MISMATCH.md).
+The shared Mac policy blocks S07 before the desktop starts. BSD S07 remains open. See [the Linux mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux S06 checks the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
 Non-Linux S06 remains unimplemented. See [the Linux desktop storage contract](DESKTOP_STORAGE.md).
 Use `--suite storage` on any assigned host for the original eight cases plus S03 and S04.
@@ -120,7 +120,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 351 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes all 352 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
