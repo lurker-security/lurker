@@ -1,18 +1,21 @@
-"""Observe NetBSD FFSv2 identity and check an admitted CGD mount's WAPBL state."""
+"""Observe NetBSD FFS identity and check an admitted CGD mount's WAPBL state."""
 
 import re
 
 
-def ffs_superblock_identity(output, device, *, provider="cgd"):
+def ffs_superblock_identity(output, device, *, provider="cgd", filesystem="ufs2"):
     if provider not in {"cgd", "vnd"} or not re.fullmatch(rf"/dev/r{provider}(?:0|[1-9][0-9]{{0,4}})d", device):
         raise ValueError("FFS superblock query requires its assigned NetBSD raw provider")
+    if filesystem not in {"ufs1", "ufs2"}:
+        raise ValueError("NetBSD FFS requires its specified filesystem version")
+    label, offset, expected_magic = ("FFSv1", 8192, "11954") if filesystem == "ufs1" else ("FFSv2", 65536, "19540119")
     lines = output.splitlines()
-    ids = re.findall(r"^superblock location[ \t]+65536[ \t]+id[ \t]+\[ ([a-f0-9]{1,8}) ([a-f0-9]{1,8}) \]$", output, re.M)
+    ids = re.findall(rf"^superblock location[ \t]+{offset}[ \t]+id[ \t]+\[ ([a-f0-9]{{1,8}}) ([a-f0-9]{{1,8}}) \]$", output, re.M)
     magic = re.findall(r"^magic[ \t]+([a-f0-9]+)[ \t]+time[ \t]+", output, re.M)
-    if (len(lines) < 3 or lines[0] != "file system: " + device or lines[1].split() != ["format", "FFSv2"]
-            or len(ids) != 1 or magic != ["19540119"] or not any(int(value, 16) for value in ids[0])):
-        raise ValueError("Native NetBSD source does not have one identifiable FFSv2 superblock")
-    return {"filesystem": "ufs2", "filesystem_id": ":".join(ids[0]), "superblock_offset": 65536}
+    if (len(lines) < 3 or lines[0] != "file system: " + device or lines[1].split() != ["format", label]
+            or len(ids) != 1 or magic != [expected_magic] or not any(int(value, 16) for value in ids[0])):
+        raise ValueError(f"Native NetBSD source does not have one identifiable {label} superblock")
+    return {"filesystem": filesystem, "filesystem_id": ":".join(ids[0]), "superblock_offset": offset}
 
 
 def ffs_mount_record(rows, descriptor):

@@ -28,6 +28,16 @@ class NetBSDFfsIdentityTests(unittest.TestCase):
             with self.subTest(device=device, provider=provider), self.assertRaises(ValueError):
                 ffs_superblock_identity(plain, device, provider=provider)
 
+    def test_ffs1_requires_the_native_format_magic_and_primary_offset(self):
+        ffs1 = SUPERBLOCK.replace("FFSv2", "FFSv1").replace("19540119", "11954").replace("65536", "8192")
+        self.assertEqual(ffs_superblock_identity(ffs1, "/dev/rcgd0d", filesystem="ufs1"), {
+            "filesystem": "ufs1", "filesystem_id": "5da1ec62:569ee376", "superblock_offset": 8192,
+        })
+        with self.assertRaises(ValueError):
+            ffs_superblock_identity(ffs1, "/dev/rcgd0d")
+        with self.assertRaises(ValueError):
+            ffs_superblock_identity(ffs1.replace("8192", "65536"), "/dev/rcgd0d", filesystem="ufs1")
+
     def test_read_write_and_journaling_are_required_for_the_exact_held_mount(self):
         descriptor = {"system": "NetBSD", "filesystem": "ffs", "fsid_authority": "descriptor", "readonly": False,
                       "mountpoint": "/work/mnt", "source": "/dev/cgd0d"}
