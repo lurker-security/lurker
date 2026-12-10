@@ -32,6 +32,14 @@ class MacVeraCryptEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'repeated native field'):
             veracrypt_listing(0, self.output + b'KDF: HMAC-SHA-512\nKDF: another\n', profile_source=self.source)
 
+    def test_a_native_bsd_engine_can_leave_the_mount_path_to_the_platform_adapter(self):
+        packet = self.output.replace(self.target.encode(), b'').replace(b'/dev/disk4', b'/dev/md0')
+        [row] = veracrypt_listing(0, packet, profile_source=self.source, allow_empty_mount=True)
+        self.assertEqual(row['device'], '/dev/md0')
+        self.assertNotIn('mount', row)
+        with self.assertRaises(ValueError):
+            veracrypt_listing(0, packet)
+
     def test_wrong_or_existing_native_session_cannot_supply_the_case_mount(self):
         listing = veracrypt_listing(0, self.output)
         for rows, before in ((listing, listing), (listing * 2, []),

@@ -1,6 +1,7 @@
 """Combine executable candidates from all native development selections."""
 
 from lurker_lab.common.inventory import HOST_IDS
+from .bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS
 from .catalog import LINUX
 from .development_catalog import (BSD_STORAGE_HOSTS, DEVELOPMENT_SUITES, DIRECTORY_METADATA_HOSTS, DISTRIBUTION_CASES,
                                   development_catalog)
@@ -41,6 +42,7 @@ SELECTION_HOSTS = {
     "macos-preferences": {"macos"},
     "linux-luks-metadata": LINUX,
     "linux-veracrypt-metadata": LINUX,
+    "bsd-veracrypt-metadata": BSD_VERACRYPT_PROFILE_HOSTS,
     "directory-metadata": DIRECTORY_METADATA_HOSTS,
     "storage-options": STORAGE_OPTION_HOSTS,
     "bsd-file-refusals": BSD_STORAGE_HOSTS,

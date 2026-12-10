@@ -142,9 +142,9 @@ class BSDVeraCryptKeyfile:
         finally:
             os.close(descriptor)
 
-    def keyfile_command(self, label, action, keyfile):
+    def keyfile_command(self, label, action, keyfile, *, cipher='aes'):
         if action == 'create':
-            command = ['create', '--type', 'veracrypt', '--cipher', 'aes', str(self.source), '0.5']
+            command = ['create', '--type', 'veracrypt', '--cipher', cipher, str(self.source), '0.5']
         else:
             backend = 'auto' if action == 'open-verify' else 'veracrypt'
             command = ['mount', '--type', backend, str(self.source), self.mountpoint]
