@@ -9,13 +9,13 @@ from .mounted_identity import MountGuard
 from .payload_files import PayloadDirectory
 
 
-def cryfs_mount_matches(mount, vault):
+def cryfs_mount_matches(mount, vault, *, readonly=False):
     # The pinned CryFS passes fsname=cryfs@<vault>. NetBSD prefixes puffs|,
     # replaces non-printable name bytes and exposes a 32-byte native type field.
     label = (b"puffs|cryfs@" + os.fsencode(vault))[:31]
     label = "".join(chr(byte) if 32 <= byte <= 126 else "." for byte in label)
     return (os.path.isabs(vault) and mount.get("filesystem") == label
-            and mount.get("source") == "/dev/puffs" and mount.get("readonly") is False)
+            and mount.get("source") == "/dev/puffs" and mount.get("readonly") is readonly)
 
 
 def netbsd_cryfs_mapping(guard, vault):

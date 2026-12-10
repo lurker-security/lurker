@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from lurker_lab.suites.cryfs_profile_close import UNMOUNT, close_readonly_mount
+from lurker_lab.suites.cryfs_profile_close import UNMOUNT, assigned_mount, close_readonly_mount
 from lurker_lab.suites.mount_paths import mount_root_metadata
 
 
@@ -16,7 +16,7 @@ class CryfsProfileCloseTests(unittest.TestCase):
         self.target = private / 'mount'
         self.target.mkdir(mode=0o700)
         self.underlay = mount_root_metadata(self.target.lstat())
-        self.native = {'filesystem': 'fusefs.cryfs', 'source': f'cryfs@{self.source}', 'readonly': True,
+        self.native = {'system': 'FreeBSD', 'filesystem': 'fusefs.cryfs', 'source': f'cryfs@{self.source}', 'readonly': True,
                        'root': {'uid': os.getuid()}, 'mountpoint': str(self.target), 'fsid_authority': 'descriptor'}
         self.child = Mock()
         self.child.poll.return_value = None
@@ -42,3 +42,11 @@ class CryfsProfileCloseTests(unittest.TestCase):
                   patch('subprocess.run') as command, self.assertRaises(ValueError)):
                 close_readonly_mount(probe, self.source, self.target, self.underlay, self.child)
             command.assert_not_called()
+
+    def test_netbsd_requires_the_original_read_only_puffs_source(self):
+        source = Path('/var/db/lurker-lab/netbsd-plain-ffs/fixture/vault')
+        native = {'system': 'NetBSD', 'filesystem': ('puffs|cryfs@' + str(source))[:31],
+                  'source': '/dev/puffs', 'readonly': True}
+        self.assertTrue(assigned_mount(native, source))
+        self.assertFalse(assigned_mount(native | {'readonly': False}, source))
+        self.assertFalse(assigned_mount(native, Path('/other/mount/vault')))

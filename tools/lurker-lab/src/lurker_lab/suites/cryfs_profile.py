@@ -6,7 +6,7 @@ from pathlib import Path
 from lurker_lab.common.records import sha256_file
 from .age_passphrase import terminal_check
 from .catalog import assertion
-from .cryfs_profile_close import freebsd_profile_command
+from .cryfs_profile_close import BSD_PATHS, bsd_profile_command
 from .directory_profile import directory_profile_recipe, read_directory_profile
 from .mount_paths import mount_root_metadata
 
@@ -24,16 +24,16 @@ def cryfs_profile_recipe(preferences, *, cleanup_checks=3):
     return recipe
 
 
-def native_cryfs_profile(runner, secret, backend, env, vault, target, *, platform_options=(), freebsd_close=False):
+def native_cryfs_profile(runner, secret, backend, env, vault, target, *, platform_options=(), bsd_close=False):
     case = runner.case
     state_dir = Path(runner.environment['HOME']) / 'cryfs-profile'
     state_dir.mkdir(mode=0o700)
-    idle = [] if freebsd_close else ['--unmount-idle', '0.05']
+    idle = [] if bsd_close else ['--unmount-idle', '0.05']
     argv = [str(env), 'CRYFS_FRONTEND=noninteractive', 'CRYFS_NO_UPDATE_CHECK=1',
             f'CRYFS_LOCAL_STATE_DIR={state_dir}', str(backend), '--foreground', *idle,
             '-o', 'ro', *platform_options, str(vault), str(target)]
-    if freebsd_close:
-        argv = freebsd_profile_command(runner.inputs, runner.compiled, argv)
+    if bsd_close:
+        argv = bsd_profile_command(runner.inputs, runner.compiled, argv)
     result = case.private_terminal_operation('cryfs-profile', argv, case.work, runner.environment, runner.inputs,
                                              ['Password: '], [secret], timeout_seconds=120)
     terminal_check(case, 'cryfs-profile-terminal-protocol', result)
@@ -59,7 +59,7 @@ def inspect_cryfs_create_profile(runner, secret, backend_path, installed, root_p
 
     env = root_path(Path('/usr/bin/env').resolve(strict=True), single=False)
     confirmed = native_cryfs_profile(runner, secret, backend_path, env, runner.vault, runner.point,
-                                     freebsd_close=runner.identity.system == 'FreeBSD')
+                                     bsd_close=runner.identity.system in BSD_PATHS)
     try:
         after = read_directory_profile(runner.vault, runner.cipher, runner.backing['directory'], runner.backend)
     except (OSError, ValueError, KeyError) as error:
