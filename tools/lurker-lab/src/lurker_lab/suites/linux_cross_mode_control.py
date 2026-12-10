@@ -62,6 +62,22 @@ def prove_kernel_backing(source_info, mount_row, loop_records):
     return device, loop, source_device, source_info.st_ino
 
 
+def prove_login_backing(source, claim, mount, row, sessions, loop_records, *, filesystem=None):
+    if not row[2].startswith('fuse') or 'rw' not in row[4] or loop_records or len(sessions) != 1:
+        raise ValueError('login-user mount requires one private FUSE session without a kernel loop')
+    with sessions[0].open('rb') as stream:
+        session = json.loads(stream.read(65536))
+    raw_directory = sessions[0].parent / 'raw'
+    raw = [native for target, native in mounts() if target.is_relative_to(raw_directory)]
+    if (session['mountpoint'] != str(mount) or (session['source_device'], session['source_inode']) != claim
+            or session['source'] != str(source) or session['filesystem_mount_id'] != row[0]
+            or len(raw) != 1 or session['raw_mount_id'] != raw[0][0]
+            or filesystem is not None and (session['filesystem'] != filesystem or session['readonly'] is not False
+                                           or not raw[0][2].startswith('fuse') or 'rw' not in raw[0][4])):
+        raise ValueError('login-user mount and raw session do not identify the original source')
+    return row[0], raw[0][0], *claim
+
+
 class CrossMode:
     def __init__(self, binary, sudo, losetup, directory, runtime):
         self.binary, self.sudo, self.losetup = binary, sudo, losetup
@@ -121,20 +137,7 @@ class CrossMode:
             raise ValueError("native mount does not belong to its original VeraCrypt file")
         if mode == "privileged":
             return row[0], prove_kernel_backing(info, row, self.loop_records())
-        if not row[2].startswith("fuse") or "rw" not in row[4] or self.loop_records():
-            raise ValueError("login-user mount does not use its private FUSE route")
-        sessions = self.login_sessions()
-        if len(sessions) != 1:
-            raise ValueError("login-user mount does not have one private session")
-        with sessions[0].open("rb") as stream:
-            session = json.loads(stream.read(65536))
-        raw_directory = sessions[0].parent / "raw"
-        raw = [native for target, native in mounts() if target.is_relative_to(raw_directory)]
-        if (session["mountpoint"] != str(mount) or (session["source_device"], session["source_inode"]) != self.claim
-                or session["source"] != str(self.source) or session["filesystem_mount_id"] != row[0]
-                or len(raw) != 1 or session["raw_mount_id"] != raw[0][0]):
-            raise ValueError("login-user mount and raw session do not identify the original source")
-        return row[0], raw[0][0], *self.claim
+        return prove_login_backing(self.source, self.claim, mount, row, self.login_sessions(), self.loop_records())
 
     def closed(self):
         return (not any(path.is_relative_to(self.runtime) or path.is_relative_to(self.directory) for path, _ in mounts())
