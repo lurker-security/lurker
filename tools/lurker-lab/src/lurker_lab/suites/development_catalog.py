@@ -81,6 +81,7 @@ from .linux_destination_recipe import LINUX_DESTINATION_ROUTES, linux_destinatio
 from .linux_keyslot_payload import keyslot_payload_recipe
 from .linux_keyslots_recipe import linux_keyslots_recipe
 from .linux_cross_mode import cross_mode_recipe
+from .linux_userspace_veracrypt import linux_userspace_veracrypt_recipe
 from .linux_tagged_mount import tagged_mount_recipe
 from .wayland_recipe import wayland_recipe
 
@@ -90,7 +91,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-force", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "dragonfly-abi", "macos-images", "macos-reopen", "macos-platform",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
-                      "linux-veracrypt-metadata", "directory-metadata", "storage-options", "bsd-file-refusals",
+                      "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
                       "bsd-file-storage", "bsd-directory-storage")
 CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "frontend",
                   "storage-pilot": "storage", "btrfs-pilot": "linux-btrfs",
@@ -109,7 +110,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "linux-directory-pilot": "linux-directory",
                   "luks-metadata-pilot": "linux-luks-metadata",
                   "veracrypt-metadata-pilot": "linux-veracrypt-metadata",
-                  "directory-metadata-pilot": "directory-metadata",
+                  "directory-metadata-pilot": "directory-metadata", "userspace-veracrypt-pilot": "linux-userspace-veracrypt",
                   "storage-options-pilot": "storage-options", "bsd-file-refusals-pilot": "bsd-file-refusals",
                   "bsd-file-storage-pilot": "bsd-file-storage", "bsd-directory-storage-pilot": "bsd-directory-storage"}
 DISTRIBUTION_CASES = {"archlinux": "D01", "debian": "D02", "ubuntu": "D03", "fedora": "D04",
@@ -157,6 +158,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('LUKS metadata development selection requires Linux hosts')
     if suite == 'linux-veracrypt-metadata' and not set(hosts) <= LINUX:
         raise ValueError('VeraCrypt metadata development selection requires Linux hosts')
+    if suite == 'linux-userspace-veracrypt' and not set(hosts) <= LINUX:
+        raise ValueError('Login-user VeraCrypt selection requires Linux hosts')
     if suite == 'directory-metadata' and not set(hosts) <= DIRECTORY_METADATA_HOSTS:
         raise ValueError('Directory metadata selection requires a Linux, FreeBSD, NetBSD, DragonFly or macOS host')
     if suite == "linux-cross-mode" and not set(hosts) <= LINUX:
@@ -312,6 +315,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_metadata_recipe(host, *profile) for profile in METADATA_PROFILES)
         if suite == 'linux-veracrypt-metadata':
             additions.extend(linux_metadata_recipe(host, *profile) for profile in VERACRYPT_METADATA_PROFILES)
+        if suite == 'linux-userspace-veracrypt':
+            additions.append(linux_userspace_veracrypt_recipe(host))
         if suite == 'directory-metadata':
             if host in LINUX:
                 additions.extend(linux_directory_profile_recipe(host, backend) for backend in DIRECTORY_PROFILE_READERS)

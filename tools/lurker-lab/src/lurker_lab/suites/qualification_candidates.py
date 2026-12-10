@@ -12,6 +12,7 @@ from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS
 # platform-specific native dependencies or executables.
 SELECTION_HOSTS = {
     "linux-btrfs": LINUX,
+    "linux-userspace-veracrypt": LINUX,
     "linux-preferences": LINUX,
     "linux-directory": LINUX,
     "linux-luks1": LINUX,

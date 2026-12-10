@@ -55,6 +55,7 @@ from .linux_directory_wrong_credential import (OPERATION as LINUX_DIRECTORY_WRON
 from .linux_folder_recovery import OPERATION as LINUX_FOLDER_RECOVERY, linux_folder_recovery_case
 from .linux_preferences import OPERATION as LINUX_PREFERENCES, linux_preferences_case
 from .linux_directory_profile import OPERATION as LINUX_DIRECTORY_PROFILE, linux_directory_profile_case
+from .linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
 from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
@@ -139,7 +140,7 @@ def supported_operations(host_id):
                        "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", LINUX_CREATE_REFUSAL,
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
-                       LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE})
+                       LINUX_DIRECTORY_BUSY, LINUX_DIRECTORY_PROFILE, USERSPACE_VERACRYPT_REFUSAL})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -206,6 +207,8 @@ def execute_case(case, context):
         return linux_directory_busy_case(case, inputs, identity, state, context['lock'])
     if operation == LINUX_DIRECTORY_PROFILE:
         return linux_directory_profile_case(case, inputs, identity, state, context['lock'])
+    if operation == USERSPACE_VERACRYPT_REFUSAL:
+        return linux_userspace_veracrypt_case(case, inputs, identity, state)
     if operation == FREEBSD_PREFERENCES:
         return freebsd_preferences_case(case, inputs, identity, state, context['lock'], context.get('archive'))
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",

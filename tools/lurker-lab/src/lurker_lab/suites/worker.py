@@ -97,6 +97,8 @@ def required_capabilities(recipe):
             return {'kernel.module.dm_crypt', 'kernel.module.' + filesystem}
     if recipe['operation'] == 'linux-veracrypt-metadata' and recipe['privilege'] == 'login-user':
         return {'fuse.device-access', 'kernel.module.fuse'}
+    if recipe['operation'] == 'linux-userspace-veracrypt-refusal':
+        return {'host.linux-filesystem', 'fuse.device-access', 'kernel.module.fuse'}
     if (recipe['operation'] in {'linux-luks-metadata', 'linux-veracrypt-metadata'}
             or recipe['operation'] == 'storage-option-refusal' and recipe['host'] in LINUX
             or recipe.get('id') in {'L03', 'R04', 'R06', 'R08', 'V01', 'V04', 'V05', 'V06'}
@@ -156,7 +158,7 @@ def required_tools(recipe):
         return set()
     if operation == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'python'}
-    if operation in {'bsd-veracrypt-keyfile', 'bsd-file-destination-refusal'}:
+    if operation in {'bsd-veracrypt-keyfile', 'bsd-file-destination-refusal', 'linux-userspace-veracrypt-refusal'}:
         return {'python'}
     if operation == 'storage-option-refusal' and recipe['host'] in {'openbsd', 'dragonflybsd'}:
         return {'python', 'cc'}
