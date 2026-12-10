@@ -17,7 +17,7 @@
     "libXcursor-devel", "libXrandr-devel", "libXi-devel", "wayland-devel", "mesa-libGL-devel",
     "systemd-devel", "pam-devel", "libuuid-devel", "zlib-ng", "zlib-ng-compat-devel", "bzip2-devel",
     "xz-devel", "libzstd-devel", "lzo-devel", "json-c-devel", "rpm-build", "cryptsetup",
-    "btrfs-progs", "xfsprogs", "e2fsprogs", "dosfstools", "exfatprogs", "ntfs-3g",
+    "btrfs-progs", "xfsprogs", "e2fsprogs", "dosfstools", "exfatprogs", "ntfs-3g", "ntfsprogs",
     "gnupg2", "openssl", "pinentry", "fuse", "fuse3", "xorg-x11-server-Xvfb",
     "xorg-x11-xauth", "xdotool", "dejavu-sans-fonts", "autoconf", "automake", "libtool",
     "bison", "flex", "patch", "binutils", "unzip", "zip"
