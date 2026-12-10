@@ -1,0 +1,56 @@
+import json
+import stat
+import subprocess
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from lurker_lab.suites import freebsd_plain_ufs2 as backing
+
+
+class FreeBSDPlainUfs2Tests(unittest.TestCase):
+    def test_fixed_program_refuses_malformed_request_without_project_imports(self):
+        source = backing.administrator_plain_ufs2_source()
+        compile(source, '<native-plain-ufs2>', 'exec')
+        self.assertNotIn('lurker_lab.', source)
+        for request in (b'{}', b'{"schema":1,"schema":1}', b'X' * 16385):
+            completed = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', source],
+                                       input=request, capture_output=True, timeout=5)
+            self.assertEqual(completed.returncode, 1)
+            self.assertEqual(json.loads(completed.stdout)['status'], 'refused')
+
+    def test_capacity_is_rejected_before_mutation(self):
+        owner = {'uid': 501}
+        request = {'schema': 1, 'lock': owner, 'transaction': '4' * 32, 'action': 'prepare'}
+        limits = SimpleNamespace(f_bavail=20, f_frsize=4096)
+        with (patch.object(backing.platform, 'system', return_value='FreeBSD'),
+              patch.object(backing, 'guard_owner', return_value=owner),
+              patch.object(backing.os, 'statvfs', return_value=limits),
+              patch.object(backing, 'root_directory') as allocate):
+            observed = backing.plain_ufs2_operation(request)
+        allocate.assert_not_called()
+        self.assertEqual(observed, {'schema': 1, 'transaction': request['transaction'], 'status': 'blocked',
+                                    'path': str(backing.PLAIN_BASE.parent), 'required_bytes': backing.IMAGE_BYTES,
+                                    'available_bytes': 81920})
+
+    def test_native_mount_joins_the_assigned_md_character_device_and_plain_superblock(self):
+        point = '/var/db/lurker-lab/plain-ufs2/fixture/backing'
+        claim = {'mountpoint': point, 'unit': 'md5'}
+        row = {'source': '/dev/md5', 'type': 'ufs', 'flags': ['rw', 'soft-updates']}
+        native = {'path': '/dev/md5', 'bytes': backing.IMAGE_BYTES}
+        node = SimpleNamespace(st_mode=stat.S_IFCHR | 0o600, st_uid=0, st_rdev=91)
+        root = {'device': 91, 'uid': 0, 'mode': stat.S_IFDIR | 0o755}
+        superblock = {'mount_id': 'fsid:1234567890abcdef', 'bytes': backing.IMAGE_BYTES}
+        with (patch.object(backing, 'plain_md', return_value=native), patch.object(backing.os, 'lstat', return_value=node),
+              patch.object(backing, 'mount_root_metadata', return_value=root) as metadata,
+              patch.object(backing, 'plain_mount_row', return_value=row),
+              patch.object(backing, 'freebsd_ufs2_identity', return_value=superblock) as decode):
+            observed = backing.plain_ufs2_observation(claim, row, lambda argv: 'native-superblock')
+            self.assertEqual(observed, {'device': native, 'row': row, 'root': root, 'superblock': superblock})
+            decode.assert_called_once_with('native-superblock', backing.IMAGE_BYTES, plain=True)
+            with self.assertRaisesRegex(ValueError, 'original writable memory disk'):
+                backing.plain_ufs2_observation(claim, row | {'source': '/dev/md6'}, lambda argv: 'native-superblock')
+            metadata.return_value = root | {'device': 105}
+            with self.assertRaisesRegex(ValueError, 'original native provider'):
+                backing.plain_ufs2_observation(claim, row, lambda argv: 'native-superblock')
