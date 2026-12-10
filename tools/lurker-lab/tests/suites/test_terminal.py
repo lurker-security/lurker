@@ -12,6 +12,7 @@ from unittest.mock import patch
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.suites.commands import utc_now, utc_text
+from lurker_lab.suites.linux_ufs_device_fixture import DEVICE_BASES
 from lurker_lab.suites.terminal import execute_terminal, retained_guardians
 from lurker_lab.suites.terminal_credentials import PASSPHRASE_ENTRY
 from lurker_lab.suites.terminal_worker import serve
@@ -64,11 +65,12 @@ class PrivateTerminalTests(unittest.TestCase):
         image = '/var/db/lurker-lab/btrfs-devices/' + 'a' * 32 + '/journal/image'
         argv = ['/usr/bin/sudo', '-n', '--', '/usr/lib/lurker/bin/lurker', 'create', '--type', 'veracrypt',
                 '--cipher', 'aes', '--filesystem', 'btrfs', '--force', '/dev/loop5']
-        self.assertEqual(veracrypt_quick_format_loop(argv, image), ('loop5', 5))
-        ufs2 = argv[:10] + ['ufs2', *argv[11:]]
-        self.assertEqual(veracrypt_quick_format_loop(ufs2, image.replace('btrfs-devices', 'ufs2-devices')), ('loop5', 5))
+        for filesystem, directory in DEVICE_BASES.items():
+            command = argv[:10] + [filesystem, *argv[11:]]
+            owned_image = directory + '/' + 'a' * 32 + '/journal/image'
+            self.assertEqual(veracrypt_quick_format_loop(command, owned_image), ('loop5', 5))
         for command, target in ((argv[:-1] + ['/dev/vda'], image), (argv, '/tmp/image'),
-                                (ufs2, image), (argv[:10] + ['xfs', *argv[11:]], image), (argv[:11] + argv[-1:], image)):
+                                (argv[:10] + ['zfs', *argv[11:]], image), (argv[:11] + argv[-1:], image)):
             with self.subTest(command=command, target=target), self.assertRaises(ValueError):
                 veracrypt_quick_format_loop(command, target)
 

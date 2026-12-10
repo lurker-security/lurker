@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import stat
 
+from .linux_ufs_device_fixture import DEVICE_BASES
 
 QUICK_FORMAT_PROMPT = b'Are you sure you want to use Quick Format? (y=Yes/n=No) [No]:'
 
@@ -16,11 +17,11 @@ def veracrypt_quick_format_loop(argv, image):
             or argv[11] != '--force'):
         raise ValueError('VeraCrypt quick format requires the installed owned-device create command')
     filesystem, device = argv[10], argv[12]
-    if filesystem not in {'btrfs', 'ext4', 'xfs', 'exfat', 'ntfs', 'ufs1', 'ufs2', 'hammer2'} or not isinstance(device, str):
+    if filesystem not in DEVICE_BASES or not isinstance(device, str):
         raise ValueError('VeraCrypt quick format requires an admitted filesystem and loop')
     loop = re.fullmatch(r'/dev/(loop(0|[1-9][0-9]{0,6}))', device)
     if (loop is None or not isinstance(image, str)
-            or re.fullmatch(r'/var/db/lurker-lab/' + filesystem + r'-devices/[a-f0-9]{32}/journal/image', image) is None):
+            or re.fullmatch(re.escape(DEVICE_BASES[filesystem]) + r'/[a-f0-9]{32}/journal/image', image) is None):
         raise ValueError('VeraCrypt quick format requires the original private loop image')
     return loop[1], int(loop[2])
 
