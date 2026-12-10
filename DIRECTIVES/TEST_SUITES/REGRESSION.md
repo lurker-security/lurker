@@ -96,6 +96,14 @@ Select `--suite regression` on Linux or BSD. Run the exact Rust test `session_cl
 
 The receipt requires one completed test with the expected name and a successful Cargo result. Keep its command, output and binary observations with the case. The public `session-close` command reserves exit 124 for an unfinished close. The component control observes the child wait behavior. Use R04 for installed native close evidence.
 
+## R07 credential entry
+
+Select `--suite regression` on Linux and BSD or `--suite macos-preferences` on the shared Mac. Create a private CryFS vault on the default directory backing. Send its password through one private terminal. Use a generated password with spaces at both ends and Unicode text. Verify that the same password opens the original vault and that normal close releases the mount.
+
+On Linux and BSD, remove the spaces from the valid password and try to open the closed vault. Repeat with empty input. Cancel the first prompt for a new vault. Require exit code 1 for each refusal. Verify that no plaintext mount or cancelled vault exists and that the original directory identity is the same. Withhold the output from all password prompts.
+
+On the shared Mac, run the successful create, open, and close. Publish a policy block for the three refusals.
+
 ## Separate campaigns
 
 The ordinary round uses orderly shutdown on assigned guests.
