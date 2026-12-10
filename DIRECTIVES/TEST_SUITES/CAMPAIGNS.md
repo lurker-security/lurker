@@ -22,4 +22,16 @@ python3 scripts/test-release-signatures.py --output "$output" \
 
 The command creates and removes a disposable signing key. It verifies the full inventory and the single download. It changes the download and the inventory in separate checks. It verifies the original signed files again. Read `result.json` and the command logs in the output directory.
 
-Campaign `release-signature-console.YU4TR8` passed with the native FreeBSD package from pilot `pilot-20261210T140613Z-46cc5ca4` and the source archive for product `ff6bfb9f`. The package hash matched the pilot's install receipt. Full verification, single-download verification, and final verification returned zero. The altered artifact failed its checksum check. The altered inventory failed its signature check. Native OpenBSD package-signature acceptance remains open.
+Campaign `release-signature-console.YU4TR8` passed with the native FreeBSD package from pilot `pilot-20261210T140613Z-46cc5ca4` and the source archive for product `ff6bfb9f`. The package hash matched the pilot's install receipt. Full verification, single-download verification, and final verification returned zero. The altered artifact failed its checksum check. The altered inventory failed its signature check.
+
+### OpenBSD native package signatures
+
+Use a disposable OpenBSD guest with the build dependencies installed. Supply the verified native package and a new output directory. Run the command as root on that guest.
+
+```sh
+python3 scripts/test-openbsd-package-signatures.py --disposable --output "$output" "$package"
+```
+
+The command runs the native package installer in dry-run mode. It verifies refusal before enrollment, acceptance after enrollment, and signature mismatch after one change to a copy. It checks the package database and removes the temporary public key.
+
+Campaign `openbsd-package-signature-console.73nt42` passed on stock OpenBSD 8.0 with a synthetic native package. The intact package was accepted after enrollment. Native `signify` reported a signature mismatch for the changed copy. The package database stayed the same, and the temporary public key was removed. Acceptance for the Lurker package remains open until the native package build passes.
