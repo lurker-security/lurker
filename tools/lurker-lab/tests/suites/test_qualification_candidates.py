@@ -267,6 +267,21 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn('crypto-keyfile-and-destination-preserved', row['assertions'])
         self.assertNotIn('open-exit', row['assertions'])
 
+    def test_dragonfly_y01_luks1_checks_native_profile_and_five_reopened_hashes(self):
+        from lurker_lab.suites.storage_commands import storage_cli_command
+        from lurker_lab.suites.storage_recipe import storage_case_recipe
+
+        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
+        [row] = [row for row in rows if row['id'] == 'Y01' and '/luks1/' in row['key']]
+        self.assertEqual(catalog['recipes'][row['recipe_sha256']], storage_case_recipe('dragonflybsd', 'Y01'))
+        self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+        self.assertIn('created-backend-match', row['assertions'])
+        for name in ('bitcoin-pdf', 'ethereum-pdf', 'transformer-pdf', 'page-txt', 'second-txt'):
+            self.assertIn('payload-verify-verify-' + name, row['assertions'])
+        for phase, kind in (('open-write', 'luks1'), ('open-append', 'auto'), ('open-verify', 'auto')):
+            command = storage_cli_command('dragonflybsd', '/usr/local/bin/lurker', phase, '/tmp/image', '/tmp/mnt')
+            self.assertEqual(command[1:4], ['mount', '--type', kind])
+
     def test_dragonfly_go_replacement_requires_the_installed_control_and_native_fuse(self):
         from pathlib import Path
         from lurker_lab.suites.dragonfly_go_replacement import CHECKS, replacement_receipt
@@ -611,7 +626,9 @@ class QualificationCandidateTests(unittest.TestCase):
         alternate = [row | {"key": dragonfly_key.replace("/ufs1/", "/hammer2/")} if row["key"] == dragonfly_key else row
                      for row in rows]
         self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
-        self.assertIn("platform procedures, starting with dragonflybsd/Y01", gaps)
+        self.assertIn("platform procedures, starting with dragonflybsd/Y02", gaps)
+        self.assertIn('1 DragonFly Y01 file routes, starting with '
+                      'dragonflybsd/Y01/veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default', gaps)
         self.assertNotIn('Linux L05 UFS2 routes', gaps)
         missing_ufs2_directory = 'archlinux/L05/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
         without_ufs2_directory = [row for row in rows if row['key'] != missing_ufs2_directory]

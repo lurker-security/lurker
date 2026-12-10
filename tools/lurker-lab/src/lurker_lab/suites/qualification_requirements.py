@@ -8,7 +8,7 @@ from .linux_force_recipe import CREDENTIALS as FORCE_CREDENTIALS
 from .openbsd_raid1c_recipe import SURVIVOR_SLOTS, openbsd_raid1c_survivor_recipe
 from .qualification_scope import (DIRECTORY_ENGINES, credential_scope_keys, keyfile_regression_keys,
                                   linux_worker_loss_key, preferences_scope_keys)
-from .storage_recipe import storage_smoke_key
+from .storage_recipe import dragonfly_luks1_lifecycle_recipe, storage_smoke_key
 
 
 PLATFORM_RANGES = {
@@ -56,10 +56,12 @@ def other_qualification_gaps(rows):
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9))
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
                      for i in range(1, count + 1))
-    platforms.difference_update({"freebsd/F02", "openbsd/O02"})
+    platforms.difference_update({"freebsd/F02", "openbsd/O02", "dragonflybsd/Y01"})
     guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
     survivors = {openbsd_raid1c_survivor_recipe(route)['key'] for route in SURVIVOR_SLOTS}
+    dragonfly_profiles = {dragonfly_luks1_lifecycle_recipe()['key'],
+                          'dragonflybsd/Y01/veracrypt/hammer2/inner/file/mixed/cli/passphrase/aes/default'}
     linux_ufs2 = {f"{host}/L05/luks/ufs2/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     linux_ufs2.update(f"{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
                       for host in LINUX for backend in DIRECTORY_ENGINES)
@@ -79,6 +81,7 @@ def other_qualification_gaps(rows):
         ("Linux R03 worker-loss routes", worker_loss - admitted),
         ("R04 configured-close routes", configured_close - admitted),
         ("platform procedures", platforms - procedures),
+        ("DragonFly Y01 file routes", dragonfly_profiles - admitted),
         ("OpenBSD O02 survivor routes", survivors - admitted),
         ("Linux L03 force-create routes", linux_force - admitted),
         ("Linux L05 UFS2 routes", linux_ufs2 - admitted),

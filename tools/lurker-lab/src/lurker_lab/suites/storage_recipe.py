@@ -27,6 +27,11 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
         if filesystem is not None or linux_backend != 'luks':
             raise ValueError('L03 requires the default native LUKS2 file profile')
         return linux_force_recipe(host, 'passphrase' if credential is None else credential)
+    if identifier == 'Y01':
+        if (host != 'dragonflybsd' or filesystem is not None or backend not in (None, 'luks1')
+                or credential not in (None, 'passphrase')):
+            raise ValueError('The Y01 LUKS1 case requires the assigned native DragonFly UFS1 file')
+        return dragonfly_luks1_lifecycle_recipe()
     if identifier == 'V01':
         if host in {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
             from .bsd_file_lifecycle import bsd_file_lifecycle_recipe
@@ -125,6 +130,12 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
     if identifier in UFS1_FILE_CASES:
         return ufs1_distribution_recipe(host, identifier)
     return storage_smoke_recipe(host, identifier)
+
+
+def dragonfly_luks1_lifecycle_recipe():
+    recipe = storage_smoke_recipe('dragonflybsd', 'S03')
+    recipe.update(id='Y01', key=recipe['key'].replace('/S03/', '/Y01/').replace('/container/', '/inner/'), suite='platform')
+    return recipe
 
 
 def linux_ufs1_lifecycle_recipe(host, backend):

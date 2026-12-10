@@ -86,7 +86,7 @@ from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_read
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
 from .schema import case_key, fields, slug
 from .sqlite_recipe import sqlite_profile_recipe
-from .storage_recipe import UFS1_FILE_PACKAGES, storage_case_recipe, storage_smoke_recipe
+from .storage_recipe import UFS1_FILE_PACKAGES, dragonfly_luks1_lifecycle_recipe, storage_case_recipe, storage_smoke_recipe
 from .storage_options_recipe import HOSTS as STORAGE_OPTION_HOSTS, macos_storage_refusal_recipe, storage_options_recipe
 from .linux_create_policy_recipe import FILESYSTEMS as POLICY_FILESYSTEMS, linux_create_policy_recipe
 from .linux_device_policy_recipe import linux_device_policy_recipe
@@ -334,7 +334,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'bsd-file-storage':
             additions.append(bsd_file_lifecycle_recipe(host))
             if host == 'dragonflybsd':
-                additions.append(dragonfly_fat32_recipe())
+                additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_fat32_recipe()))
         if suite == 'bsd-directory-storage':
             if host == 'dragonflybsd':
                 additions.append(dragonfly_go_replacement_recipe())
