@@ -72,6 +72,22 @@ class StoragePayloadManifestControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load()
 
+    def test_luks1_ufs2_payload_checks_header_format_and_assigned_driver(self):
+        self.value['profile'] = 'installed-linux-luks1-ufs2-v1'
+        request = self.value['chain_request']
+        request['lock']['host_id'] = 'fedora'
+        request['filesystem'] = {'type': 'ufs2', 'driver_sha256': 'a' * 64}
+        chain = self.value['expected_chain']
+        del chain['btrfs']
+        chain['ufs2'] = {'filesystem': 'ufs2', 'driver': {'executable': {'sha256': 'a' * 64}}}
+        with self.assertRaisesRegex(ValueError, 'original Linux crypt source chain'):
+            self.load()
+        chain['profile']['format'] = 'luks1'
+        self.assertEqual(self.load(), self.value)
+        request['filesystem']['driver_sha256'] = 'b' * 64
+        with self.assertRaisesRegex(ValueError, 'driver differs from the setup digest'):
+            self.load()
+
     def test_luks1_native_block_profiles_check_both_format_and_filesystem(self):
         original = self.value
         for filesystem in ('ext4', 'xfs', 'ntfs', 'exfat'):
