@@ -68,6 +68,17 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
         self.value['profile'] = 'installed-linux-storage-v1'
         with self.assertRaises(ValueError): self.load()
 
+    def test_ufs1_payload_refuses_the_ufs2_mount_and_a_mixed_chain(self):
+        self.value['profile'] = 'installed-freebsd-ufs1-v1'
+        chain = self.value['expected_chain']
+        with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/UFS1'):
+            self.load()
+        chain['ufs1'] = chain.pop('ufs2') | {'filesystem': 'ufs1'}
+        self.assertEqual(self.load(), self.value)
+        chain['ufs2'] = chain['ufs1'] | {'filesystem': 'ufs2'}
+        with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/UFS1'):
+            self.load()
+
     def test_keyfile_payload_uses_the_original_geli_credential_kind_for_both_observations(self):
         self.value['profile'] = 'installed-freebsd-keyfile-v1'
         with self.assertRaises(ValueError):

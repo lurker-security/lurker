@@ -99,19 +99,21 @@ def storage_payload_manifest(path):
             raise ValueError('encrypted UFS2 payload driver differs from the setup digest')
     elif policy['system'] == 'FreeBSD':
         keyfile = policy.get('credential') == 'keyfile'
-        if (not all(isinstance(expected.get(name),dict) for name in ('md','geli','ufs2','profile','mount','geli_node'))
+        version = policy.get('inner_filesystem', 'ufs2')
+        if ({'ufs1', 'ufs2'} & expected.keys() != {version}
+                or not all(isinstance(expected.get(name),dict) for name in ('md','geli',version,'profile','mount','geli_node'))
                 or not isinstance(request['md'],str) or re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})',request['md']) is None
                 or expected['md'].get('unit')!=request['md'] or expected['geli'].get('consumer')!=request['md']
                 or expected['geli'].get('path')!='/dev/'+request['md']+'.eli' or expected['geli'].get('readonly') is not False
-                or expected['geli'].get('bytes')!=536866816 or expected['ufs2'].get('filesystem')!='ufs2'
-                or expected['ufs2'].get('mount_id')!=expected['mount'].get('mount_id')
+                or expected['geli'].get('bytes')!=536866816 or expected[version].get('filesystem')!=version
+                or expected[version].get('mount_id')!=expected['mount'].get('mount_id')
                 or expected['mount'].get('filesystem')!='ufs' or not isinstance(expected['mount'].get('root'),dict)
                 or expected['geli_node'].get('rdevice')!=expected['mount']['root'].get('device')
                 or expected['profile'].get('format')!='geli' or expected['profile'].get('cipher')!='aes-xts'
                 or expected['profile'].get('iterations') != (-1 if keyfile else 600000)
                 or keyfile and expected['profile'].get('kdf') != 'keyfile'
                 or expected['profile'].get('metadata_checksum_valid') is not True):
-            raise ValueError('encrypted mounted payload lacks its original FreeBSD GELI/UFS2 source chain')
+            raise ValueError(f'encrypted mounted payload lacks its original FreeBSD GELI/{version.upper()} source chain')
     else:
         claim = {'source': request['expected_image'], 'profile': expected.get('profile'),
                  'image': request['image'], 'mountpoint': request['mountpoint']}
@@ -148,7 +150,8 @@ def run_storage_payload(manifest,result):
                                                luks_format=policy.get('luks_format','luks2'))
     elif system == 'FreeBSD':
         python = freebsd_administrator_python()
-        program = administrator_freebsd_storage_source(credential=policy.get('credential', 'passphrase'))
+        program = administrator_freebsd_storage_source(credential=policy.get('credential', 'passphrase'),
+                                                       filesystem=policy.get('inner_filesystem', 'ufs2'))
     elif system == 'NetBSD':
         python = netbsd_administrator_python()
         program = administrator_netbsd_fixture_source(configured_close=manifest['profile'] == NETBSD_CONFIGURED_CLOSE,
