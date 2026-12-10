@@ -47,6 +47,7 @@ from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_devic
 from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
 from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
 from .linux_directory_lifecycle import OPERATION as LINUX_DIRECTORY_LIFECYCLE, linux_directory_lifecycle_case
+from .linux_directory_busy import OPERATION as LINUX_DIRECTORY_BUSY, linux_directory_busy_case
 from .linux_directory_duplicate import OPERATION as LINUX_DIRECTORY_DUPLICATE, linux_directory_duplicate_case
 from .linux_directory_refusal import OPERATION as LINUX_DIRECTORY_REFUSAL, linux_directory_refusal_case
 from .linux_directory_wrong_credential import (OPERATION as LINUX_DIRECTORY_WRONG_CREDENTIAL,
@@ -133,7 +134,8 @@ def supported_operations(host_id):
                        "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
                        "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", LINUX_CREATE_REFUSAL,
                        LINUX_LUKS_METADATA, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
-                       LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE})
+                       LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
+                       LINUX_DIRECTORY_BUSY})
     if host_id in {"archlinux", "ubuntu"}:
         result.add("linux-ufs1-file")
     if host_id == "fedora":
@@ -196,6 +198,8 @@ def execute_case(case, context):
         return linux_directory_wrong_credential_case(case, inputs, identity, state, context['lock'])
     if operation == LINUX_DIRECTORY_DUPLICATE:
         return linux_directory_duplicate_case(case, inputs, identity, state, context['lock'])
+    if operation == LINUX_DIRECTORY_BUSY:
+        return linux_directory_busy_case(case, inputs, identity, state, context['lock'])
     if operation == FREEBSD_PREFERENCES:
         return freebsd_preferences_case(case, inputs, identity, state, context['lock'])
     if operation in {"cli-storage", "helper-storage", "sqlite-profile", "linux-ufs1-file",
