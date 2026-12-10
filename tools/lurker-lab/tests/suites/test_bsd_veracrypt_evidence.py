@@ -40,3 +40,15 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                                 [root, sister, row, aux | {'target': '/unrelated'}]):
                     with self.assertRaises(ValueError):
                         bsd_veracrypt_mount(system, before, {'valid': True, 'mounts': invalid}, row['target'])
+
+    def test_fat32_requires_the_dragonfly_exchange_mount(self):
+        before = {'valid': True, 'mounts': []}
+        source, target = '/dev/mapper/lurker_vc_12_3_4', '/tmp/owned/mnt'
+        row = {'source': source, 'type': 'msdos', 'target': target, 'flags': ['rw']}
+        after = {'valid': True, 'mounts': [row]}
+        self.assertEqual(bsd_veracrypt_mount('DragonFly', before, after, target, fat32=True),
+                         {'source': source, 'mountpoint': target, 'filesystem': 'msdos'})
+        with self.assertRaises(ValueError):
+            bsd_veracrypt_mount('DragonFly', before, after, target)
+        with self.assertRaises(ValueError):
+            bsd_veracrypt_mount('FreeBSD', before, after, target, fat32=True)

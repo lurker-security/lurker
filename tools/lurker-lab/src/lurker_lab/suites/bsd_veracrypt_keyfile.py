@@ -56,6 +56,9 @@ def bsd_veracrypt_keyfile_recipe(host):
 
 class BSDVeraCryptKeyfile:
     payload_bytes = PAYLOAD
+    payload_name = 'r08-proof.bin'
+    image_bytes = 512 * 1024**2
+    fat32 = False
 
     def __init__(self, case, inputs, identity, state, owner):
         self.case, self.inputs, self.identity, self.owner = case, inputs, identity, owner
@@ -92,7 +95,7 @@ class BSDVeraCryptKeyfile:
     def source_record(self, *, links=1):
         value = storage_source_record(self.source.lstat())
         if (value['uid'] != self.identity.uid or value['gid'] != os.getgid() or value['mode'] != 0o100600
-                or value['links'] != links or value['bytes'] != 512 * 1024**2):
+                or value['links'] != links or value['bytes'] != self.image_bytes):
             raise ValueError('The original VeraCrypt image is no longer a private regular file')
         return value
 
@@ -110,7 +113,7 @@ class BSDVeraCryptKeyfile:
                 or alias is not None and storage_source_record(alias.lstat()) != current_source):
             raise ValueError('The original VeraCrypt source changed')
         current = self.inventory(label + '-inventory', cleanup=cleanup)
-        volume = bsd_veracrypt_mount(self.identity.system, self.before, current, self.mountpoint)
+        volume = bsd_veracrypt_mount(self.identity.system, self.before, current, self.mountpoint, fat32=self.fat32)
         listing = self.sessions(label + '-sessions', cleanup=cleanup)
         if not owned_native_session(self.baseline, listing, self.source, self.mountpoint):
             raise ValueError('The installed session does not bind the original image and native mount')
@@ -127,7 +130,7 @@ class BSDVeraCryptKeyfile:
                     or os.fstatvfs(descriptor).f_flag & os.ST_RDONLY):
                 raise ValueError('The held login-user mount does not match its native provider')
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL if write else os.O_RDONLY
-            file_descriptor = os.open('r08-proof.bin', flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=descriptor)
+            file_descriptor = os.open(self.payload_name, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=descriptor)
             with os.fdopen(file_descriptor, 'wb' if write else 'rb') as file:
                 info = os.fstat(file.fileno())
                 if (not stat.S_ISREG(info.st_mode) or info.st_dev != root.st_dev or info.st_uid != self.identity.uid
