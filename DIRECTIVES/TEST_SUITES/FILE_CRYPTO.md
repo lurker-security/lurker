@@ -298,7 +298,7 @@ The CMS structure and native API references are:
 
 `file_catalog.py` defines E06. `cms_shared.py` executes it against the admitted installed CLI.
 Require the selected Python and OpenSSL executables and a ready `file.cms-shared` capability.
-A missing provider blocks only its dependent cases. Do not bypass B05 to obtain a CLI.
+A missing provider blocks only its dependent cases. Obtain the CLI from the verified installation under the [installed-case prerequisite](PLAN.md#dependencies-and-limits).
 
 Verify the native executable version and the selected reference library digest before credential generation.
 Bind each product OpenSSL query to the selected executable and reference library digests.
@@ -467,7 +467,7 @@ The native recipient-addition API is:
 ## E09 implementation and tool controls
 
 `file_output_recipe.py` defines a separate E09 case key for each file backend on each host.
-`file_output.py` executes each case against the admitted installed CLI. Do not bypass B05.
+`file_output.py` executes each case against the admitted installed CLI. Verify the package and its installed files before running E09.
 Require only Python for embedded age, Python and GnuPG for GnuPG, or Python and OpenSSL for CMS.
 Require `file.gnupg-passphrase` for GnuPG and `file.cms-shared` for CMS.
 A missing optional backend cannot block the independent age case.
