@@ -1,4 +1,4 @@
-"""Read a FreeBSD FUSE filesystem serial from its admitted native provider."""
+"""Read a FreeBSD filesystem identity from its admitted MD provider."""
 
 import inspect
 import os
@@ -78,7 +78,7 @@ def observe_freebsd_veracrypt_md(request, filesystem):
             or set(request) != {'schema', 'lock', 'mount', 'source'}
             or type(request['schema']) is not int or request['schema'] != 1
             or re.fullmatch(r'/dev/md(?:0|[1-9][0-9]{0,7})', request['source']) is None):
-        raise ValueError('FreeBSD VeraCrypt FUSE requires its assigned mount request')
+        raise ValueError('FreeBSD VeraCrypt requires its assigned MD mount request')
     owner = guard_owner(request['lock'])
     mount, source = request['mount'], request['source']
     target = mount['mountpoint']
@@ -87,13 +87,13 @@ def observe_freebsd_veracrypt_md(request, filesystem):
             or mount['system'] != 'FreeBSD' or mount['source'] != source or mount['filesystem'] != mount_type
             or mount['readonly'] is not False or mount['fsid_authority'] != 'descriptor'
             or mount['root']['uid'] != owner['uid'] or mount['root']['mode'] != 0o40700):
-        raise ValueError('FreeBSD VeraCrypt requires its original private writable FUSE mount')
+        raise ValueError('FreeBSD VeraCrypt requires its original private writable mount')
 
     def read(argv):
         tool = str(root_path(Path(argv[0]).resolve(strict=True)))
         result = subprocess.run([tool, *argv[1:]], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
         if result.returncode != 0 or result.stderr or len(result.stdout) > 1024**2:
-            raise ValueError('FreeBSD native FUSE mount or provider observation failed')
+            raise ValueError('FreeBSD native mount or provider observation failed')
         return result.stdout
 
     def check_mount(descriptor):
@@ -104,7 +104,7 @@ def observe_freebsd_veracrypt_md(request, filesystem):
                 or row['type'] != mount_type or set(row['flags']) & {'rw', 'ro'} != {'rw'}
                 or mount_root_metadata(os.fstat(descriptor)) != mount['root']
                 or mount_root_metadata(os.lstat(target)) != mount['root']):
-            raise ValueError('FreeBSD FUSE mount changed while its provider was observed')
+            raise ValueError('FreeBSD mount changed while its provider was observed')
         if filesystem == 'ext4' and os.lstat(source).st_rdev != mount['root']['device']:
             raise ValueError('FreeBSD ext4 mount belongs to a different provider')
         return row
@@ -129,7 +129,7 @@ def observe_freebsd_veracrypt_md(request, filesystem):
 
 def administrator_freebsd_veracrypt_md_source(filesystem):
     if filesystem not in FREEBSD_MD_FILESYSTEM_MOUNTS:
-        raise ValueError('FreeBSD VeraCrypt requires an admitted FUSE filesystem')
+        raise ValueError('FreeBSD VeraCrypt requires an admitted MD filesystem')
     source = ('import json,os,platform,re,stat,subprocess,sys\nfrom pathlib import Path\n'
               f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nVERACRYPT_PAYLOAD_BYTES={VERACRYPT_PAYLOAD_BYTES}\n'
               f'FREEBSD_MD_FILESYSTEM_MOUNTS={FREEBSD_MD_FILESYSTEM_MOUNTS!r}\n')
@@ -142,7 +142,7 @@ def administrator_freebsd_veracrypt_md_source(filesystem):
     return source + f'''
 try:
  raw=sys.stdin.buffer.read(16385)
- if len(raw)>16384:raise ValueError('FreeBSD FUSE observation request exceeds its bound')
+ if len(raw)>16384:raise ValueError('FreeBSD MD observation request exceeds its bound')
  facts=observe_freebsd_veracrypt_md(load_json(raw),{filesystem!r})
  print(json.dumps(facts,sort_keys=True,allow_nan=False),flush=True)
 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as error:

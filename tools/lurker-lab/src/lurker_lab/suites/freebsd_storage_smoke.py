@@ -1,5 +1,6 @@
 """FreeBSD GELI acceptance facts for the installed storage lifecycle."""
 
+import os
 import re
 from uuid import UUID
 
@@ -43,6 +44,7 @@ def freebsd_ext4_mount_matches(chain):
         uuid = UUID(facts['filesystem_id'])
         return (facts['filesystem'] == 'ext4' and uuid.int != 0 and str(uuid) == facts['filesystem_id']
                 and facts['block_bytes'] in {1024, 2048, 4096} and type(facts['has_journal']) is bool
+                and type(facts['filesystem_bytes']) is int and facts['filesystem_bytes'] > 0
                 and 0 <= geli['bytes'] - facts['filesystem_bytes'] < facts['block_bytes']
                 and mount['filesystem'] == 'ext2fs' and mount['source'] == geli['path'] and mount['readonly'] is False
                 and chain['geli_node']['rdevice'] == mount['root']['device'])
@@ -81,6 +83,8 @@ def freebsd_chain_matches(chain, claim, identity):
 def require_freebsd_ext4_tools(case):
     try:
         path, digest = administrator_file('/usr/local/sbin/mkfs.ext4')
+        if not os.access(path, os.X_OK):
+            raise ValueError('FreeBSD ext4 formatter is not executable')
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-freebsd-ext4-formatter'})
     case.add_evidence('native-freebsd-ext4-formatter', {'path': path, 'sha256': digest})
