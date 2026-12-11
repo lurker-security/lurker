@@ -75,7 +75,7 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
         self.engine_sha256 = state['installed']['files'][ENGINE]['sha256']
         self.baseline = None
 
-    def listing(self, label, *, cleanup=False, profile_source=None):
+    def listing(self, label, *, cleanup=False, profile_source=None, allow_empty_mount=False):
         path, _ = administrator_file(self.engine, self.engine_sha256)
         operation = self.case.cleanup_operation if cleanup else self.case.operation
         argv = [path, '-t', '--list', '--verbose', '--non-interactive']
@@ -83,7 +83,8 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
         if result['status'] != 'completed' or self.case.retained:
             raise ValueError('VeraCrypt inventory did not complete')
         with Path(result['log']).open('rb') as file:
-            return veracrypt_listing(result['exit'], file.read(1024**2 + 1), profile_source=profile_source)
+            return veracrypt_listing(result['exit'], file.read(1024**2 + 1), profile_source=profile_source,
+                                     allow_empty_mount=allow_empty_mount)
 
     def detached(self, label, *, cleanup=False):
         if not super().detached(label + '-inventory', cleanup=cleanup):

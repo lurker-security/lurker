@@ -63,7 +63,7 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         cases = [row for row in rows if row['key'].startswith('macos/V01/veracrypt/')]
         required = {key for key in storage_scope_keys('macos') if key.startswith('macos/V01/veracrypt/')
-                    and '/inner/file/' in key and key.split('/')[3] in {'btrfs', 'xfs', 'ufs2', 'exfat', 'ext4', 'fat32'}}
+                    and '/inner/file/' in key and key.split('/')[3] in {'btrfs', 'xfs', 'ufs2', 'exfat', 'ext4', 'fat32', 'ntfs'}}
         self.assertEqual({row['key'] for row in cases}, required)
         for row in cases:
             recipe = catalog['recipes'][row['recipe_sha256']]
@@ -82,6 +82,11 @@ class QualificationCandidateTests(unittest.TestCase):
             elif filesystem == 'ext4':
                 self.assertLess(checks.index('pinned-inputs-match'), checks.index('native-ext4-tools-ready'))
                 self.assertIn('macos-owner-payload-private', checks)
+                self.assertLess(checks.index('verify-detached'), checks.index('original-headers-preserved'))
+            elif filesystem == 'ntfs':
+                self.assertLess(checks.index('engine-baseline-readable'), checks.index('native-ntfs-tools-ready'))
+                self.assertLess(checks.index('native-ntfs-tools-ready'), checks.index('create-terminal-protocol'))
+                self.assertIn('macos-owner-payload-match', checks)
                 self.assertLess(checks.index('verify-detached'), checks.index('original-headers-preserved'))
             else:
                 driver = 'native-ufs2-admitted' if filesystem == 'ufs2' else 'native-guardian-admitted'

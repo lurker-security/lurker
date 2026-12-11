@@ -9,29 +9,34 @@ from .installed_helper import installed_package_unchanged
 from .linux_ufs2_identity import decode_ufs2_superblock
 from .linux_userspace_file import decode_raw_btrfs
 from .linux_xfs_identity import decode_xfs_superblock
+from .macos_backing import exact_transport
 from .macos_guardian_case import ROUTES as GUARDIAN_ROUTES, MacGuardianLifecycle, macos_guardian_recipe
-from .macos_guardian_evidence import verified_macos_fuse_mount
-from .macos_image_case import admit_image_case, image_identity
-from .macos_image_evidence import NATIVE_DOS_MOUNTS
+from .macos_guardian_evidence import mount_record, private_session, registry_sessions, session_path, verified_macos_fuse_mount
+from .macos_image_case import DISKUTIL, admit_image_case, image_identity
+from .macos_image_evidence import NATIVE_DOS_MOUNTS, owned_whole_image_device
+from .macos_plain_ntfs import macos_ntfs_formatter, mounted_ntfs_volume, native_ntfs_boot_sector
 from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .macos_ufs_rename import MacUfsRenameLifecycle, macos_ufs_rename_recipe
+from .macos_veracrypt_evidence import veracrypt_case_session
 from .macos_veracrypt_profile import MacVeraCryptProfile, macos_veracrypt_profile_recipe
 from .mount_probe import case_mount_probe
 from .payload_spec import storage_sources
 from .storage_case_inputs import prepare_storage_case_inputs
-from .storage_source_digest import VERACRYPT_FILE_BYTES
+from .storage_source_digest import VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION
 
 
 OPERATION = 'macos-veracrypt-storage'
-FILESYSTEMS = (*GUARDIAN_ROUTES, 'ufs2', *NATIVE_DOS_MOUNTS)
+NATIVE_MOUNTS = NATIVE_DOS_MOUNTS | {'ntfs': 'ntfs'}
+FILESYSTEMS = (*GUARDIAN_ROUTES, 'ufs2', *NATIVE_MOUNTS)
+NTFS_PROVIDER_BYTES = VERACRYPT_FILE_BYTES - 2 * VERACRYPT_HEADER_REGION
 
 
 def macos_veracrypt_storage_recipe(filesystem):
     if filesystem not in FILESYSTEMS:
         raise ValueError('Mac V01 VeraCrypt requires an assigned native filesystem')
-    native_dos = filesystem in NATIVE_DOS_MOUNTS
-    if native_dos:
+    native = filesystem in NATIVE_MOUNTS
+    if native:
         base = macos_veracrypt_profile_recipe('aes', 'passphrase')
         parameters = {'backend': 'veracrypt', 'filesystem': filesystem, 'size_gb': '0.5',
                       'image_mib': VERACRYPT_FILE_BYTES // 1024**2, 'volume_encrypted': False}
@@ -39,9 +44,11 @@ def macos_veracrypt_storage_recipe(filesystem):
         base = macos_ufs_rename_recipe() if filesystem == 'ufs2' else macos_guardian_recipe(filesystem)
         parameters = base['parameters']
     checks = base['assertions'][:7]
-    checks.insert(1 if native_dos else 2, assertion('pinned-inputs-match'))
+    checks.insert(1 if native else 2, assertion('pinned-inputs-match'))
+    if filesystem == 'ntfs':
+        checks.insert(4, assertion('native-ntfs-tools-ready'))
     checks.extend(macos_storage_assertions(filesystem=filesystem))
-    if native_dos:
+    if native:
         checks.append(assertion('original-headers-preserved'))
     checks.extend((assertion('installed-source-unchanged'), assertion('cleanup-complete')))
     return base | {'id': 'V01', 'key': f'macos/V01/veracrypt/{filesystem}/inner/file/login-user/cli/passphrase/aes/default',
@@ -79,15 +86,19 @@ def exercise_veracrypt_storage(lifecycle, passphrase):
     case = lifecycle.case
     lifecycle.mount_parent.mkdir(mode=0o700)
     compiled, probe = case_mount_probe(case, lifecycle.inputs.tools['cc'], lifecycle.environment)
+    lifecycle.probe = probe
     lifecycle.create_vault(passphrase)
-    native_type = NATIVE_DOS_MOUNTS.get(lifecycle.filesystem)
+    native_type = NATIVE_MOUNTS.get(lifecycle.filesystem)
     headers = lifecycle.header_digests() if native_type is not None else None
     original = None
     for phase in PHASES:
         backend = 'veracrypt' if phase == 'write' else 'auto'
         lifecycle.terminal(phase, 'mount', [str(lifecycle.source), lifecycle.mountpoint], passphrase, backend=backend)
         lifecycle.volume = lifecycle.observe(phase + '-mounted')
-        if native_type is not None:
+        if native_type == 'ntfs':
+            mount = lifecycle.volume['descriptor']
+            filesystem = {name: lifecycle.volume[name] for name in ('uuid', 'permissions', 'boot')}
+        elif native_type is not None:
             mount = probe.read_mount(lifecycle.mountpoint)
             if (mount['source'] != '/dev/' + lifecycle.volume['device'] or mount['filesystem'] != native_type
                     or mount['readonly'] is not False):
@@ -124,7 +135,7 @@ class MacUfsStorage(MacUfsRenameLifecycle):
     exercise = exercise_veracrypt_storage
 
 
-class MacDosVeraCryptStorage(MacVeraCryptProfile):
+class MacNativeVeraCryptStorage(MacVeraCryptProfile):
     exercise = exercise_veracrypt_storage
     include_volume_uuid = True
 
@@ -137,12 +148,100 @@ class MacDosVeraCryptStorage(MacVeraCryptProfile):
         self.baseline = self.listing('engine-before')
         self.case.check('engine-baseline-readable', not any(row['source'] == str(self.source)
                                                           or row.get('mount') == self.mountpoint for row in self.baseline))
+        if self.filesystem == 'ntfs':
+            formatter, digest = macos_ntfs_formatter(self, 'ntfs-fskit')
+            self.case.add_evidence('ntfs-formatter', {'path': str(formatter), 'sha256': digest})
+            self.case.check('native-ntfs-tools-ready', True)
         self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', self.filesystem, str(self.source),
                                          parameters['size_gb']], passphrase)
         self.source_identity = image_identity(self.source, self.identity.uid)
         self.case.check('private-vault-created', self.source.stat().st_size == VERACRYPT_FILE_BYTES)
         self.case.check('create-left-no-attachment', self.detached('after-create'))
         Path(self.mountpoint).mkdir(mode=0o700)
+
+
+class MacNTFSVeraCryptStorage(MacNativeVeraCryptStorage):
+    def __init__(self, case, inputs, state):
+        super().__init__(case, inputs, state)
+        self.registry_before = self.mounts_before = self.owned = None
+
+    def mounts(self, label, *, cleanup=False):
+        return self.native(label, ['/sbin/mount'], cleanup=cleanup).decode('utf-8')
+
+    def create_vault(self, passphrase):
+        self.registry_before = registry_sessions()
+        self.mounts_before = sorted(self.mounts('ntfs-before').splitlines())
+        super().create_vault(passphrase)
+
+    def detached(self, label, *, cleanup=False):
+        return (super().detached(label, cleanup=cleanup)
+                and (self.mounts_before is None or (registry_sessions() == self.registry_before
+                    and sorted(self.mounts(label + '-ntfs', cleanup=cleanup).splitlines()) == self.mounts_before)))
+
+    def binding(self, label, *, cleanup=False):
+        if not self.source_unchanged():
+            raise ValueError('VeraCrypt NTFS requires its original encrypted image')
+        listing = self.listing(label + '-engine', cleanup=cleanup, allow_empty_mount=True)
+        engine = veracrypt_case_session(listing, self.baseline, str(self.source), self.mountpoint)
+        device = engine['device']
+        current = self.inventory(label + '-disks', cleanup=cleanup)
+        images = [row['image'] for row in current['images'] if any(item['device'] == device for item in row['devices'])]
+        if len(images) != 1:
+            raise ValueError('VeraCrypt NTFS requires one native attachment of the decrypted image')
+        name = images[0]
+        provider = Path(name).resolve(strict=True)
+        if (provider.name != 'volume.dmg' or owned_whole_image_device(current, self.before, name, NTFS_PROVIDER_BYTES) != device):
+            raise ValueError('VeraCrypt NTFS lost its original decrypted virtual disk')
+        provider_id = image_identity(provider, self.identity.uid)
+        if provider.lstat().st_size != NTFS_PROVIDER_BYTES:
+            raise ValueError('VeraCrypt NTFS decrypted extent changed')
+        table = self.mounts(label + '-mounts', cleanup=cleanup)
+        auxiliary = mount_record(table, str(provider.parent))
+        if auxiliary in self.mounts_before or not exact_transport(auxiliary, 'macfuse'):
+            raise ValueError('VeraCrypt NTFS lacks its new macFUSE provider mount')
+        row = mount_record(table, self.mountpoint)
+        mount = self.probe.read_mount(self.mountpoint)
+        self.verify_session(engine, provider, provider_id, row, auxiliary, mount)
+        packet = self.native(label + '-info', [DISKUTIL, 'info', '-plist', device], cleanup=cleanup)
+        volume = mounted_ntfs_volume(device, self.mountpoint, NTFS_PROVIDER_BYTES, row=row, packet=packet,
+                                     mount=mount, backing_device=self.source_identity[0], uid=self.identity.uid)
+        return volume | {'provider': str(provider), 'provider_identity': provider_id, 'auxiliary': auxiliary}
+
+    def verify_session(self, engine, provider, provider_id, row, auxiliary, mount):
+        sessions = registry_sessions()
+        path = session_path(self.source_identity)
+        if sessions == self.registry_before and engine.get('mount') == self.mountpoint:
+            return
+        if (path.name in self.registry_before or sessions != sorted([*self.registry_before, path.name])
+                or engine.get('mount') not in (None, '-', self.mountpoint)):
+            raise ValueError('VeraCrypt NTFS mount has an unexpected original session')
+        record = private_session(path)
+        expected = {'apple': False, 'source': str(self.source), 'source_dev': self.source_identity[0],
+                    'source_ino': self.source_identity[1], 'image': str(provider), 'image_dev': provider_id[0],
+                    'image_ino': provider_id[1], 'auxiliary_mount': auxiliary, 'mountpoint': self.mountpoint,
+                    'kind': 'Ntfs', 'readonly': False, 'pid': 0, 'native_device': engine['device'],
+                    'mount_identity': row, 'mount_dev': mount['root']['device']}
+        if any(record.get(key) != value for key, value in expected.items()):
+            raise ValueError('VeraCrypt NTFS registry does not match the verified encrypted source and mount')
+
+    def observe(self, label, *, cleanup=False):
+        volume = self.binding(label, cleanup=cleanup)
+        self.owned = volume
+        mount = volume['descriptor']
+        boot = native_ntfs_boot_sector(mount['source'], NTFS_PROVIDER_BYTES)
+        if (not self.source_unchanged() or self.probe.read_mount(self.mountpoint) != mount
+                or image_identity(Path(volume['provider']), self.identity.uid) != volume['provider_identity']):
+            raise ValueError('VeraCrypt NTFS source or mount changed during the boot sector check')
+        return volume | {'boot': boot}
+
+    def cleanup(self):
+        if self.owned is not None and self.volume is None and not self.case.retained:
+            try:
+                if not self.detached('ntfs-reconcile', cleanup=True) and self.binding('ntfs-owned', cleanup=True) == self.owned:
+                    self.native('closed-ntfs-volume', self.close_arguments(), cleanup=True)
+            except (OSError, ValueError, TypeError, KeyError):
+                pass  # The inherited release check reports unresolved native ownership.
+        return super().cleanup()
 
 
 def macos_veracrypt_storage_case(case, inputs, identity, state, archive, owner):
@@ -155,8 +254,10 @@ def macos_veracrypt_storage_case(case, inputs, identity, state, archive, owner):
         admin = administrator_python()
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-mac-administrator-python'})
-    if filesystem in NATIVE_DOS_MOUNTS:
-        lifecycle = MacDosVeraCryptStorage(case, inputs, state)
+    if filesystem == 'ntfs':
+        lifecycle = MacNTFSVeraCryptStorage(case, inputs, state)
+    elif filesystem in NATIVE_DOS_MOUNTS:
+        lifecycle = MacNativeVeraCryptStorage(case, inputs, state)
     elif filesystem == 'ufs2':
         lifecycle = MacUfsStorage(case, inputs, state, identity)
     else:
