@@ -15,7 +15,7 @@
     "cryptsetup", "btrfs-progs", "xfsprogs", "e2fsprogs", "ntfs-3g", "ntfsprogs", "exfatprogs",
     "dosfstools", "zstd", "lzo", "util-linux", "pkgconf", "libxkbcommon", "libxkbcommon-x11", "fontconfig",
     "libx11", "libxcursor", "libxrandr", "libxi", "wayland", "ttf-dejavu", "openssl",
-    "gnupg", "pinentry", "xorg-server-xvfb", "xorg-xauth", "xdotool", "autoconf",
+    "gnupg", "pinentry", "xorg-server-xvfb", "xorg-xauth", "xdotool", "sway", "wtype", "autoconf",
     "automake", "libtool", "bison", "flex", "unzip", "zip", "binutils"
   ]
 }
