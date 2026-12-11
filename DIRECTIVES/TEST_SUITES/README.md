@@ -81,8 +81,8 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Installed desktop window](DESKTOP_WINDOW.md) | S05 window identity, software renderer, readable X11 startup text, normal close, and cleanup. Mac font readability remains open. |
 | [Scripted desktop input](DESKTOP_INPUT.md) | Fixed native X11 input commands, private typed stdin, and S06/S07 acceptance boundaries. |
 | [Create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux and BSD S07 input, control states, helper execution observation, normal cancellation, and cleanup. |
-| [Linux Manage controls](DESKTOP_MANAGE.md) | Fixed volume-row and button states for S06 input. |
-| [Linux desktop storage](DESKTOP_STORAGE.md) | Installed S06 create, unlock, mounted payload, lock, helper, and final release checks. |
+| [X11 Manage controls](DESKTOP_MANAGE.md) | Fixed volume-row and button states for Linux and BSD storage cases. |
+| [X11 desktop storage](DESKTOP_STORAGE.md) | Installed S06 create, unlock, mounted payload, lock, helper, and final release checks on Linux and BSD. |
 | [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
 | [File dependency isolation](FILE_ISOLATION.md) | E11 discovery paths, native runtime inputs, isolated copies, and required execution boundary. |
 | [Storage fixtures](FIXTURES.md) | Prepare the pinned payload, reader seeds and identified devices. |
