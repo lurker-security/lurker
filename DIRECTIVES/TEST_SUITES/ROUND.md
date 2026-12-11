@@ -19,21 +19,26 @@ Run the full required scope for that submission. A change to a test script can b
 
 ## Test an existing candidate
 
-Pass `--candidate-manifest` to run product tests against a saved native package. Always pass it when you retry a product case or test a change to the suite against the same release. For the standard development selections, `pilot` without this option starts a fresh build round.
+To test an existing release, pass `--candidate-manifest` to `pilot`. Use the same manifest for later selections, a failed case retry, or a suite script change. The package digest identifies the release. Without the manifest option, a standard development pilot starts a fresh build round.
 
 1. If you need a new candidate, start a fresh build pilot. Build and verify the package once per target. Keep the package and its producing records under the [candidate reuse rules](BUILD.md#candidate-reuse-across-runs). Collection prints the manifest path as `qualification_candidates` when it can publish one. The `candidates` command exports a manifest offline from a verified producing report with sufficient package evidence. Keep the manifest beside the producing archive.
 2. Supply the original product commit, the manifest path, and the case selection. The installed test tool can use a later suite revision. Repeat `--candidate-manifest` for disjoint host groups. Use one or more `--suite` options, or use `--suite all` for the registered product cases. Repeat `--case` to select case IDs or full case keys from those selections. The worker includes their product prerequisites. It verifies a matching installation in place or installs the saved package and restores the initial installation at the end. The plan excludes B01–B06 and source-only tests such as R05.
-3. Run all selected cases on the same package. Use a fresh fixture for each independent case. Run full-storage, crash and power-loss procedures only on their assigned fixtures under the [campaign rules](CAMPAIGNS.md). Verify the same installation after recovery before continuing. Preserve the lock when cleanup is uncertain.
-4. To retry a failed case or run a different selection, start a new pilot with the same manifest and product commit. Record new observations and keep the original report. Use `collect` only to recover results from the original run. A missing or mismatched candidate blocks the affected host's product tests. Other verified hosts can continue.
+3. Run all selected cases on the same installed package. Use a fresh fixture for each independent case. Use the [campaign procedures](CAMPAIGNS.md) to run separate full-storage, I/O error or power-loss scripts against that verified release. A registered worker-crash case such as R03 can run in a regression selection on a supported host. Verify the same installation after recovery before continuing. Preserve the lock when cleanup is uncertain.
+4. Start a new pilot for a retry or a different case selection. Keep the earlier report. Use `collect` to resume observation of the original round. It uses the original worker and does not rerun the case. A missing or mismatched candidate blocks the affected host's product tests. Other verified hosts can continue.
 
-Use these commands to build and verify a Debian package once, then run both storage frontends against its saved bytes. Set `CANDIDATES_JSON` to the path printed by the first command. Use the offline export command if you need to recover that path from the producing archive.
+The first command below builds and verifies one DEB on Debian. If you already have a verified candidate, start with the second command. Set `PRODUCT_COMMIT` to the product commit recorded in the manifest. Set `CANDIDATES_JSON` to the manifest path. The second command runs both storage frontends and the SQLite data check in one round. The third command repeats only the SQLite case. Both product runs use the same DEB and execute zero builds.
 
 ```sh
 lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
   --host debian --suite smoke
 lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
-  --host debian --candidate-manifest CANDIDATES_JSON --suite storage --case S03 --case S04
+  --host debian --candidate-manifest CANDIDATES_JSON \
+  --suite storage --suite regression --case S03 --case S04 --case R01
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host debian --candidate-manifest CANDIDATES_JSON --suite regression --case R01
 ```
+
+If you have a verified producing archive but need its manifest, export it offline.
 
 ```sh
 lurker-test candidates --output-root OUTPUT_ROOT/pilots --round PRODUCING_ROUND
