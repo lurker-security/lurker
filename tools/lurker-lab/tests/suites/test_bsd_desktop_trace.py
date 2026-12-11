@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.bsd_desktop_trace import netbsd_trace_interval, root_source, trace_interval
+from lurker_lab.suites.bsd_desktop_trace import separate_trace_interval, root_source, trace_interval
 
 
 def control(shell, helper):
@@ -54,7 +54,7 @@ class NetBSDDesktopTraceTests(unittest.TestCase):
         self.body = '413 413 lurker-desktop CALL poll(3)\n413 413 lurker-desktop CALL exit(0)\n'
 
     def test_separate_controls_and_an_exit_from_the_original_desktop(self):
-        self.assertEqual(netbsd_trace_interval(self.before, self.body, self.after, 413),
+        self.assertEqual(separate_trace_interval(self.before, self.body, self.after, 413, 'NetBSD'),
                          {'application_records': 2, 'application_exit_traced': True, 'control_executions': 2})
 
     def test_missing_control_foreign_pid_and_unexpected_execution_refuse_the_trace(self):
@@ -66,7 +66,7 @@ class NetBSDDesktopTraceTests(unittest.TestCase):
                 (self.before, self.body + '413 413 lurker-desktop CALL fexecve(3)\n', self.after),
                 (self.before, self.body.replace('exit', 'poll'), self.after)):
             with self.subTest(before=before, body=body, after=after), self.assertRaises(ValueError):
-                netbsd_trace_interval(before, body, after, 413)
+                separate_trace_interval(before, body, after, 413, 'NetBSD')
 
     def test_administrator_program_supplies_the_native_guard_and_parser(self):
         namespace = {}
@@ -74,4 +74,22 @@ class NetBSDDesktopTraceTests(unittest.TestCase):
         exec(compile(source, '<netbsd-desktop-trace>', 'exec'), namespace)
         self.assertEqual(namespace['TRACE_SYSTEM'], 'NetBSD')
         self.assertIn('boot_identity', namespace)
-        self.assertEqual(namespace['netbsd_trace_interval'](self.before, self.body, self.after, 413)['control_executions'], 2)
+        self.assertEqual(namespace['separate_trace_interval'](self.before, self.body, self.after, 413, 'NetBSD')['control_executions'], 2)
+
+
+class DragonFlyDesktopTraceTests(unittest.TestCase):
+    @staticmethod
+    def control(shell, helper):
+        records = control(shell, helper).replace(' 300001 ', ':1 ').replace(' 300002 ', ':1 ')
+        return records.replace(' JUSTRETURN', ' 0').replace('_exit', 'exit')
+
+    def test_pid_thread_prefix_and_native_zero_exec_return(self):
+        before = self.control(411, 412)
+        after = self.control(414, 415)
+        body = '413:1 lurker-desktop CALL poll(3)\n413:2 lurker-desktop CALL exit(0)\n'
+        self.assertEqual(separate_trace_interval(before, body, after, 413, 'DragonFly'),
+                         {'application_records': 2, 'application_exit_traced': True, 'control_executions': 2})
+        with self.assertRaisesRegex(ValueError, 'control did not execute and exit'):
+            separate_trace_interval(before.replace('RET execve 0', 'RET execve -1'), body, after, 413, 'DragonFly')
+        with self.assertRaisesRegex(ValueError, 'invalid native trace'):
+            separate_trace_interval(before, body.replace('413:2', '413.2'), after, 413, 'DragonFly')
