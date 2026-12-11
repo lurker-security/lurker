@@ -1,0 +1,37 @@
+import json
+import stat
+import subprocess
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import call, patch
+
+from lurker_lab.suites import freebsd_fuse_filesystem as fuse
+
+
+class FreeBSDFuseFilesystemControls(unittest.TestCase):
+    def test_observer_runs_in_isolation_and_rejects_an_unbound_request(self):
+        for filesystem in fuse.FREEBSD_FUSE_FILESYSTEMS:
+            code = fuse.administrator_freebsd_veracrypt_fuse_source(filesystem)
+            result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', code], input=b'{}', capture_output=True,
+                                    check=False, timeout=5)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(json.loads(result.stdout)['state'], 'refused')
+            self.assertFalse(result.stderr)
+
+    def test_held_provider_uses_its_native_sector_size_and_rejects_a_changed_node(self):
+        provider = SimpleNamespace(st_mode=stat.S_IFCHR | 0o600, st_uid=0, st_dev=1, st_ino=2, st_rdev=3)
+        sector = b'\x00' * 4096
+        expected = {'filesystem_id': '12345678', 'sector_bytes': 4096}
+        with (patch.object(fuse.os, 'lstat', return_value=provider) as current,
+              patch.object(fuse.os, 'fstat', return_value=provider),
+              patch.object(fuse.os, 'open', return_value=11), patch.object(fuse.os, 'close') as close,
+              patch.object(fuse.os, 'pread', return_value=sector) as read,
+              patch.object(fuse, 'decode_exfat_boot_sector', return_value=expected) as parse):
+            self.assertEqual(fuse.read_freebsd_fuse_filesystem('/dev/md1.eli', 'exfat', 536866816, 4096), expected)
+            self.assertEqual(read.call_args_list, [call(11, 4096, 0), call(11, 4096, 0)])
+            parse.assert_called_once_with(sector[:512], 536866816)
+            close.assert_called_once_with(11)
+            current.side_effect = [provider, SimpleNamespace(**(vars(provider) | {'st_rdev': 4}))]
+            with self.assertRaisesRegex(ValueError, 'changed during'):
+                fuse.read_freebsd_fuse_filesystem('/dev/md1.eli', 'exfat', 536866816, 4096)
