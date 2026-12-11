@@ -28,7 +28,8 @@ from .isolation_execution_root import inspect_execution_root
 from .isolation_retirement import retire_file_case
 from .linux_guard import save_record
 from .native_probe import NativeProbeTimeout, native_query
-from .terminal_protocol import AUTHORIZATION, CREDENTIAL, CSI, OSC, terminal_diagnostics, terminal_echo, terminal_prompt
+from .terminal_protocol import (AUTHORIZATION, CREDENTIAL, CSI, OSC, terminal_diagnostics, terminal_echo,
+                                terminal_prompt, visible_terminal_text)
 
 
 def administrator_source(system, profile='lifecycle'):
@@ -41,7 +42,8 @@ def administrator_source(system, profile='lifecycle'):
                  native_file_devices, device_tree_records, create_file_devices, device_query, device_mounts, device_rulesets,
                  devfs_view, inspect_devfs_lease, inspect_file_devfs, prepare_file_devfs, retire_file_devfs,
                  expose_private_terminal, retire_private_terminal,
-                 terminal_prompt, terminal_echo, terminal_diagnostics, validate_private_terminal, observe_private_terminal,
+                 visible_terminal_text, terminal_prompt, terminal_echo, terminal_diagnostics,
+                 validate_private_terminal, observe_private_terminal,
                  guards.root_path, guards.root_directory, save_record]
     if system in {'FreeBSD', 'DragonFly'}:
         functions += [guards.boot_fields, guards.boot_matches]

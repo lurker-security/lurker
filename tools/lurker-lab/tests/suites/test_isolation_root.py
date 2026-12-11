@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,16 @@ class IsolationRootControls(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
+
+    def test_isolated_file_worker_can_decide_a_terminal_prompt_with_its_own_globals(self):
+        source = ast.parse(administrator_source("DragonFly", "file-case"))
+        self.assertIsInstance(source.body[-1], ast.Try)
+        source.body.pop()
+        namespace = {}
+        exec(compile(source, "<fixed-file-isolation>", "exec"), namespace)
+        prompt = b"Passphrase: "
+        self.assertEqual(namespace["terminal_prompt"](b"\x1b[0m" + prompt, 0, [prompt], 0, None),
+                         ("prompt", len(prompt)))
 
     def test_frozen_programs_compile_without_root_imports_of_mutable_project_code(self):
         for system in ('Linux', 'FreeBSD', 'DragonFly', 'NetBSD', 'OpenBSD'):
