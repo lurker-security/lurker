@@ -269,7 +269,12 @@ def collect_round(root, site, *, wait):
     # This launch lock is separate from the short evidence publication lock.
     # A new coordinator can continue after process exit, without resetting a file.
     with collection_lock(Path(root) / "launch"):
-        return _collect_round(root, site, wait=wait)
+        result = _collect_round(root, site, wait=wait)
+        from .candidates import publish_candidates
+        candidate = publish_candidates(root, result["revision"])
+        if candidate is not None:
+            print("qualification_candidates=" + str(candidate), flush=True)
+        return result
 
 
 def run_pilot(site, repo, commit, host, *, suite="smoke"):

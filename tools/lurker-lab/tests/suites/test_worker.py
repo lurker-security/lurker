@@ -17,6 +17,7 @@ from lurker_lab.suites.inputs_transfer import pack_inputs
 from lurker_lab.suites.worker import execute, main, required_tools
 from lurker_lab.suites.build_temporary import prepare_temporary
 from lurker_lab.suites.catalog import pilot_catalog
+from lurker_lab.suites.candidates import candidate_bytes, load_candidates, publish_candidates
 from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.operations import supported_operations
 from lurker_lab.suites.planner import prepare_qualification
@@ -428,6 +429,8 @@ class NativeWorkerControlTests(unittest.TestCase):
             if case.planned["id"] == "B05":
                 package = case.result_root / "evidence/scheduling-control.deb"
                 package.write_bytes(b"test package")
+                case.artifact_sha256 = sha256_file(package)
+                case.evidence.append("evidence/scheduling-control.deb")
                 inventory = {"usr/bin/lurker": {"sha256": "0" * 64, "executable": True}}
                 context["state"]["candidate"] = {
                     "path": package, "sha256": case.artifact_sha256, "bytes": package.stat().st_size,
@@ -457,6 +460,11 @@ class NativeWorkerControlTests(unittest.TestCase):
         results = read_json(Path(result["bundle"]) / "native" / result["round"] / "reports/1/hosts/debian/results.json")
         self.assertEqual(results["counts"]["PASS"], 8)
         self.assertEqual(result["status"], "PASS")
+        native = Path(result["bundle"]) / "native" / result["round"]
+        manifest = publish_candidates(native, 1)
+        entry = load_candidates(manifest)["packages"]["debian"]
+        self.assertEqual(entry["package"]["product_commit"], self.frozen["plan"]["product_commit"])
+        self.assertEqual(candidate_bytes(native, "debian", entry), b"test package")
 
     def test_uncertain_source_target_removal_blocks_release_without_retrying_removal(self):
         def script_failure(case, context):

@@ -1,7 +1,10 @@
 """Record the identity of a verified native package for another test run."""
 
+import hashlib
 from pathlib import Path
 
+from lurker_lab.common.records import atomic_json
+from .bundles import load_json, regular_bytes
 from .schema import digest, evidence_path, fields, integer, schema, slug, text
 
 
@@ -50,3 +53,75 @@ def record_installed_package(case, identity, profile_sha256, state):
         "native": {name: candidate[name] for name in NATIVE_FIELDS if name in candidate},
     })
     case.add_evidence("reusable-package", record)
+
+
+def producing_packages(root, revision):
+    from .frozen import verify_archive
+    from .publication import evidence_for
+
+    integer(revision, 1)
+    plan_inputs = verify_archive(root)
+    snapshot = load_json(regular_bytes(root, f"reports/{revision}/snapshot.json"))
+    if snapshot["revision"] != revision:
+        raise ValueError("candidate source snapshot revision differs")
+    hosts, bundles = evidence_for(root, plan_inputs, snapshot)
+    packages = {}
+    for host in hosts:
+        passed = {case.key.split("/")[1]: case for case in host.cases if case.status == "PASS"}
+        if not {"B04", "B05"} <= passed.keys():
+            continue
+        install = passed["B05"].observation
+        links = [name for name in install["evidence"] if name.endswith("-reusable-package.json")]
+        if not links:  # Earlier runs have no reusable-package record.
+            continue
+        if len(links) != 1:
+            raise ValueError("installation references multiple reusable packages")
+        bundle = bundles[host.host]
+        package = package_record(bundle.json(links[0]))
+        inventory = host.inventory
+        for name in ("host", "os", "release", "arch", "round", "plan_sha256", "profile_sha256",
+                     "product_commit", "suite_commit"):
+            if package[name] != inventory[name]:
+                raise ValueError("reusable package differs from its producing host record")
+        if package["product_tree"] != plan_inputs["plan"]["product_tree"]:
+            raise ValueError("reusable package differs from its producing source tree")
+        file = bundle.files[package["path"]]
+        if (package["sha256"] != install["artifact_sha256"] or file["sha256"] != package["sha256"]
+                or file["bytes"] != package["bytes"]):
+            raise ValueError("reusable package differs from its installation receipt")
+        packages[host.host] = {"package": package, "host_manifest_sha256": bundle.manifest_sha256,
+                               "install_receipt_sha256": passed["B05"].receipt_sha256}
+    return {"schema": 1, "revision": revision, "packages": packages}
+
+
+def publish_candidates(root, revision):
+    """Publish a manifest alongside the round that owns the package files."""
+    value = producing_packages(root, revision)
+    if not value["packages"]:
+        return None
+    target = Path(root) / f"candidates-{revision}.json"
+    if target.exists() or target.is_symlink():
+        if load_json(regular_bytes(root, target.name)) != value:
+            raise ValueError("published candidate manifest differs from verified evidence")
+    else:
+        atomic_json(target, value)
+    return target
+
+
+def load_candidates(path):
+    path = Path(path)
+    record = load_json(regular_bytes(path.parent, path.name))
+    fields(record, "schema revision packages")
+    schema(record["schema"])
+    if record != producing_packages(path.parent, record["revision"]):
+        raise ValueError("candidate manifest differs from the producing run's verified evidence")
+    return record
+
+
+def candidate_bytes(root, host, entry):
+    origin = digest(entry["host_manifest_sha256"])
+    package = entry["package"]
+    data = regular_bytes(root, f"hosts/{slug(host)}/{origin}/{package['path']}")
+    if len(data) != package["bytes"] or hashlib.sha256(data).hexdigest() != package["sha256"]:
+        raise ValueError("candidate package bytes differ from the selected digest")
+    return data
