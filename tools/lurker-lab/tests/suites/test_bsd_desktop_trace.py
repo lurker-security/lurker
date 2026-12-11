@@ -105,6 +105,13 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
         proof = bsd_storage_interval(first + opened + second + closed + self.body, 413, markers, helper,
                                      'FreeBSD', '/usr/bin/true')
         self.assertEqual(proof['phases'], [{'name': phase, 'executions': 1} for phase, _ in markers])
+        reused = closed.replace('83 300001 ', '82 300001 ')
+        self.assertEqual(bsd_storage_interval(first + opened + second + reused + self.body, 413, markers, helper,
+                                              'FreeBSD', '/usr/bin/true'), proof)
+        missing_first_exit = opened.replace('82 300001 lurker-helper CALL _exit(0)\n', '')
+        with self.assertRaisesRegex(ValueError, 'exit was missing before the end of open-append'):
+            bsd_storage_interval(first + missing_first_exit + second + reused + self.body, 413, markers, helper,
+                                 'FreeBSD', '/usr/bin/true')
         early = bsd_storage_interval(first + opened + second + self.body, 413, markers, helper,
                                      'FreeBSD', '/usr/bin/true')
         self.assertEqual(early['phases'], [{'name': 'open-append', 'executions': 1}, {'name': 'close-append', 'executions': 0}])

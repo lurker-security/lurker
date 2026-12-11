@@ -127,19 +127,32 @@ def freebsd_mismatch_interval(decoded, application, shell, helper):
 
 
 def bsd_storage_interval(decoded, application, markers, helper, system, marker):
+    from bisect import bisect_right
+
     syscalls, executions = bsd_exec_paths(decoded, system)
     records = trace_records(syscalls, system)
     exit_call = '_exit' if system == 'FreeBSD' else 'exit'
-    terminals = {pid: index for index, (pid, _, action, syscall, _) in enumerate(records)
-                 if (action, syscall) == ('CALL', exit_call)}
-    if application not in terminals:
-        raise ValueError('original desktop exit is missing from the native trace')
+    terminals = {}
+    for index, (pid, _, action, syscall, _) in enumerate(records):
+        if (action, syscall) == ('CALL', exit_call):
+            terminals.setdefault(pid, []).append(index)
+    desktop_exits = [index for index in terminals.get(application, ()) if records[index][1] == 'lurker-desktop']
+    if len(desktop_exits) != 1:
+        raise ValueError('native trace must identify one exit for the original desktop')
+    desktop_exit = desktop_exits[0]
+
+    def exits_in_phase(pid, start, end):
+        # Choose the first exit after this exec. The OS can later reuse the PID.
+        exits = terminals.get(pid, ())
+        next_exit = bisect_right(exits, start)
+        return next_exit < len(exits) and exits[next_exit] < end
+
     marker_exec = (marker.rsplit('/', 1)[-1], '"' + marker + '"')
     marker_pids = {pid for _, pid in markers}
     boundaries = [(index, pid) for index, pid, name, path in executions
                   if pid in marker_pids and (name, path) == marker_exec]
     if ([pid for _, pid in boundaries] != [pid for _, pid in markers]
-            or any(not index < terminals.get(pid, -1) < terminals[application] for index, pid in boundaries)):
+            or any(not exits_in_phase(pid, index, desktop_exit) for index, pid in boundaries)):
         raise ValueError('native trace is missing an original phase marker')
     if any(pid == application for _, pid, _, _ in executions):
         raise ValueError('the original desktop changed executable during tracing')
@@ -147,12 +160,14 @@ def bsd_storage_interval(decoded, application, markers, helper, system, marker):
     helpers = [(index, pid, name, path) for index, pid, name, path in executions
                if name == 'lurker-helper' or path == helper_path]
     counts = []
-    ends = [start for start, _ in boundaries[1:]] + ([terminals[application]] if boundaries else [])
+    ends = [start for start, _ in boundaries[1:]] + ([desktop_exit] if boundaries else [])
     for (name, _), (start, _), end in zip(markers, boundaries, ends, strict=True):
         phase = [(index, pid) for index, pid, command, path in helpers if start < index < end
                  and (command, path) == ('lurker-helper', helper_path)]
-        if len(phase) > 16 or any(not index < terminals.get(pid, -1) < end for index, pid in phase):
-            raise ValueError('installed helper was not bounded or did not exit in its original phase')
+        if len(phase) > 16:
+            raise ValueError(f'{name} exceeded 16 installed helper executions')
+        if any(not exits_in_phase(pid, index, end) for index, pid in phase):
+            raise ValueError(f'an installed helper exit was missing before the end of {name}')
         counts.append({'name': name, 'executions': len(phase)})
     if sum(phase['executions'] for phase in counts) != len(helpers):
         raise ValueError('unexpected native helper execution or pathname')
