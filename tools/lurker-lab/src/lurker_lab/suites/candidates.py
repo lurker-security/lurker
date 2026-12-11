@@ -5,7 +5,8 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_json
 from .bsd_retained_candidate import retained_bsd_package
-from .bundles import load_json, regular_bytes
+from .bundles import load_json, regular_bytes, verify_bundle
+from .classification import classify_host
 from .gentoo_retained_candidate import retained_gentoo_package
 from .linux_retained_candidate import retained_linux_package
 from .pkg_retained_candidate import retained_pkg_package
@@ -62,56 +63,74 @@ def record_installed_package(case, identity, profile_sha256, state):
     case.add_evidence("reusable-package", record)
 
 
-def producing_packages(root, revision):
+def producing_packages(root, revision, *, skip_unavailable=False):
     from .frozen import verify_archive
-    from .publication import evidence_for
+    from .snapshots import snapshot_record
 
+    root = Path(root)
     integer(revision, 1)
     plan_inputs = verify_archive(root)
     snapshot = load_json(regular_bytes(root, f"reports/{revision}/snapshot.json"))
     if snapshot["revision"] != revision:
         raise ValueError("candidate source snapshot revision differs")
-    hosts, bundles = evidence_for(root, plan_inputs, snapshot)
+    plan, plan_sha = plan_inputs["plan"], plan_inputs["plan_sha256"]
+    snapshot_record(snapshot, plan, plan_sha)
+    build_hosts = {row["host"] for row in plan["plan"] if row["id"] == "B05"}
     packages = {}
-    for host in hosts:
-        passed = {case.key.split("/")[1]: case for case in host.cases if case.status == "PASS"}
-        if not {"B04", "B05"} <= passed.keys():
+    for item in snapshot["inputs"]:
+        if item["transfer"] != "verified" or item["host"] not in build_hosts:
             continue
-        install = passed["B05"].observation
-        links = [name for name in install["evidence"] if name.endswith("-reusable-package.json")]
-        if len(links) > 1:
-            raise ValueError("installation references multiple reusable packages")
-        bundle = bundles[host.host]
-        inventory = host.inventory
-        if links:
-            package = bundle.json(links[0])
-        else:
-            tree = plan_inputs["plan"]["product_tree"]
-            package = (retained_gentoo_package(bundle, install, inventory, tree)
-                       or retained_linux_package(bundle, install, inventory, tree)
-                       or retained_pkg_package(bundle, install, inventory, tree)
-                       or retained_bsd_package(bundle, passed["B04"].observation, install, inventory, tree))
-        if package is None:
-            continue
-        package_record(package)
-        for name in ("host", "os", "release", "arch", "round", "plan_sha256", "profile_sha256",
-                     "product_commit", "suite_commit"):
-            if package[name] != inventory[name]:
-                raise ValueError("reusable package differs from its producing host record")
-        if package["product_tree"] != plan_inputs["plan"]["product_tree"]:
-            raise ValueError("reusable package differs from its producing source tree")
-        file = bundle.files[package["path"]]
-        if (package["sha256"] != install["artifact_sha256"] or file["sha256"] != package["sha256"]
-                or file["bytes"] != package["bytes"]):
-            raise ValueError("reusable package differs from its installation receipt")
-        packages[host.host] = {"package": package, "host_manifest_sha256": bundle.manifest_sha256,
-                               "install_receipt_sha256": passed["B05"].receipt_sha256}
+        name, manifest = item["host"], item["manifest_sha256"]
+        try:
+            bundle = verify_bundle(root / "hosts" / name / manifest, plan["round"], name, plan_sha, manifest)
+            host = classify_host(plan, plan_sha, name, bundle, plan_inputs["catalog"]["recipes"], snapshot["cutoff"])
+            package = producing_package(host, bundle, plan["product_tree"])
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            if not skip_unavailable:
+                raise
+            package = {"problem": str(error)}
+        if package is not None:
+            packages[name] = package
     return {"schema": 1, "revision": revision, "packages": packages}
+
+
+def producing_package(host, bundle, tree):
+    passed = {case.key.split("/")[1]: case for case in host.cases if case.status == "PASS"}
+    if not {"B04", "B05"} <= passed.keys():
+        return None
+    install = passed["B05"].observation
+    links = [name for name in install["evidence"] if name.endswith("-reusable-package.json")]
+    if len(links) > 1:
+        raise ValueError("installation references multiple reusable packages")
+    inventory = host.inventory
+    if links:
+        package = bundle.json(links[0])
+    else:
+        package = (retained_gentoo_package(bundle, install, inventory, tree)
+                   or retained_linux_package(bundle, install, inventory, tree)
+                   or retained_pkg_package(bundle, install, inventory, tree)
+                   or retained_bsd_package(bundle, passed["B04"].observation, install, inventory, tree))
+    if package is None:
+        return None
+    package_record(package)
+    for name in ("host", "os", "release", "arch", "round", "plan_sha256", "profile_sha256",
+                 "product_commit", "suite_commit"):
+        if package[name] != inventory[name]:
+            raise ValueError("reusable package differs from its producing host record")
+    if package["product_tree"] != tree:
+        raise ValueError("reusable package differs from its producing source tree")
+    file = bundle.files[package["path"]]
+    if (package["sha256"] != install["artifact_sha256"] or file["sha256"] != package["sha256"]
+            or file["bytes"] != package["bytes"]):
+        raise ValueError("reusable package differs from its installation receipt")
+    return {"package": package, "host_manifest_sha256": bundle.manifest_sha256,
+            "install_receipt_sha256": passed["B05"].receipt_sha256}
 
 
 def publish_candidates(root, revision):
     """Publish a manifest alongside the round that owns the package files."""
-    value = producing_packages(root, revision)
+    value = producing_packages(root, revision, skip_unavailable=True)
+    value["packages"] = {host: entry for host, entry in value["packages"].items() if "package" in entry}
     if not value["packages"]:
         return None
     target = Path(root) / f"candidates-{revision}.json"
@@ -123,12 +142,31 @@ def publish_candidates(root, revision):
     return target
 
 
-def load_candidates(path):
+def load_candidates(path, *, skip_unavailable=False):
     path = Path(path)
     record = load_json(regular_bytes(path.parent, path.name))
     fields(record, "schema revision packages")
     schema(record["schema"])
-    if record != producing_packages(path.parent, record["revision"]):
+    if not isinstance(record["packages"], dict):
+        raise ValueError("candidate manifest needs a target map")
+    for host, entry in record["packages"].items():
+        slug(host)
+        fields(entry, "package host_manifest_sha256 install_receipt_sha256")
+        package_record(entry["package"])
+        digest(entry["host_manifest_sha256"])
+        digest(entry["install_receipt_sha256"])
+    actual = producing_packages(path.parent, record["revision"], skip_unavailable=skip_unavailable)
+    if skip_unavailable:
+        entries = {}
+        for host, entry in record["packages"].items():
+            verified = actual["packages"].get(host)
+            if entry == verified:
+                entries[host] = entry
+            else:
+                problem = (verified or {}).get("problem", "candidate differs from the producing run's verified evidence")
+                entries[host] = {"problem": problem}
+        return record | {"packages": entries}
+    if record != actual:
         raise ValueError("candidate manifest differs from the producing run's verified evidence")
     return record
 

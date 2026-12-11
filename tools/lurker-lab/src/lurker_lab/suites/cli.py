@@ -60,7 +60,8 @@ def main(argv=None, default_repo=None):
         if name == "pilot":
             command.add_argument("--host", required=True, help="one configured host ID, or all eleven hosts")
             command.add_argument("--suite", action="append", choices=(*DEVELOPMENT_SUITES, "all"))
-            command.add_argument("--candidate-manifest", type=Path, help="candidate manifest from a verified producing round")
+            command.add_argument("--candidate-manifest", type=Path, action="append",
+                                 help="candidate manifest from a verified producing round")
             command.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     collect = commands.add_parser("collect")
     collect.add_argument("--config", type=Path, required=True)

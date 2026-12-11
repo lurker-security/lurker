@@ -498,6 +498,14 @@ class NativeWorkerControlTests(unittest.TestCase):
         product_case.assert_called_once()
         self.assertEqual(repeat["status"], "PASS")
 
+        archive_file = native / "hosts" / "debian" / entry["host_manifest_sha256"] / entry["package"]["path"]
+        archive_file.unlink()
+        unavailable = prepare_pilot(self.fixture.site, self.fixture.source, "HEAD", "debian",
+                                    version=fixtures.tool_identity(), suite="smoke", candidate_manifest=[manifest])
+        inputs = read_json(unavailable / "candidate-inputs.json")
+        self.assertIn("problem", inputs["hosts"]["debian"])
+        self.assertFalse((unavailable / "candidates").exists())
+
     def test_uncertain_source_target_removal_blocks_release_without_retrying_removal(self):
         def script_failure(case, context):
             case.command("source-clean", [sys.executable, "-c", "raise SystemExit(17)"], context["inputs"].source,

@@ -63,7 +63,9 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
     reboot_hosts = {host.id for host in site.hosts.values() if host.reboot_guest}
     select = partial(candidate_catalog, hosts, registered=registered, suites=suites, cases=case_keys,
                      reboot_hosts=reboot_hosts)
-    candidate = (Path(candidate_manifest), suites, case_keys)
+    manifests = ([Path(candidate_manifest)] if isinstance(candidate_manifest, (str, Path))
+                 else [Path(path) for path in candidate_manifest])
+    candidate = (manifests, suites, case_keys)
     return prepare_round(site, repo, revision, hosts, select, version=version, identifier=identifier, suite="candidate",
                          candidate=candidate)
 
@@ -214,13 +216,21 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                   "source-assets.json": json_bytes({"schema": 1, "commit": source["commit"], "files": assets}), **payloads}
         destination = root / ("rounds" if qualification else "pilots") / identifier
         if candidate is not None:
-            path, suites, case_keys = candidate
-            origin = load_candidates(path)["packages"]
+            manifests, suites, case_keys = candidate
+            origin = {}
+            for path in manifests:
+                for host, entry in load_candidates(path, skip_unavailable=True)["packages"].items():
+                    if host in origin:
+                        raise ValueError("more than one candidate manifest supplies target " + host)
+                    origin[host] = (path, entry)
             selected = {}
             for host in hosts:
-                entry = origin.get(host)
-                if entry is None:
+                if host not in origin:
                     selected[host] = {"problem": "candidate package is unavailable for this target"}
+                    continue
+                path, entry = origin[host]
+                if "problem" in entry:
+                    selected[host] = entry
                     continue
                 package = entry["package"]
                 if (package["product_commit"], package["product_tree"]) != (source["commit"], source["tree"]):
