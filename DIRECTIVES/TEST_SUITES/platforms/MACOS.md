@@ -72,6 +72,8 @@ Open the first time with the explicit backend. Write and sync the four initial f
 
 Pilot `pilot-20261211T005649Z-78c800e8` used product `ff6bfb9f` and suite `e9a8ca92`. Eight cases passed, including package restore. Both image cases stopped before fixture creation when the suite applied a Linux prerequisite. The host released its lock. Offline replay reproduced all seven report files. Suite `1a3ac6d5` limits that prerequisite to Linux. The corrected V01 cases still need native results.
 
+Pilot `pilot-20261211T013752Z-7356dec2` used the same product and suite `da681b85`. Seven cases passed. The encrypted APFS case attached its private image for read-only inspection. A suite error stopped the locked-volume check. The worker kept that attachment and the host lock. B06 failed its resource check, and 15 cases stayed blocked. The lab matched the original case image and locked APFS volume, detached it normally, verified the initial disk inventory, restored the package, and released the lock. Offline replay reproduced all seven original report files. Suite `5744293c` passes the lock state to the APFS observer. It also includes the VeraCrypt exFAT capacity correction from `8922f284`.
+
 ## V02 directory storage pilot
 
 The `--suite macos-storage` selection also runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, and exFAT. For each case, the suite creates a separate plain backing image. It verifies the original APFS volume through native tools or the exact ext4 or exFAT image through macFUSE. Use local FUSE-T FSKit for the plaintext mount.
