@@ -48,6 +48,12 @@ Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite ident
 
 Standing control `openbsd-veracrypt-exchange.DSfuDuqc` tested the native observer on NTFS and exFAT scratch partitions. The partitions used a volume file in an auxiliary FUSE mount. The observer rejected an incorrect volume size on both routes. The login wrote and renamed a file and read back the same bytes. The control unmounted both levels, detached the vnodes, and released the host lock. The installed VeraCrypt cases require a successful native package installation.
 
+## V01 RAID1C on NTFS and exFAT
+
+Use `--suite bsd-file-storage` for the two RAID1C file cases. Use a new pair of files for each filesystem. The suite matches both original file identities to the two online array slots. It checks the inner partition boundaries, filesystem serial, and native writer. Use the explicit RAID1C mount first. Use Auto with the original descriptor for the append and verify phases. After each close, verify that the native inventory and session list match their initial state.
+
+Stock control `openbsd-raid1c-exchange-repeat.mYEeCOhw` used a staged CLI from product `829a66f6`. For each filesystem, the login wrote and renamed a file. Auto reopened the original pair, and the login read back the same bytes. Both members, the partition boundaries, and the filesystem serial matched. Normal close restored the native inventory. The control removed the scratch files and released the host lock. The installed RAID1C cases require a successful native package installation.
+
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
