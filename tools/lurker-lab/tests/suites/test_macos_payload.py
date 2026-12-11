@@ -36,7 +36,7 @@ class MacPayloadMountControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'admitted Mac block device'):
                 self.probe.identity(str(self.root), self.descriptor)
 
-    def test_fuse_and_exfat_payload_use_the_admitted_mount_and_refuse_read_only(self):
+    def test_fuse_and_native_fat_payload_use_the_admitted_mount_and_refuse_read_only(self):
         mount = {'mountpoint': str(self.root / 'mount'), 'filesystem': 'fuse-t', 'system': 'Darwin', 'readonly': False}
         compiled = {'library': 'controlled fixture'}
         request = {'schema': 1, 'phase': 'append', 'journal': str(self.root / 'journal'),
@@ -56,12 +56,13 @@ class MacPayloadMountControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'writable native mount identity'):
                 run_phase(request | {'mount': mount | {'readonly': True}})
             run.assert_called_once()
-            exfat = mount | {'filesystem': 'exfat', 'source': '/dev/disk4s1'}
-            self.assertIs(run_phase(request | {'mount': exfat}), run.return_value)
-            held.assert_called_with(exfat['mountpoint'], exfat, 501, probe=probe.return_value)
-            with self.assertRaisesRegex(ValueError, 'writable native mount identity'):
-                run_phase(request | {'mount': exfat | {'readonly': True}})
-            self.assertEqual(run.call_count, 2)
+            for kind in ('exfat', 'msdos'):
+                native = mount | {'filesystem': kind, 'source': '/dev/disk4s1'}
+                self.assertIs(run_phase(request | {'mount': native}), run.return_value)
+                held.assert_called_with(native['mountpoint'], native, 501, probe=probe.return_value)
+                with self.assertRaisesRegex(ValueError, 'writable native mount identity'):
+                    run_phase(request | {'mount': native | {'readonly': True}})
+            self.assertEqual(run.call_count, 3)
 
     def test_namespace_phase_uses_the_verified_apfs_mount_and_write_payload(self):
         mount = {'mountpoint': str(self.root / 'mnt'), 'volume': 'disk10s1', 'uuid': self.probe.uuid}

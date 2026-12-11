@@ -53,7 +53,7 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         cases = [row for row in rows if row['key'].startswith('macos/V01/veracrypt/')]
         required = {key for key in storage_scope_keys('macos') if key.startswith('macos/V01/veracrypt/')
-                    and '/inner/file/' in key and key.split('/')[3] in {'btrfs', 'xfs', 'ufs2', 'exfat'}}
+                    and '/inner/file/' in key and key.split('/')[3] in {'btrfs', 'xfs', 'ufs2', 'exfat', 'fat32'}}
         self.assertEqual({row['key'] for row in cases}, required)
         for row in cases:
             recipe = catalog['recipes'][row['recipe_sha256']]
@@ -62,7 +62,7 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             checks = row['assertions']
             filesystem = recipe['parameters']['filesystem']
-            if filesystem == 'exfat':
+            if filesystem in {'exfat', 'fat32'}:
                 self.assertLess(checks.index('pinned-inputs-match'), checks.index('engine-baseline-readable'))
                 self.assertLess(checks.index('macos-owner-payload-match'), checks.index('macos-unrelated-payload-denied'))
                 self.assertLess(checks.index('verify-detached'), checks.index('original-headers-preserved'))

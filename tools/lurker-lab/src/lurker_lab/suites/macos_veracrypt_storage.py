@@ -12,6 +12,7 @@ from .linux_xfs_identity import decode_xfs_superblock
 from .macos_guardian_case import ROUTES as GUARDIAN_ROUTES, MacGuardianLifecycle, macos_guardian_recipe
 from .macos_guardian_evidence import verified_macos_fuse_mount
 from .macos_image_case import admit_image_case, image_identity
+from .macos_image_evidence import NATIVE_DOS_MOUNTS
 from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .macos_ufs_rename import MacUfsRenameLifecycle, macos_ufs_rename_recipe
@@ -23,23 +24,24 @@ from .storage_source_digest import VERACRYPT_FILE_BYTES
 
 
 OPERATION = 'macos-veracrypt-storage'
-FILESYSTEMS = (*GUARDIAN_ROUTES, 'ufs2', 'exfat')
+FILESYSTEMS = (*GUARDIAN_ROUTES, 'ufs2', *NATIVE_DOS_MOUNTS)
 
 
 def macos_veracrypt_storage_recipe(filesystem):
     if filesystem not in FILESYSTEMS:
         raise ValueError('Mac V01 VeraCrypt requires an assigned native filesystem')
-    if filesystem == 'exfat':
+    native_dos = filesystem in NATIVE_DOS_MOUNTS
+    if native_dos:
         base = macos_veracrypt_profile_recipe('aes', 'passphrase')
-        parameters = {'backend': 'veracrypt', 'filesystem': 'exfat', 'size_gb': '0.5',
+        parameters = {'backend': 'veracrypt', 'filesystem': filesystem, 'size_gb': '0.5',
                       'image_mib': VERACRYPT_FILE_BYTES // 1024**2, 'volume_encrypted': False}
     else:
         base = macos_ufs_rename_recipe() if filesystem == 'ufs2' else macos_guardian_recipe(filesystem)
         parameters = base['parameters']
     checks = base['assertions'][:7]
-    checks.insert(1 if filesystem == 'exfat' else 2, assertion('pinned-inputs-match'))
+    checks.insert(1 if native_dos else 2, assertion('pinned-inputs-match'))
     checks.extend(macos_storage_assertions(filesystem=filesystem))
-    if filesystem == 'exfat':
+    if native_dos:
         checks.append(assertion('original-headers-preserved'))
     checks.extend((assertion('installed-source-unchanged'), assertion('cleanup-complete')))
     return base | {'id': 'V01', 'key': f'macos/V01/veracrypt/{filesystem}/inner/file/login-user/cli/passphrase/aes/default',
@@ -78,18 +80,18 @@ def exercise_veracrypt_storage(lifecycle, passphrase):
     lifecycle.mount_parent.mkdir(mode=0o700)
     compiled, probe = case_mount_probe(case, lifecycle.inputs.tools['cc'], lifecycle.environment)
     lifecycle.create_vault(passphrase)
-    exfat = lifecycle.filesystem == 'exfat'
-    headers = lifecycle.header_digests() if exfat else None
+    native_type = NATIVE_DOS_MOUNTS.get(lifecycle.filesystem)
+    headers = lifecycle.header_digests() if native_type is not None else None
     original = None
     for phase in PHASES:
         backend = 'veracrypt' if phase == 'write' else 'auto'
         lifecycle.terminal(phase, 'mount', [str(lifecycle.source), lifecycle.mountpoint], passphrase, backend=backend)
         lifecycle.volume = lifecycle.observe(phase + '-mounted')
-        if exfat:
+        if native_type is not None:
             mount = probe.read_mount(lifecycle.mountpoint)
-            if (mount['source'] != '/dev/' + lifecycle.volume['device'] or mount['filesystem'] != 'exfat'
+            if (mount['source'] != '/dev/' + lifecycle.volume['device'] or mount['filesystem'] != native_type
                     or mount['readonly'] is not False):
-                raise ValueError('the payload descriptor does not hold the verified Mac exFAT volume')
+                raise ValueError('the payload descriptor does not hold the verified native VeraCrypt volume')
             filesystem = {name: lifecycle.volume[name] for name in ('uuid', 'permissions')}
         else:
             mount = verified_macos_fuse_mount(probe, lifecycle.volume, lifecycle.mountpoint)
@@ -105,7 +107,7 @@ def exercise_veracrypt_storage(lifecycle, passphrase):
         lifecycle.close(phase + '-close', phase + '-volume-before-close')
         case.check(phase + '-detached', lifecycle.detached(phase + '-after-close'))
         lifecycle.volume = None
-    if exfat:
+    if headers is not None:
         after = lifecycle.header_digests()
         case.add_evidence('original-headers', {'before': headers, 'after': after})
         case.check('original-headers-preserved', after == headers)
@@ -122,17 +124,20 @@ class MacUfsStorage(MacUfsRenameLifecycle):
     exercise = exercise_veracrypt_storage
 
 
-class MacExfatStorage(MacVeraCryptProfile):
+class MacDosVeraCryptStorage(MacVeraCryptProfile):
     exercise = exercise_veracrypt_storage
     include_volume_uuid = True
-    filesystem = 'exfat'
+
+    def __init__(self, case, inputs, state):
+        super().__init__(case, inputs, state)
+        self.filesystem = self.dos_filesystem = case.recipe['parameters']['filesystem']
 
     def create_vault(self, passphrase):
         parameters = self.case.recipe['parameters']
         self.baseline = self.listing('engine-before')
         self.case.check('engine-baseline-readable', not any(row['source'] == str(self.source)
                                                           or row.get('mount') == self.mountpoint for row in self.baseline))
-        self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', 'exfat', str(self.source),
+        self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', self.filesystem, str(self.source),
                                          parameters['size_gb']], passphrase)
         self.source_identity = image_identity(self.source, self.identity.uid)
         self.case.check('private-vault-created', self.source.stat().st_size == VERACRYPT_FILE_BYTES)
@@ -150,8 +155,8 @@ def macos_veracrypt_storage_case(case, inputs, identity, state, archive, owner):
         admin = administrator_python()
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-mac-administrator-python'})
-    if filesystem == 'exfat':
-        lifecycle = MacExfatStorage(case, inputs, state)
+    if filesystem in NATIVE_DOS_MOUNTS:
+        lifecycle = MacDosVeraCryptStorage(case, inputs, state)
     elif filesystem == 'ufs2':
         lifecycle = MacUfsStorage(case, inputs, state, identity)
     else:
