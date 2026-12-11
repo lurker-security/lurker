@@ -37,6 +37,16 @@ class FreeBSDUfs2IdentityControls(unittest.TestCase):
         changed = changed.replace('fsmnt\t', 'fsmnt\t/another/observed/mount')
         self.assertEqual(self.observe(changed), self.observe())
 
+    def test_ufs_partition_requires_the_original_geli_extent(self):
+        extent = 3 * 1024**3 - 4096
+        listing = LISTING.replace('size\t131071', f'size\t{extent // 4096}')
+        observed = freebsd_ufs2_identity(listing, extent, partition=True)
+        self.assertEqual(observed['bytes'], extent)
+        self.assertEqual(observed['mount_id'], self.observe()['mount_id'])
+        for size, selected in ((extent + 4096, True), (extent - 512, True), (extent, False)):
+            with self.subTest(size=size, partition=selected), self.assertRaises(ValueError):
+                freebsd_ufs2_identity(listing, size, partition=selected)
+
     def test_plain_ufs2_requires_the_full_memory_disk_and_its_own_superblock_geometry(self):
         plain = LISTING.replace('size\t131071', 'size\t131072')
         observed = freebsd_ufs2_identity(plain, 536870912, plain=True)

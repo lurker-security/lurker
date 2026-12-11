@@ -1,13 +1,14 @@
 """Read stable FreeBSD UFS superblock facts from bounded native dumpfs output."""
 
 
-def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=False, filesystem='ufs2'):
+def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=False, filesystem='ufs2', partition=False):
     import re
     import sys
     expected_bytes = 536870912 if plain else 536608768 if veracrypt else 536866816
-    if (filesystem not in ('ufs1', 'ufs2')
-            or type(plain) is not bool or type(veracrypt) is not bool or plain and veracrypt
-            or type(provider_bytes) is not int or provider_bytes != expected_bytes):
+    if (filesystem not in ('ufs1', 'ufs2') or any(type(route) is not bool for route in (plain, veracrypt, partition))
+            or sum((plain, veracrypt, partition)) > 1 or type(provider_bytes) is not int
+            or (not 512 * 1024**2 - 4096 <= provider_bytes < 2**63 or provider_bytes % 4096
+                if partition else provider_bytes != expected_bytes)):
         raise ValueError('FreeBSD UFS2 identity requires the complete extent of the selected fixture')
     if not isinstance(content, str) or not 0 < len(content.encode('utf-8')) <= 65536:
         raise ValueError('FreeBSD UFS2 superblock observation exceeds its bound')
