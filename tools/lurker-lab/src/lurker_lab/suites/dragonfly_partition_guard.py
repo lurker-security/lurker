@@ -36,9 +36,12 @@ def dragonfly_open_device(output, disk_unit):
     return False
 
 
-def dragonfly_partition_use(partition, *, mapper=None, mounted_at=None):
+def dragonfly_partition_use(partition, *, mapper=None, mounted_at=None, metadata_device=None):
     if mounted_at is not None and (mapper is not None or not Path(mounted_at).is_absolute()):
         raise ValueError('the assigned DragonFly disk requires one exact native consumer')
+    if metadata_device is not None and (type(metadata_device) is not int or not 0 < metadata_device <= 0xffffffff
+            or not isinstance(mapper, str) or re.fullmatch(r'lurker_linear_[0-9]+_[0-9]+_[0-9]+', mapper) is None):
+        raise ValueError('the assigned DragonFly disk requires its identified LUKS1 linear mapper')
     expected_unit = dragonfly_disk_unit(partition['disk_node']['rdev'])
 
     def refers_to_disk(source):
@@ -94,8 +97,14 @@ def dragonfly_partition_use(partition, *, mapper=None, mounted_at=None):
             if any(major in (0, expected_unit[0]) and minor & DISK_UNIT_MASK == expected_unit[1] for major, minor in pairs):
                 if name != mapper or matched is not None:
                     raise ValueError('an unrelated provider consumes the assigned DragonFly disk')
-                matched = dragonfly_mapper_dependencies(dependencies, (partition['node']['rdev'],))
+                source = partition['node']['rdev']
+                dependencies_expected = (source,) if metadata_device is None else (source, metadata_device)
+                matched = dragonfly_mapper_dependencies(dependencies, dependencies_expected)
     if mapper is not None:
+        if metadata_device is not None:
+            if matched is None:
+                raise ValueError('the original DragonFly LUKS1 linear mapper lost its assigned partition')
+            return {'name': mapper, 'devices': matched}
         sectors = (partition['length_bytes'] - 2 * VERACRYPT_HEADER_REGION) // SECTOR_BYTES
         if matched is None or dragonfly_disk_output('/sbin/dmsetup', 'status', mapper).split() != ['0', str(sectors), 'crypt']:
             raise ValueError('the original DragonFly VeraCrypt mapper does not use the assigned device extent')
