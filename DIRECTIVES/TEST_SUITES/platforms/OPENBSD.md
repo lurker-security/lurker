@@ -40,7 +40,7 @@ O05 also tries creation on a fresh path. Each case uses its own fixture and veri
 
 Use `--suite bsd-file-storage` for the two CRYPTO file cases. Use the [OpenBSD host setup](../../ENVIRONMENT_SETUP/HOSTS.md#host-customizations) to supply the native formatters and drivers. The suite matches the live CRYPTO member to the original file. It checks the data partition boundaries and confirms that the native writer has that partition open for the assigned mount. After each reopen, it checks the original filesystem serial. After the last close, it checks that the mount, CRYPTO disk, writer, and vnode are gone.
 
-Standing control `openbsd-exchange-partitions-repeat.LZBd4hSx` verified both formats on separate plain scratch partitions. On each mount, the login wrote, renamed, and read back the same bytes. The control unmounted both filesystems, detached both vnodes, and released the host lock. The installed CRYPTO cases require a successful native package installation.
+Standing control `openbsd-exchange-partitions-repeat.LZBd4hSx` verified both formats on separate plain scratch partitions. The follow-up control `openbsd-crypto-exchange-release.Csj112nV` used live CRYPTO with release check `f3b17047`. On each filesystem, the login wrote and renamed a file. After a normal close, the control reopened the CRYPTO device and read the original bytes. The filesystem serial and partition boundaries matched. The control verified that the original mount, CRYPTO disk, vnode, and open device references were gone. It removed the scratch files and released the host lock. The installed CRYPTO cases require a successful native package installation.
 
 ## V02 on plain NTFS
 
