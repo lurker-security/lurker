@@ -20,6 +20,7 @@ from lurker_lab.suites.freebsd_guardian_storage import (GELI_PARTITION_OPERATION
 from lurker_lab.suites.freebsd_ufs2_identity import freebsd_ufs2_identity
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps
+from lurker_lab.suites.qualification_scope import storage_scope_keys
 from lurker_lab.suites.worker import required_capabilities, required_tools
 from lurker_lab.suites.veracrypt_listing import PROFILE_FIELDS, expected_veracrypt_profile
 from test_freebsd_geli_identity import LISTING as GELI_LISTING
@@ -71,15 +72,9 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         registered = supported_operations("freebsd")
         catalog, rows = development_catalog(["freebsd"], "1" * 64, registered, suite="freebsd-device-storage")
         planned = [row for row in rows if row["id"] == "V01"]
-        self.assertEqual(len(rows), 30)
-        self.assertEqual(len(planned), 22)
-        self.assertEqual({row["key"] for row in planned},
-                         {freebsd_guardian_storage_recipe(backend, filesystem, source)["key"]
-                          for backend in ("geli", "veracrypt") for filesystem in ("xfs", "btrfs")
-                          for source in ("file", "device")}
-                         | {f"freebsd/V01/{backend}/{kind}/inner/device/mixed/cli/passphrase/aes/default"
-                            for backend in ("geli", "veracrypt")
-                            for kind in ("ufs1", "ufs2", "ext4", "hammer2", "exfat", "ntfs", "zfs")})
+        self.assertEqual(len(rows), 44)
+        self.assertEqual(len(planned), 36)
+        self.assertEqual({row["key"] for row in planned}, {key for key in storage_scope_keys("freebsd") if "/V01/" in key})
         for row in (item for item in planned if "/device/" in item["key"]):
             recipe = catalog["recipes"][row["recipe_sha256"]]
             self.assertEqual(recipe["fixture"], "assigned-gpt-partition")

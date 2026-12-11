@@ -310,9 +310,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(freebsd_pefs_recipe(credential) for credential in ('passphrase', 'keyfile'))
             additions.append(freebsd_cryptomator_recipe())
         if suite == 'freebsd-device-storage':
-            additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, source)
-                             for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS
-                             for source in ('file', 'device'))
+            additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, 'device')
+                             for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS)
             additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, 'device')
                              for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_NATIVE_PARTITIONS)
         if suite == "openbsd":
@@ -375,7 +374,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(storage_smoke_recipe(host, identifier) for identifier in ("S03", "S04"))
             if host == "netbsd":
                 additions.append(netbsd_recovery_recipe(host))
-        if suite == 'bsd-file-storage':
+        if suite in {'bsd-file-storage', 'freebsd-device-storage'}:
             additions.append(bsd_file_lifecycle_recipe(host))
             if host in {'freebsd', 'netbsd', 'openbsd'}:
                 additions.append(bsd_file_lifecycle_recipe(host, filesystem='ufs1'))

@@ -130,7 +130,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-apfs": "build, installed APFS file and owned-device V01 and directory-backed V02, S01 and age passphrase cases",
                      "linux-create-refusal": "build, Linux V07 disk-file and directory create refusals, S01 and age passphrase cases",
                      "freebsd-profile": "build, installed FreeBSD F01–F05 including assigned F02 partitions, R02, V03, GELI V09, S01 and age passphrase cases",
-                     "freebsd-device-storage": "build, installed FreeBSD V01 with GELI and VeraCrypt on XFS and Btrfs files and assigned partitions, both backends on UFS1, UFS2, ext4, HAMMER2, exFAT, NTFS and ZFS partitions, S01 and age passphrase cases",
+                     "freebsd-device-storage": "one build, all FreeBSD V01 GELI and VeraCrypt files and assigned partitions, S01 and age passphrase cases",
                      "openbsd": "build, installed OpenBSD O04 CryFS authorization, V03 and O05 reader imports, S01 and age passphrase cases",
                      "netbsd": "build, NetBSD N02 and V01 on the assigned CGD wedge, N03 NTFS access, N04 CryFS on NTFS, N05 CryFS mapping, V09 CGD metadata, S01 and age passphrase cases",
                      "netbsd-wedge": "build, NetBSD N02 and V01 on the assigned CGD wedge with FFSv1, FFSv2, FAT32 and NTFS, V01 FAT32 and NTFS file cases, S01 and age passphrase cases",
