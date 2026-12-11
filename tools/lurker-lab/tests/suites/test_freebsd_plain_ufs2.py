@@ -1,5 +1,6 @@
 import json
 import stat
+import struct
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -11,7 +12,7 @@ from lurker_lab.suites import freebsd_plain_ufs2 as backing
 
 class FreeBSDPlainUfs2Tests(unittest.TestCase):
     def test_fixed_program_refuses_malformed_request_without_project_imports(self):
-        for filesystem in ('ufs1', 'ufs2', 'exfat', 'ntfs'):
+        for filesystem in ('ufs1', 'ufs2', 'ext4', 'exfat', 'ntfs'):
             source = backing.administrator_plain_ufs2_source(filesystem)
             compile(source, '<native-plain-ufs>', 'exec')
             self.assertNotIn('lurker_lab.', source)
@@ -83,3 +84,35 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
             decode.assert_called_once_with(boot, device['bytes'])
             with self.assertRaisesRegex(ValueError, 'original writable memory disk'):
                 backing.plain_fuse_observation(claim, row | {'source': '/dev/md6'}, lambda argv: 'ntfs', 'ntfs')
+
+    def test_ext4_mount_requires_extents_without_a_journal_and_the_original_provider(self):
+        point = '/var/db/lurker-lab/plain-ext4/fixture/backing'
+        claim = {'mountpoint': point, 'unit': 'md5'}
+        row = {'source': '/dev/md5', 'type': 'ext2fs', 'flags': ['rw']}
+        device = {'path': '/dev/md5', 'bytes': backing.IMAGE_BYTES}
+        root = {'device': 91, 'uid': 0, 'mode': 0o40755}
+        superblock = bytearray(1024)
+        superblock[0x38:0x3a] = b'\x53\xef'
+        struct.pack_into('<I', superblock, 0x04, backing.IMAGE_BYTES // 4096)
+        struct.pack_into('<I', superblock, 0x18, 2)
+        struct.pack_into('<I', superblock, 0x60, 0x40)
+        superblock[0x68:0x78] = bytes(range(1, 17))
+        directory = object()
+        with (patch.object(backing, 'plain_md', return_value=device),
+              patch.object(backing, 'open_mount_directory', return_value=33),
+              patch.object(backing.os, 'fstat', return_value=directory),
+              patch.object(backing.os, 'lstat', return_value=directory),
+              patch.object(backing.os, 'close'),
+              patch.object(backing, 'mount_root_metadata', return_value=root),
+              patch.object(backing, 'plain_mount_row', return_value=row),
+              patch.object(backing, 'read_plain_md_bytes', return_value=(bytes(superblock), 91)) as read):
+            observed = backing.plain_ext4_observation(claim, row, lambda argv: '')
+            self.assertEqual(observed['superblock']['filesystem_id'], '01020304-0506-0708-090a-0b0c0d0e0f10')
+            read.assert_called_once_with('/dev/md5', 1024, 1024)
+            read.return_value = bytes(superblock), 92
+            with self.assertRaisesRegex(ValueError, 'original native provider'):
+                backing.plain_ext4_observation(claim, row, lambda argv: '')
+            struct.pack_into('<I', superblock, 0x5c, 4)
+            read.return_value = bytes(superblock), 91
+            with self.assertRaisesRegex(ValueError, 'journal profile'):
+                backing.plain_ext4_observation(claim, row, lambda argv: '')

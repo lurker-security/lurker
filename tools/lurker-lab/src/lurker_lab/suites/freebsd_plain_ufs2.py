@@ -20,6 +20,7 @@ from .freebsd_state import parse_mounts
 from .freebsd_storage_release import freebsd_storage_unreferenced, require_released_native_sessions
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
 from .linux_exfat_identity import decode_exfat_boot_sector
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
@@ -35,7 +36,8 @@ FREEBSD_FUSE_BACKINGS = {
     'exfat': (('/usr/local/sbin/mkfs.exfat',), '/usr/local/sbin/mount.exfat'),
     'ntfs': (('/usr/local/sbin/mkntfs', '-Q'), '/usr/local/bin/ntfs-3g'),
 }
-FREEBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', *FREEBSD_FUSE_BACKINGS)
+FREEBSD_EXT4_FORMAT = ('/usr/local/sbin/mkfs.ext4', '-F', '-b', '4096', '-O', '^has_journal')
+FREEBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', *FREEBSD_FUSE_BACKINGS)
 
 
 def plain_md(claim, output):
@@ -75,6 +77,43 @@ def plain_ufs2_observation(claim, row, output, *, filesystem='ufs2'):
     return {'device': device, 'row': row, 'root': root, 'superblock': superblock}
 
 
+def read_plain_md_bytes(path, size, offset):
+    before = os.lstat(path)
+    raw = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        held = os.fstat(raw)
+        if (not stat.S_ISCHR(held.st_mode) or held.st_uid != 0 or held.st_mode & 0o022
+                or (held.st_dev, held.st_ino, held.st_rdev) != (before.st_dev, before.st_ino, before.st_rdev)):
+            raise ValueError('Plain FreeBSD backing lost its original native device node')
+        return os.pread(raw, size, offset), held.st_rdev
+    finally:
+        os.close(raw)
+
+
+def plain_ext4_observation(claim, row, output):
+    device = plain_md(claim, output)
+    if row['source'] != device['path'] or row['type'] != 'ext2fs' or set(row['flags']) & {'rw', 'ro'} != {'rw'}:
+        raise ValueError('Plain ext4 mount differs from its original writable memory disk')
+    target = claim['mountpoint']
+    mounted = open_mount_directory(target)
+    try:
+        root = mount_root_metadata(os.fstat(mounted))
+        data, number = read_plain_md_bytes(device['path'], 1024, 1024)
+        superblock = decode_ext4_superblock(data, device['bytes'])
+        # Require ext4 extents. FreeBSD's ext2fs driver does not use the journal.
+        if not data[0x60] & 0x40 or (superblock['block_bytes'], superblock['filesystem_bytes'],
+                                    superblock['has_journal']) != (4096, device['bytes'], False):
+            raise ValueError('Plain FreeBSD ext4 has a different extent or journal profile')
+        if (root['device'], root['uid'], root['mode']) != (number, 0, 0o40755):
+            raise ValueError('Plain ext4 mount root differs from the original native provider')
+        if (root != mount_root_metadata(os.lstat(target)) or plain_md(claim, output) != device
+                or plain_mount_row(target, output) != row):
+            raise ValueError('Plain ext4 mount changed during native observation')
+        return {'device': device, 'row': row, 'root': root, 'superblock': superblock}
+    finally:
+        os.close(mounted)
+
+
 def plain_fuse_observation(claim, row, output, filesystem):
     device = plain_md(claim, output)
     path = device['path']
@@ -88,17 +127,9 @@ def plain_fuse_observation(claim, row, output, filesystem):
         if (root['uid'] != claim['lock']['uid'] or root['gid'] != claim['gid']
                 or root['mode'] != 0o40700):
             raise ValueError('Plain FreeBSD FUSE mount lacks its assigned private login root')
-        info = os.lstat(path)
-        raw = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-        try:
-            held = os.fstat(raw)
-            if (not stat.S_ISCHR(held.st_mode) or held.st_uid != 0 or held.st_mode & 0o022
-                    or (held.st_dev, held.st_ino, held.st_rdev) != (info.st_dev, info.st_ino, info.st_rdev)):
-                raise ValueError('Plain FreeBSD FUSE backing lost its original native device node')
-            decode = decode_exfat_boot_sector if filesystem == 'exfat' else decode_ntfs_boot_sector
-            superblock = decode(os.pread(raw, 512, 0), device['bytes'])
-        finally:
-            os.close(raw)
+        data, _ = read_plain_md_bytes(path, 512, 0)
+        decode = decode_exfat_boot_sector if filesystem == 'exfat' else decode_ntfs_boot_sector
+        superblock = decode(data, device['bytes'])
         if (not int(superblock['filesystem_id'], 16) or root != mount_root_metadata(os.lstat(target))
                 or plain_md(claim, output) != device or plain_mount_row(target, output) != row):
             raise ValueError('Plain FreeBSD FUSE mount changed during native observation')
@@ -156,6 +187,8 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
         def observe(claim, row):
             if fuse:
                 return plain_fuse_observation(claim, row, output, filesystem)
+            if filesystem == 'ext4':
+                return plain_ext4_observation(claim, row, output)
             return plain_ufs2_observation(claim, row, output, filesystem=filesystem)
 
         claim_path, opened_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
@@ -191,6 +224,12 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
                 options = f"uid={owner['uid']},gid={gid},dmask=0077,fmask=0177"
                 if query([mounter, '-o', options, device, str(target)])['exit'] != 0:
                     raise ValueError(f'Mount of the plain FreeBSD {filesystem} backing failed')
+            elif filesystem == 'ext4':
+                root_path(FREEBSD_EXT4_FORMAT[0])
+                if query([*FREEBSD_EXT4_FORMAT, device])['exit'] != 0:
+                    raise ValueError('Format of the plain FreeBSD ext4 backing failed')
+                plain_md(claim, output)
+                output(['/sbin/mount', '-t', 'ext2fs', '-o', 'rw', device, str(target)])
             else:
                 output(['/sbin/newfs', '-O', filesystem[-1], '-b', '32768', '-f', '4096', device])
                 plain_md(claim, output)
@@ -257,13 +296,14 @@ def administrator_plain_ufs2_source(filesystem='ufs2'):
     source = 'import os,platform,pwd,re,stat,sys,json,uuid,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\n'
     source += f'FREEBSD_FUSE_BACKINGS={FREEBSD_FUSE_BACKINGS!r}\nFREEBSD_PLAIN_BACKINGS={FREEBSD_PLAIN_BACKINGS!r}\n'
+    source += f'FREEBSD_EXT4_FORMAT={FREEBSD_EXT4_FORMAT!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
         unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory, save_record, boot_fields, boot_matches, guard_owner,
         NativeProbeTimeout, native_query, freebsd_fstat_empty, freebsd_geli_image_bytes, freebsd_md_backing, freebsd_md_identity,
         freebsd_md_units, freebsd_storage_unreferenced, freebsd_ufs2_identity, open_mount_directory, storage_source_record,
         mount_root_metadata, mount_unescape, parse_mounts, plain_md, plain_mount_row, require_released_native_sessions,
-        decode_exfat_boot_sector, decode_ntfs_boot_sector, plain_ufs2_observation, plain_fuse_observation,
-        plain_ufs2_operation))
+        decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, plain_ufs2_observation,
+        read_plain_md_bytes, plain_ext4_observation, plain_fuse_observation, plain_ufs2_operation))
     source += f'''
 try:
  os.umask(0o077)
