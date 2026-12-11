@@ -19,7 +19,7 @@ from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .openbsd_crypto_chain import crypto_volume, native_mount_record, observe_openbsd_crypto_chain
-from .openbsd_crypto_devices import (FFS2_OFFSET, SUPERBLOCK_SIZE, ffs2_identity, node_identity, raw_ffs2_identity,
+from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity, node_identity, raw_ffs1_identity, raw_ffs2_identity,
                                      raw_node, vnode_backing_identity)
 from .openbsd_crypto_release import openbsd_crypto_released
 from .openbsd_guard import boot_identity, guard_owner, root_directory, root_path
@@ -81,12 +81,13 @@ def openbsd_fixture_queries(directory):
     return query
 
 
-def openbsd_fixture_operation(request, *, configured_close=False):
+def openbsd_fixture_operation(request, *, configured_close=False, filesystem='ufs2'):
     fields = {'schema', 'lock', 'transaction', 'action'}
     opens = {'observe-open-' + phase for phase in OPENBSD_FIXTURE_PHASES}
     closes = {'observe-close-' + phase for phase in OPENBSD_FIXTURE_PHASES}
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire', 'observe-payload'} | opens | closes
-    if (not isinstance(request, dict) or type(request.get('schema')) is not int or request['schema'] != 1
+    if (filesystem not in ('ufs1', 'ufs2') or filesystem == 'ufs1' and configured_close
+            or not isinstance(request, dict) or type(request.get('schema')) is not int or request['schema'] != 1
             or not isinstance(request.get('action'), str) or request['action'] not in actions
             or not isinstance(request.get('transaction'), str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
         raise ValueError('OpenBSD fixture request is outside its fixed contract')
@@ -117,6 +118,8 @@ def openbsd_fixture_operation(request, *, configured_close=False):
                  'mountpoint': str(mountpoint), 'source': None, 'profile': None, 'configured_close': configured_close,
                  'source_parent_identity': mount_root_metadata(source.lstat()),
                  'mountpoint_identity': mount_root_metadata(mountpoint.lstat())}
+        if filesystem == 'ufs1':
+            claim['filesystem'] = filesystem
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_filesystem': None, 'current_chain': None}
         save_record(journal / 'claim.json', claim)
@@ -132,6 +135,7 @@ def openbsd_fixture_operation(request, *, configured_close=False):
         state = load_json(root_path(journal / 'state.json', single=True).read_bytes())
         if (claim['scope'] != OPENBSD_FIXTURE_SCOPE or claim['lock'] != owner or claim['transaction'] != transaction
                 or claim['configured_close'] is not configured_close or claim['image'] != str(source / 'image')
+                or claim.get('filesystem', 'ufs2') != filesystem
                 or claim['source_parent'] != str(source) or claim['mountpoint'] != str(mountpoint)
                 or state['status'] not in {'prepared', 'closed', 'open', 'retired'}
                 or type(state['sequence']) is not int or not 0 <= state['sequence'] < 1000000
@@ -205,18 +209,22 @@ def openbsd_fixture_operation(request, *, configured_close=False):
         os.close(descriptor)
 
 
-def administrator_openbsd_fixture_source(*, configured_close=False):
+def administrator_openbsd_fixture_source(*, configured_close=False, filesystem='ufs2'):
+    if filesystem not in ('ufs1', 'ufs2') or filesystem == 'ufs1' and configured_close:
+        raise ValueError('OpenBSD fixture requires its assigned native filesystem')
     source = ('import fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
               'from contextlib import contextmanager\nfrom pathlib import Path\n_probe_children=[]\n')
     constants = {'OPENBSD_FIXTURE_BASE': OPENBSD_FIXTURE_BASE, 'OPENBSD_FIXTURE_SCOPE': OPENBSD_FIXTURE_SCOPE,
                  'OPENBSD_FIXTURE_PHASES': OPENBSD_FIXTURE_PHASES, 'CONFIGURED_CLOSE': configured_close,
-                 'FFS2_OFFSET': FFS2_OFFSET, 'SUPERBLOCK_SIZE': SUPERBLOCK_SIZE}
+                 'OPENBSD_FILESYSTEM': filesystem, 'FFS1_OFFSET': FFS1_OFFSET, 'FFS2_OFFSET': FFS2_OFFSET,
+                 'SUPERBLOCK_SIZE': SUPERBLOCK_SIZE}
     source += ''.join(f'{name}={value!r}\n' for name, value in constants.items())
     source += 'VND_QUERY=struct.Struct("@1024siIQ")\nVNDIOCGET=0xc0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3\n'
     functions = (unique_object, reject_constant, json_bytes, load_json, root_path, root_directory, boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query, bsd_active_references, parse_native_mounts, parse_disks, vnode_nodes,
                  storage_source_record, open_mount_directory, mount_root_metadata, node_identity, raw_node, vnode_backing_identity,
-                 ffs2_identity, raw_ffs2_identity, observe_openbsd_mount, crypto_volume, native_mount_record, observe_openbsd_crypto_chain,
+                 ffs1_identity, ffs2_identity, raw_ffs1_identity, raw_ffs2_identity, observe_openbsd_mount,
+                 crypto_volume, native_mount_record, observe_openbsd_crypto_chain,
                  openbsd_crypto_released, openbsd_fixture_directories, openbsd_fixture_image, openbsd_fixture_queries,
                  openbsd_fixture_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
@@ -224,7 +232,7 @@ def administrator_openbsd_fixture_source(*, configured_close=False):
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('OpenBSD fixture request exceeds its bound')
- print(json.dumps(openbsd_fixture_operation(load_json(raw),configured_close=CONFIGURED_CLOSE),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(openbsd_fixture_operation(load_json(raw),configured_close=CONFIGURED_CLOSE,filesystem=OPENBSD_FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)

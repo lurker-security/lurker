@@ -66,6 +66,25 @@ class OpenBSDStorageFixtureTests(unittest.TestCase):
             stream.truncate(536870912)
         return path
 
+    def test_ffs1_fixture_keeps_its_original_format_and_refuses_ffs2_authority(self):
+        def action(name, **fields):
+            return fixture.openbsd_fixture_operation(self.request | {'action': name} | fields, filesystem='ufs1')
+
+        claim = action('prepare')['claim']
+        self.assertEqual(claim['filesystem'], 'ufs1')
+        with self.assertRaisesRegex(ValueError, 'original owner, path, or state'):
+            self.action('inspect', configured=False)
+        with self.assertRaisesRegex(ValueError, 'assigned native filesystem'):
+            fixture.administrator_openbsd_fixture_source(filesystem='ufs1', configured_close=True)
+        image = Path(claim['image'])
+        with image.open('xb') as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            stream.truncate(536870912)
+        action('bind-source')
+        action('observe-open-write', expected_mount=self.mount)
+        self.assertEqual(self.observe.call_args.args[0]['filesystem'], 'ufs1')
+        self.assertEqual(action('observe-payload', expected_mount=self.mount), self.chain)
+
     def test_protected_source_and_ordered_native_reopens(self):
         image = self.create()
         self.assertEqual(image.parent.stat().st_mode & 0o777, 0o755)
