@@ -7,7 +7,7 @@ Give each case its own receipt. Use the installed release for all subsequent pro
 
 Build one native release package per candidate and target profile. Install it once for the selected cases on that host. Use the same installed files for ordinary vault cases, failure tests and recovery tests. Give independent cases fresh fixtures. A crash or a full fixture requires recovery of that fixture. A new test attempt or a change to the test script alone does not require a new Lurker build.
 
-The current storage pilots share a package within one run. The following requirements extend that behavior to later runs. The general runner still needs this implementation.
+Storage pilots share a package within one run. The saved-candidate console workflow extends this to later runs. Use the [native reuse acceptance checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) to qualify the workflow on each target.
 
 1. Keep the verified native package (or Mac DMG) and its build and installation records outside temporary build and test directories. Record the product commit and tree, target OS release and architecture, build profile and inputs, package SHA-256, and the installed file manifest. Identify the producing run and host. Retain the package when B06 restores the initial installation.
 2. For a later test run, select that package explicitly. Check its bytes against the trusted producing record and the requested product and target. Check the current host and the runtime prerequisites for the selected cases. Record the current suite revision independently. A version string, Git commit or matching CLI alone cannot identify the complete installed release.

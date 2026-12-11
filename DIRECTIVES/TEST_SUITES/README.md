@@ -3,7 +3,7 @@
 A full build qualification round builds one committed product revision on eleven SSH hosts. Each host builds one native package and runs its applicable cases against that installation.
 The coordinator collects verified host results and publishes one HTML report with summary and detail views.
 
-Current storage pilots share the build within one run. Reuse of that package across general pilot runs is planned. Later selections, changed test scripts and fault cases must be able to use the same candidate with fresh fixtures and new results. See the [operator procedure](ROUND.md#test-an-existing-candidate) and [implementation plan](IMPLEMENTATION_PLAN.md#implement-reuse-of-an-existing-candidate).
+Storage pilots share the build within one run. To reuse a collected native package across runs, supply its manifest to `lurker-test pilot`. Later selections and changed test scripts use fresh fixtures and new results. The separate campaigns can use the same candidate. See the [operator procedure](ROUND.md#test-an-existing-candidate) and [native acceptance plan](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
 
 This directory specifies the full test runner. The case definitions, expected results and report rules are fixed.
 The runner uses no LLM or AI agent for setup, execution, analysis or reporting.
