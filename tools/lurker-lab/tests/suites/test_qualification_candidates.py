@@ -76,8 +76,8 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_mac_directory_storage_freezes_separate_plain_native_backings(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         directories = [row for row in rows if row['id'] == 'V02']
-        required = {key for key in storage_scope_keys('macos') if '/V02/' in key and key.split('/')[3] in {'apfs', 'ext4', 'exfat'}}
-        self.assertEqual(len(directories), 9)
+        required = {key for key in storage_scope_keys('macos') if '/V02/' in key and key.split('/')[3] in {'apfs', 'ext4', 'exfat', 'ufs2'}}
+        self.assertEqual(len(directories), 12)
         self.assertEqual({row['key'] for row in directories}, required)
         for row in directories:
             recipe = catalog['recipes'][row['recipe_sha256']]

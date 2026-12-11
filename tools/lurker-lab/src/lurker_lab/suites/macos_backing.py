@@ -10,13 +10,19 @@ import time
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import atomic_json, json_bytes
 from .bundles import load_json
+from .linux_ufs2_identity import decode_ufs2_superblock
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
 from .pkg_inputs import administrator_file
 
 
-DRIVERS = {'ext4': 'fuse-ext2-macfuse', 'exfat': 'fuse-exfat-macfuse'}
-MOUNT_TYPES = {'ext4': ('macfuse_ext2', 'macfuse'), 'exfat': ('macfuse',)}
+DRIVERS = {'ext4': 'fuse-ext2-macfuse', 'exfat': 'fuse-exfat-macfuse', 'ufs2': 'fuse-ufs'}
+MOUNT_TYPES = {'ext4': ('macfuse_ext2', 'macfuse'), 'exfat': ('macfuse',), 'ufs2': ('macfuse',)}
 IMAGE_BYTES = 64 * 1024**2
+
+
+def macos_ufs2_capabilities(value):
+    return (isinstance(value, dict) and all(type(value.get(name)) is int and value[name] == 1
+                                           for name in ('ufs2_write_protocol', 'ufs2_directory_protocol')))
 
 
 def backing_file(path, filesystem):
@@ -28,18 +34,25 @@ def backing_file(path, filesystem):
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size != IMAGE_BYTES
                 or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
             raise ValueError('plain backing image is not the expected private regular file')
+        facts = {}
         if filesystem == 'ext4':
             magic = os.pread(descriptor, 2, 1024 + 56)
             if magic != b'\x53\xef':
                 raise ValueError('plain backing image lacks the ext4 superblock signature')
+        elif filesystem == 'ufs2':
+            superblock = os.pread(descriptor, 2048, 65536)
+            facts = decode_ufs2_superblock(superblock)
+            magic = superblock[1372:1376]
         else:
             header = os.pread(descriptor, 512, 0)
             magic = header[3:11]
             if (magic != b'EXFAT   ' or len(header) != 512 or header[108] != 9
                     or int.from_bytes(header[72:80], 'little') * 512 != IMAGE_BYTES):
                 raise ValueError('plain exFAT backing image lacks a matching native volume header')
+        if not os.path.samestat(info, os.stat(path, follow_symlinks=False)):
+            raise ValueError('plain backing image changed during the native header check')
         return {'device': info.st_dev, 'inode': info.st_ino, 'bytes': info.st_size, 'uid': info.st_uid,
-                'mode': 0o600, 'signature': magic.hex(), 'filesystem': filesystem}
+                'mode': 0o600, 'signature': magic.hex(), 'filesystem': filesystem, **facts}
     finally:
         os.close(descriptor)
 
@@ -49,6 +62,8 @@ def backing_command(filesystem, driver, image, mount, uid, gid):
         return [driver, image, mount, '-o', 'rw+,debug,noapplexattr']
     if filesystem == 'exfat':
         return [driver, '-d', '-o', f'rw,uid={uid},gid={gid},umask=077,fmask=177,dmask=077', image, mount]
+    if filesystem == 'ufs2':
+        return [driver, '-f', '-o', 'rw,nodev,nosuid', image, mount]
     raise ValueError('unadmitted Mac backing filesystem')
 
 
@@ -60,7 +75,8 @@ def exact_transport(line, filesystem, *options):
 
 
 def backing_transport(line, filesystem):
-    return any(exact_transport(line, native) for native in MOUNT_TYPES[filesystem])
+    options = ('nodev', 'nosuid') if filesystem == 'ufs2' else ()
+    return any(exact_transport(line, native, *options) for native in MOUNT_TYPES[filesystem])
 
 
 def launch_backing(request):

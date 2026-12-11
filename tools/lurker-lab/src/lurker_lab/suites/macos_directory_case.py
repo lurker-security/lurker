@@ -9,7 +9,7 @@ from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import json_bytes, sha256_file
 from .bundles import load_json
 from .catalog import assertion, key_for
-from .macos_backing import DRIVERS, IMAGE_BYTES, MOUNT_TYPES, backing_file, exact_transport
+from .macos_backing import DRIVERS, IMAGE_BYTES, MOUNT_TYPES, backing_file, exact_transport, macos_ufs2_capabilities
 from .macos_directory_payload import SIDECAR
 from .macos_guardian_evidence import GUARDIAN_PREFIX, mount_record
 from .macos_image_case import HDIUTIL, MacImageLifecycle, admit_image_case
@@ -77,7 +77,15 @@ class MacDirectoryLifecycle(MacImageLifecycle):
                 self.formatter = str(next(path.resolve(strict=True) for path in (
                     Path('/opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4'), Path('/usr/local/opt/e2fsprogs/sbin/mkfs.ext4'))
                     if path.is_file() and os.access(path, os.X_OK)))
+            elif self.filesystem == 'ufs2':
+                self.formatter, _ = administrator_file(GUARDIAN_PREFIX.parent / 'ufs2tool')
+                capabilities = load_json(self.native('ufs2-backing-capabilities', [self.driver['path'], '--lurker-capabilities']))
+                if not macos_ufs2_capabilities(capabilities):
+                    raise ValueError('trusted UFS2 driver lacks the native write and directory protocols')
+                case.add_evidence('ufs2-backing-capabilities', capabilities)
         except (OSError, StopIteration, ValueError):
+            if case.retained:
+                case.check('directory-drivers-ready', False)
             case.block('setup', {'capability': 'host-native-directory-backing', 'problem': 'native formatter or driver unavailable'})
         case.add_evidence('directory-drivers', {'backing': self.driver, 'fuse-t-1-2-9': helper,
                                               'formatter': {'path': self.formatter, 'sha256': sha256_file(self.formatter)}})
@@ -110,6 +118,18 @@ class MacDirectoryLifecycle(MacImageLifecycle):
             seed.mkdir(mode=0o700)
             argv = [self.formatter, '-q', '-F', '-d', str(seed), '-E', f'root_owner={os.getuid()}:{os.getgid()}', str(self.source)]
             self.native('format-back', argv)
+        elif self.filesystem == 'ufs2':
+            with self.source.open('xb') as image:
+                os.fchmod(image.fileno(), 0o600)
+                original = os.fstat(image.fileno())
+            self.native('format-back', [self.formatter, 'newfs', '-O', '2', '-b', '32768', '-f', '4096',
+                                        '-s', str(IMAGE_BYTES // 512), str(self.source)])
+            if not os.path.samestat(original, self.source.lstat()):
+                raise ValueError('UFS2 formatter replaced its original private file')
+            self.native('assign-backing-owner', [self.driver['path'], '--initialize-owner',
+                                                 f'{os.getuid()}:{os.getgid()}', str(self.source)])
+            if not os.path.samestat(original, self.source.lstat()):
+                raise ValueError('UFS2 owner initialization replaced its original private file')
         else:
             seed = self.source.with_name('exfat-seed.dmg')
             self.native('format-back', [HDIUTIL, 'create', '-size', '64m', '-layout', 'NONE', '-fs', 'ExFAT',

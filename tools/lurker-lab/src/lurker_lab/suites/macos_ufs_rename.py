@@ -6,6 +6,7 @@ from pathlib import Path
 import stat
 
 from .bundles import load_json
+from .macos_backing import macos_ufs2_capabilities
 from .catalog import assertion, key_for
 from .macos_guardian_case import MacVeraCryptLifecycle
 from .macos_guardian_evidence import GUARDIAN_PREFIX, private_session, veracrypt_session
@@ -130,8 +131,7 @@ class MacUfsRenameLifecycle(MacVeraCryptLifecycle):
                 case.check('native-ufs2-admitted', False)
             case.block('setup', {'capability': 'host-native-ufs2', 'problem': 'trusted tools unavailable'})
         case.add_evidence('ufs2-driver', {'tools': components, 'capabilities': capabilities})
-        required = ('ufs2_write_protocol', 'ufs2_directory_protocol')
-        if not isinstance(capabilities, dict) or not all(type(capabilities.get(key)) is int and capabilities[key] == 1 for key in required):
+        if not macos_ufs2_capabilities(capabilities):
             case.block('setup', {'capability': 'host-native-ufs2', 'problem': 'write or directory protocol unavailable'})
         case.check('native-ufs2-admitted', True)
 
