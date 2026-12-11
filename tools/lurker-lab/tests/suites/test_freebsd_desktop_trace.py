@@ -22,6 +22,15 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
         self.assertEqual(trace_interval(self.before + self.body + self.after, 413),
                          {'application_records': 2, 'application_exit_traced': True, 'control_executions': 2})
 
+    def test_only_the_second_trace_controls_own_return_can_end_the_interval(self):
+        enable_return = '414 300004 ktrace RET ktrace 0\n'
+        expected = {'application_records': 2, 'application_exit_traced': True, 'control_executions': 2}
+        self.assertEqual(trace_interval(self.before + self.body + enable_return + self.after, 413), expected)
+        for body in (enable_return + self.body, self.body + enable_return * 2,
+                     self.body + enable_return.replace('414', '416')):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, 'original desktop through exit'):
+                trace_interval(self.before + body + self.after, 413)
+
     def test_cannot_pass_after_extra_execution_dropped_events_or_missing_exit(self):
         for body in ('', '413 300003 lurker-desktop Events dropped.\n' + self.body,
                      '413 300003 lurker-desktop CALL fexecve(3,0x1,0x2)\n' + self.body,

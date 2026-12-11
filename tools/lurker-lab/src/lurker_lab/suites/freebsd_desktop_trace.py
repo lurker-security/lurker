@@ -40,6 +40,10 @@ def trace_interval(decoded, application):
             or executions[3][0] >= controls[1][0]):
         raise ValueError('the first trace control did not close before the desktop interval')
     body = records[first_close[0] + 1:second_control]
+    # The next ktrace process can record the return from enabling its own trace.
+    # This is the syscall immediately before that same process executes its shell.
+    if body and body[-1][:4] == (executions[2][1], 'ktrace', 'RET', 'ktrace'):
+        body.pop()
     if (not body or any(pid != application for pid, *_ in body)
             or not any(action == 'CALL' and name == '_exit' for _, _, action, name, _ in body)):
         raise ValueError('the trace does not cover the original desktop through exit')
