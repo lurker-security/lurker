@@ -33,6 +33,12 @@ Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GEL
 
 Stock pilot `pilot-20261211T035750Z-5db71531` used product `ff6bfb9f` and suite `92a200f9`. B04 built the package and B05 installed it. Seven cases passed, two failed, and seven stayed blocked. The first GELI exFAT open reached a writable mount. The suite's `fstyp` read then returned an alignment error, and the suite retained the fixture. Suite `0b365835` uses aligned provider reads and checks the exFAT logical sector size separately. The lab used that check to verify the original mounted volume. The volume used 512-byte logical sectors on the 4096-byte GELI provider. Normal close and retirement succeeded. The lab restored the original package state and released the host lock. Offline replay reproduced all seven report files. The full file cases require a new installed-package run.
 
+## V02 ZFS backing
+
+Use `--suite bsd-directory-storage` for CryFS, gocryptfs, Cryptomator, and PEFS on ZFS. The suite creates a separate pool with one owned memory disk and one legacy root dataset. It checks the pool GUID, dataset GUID, and original device. It keeps the pool out of the system cache file. Normal cleanup unmounts the dataset, exports the pool, and detaches the memory disk. For PEFS, use a work root on a compatible filesystem such as UFS2 for the plaintext mountpoint.
+
+Standing control `freebsd-zfs-backing-fixture.Qy0Shfhm` used the fixture code from `497e6a01`. The login wrote, moved, and read the fixed file. The pool, dataset, and writable mount kept their original identities. Cleanup restored the original pool and mount inventories and released the host lock. Suite `a4ef3215` adds the four installed vault cases. These cases still require a native package run.
+
 ## V02 HAMMER2 backing
 
 Use `--suite bsd-directory-storage` for CryFS, gocryptfs, Cryptomator, and PEFS on HAMMER2. The suite uses the HAMMER2 port to format a new 1 GiB memory disk. It records the DATA filesystem UUID and cluster UUID. It then compares both values with the live writable mount. For PEFS, use a work root on a compatible filesystem such as UFS2 for the plaintext mountpoint.
