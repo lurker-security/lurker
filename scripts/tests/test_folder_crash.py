@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,6 +16,27 @@ SPEC.loader.exec_module(CRASH)
 
 
 class FolderCrashCloseTests(unittest.TestCase):
+    def test_optimized_python_refuses_a_reused_pid_before_opening_a_descriptor(self):
+        script = """
+import runpy
+import sys
+from unittest.mock import patch
+
+script = runpy.run_path(sys.argv[1])
+with patch('os.pidfd_open', create=True, side_effect=RuntimeError('PID was admitted')):
+    with patch.dict(script['kill_recorded_daemon'].__globals__,
+                    proc_identity=lambda pid: {'birth': 'new', 'uids': [0] * 4}):
+        try:
+            script['kill_recorded_daemon']({'process': {'pid': 98765, 'birth': 'old'}})
+        except ValueError as error:
+            print(error)
+        else:
+            raise SystemExit('reused PID was admitted')
+"""
+        result = subprocess.run([sys.executable, "-O", "-c", script, str(SOURCE)],
+                                capture_output=True, text=True, check=True)
+        self.assertIn("Recorded backend identity changed", result.stdout)
+
     def setUp(self):
         base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.session = base / "session-case" / "session.json"

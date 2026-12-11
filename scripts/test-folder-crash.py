@@ -33,6 +33,11 @@ CLI_TEST = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CLI_TEST)
 
 
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
 def proc_identity(pid):
     text = Path(f"/proc/{pid}/stat").read_text()
     fields = text.rsplit(") ", 1)[1].split()
@@ -44,35 +49,39 @@ def proc_identity(pid):
 def owned_session(vault, mountpoint):
     directory = Path(f"/tmp/lurker-folders-{os.geteuid()}")
     state = directory.stat()
-    assert state.st_uid == os.geteuid() and not state.st_mode & 0o077
+    require(state.st_uid == os.geteuid() and not state.st_mode & 0o077, "Session directory is not private")
     matches = []
     for path in directory.glob("session-*/session.json"):
         record = json.loads(path.read_text())
         if record["source"] == str(vault) and record["mountpoint"] == str(mountpoint):
             matches.append((path, record))
-    assert len(matches) == 1, "Vault must have exactly one owned session"
+    require(len(matches) == 1, "Vault must have exactly one owned session")
     path, record = matches[0]
     metadata = vault.stat()
-    assert record["source_identity"] == {"device": metadata.st_dev, "inode": metadata.st_ino}
-    assert record["mount_identity"] and record["process"], "Unconfirmed session cannot authorize a kill"
+    require(record["source_identity"] == {"device": metadata.st_dev, "inode": metadata.st_ino},
+            "Recorded vault identity changed")
+    require(record["mount_identity"] and record["process"], "Unconfirmed session cannot authorize a kill")
     mounts = Path("/proc/self/mountinfo").read_text().splitlines()
-    assert record["mount_identity"] in mounts, "Recorded kernel mount identity changed"
+    require(record["mount_identity"] in mounts, "Recorded kernel mount identity changed")
     return path, record
 
 
 def kill_recorded_daemon(record):
     process = record["process"]
     pid = process["pid"]
-    assert pid not in (0, 1, os.getpid(), os.getppid())
+    require(type(pid) is int and pid > 1 and pid not in (os.getpid(), os.getppid()),
+            "Recorded backend PID is unsafe")
     current = proc_identity(pid)
-    assert current["birth"] == process["birth"] and current["uids"] == [os.geteuid()] * 4
+    require(current["birth"] == process["birth"] and current["uids"] == [os.geteuid()] * 4,
+            "Recorded backend identity changed")
     # pidfd binds the signal to the opened process rather than a reusable PID.
     descriptor = os.pidfd_open(pid)
     try:
         current = proc_identity(pid)
-        assert current["birth"] == process["birth"] and current["uids"] == [os.geteuid()] * 4
+        require(current["birth"] == process["birth"] and current["uids"] == [os.geteuid()] * 4,
+                "Backend identity changed after opening its process descriptor")
         signal.pidfd_send_signal(descriptor, signal.SIGKILL)
-        assert select.select([descriptor], [], [], 15)[0], "Owned backend did not exit"
+        require(select.select([descriptor], [], [], 15)[0], "Owned backend did not exit")
     finally:
         os.close(descriptor)
     return {"pid": pid, "birth": process["birth"], "uid": os.geteuid(), "signal": "SIGKILL", "pidfd": True}
@@ -130,9 +139,9 @@ def sqlite_worker(mountpoint):
     # a SQLite close/checkpoint after the filesystem server is killed.
     payload = (mountpoint / "durable data").read_bytes()
     connection = sqlite3.connect(mountpoint / "profile.sqlite")
-    assert connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+    require(connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal", "SQLite WAL is unavailable")
     connection.execute("PRAGMA synchronous=FULL")
-    assert connection.execute("PRAGMA synchronous").fetchone()[0] == 2
+    require(connection.execute("PRAGMA synchronous").fetchone()[0] == 2, "SQLite FULL sync is unavailable")
     connection.execute("CREATE TABLE committed (id INTEGER PRIMARY KEY, value BLOB)")
     connection.execute("INSERT INTO committed VALUES (1, ?)", (payload,))
     connection.commit()
@@ -174,14 +183,14 @@ def check(cli, backend, root):
         fsync_path(mountpoint)
         worker = subprocess.Popen([sys.executable, __file__, "--sqlite-worker", str(mountpoint)],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        assert select.select([worker.stdout], [], [], 45)[0], "SQLite worker did not finish its committed workload"
+        require(select.select([worker.stdout], [], [], 45)[0], "SQLite worker did not finish its committed workload")
         readiness = worker.stdout.readline(8192)
-        assert readiness, "SQLite worker exited before confirming fsync"
+        require(readiness, "SQLite worker exited before confirming fsync")
         result["before_kill_sizes"] = json.loads(readiness)
         result["fsync_complete"] = True
         phase = "verified-daemon-kill"
         session_path, record = owned_session(vault, mountpoint)
-        assert record["backend"] == backend
+        require(record["backend"] == backend, "Recorded session backend differs from the test backend")
         result["killed"] = kill_recorded_daemon(record)
         # A live SQLite SHM mapping can SIGBUS after its FUSE server dies.
         # Tell the blocked application worker to exit without SQLite cleanup;
@@ -189,7 +198,7 @@ def check(cli, backend, root):
         worker.stdin.write(b"x")
         worker.stdin.flush()
         worker.stdin.close()
-        assert worker.wait(timeout=15) == 0, "SQLite worker failed while dropping dead-FUSE mappings"
+        require(worker.wait(timeout=15) == 0, "SQLite worker failed while dropping dead-FUSE mappings")
         worker = None
         try:
             mountpoint.stat()
@@ -210,11 +219,12 @@ def check(cli, backend, root):
         result["reopened_entries"] = {path.name: path.stat().st_size for path in mountpoint.iterdir()}
         save_committed_database(mountpoint, root / "evidence")
         phase = "reopen-durability"
-        assert (mountpoint / "durable data").read_bytes() == payload, "Committed file changed after daemon crash"
-        assert (mountpoint / "profile.sqlite").stat().st_size, "Committed SQLite database is empty after daemon crash"
+        require((mountpoint / "durable data").read_bytes() == payload, "Committed file changed after daemon crash")
+        require((mountpoint / "profile.sqlite").stat().st_size, "Committed SQLite database is empty after daemon crash")
         with closing(sqlite3.connect((mountpoint / "profile.sqlite").as_uri() + "?mode=rw", uri=True)) as connection:
-            assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-            assert connection.execute("SELECT value FROM committed WHERE id=1").fetchone()[0] == payload
+            require(connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "SQLite integrity check failed")
+            require(connection.execute("SELECT value FROM committed WHERE id=1").fetchone() == (payload,),
+                    "Committed SQLite row changed after daemon crash")
         phase = "final-close"
         CLI_TEST.terminal([cli, "unmount", str(mountpoint)])
         result.update(status="passed", checks=10, wal="FULL/uncheckpointed-before-kill", repair=False)
