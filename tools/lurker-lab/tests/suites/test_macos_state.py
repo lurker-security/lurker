@@ -52,6 +52,18 @@ class MacStorageTopologyTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 self.parse(value)
 
+    def test_whole_device_filesystem_can_have_no_partition_scheme(self):
+        value = topology()
+        value['AllDisks'].append('disk12')
+        value['WholeDisks'].append('disk12')
+        device = {'DeviceIdentifier': 'disk12', 'Content': '', 'MountPoint': '/private/test/mount',
+                  'OSInternal': False, 'Size': 536608768, 'VolumeName': 'Untitled'}
+        value['AllDisksAndPartitions'].append(device)
+        self.assertEqual(self.parse(value)['disks'][-1], device)
+        value['AllDisksAndPartitions'][0]['Content'] = ''
+        with self.assertRaises(ValueError):
+            self.parse(value)
+
     def test_mounted_snapshot_identity_and_mount_are_preserved(self):
         value = topology()
         value['AllDisks'].append('disk1s1s1')

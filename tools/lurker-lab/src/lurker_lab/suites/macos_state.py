@@ -59,9 +59,12 @@ def disk_inventory(data):
             raise ValueError('native disk topology repeats or invents a device')
         seen.add(device)
         result = {'DeviceIdentifier': device}
+        unpartitioned = kind == 'whole' and not any(name in item for name in ('Partitions', 'APFSVolumes', 'APFSPhysicalStores'))
         for name in ('Content', 'VolumeName'):
             if name in item:
-                result[name] = string(item[name])
+                value = item[name]
+                # diskutil reports an empty partition-scheme field on a whole-device filesystem.
+                result[name] = '' if name == 'Content' and value == '' and unpartitioned else string(value)
         for name in ('DiskUUID', 'VolumeUUID'):
             if name in item:
                 result[name] = uuid_identity(item[name])
