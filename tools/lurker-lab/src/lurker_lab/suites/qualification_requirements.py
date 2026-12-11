@@ -4,6 +4,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
 from .bsd_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
+from .dragonfly_folder_lifecycle import dragonfly_folder_lifecycle_recipe
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from .dragonfly_preferences import dragonfly_go_backing_recipe
 from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
@@ -59,7 +60,7 @@ def other_qualification_gaps(rows):
     platforms.update(f"{host}/L{i:02d}" for host in LINUX for i in range(1, 9))
     platforms.update(f"{host}/{prefix}{i:02d}" for host, (prefix, count) in PLATFORM_RANGES.items()
                      for i in range(1, count + 1))
-    platforms.difference_update({"freebsd/F02", "openbsd/O02", "dragonflybsd/Y01", "dragonflybsd/Y02", "dragonflybsd/Y04"})
+    platforms.difference_update({"freebsd/F02", "openbsd/O02", "dragonflybsd/Y01", "dragonflybsd/Y02", "dragonflybsd/Y04", "dragonflybsd/Y06"})
     guardian = {guardian_case_key(backend, filesystem, source) for backend in GUARDIAN_BACKENDS
                 for filesystem in GUARDIAN_FILESYSTEMS for source in ("file", "device")}
     survivors = {openbsd_raid1c_survivor_recipe(route)['key'] for route in SURVIVOR_SLOTS}
@@ -67,6 +68,8 @@ def other_qualification_gaps(rows):
     dragonfly_hammer2_file = dragonfly_veracrypt_lifecycle_recipe('Y02')['key']
     dragonfly_hammer2 = {dragonfly_hammer2_file, dragonfly_hammer2_file.replace('/inner/file/', '/inner/device/')}
     dragonfly_go_backings = {dragonfly_go_backing_recipe(filesystem)['key'] for filesystem in DRAGONFLY_PLAIN_BACKINGS}
+    dragonfly_folder_routes = {dragonfly_folder_lifecycle_recipe(backend)['key'].replace('/helper-lifecycle', '/' + variant)
+                               for backend in DIRECTORY_ENGINES for variant in ('helper-lifecycle', 'worker-loss', 'monitor-loss')}
     linux_ufs2 = {f"{host}/L05/luks/ufs2/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     linux_ufs2.update(f"{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
                       for host in LINUX for backend in DIRECTORY_ENGINES)
@@ -90,6 +93,7 @@ def other_qualification_gaps(rows):
         ("DragonFly Y01 file routes", dragonfly_profiles - admitted),
         ("DragonFly Y02 HAMMER2 routes", dragonfly_hammer2 - admitted),
         ("DragonFly Y04 gocryptfs backing routes", dragonfly_go_backings - admitted),
+        ("DragonFly Y06 helper and process-loss routes", dragonfly_folder_routes - admitted),
         ("OpenBSD O02 survivor routes", survivors - admitted),
         ("Linux L03 force-create routes", linux_force - admitted),
         ("Linux L05 UFS2 routes", linux_ufs2 - admitted),

@@ -58,7 +58,9 @@ def prepare_storage_case_inputs(case,archive):
     case.guard();pins=storage_sources()
     operation = case.recipe.get('operation')
     host, identifier = case.recipe.get('host'), case.recipe.get('id')
-    bsd_lifecycle = (identifier == 'Y04' and host == 'dragonflybsd' and operation == 'dragonfly-preferences'
+    bsd_lifecycle = (host == 'dragonflybsd' and (identifier, operation) in {
+                         ('Y04', 'dragonfly-preferences'), ('Y06', 'dragonfly-folder-lifecycle'),
+                     }
                      or identifier == 'V02' and operation in {
                          'freebsd-preferences', 'netbsd-preferences', 'openbsd-preferences', 'dragonfly-preferences',
                      })

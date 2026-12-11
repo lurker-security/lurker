@@ -72,6 +72,7 @@ from .linux_userspace_file import OPERATION as USERSPACE_VERACRYPT_FILE, linux_u
 from .linux_userspace_veracrypt import OPERATION as USERSPACE_VERACRYPT_REFUSAL, linux_userspace_veracrypt_case
 from .freebsd_preferences import OPERATION as FREEBSD_PREFERENCES, freebsd_preferences_case
 from .dragonfly_preferences import OPERATION as DRAGONFLY_PREFERENCES, dragonfly_preferences_case
+from .dragonfly_folder_lifecycle import OPERATION as DRAGONFLY_FOLDER_LIFECYCLE, dragonfly_folder_lifecycle_case
 from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .macos_image_storage import OPERATION as MACOS_IMAGE_STORAGE, macos_image_storage_case
 from .macos_ext4_storage import OPERATION as MACOS_EXT4_STORAGE, macos_ext4_storage_case
@@ -143,7 +144,7 @@ def supported_operations(host_id):
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_GO_REPLACEMENT, DRAGONFLY_LUKS1_PROFILE,
-                       DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES,
+                       DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES, DRAGONFLY_FOLDER_LIFECYCLE,
                        'cli-storage', 'helper-storage', 'sqlite-profile'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
@@ -211,6 +212,8 @@ def execute_case(case, context):
     if operation == DRAGONFLY_PREFERENCES:
         return dragonfly_preferences_case(case, inputs, identity, state, context['lock'], context.get('archive'),
                                           assignments=context.get('assigned_devices', ()))
+    if operation == DRAGONFLY_FOLDER_LIFECYCLE:
+        return dragonfly_folder_lifecycle_case(case, inputs, identity, state, context['lock'], context['archive'])
     if operation == "gentoo-ufs1-device":
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == LINUX_LUKS_DEVICE:

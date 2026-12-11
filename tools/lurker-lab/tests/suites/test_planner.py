@@ -166,7 +166,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen['catalog']['kind'], 'dragonfly-platform-pilot')
         rows = frozen['plan']['plan']
         self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')],
-                         ['Y01', 'Y01', 'Y02', 'Y04', 'Y04', 'Y04', 'Y04', 'Y04', 'Y05', 'Y08'])
+                         ['Y01', 'Y01', 'Y02', 'Y04', 'Y04', 'Y04', 'Y04', 'Y04', 'Y05', 'Y06', 'Y06', 'Y06', 'Y08'])
         self.assertIn('five Y04 gocryptfs backings', frozen['presentation']['limits'][0])
         self.assertEqual([row['id'] for row in rows if row['id'] in {'B04', 'B05', 'B06'}], ['B04', 'B05', 'B06'])
         self.assertIn('Y05 replacement controls', frozen['presentation']['limits'][0])

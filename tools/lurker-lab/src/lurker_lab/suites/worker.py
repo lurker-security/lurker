@@ -84,7 +84,7 @@ def required_capabilities(recipe):
         return set()
     if recipe['operation'] in {'openbsd-preferences', OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
         return {'setting.openbsd.memory-maps'}
-    if recipe['operation'] == 'dragonfly-preferences':
+    if recipe['operation'] in {'dragonfly-preferences', 'dragonfly-folder-lifecycle'}:
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {'freebsd-pefs-ufs2', 'freebsd-cryfs-backing'}:
         return set()
@@ -242,7 +242,8 @@ def required_tools(recipe):
                      "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "netbsd-cgd-partition", "openbsd-preferences",
-                     "dragonfly-preferences", DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION, OPENBSD_SOFTRAID_METADATA}:
+                     "dragonfly-preferences", "dragonfly-folder-lifecycle", DRAGONFLY_LUKS1_PROFILE,
+                     DRAGONFLY_LUKS1_PARTITION, OPENBSD_SOFTRAID_METADATA}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}

@@ -53,7 +53,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          bsd_base | {"dragonfly-go-abi", "cli-storage", "helper-storage", "sqlite-profile", "dragonfly-preferences",
                                      "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "storage-option-refusal",
                                      "dragonfly-luks1-profile", "dragonfly-luks1-partition", "dragonfly-fat32-exchange",
-                                     "dragonfly-go-replacement"})
+                                     "dragonfly-go-replacement", "dragonfly-folder-lifecycle"})
         self.assertEqual(supported_operations("fedora"), linux_common | {"fedora-ufs2-namespace"})
         self.assertEqual(supported_operations("opensuse"), linux_common)
         self.assertEqual(supported_operations("archlinux"), linux_common)
