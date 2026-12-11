@@ -60,6 +60,12 @@ Send the test passphrase through the private console channel.
 
 This selection covers the two file cases. The shared Mac policy excludes physical disks and deliberate failure cases.
 
+## V01 file storage pilot
+
+Use `--suite macos-storage` for the Apple encrypted image and the native encrypted APFS data volume in an image. Use the installed CLI as the login user. Each case uses a separate file and checks whether the encryption is on the image or on its APFS volume.
+
+Open the first time with the explicit backend. Write and sync the four initial files. Run the full namespace workload. Close normally, then use Auto to reopen for the append and final verification phases. Check the same APFS volume UUID on each open. Check all five final hashes, the login user's ownership, and the protection of the payload directory from an unrelated account. The test records access to the mounted root and to the payload separately. Confirm the original disk inventory after each close. Restore the package state.
+
 ## M05 console pilot
 
 Use `--suite macos-reopen` to run the six M05 cases. Run M01 for Apple and APFS, M03 for gocryptfs and CryFS, and the positive M04 case for VeraCrypt UFS2 first. After package installation, use a separate exFAT backing file for Cryptomator.
