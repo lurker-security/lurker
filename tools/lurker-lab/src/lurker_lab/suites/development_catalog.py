@@ -58,7 +58,7 @@ from .bsd_veracrypt_refusal import bsd_veracrypt_refusal_recipe
 from .bsd_destination_refusal import ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_metadata_recipe, macos_image_recipe
 from .macos_image_storage import macos_image_storage_recipe
-from .macos_directory_storage import macos_directory_storage_recipe
+from .macos_directory_storage import FILESYSTEMS as MACOS_DIRECTORY_FILESYSTEMS, macos_directory_storage_recipe
 from .macos_veracrypt_profile import macos_veracrypt_profile_recipe
 from .veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS
 from .macos_keyfile_case import macos_keyfile_recipe
@@ -315,7 +315,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for credential in VERACRYPT_CREDENTIALS)
         if suite == 'macos-storage':
             additions.extend(macos_image_storage_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
-            additions.extend(macos_directory_storage_recipe(backend) for backend in DIRECTORY_ENGINES)
+            additions.extend(macos_directory_storage_recipe(backend, filesystem)
+                             for backend in DIRECTORY_ENGINES for filesystem in MACOS_DIRECTORY_FILESYSTEMS)
         if suite == "macos-reopen":
             additions.extend(macos_reopen_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
             additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)

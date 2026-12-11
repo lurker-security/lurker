@@ -92,7 +92,10 @@ def required_capabilities(recipe):
     if recipe['operation'] == 'macos-veracrypt-profile':
         return {'macos.macfuse-installation'}
     if recipe['operation'] == 'macos-directory-storage':
-        return {'macos.fuse-t-installation'}
+        needed = {'macos.fuse-t-installation'}
+        if recipe['parameters']['filesystem'] != 'apfs':
+            needed.add('macos.macfuse-installation')
+        return needed
     if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}:
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]

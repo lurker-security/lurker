@@ -1,9 +1,11 @@
-"""Run V02 on a plain APFS image and an installed local FSKit folder vault."""
+"""Run V02 on a plain native image and an installed local FSKit folder vault."""
 
 import stat
 
 from .catalog import assertion, key_for
 from .installed_helper import installed_package_unchanged
+from .macos_backing import DRIVERS
+from .macos_directory_case import MacDirectoryLifecycle, macos_directory_fixture
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import admit_image_case
 from .macos_plain_apfs import MacPlainAPFSImage
@@ -18,35 +20,70 @@ from .storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'macos-directory-storage'
+FILESYSTEMS = ('apfs', *DRIVERS)
 
 
-def macos_directory_storage_recipe(backend):
-    if backend not in DIRECTORY_ENGINES:
-        raise ValueError('Mac V02 requires an assigned native directory engine')
-    checks = [assertion('installed-artifact-match'), assertion('pinned-inputs-match'), assertion('native-inventory-readable'),
-              assertion('plain-apfs-image-admitted'), assertion('create-terminal-protocol'), assertion('create-exit', 0),
-              assertion('ciphertext-directory-owned')]
+def macos_directory_storage_recipe(backend, filesystem='apfs'):
+    if backend not in DIRECTORY_ENGINES or filesystem not in FILESYSTEMS:
+        raise ValueError('Mac V02 requires an assigned native directory engine and filesystem')
+    if filesystem == 'apfs':
+        checks = [assertion('installed-artifact-match'), assertion('pinned-inputs-match'), assertion('native-inventory-readable'),
+                  assertion('plain-apfs-image-admitted'), assertion('create-terminal-protocol'), assertion('create-exit', 0),
+                  assertion('ciphertext-directory-owned')]
+        retire = 'apfs-backing-retired'
+    else:
+        base = macos_directory_fixture(backend, 'V02', OPERATION, filesystem=filesystem)
+        checks = base['assertions']
+        retire = 'backing-driver-retired'
     checks.extend(macos_storage_assertions())
-    checks.extend((assertion('apfs-backing-retired'), assertion('installed-source-unchanged'), assertion('cleanup-complete')))
-    return {'schema': 1, 'key': f'macos/V02/{backend}/apfs/backing/file-backed-dir/mixed/cli/passphrase/none/default',
+    checks.extend((assertion(retire), assertion('installed-source-unchanged'), assertion('cleanup-complete')))
+    return {'schema': 1, 'key': f'macos/V02/{backend}/{filesystem}/backing/file-backed-dir/mixed/cli/passphrase/none/default',
             'host': 'macos', 'id': 'V02', 'suite': 'storage', 'operation': OPERATION, 'artifact_kind': 'installed',
             'timeout_seconds': 1200, 'requires': [key_for('macos', 'B05')], 'fixture': 'private-files',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-            'parameters': {'backend': backend, 'filesystem': 'apfs', 'volume_encrypted': False, 'happy_only': True,
+            'parameters': {'backend': backend, 'filesystem': filesystem, 'volume_encrypted': False, 'happy_only': True,
                            'inputs': storage_sources()}, 'assertions': checks}
+
+
+def prepare_directory_access(lifecycle, identity, owner, state):
+    lifecycle.identity, lifecycle.owner, lifecycle.package = identity, owner, state
+    lifecycle.sudo = identity.sudo
+    lifecycle.mount_parent = lifecycle.source.parent / 'plain'
+    lifecycle.mountpoint = str(lifecycle.mount_parent / 'mount')
+    try:
+        lifecycle.admin = administrator_python()
+    except (OSError, ValueError):
+        lifecycle.case.block('setup', {'capability': 'native-mac-administrator-python'})
+
+
+def run_directory_storage(lifecycle, source, passphrase):
+    case = lifecycle.case
+    for phase in PHASES:
+        backend = lifecycle.backend if phase == 'write' else 'auto'
+        lifecycle.terminal(phase, 'mount', [str(source), lifecycle.mountpoint], passphrase, backend=backend)
+        lifecycle.volume = lifecycle.observe(phase + '-mounted')
+        case.check(phase + '-original-native-mount', True)
+        verify_macos_storage_workload(lifecycle, phase, lifecycle.volume, compiled=lifecycle.compiled)
+        if phase == 'write':
+            verify_macos_storage_workload(lifecycle, 'namespace', lifecycle.volume, compiled=lifecycle.compiled)
+        if phase == 'verify':
+            verify_macos_storage_access(lifecycle, lifecycle.volume, lifecycle.probe)
+        lifecycle.close(phase + '-close', phase + '-volume-before-close')
+        case.check(phase + '-detached', lifecycle.plaintext_closed(phase + '-closed'))
+        lifecycle.volume = None
+
+
+def check_installed_directory_source(lifecycle):
+    installed = installed_package_unchanged(lifecycle.package)
+    lifecycle.case.add_evidence('installed-source-final', installed)
+    lifecycle.case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
 
 
 class MacDirectoryStorage(MacPreferencesLifecycle):
     def __init__(self, case, inputs, identity, state, owner, archive):
         super().__init__(case, inputs, identity, state, case.recipe['parameters']['backend'])
         self.image = MacPlainAPFSImage(self, self.source.parent)
-        self.mount_parent = self.source.parent / 'plain'
-        self.mountpoint = str(self.mount_parent / 'mount')
-        self.owner, self.package, self.sudo = owner, state, identity.sudo
-        try:
-            self.admin = administrator_python()
-        except (OSError, ValueError):
-            case.block('setup', {'capability': 'native-mac-administrator-python'})
+        prepare_directory_access(self, identity, owner, state)
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
 
     def observe(self, label, *, cleanup=False):
@@ -97,28 +134,36 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
         case.check('ciphertext-directory-owned', stat.S_ISDIR(cipher.st_mode) and cipher.st_uid == self.identity.uid
                    and cipher.st_dev == self.backing['device'])
         self.source_identity = (cipher.st_dev, cipher.st_ino)
-        for phase in PHASES:
-            backend = self.backend if phase == 'write' else 'auto'
-            self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase, backend=backend)
-            self.volume = self.observe(phase + '-mounted')
-            case.check(phase + '-original-native-mount', True)
-            verify_macos_storage_workload(self, phase, self.volume, compiled=self.compiled)
-            if phase == 'write':
-                verify_macos_storage_workload(self, 'namespace', self.volume, compiled=self.compiled)
-            if phase == 'verify':
-                verify_macos_storage_access(self, self.volume, self.probe)
-            self.close(phase + '-close', phase + '-volume-before-close')
-            case.check(phase + '-detached', self.plaintext_closed(phase + '-closed'))
-            self.volume = None
+        run_directory_storage(self, self.source, passphrase)
         case.check('apfs-backing-retired', self.retire('apfs-directory-retired'))
-        installed = installed_package_unchanged(self.package)
-        case.add_evidence('installed-source-final', installed)
-        case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
+        check_installed_directory_source(self)
+
+
+class MacFuseDirectoryStorage(MacDirectoryLifecycle):
+    def __init__(self, case, inputs, identity, state, owner, archive):
+        super().__init__(case, inputs, state, case.recipe['parameters']['backend'], archive)
+        prepare_directory_access(self, identity, owner, state)
+
+    def plaintext_closed(self, label):
+        table = self.mounts(label)
+        return (mount_record(table, self.mountpoint) is None and sorted(table.splitlines()) == self.backing_mounts
+                and self.ensure_backing(table) == self.backing_mount)
+
+    def exercise(self, passphrase):
+        self.mount_parent.mkdir(mode=0o700)
+        self.create_backed_vault(passphrase)
+        self.backing_mounts = sorted(self.mounts('directory-storage-backing-mounted').splitlines())
+        run_directory_storage(self, self.vault, passphrase)
+        self.case.check('backing-driver-retired', self.retire_backing('directory-retire'))
+        check_installed_directory_source(self)
 
 
 def macos_directory_storage_case(case, inputs, identity, state, archive, owner):
-    admit_image_case(case, identity, macos_directory_storage_recipe(case.recipe['parameters']['backend']))
+    parameters = case.recipe['parameters']
+    filesystem = parameters['filesystem']
+    admit_image_case(case, identity, macos_directory_storage_recipe(parameters['backend'], filesystem))
     if (not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
             or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
         raise ValueError('Mac directory storage requires the active case host lock')
-    MacDirectoryStorage(case, inputs, identity, state, owner, archive).run()
+    lifecycle = MacDirectoryStorage if filesystem == 'apfs' else MacFuseDirectoryStorage
+    lifecycle(case, inputs, identity, state, owner, archive).run()

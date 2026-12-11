@@ -27,8 +27,10 @@ BACKINGS = ROUTES | {'cryptomator': 'exfat'}
 FUSE_T_HELPER = '/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9'
 
 
-def macos_directory_fixture(backend, identifier, operation):
-    filesystem = BACKINGS[backend]
+def macos_directory_fixture(backend, identifier, operation, *, filesystem=None):
+    if backend not in BACKINGS or filesystem is not None and filesystem not in DRIVERS:
+        raise ValueError('Mac directory fixture requires an assigned engine and backing driver')
+    filesystem = filesystem or BACKINGS[backend]
     checks = [assertion(name) for name in ('installed-artifact-match', 'pinned-inputs-match', 'directory-drivers-ready',
                                          'native-inventory-readable', 'raw-backing-identified', 'local-macfuse-backing')]
     checks.extend((assertion('create-terminal-protocol'), assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
@@ -57,7 +59,7 @@ def macos_directory_recipe(backend):
 class MacDirectoryLifecycle(MacImageLifecycle):
     def __init__(self, case, inputs, state, backend, archive):
         super().__init__(case, inputs, state, backend)
-        self.filesystem = BACKINGS[backend]
+        self.filesystem = case.recipe['parameters']['filesystem']
         self.source = self.source.with_name('backing.cdr')
         self.backing = self.source.with_name('backing')
         self.vault = self.backing / 'vault'
