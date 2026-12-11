@@ -1,7 +1,7 @@
 """Fixed mounted payload profiles and persistent native source-chain facts."""
 
 from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
 from .linux_storage_identity import stable_linux_filesystem
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
@@ -21,7 +21,7 @@ DRAGONFLY_HAMMER2 = 'installed-dragonfly-hammer2-v1'
 DRAGONFLY_FUSE_PROFILES = {f'installed-dragonfly-{kind}-v1': kind for kind in DRAGONFLY_ENCRYPTED_FUSE}
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 FREEBSD_UFS1 = 'installed-freebsd-ufs1-v1'
-FREEBSD_FUSE_PROFILES = {f'installed-freebsd-{kind}-v1': kind for kind in FREEBSD_FUSE_FILESYSTEMS}
+FREEBSD_MD_PROFILES = {f'installed-freebsd-{kind}-v1': kind for kind in FREEBSD_MD_FILESYSTEM_MOUNTS}
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
 LINUX_TCRYPT_UFS1 = 'installed-linux-tcrypt-ufs1-v1'
 LINUX_TCRYPT_UFS2 = 'installed-linux-tcrypt-ufs2-v1'
@@ -48,8 +48,8 @@ def storage_payload_profile(name):
         'native-linux-encrypted-control-v1': ('Linux', 'encrypted-controls', '/usr/bin/sudo', 'btrfs', True),
         'installed-freebsd-storage-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         FREEBSD_UFS1: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
-        **{name: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'fusefs', False)
-           for name in FREEBSD_FUSE_PROFILES},
+        **{name: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', FREEBSD_MD_FILESYSTEM_MOUNTS[kind], False)
+           for name, kind in FREEBSD_MD_PROFILES.items()},
         FREEBSD_KEYFILE: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-netbsd-storage-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         NETBSD_FFS1: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
@@ -93,8 +93,8 @@ def storage_payload_profile(name):
         policy['credential'] = 'keyfile'
     if name in (FREEBSD_UFS1, OPENBSD_FFS1):
         policy['inner_filesystem'] = 'ufs1'
-    if name in FREEBSD_FUSE_PROFILES:
-        policy['inner_filesystem'] = FREEBSD_FUSE_PROFILES[name]
+    if name in FREEBSD_MD_PROFILES:
+        policy['inner_filesystem'] = FREEBSD_MD_PROFILES[name]
     if name == NETBSD_FFS1 or name in NETBSD_DISKLABEL_PROFILES:
         policy['inner_filesystem'] = 'ufs1' if name == NETBSD_FFS1 else NETBSD_DISKLABEL_PROFILES[name]
     if name == DRAGONFLY_HAMMER2:

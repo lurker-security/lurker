@@ -123,6 +123,21 @@ class FreeBSDStorageChainControls(unittest.TestCase):
         self.nodes.side_effect = changed
         with self.assertRaises(ValueError): self.observe()
 
+    def test_ext4_uses_the_geli_provider_and_a_native_ext2fs_mount(self):
+        self.mounted['filesystem'] = 'ext2fs'
+        self.text['mount'] = self.text['mount'].replace(b'ufs rw,nosuid', b'ext2fs rw,nosuid')
+        facts = {'filesystem': 'ext4', 'filesystem_bytes': 536866816, 'block_bytes': 4096,
+                 'has_journal': True, 'filesystem_id': 'fed01234-0000-4000-8000-0123456789ab'}
+        with patch.object(control, 'read_freebsd_ext4_filesystem', return_value=facts) as read:
+            chain = control.observe_freebsd_storage(self.request, self.query, filesystem='ext4')
+            self.assertEqual(chain['ext4'], facts)
+            self.assertEqual(read.call_count, 2)
+            read.assert_called_with('/dev/md7.eli', 536866816, 4096)
+            self.assertNotIn(['/sbin/dumpfs', '-s', '/dev/md7.eli'], self.calls)
+            self.text['mount'] = self.text['mount'].replace(b'ext2fs rw,nosuid', b'ext2fs ro,nosuid')
+            with self.assertRaisesRegex(ValueError, 'native writable flags changed'):
+                control.observe_freebsd_storage(self.request, self.query, filesystem='ext4')
+
     def test_foreign_md_backing_geli_consumer_and_ufs_id_are_refused(self):
         for key, before, after in [('md', b'-INO' + str(self.expected['inode']).encode(), b'-INO999999999'),
                                    ('eli', b'1. Name: md7\n', b'1. Name: md8\n'),

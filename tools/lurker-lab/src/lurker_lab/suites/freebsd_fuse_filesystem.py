@@ -12,6 +12,7 @@ from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
 from .freebsd_state import parse_mounts
 from .linux_exfat_identity import decode_exfat_boot_sector
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
@@ -19,6 +20,7 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 
 
 FREEBSD_FUSE_FILESYSTEMS = ('exfat', 'ntfs')
+FREEBSD_MD_FILESYSTEM_MOUNTS = {'ext4': 'ext2fs', **dict.fromkeys(FREEBSD_FUSE_FILESYSTEMS, 'fusefs')}
 VERACRYPT_PAYLOAD_BYTES = 536608768
 
 
@@ -29,33 +31,50 @@ def freebsd_fuse_sector_matches(filesystem, logical_bytes, provider_bytes):
 
 def read_freebsd_fuse_filesystem(path, filesystem, size, sector_bytes):
     if (filesystem not in FREEBSD_FUSE_FILESYSTEMS
-            or re.fullmatch(r'/dev/md(?:0|[1-9][0-9]{0,7})(?:\.eli)?', path) is None
             or type(size) is not int or not 512 <= size < 1 << 63
             or sector_bytes not in {512, 4096} or size % sector_bytes):
         raise ValueError('FreeBSD FUSE filesystem requires its admitted MD provider and extent')
+    read = read_freebsd_md_header(path, sector_bytes)
+    decode = decode_exfat_boot_sector if filesystem == 'exfat' else decode_ntfs_boot_sector
+    facts = decode(read[:512], size)
+    if not int(facts['filesystem_id'], 16) or not freebsd_fuse_sector_matches(filesystem, facts['sector_bytes'], sector_bytes):
+        raise ValueError('FreeBSD FUSE filesystem has a different sector size or lacks a serial')
+    return facts
+
+
+def read_freebsd_md_header(path, read_bytes):
+    if re.fullmatch(r'/dev/md(?:0|[1-9][0-9]{0,7})(?:\.eli)?', path) is None or read_bytes not in {512, 4096}:
+        raise ValueError('FreeBSD filesystem requires its admitted MD provider and aligned read')
     before = os.lstat(path)
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     try:
         held = os.fstat(descriptor)
         if (not stat.S_ISCHR(held.st_mode) or held.st_uid != 0 or held.st_mode & 0o002
                 or not os.path.samestat(before, held) or before.st_rdev != held.st_rdev):
-            raise ValueError('FreeBSD FUSE filesystem lost its original raw provider')
-        read = os.pread(descriptor, sector_bytes, 0)
+            raise ValueError('FreeBSD filesystem lost its original raw provider')
+        read = os.pread(descriptor, read_bytes, 0)
         after = os.lstat(path)
-        if (len(read) != sector_bytes or os.pread(descriptor, sector_bytes, 0) != read
+        if (len(read) != read_bytes or os.pread(descriptor, read_bytes, 0) != read
                 or not os.path.samestat(after, held) or after.st_rdev != held.st_rdev):
-            raise ValueError('FreeBSD FUSE filesystem changed during its boot sector read')
-        decode = decode_exfat_boot_sector if filesystem == 'exfat' else decode_ntfs_boot_sector
-        facts = decode(read[:512], size)
-        if not int(facts['filesystem_id'], 16) or not freebsd_fuse_sector_matches(filesystem, facts['sector_bytes'], sector_bytes):
-            raise ValueError('FreeBSD FUSE filesystem has a different sector size or lacks a serial')
-        return facts
+            raise ValueError('FreeBSD filesystem changed during its aligned header read')
+        return read
     finally:
         os.close(descriptor)
 
 
-def observe_freebsd_veracrypt_fuse(request, filesystem):
-    if (platform.system() != 'FreeBSD' or filesystem not in FREEBSD_FUSE_FILESYSTEMS or not isinstance(request, dict)
+def read_freebsd_ext4_filesystem(path, size, sector_bytes):
+    if (type(size) is not int or not 4096 <= size < 1 << 63
+            or sector_bytes not in {512, 4096} or size % sector_bytes):
+        raise ValueError('FreeBSD ext4 requires its admitted MD provider extent')
+    data = read_freebsd_md_header(path, 4096)
+    facts = decode_ext4_superblock(data[1024:2048], size)
+    if not 0 <= size - facts['filesystem_bytes'] < facts['block_bytes']:
+        raise ValueError('FreeBSD ext4 extent differs from its original provider')
+    return facts
+
+
+def observe_freebsd_veracrypt_md(request, filesystem):
+    if (platform.system() != 'FreeBSD' or filesystem not in FREEBSD_MD_FILESYSTEM_MOUNTS or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'mount', 'source'}
             or type(request['schema']) is not int or request['schema'] != 1
             or re.fullmatch(r'/dev/md(?:0|[1-9][0-9]{0,7})', request['source']) is None):
@@ -63,8 +82,9 @@ def observe_freebsd_veracrypt_fuse(request, filesystem):
     owner = guard_owner(request['lock'])
     mount, source = request['mount'], request['source']
     target = mount['mountpoint']
+    mount_type = FREEBSD_MD_FILESYSTEM_MOUNTS[filesystem]
     if (re.fullmatch(r'/tmp/lurker-v01-[a-z0-9_]{8}/mnt', target) is None
-            or mount['system'] != 'FreeBSD' or mount['source'] != source or mount['filesystem'] != 'fusefs'
+            or mount['system'] != 'FreeBSD' or mount['source'] != source or mount['filesystem'] != mount_type
             or mount['readonly'] is not False or mount['fsid_authority'] != 'descriptor'
             or mount['root']['uid'] != owner['uid'] or mount['root']['mode'] != 0o40700):
         raise ValueError('FreeBSD VeraCrypt requires its original private writable FUSE mount')
@@ -81,10 +101,12 @@ def observe_freebsd_veracrypt_fuse(request, filesystem):
         [row] = [value for value in rows if mount_unescape(value['target']) == target
                  or mount_unescape(value['source']) == source]
         if (mount_unescape(row['target']) != target or mount_unescape(row['source']) != source
-                or row['type'] != 'fusefs' or set(row['flags']) & {'rw', 'ro'} != {'rw'}
+                or row['type'] != mount_type or set(row['flags']) & {'rw', 'ro'} != {'rw'}
                 or mount_root_metadata(os.fstat(descriptor)) != mount['root']
                 or mount_root_metadata(os.lstat(target)) != mount['root']):
             raise ValueError('FreeBSD FUSE mount changed while its provider was observed')
+        if filesystem == 'ext4' and os.lstat(source).st_rdev != mount['root']['device']:
+            raise ValueError('FreeBSD ext4 mount belongs to a different provider')
         return row
 
     descriptor = open_mount_directory(target)
@@ -93,7 +115,10 @@ def observe_freebsd_veracrypt_fuse(request, filesystem):
         extent = read(['/usr/sbin/diskinfo', source])
         if extent.split()[:4] != [source, '512', str(VERACRYPT_PAYLOAD_BYTES), str(VERACRYPT_PAYLOAD_BYTES // 512)]:
             raise ValueError('FreeBSD VeraCrypt provider has a different native payload extent')
-        filesystem_facts = read_freebsd_fuse_filesystem(source, filesystem, VERACRYPT_PAYLOAD_BYTES, 512)
+        if filesystem == 'ext4':
+            filesystem_facts = read_freebsd_ext4_filesystem(source, VERACRYPT_PAYLOAD_BYTES, 512)
+        else:
+            filesystem_facts = read_freebsd_fuse_filesystem(source, filesystem, VERACRYPT_PAYLOAD_BYTES, 512)
         if read(['/usr/sbin/diskinfo', source]) != extent or check_mount(descriptor) != row:
             raise ValueError('FreeBSD VeraCrypt provider or mount changed during inspection')
         guard_owner(owner)
@@ -102,21 +127,23 @@ def observe_freebsd_veracrypt_fuse(request, filesystem):
         os.close(descriptor)
 
 
-def administrator_freebsd_veracrypt_fuse_source(filesystem):
-    if filesystem not in FREEBSD_FUSE_FILESYSTEMS:
+def administrator_freebsd_veracrypt_md_source(filesystem):
+    if filesystem not in FREEBSD_MD_FILESYSTEM_MOUNTS:
         raise ValueError('FreeBSD VeraCrypt requires an admitted FUSE filesystem')
     source = ('import json,os,platform,re,stat,subprocess,sys\nfrom pathlib import Path\n'
-              f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nVERACRYPT_PAYLOAD_BYTES={VERACRYPT_PAYLOAD_BYTES}\n')
+              f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nVERACRYPT_PAYLOAD_BYTES={VERACRYPT_PAYLOAD_BYTES}\n'
+              f'FREEBSD_MD_FILESYSTEM_MOUNTS={FREEBSD_MD_FILESYSTEM_MOUNTS!r}\n')
     functions = (unique_object, reject_constant, load_json, boot_fields, boot_matches, guard_owner, root_path,
                  parse_mounts, mount_unescape, open_mount_directory, mount_root_metadata, decode_exfat_boot_sector,
-                 decode_ntfs_boot_sector, freebsd_fuse_sector_matches, read_freebsd_fuse_filesystem,
-                 observe_freebsd_veracrypt_fuse)
+                 decode_ntfs_boot_sector, decode_ext4_superblock, freebsd_fuse_sector_matches,
+                 read_freebsd_md_header, read_freebsd_fuse_filesystem, read_freebsd_ext4_filesystem,
+                 observe_freebsd_veracrypt_md)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + f'''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('FreeBSD FUSE observation request exceeds its bound')
- facts=observe_freebsd_veracrypt_fuse(load_json(raw),{filesystem!r})
+ facts=observe_freebsd_veracrypt_md(load_json(raw),{filesystem!r})
  print(json.dumps(facts,sort_keys=True,allow_nan=False),flush=True)
 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as error:
  print(json.dumps({{'state':'refused','problem':str(error)}},sort_keys=True),flush=True)

@@ -17,8 +17,8 @@ class FreeBSDFuseFilesystemControls(unittest.TestCase):
         self.assertFalse(fuse.freebsd_fuse_sector_matches('ntfs', 512, 4096))
 
     def test_observer_runs_in_isolation_and_rejects_an_unbound_request(self):
-        for filesystem in fuse.FREEBSD_FUSE_FILESYSTEMS:
-            code = fuse.administrator_freebsd_veracrypt_fuse_source(filesystem)
+        for filesystem in fuse.FREEBSD_MD_FILESYSTEM_MOUNTS:
+            code = fuse.administrator_freebsd_veracrypt_md_source(filesystem)
             result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', code], input=b'{}', capture_output=True,
                                     check=False, timeout=5)
             self.assertEqual(result.returncode, 1, result.stderr)
@@ -41,3 +41,16 @@ class FreeBSDFuseFilesystemControls(unittest.TestCase):
             current.side_effect = [provider, SimpleNamespace(**(vars(provider) | {'st_rdev': 4}))]
             with self.assertRaisesRegex(ValueError, 'changed during'):
                 fuse.read_freebsd_fuse_filesystem('/dev/md1.eli', 'exfat', 536866816, 4096)
+
+    def test_ext4_reads_the_aligned_window_and_checks_its_extent(self):
+        contents = bytes(range(256)) * 16
+        size = 536866816
+        expected = {'filesystem': 'ext4', 'filesystem_bytes': size, 'block_bytes': 4096, 'has_journal': True}
+        with (patch.object(fuse, 'read_freebsd_md_header', return_value=contents) as read,
+              patch.object(fuse, 'decode_ext4_superblock', return_value=expected) as parse):
+            self.assertEqual(fuse.read_freebsd_ext4_filesystem('/dev/md1.eli', size, 4096), expected)
+            read.assert_called_once_with('/dev/md1.eli', 4096)
+            parse.assert_called_once_with(contents[1024:2048], size)
+            parse.return_value = expected | {'filesystem_bytes': size - 4096}
+            with self.assertRaisesRegex(ValueError, 'extent differs'):
+                fuse.read_freebsd_ext4_filesystem('/dev/md1.eli', size, 4096)

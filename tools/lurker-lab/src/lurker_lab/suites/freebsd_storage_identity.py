@@ -4,13 +4,15 @@ import inspect
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bundles import load_json
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, freebsd_fuse_sector_matches, read_freebsd_fuse_filesystem
+from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS, freebsd_fuse_sector_matches,
+                                      read_freebsd_ext4_filesystem, read_freebsd_fuse_filesystem, read_freebsd_md_header)
 from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_geli_profile import decode_geli_smoke_profile, read_geli_smoke_profile
 from .freebsd_md_identity import freebsd_md_identity
 from .freebsd_state import parse_mounts
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
 from .linux_exfat_identity import decode_exfat_boot_sector
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
@@ -19,7 +21,7 @@ from .native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 
-FREEBSD_GELI_FILESYSTEMS = ('ufs1', 'ufs2', *FREEBSD_FUSE_FILESYSTEMS)
+FREEBSD_GELI_FILESYSTEMS = ('ufs1', 'ufs2', *FREEBSD_MD_FILESYSTEM_MOUNTS)
 
 
 def observe_freebsd_storage(request, query, *, credential='passphrase', filesystem='ufs2'):
@@ -35,7 +37,7 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
         raise ValueError('FreeBSD storage admission requires its fixed administrator request')
     owner = guard_owner(request['lock'])
     fuse = filesystem in FREEBSD_FUSE_FILESYSTEMS
-    mount_type = 'fusefs' if fuse else 'ufs'
+    mount_type = FREEBSD_MD_FILESYSTEM_MOUNTS.get(filesystem, 'ufs')
     expected, mounted = request['expected_image'], request['expected_mount']
     gid = pwd.getpwuid(owner['uid']).pw_gid
     if (not isinstance(expected, dict) or set(expected) != {'device', 'inode', 'mode', 'uid', 'gid', 'links', 'bytes'}
@@ -65,7 +67,7 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
             or mounted['root']['mode'] != stat.S_IFDIR | 0o700):
         raise ValueError('FreeBSD storage requires its held private writable caller mount')
     tools = ['/sbin/geom', '/sbin/mount']
-    if not fuse:
+    if mount_type == 'ufs':
         tools.append('/sbin/dumpfs')
     for path in tools:
         root_path(Path(path).resolve(strict=True))
@@ -100,7 +102,11 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
             md = freebsd_md_identity(output(['/sbin/geom', 'md', 'list', unit]), unit, expected)
             geli = freebsd_geli_identity(output(['/sbin/geom', 'eli', 'list', unit + '.eli']), unit, expected['bytes'])
             md_node, geli_node = node('/dev/' + unit), node(mounted['source'])
-            if fuse:
+            if filesystem == 'ext4':
+                facts = read_freebsd_ext4_filesystem(geli['path'], geli['bytes'], geli['sector_bytes'])
+                if node(geli['path']) != geli_node or geli_node['rdevice'] != mounted['root']['device']:
+                    raise ValueError('FreeBSD ext4 identity differs from the held mount or GELI provider')
+            elif fuse:
                 # fstyp makes short reads that 4096-byte GELI providers reject.
                 # The aligned reader checks the filesystem signature and geometry.
                 facts = read_freebsd_fuse_filesystem(geli['path'], filesystem, geli['bytes'], geli['sector_bytes'])
@@ -160,10 +166,12 @@ def administrator_freebsd_storage_source(*, credential='passphrase', filesystem=
                  boot_fields, boot_matches, guard_owner, open_mount_directory, mount_root_metadata,
                  storage_source_record, parse_mounts, mount_unescape, freebsd_md_identity,
                  freebsd_geli_identity, freebsd_ufs2_identity, decode_geli_smoke_profile, read_geli_smoke_profile,
-                 decode_exfat_boot_sector, decode_ntfs_boot_sector, freebsd_fuse_sector_matches, read_freebsd_fuse_filesystem,
+                 decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, freebsd_fuse_sector_matches,
+                 read_freebsd_md_header, read_freebsd_fuse_filesystem, read_freebsd_ext4_filesystem,
                  NativeProbeTimeout, native_query, observe_freebsd_storage, freebsd_storage_observation)
     source = 'import json,os,re,stat,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nFREEBSD_GELI_FILESYSTEMS={FREEBSD_GELI_FILESYSTEMS!r}\n'
+    source += f'FREEBSD_MD_FILESYSTEM_MOUNTS={FREEBSD_MD_FILESYSTEM_MOUNTS!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '\nFREEBSD_CREDENTIAL=' + repr(credential) + '\n'
     source += 'FREEBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'

@@ -12,7 +12,7 @@ from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .storage_fixture_case import LinuxStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
@@ -88,7 +88,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
             profile = FREEBSD_KEYFILE
         elif fixture.claim.get('filesystem') == 'ufs1':
             profile = FREEBSD_UFS1
-        elif fixture.claim.get('filesystem') in FREEBSD_FUSE_FILESYSTEMS:
+        elif fixture.claim.get('filesystem') in FREEBSD_MD_FILESYSTEM_MOUNTS:
             profile = f'installed-freebsd-{fixture.filesystem}-v1'
         native = {'md': chain['md']['unit']}
     else:

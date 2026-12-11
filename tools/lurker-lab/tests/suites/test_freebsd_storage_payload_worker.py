@@ -95,6 +95,24 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
                 self.load()
             chain['ntfs'][key] = fact
 
+    def test_ext4_payload_requires_its_native_mount_and_the_same_provider(self):
+        self.value['profile'] = 'installed-freebsd-ext4-v1'
+        chain = self.value['expected_chain']
+        chain.pop('ufs2')
+        chain['mount']['filesystem'] = 'ext2fs'
+        chain['ext4'] = {'filesystem': 'ext4', 'filesystem_id': 'fed01234-0000-4000-8000-0123456789ab',
+                         'filesystem_bytes': 536866816, 'block_bytes': 4096, 'has_journal': True}
+        self.assertEqual(self.load(), self.value)
+        for field, bad in (('filesystem_bytes', 536870912), ('filesystem_id', '00000000-0000-0000-0000-000000000000')):
+            original = chain['ext4'][field]
+            chain['ext4'][field] = bad
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'FreeBSD GELI/EXT4'):
+                self.load()
+            chain['ext4'][field] = original
+        chain['geli_node']['rdevice'] += 1
+        with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/EXT4'):
+            self.load()
+
     def test_keyfile_payload_uses_the_original_geli_credential_kind_for_both_observations(self):
         self.value['profile'] = 'installed-freebsd-keyfile-v1'
         with self.assertRaises(ValueError):

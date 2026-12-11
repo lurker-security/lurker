@@ -4,7 +4,7 @@ import json
 import re
 
 from .dragonfly_mount import DRAGONFLY_VERACRYPT_MOUNTS, dragonfly_veracrypt_mount_pattern
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .mounted_identity import mount_unescape
 
 
@@ -31,11 +31,11 @@ def bsd_veracrypt_mount(system, before, after, target, *, dragonfly_filesystem=N
     if (dragonfly_filesystem not in DRAGONFLY_VERACRYPT_MOUNTS
             or (dragonfly_filesystem is not None and system != 'DragonFly')):
         raise ValueError('Native VeraCrypt requires the assigned DragonFly filesystem')
-    if freebsd_filesystem is not None and (system != 'FreeBSD' or freebsd_filesystem not in FREEBSD_FUSE_FILESYSTEMS):
-        raise ValueError('Native VeraCrypt requires the assigned FreeBSD FUSE filesystem')
+    if freebsd_filesystem is not None and (system != 'FreeBSD' or freebsd_filesystem not in FREEBSD_MD_FILESYSTEM_MOUNTS):
+        raise ValueError('Native VeraCrypt requires the assigned FreeBSD filesystem')
     dragonfly_type = DRAGONFLY_VERACRYPT_MOUNTS[dragonfly_filesystem]
     dragonfly_provider = dragonfly_veracrypt_mount_pattern(dragonfly_filesystem)
-    expected = {'FreeBSD': ('fusefs' if freebsd_filesystem else 'ufs', r'/dev/md(?:0|[1-9][0-9]{0,7})'),
+    expected = {'FreeBSD': (FREEBSD_MD_FILESYSTEM_MOUNTS.get(freebsd_filesystem, 'ufs'), r'/dev/md(?:0|[1-9][0-9]{0,7})'),
                 'OpenBSD': ('ffs', r'/dev/vnd(?:0|[1-9][0-9]{0,4})a'),
                 'DragonFly': (dragonfly_type, dragonfly_provider)}
     if system not in expected:

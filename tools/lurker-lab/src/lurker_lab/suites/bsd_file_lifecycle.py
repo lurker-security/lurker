@@ -6,7 +6,7 @@ import os
 from .bsd_storage_access import observe_unrelated_bsd_access
 from .catalog import assertion
 from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS
 from .mounted_identity import mounted_mode_matches
 from .mounted_namespace import protected_payload_snapshot
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
@@ -23,7 +23,7 @@ BSD_FILE_HOSTS = frozenset(('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'))
 def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')
-    eligible = {'freebsd': {'ufs1', *FREEBSD_FUSE_FILESYSTEMS}, 'openbsd': {'ufs1'},
+    eligible = {'freebsd': {'ufs1', *FREEBSD_MD_FILESYSTEM_MOUNTS}, 'openbsd': {'ufs1'},
                 'netbsd': {'ufs1', *CGD_DISKLABEL_MOUNTS}, 'dragonflybsd': {'hammer2', *DRAGONFLY_ENCRYPTED_FUSE}}
     if filesystem is not None and filesystem not in eligible.get(host, ()):
         raise ValueError('BSD V01 requires its assigned native filesystem')
@@ -40,8 +40,8 @@ def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
             parameters['profile']['native_filesystem'] = CGD_DISKLABEL_MOUNTS[filesystem]
             if filesystem == 'hammer2':
                 parameters['profile'].update(netbsd_cgd_hammer2_size())
-        elif host == 'freebsd' and filesystem in FREEBSD_FUSE_FILESYSTEMS:
-            parameters['profile']['native_filesystem'] = 'fusefs'
+        elif host == 'freebsd' and filesystem in FREEBSD_MD_FILESYSTEM_MOUNTS:
+            parameters['profile']['native_filesystem'] = FREEBSD_MD_FILESYSTEM_MOUNTS[filesystem]
         elif host == 'dragonflybsd' and filesystem in DRAGONFLY_ENCRYPTED_FUSE:
             parameters['profile']['native_filesystem'] = 'fuse'
         elif filesystem == 'hammer2':
