@@ -12,7 +12,7 @@ from lurker_lab.suites import freebsd_plain_ufs2 as backing
 
 class FreeBSDPlainUfs2Tests(unittest.TestCase):
     def test_fixed_program_refuses_malformed_request_without_project_imports(self):
-        for filesystem in ('ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs'):
+        for filesystem in ('ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs'):
             source = backing.administrator_plain_ufs2_source(filesystem)
             compile(source, '<native-plain-ufs>', 'exec')
             self.assertNotIn('lurker_lab.', source)
@@ -137,3 +137,30 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
             observed = backing.plain_ufs2_operation(request, filesystem='hammer2')
         allocate.assert_not_called()
         self.assertEqual((observed['status'], observed['required_bytes']), ('blocked', 1024**3))
+
+    def test_zfs_requires_the_original_legacy_dataset_on_a_single_md_vdev(self):
+        pool = 'lurker_qa_' + 'a' * 32
+        device = {'path': '/dev/md5', 'bytes': backing.IMAGE_BYTES}
+        facts = {
+            'list': f'{pool}\t5555\t503316480\tONLINE',
+            'status': f'pool: {pool}\nstate: ONLINE\nconfig:\n\nNAME STATE READ WRITE CKSUM\n'
+                      f'{pool} ONLINE 0 0 0\n/dev/md5 ONLINE 0 0 0\n\nerrors: No known data errors',
+            'dataset': f'{pool}\t4444\tlegacy\tno',
+            'cachefile': 'none',
+        }
+
+        def output(argv):
+            return facts['dataset' if argv[0] == '/sbin/zfs' else 'cachefile' if argv[1] == 'get' else argv[1]]
+
+        original = backing.plain_zfs_pool(pool, device, output, mounted=False)
+        self.assertEqual((original['pool_guid'], original['dataset_guid'], original['vdev']), ('5555', '4444', '/dev/md5'))
+        with self.assertRaisesRegex(ValueError, 'single legacy dataset'):
+            backing.plain_zfs_pool(pool, device, output, mounted=True)
+        facts['dataset'] = facts['dataset'].replace('\tno', '\tyes')
+        self.assertEqual(backing.plain_zfs_pool(pool, device, output, mounted=True), original)
+        facts['status'] = facts['status'].replace('/dev/md5', '/dev/md6')
+        with self.assertRaisesRegex(ValueError, 'different vdev'):
+            backing.plain_zfs_pool(pool, device, output, mounted=True)
+        facts['cachefile'] = '/boot/zfs/zpool.cache'
+        with self.assertRaisesRegex(ValueError, 'system cache file'):
+            backing.plain_zfs_pool(pool, device, output, mounted=True)

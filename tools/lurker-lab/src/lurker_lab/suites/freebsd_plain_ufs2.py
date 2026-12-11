@@ -24,6 +24,7 @@ from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
+from .linux_zfs_identity import decode_zfs_pool
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
@@ -39,7 +40,7 @@ FREEBSD_FUSE_BACKINGS = {
     'ntfs': (('/usr/local/sbin/mkntfs', '-Q'), '/usr/local/bin/ntfs-3g'),
 }
 FREEBSD_EXT4_FORMAT = ('/usr/local/sbin/mkfs.ext4', '-F', '-b', '4096', '-O', '^has_journal')
-FREEBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'hammer2', *FREEBSD_FUSE_BACKINGS)
+FREEBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'hammer2', 'zfs', *FREEBSD_FUSE_BACKINGS)
 
 
 def plain_md(claim, output):
@@ -147,6 +148,36 @@ def plain_hammer2_observation(claim, row, output):
         os.close(mounted)
 
 
+def plain_zfs_pool(pool, device, output, *, mounted):
+    listing = output(['/sbin/zpool', 'list', '-H', '-p', '-o', 'name,guid,size,health', pool])
+    topology = output(['/sbin/zpool', 'status', '-LP', pool])
+    datasets = output(['/sbin/zfs', 'list', '-H', '-p', '-r', '-t', 'all', '-o', 'name,guid,mountpoint,mounted', pool])
+    if output(['/sbin/zpool', 'get', '-H', '-o', 'value', 'cachefile', pool]) != 'none':
+        raise ValueError('Plain FreeBSD ZFS pool enabled a system cache file')
+    return decode_zfs_pool(pool, device['bytes'], listing + '\n', topology, datasets + '\n',
+                           file_vdev=device['path'], mounted=mounted)
+
+
+def plain_zfs_observation(claim, row, output):
+    pool = 'lurker_qa_' + claim['transaction']
+    device = plain_md(claim, output)
+    if row['source'] != pool or row['type'] != 'zfs' or set(row['flags']) & {'rw', 'ro'} != {'rw'}:
+        raise ValueError('Plain ZFS mount differs from the original writable dataset')
+    target = claim['mountpoint']
+    mounted = open_mount_directory(target)
+    try:
+        root = mount_root_metadata(os.fstat(mounted))
+        facts = plain_zfs_pool(pool, device, output, mounted=True)
+        if facts != claim['pool'] or (root['uid'], root['mode']) != (0, 0o40755):
+            raise ValueError('Plain ZFS root differs from the original pool, dataset, or owner')
+        if (root != mount_root_metadata(os.lstat(target)) or plain_md(claim, output) != device
+                or plain_mount_row(target, output) != row):
+            raise ValueError('Plain ZFS mount changed during native observation')
+        return {'device': device, 'row': row, 'root': root, 'superblock': facts}
+    finally:
+        os.close(mounted)
+
+
 def plain_fuse_observation(claim, row, output, filesystem):
     device = plain_md(claim, output)
     path = device['path']
@@ -184,6 +215,7 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
     action, transaction = request['action'], request['transaction']
     base = PLAIN_BASE.with_name('plain-' + filesystem)
     prefix = base / transaction
+    pool = 'lurker_qa_' + transaction
     fuse = filesystem in FREEBSD_FUSE_BACKINGS
     image_bytes = HAMMER2_IMAGE_BYTES if filesystem == 'hammer2' else IMAGE_BYTES
     if action == 'prepare':
@@ -218,6 +250,9 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
                 raise ValueError(f'Native {argv[0]} did not complete without diagnostics')
             return value['stdout'].decode('utf-8', 'strict').strip()
 
+        def pool_present():
+            return pool in output(['/sbin/zpool', 'list', '-H', '-o', 'name']).splitlines()
+
         def observe(claim, row):
             if fuse:
                 return plain_fuse_observation(claim, row, output, filesystem)
@@ -225,6 +260,8 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
                 return plain_ext4_observation(claim, row, output)
             if filesystem == 'hammer2':
                 return plain_hammer2_observation(claim, row, output)
+            if filesystem == 'zfs':
+                return plain_zfs_observation(claim, row, output)
             return plain_ufs2_observation(claim, row, output, filesystem=filesystem)
 
         claim_path, opened_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
@@ -273,6 +310,16 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
                 plain_md(claim, output)
                 save_record(claim_path, claim)
                 output(['/usr/local/sbin/mount_hammer2', '-o', 'rw', device + '@DATA', str(target)])
+            elif filesystem == 'zfs':
+                if pool_present():
+                    raise ValueError('Plain FreeBSD ZFS requires a fresh pool name')
+                original = plain_md(claim, output)
+                output(['/sbin/zpool', 'create', '-m', 'legacy', '-o', 'cachefile=none', pool, device])
+                claim['pool'] = plain_zfs_pool(pool, original, output, mounted=False)
+                if plain_md(claim, output) != original:
+                    raise ValueError('Plain FreeBSD ZFS vdev changed before mounting')
+                save_record(claim_path, claim)
+                output(['/sbin/mount', '-t', 'zfs', '-o', 'rw', pool, str(target)])
             else:
                 output(['/sbin/newfs', '-O', filesystem[-1], '-b', '32768', '-f', '4096', device])
                 plain_md(claim, output)
@@ -300,6 +347,14 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
             if (plain_mount_row(str(target), output) is not None or mount_root_metadata(target.lstat()) != claim['underlay']
                     or any(target.iterdir())):
                 raise ValueError('Plain UFS2 backing left a mount or changed its original empty underlay')
+            if filesystem == 'zfs' and pool_present():
+                original = plain_md(claim, output)
+                facts = plain_zfs_pool(pool, original, output, mounted=False)
+                if facts != claim.get('pool', facts) or plain_md(claim, output) != original:
+                    raise ValueError('FreeBSD ZFS pool differs from the original fixture before export')
+                output(['/sbin/zpool', 'export', pool])
+                if pool_present():
+                    raise ValueError('Plain FreeBSD ZFS pool remains imported')
             if claim['unit'] is not None and claim['unit'] in freebsd_md_units(output(['/sbin/mdconfig', '-l'])):
                 plain_md(claim, output)
                 output(['/sbin/mdconfig', '-d', '-u', claim['unit']])
@@ -348,7 +403,7 @@ def administrator_plain_ufs2_source(filesystem='ufs2'):
         mount_root_metadata, mount_unescape, parse_mounts, plain_md, plain_mount_row, require_released_native_sessions,
         decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, plain_ufs2_observation,
         read_plain_md_bytes, plain_ext4_observation, plain_hammer2_data, plain_hammer2_observation,
-        plain_fuse_observation, plain_ufs2_operation))
+        decode_zfs_pool, plain_zfs_pool, plain_zfs_observation, plain_fuse_observation, plain_ufs2_operation))
     source += f'''
 try:
  os.umask(0o077)
