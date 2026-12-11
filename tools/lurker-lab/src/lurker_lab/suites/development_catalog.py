@@ -57,6 +57,7 @@ from .bsd_veracrypt_profile import HOSTS as BSD_VERACRYPT_PROFILE_HOSTS, bsd_ver
 from .bsd_veracrypt_refusal import bsd_veracrypt_refusal_recipe
 from .bsd_destination_refusal import ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_metadata_recipe, macos_image_recipe
+from .macos_image_storage import macos_image_storage_recipe
 from .macos_veracrypt_profile import macos_veracrypt_profile_recipe
 from .veracrypt_listing import VERACRYPT_CIPHERS, VERACRYPT_CREDENTIALS
 from .macos_keyfile_case import macos_keyfile_recipe
@@ -106,7 +107,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "policy", "regression", "implemented",
                       "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-force", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "netbsd-wedge", "dragonfly-abi", "dragonfly-platform", "dragonfly-device",
-                      "macos-images", "macos-reopen", "macos-platform",
+                      "macos-images", "macos-reopen", "macos-platform", "macos-storage",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
                       "bsd-file-storage", "bsd-directory-storage", "bsd-veracrypt-metadata", "dragonfly-luks1-metadata",
@@ -125,7 +126,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "netbsd-wedge-pilot": "netbsd-wedge",
                   "dragonfly-abi-pilot": "dragonfly-abi", "macos-images-pilot": "macos-images",
                   "dragonfly-platform-pilot": "dragonfly-platform", "dragonfly-device-pilot": "dragonfly-device",
-                  "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform",
+                  "macos-reopen-pilot": "macos-reopen", "macos-platform-pilot": "macos-platform", "macos-storage-pilot": "macos-storage",
                   "macos-directory-pilot": "macos-directory", "macos-preferences-pilot": "macos-preferences",
                   "linux-preferences-pilot": "linux-preferences",
                   "linux-directory-pilot": "linux-directory",
@@ -213,7 +214,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("NetBSD development selection requires the NetBSD host")
     if suite in {'dragonfly-platform', 'dragonfly-device'} and set(hosts) != {'dragonflybsd'}:
         raise ValueError('DragonFly platform development requires the DragonFly BSD host')
-    if suite in {"macos-images", "macos-reopen", "macos-platform", "macos-directory", "macos-preferences"} and set(hosts) != {"macos"}:
+    if suite in {"macos-images", "macos-reopen", "macos-platform", "macos-storage", "macos-directory", "macos-preferences"} and set(hosts) != {"macos"}:
         raise ValueError("Mac development selection requires the macOS host")
     if suite == "dragonfly-abi":
         if list(hosts) != ["dragonflybsd"]:
@@ -311,6 +312,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(macos_image_metadata_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
             additions.extend(macos_veracrypt_profile_recipe(cipher, credential) for cipher in VERACRYPT_CIPHERS
                              for credential in VERACRYPT_CREDENTIALS)
+        if suite == 'macos-storage':
+            additions.extend(macos_image_storage_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
         if suite == "macos-reopen":
             additions.extend(macos_reopen_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
             additions.extend(macos_directory_recipe(backend) for backend in MACOS_DIRECTORY_ROUTES)

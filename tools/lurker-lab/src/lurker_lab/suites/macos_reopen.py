@@ -42,7 +42,7 @@ def reopen_boot(lifecycle, label):
     return reported
 
 
-def reopen_payload(lifecycle, label, phase, mount, *, compiled=None):
+def macos_payload_receipt(lifecycle, label, phase, mount, *, compiled=None):
     inputs, case = lifecycle.inputs, lifecycle.case
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError('Mac mounted payload worker differs from the frozen suite tools')
@@ -55,25 +55,37 @@ def reopen_payload(lifecycle, label, phase, mount, *, compiled=None):
         request['compiled'] = compiled
     result = case.operation(label + '-payload', argv, case.work, lifecycle.environment,
                             timeout_seconds=120, control_input=json_bytes(request))
-    observed, matched = {}, False
+    observed = {}
     if result['status'] == 'completed' and not case.retained:
         try:
             with Path(result['log']).open('rb') as stream:
                 packet = stream.read(1024**2 + 1)
             if len(packet) <= 1024**2:
                 observed = load_json(packet)
-                files = {name: {key: record[key] for key in ('bytes', 'sha256')}
-                         for name, record in observed['files'].items()}
-                native = observed['mount']
-                same = native == mount if compiled is not None else (
-                    native['mountpoint'] == mount['mountpoint'] and native['volume_uuid'] == mount['uuid']
-                    and native['source'] == '/dev/' + mount['volume'])
-                matched = (result['exit'] == 0 and observed['status'] == 'PASS' and observed['phase'] == phase
-                           and observed['uid'] == lifecycle.identity.uid and same and files == payload_expectations(phase))
         except (OSError, ValueError, AttributeError, TypeError, KeyError):
-            matched = False
+            observed = {}
     case.add_evidence(label + '-payload-observation', observed)
-    case.check(label + '-payload-matches', matched, argv=argv, exit_value=result['exit'],
+    return result | {'argv': argv}, observed
+
+
+def macos_payload_bound(observed, lifecycle, phase, mount, compiled):
+    native = observed['mount']
+    same = native == mount if compiled is not None else (
+        native['mountpoint'] == mount['mountpoint'] and native['volume_uuid'] == mount['uuid']
+        and native['source'] == '/dev/' + mount['volume'])
+    return observed.get('schema') == 1 and observed['phase'] == phase and observed['uid'] == lifecycle.identity.uid and same
+
+
+def reopen_payload(lifecycle, label, phase, mount, *, compiled=None):
+    result, observed = macos_payload_receipt(lifecycle, label, phase, mount, compiled=compiled)
+    try:
+        files = {name: {key: record[key] for key in ('bytes', 'sha256')}
+                 for name, record in observed['files'].items()}
+        matched = (result['exit'] == 0 and observed['status'] == 'PASS'
+                   and macos_payload_bound(observed, lifecycle, phase, mount, compiled) and files == payload_expectations(phase))
+    except (AttributeError, TypeError, KeyError):
+        matched = False
+    lifecycle.case.check(label + '-payload-matches', matched, argv=result['argv'], exit_value=result['exit'],
                duration_ms=result['duration_ms'], log=result['published_log'])
 
 

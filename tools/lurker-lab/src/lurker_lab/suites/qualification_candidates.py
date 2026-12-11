@@ -45,6 +45,7 @@ SELECTION_HOSTS = {
     "dragonfly-luks1-metadata": {"dragonflybsd"},
     "dragonfly-disk-metadata": {"dragonflybsd"},
     "macos-images": {"macos"},
+    "macos-storage": {"macos"},
     "macos-reopen": {"macos"},
     "macos-platform": {"macos"},
     "macos-directory": {"macos"},

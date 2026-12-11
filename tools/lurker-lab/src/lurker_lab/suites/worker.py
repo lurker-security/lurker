@@ -180,6 +180,8 @@ def required_tools(recipe):
         return {"git", "python", "cc"}
     if operation == 'macos-native-reopen' and recipe['parameters']['backend'] in {'veracrypt', 'gocryptfs', 'cryfs', 'cryptomator'}:
         return {'python', 'cc'}
+    if operation == 'macos-image-storage':
+        return {'python'}
     if operation == 'macos-preferences' and recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only':
         return set()
     if operation == 'macos-veracrypt-keyfile':

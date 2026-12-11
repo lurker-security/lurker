@@ -29,6 +29,22 @@ class QualificationCandidateTests(unittest.TestCase):
     def setUp(self):
         self.registered = {host: supported_operations(host) for host in HOST_IDS}
 
+    def test_mac_native_image_storage_freezes_the_full_workload(self):
+        catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
+        images = [row for row in rows if row['id'] == 'V01']
+        required = {key for key in storage_scope_keys('macos') if '/apfs/inner/file/' in key
+                    and key.split('/')[2] in {'apple', 'apfs'}}
+        self.assertEqual({row['key'] for row in images}, required)
+        for row in images:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['operation'], 'macos-image-storage')
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            checks = row['assertions']
+            self.assertLess(checks.index('write-payload-phase-complete'), checks.index('namespace-move-file-between-parents'))
+            self.assertLess(checks.index('append-payload-phase-complete'), checks.index('verify-original-native-mount'))
+            self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-close-exit'))
+            self.assertIn('installed-source-unchanged', checks)
+
     def test_dragonfly_luks1_profiles_freeze_the_native_cipher_and_authenticate_ufs1(self):
         host = 'dragonflybsd'
         catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='dragonfly-luks1-metadata')
