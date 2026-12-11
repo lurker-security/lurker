@@ -42,6 +42,12 @@ Use `--suite bsd-file-storage` for the two CRYPTO file cases. Use the [OpenBSD h
 
 Standing control `openbsd-exchange-partitions-repeat.LZBd4hSx` verified both formats on separate plain scratch partitions. The follow-up control `openbsd-crypto-exchange-release.Csj112nV` used live CRYPTO with release check `f3b17047`. On each filesystem, the login wrote and renamed a file. After a normal close, the control reopened the CRYPTO device and read the original bytes. The filesystem serial and partition boundaries matched. The control verified that the original mount, CRYPTO disk, vnode, and open device references were gone. It removed the scratch files and released the host lock. The installed CRYPTO cases require a successful native package installation.
 
+## V01 VeraCrypt on NTFS and exFAT
+
+Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite identifies the original file in the private engine's native listing. It checks that the listed vnode covers the volume file in the new auxiliary mount. It checks the inner partition boundaries, filesystem serial, and native writer. Use an explicit VeraCrypt open for the first mount and Auto for the two reopens. After the final close, compare both original header digests and verify that the native inventory and session list match their initial state.
+
+Standing control `openbsd-veracrypt-exchange.DSfuDuqc` tested the native observer on NTFS and exFAT scratch partitions. The partitions used a volume file in an auxiliary FUSE mount. The observer rejected an incorrect volume size on both routes. The login wrote and renamed a file and read back the same bytes. The control unmounted both levels, detached the vnodes, and released the host lock. The installed VeraCrypt cases require a successful native package installation.
+
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
