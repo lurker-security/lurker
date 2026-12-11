@@ -734,7 +734,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V02']
         self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
-                         {'dragonflybsd': 15, 'freebsd': 26, 'netbsd': 4, 'openbsd': 3})
+                         {'dragonflybsd': 15, 'freebsd': 26, 'netbsd': 5, 'openbsd': 3})
         self.assertEqual({row['key'] for row in routes if row['host'] == 'freebsd'}, {
             key for key in storage_scope_keys('freebsd') if '/V02/' in key
             and key.split('/')[3] in {'ufs1', 'ufs2', 'ext4', 'hammer2', 'zfs', 'exfat', 'ntfs'}
@@ -756,6 +756,12 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn('plain-ext4-backing', netbsd_ext4['assertions'])
         self.assertIn('plain-ext4-retired', netbsd_ext4['assertions'])
         self.assertNotIn('ntfs-prerequisites-ready', netbsd_ext4['assertions'])
+        [netbsd_hammer2] = [row for row in routes if row['host'] == 'netbsd' and '/hammer2/' in row['key']]
+        hammer2_recipe = catalog['recipes'][netbsd_hammer2['recipe_sha256']]
+        self.assertEqual(hammer2_recipe['parameters']['filesystem'], 'hammer2')
+        self.assertEqual(required_capabilities(hammer2_recipe), {'host.netbsd-fuse'})
+        self.assertIn('plain-hammer2-backing', netbsd_hammer2['assertions'])
+        self.assertIn('plain-hammer2-retired', netbsd_hammer2['assertions'])
         [openbsd_ntfs] = [row for row in routes if row['host'] == 'openbsd' and '/ntfs/' in row['key']]
         openbsd_recipe = catalog['recipes'][openbsd_ntfs['recipe_sha256']]
         self.assertEqual(openbsd_recipe['parameters']['filesystem'], 'ntfs')

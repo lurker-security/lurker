@@ -19,7 +19,7 @@ from .netbsd_cryfs_mapping import cryfs_mount_matches
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_ntfs_case import admit_ntfs
 from .netbsd_plain_ffs import (NETBSD_PLAIN_BACKINGS, NETBSD_PLAIN_EXT4_FORMAT, NETBSD_PLAIN_EXT4_MOUNT,
-                               administrator_netbsd_plain_ffs_source)
+                               NETBSD_PLAIN_HAMMER2_TOOLS, administrator_netbsd_plain_ffs_source)
 
 
 OPERATION = 'netbsd-preferences'
@@ -61,12 +61,13 @@ class NetBSDPreferences(DirectoryPreferences):
                 raise ValueError('NetBSD preferences require native executable sudo')
             self.sudo = identity.sudo
             self.admin = administrator_python()
-            if self.filesystem == 'ext4':
-                for tool in (NETBSD_PLAIN_EXT4_FORMAT[0], NETBSD_PLAIN_EXT4_MOUNT):
-                    if not os.access(root_path(tool), os.X_OK):
-                        raise ValueError('NetBSD ext4 backing requires executable native tools')
+            tools = {'ext4': (NETBSD_PLAIN_EXT4_FORMAT[0], NETBSD_PLAIN_EXT4_MOUNT),
+                     'hammer2': NETBSD_PLAIN_HAMMER2_TOOLS}.get(self.filesystem, ())
+            for tool in tools:
+                if not os.access(root_path(tool), os.X_OK):
+                    raise ValueError(f'NetBSD {self.filesystem} backing requires executable native tools')
         except (OSError, ValueError) as error:
-            backing = self.filesystem if self.filesystem in {'ext4', 'ntfs'} else 'ffs'
+            backing = self.filesystem if self.filesystem in {'ext4', 'ntfs', 'hammer2'} else 'ffs'
             capability = f'netbsd.plain-{backing}-tools'
             case.block('setup', {'capability': capability, 'filesystem': self.filesystem, 'problem': str(error)})
         self.program = administrator_netbsd_plain_ffs_source(self.filesystem)
@@ -78,13 +79,13 @@ class NetBSDPreferences(DirectoryPreferences):
 
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
-        if self.filesystem in {'ext4', 'ntfs'}:
+        if self.filesystem in {'ext4', 'ntfs', 'hammer2'}:
             backing = self.backing['backing']
             row = backing['mount']
             native = self.probe.read_mount(row['target'])
             if (native['source'] != row['source'] or native['filesystem'] != row['type'] or native['readonly'] is not False
                     or native['root'] != backing['root'] or native['mount_id'] == current['mount_id']):
-                raise ValueError('NetBSD backing descriptor differs from the original writable FUSE mount')
+                raise ValueError('NetBSD backing descriptor differs from the original writable mount')
         if (self.cipher is None or mount_root_metadata(self.vault.lstat()) != self.cipher
                 or current['root']['uid'] != self.identity.uid or current['fsid_authority'] != 'descriptor'
                 or not cryfs_mount_matches(current, str(self.vault))):

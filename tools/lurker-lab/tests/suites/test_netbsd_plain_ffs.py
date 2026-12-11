@@ -58,3 +58,32 @@ class PlainNetBSDBackingControls(unittest.TestCase):
               self.assertRaisesRegex(ValueError, 'host socket buffer limit')):
             backing.netbsd_plain_ffs_operation(request, filesystem='ntfs')
         allocate.assert_not_called()
+
+    def test_hammer2_mount_requires_the_original_writable_data_filesystem(self):
+        claim = {'unit': 'vnd0', 'mountpoint': '/work/backing', 'filesystem': 'hammer2'}
+        root = '/dev/dk1 on / type ffs (local)\n'
+        other = '/dev/vnd1d@DATA on /other type hammer2 (local)\n'
+        native = '/dev/vnd0d@DATA on /work/backing type hammer2 (local)\n'
+        self.assertEqual(backing.plain_ffs_mount(claim, root + other + native), {
+            'source': '/dev/vnd0d@DATA', 'target': '/work/backing', 'type': 'hammer2', 'flags': ['local'],
+        })
+        for wrong in (native.replace('vnd0d', 'vnd2d'), native.replace('@DATA', '@OTHER'),
+                      native.replace('(local)', '(local, read-only)'),
+                      native + native.replace('@DATA on /work/backing', '@OTHER on /alternate')):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, 'assigned writable vnode'):
+                backing.plain_ffs_mount(claim, root + other + wrong)
+
+    def test_hammer2_checks_capacity_before_allocating_a_vnode_file(self):
+        owner = {'uid': 1001}
+        request = {'schema': 1, 'lock': owner, 'transaction': '4' * 32, 'action': 'prepare'}
+        capacity = SimpleNamespace(f_bavail=200000, f_frsize=4096)
+        with (patch.object(backing.platform, 'system', return_value='NetBSD'),
+              patch.object(backing.platform, 'machine', return_value='amd64'),
+              patch.object(backing, 'guard_owner', return_value=owner),
+              patch.object(backing.os, 'statvfs', return_value=capacity),
+              patch.object(backing, 'root_directory') as allocate):
+            result = backing.netbsd_plain_ffs_operation(request, filesystem='hammer2')
+        self.assertEqual(result['status'], 'blocked')
+        self.assertEqual(result['required_bytes'], 1024**3)
+        self.assertEqual(result['available_bytes'], capacity.f_bavail * capacity.f_frsize)
+        allocate.assert_not_called()

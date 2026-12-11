@@ -16,6 +16,7 @@ from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
+from .hammer2_data import HAMMER2_UUID, plain_hammer2_data
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
@@ -32,10 +33,13 @@ from .netbsd_storage_release import netbsd_storage_released
 
 NETBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/netbsd-plain-ffs'
 NETBSD_PLAIN_FFS_BYTES = 512 * 1024**2
-NETBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'ntfs')
+NETBSD_PLAIN_HAMMER2_BYTES = 1024**3
+NETBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'ntfs', 'hammer2')
 NETBSD_PLAIN_NTFS = 'puffs|perfuse|fuseblk'
 NETBSD_PLAIN_EXT4_FORMAT = ('/usr/pkg/sbin/mke2fs', '-t', 'ext4', '-F', '-b', '4096', '-O', '^64bit,^metadata_csum,^orphan_file')
 NETBSD_PLAIN_EXT4_MOUNT = '/usr/pkg/bin/fuse-ext2'
+NETBSD_PLAIN_HAMMER2_TOOLS = ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2',
+                             '/usr/local/sbin/hammer2')
 
 
 def plain_ffs_vnode_idle(unit, output):
@@ -50,11 +54,12 @@ def plain_ffs_mount(claim, output):
     device = '/dev/' + claim['unit'] + 'd'
     filesystem = claim.get('filesystem', 'ufs2')
     ext4 = filesystem == 'ext4'
-    source = '/dev/puffs' if ext4 else device
-    native_type = {'ntfs': NETBSD_PLAIN_NTFS, 'ext4': 'puffs|' + device}.get(filesystem, 'ffs')
+    hammer2 = filesystem == 'hammer2'
+    source = {'ext4': '/dev/puffs', 'hammer2': device + '@DATA'}.get(filesystem, device)
+    native_type = {'ntfs': NETBSD_PLAIN_NTFS, 'ext4': 'puffs|' + device, 'hammer2': 'hammer2'}.get(filesystem, 'ffs')
     rows = parse_native_mounts(output, 'NetBSD')
     selected = [row for row in rows if row['target'] == target or row['source'] == device
-                or ext4 and row['type'] == native_type]
+                or ext4 and row['type'] == native_type or hammer2 and row['source'].startswith(device + '@')]
     if any(row['target'].startswith(target + '/') for row in rows):
         raise ValueError('NetBSD plain FFS fixture has an unexpected nested mount')
     if not selected:
@@ -138,6 +143,27 @@ def plain_fuse_observation(claim, mount, output):
         os.close(descriptor)
 
 
+def plain_hammer2_observation(claim, mount, output):
+    if mount is None:
+        raise ValueError('NetBSD plain HAMMER2 fixture has no mounted backing')
+    vnode = plain_ffs_vnode(claim)
+    target = claim['mountpoint']
+    descriptor = open_mount_directory(target)
+    try:
+        root = mount_root_metadata(os.fstat(descriptor))
+        tool = [NETBSD_PLAIN_HAMMER2_TOOLS[2], '-s', target]
+        facts = {'filesystem': 'hammer2', 'pfs_fsid': output([*tool, 'pfs-fsid', 'DATA']).strip(),
+                 'cluster_uuid': output([*tool, 'pfs-clid', 'DATA']).strip()}
+        if facts != claim['data'] or (root['uid'], root['mode']) != (0, 0o40755):
+            raise ValueError('NetBSD HAMMER2 DATA differs from its original formatted identity')
+        if (root != mount_root_metadata(Path(target).lstat())
+                or plain_ffs_vnode(claim) != vnode or plain_ffs_mount(claim, output(['/sbin/mount'])) != mount):
+            raise ValueError('NetBSD plain HAMMER2 backing changed during observation')
+        return {'vnode': vnode, 'mount': mount, 'root': root, 'superblock': facts}
+    finally:
+        os.close(descriptor)
+
+
 def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     if (filesystem not in NETBSD_PLAIN_BACKINGS or platform.system() != 'NetBSD' or platform.machine() not in {'amd64', 'x86_64'}
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
@@ -149,8 +175,10 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     action, transaction = request['action'], request['transaction']
     ntfs = filesystem == 'ntfs'
     fuse = filesystem in {'ext4', 'ntfs'}
+    hammer2 = filesystem == 'hammer2'
+    image_bytes = NETBSD_PLAIN_HAMMER2_BYTES if hammer2 else NETBSD_PLAIN_FFS_BYTES
     base = Path(NETBSD_PLAIN_FFS_BASE)
-    prefix = (base.with_name('netbsd-plain-' + filesystem) if fuse else base) / transaction
+    prefix = (base.with_name('netbsd-plain-' + filesystem) if fuse or hammer2 else base) / transaction
     if action == 'prepare':
         if ntfs:
             tool = str(root_path('/sbin/sysctl'))
@@ -160,9 +188,9 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                 raise ValueError('NetBSD plain NTFS requires the host socket buffer limit')
         space = os.statvfs(prefix.parent.parent)
         free = space.f_bavail * space.f_frsize
-        if free < NETBSD_PLAIN_FFS_BYTES:
+        if free < image_bytes:
             return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(prefix.parent.parent),
-                    'required_bytes': NETBSD_PLAIN_FFS_BYTES, 'available_bytes': free}
+                    'required_bytes': image_bytes, 'available_bytes': free}
         root_directory(prefix.parent, 0o755)
         prefix.mkdir(mode=0o711)
         prefix.chmod(0o711)
@@ -191,16 +219,19 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
         def idle(unit):
             return plain_ffs_vnode_idle(unit, output(['/usr/sbin/vndconfig', '-l', unit]))
 
-        observe = plain_fuse_observation if fuse else plain_ffs_observation
+        observe = {'ext4': plain_fuse_observation, 'ntfs': plain_fuse_observation,
+                   'hammer2': plain_hammer2_observation}.get(filesystem, plain_ffs_observation)
         claim_path, mounted_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
         if action == 'prepare':
             unit = next((name for name in device_units('vnd') if idle(name)), None)
             if unit is None:
                 raise ValueError('NetBSD has no available native vnode unit')
+            if hammer2 and not re.search(r'^hammer2\s', output(['/sbin/modstat']), re.M):
+                output(['/sbin/modload', 'hammer2'])
             backing.mkdir(mode=0o700)
             file = os.open(image, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
             try:
-                os.ftruncate(file, NETBSD_PLAIN_FFS_BYTES)
+                os.ftruncate(file, image_bytes)
                 os.fsync(file)
                 source = storage_source_record(os.fstat(file))
             finally:
@@ -219,13 +250,13 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                 root_path(NETBSD_PLAIN_EXT4_FORMAT[0])
                 if query([*NETBSD_PLAIN_EXT4_FORMAT, str(image)])['exit'] != 0:
                     raise ValueError('NetBSD plain ext4 format failed')
-            else:
-                output(['/sbin/newfs', '-F', '-O', filesystem[-1], '-S', '512', '-s', str(NETBSD_PLAIN_FFS_BYTES // 512),
+            elif not hammer2:
+                output(['/sbin/newfs', '-F', '-O', filesystem[-1], '-S', '512', '-s', str(image_bytes // 512),
                         '-b', '32768', '-f', '4096', str(image)])
             if storage_source_record(image.lstat()) != source or not idle(unit):
                 raise ValueError('NetBSD image or unallocated vnode changed before attach')
             output(['/usr/sbin/vndconfig', '-c', unit, str(image)])
-            plain_ffs_vnode(claim)
+            vnode = plain_ffs_vnode(claim)
             device = '/dev/' + unit + 'd'
             if fuse:
                 if ntfs:
@@ -239,6 +270,13 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                 deadline = time.monotonic() + 5
                 while plain_ffs_mount(claim, output(['/sbin/mount'])) is None and time.monotonic() < deadline:
                     time.sleep(0.1)
+            elif hammer2:
+                formatter, mounter, _ = NETBSD_PLAIN_HAMMER2_TOOLS
+                claim['data'] = plain_hammer2_data(output([formatter, '-L', 'DATA', '-s', '1g', device]))
+                if plain_ffs_vnode(claim) != vnode:
+                    raise ValueError('NetBSD HAMMER2 vnode changed during format')
+                save_record(claim_path, claim)
+                output([mounter, '-o', 'rw', device + '@DATA', str(backing)])
             else:
                 options = ['-o', 'log'] if filesystem == 'ufs1' else []
                 output(['/sbin/mount', '-t', 'ffs', *options, device, str(backing)])
@@ -304,12 +342,14 @@ def administrator_netbsd_plain_ffs_source(filesystem='ufs2'):
     source += f'NETBSD_PLAIN_FFS_BASE={NETBSD_PLAIN_FFS_BASE!r}\nNETBSD_PLAIN_FFS_BYTES={NETBSD_PLAIN_FFS_BYTES}\n'
     source += f'NETBSD_PLAIN_BACKINGS={NETBSD_PLAIN_BACKINGS!r}\nNETBSD_PLAIN_NTFS={NETBSD_PLAIN_NTFS!r}\n'
     source += f'NETBSD_PLAIN_EXT4_FORMAT={NETBSD_PLAIN_EXT4_FORMAT!r}\nNETBSD_PLAIN_EXT4_MOUNT={NETBSD_PLAIN_EXT4_MOUNT!r}\n'
+    source += f'NETBSD_PLAIN_HAMMER2_BYTES={NETBSD_PLAIN_HAMMER2_BYTES}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
+    source += f'NETBSD_PLAIN_HAMMER2_TOOLS={NETBSD_PLAIN_HAMMER2_TOOLS!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query, netbsd_fixture_query, bsd_active_references,
                  parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, vnode_backing_identity, device_units,
                  ffs_superblock_identity, netbsd_storage_released, plain_ffs_vnode_idle, plain_ffs_mount,
                  plain_ffs_vnode, plain_ffs_observation, decode_ext4_superblock, decode_ntfs_boot_sector,
-                 plain_fuse_observation, netbsd_plain_ffs_operation)
+                 plain_fuse_observation, plain_hammer2_data, plain_hammer2_observation, netbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += f'''
 try:
