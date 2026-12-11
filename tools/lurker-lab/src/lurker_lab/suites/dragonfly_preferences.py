@@ -1,4 +1,4 @@
-"""Run R02 with the installed DragonFly directory engines on plain HAMMER2."""
+"""Run DragonFly directory cases with the installed engines on plain backing."""
 
 import os
 import platform
@@ -12,7 +12,8 @@ from .directory_profile import directory_profile_recipe
 
 from .directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
                                     directory_wrong_credential_recipe)
-from .dragonfly_plain_hammer2 import administrator_dragonfly_plain_backing_source
+from .dragonfly_plain_fuse import DRAGONFLY_PLAIN_FUSE
+from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS, administrator_dragonfly_plain_backing_source
 from .dragonfly_plain_partition import administrator_dragonfly_plain_partition_source
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .mount_paths import mount_root_metadata
@@ -32,14 +33,14 @@ def dragonfly_preferences_recipe(backend):
 
 
 def dragonfly_directory_lifecycle_recipe(backend, filesystem='hammer2', *, assigned=False):
-    if backend not in DIRECTORY_ENGINES or filesystem not in ('hammer2', 'ufs1') or (assigned and filesystem != 'hammer2'):
+    if backend not in DIRECTORY_ENGINES or filesystem not in DRAGONFLY_PLAIN_BACKINGS or (assigned and filesystem != 'hammer2'):
         raise ValueError('DragonFly V02 requires an assigned native directory engine and backing')
     base = directory_preferences_recipe('dragonflybsd', backend, filesystem, OPERATION)
     if assigned:
         base.update(key=base['key'].replace('/file-backed-dir/', '/device-backed-dir/'), fixture='assigned-gpt-partition')
         base['parameters']['assigned_partition'] = True
     recipe = bsd_directory_lifecycle_recipe(base)
-    if filesystem == 'ufs1':
+    if filesystem != 'hammer2':
         recipe['parameters']['filesystem'] = filesystem
     return recipe
 
@@ -64,6 +65,11 @@ class DragonFlyPreferences(DirectoryPreferences):
                 raise ValueError('DragonFly preferences require native executable sudo')
             self.sudo = identity.sudo
             self.admin = administrator_python()
+            if self.filesystem in DRAGONFLY_PLAIN_FUSE:
+                formatter, driver = DRAGONFLY_PLAIN_FUSE[self.filesystem]
+                for executable in (formatter[0], driver):
+                    if not os.access(root_path(executable), os.X_OK):
+                        raise ValueError('DragonFly FUSE backing requires executable native tools')
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'dragonfly.{self.filesystem}-preferences-tools', 'problem': str(error)})
         self.program = (administrator_dragonfly_plain_partition_source() if assignment is not None

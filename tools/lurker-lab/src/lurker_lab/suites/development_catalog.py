@@ -22,6 +22,7 @@ from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe)
+from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from .dragonfly_preferences import dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
@@ -390,7 +391,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             elif host == 'dragonflybsd':
                 additions.append(dragonfly_go_replacement_recipe())
                 additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
-                                 for filesystem in ('hammer2', 'ufs1') for backend in DIRECTORY_ENGINES)
+                                 for filesystem in DRAGONFLY_PLAIN_BACKINGS for backend in DIRECTORY_ENGINES)
             elif host == 'netbsd':
                 additions.extend(netbsd_directory_lifecycle_recipe(filesystem) for filesystem in NETBSD_PLAIN_BACKINGS)
             else:
@@ -406,7 +407,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1', assigned=assigned)
                              for assigned in (False, True))
             additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
-                             for filesystem in ('hammer2', 'ufs1') for backend in DIRECTORY_ENGINES)
+                             for filesystem in DRAGONFLY_PLAIN_BACKINGS for backend in DIRECTORY_ENGINES)
             additions.extend(dragonfly_directory_lifecycle_recipe(backend, assigned=True) for backend in DIRECTORY_ENGINES)
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
