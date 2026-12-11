@@ -75,3 +75,7 @@ Read the current value with `/sbin/sysctl -n kern.sbmax`. If the value is too
 small, have the host administrator set it and make the setting persistent in
 `/etc/sysctl.conf`. Keep a larger value if the host already uses one. Check the
 value again before you run the NTFS cases.
+
+## Desktop test prerequisites
+
+Provide Xvfb and xauth from the native X11 installation, and xdotool for tests that send keyboard or pointer input. The setup tool prepares the standard root-owned `/tmp/.X11-unix` directory with mode `1777`. Verify the `setting.netbsd.x11-directory` capability after setup or a reboot. The test runner starts its own authenticated display as the test login.
