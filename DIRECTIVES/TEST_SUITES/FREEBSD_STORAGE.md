@@ -134,9 +134,9 @@ Require a separate actual installed-product run before qualification.
 Use `lurker-test pilot --host freebsd --suite storage` with the site, repository, and commit options.
 This selection includes B01–B06, E01, S01, S03, and S04.
 Use the frozen GELI/UFS2 recipes and all four pinned storage inputs.
-Run B04 on the native host. Require B05 before either storage case.
+In this build pilot, run B04 once on FreeBSD. Both storage cases use the installation verified by B05. For a later product-only run, use the same FreeBSD package under the [saved-candidate procedure](ROUND.md#test-an-existing-candidate).
 Keep source-test failures visible. They must not cancel an independent build or installed case.
-Require B06 to restore the initial package state after native fixture release.
+In the build pilot, require B06 to restore the initial package state after native fixture release.
 Use the normal collector and offline reporter. A component control or preserved build admission does not prove a full round.
 
 A profile result does not authorize attach, detach, unmount, or removal.
