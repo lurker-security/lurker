@@ -33,6 +33,11 @@ BACKENDS = {
 }
 
 
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
 def fsync(path):
     descriptor = os.open(path, os.O_RDONLY)
     try:
@@ -152,7 +157,7 @@ def main():
         payload = b"committed-before-storage-fault\x00" * 256
         write_synced(mountpoint / "committed-file", payload)
         with closing(sqlite3.connect(mountpoint / "committed.sqlite")) as db:
-            assert db.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+            require(db.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal", "SQLite WAL is unavailable")
             db.execute("PRAGMA synchronous=FULL")
             db.execute("CREATE TABLE records (id INTEGER PRIMARY KEY, payload BLOB)")
             db.execute("INSERT INTO records VALUES (1, ?)", (payload,))
@@ -168,10 +173,10 @@ def main():
             if args.leave_one_block:
                 space = os.statvfs(backing)
                 remaining = (space.f_bavail - 1) * space.f_frsize
-                assert 0 < remaining <= size
+                require(0 < remaining <= size, "Backing size cannot leave exactly one block")
                 while remaining:
                     written = stream.write(b"\x00" * min(remaining, 65536))
-                    assert written > 0
+                    require(written > 0, "Backing filler write made no progress")
                     remaining -= written
             else:
                 try:
@@ -179,12 +184,12 @@ def main():
                         stream.write(b"\x00" * 65536)
                     raise RuntimeError("Bounded backing writes did not reach a storage limit")
                 except OSError as error:
-                    assert error.errno == expected_errno
+                    require(error.errno == expected_errno, "Backing filler returned an unexpected error")
                     result["fill_errno"] = error.errno
         space = os.statvfs(backing)
         result["remaining_backing_bytes"] = space.f_bavail * space.f_frsize
         if args.leave_one_block:
-            assert space.f_bavail == 1, "The append must start with exactly one backing block free"
+            require(space.f_bavail == 1, "The append must start with exactly one backing block free")
         phase = "mounted-write-fault"
         try:
             if args.fault in ("rename", "close"):
@@ -202,7 +207,7 @@ def main():
                     result["write_accepted_bytes"] = 0
                     while pending:
                         written = stream.write(pending)
-                        assert written > 0, "Mounted write made no progress"
+                        require(written > 0, "Mounted write made no progress")
                         result["write_accepted_bytes"] += written
                         pending = pending[written:]
                     operation = "fsync"
@@ -244,13 +249,15 @@ def main():
         CLI_TEST.terminal([cli, "mount", "--type", kind, str(vault), str(mountpoint)], [secret])
         if append:
             result["append_prefix_after_reopen"] = check_prefix(scratch, scratch_payload)
-        assert (mountpoint / "committed-file").read_bytes() == payload, "Previously committed file changed"
+        require((mountpoint / "committed-file").read_bytes() == payload, "Previously committed file changed")
         with closing(sqlite3.connect((mountpoint / "committed.sqlite").as_uri() + "?mode=rw", uri=True)) as db:
-            assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-            assert db.execute("SELECT payload FROM records WHERE id=1").fetchone()[0] == payload
+            require(db.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "SQLite integrity check failed")
+            require(db.execute("SELECT payload FROM records WHERE id=1").fetchone() == (payload,),
+                    "Original committed row changed")
             if args.backend is None and args.fault != "close":
-                assert (mountpoint / "resumed-file").read_bytes() == resumed
-                assert db.execute("SELECT payload FROM records WHERE id=2").fetchone()[0] == resumed
+                require((mountpoint / "resumed-file").read_bytes() == resumed, "Resumed file changed after reopening")
+                require(db.execute("SELECT payload FROM records WHERE id=2").fetchone() == (resumed,),
+                        "Resumed committed row changed")
                 result["resumed_commits_preserved"] = True
         result["committed_baseline_preserved"] = True
         phase = "final-close"
@@ -258,24 +265,28 @@ def main():
         phase = "verify-full-storage-result"
         failed_close = args.fault == "close" or (append and result["full_close_exit"] != 0)
         if failed_close:
-            assert result["full_close_exit"] != 0, "Closing with an unflushed directory while full must not report success"
-            assert "backend close failed" in result["full_close_diagnostic"], "Close failure must be explicit"
+            require(result["full_close_exit"] != 0,
+                    "Closing with an unflushed directory while full must not report success")
+            require("backend close failed" in result["full_close_diagnostic"], "Close failure must be explicit")
             archives = []
             registry = Path(f"/tmp/lurker-folders-{os.geteuid()}")
             for directory in registry.glob("failed-session-*"):
                 record = directory / "session.json"
                 if record.is_file() and json.loads(record.read_text())["source"] == str(vault):
                     status = json.loads((directory / "backend-result.json").read_text())
-                    assert status["signal"] is not None or status["code"] != 0
+                    require(status["signal"] is not None or status["code"] != 0,
+                            "Archived backend exit does not show a failure")
                     archives.append(str(directory))
-            assert len(archives) == 1, "Unclean close must retain the real backend exit status"
+            require(len(archives) == 1, "Unclean close must retain the real backend exit status")
             result["failure_evidence"] = archives[0]
             result["outcome"] = "unclean-exit-reported-and-previous-commits-preserved"
         if args.fault != "close":
             if append:
-                assert result["append_prefix_after_reopen"]["matches"], "Committed prefix unavailable or changed after reopen"
-            assert result.get("write_errno") == expected_errno, "Mounted write must report the real full-storage errno"
-            assert result["close_exit"] == 0, "Backend did not recover a clean close after restoring space"
+                require(result["append_prefix_after_reopen"]["matches"],
+                        "Committed prefix unavailable or changed after reopen")
+            require(result.get("write_errno") == expected_errno,
+                    "Mounted write must report the real full-storage errno")
+            require(result["close_exit"] == 0, "Backend did not recover a clean close after restoring space")
             if not failed_close:
                 result["outcome"] = "storage-error-returned-and-clean-close-recovered"
         result["status"] = "passed"
