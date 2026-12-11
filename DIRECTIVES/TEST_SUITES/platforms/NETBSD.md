@@ -91,6 +91,12 @@ Use `--suite bsd-directory-storage` for the CryFS case on plain HAMMER2. Supply 
 
 Standing control `netbsd-hammer2-backing-fixture.Wb7jGNLR` used suite code from `28741280`. The login moved and read the fixed data. The held mount descriptor and the native mount table reported the same writable HAMMER2 mount. The script unmounted the volume, detached the vnode, and found no live references to the image. It released the host lock. The installed CryFS case still requires a native package run.
 
+## V02 plain ZFS backing
+
+Use `--suite bsd-directory-storage` for the CryFS case on plain ZFS. Supply the native ZFS module and tools. The script checks for 512 MiB of free space. It creates one pool on the vnode that holds the original image. The pool has one dataset, no persistent cache file, and a mountpoint set to `legacy`. The script checks the pool GUID, dataset GUID, and writable mount. It unmounts the dataset and exports the original pool before it detaches the vnode.
+
+Standing control `netbsd-zfs-backing-fixture.9fZWucsk` used suite code from `2e7fe066`. The login moved and read the fixed data. The held descriptor and native mount table reported the same writable ZFS mount. The script exported the pool, detached the vnode, found no live references, and released the host lock. The installed CryFS case still requires a native package run.
+
 ## V02 plain NTFS backing
 
 Use `--suite bsd-directory-storage` for the installed CryFS case on plain NTFS. Supply the [native NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs). The script checks the socket buffer limit before it allocates a fixture. It formats a private 512 MiB image and attaches it to one vnode disk. It verifies the image inode, writable perfuse mount, login ownership, and NTFS serial. The script runs the fixed payload and namespace sequence inside the CryFS vault. It checks access for both accounts. It closes the CryFS mount, unmounts NTFS, and verifies that the original vnode releases the image.
