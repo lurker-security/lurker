@@ -85,7 +85,8 @@ def netbsd_ntfs_case(case, inputs, identity, state, archive, owner):
         opened = observe("observe-open-write", "original-cgd-ntfs-mount")
         chain = opened["state"]["current_chain"]
         case.check("original-cgd-ntfs-mount", chain["source"] == bound["source"]
-                   and chain["profile"] == bound["profile"] and chain["ntfs"]["type"] == "ntfs")
+                   and chain["profile"] == bound["profile"] and chain["ntfs"]["type"] == "ntfs"
+                   and chain["ntfs"]["within_slice"] is True)
         if namespace:
             cryfs_namespace(case, inputs, cli, fixture, payloads)
             close_cryfs_backing(case, cli, fixture, image, target)
