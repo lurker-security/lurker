@@ -55,6 +55,16 @@ class FreeBSDStorageReleaseControls(unittest.TestCase):
         self.assertEqual(self.calls, [['/sbin/mdconfig', '-l'], ['/usr/bin/fstat', '-m', str(self.image), str(self.root),
                                       str(self.root / 'mnt')], ['/sbin/mdconfig', '-l']])
 
+    def test_plain_release_requires_the_explicit_original_image_size(self):
+        size = 1024**3
+        os.truncate(self.image, size)
+        claim = self.claim | {'source': control.storage_source_record(self.image.stat())}
+        for wrong in (None, 536870912, size + 1):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                control.freebsd_storage_unreferenced(claim, self.query, image_bytes=wrong)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(control.freebsd_storage_unreferenced(claim, self.query, image_bytes=size)['kernel_mds'], 0)
+
     def test_keyfile_release_requires_absence_of_the_original_native_session(self):
         registry = self.root / 'sessions'
         registry.mkdir(mode=0o700)

@@ -33,7 +33,7 @@ def require_released_native_sessions(*targets):
                 raise ValueError('A FreeBSD native session still refers to the original fixture')
 
 
-def freebsd_storage_unreferenced(claim, query):
+def freebsd_storage_unreferenced(claim, query, *, image_bytes=None):
     import os
     from pathlib import Path
     import platform
@@ -42,10 +42,14 @@ def freebsd_storage_unreferenced(claim, query):
         raise ValueError('FreeBSD source retirement requires its original administrator claim')
     owner = guard_owner(claim['lock'])
     source = claim['source']
+    if image_bytes is None:
+        image_bytes = freebsd_geli_image_bytes(claim.get('profile_filesystem'))
+    if type(image_bytes) is not int or not 512 <= image_bytes < 2**63 or image_bytes % 512:
+        raise ValueError('FreeBSD source retirement has an invalid expected image size')
     if (not isinstance(source, dict) or set(source) != {'device', 'inode', 'mode', 'uid', 'gid', 'links', 'bytes'}
             or any(type(value) is not int or not 0 <= value < 2**64 for value in source.values())
             or not source['inode'] or source['mode'] != stat.S_IFREG | 0o600 or source['links'] != 1
-            or source['uid'] != owner['uid'] or source['bytes'] != freebsd_geli_image_bytes(claim.get('profile_filesystem'))):
+            or source['uid'] != owner['uid'] or source['bytes'] != image_bytes):
         raise ValueError('FreeBSD source retirement lacks its original private regular file')
     paths = [claim[name] for name in ('image', 'source_parent', 'mountpoint')]
     for path in paths:
