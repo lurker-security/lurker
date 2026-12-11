@@ -10,6 +10,7 @@ from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .mount_paths import open_mount_directory
 from .mount_probe import case_mount_probe
+from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE, OPENBSD_FIXTURE_SCOPE, administrator_openbsd_fixture_source
@@ -33,6 +34,12 @@ class OpenBSDStorageFixture(StorageFixture):
             raise ValueError('OpenBSD storage fixture requires its native assigned login and recipe')
         case.guard()
         root_path(identity.sudo, single=True)
+        if filesystem in OPENBSD_EXCHANGE_TOOLS:
+            try:
+                for tool in OPENBSD_EXCHANGE_TOOLS[filesystem]:
+                    root_path(tool)
+            except (OSError, ValueError):
+                case.block('setup', {'capability': 'native-openbsd-' + filesystem + '-tools'})
         self.case, self.inputs, self.identity = case, inputs, identity
         self.environment, self.owner = dict(environment), load_json(json_bytes(owner))
         self.filesystem = filesystem or 'ufs2'

@@ -14,6 +14,7 @@ from .native_probe import NativeProbeTimeout, native_query
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, VNDIOCGET, ffs1_identity, ffs2_identity, node_identity,
                                      raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_crypto_release import openbsd_crypto_released
+from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_writer
 from .openbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_storage import parse_disks, vnode_nodes
@@ -22,8 +23,7 @@ from .openbsd_storage_fixture import openbsd_fixture_queries
 
 OPENBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/obsd-ffs'
 OPENBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ntfs')
-OPENBSD_NTFS_FORMAT = '/usr/local/sbin/mkntfs'
-OPENBSD_NTFS_MOUNT = '/usr/local/bin/ntfs-3g'
+OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT = OPENBSD_EXCHANGE_TOOLS['ntfs']
 PLAIN_FFS_BYTES = 64 * 1024**2
 PLAIN_FFS_SECTORS = PLAIN_FFS_BYTES // 512
 PLAIN_FFS_OFFSET = 64
@@ -42,17 +42,7 @@ def openbsd_plain_ffs_label(unit, output, *, partitioned):
 
 
 def openbsd_plain_ntfs_daemon(block, mountpoint, options, native):
-    heading, *rows = native(['/usr/bin/fstat', block]).splitlines()
-    fields = rows[0].split() if len(rows) == 1 else []
-    if (heading.split()[:4] != ['USER', 'CMD', 'PID', 'FD'] or len(fields) != 10
-            or fields[:2] != ['root', 'ntfs-3g'] or not fields[2].isascii()
-            or not fields[2].isdigit() or int(fields[2]) <= 0 or fields[-3] != 'rw' or fields[-1] != block):
-        raise ValueError('OpenBSD NTFS does not have one native writer for the original vnode')
-    pid = fields[2]
-    argv = native(['/bin/ps', '-ww', '-p', pid, '-o', 'uid=,args=']).split()
-    if argv != ['0', OPENBSD_NTFS_MOUNT, '-o', options, block, mountpoint]:
-        raise ValueError('OpenBSD NTFS writer does not serve the assigned mountpoint')
-    return int(pid)
+    return openbsd_exchange_writer(OPENBSD_NTFS_MOUNT, block, mountpoint, options, native)
 
 
 def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
@@ -296,7 +286,8 @@ def administrator_openbsd_plain_ffs_source(filesystem='ufs2'):
                  parse_native_mounts, parse_disks, vnode_nodes, storage_source_record, mount_root_metadata,
                  open_mount_directory, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
                  raw_ffs1_identity, raw_ffs2_identity, observe_openbsd_mount, openbsd_crypto_released,
-                 decode_ntfs_boot_sector, openbsd_plain_ffs_label, openbsd_plain_ntfs_daemon, openbsd_plain_ffs_operation)
+                 decode_ntfs_boot_sector, openbsd_plain_ffs_label, openbsd_exchange_writer,
+                 openbsd_plain_ntfs_daemon, openbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '\nOPENBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'
     source += '''

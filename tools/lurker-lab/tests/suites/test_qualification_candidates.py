@@ -29,6 +29,23 @@ class QualificationCandidateTests(unittest.TestCase):
     def setUp(self):
         self.registered = {host: supported_operations(host) for host in HOST_IDS}
 
+    def test_openbsd_crypto_exchange_files_use_the_full_native_payload(self):
+        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='bsd-file-storage')
+        required = {key for key in storage_scope_keys('openbsd') if '/softraid/' in key and '/inner/file/' in key
+                    and key.split('/')[3] in {'ntfs', 'exfat'}}
+        selected = [row for row in rows if row['key'] in required]
+        self.assertEqual({row['key'] for row in selected}, required)
+        self.assertEqual(len(selected), 2)
+        for row in selected:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            filesystem = row['key'].split('/')[3]
+            self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'fuse')
+            self.assertEqual(recipe['parameters']['filesystem_option'], filesystem)
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            checks = row['assertions']
+            self.assertLess(checks.index('namespace-rename-file'), checks.index('payload-verify-source-chain-stable'))
+            self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('cleanup-complete'))
+
     def test_mac_native_image_storage_freezes_the_full_workload(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         images = [row for row in rows if row['id'] == 'V01' and row['key'].split('/')[2] in {'apple', 'apfs'}]
@@ -720,7 +737,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 39)
+        self.assertEqual(len(routes), len(hosts) + 41)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
                          {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs', 'xfs', 'btrfs'})
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},

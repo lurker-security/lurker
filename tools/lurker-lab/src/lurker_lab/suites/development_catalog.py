@@ -91,6 +91,7 @@ from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_directory_li
 from .netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
+from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe, openbsd_preferences_recipe
 from .openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS
 from .openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
@@ -389,6 +390,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(freebsd_guardian_storage_recipe(backend, filesystem) for backend in FREEBSD_GUARDIAN_BACKENDS
                                  for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS)
             if host == 'openbsd':
+                additions.extend(bsd_file_lifecycle_recipe(host, filesystem=kind) for kind in OPENBSD_EXCHANGE_TOOLS)
                 additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
             if host == 'dragonflybsd':
                 additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)

@@ -46,8 +46,9 @@ class StorageCommandControls(unittest.TestCase):
     def test_create_selects_the_assigned_backend_and_inner_filesystem(self):
         for host, backend, filesystem in (("ubuntu", "luks", "ufs1"), ("fedora", "luks", "ufs2"),
                                           ("freebsd", "geli", "ufs1"), ("freebsd", "geli", "exfat"),
-                                          ("freebsd", "geli", "ntfs"), ("netbsd", "cgd", "ufs1"),
-                                          ("openbsd", "softraid", "ufs1")):
+                                          ("freebsd", "geli", "ntfs"), ("freebsd", "geli", "ext4"),
+                                          ("netbsd", "cgd", "ufs1"), ("openbsd", "softraid", "ufs1"),
+                                          ("openbsd", "softraid", "ntfs"), ("openbsd", "softraid", "exfat")):
             base = (host, "/installed/lurker")
             paths = ("/private/image", "/fixture/mount")
             self.assertEqual(storage_cli_command(*base, "create", *paths, filesystem=filesystem),
@@ -56,7 +57,7 @@ class StorageCommandControls(unittest.TestCase):
             self.assertEqual(storage_cli_command(*base, "open-append", *paths, filesystem=filesystem),
                              storage_cli_command(*base, "open-append", *paths))
         with self.assertRaises(ValueError):
-            storage_cli_command("freebsd", "/installed/lurker", "create", *paths, filesystem="ext4")
+            storage_cli_command("freebsd", "/installed/lurker", "create", *paths, filesystem="apfs")
 
     def test_luks1_block_file_create_keeps_both_cli_selections(self):
         binary, image, target = '/installed/lurker', '/private/image', '/fixture/mount'

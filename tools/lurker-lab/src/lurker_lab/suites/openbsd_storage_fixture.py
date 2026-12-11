@@ -14,14 +14,18 @@ from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
 from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
+from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
-from .openbsd_crypto_chain import crypto_volume, native_mount_record, observe_openbsd_crypto_chain
+from .openbsd_crypto_chain import crypto_volume, native_mount_record, observe_openbsd_crypto_chain, openbsd_crypto_exchange_disk
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity, node_identity, raw_ffs1_identity, raw_ffs2_identity,
                                      raw_node, vnode_backing_identity)
 from .openbsd_crypto_release import openbsd_crypto_released
+from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,
+                                          openbsd_exchange_writer)
 from .openbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .openbsd_mount import observe_openbsd_mount
 from .openbsd_storage import parse_disks, vnode_nodes
@@ -86,7 +90,7 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
     opens = {'observe-open-' + phase for phase in OPENBSD_FIXTURE_PHASES}
     closes = {'observe-close-' + phase for phase in OPENBSD_FIXTURE_PHASES}
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire', 'observe-payload'} | opens | closes
-    if (filesystem not in ('ufs1', 'ufs2') or filesystem == 'ufs1' and configured_close
+    if (filesystem not in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS) or filesystem != 'ufs2' and configured_close
             or not isinstance(request, dict) or type(request.get('schema')) is not int or request['schema'] != 1
             or not isinstance(request.get('action'), str) or request['action'] not in actions
             or not isinstance(request.get('transaction'), str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
@@ -118,7 +122,7 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
                  'mountpoint': str(mountpoint), 'source': None, 'profile': None, 'configured_close': configured_close,
                  'source_parent_identity': mount_root_metadata(source.lstat()),
                  'mountpoint_identity': mount_root_metadata(mountpoint.lstat())}
-        if filesystem == 'ufs1':
+        if filesystem != 'ufs2':
             claim['filesystem'] = filesystem
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_filesystem': None, 'current_chain': None}
@@ -180,10 +184,10 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
         elif action in opens:
             openbsd_fixture_image(claim)
             chain = observe_openbsd_crypto_chain(claim, request['expected_mount'], query)
-            filesystem = chain['ffs']
-            if state['original_filesystem'] is not None and state['original_filesystem'] != filesystem:
-                raise ValueError('OpenBSD reopen mounted a different FFSv2 filesystem')
-            state.update(status='open', original_filesystem=filesystem, current_chain=chain)
+            original = chain[filesystem if filesystem in OPENBSD_EXCHANGE_TOOLS else 'ffs']
+            if state['original_filesystem'] is not None and state['original_filesystem'] != original:
+                raise ValueError('OpenBSD reopen mounted a different original filesystem')
+            state.update(status='open', original_filesystem=original, current_chain=chain)
         elif action in closes:
             openbsd_fixture_image(claim)
             release = openbsd_crypto_released(claim, state['current_chain'], query)
@@ -210,21 +214,22 @@ def openbsd_fixture_operation(request, *, configured_close=False, filesystem='uf
 
 
 def administrator_openbsd_fixture_source(*, configured_close=False, filesystem='ufs2'):
-    if filesystem not in ('ufs1', 'ufs2') or filesystem == 'ufs1' and configured_close:
+    if filesystem not in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS) or filesystem != 'ufs2' and configured_close:
         raise ValueError('OpenBSD fixture requires its assigned native filesystem')
     source = ('import fcntl,hashlib,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
               'from contextlib import contextmanager\nfrom pathlib import Path\n_probe_children=[]\n')
     constants = {'OPENBSD_FIXTURE_BASE': OPENBSD_FIXTURE_BASE, 'OPENBSD_FIXTURE_SCOPE': OPENBSD_FIXTURE_SCOPE,
                  'OPENBSD_FIXTURE_PHASES': OPENBSD_FIXTURE_PHASES, 'CONFIGURED_CLOSE': configured_close,
                  'OPENBSD_FILESYSTEM': filesystem, 'FFS1_OFFSET': FFS1_OFFSET, 'FFS2_OFFSET': FFS2_OFFSET,
-                 'SUPERBLOCK_SIZE': SUPERBLOCK_SIZE}
+                 'SUPERBLOCK_SIZE': SUPERBLOCK_SIZE, 'OPENBSD_EXCHANGE_TOOLS': OPENBSD_EXCHANGE_TOOLS}
     source += ''.join(f'{name}={value!r}\n' for name, value in constants.items())
     source += 'VND_QUERY=struct.Struct("@1024siIQ")\nVNDIOCGET=0xc0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3\n'
     functions = (unique_object, reject_constant, json_bytes, load_json, root_path, root_directory, boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query, bsd_active_references, parse_native_mounts, parse_disks, vnode_nodes,
                  storage_source_record, open_mount_directory, mount_root_metadata, node_identity, raw_node, vnode_backing_identity,
                  ffs1_identity, ffs2_identity, raw_ffs1_identity, raw_ffs2_identity, observe_openbsd_mount,
-                 crypto_volume, native_mount_record, observe_openbsd_crypto_chain,
+                 decode_ntfs_boot_sector, decode_exfat_boot_sector, openbsd_exchange_extent, openbsd_exchange_writer,
+                 openbsd_exchange_filesystem, crypto_volume, openbsd_crypto_exchange_disk, native_mount_record, observe_openbsd_crypto_chain,
                  openbsd_crypto_released, openbsd_fixture_directories, openbsd_fixture_image, openbsd_fixture_queries,
                  openbsd_fixture_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)

@@ -16,6 +16,7 @@ from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
+from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
                                       NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, stable_storage_chain)
 
@@ -72,6 +73,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
             profile = OPENBSD_CONFIGURED_CLOSE
         elif fixture.claim.get('filesystem') == 'ufs1':
             profile = OPENBSD_FFS1
+        elif fixture.filesystem in OPENBSD_EXCHANGE_TOOLS:
+            profile = f'installed-openbsd-{fixture.filesystem}-v1'
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, DragonFlyStorageFixture):
         profile = 'installed-dragonfly-sqlite-v1' if sqlite else 'installed-dragonfly-storage-v1'

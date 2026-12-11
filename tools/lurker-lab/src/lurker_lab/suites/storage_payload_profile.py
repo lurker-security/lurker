@@ -5,6 +5,7 @@ from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
 from .linux_storage_identity import stable_linux_filesystem
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
 
 SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1', 'installed-netbsd-sqlite-v1',
@@ -16,6 +17,7 @@ NETBSD_FAT32 = 'installed-netbsd-fat32-v1'
 NETBSD_DISKLABEL_PROFILES = {f'installed-netbsd-{kind}-v1': kind for kind in CGD_DISKLABEL_MOUNTS}
 OPENBSD_CONFIGURED_CLOSE = 'installed-openbsd-configured-close-v1'
 OPENBSD_FFS1 = 'installed-openbsd-ufs1-v1'
+OPENBSD_EXCHANGE_PROFILES = {f'installed-openbsd-{kind}-v1': kind for kind in OPENBSD_EXCHANGE_TOOLS}
 DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 DRAGONFLY_HAMMER2 = 'installed-dragonfly-hammer2-v1'
 DRAGONFLY_FUSE_PROFILES = {f'installed-dragonfly-{kind}-v1': kind for kind in DRAGONFLY_ENCRYPTED_FUSE}
@@ -58,6 +60,7 @@ def storage_payload_profile(name):
         NETBSD_CONFIGURED_CLOSE: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         'installed-openbsd-storage-v1': ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
         OPENBSD_FFS1: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
+        **{name: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'fuse', False) for name in OPENBSD_EXCHANGE_PROFILES},
         OPENBSD_CONFIGURED_CLOSE: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
         'installed-dragonfly-storage-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
         DRAGONFLY_CONFIGURED_CLOSE: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
@@ -95,6 +98,8 @@ def storage_payload_profile(name):
         policy['inner_filesystem'] = 'ufs1'
     if name in FREEBSD_MD_PROFILES:
         policy['inner_filesystem'] = FREEBSD_MD_PROFILES[name]
+    if name in OPENBSD_EXCHANGE_PROFILES:
+        policy['inner_filesystem'] = OPENBSD_EXCHANGE_PROFILES[name]
     if name == NETBSD_FFS1 or name in NETBSD_DISKLABEL_PROFILES:
         policy['inner_filesystem'] = 'ufs1' if name == NETBSD_FFS1 else NETBSD_DISKLABEL_PROFILES[name]
     if name == DRAGONFLY_HAMMER2:
@@ -114,7 +119,7 @@ def stable_storage_chain(value):
         return value if isinstance(value.get('filesystem'), dict) else None
     if value.get('system') in {'FreeBSD', 'NetBSD', 'OpenBSD'}:
         names = {'FreeBSD': set(FREEBSD_GELI_FILESYSTEMS), 'NetBSD': {'ffs', *CGD_DISKLABEL_MOUNTS},
-                 'OpenBSD': {'ffs'}}[value['system']]
+                 'OpenBSD': {'ffs', *OPENBSD_EXCHANGE_TOOLS}}[value['system']]
         native = names & value.keys()
         if len(native) != 1 or not isinstance(value[next(iter(native))], dict) or 'btrfs' in value:
             return None

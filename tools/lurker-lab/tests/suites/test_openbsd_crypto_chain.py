@@ -32,6 +32,21 @@ class ChainObservationTests(unittest.TestCase):
             with self.subTest(listing=wrong), self.assertRaises(ValueError):
                 chain.crypto_volume(wrong, "sd2")
 
+    def test_fuse_crypto_disk_uses_the_original_vnode_identity(self):
+        unwanted = BIOCTL.splitlines(keepends=True)[1:]
+        packet = BIOCTL + ''.join(unwanted).replace('sd2', 'sd9').replace('vnd3', 'vnd4')
+        source = {'device': 21, 'inode': 77}
+
+        def vnode(unit):
+            return {'source_device': 21, 'source_inode': 77 if unit == 'vnd3' else 90}
+
+        self.assertEqual(chain.openbsd_crypto_exchange_disk(packet, source, vnode), 'sd2')
+        for inode in (16, 20):
+            with self.subTest(inode=inode), self.assertRaises(ValueError):
+                chain.openbsd_crypto_exchange_disk(packet, source | {'inode': inode}, vnode)
+        with self.assertRaises(ValueError):
+            chain.openbsd_crypto_exchange_disk(packet.replace('vnd4', 'vnd3'), source, vnode)
+
     def test_mount_requires_agreement_between_root_observer_and_native_table(self):
         expected = MOUNT_PROOF | {"mount_id": "fsid:" + FSID}
         native = MOUNT_PROOF | {"fsid": FSID}
@@ -67,7 +82,7 @@ class ChainObservationTests(unittest.TestCase):
                 return node if path == Path("/dev/sd2a") else original_lstat(path)
 
             vnode = {"source_device": source["device"], "source_inode": source["inode"]}
-            query = mock.Mock(return_value=BIOCTL)
+            query = mock.Mock(return_value={'exit': 0, 'stdout': BIOCTL, 'stderr': ''})
             with mock.patch.object(Path, "lstat", lstat), \
                  mock.patch.object(chain, "root_path", side_effect=lambda value, *_args: Path(value)), \
                  mock.patch.object(chain, "native_mount_record", return_value={"mount_id": FSID}) as mount, \

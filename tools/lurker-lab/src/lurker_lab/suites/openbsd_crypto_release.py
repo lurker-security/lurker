@@ -54,6 +54,8 @@ def openbsd_crypto_released(claim, chain, query, *, additional_paths=()):
     paths = [claim['source_parent'], mountpoint, *additional_paths]
     if source is not None:
         paths.append(claim['image'])
+    if chain is not None and 'writer_pid' in chain:
+        paths.append('/dev/' + disk + 'a')
     processes = bsd_active_references(paths, query, 'OpenBSD')
     if processes['processes']:
         raise ValueError('OpenBSD native processes still reference the closed fixture')
