@@ -1,7 +1,7 @@
 import unittest
 
-from lurker_lab.suites.bsd_desktop_trace import (freebsd_mismatch_interval, openbsd_text_matches, root_source,
-                                                 separate_trace_interval, trace_interval)
+from lurker_lab.suites.bsd_desktop_trace import (freebsd_mismatch_interval, freebsd_storage_interval, openbsd_text_matches,
+                                                 root_source, separate_trace_interval, trace_interval)
 
 
 def control(shell, helper):
@@ -63,6 +63,27 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
             changed = before.replace(f'412 300002 sh NAMI "{helper}"', replacement)
             with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, 'different pathname'):
                 freebsd_mismatch_interval(changed + self.body + after, 413, '/bin/sh', helper)
+
+    def test_storage_trace_requires_helper_path_and_exit_in_each_phase(self):
+        helper = '/usr/local/bin/lurker-helper'
+
+        def execution(pid, old_name, name, path):
+            return (f'{pid} 300001 {old_name} CALL execve(0x1,0x2,0x3)\n'
+                    f'{pid} 300001 {old_name} NAMI "{path}"\n'
+                    f'{pid} 300001 {name} RET execve JUSTRETURN\n{pid} 300001 {name} CALL _exit(0)\n')
+
+        first = execution(80, 'ktrace', 'true', '/usr/bin/true')
+        second = execution(81, 'ktrace', 'true', '/usr/bin/true')
+        opened = execution(82, 'lurker-desktop', 'lurker-helper', helper)
+        closed = execution(83, 'lurker-desktop', 'lurker-helper', helper)
+        markers = [('open-append', 80), ('close-append', 81)]
+        proof = freebsd_storage_interval(first + opened + second + closed + self.body, 413, markers, helper)
+        self.assertEqual(proof['phases'], [{'name': phase, 'executions': 1} for phase, _ in markers])
+        for body in (opened + first + second + closed,
+                     first + opened + second + closed.replace(helper, '/tmp/lurker-helper'),
+                     first + opened + second + closed.replace('83 300001 lurker-helper CALL _exit(0)\n', '')):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                freebsd_storage_interval(body + self.body, 413, markers, helper)
 
 
 class NetBSDDesktopTraceTests(unittest.TestCase):
