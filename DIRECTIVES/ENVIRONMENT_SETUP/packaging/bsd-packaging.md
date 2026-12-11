@@ -77,6 +77,10 @@ only for a locally built artifact with verified provenance in a disposable
 test. The wrapper creates artifacts and declares dependencies without
 installing them or changing administrator policy.
 
+OpenBSD records the base-system loader at `/usr/libexec/ld.so` as an external
+dependency. Verify that exact canonical file on the native host. Check root
+ownership, write permissions, and the recorded SHA-256 digest before packaging.
+
 During tests, keep the package database and install prefix both isolated.
 OpenBSD `pkg_add -B` relocates payload paths and needs an explicit
 `PKG_DBDIR` for database isolation. Seed the alternate root with the
