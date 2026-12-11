@@ -84,9 +84,10 @@ class NetBSDStorageFixture(StorageFixture):
     def validate_response(self, action, value):
         state = value["state"]
         required = {"schema", "status", "next_phase", "sequence", "pending_action", "ffs_id", "current_chain"}
+        optional = {"release", "ntfs_id"} if self.filesystem == "ntfs" else {"release"}
         if (value["claim"].get("filesystem", "ffs") != self.filesystem
                 or value["claim"].get("configured_close", False) is not self.configured_close
-                or not required <= set(state) <= required | {"release"} or type(state["schema"]) is not int or state["schema"] != 1
+                or not required <= set(state) <= required | optional or type(state["schema"]) is not int or state["schema"] != 1
                 or type(state["sequence"]) is not int or not 1 <= state["sequence"] < 1000000
                 or action != "inspect" and state["pending_action"] is not None):
             raise ValueError("NetBSD response lacks its original fixture observation")
@@ -96,3 +97,5 @@ class NetBSDStorageFixture(StorageFixture):
             chain = state["current_chain"]
             if not isinstance(chain, dict) or json_bytes(chain.get("mount")) != json_bytes(self.observed_mount):
                 raise ValueError("NetBSD mounted response differs from the held caller descriptor")
+            if self.filesystem == 'ntfs' and state.get('ntfs_id') != chain['ntfs']['filesystem_id']:
+                raise ValueError('NetBSD mounted response differs from the original NTFS identity')

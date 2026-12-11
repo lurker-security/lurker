@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_cgd_chain import cgd_backing_unit, cgd_source_chain, observe_mounted_cgd
+from lurker_lab.suites.netbsd_cgd_chain import cgd_backing_unit, cgd_ntfs_identity, cgd_source_chain, observe_mounted_cgd
 
 
 class NetBSDCgdChainTests(unittest.TestCase):
@@ -72,7 +72,7 @@ class NetBSDCgdChainTests(unittest.TestCase):
                       "filesystem": "puffs|perfuse|fuseblk", "readonly": False, "fsid_authority": "descriptor",
                       "root": {"device": 96764}}
         claim = {"mountpoint": mountpoint, "image": "/work/image", "lock": {"boot": "123"},
-                 "source": {"device": 25, "inode": 100}, "profile": {"verification": "disklabel"}}
+                 "source": {"device": 25, "inode": 100, "bytes": 512 * 1024**2}, "profile": {"verification": "disklabel"}}
         devices = {
             "cgd0a": SimpleNamespace(st_mode=stat.S_IFBLK, st_uid=0, st_rdev=os.makedev(20, 0)),
             "rcgd0a": SimpleNamespace(st_mode=stat.S_IFCHR, st_uid=0, st_rdev=os.makedev(81, 0)),
@@ -86,12 +86,15 @@ class NetBSDCgdChainTests(unittest.TestCase):
         def query(argv):
             return {"stdout": outputs[tuple(argv)], "exit": 0, "stderr": ""}
 
-        with (patch("lurker_lab.suites.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
+        facts = {"raw_partition": "/dev/rcgd0a", "type": "ntfs", "filesystem_id": "1234567890abcdef"}
+        with (patch("lurker_lab.suites.netbsd_cgd_chain.cgd_ntfs_identity", return_value=facts) as read,
+              patch("lurker_lab.suites.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
               patch("lurker_lab.suites.netbsd_cgd_chain.Path.lstat", autospec=True, side_effect=lambda path: devices[path.name]),
               patch("lurker_lab.suites.netbsd_cgd_chain.vnode_backing_identity",
                     return_value={"unit": "vnd1", "source_device": 25, "source_inode": 100})):
             value = observe_mounted_cgd(claim, descriptor, query, filesystem="ntfs")
-            self.assertEqual(value["ntfs"], {"raw_partition": "/dev/rcgd0a", "type": "ntfs"})
+            self.assertEqual(value["ntfs"], facts)
+            read.assert_called_once_with('/dev/rcgd0a', devices['rcgd0a'], 512 * 1024**2)
             self.assertEqual(value["cgd"]["path"], "/dev/cgd0d")
             with self.assertRaisesRegex(ValueError, "native CGD"):
                 observe_mounted_cgd(claim, descriptor | {"source": "/dev/cgd0d"}, query, filesystem="ntfs")
@@ -100,3 +103,29 @@ class NetBSDCgdChainTests(unittest.TestCase):
             outputs[("/usr/sbin/fstyp", "-u", "/dev/rcgd0a")] = "ext2fs\n"
             with self.assertRaisesRegex(ValueError, "partition is not NTFS"):
                 observe_mounted_cgd(claim, descriptor, query, filesystem="ntfs")
+
+    def test_ntfs_boot_sector_belongs_to_the_original_raw_slice(self):
+        import struct
+
+        raw = '/dev/rcgd0a'
+        node = SimpleNamespace(st_mode=stat.S_IFCHR, st_uid=0, st_rdev=os.makedev(81, 0), st_dev=9, st_ino=18)
+        image_bytes = 512 * 1024**2
+        sector = bytearray(512)
+        sector[3:11] = b'NTFS    '
+        sector[510:512] = b'\x55\xaa'
+        struct.pack_into('<HB', sector, 11, 512, 8)
+        struct.pack_into('<QQQ', sector, 0x28, image_bytes // 512 - 2048 - 1, 4, 100)
+        struct.pack_into('<Q', sector, 0x48, 0x1234567890abcdef)
+        with (patch('lurker_lab.suites.netbsd_cgd_chain.os.open', return_value=73),
+              patch('lurker_lab.suites.netbsd_cgd_chain.os.close') as close,
+              patch('lurker_lab.suites.netbsd_cgd_chain.os.fstat', return_value=node),
+              patch('lurker_lab.suites.netbsd_cgd_chain.os.pread', return_value=bytes(sector)) as read,
+              patch('lurker_lab.suites.netbsd_cgd_chain.Path.lstat', return_value=node) as current):
+            result = cgd_ntfs_identity(raw, node, image_bytes)
+            self.assertEqual(result['filesystem_id'], '1234567890abcdef')
+            self.assertEqual(result['raw_partition'], raw)
+            read.assert_called_once_with(73, 512, 0)
+            close.assert_called_once_with(73)
+            current.return_value = SimpleNamespace(**(vars(node) | {'st_ino': 99}))
+            with self.assertRaisesRegex(ValueError, 'changed during'):
+                cgd_ntfs_identity(raw, node, image_bytes)
