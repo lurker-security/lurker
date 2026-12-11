@@ -7,6 +7,7 @@ import platform
 import re
 import stat
 import struct
+import subprocess
 
 from .bsd_mounts import parse_native_mounts
 from .fat32_identity import decode_fat32_boot_sector
@@ -17,28 +18,36 @@ from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import root_path
+from .netbsd_zfs_backing import netbsd_cgd_zfs_device, netbsd_zfs_identity
 
 
 CGD_DISKLABEL_MOUNTS = {'ntfs': 'puffs|perfuse|fuseblk', 'fat32': 'msdos', 'hammer2': 'hammer2',
-                       'ext4': 'puffs', 'exfat': 'puffs'}
+                       'ext4': 'puffs', 'exfat': 'puffs', 'zfs': 'zfs'}
 CGD_REFUSE_FILESYSTEMS = ('ext4', 'exfat')
-CGD_EXTENT_CHECK_FILESYSTEMS = ('ntfs', *CGD_REFUSE_FILESYSTEMS)
+CGD_EXTENT_CHECK_FILESYSTEMS = ('ntfs', 'zfs', *CGD_REFUSE_FILESYSTEMS)
 CGD_HAMMER2_FILE_MIB = 1032
 CGD_HAMMER2_MIN_BYTES = 1025 * 1024**2
 NETBSD_HAMMER2_TOOLS = ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2', '/usr/local/sbin/hammer2')
 NETBSD_EXT4_TOOLS = ('/usr/pkg/sbin/mke2fs', '/usr/pkg/bin/fuse-ext2')
 NETBSD_EXFAT_TOOLS = ('/usr/pkg/sbin/mkexfatfs', '/usr/pkg/sbin/mount.exfat')
+NETBSD_CGD_ZFS_TOOLS = ('/sbin/zpool', '/sbin/zfs', '/sbin/mount_zfs', '/usr/sbin/zdb')
 
 
 def require_netbsd_cgd_tools(case, filesystem):
-    tools = {'hammer2': NETBSD_HAMMER2_TOOLS, 'ext4': NETBSD_EXT4_TOOLS, 'exfat': NETBSD_EXFAT_TOOLS}[filesystem]
+    tools = {'hammer2': NETBSD_HAMMER2_TOOLS, 'ext4': NETBSD_EXT4_TOOLS, 'exfat': NETBSD_EXFAT_TOOLS,
+             'zfs': NETBSD_CGD_ZFS_TOOLS}[filesystem]
     try:
         for tool in map(Path, tools):
             # pkgsrc can supply mount.exfat as a link to mount.exfat-fuse.
             root_path(tool.parent, True)
             if not os.access(root_path(tool.resolve(strict=True)), os.X_OK):
                 raise ValueError(f'NetBSD {filesystem} requires executable native tools')
-    except (OSError, ValueError) as error:
+        if filesystem == 'zfs':
+            result = subprocess.run([root_path('/sbin/modstat')], stdin=subprocess.DEVNULL, capture_output=True,
+                                    timeout=10, env={'LC_ALL': 'C'})
+            if result.returncode or result.stderr or not re.search(rb'^zfs\s+vfs\s', result.stdout, re.M):
+                raise ValueError('NetBSD requires the native ZFS filesystem module')
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         case.block('setup', {'capability': f'netbsd.{filesystem}-tools', 'problem': str(error)})
 
 
@@ -89,8 +98,13 @@ def cgd_source_chain(output, unit, source):
     return {"unit": unit, "path": "/dev/" + unit + "d", "cipher": "aes-xts", "backing": vnode}
 
 
-def cgd_mount_names(unit, filesystem):
+def cgd_mount_names(unit, filesystem, pool=None):
     device = '/dev/' + unit + ('a' if filesystem in CGD_DISKLABEL_MOUNTS else 'd')
+    if filesystem == 'zfs':
+        provider, _ = netbsd_cgd_zfs_device(pool)
+        if str(provider) != device:
+            raise ValueError('NetBSD ZFS pool imports a different CGD slice')
+        return pool, 'zfs'
     if filesystem in CGD_REFUSE_FILESYSTEMS:
         return '/dev/puffs', 'puffs|' + device
     source = device + '@DATA' if filesystem == 'hammer2' else device
@@ -98,7 +112,7 @@ def cgd_mount_names(unit, filesystem):
 
 
 def disklabel_mount_record(rows, descriptor, filesystem, unit):
-    expected_source, expected_type = cgd_mount_names(unit, filesystem)
+    expected_source, expected_type = cgd_mount_names(unit, filesystem, descriptor['source'] if filesystem == 'zfs' else None)
     matches = [row for row in rows if row["target"] == descriptor["mountpoint"]]
     if (descriptor["system"] != "NetBSD" or descriptor["filesystem"] != expected_type
             or descriptor['source'] != expected_source or descriptor["fsid_authority"] != "descriptor"
@@ -154,7 +168,7 @@ def cgd_ext4_identity(data, raw, provider_bytes, output):
                     'within_slice': 0 <= slice_bytes - facts['filesystem_bytes'] < facts['block_bytes']}
 
 
-def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpoint=None, output=None):
+def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpoint=None, output=None, pool=None):
     if (filesystem not in CGD_DISKLABEL_MOUNTS or type(provider_bytes) is not int
             or not 64 * 1024**2 <= provider_bytes <= 0xffffffff * 512 or provider_bytes % 512
             or not stat.S_ISCHR(raw_info.st_mode) or raw_info.st_uid != 0 or raw_info.st_mode & 0o022
@@ -187,6 +201,16 @@ def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpo
             facts.update(slice_bytes=slice_bytes, within_slice=slice_bytes - declared_bytes in {0, 512})
         elif filesystem == 'hammer2':
             facts = cgd_hammer2_identity(os.pread(descriptor, 512, 0), raw, provider_bytes, mountpoint, output)
+        elif filesystem == 'zfs':
+            slice_bytes = cgd_slice_extent(raw, provider_bytes, 'ZFS', output)
+            provider, link = netbsd_cgd_zfs_device(pool)
+            if '/dev/r' + provider.name != raw:
+                raise ValueError('NetBSD ZFS pool imports a different CGD slice')
+            facts = netbsd_zfs_identity(pool, provider_bytes, (provider.name, str(provider), str(link)), output, mounted=True)
+            if netbsd_cgd_zfs_device(pool) != (provider, link):
+                raise ValueError('NetBSD ZFS import link changed during observation')
+            facts.update(filesystem_id=f"{int(facts['pool_guid']):016x}{int(facts['dataset_guid']):016x}",
+                         pool=pool, slice_bytes=slice_bytes, within_slice=facts['filesystem_bytes'] <= slice_bytes)
         else:
             facts = decode_fat32_boot_sector(os.pread(descriptor, 512, 0), slice_bytes)
         if not int(facts['filesystem_id'].replace('-', ''), 16):
@@ -209,7 +233,9 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     refuse = filesystem in CGD_REFUSE_FILESYSTEMS
     prefix = r'puffs\|/dev/' if refuse else '/dev/'
     suffix = '@DATA' if filesystem == 'hammer2' else ''
-    native_name = descriptor['filesystem'] if refuse else descriptor['source']
+    pool = descriptor['source'] if filesystem == 'zfs' else None
+    native_name = str(netbsd_cgd_zfs_device(pool)[0]) if pool is not None else (
+        descriptor['filesystem'] if refuse else descriptor['source'])
     match = re.fullmatch(prefix + r"(cgd(?:0|[1-9][0-9]{0,4}))" + partition + suffix, native_name)
     if match is None:
         raise ValueError("NetBSD caller descriptor does not name a native CGD file mapping")
@@ -237,7 +263,7 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     raw_info = Path(raw).lstat()
     if (not stat.S_ISBLK(block.st_mode) or not stat.S_ISCHR(raw_info.st_mode)
             or block.st_uid != 0 or raw_info.st_uid != 0
-            or (filesystem not in {'ntfs', 'hammer2', *CGD_REFUSE_FILESYSTEMS} and block.st_rdev != descriptor['root']['device'])
+            or (filesystem not in {'hammer2', *CGD_EXTENT_CHECK_FILESYSTEMS} and block.st_rdev != descriptor['root']['device'])
             or os.minor(block.st_rdev) != os.minor(raw_info.st_rdev)):
         raise ValueError("Native NetBSD CGD device nodes differ from the caller descriptor")
     if is_ffs:
@@ -245,14 +271,14 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
         version = "ufs1" if filesystem == "ufs1" else "ufs2"
         identity = {"ffs": ffs_superblock_identity(observe([str(dumpfs), "-s", raw]), raw, filesystem=version),
                     "wapbl": True}
-    elif refuse or filesystem == 'hammer2':
+    elif refuse or filesystem in {'hammer2', 'zfs'}:
         target = descriptor['mountpoint']
         held = open_mount_directory(target)
         try:
             if mount_root_metadata(os.fstat(held)) != descriptor['root']:
                 raise ValueError('NetBSD CGD mount root differs from the login descriptor')
             identity = {filesystem: cgd_partition_identity(raw, raw_info, claim['source']['bytes'], filesystem,
-                                                          mountpoint=target, output=observe)}
+                                                          mountpoint=target, output=observe, pool=pool)}
             if mount_root_metadata(Path(target).lstat()) != descriptor['root']:
                 raise ValueError('NetBSD CGD mount root changed during observation')
         finally:

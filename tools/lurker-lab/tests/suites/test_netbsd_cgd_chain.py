@@ -258,3 +258,24 @@ class NetBSDCgdChainTests(unittest.TestCase):
             self.assertTrue(netbsd_chain_matches(chain, claim, 'original'))
             facts['within_slice'] = False
             self.assertFalse(netbsd_chain_matches(chain, claim, 'original'))
+
+    def test_zfs_caller_proof_requires_both_guids_and_the_original_slice(self):
+        pool = 'lurker_42-1234-0'
+        capacity = 512 * 1024**2
+        claim = {'image': '/work/image', 'mountpoint': '/work/mnt', 'filesystem': 'zfs',
+                 'source': {'uid': 9, 'gid': 9, 'device': 10, 'inode': 11, 'bytes': capacity},
+                 'profile': {'sidecar': {'uid': 9, 'gid': 9, 'device': 10, 'inode': 12}}}
+        cgd = {'path': '/dev/cgd0d', 'unit': 'cgd0', 'cipher': 'aes-xts',
+               'backing': {'authority': 'VNDIOCGET', 'source_device': 10, 'source_inode': 11}}
+        mount = {'mountpoint': '/work/mnt', 'fsid_authority': 'descriptor', 'readonly': False,
+                 'source': pool, 'filesystem': 'zfs'}
+        facts = {'filesystem': 'zfs', 'type': 'zfs', 'pool': pool, 'pool_guid': '123', 'dataset_guid': '456',
+                 'filesystem_id': '000000000000007b00000000000001c8', 'raw_partition': '/dev/rcgd0a',
+                 'slice_bytes': capacity - 1024**2, 'filesystem_bytes': 504 * 1024**2, 'within_slice': True}
+        chain = claim | {'system': 'NetBSD', 'boot': 'original', 'cgd': cgd, 'mount': mount, 'zfs': facts}
+        with patch('lurker_lab.suites.netbsd_storage_smoke.netbsd_backend_matches', return_value=True):
+            self.assertTrue(netbsd_chain_matches(chain, claim, 'original'))
+            for modified in ({'pool_guid': '321'}, {'dataset_guid': '654'}, {'filesystem_bytes': capacity},
+                             {'raw_partition': '/dev/rcgd1a'}, {'pool': 'lurker_43-1234-0'}):
+                with self.subTest(modified=modified):
+                    self.assertFalse(netbsd_chain_matches(chain | {'zfs': facts | modified}, claim, 'original'))

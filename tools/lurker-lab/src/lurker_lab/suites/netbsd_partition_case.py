@@ -78,6 +78,7 @@ class NetBsdPartitionCase:
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.owner = owner
         self.partition = self.parameters = self.mapping = None
+        self.pool = None
         self.binary = installed_candidate(case, state)
         self.environment = private_environment(case, inputs)
         self.sudo = [str(root_path(identity.sudo, single=True)), '-n', '--']
@@ -86,6 +87,8 @@ class NetBsdPartitionCase:
     def observe(self, action, label, *, cleanup=False):
         request = {'schema': 1, 'action': action, 'lock': self.owner, 'transaction': self.transaction,
                    'assignment': self.assignment, 'partition': self.partition, 'parameters': self.parameters}
+        if self.filesystem == 'zfs':
+            request['pool'] = self.pool
         operation = self.case.cleanup_operation if cleanup else self.case.operation
         result = operation(label + '-observation', self.admin, self.case.work, self.environment,
                            timeout_seconds=90, control_input=json_bytes(request))
@@ -169,8 +172,11 @@ class NetBsdPartitionCase:
             self.terminal(phase, ['mount', '--type', backend, self.partition['source'], self.mountpoint], ['Passphrase:'], secret)
             observed = self.observe('open', phase + '-mapped-wedge')
             self.mapping = (observed or {}).get('mapping')
+            if self.mapping is not None and self.filesystem == 'zfs':
+                self.pool = self.mapping['zfs']['pool']
             mount = self.probe.read_mount(self.mountpoint) if self.mapping else {}
-            filesystem = {name: value for name, value in (self.mapping or {}).get(inner, {}).items() if name != 'raw_partition'}
+            filesystem = {name: value for name, value in (self.mapping or {}).get(inner, {}).items()
+                          if name not in {'raw_partition', 'vdev'}}
             case.check(phase + '-original-wedge-mounted', self.mapping is not None and mount['source'] == self.mapping['mount']['source']
                        and mount['filesystem'] == self.mapping['mount']['type'] and mount['readonly'] is False
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
@@ -232,7 +238,7 @@ def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignm
     if filesystem == 'ntfs':
         from .netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, fixture.environment)
-    if filesystem in {'hammer2', *CGD_REFUSE_FILESYSTEMS}:
+    if filesystem in {'hammer2', 'zfs', *CGD_REFUSE_FILESYSTEMS}:
         require_netbsd_cgd_tools(case, filesystem)
     payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, before = capture_storage(case, inputs, identity, fixture.environment, 'storage-before')

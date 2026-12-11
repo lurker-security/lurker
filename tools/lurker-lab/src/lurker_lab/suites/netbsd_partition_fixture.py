@@ -17,6 +17,7 @@ from .mount_paths import mount_root_metadata, open_mount_directory
 from .hammer2_data import HAMMER2_UUID
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
+from .linux_zfs_identity import decode_zfs_pool
 from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, CGD_HAMMER2_MIN_BYTES,
                                CGD_REFUSE_FILESYSTEMS, cgd_ext4_identity, cgd_hammer2_identity, cgd_mount_names,
                                cgd_partition_identity, cgd_slice_extent)
@@ -25,6 +26,8 @@ from .netbsd_ffs_identity import ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_partition import (DISK, MAX_BYTES, WEDGE, assigned_partition, ata_identity, gpt_data_partition,
                                native_output, node_identity, wedge_extent, wedge_geometry)
+from .netbsd_zfs_backing import (netbsd_cgd_zfs_device, netbsd_zfs_identity, netbsd_zfs_pool_names,
+                                 require_netbsd_zfs_export, validate_netbsd_cgd_pool_name)
 from .payload_files import PAYLOAD_DIRECTORY
 from .payload_fixture import drop_control_user
 
@@ -56,6 +59,8 @@ def wedge_parameters(path, *, verification='ffs'):
 
 def wedge_fixture(request, *, filesystem='ufs2'):
     required = {'schema', 'action', 'lock', 'transaction', 'assignment', 'partition', 'parameters'}
+    if filesystem == 'zfs':
+        required.add('pool')
     if (filesystem not in {'ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS} or set(request) != required or request['schema'] != 1
             or request['action'] not in {'admit', 'prepare', 'closed', 'open', 'access', 'retire'}
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
@@ -69,6 +74,9 @@ def wedge_fixture(request, *, filesystem='ufs2'):
     verification = 'disklabel' if disklabel else 'ffs'
     partition = assigned_partition(assignment, mounted_on=str(target) if mounted else None, filesystem=filesystem)
     mapping = partition.pop('mapping', None)
+    pool = request.get('pool')
+    if pool is not None and not mounted:
+        require_netbsd_zfs_export(pool, lambda argv: native_output(*argv))
     if (action == 'admit' and request['partition'] is not None
             or action != 'admit' and request['partition'] != partition):
         raise ValueError('the assigned CGD partition changed')
@@ -118,8 +126,12 @@ def wedge_fixture(request, *, filesystem='ufs2'):
             raw_info = Path(raw).lstat()
             if (raw_info.st_dev, raw_info.st_ino, raw_info.st_rdev) != tuple(raw_device[name] for name in ('device', 'inode', 'rdev')):
                 raise ValueError('the mounted disklabel slice changed before observation')
+            current_pool = mapping['mount']['source'] if filesystem == 'zfs' else None
+            if pool is not None and pool != current_pool:
+                raise ValueError('the original CGD ZFS pool name changed')
             mapping[filesystem] = cgd_partition_identity(raw, raw_info, partition['length_bytes'], filesystem,
-                                                         mountpoint=str(target), output=lambda argv: native_output(*argv))
+                                                         mountpoint=str(target), output=lambda argv: native_output(*argv),
+                                                         pool=current_pool)
             if mount_root_metadata(target.lstat()) != mount_root_metadata(identity):
                 raise ValueError('the mounted CGD root changed during observation')
         else:
@@ -178,7 +190,9 @@ def administrator_wedge_source(filesystem='ufs2'):
               f'CGD_PARAMETERS=re.compile({CGD_PARAMETERS.pattern!r})\n')
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  parse_native_mounts, wedge_extent, wedge_geometry, ata_identity, gpt_data_partition,
-                 native_output, node_identity, cgd_mount_names, assigned_partition, cgd_parameters, ffs_superblock_identity,
+                 native_output, node_identity, validate_netbsd_cgd_pool_name, netbsd_cgd_zfs_device,
+                 netbsd_zfs_pool_names, require_netbsd_zfs_export, cgd_mount_names, assigned_partition,
+                 cgd_parameters, ffs_superblock_identity, decode_zfs_pool, netbsd_zfs_identity,
                  decode_fat32_boot_sector, decode_ntfs_boot_sector, decode_ext4_superblock, decode_exfat_boot_sector,
                  cgd_slice_extent, cgd_hammer2_identity, cgd_ext4_identity, cgd_partition_identity,
                  mount_root_metadata, open_mount_directory, drop_control_user, bsd_access_record,

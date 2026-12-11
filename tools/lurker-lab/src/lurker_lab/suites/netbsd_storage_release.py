@@ -4,6 +4,7 @@ from .bsd_vnodes import bsd_active_references
 from .netbsd_cgd_chain import vnode_backing_identity
 from .netbsd_guard import root_path
 from .netbsd_storage import device_units
+from .netbsd_zfs_backing import require_netbsd_zfs_export
 
 
 def netbsd_storage_released(claim, chain, query):
@@ -30,6 +31,15 @@ def netbsd_storage_released(claim, chain, query):
         if (configured("/sbin/cgdconfig", chain["cgd"]["unit"])
                 or configured("/usr/sbin/vndconfig", chain["cgd"]["backing"]["unit"])):
             raise ValueError("Original NetBSD CGD or vnode disk remains configured")
+        if 'zfs' in chain:
+            def output(argv):
+                root_path(argv[0])
+                result = query(argv)
+                if result['exit'] != 0 or result['stderr']:
+                    raise ValueError('Native NetBSD ZFS inventory is unavailable')
+                return result['stdout']
+
+            require_netbsd_zfs_export(chain['zfs']['pool'], output)
     units = device_units("vnd")
     source = claim["source"]
     for unit in units:

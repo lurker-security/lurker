@@ -156,6 +156,25 @@ class NetBsdPartitionControls(unittest.TestCase):
                     self.native['/sbin/mount',] = baseline + wrong
                     assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem=filesystem)
 
+    def test_zfs_wedge_requires_its_original_cgd_slice_and_mount(self):
+        pool = 'lurker_42-1234-0'
+        row = f'{pool} on /fixture type zfs (local)\n'
+        baseline = self.native['/sbin/mount',]
+        self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: dk2 aes-xts \n'
+        self.native['/sbin/mount',] = baseline + row
+        link = Path('/var/run/lurker-bsd/zfs-' + pool) / 'device'
+        with patch('lurker_lab.suites.netbsd_cgd_chain.netbsd_cgd_zfs_device',
+                   return_value=(Path('/dev/cgd0a'), link)) as device:
+            mapping = assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem='zfs')['mapping']
+            self.assertEqual((mapping['path'], mapping['mount']['source']), ('/dev/cgd0a', pool))
+            device.return_value = (Path('/dev/cgd1a'), link)
+            with self.assertRaisesRegex(ValueError, 'different CGD slice'):
+                assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem='zfs')
+            device.return_value = (Path('/dev/cgd0a'), link)
+            self.native['/sbin/mount',] += row.replace('/fixture', '/other')
+            with self.assertRaisesRegex(ValueError, 'no writable ZFS'):
+                assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem='zfs')
+
     def test_administrator_fixture_rejects_an_unbound_native_request(self):
         program = administrator_wedge_source()
         result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{"source":"/dev/dk1"}',
@@ -181,7 +200,7 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertIn(ffs1['key'], storage_scope_keys('netbsd'))
         self.assertEqual(ffs1['assertions'], lifecycle['assertions'])
         self.assertIn("filesystem='ufs1'", administrator_wedge_source('ufs1'))
-        for filesystem in ('ntfs', 'fat32', 'hammer2', 'ext4', 'exfat'):
+        for filesystem in ('ntfs', 'fat32', 'hammer2', 'ext4', 'exfat', 'zfs'):
             recipe = netbsd_partition_recipe('V01', filesystem=filesystem)
             self.assertIn(recipe['key'], storage_scope_keys('netbsd'))
             self.assertEqual(recipe['parameters']['filesystem'], filesystem)

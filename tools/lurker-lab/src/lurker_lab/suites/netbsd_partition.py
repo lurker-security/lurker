@@ -168,9 +168,13 @@ def assigned_partition(assignment, *, mounted_on=None, filesystem='ufs2'):
             mappings.remove(row)
             mapped_path = '/dev/' + unit + ('a' if disklabel else 'd')
             provider_paths = {'/dev/' + unit + suffix for suffix in 'abcdefghijklmnop'}
-            expected_source, expected_type = cgd_mount_names(unit, filesystem)
+            pools = [mount['source'] for mount in mounts if mount['target'] == mounted_on and mount['type'] == 'zfs']
+            if filesystem == 'zfs' and len(pools) != 1:
+                raise ValueError('the original CGD mapping has no one ZFS pool at the assigned target')
+            expected_source, expected_type = cgd_mount_names(unit, filesystem, pools[0] if filesystem == 'zfs' else None)
             expected_mounts = [mount for mount in mounts if mount['target'] == mounted_on
                                or mount['source'].partition('@')[0] in provider_paths
+                               or (filesystem == 'zfs' and mount['source'] == expected_source)
                                or (mount['source'] == '/dev/puffs' and mount['type'].removeprefix('puffs|') in provider_paths)]
             if (len(expected_mounts) != 1 or expected_mounts[0]['target'] != mounted_on
                     or expected_mounts[0]['source'] != expected_source or expected_mounts[0]['type'] != expected_type

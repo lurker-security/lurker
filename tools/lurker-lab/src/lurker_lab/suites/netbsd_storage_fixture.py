@@ -16,6 +16,7 @@ from .fat32_identity import decode_fat32_boot_sector
 from .hammer2_data import HAMMER2_UUID
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
+from .linux_zfs_identity import decode_zfs_pool
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
@@ -30,6 +31,8 @@ from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
 from .netbsd_storage_release import netbsd_storage_released
+from .netbsd_zfs_backing import (netbsd_cgd_zfs_device, netbsd_zfs_identity, netbsd_zfs_pool_names,
+                                 require_netbsd_zfs_export, validate_netbsd_cgd_pool_name)
 
 
 NETBSD_FIXTURE_BASE = "/var/db/lurker-lab/netbsd-storage-fixtures"
@@ -278,6 +281,8 @@ def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False):
         parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, cgd_backing_unit,
         vnode_backing_identity, cgd_source_chain, cgd_mount_names, disklabel_mount_record,
         decode_ntfs_boot_sector, decode_fat32_boot_sector, decode_ext4_superblock, decode_exfat_boot_sector,
+        decode_zfs_pool, validate_netbsd_cgd_pool_name, netbsd_cgd_zfs_device, netbsd_zfs_identity,
+        netbsd_zfs_pool_names, require_netbsd_zfs_export,
         cgd_slice_extent, cgd_hammer2_identity, cgd_ext4_identity, cgd_partition_identity,
         observe_mounted_cgd, cgd_parameters, read_cgd_sidecar,
         ffs_mount_record, ffs_superblock_identity, device_units, netbsd_storage_released, netbsd_fixture_mounts,
@@ -296,6 +301,7 @@ finally:
     while any(child.poll() is None for child in _probe_children):
         time.sleep(0.05)
 """
-    if len(source.encode()) >= 64 * 1024:
+    # Keep the isolated program well below the native 256 KiB argument and environment limit.
+    if len(source.encode()) >= 80 * 1024:
         raise ValueError("NetBSD fixture authority source exceeds its bound")
     return source

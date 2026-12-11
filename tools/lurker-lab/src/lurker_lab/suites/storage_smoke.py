@@ -189,7 +189,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if netbsd_disklabel and filesystem == 'ntfs':
         from .netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, environment)
-    if netbsd_disklabel and filesystem in {'hammer2', *CGD_REFUSE_FILESYSTEMS}:
+    if netbsd_disklabel and filesystem in {'hammer2', 'zfs', *CGD_REFUSE_FILESYSTEMS}:
         require_netbsd_cgd_tools(case, filesystem)
     if v01 and linux and filesystem == 'exfat':
         require_exfat_formatter(case)

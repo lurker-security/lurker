@@ -69,7 +69,7 @@ class NetBSDStorageFixtureTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "order"):
                     request("observe-open-write", expected_mount={})
                 with self.assertRaisesRegex(ValueError, "filesystem"):
-                    request("bind-source", filesystem="zfs")
+                    request("bind-source", filesystem="btrfs")
                 with self.assertRaisesRegex(ValueError, "unexpected owner, path, or state"):
                     request("bind-source", filesystem="ntfs")
                 bound = request("bind-source")
