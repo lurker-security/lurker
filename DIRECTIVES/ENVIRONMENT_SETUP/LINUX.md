@@ -5,7 +5,7 @@ Setup checks `xkbcommon`, `xkbcommon-x11`, and `wayland-client` separately throu
 the selected `pkg-config`. A base xkbcommon library does not prove that its X11
 development interface or the Wayland client interface is available.
 On Fedora, Arch Linux, and openSUSE Leap, install `ntfsprogs` for `mkntfs` and `ntfs-3g` for the userspace driver. The native NTFS test cases also need the writable kernel driver.
-For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Arch Linux and Debian setup install the `sway` and `wtype` packages. The case starts a private display under the test account.
+For the installed L07 Wayland case, provide `sway`, `swaymsg`, and `wtype`. Setup installs `sway` and `wtype` on Arch Linux, Debian, and Ubuntu. The case starts a private display under the test account.
 
 | Host | Install and configure | Ready when |
 | --- | --- | --- |
