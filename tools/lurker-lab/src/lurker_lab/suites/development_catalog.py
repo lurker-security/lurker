@@ -81,6 +81,7 @@ from .netbsd_partition_case import netbsd_partition_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
 from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_directory_lifecycle_recipe, netbsd_preferences_recipe
+from .netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe, openbsd_preferences_recipe
@@ -386,7 +387,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
                                  for filesystem in ('hammer2', 'ufs1') for backend in DIRECTORY_ENGINES)
             elif host == 'netbsd':
-                additions.extend(netbsd_directory_lifecycle_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
+                additions.extend(netbsd_directory_lifecycle_recipe(filesystem) for filesystem in NETBSD_PLAIN_BACKINGS)
             else:
                 additions.extend(openbsd_directory_lifecycle_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
         if suite == 'dragonfly-platform':

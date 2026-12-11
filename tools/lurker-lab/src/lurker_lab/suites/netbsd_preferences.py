@@ -1,10 +1,11 @@
-"""Run the installed NetBSD CryFS workloads on their plain FFS backing."""
+"""Run the installed NetBSD CryFS workloads on their plain backing."""
 
 import os
 from pathlib import Path
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .catalog import assertion
 from .cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
@@ -16,7 +17,8 @@ from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .netbsd_cryfs_mapping import cryfs_mount_matches
 from .netbsd_guard import administrator_python, root_path
-from .netbsd_plain_ffs import administrator_netbsd_plain_ffs_source
+from .netbsd_ntfs_case import admit_ntfs
+from .netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS, administrator_netbsd_plain_ffs_source
 
 
 OPERATION = 'netbsd-preferences'
@@ -28,12 +30,14 @@ def netbsd_preferences_recipe():
 
 
 def netbsd_directory_lifecycle_recipe(filesystem='ufs2'):
-    if filesystem not in ('ufs1', 'ufs2'):
-        raise ValueError('NetBSD V02 requires its native FFS backing')
+    if filesystem not in NETBSD_PLAIN_BACKINGS:
+        raise ValueError('NetBSD V02 requires an admitted plain backing')
     base = directory_preferences_recipe('netbsd', 'cryfs', filesystem, OPERATION)
     recipe = bsd_directory_lifecycle_recipe(base)
-    if filesystem == 'ufs1':
+    if filesystem != 'ufs2':
         recipe['parameters']['filesystem'] = filesystem
+    if filesystem == 'ntfs':
+        recipe['assertions'].insert(1, assertion('ntfs-prerequisites-ready'))
     return recipe
 
 
@@ -49,13 +53,16 @@ class NetBSDPreferences(DirectoryPreferences):
         self.filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
         if self.cli != '/usr/pkg/bin/lurker':
             raise ValueError('NetBSD preferences require the native installed CLI')
+        if self.filesystem == 'ntfs':
+            admit_ntfs(case, self.environment)
         try:
             if identity.sudo != '/usr/pkg/bin/sudo' or not os.access(root_path(identity.sudo, single=True), os.X_OK):
                 raise ValueError('NetBSD preferences require native executable sudo')
             self.sudo = identity.sudo
             self.admin = administrator_python()
         except (OSError, ValueError) as error:
-            case.block('setup', {'capability': 'netbsd.plain-ffs-tools', 'filesystem': self.filesystem, 'problem': str(error)})
+            capability = 'netbsd.plain-ntfs-tools' if self.filesystem == 'ntfs' else 'netbsd.plain-ffs-tools'
+            case.block('setup', {'capability': capability, 'filesystem': self.filesystem, 'problem': str(error)})
         self.program = administrator_netbsd_plain_ffs_source(self.filesystem)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         self.installed = state['installed']
@@ -65,6 +72,13 @@ class NetBSDPreferences(DirectoryPreferences):
 
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
+        if self.filesystem == 'ntfs':
+            backing = self.backing['backing']
+            row = backing['mount']
+            native = self.probe.read_mount(row['target'])
+            if (native['source'] != row['source'] or native['filesystem'] != row['type'] or native['readonly'] is not False
+                    or native['root'] != backing['root'] or native['mount_id'] == current['mount_id']):
+                raise ValueError('NetBSD backing descriptor differs from the original writable NTFS mount')
         if (self.cipher is None or mount_root_metadata(self.vault.lstat()) != self.cipher
                 or current['root']['uid'] != self.identity.uid or current['fsid_authority'] != 'descriptor'
                 or not cryfs_mount_matches(current, str(self.vault))):

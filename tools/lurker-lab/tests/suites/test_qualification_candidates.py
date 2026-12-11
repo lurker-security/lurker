@@ -721,7 +721,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V02']
         self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
-                         {'dragonflybsd': 6, 'freebsd': 14, 'netbsd': 2, 'openbsd': 2})
+                         {'dragonflybsd': 6, 'freebsd': 14, 'netbsd': 3, 'openbsd': 2})
         self.assertEqual({row['key'] for row in routes if row['host'] == 'freebsd'}, {
             key for key in storage_scope_keys('freebsd') if '/V02/' in key and key.split('/')[3] in {'ufs1', 'ufs2', 'exfat', 'ntfs'}
         })
@@ -729,6 +729,12 @@ class QualificationCandidateTests(unittest.TestCase):
             key for key in storage_scope_keys('dragonflybsd') if '/V02/' in key and '/file-backed-dir/' in key
             and key.split('/')[3] in {'ufs1', 'hammer2'}
         })
+        [netbsd_ntfs] = [row for row in routes if row['host'] == 'netbsd' and '/ntfs/' in row['key']]
+        ntfs_recipe = catalog['recipes'][netbsd_ntfs['recipe_sha256']]
+        self.assertEqual(ntfs_recipe['parameters']['filesystem'], 'ntfs')
+        self.assertEqual(required_capabilities(ntfs_recipe), {'host.netbsd-fuse'})
+        self.assertLess(netbsd_ntfs['assertions'].index('ntfs-prerequisites-ready'),
+                        netbsd_ntfs['assertions'].index('plain-ntfs-backing'))
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
