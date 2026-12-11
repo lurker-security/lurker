@@ -89,9 +89,16 @@ If it remains active, retain its identity and the host lock. Do not send it a si
 After a verified exit, compare the installed app bytes and the native storage inventory with their initial values.
 Record font readability as unverified.
 
+### Native macOS startup text acceptance
+
+Use an approved graphical session on the assigned test Mac. Check Screen Recording approval before requesting an image. Select the initial Lurker window by its verified process and WindowServer number. Use the ScreenCaptureKit filter for that single window. Take the frame before the worker enters any private input. Record the window size, capture size, and display scale.
+
+Review the two startup lines on that Mac. Freeze a reference for their shapes and contrast at the recorded size and scale. Confirm that the same installed release produces matching results on subsequent runs. Use only the two fixed regions in the test. Keep application and window identity, ordinary close, and storage cleanup as separate required observations. Full S05 requires the native text result.
+
 Use these native interfaces:
 https://developer.apple.com/documentation/coregraphics/cgwindowlistcopywindowinfo%28_%3A_%3A%29?changes=_9&language=objc
 https://developer.apple.com/documentation/applicationservices/1460720-axisprocesstrusted
+https://developer.apple.com/documentation/screencapturekit/capturing-screen-content-in-macos
 
 ## Script controls
 
