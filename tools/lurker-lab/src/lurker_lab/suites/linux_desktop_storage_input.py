@@ -86,16 +86,17 @@ class LinuxDesktopStorageInput:
     def create(self):
         self._start('create')
         self.owner.dispatch({'action': 'key', 'key': 'create-view'})
-        _wait(self.owner, 'empty', False, self.timeout)
+        observe_create = self.owner.linux_create_state
+        _wait(observe_create, 'empty', False, self.timeout)
         _field(self.owner, 600, 344, self._location)
         _field(self.owner, 550, 416, b'image')
         _field(self.owner, 900, 416, b'0.5')
         _field(self.owner, 600, 658, self._secret)
         _field(self.owner, 600, 725, self._secret)
-        before = _wait(self.owner, 'matches', True, self.timeout)
+        before = _wait(observe_create, 'matches', True, self.timeout)
         self.execution.phase('create')
         self.owner.dispatch({'action': 'click', 'x': 1090, 'y': 788})
-        after = _wait(self.owner, 'empty', False, self.timeout)
+        after = _wait(observe_create, 'empty', False, self.timeout)
         return self._complete('create', before, after)
 
     def open(self, phase):
