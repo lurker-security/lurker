@@ -26,6 +26,8 @@ Btrfs, HAMMER2 and ZFS have no qualified product route.
 | O05 | Mount each V03 fixture through the ordinary CLI. Try creation with that inner filesystem on a new file. | Read and hash the imported bytes without an access-mode prompt. Creation fails. No new formatted target remains. |
 
 Use `scripts/test-openbsd-raid1c.py` for the member and survivor controls.
+Use `--suite bsd-file-storage` for the V01 RAID1C file pairs on FFSv1 and FFSv2. Create a new pair for each FFS version. Open by explicit type first. Use Auto and the original descriptor for the append and final verification phases. Verify both native member vnodes and the original FFS identity before each close. Check the namespace operations, all five final hashes, and access with both accounts. A successful native package installation is a prerequisite.
+
 For O01–O03, run the pilot with `--suite openbsd`. O02 uses a separate closed pair for each surviving member. The worker checks the ordinary refusal, the sole native vnode, the original FFSv2 identity, and the payload hash. It restores the held member after normal close.
 To run the O02 development control on a disposable guest, use `scripts/test-openbsd-raid1c.py` with `--degraded-recovery primary`. Repeat with `--degraded-recovery secondary`. Each invocation creates its own pair.
 For O04, run `lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host openbsd --suite openbsd`. The worker checks the installed helper's SHA-256. It observes locked unveil in the native process state and checks plaintext access with the native `nobody` account. See https://man.openbsd.org/OpenBSD-8.0/ps.1.
