@@ -21,7 +21,7 @@ def observe_dragonfly_preferences(request):
     if (platform.system() != 'DragonFly' or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
-            or request['action'] not in ('mount', 'sessions')):
+            or request['action'] not in ('mount', 'sessions', 'engine')):
         raise ValueError('DragonFly preferences observer requires its fixed native request')
     owner = guard_owner(request['lock'])
     vault, mountpoint = dragonfly_preferences_paths(request['transaction'])
@@ -30,7 +30,8 @@ def observe_dragonfly_preferences(request):
         if result['filesystem'] != 'fuse' or result['readonly'] or result['root']['uid'] != owner['uid']:
             raise ValueError('DragonFly preferences observer requires its writable caller FUSE mount')
     else:
-        result = bsd_preferences_sessions(vault, mountpoint, owner, root_path)
+        result = bsd_preferences_sessions(vault, mountpoint, owner, root_path,
+                                          include_process=request['action'] == 'engine')
     guard_owner(owner)
     return result
 

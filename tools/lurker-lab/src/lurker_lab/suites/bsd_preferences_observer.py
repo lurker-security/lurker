@@ -15,7 +15,7 @@ def bsd_preferences_paths(base, transaction):
     return prefix / 'backing/data/vault', prefix / 'payload/mount'
 
 
-def bsd_preferences_sessions(vault, mountpoint, owner, protected_path):
+def bsd_preferences_sessions(vault, mountpoint, owner, protected_path, *, include_process=False):
     runtime = Path(f'/var/run/lurker-folders-{owner["uid"]}')
     sessions = []
     if runtime.exists() or runtime.is_symlink():
@@ -30,8 +30,10 @@ def bsd_preferences_sessions(vault, mountpoint, owner, protected_path):
                 raise ValueError('BSD directory session exceeds its observation limit')
             record = load_json(packet)
             if record.get('source') == str(vault) or record.get('mountpoint') == str(mountpoint):
-                sessions.append({name: record[name] for name in (
-                    'source', 'mountpoint', 'backend', 'readonly', 'source_identity', 'mounted_directory', 'mount_identity')})
+                fields = ('source', 'mountpoint', 'backend', 'readonly', 'source_identity', 'mounted_directory', 'mount_identity')
+                if include_process:
+                    fields += ('process',)
+                sessions.append({name: record[name] for name in fields})
     return {'schema': 1, 'sessions': sessions}
 
 
