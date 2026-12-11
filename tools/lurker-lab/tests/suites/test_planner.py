@@ -66,6 +66,16 @@ class FrozenPilotPlannerTests(unittest.TestCase):
                 prepare_qualification(self.site, self.source, "HEAD", version=tool_identity())
         self.assertFalse(self.site.output_root.exists())
 
+    def test_freebsd_device_storage_freezes_both_storage_kinds_before_ssh(self):
+        frozen = verify_archive(self.prepare(host='freebsd', suite='freebsd-device-storage'))
+        self.assertEqual(frozen['catalog']['kind'], 'freebsd-device-storage-pilot')
+        self.assertIn('XFS and Btrfs files and assigned partitions', frozen['presentation']['limits'][0])
+        cases = [row['key'].split('/') for row in frozen['plan']['plan'] if row['id'] == 'V01']
+        self.assertEqual(len(cases), 8)
+        self.assertEqual({(parts[2], parts[3], parts[5]) for parts in cases},
+                         {(backend, fs, kind) for backend in ('geli', 'veracrypt')
+                          for fs in ('xfs', 'btrfs') for kind in ('file', 'device')})
+
     def test_netbsd_wedge_selection_freezes_and_describes_the_assigned_cases(self):
         frozen = verify_archive(self.prepare(host='netbsd', suite='netbsd-wedge'))
         self.assertEqual(frozen['catalog']['kind'], 'netbsd-wedge-pilot')
