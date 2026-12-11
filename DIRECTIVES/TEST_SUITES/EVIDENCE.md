@@ -32,6 +32,14 @@ Use ordered step IDs from the plan. A successful receipt requires every assertio
 For setup or dependency failure, use a blocked receipt with the measured reason and dependency key or probe evidence.
 A failed action keeps its measured steps, even if later steps cannot start.
 
+### Evidence for a saved candidate
+
+For the planned [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the candidate manifest as a plan input. Bind its digest to the plan before dispatch. For each target, identify the producing host and run, product commit and tree, target profile, package digest, and verified build and installation records. Keep the original manifest and the evidence needed to verify it in the new round archive so offline replay works without the producing host.
+
+Record whether this run verified an existing installation or installed the saved package. Bind each executed product case to the package SHA-256. Keep the exact executable and private component digests in the verified installed file inventory. Preserve the distinction between a package digest and an executable digest. Use the current host, setup, suite revision, case observations and cleanup for the new result. Use the producing run only to establish where the package came from.
+
+Keep archived version 1 records readable. Version any record whose fields change and validate it by its declared version. A version 1 report remains valid evidence for its original scope. Use it for reuse only if the verified records and retained package establish the required identities.
+
 ## Round archive
 
 Store `round.json`, the canonical merged inventory, setup locks, fixture lock and recipe catalog under the local round directory.

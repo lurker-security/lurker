@@ -37,6 +37,8 @@ An offline report command returns the verdict of its selected snapshot.
 
 Show the round ID, product and suite commits, report revision, cutoff and verdict.
 Show each host, OS release, architecture, build/package state, native package digest, cleanup and elapsed time.
+For a run that uses a saved candidate, identify the producing run and package digest for each host. State whether this run verified the installed copy or installed the saved package. Count only the current plan's cases. A passing product-only report establishes the result of that selection. Build qualification requires its own B01–B06 results.
+For a retry, keep the earlier report and publish the new attempt under its own round ID. Show whether the compared attempts used the same package digest.
 For an absent host, show its ID, expected OS and planned count. Use an em dash for unavailable observations.
 Show planned, PASS, FAIL, BLOCKED, MISSING and INVALID totals. Count case keys once.
 Show all five outcome counts on each host row. Use a labeled bar for executed cases.
