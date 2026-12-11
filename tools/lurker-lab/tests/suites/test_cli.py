@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.suites.cli import main
+from lurker_lab.suites.qualification_candidates import qualification_candidates
 
 
 class ReportCommandTests(unittest.TestCase):
@@ -114,19 +115,21 @@ class ReportCommandTests(unittest.TestCase):
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
         site = SimpleNamespace(hosts={host: SimpleNamespace(id=host, devices=[], reboot_guest=False) for host in HOST_IDS})
+        absent = "macos/V01/apfs/apfs/inner/device/mixed/cli/passphrase/aes/default"
+
+        def incomplete_candidates(lockfile, registered):
+            catalog, rows = qualification_candidates(lockfile, registered)
+            self.assertEqual(sum(row["key"] == absent for row in rows), 1)
+            return catalog, [row for row in rows if row["key"] != absent]
+
         with patch("lurker_lab.suites.cli.load_site", return_value=site), \
+             patch("lurker_lab.suites.qualification_candidates.qualification_candidates", side_effect=incomplete_candidates), \
              patch("lurker_lab.suites.coordinator.inspect_hosts", side_effect=AssertionError("must reject before SSH")), \
              redirect_stderr(io.StringIO()) as output:
             code = main(["run", "--config", "/private/site.toml", "--repo", "/private/product"])
         self.assertEqual(code, 64)
         self.assertIn("not complete", output.getvalue())
-        self.assertRegex(output.getvalue(), r"[1-9]\d* V01–V03 recipes, starting with [a-z]+/V0[1-3]/")
-        self.assertNotIn("V04–V08 recipes", output.getvalue())
-        self.assertNotIn("V09 recipes", output.getvalue())
-        self.assertNotIn("V10 recipes", output.getvalue())
-        self.assertIn("S06–S07 procedures", output.getvalue())
-        self.assertIn("R01–R08 procedures", output.getvalue())
-        self.assertIn("platform procedures", output.getvalue())
+        self.assertIn("1 V01–V03 recipes, starting with " + absent, output.getvalue())
 
     def test_policy_selection_reaches_the_console_runner(self):
         result = {"round": "pilot-policy", "revision": 1, "verdict": "INCOMPLETE", "counts": {"planned": 13}}
