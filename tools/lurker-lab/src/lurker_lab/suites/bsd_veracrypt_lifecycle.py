@@ -40,7 +40,7 @@ def dragonfly_veracrypt_lifecycle_recipe(identifier='Y01'):
 def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None):
     if identifier != 'V01' and (host != 'dragonflybsd' or identifier not in {'Y01', 'Y02'}):
         raise ValueError('VeraCrypt requires its assigned BSD file lifecycle')
-    if filesystem is not None and (host, identifier, filesystem) != ('freebsd', 'V01', 'ufs1'):
+    if filesystem is not None and (identifier != 'V01' or filesystem != 'ufs1' or host not in {'freebsd', 'openbsd'}):
         raise ValueError('VeraCrypt requires its assigned native BSD filesystem')
     recipe = bsd_veracrypt_profile_recipe(host, 'aes', 'passphrase')
     system, default_filesystem = ROUTES[host]
