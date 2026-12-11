@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 import uuid
 
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
-from lurker_lab.suites.cases import Case, CaseFailed
+from lurker_lab.suites.cases import Case, CaseBlocked, CaseFailed
 from lurker_lab.suites.commands import utc_now, utc_text
 from lurker_lab.suites.desktop_storage import desktop_storage
 from lurker_lab.suites.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
@@ -178,6 +178,23 @@ class DesktopStorageControls(unittest.TestCase):
         self.assertEqual([v.args[0] for v in flow.close.call_args_list], ['write', 'append', 'verify'])
         flow.release_secret.assert_called_once()
         client.wait.assert_called_once()
+
+    def test_dragonfly_blocks_before_any_vault_operation_when_setid_trace_is_unavailable(self):
+        target = 'lurker_lab.suites.desktop_storage.'
+        identity = SimpleNamespace(host_id='dragonflybsd', system='DragonFly', uid=os.getuid())
+        policy = {'capability': 'native-setid-exec-trace', 'observed': 0}
+        for recipe_factory in (desktop_storage_recipe, desktop_handoff_recipe):
+            recipe = recipe_factory(identity.host_id)
+            case = Mock(recipe=recipe, planned={'key': recipe['key']})
+            case.block.side_effect = CaseBlocked('setup')
+            with (patch(target + 'platform.system', return_value=identity.system),
+                  patch(target + 'os.geteuid', return_value=1000),
+                  patch(target + 'dragonfly_setid_trace_policy', return_value=policy),
+                  patch(target + 'private_environment') as environment):
+                with self.assertRaises(CaseBlocked):
+                    desktop_storage(case, self.inputs, identity, self.state, self.inputs.tools_archive, self.owner)
+            case.block.assert_called_once_with('setup', policy)
+            environment.assert_not_called()
 
     def test_cli_writes_and_verifies_while_only_the_desktop_appends(self):
         result, case, fixture, flow, client = self.execute(handoff=True)

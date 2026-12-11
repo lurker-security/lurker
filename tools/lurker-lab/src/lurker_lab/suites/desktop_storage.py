@@ -7,7 +7,7 @@ import shutil
 import subprocess
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
-from .bsd_desktop_trace import BSDDesktopTrace
+from .bsd_desktop_trace import BSDDesktopTrace, dragonfly_setid_trace_policy
 from .cases import CaseBlocked, CaseFailed
 from .desktop_exec import DesktopAppendExecClient, DesktopExecClient
 from .desktop_mismatch_driver import helper_processes_closed, private_home_state
@@ -42,6 +42,11 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
             or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
             or not installed_under_lock(state, owner)):
         raise ValueError('desktop storage requires its original frozen native recipe and package lock')
+    if identity.system == 'DragonFly':
+        policy = dragonfly_setid_trace_policy()
+        if policy['observed'] != 1:
+            case.block('setup', policy)
+        case.add_evidence('desktop-native-trace-policy', policy)
     environment = private_environment(case, inputs)
     cli = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner) if handoff else None
     desktop = installed_desktop(case, state, cli=cli) if handoff else installed_desktop(case, state)

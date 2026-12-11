@@ -16,6 +16,26 @@ from .pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 
 
+def dragonfly_setid_trace_policy():
+    """Observe whether the kernel can keep tracing through set-id exec."""
+    setting = 'kern.ktrace_suid'
+    evidence = {'capability': 'native-setid-exec-trace', 'setting': setting, 'observed': None}
+    try:
+        path, sha256 = administrator_file('/sbin/sysctl')
+        command = subprocess.run([path, '-n', setting], stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
+                                 env={'PATH': '/sbin:/bin:/usr/sbin:/usr/bin', 'LC_ALL': 'C'})
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return evidence | {'reason': 'native tracing policy is unavailable'}
+    evidence['command'] = {'path': path, 'sha256': sha256, 'exit': command.returncode}
+    if command.returncode == 0 and not command.stderr and command.stdout in {b'0\n', b'1\n'}:
+        evidence['observed'] = int(command.stdout)
+    if evidence['observed'] == 0:
+        return evidence | {'reason': 'the native trace stops at the set-id transition'}
+    if evidence['observed'] == 1:
+        return evidence | {'reason': 'native tracing policy permits set-id observation'}
+    return evidence | {'reason': 'native tracing policy is unavailable'}
+
+
 def trace_fields(line, system):
     if system in {'DragonFly', 'OpenBSD'}:
         delimiter = ':' if system == 'DragonFly' else '/'
