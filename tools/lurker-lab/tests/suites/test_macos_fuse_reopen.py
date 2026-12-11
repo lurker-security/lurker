@@ -56,5 +56,5 @@ class MacFuseReopenControls(unittest.TestCase):
         lifecycle.probe.read_mount.return_value = mount
         self.assertEqual(lifecycle.payload_mount(), mount)
         lifecycle.probe.read_mount.return_value = mount | {'root': {'device': 8}}
-        with self.assertRaisesRegex(ValueError, 'identified VeraCrypt UFS2 mount'):
+        with self.assertRaisesRegex(ValueError, 'verified Mac VeraCrypt mount'):
             lifecycle.payload_mount()

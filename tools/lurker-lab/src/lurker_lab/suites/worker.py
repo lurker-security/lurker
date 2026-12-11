@@ -89,7 +89,7 @@ def required_capabilities(recipe):
         return {'macos.fuse-t-installation'}
     if recipe['operation'] == 'macos-veracrypt-keyfile':
         return set() if recipe['parameters']['negative'] else {'macos.macfuse-installation'}
-    if recipe['operation'] == 'macos-veracrypt-profile':
+    if recipe['operation'] in {'macos-veracrypt-profile', 'macos-veracrypt-storage'}:
         return {'macos.macfuse-installation'}
     if recipe['operation'] == 'macos-directory-storage':
         needed = {'macos.fuse-t-installation'}
@@ -206,7 +206,7 @@ def required_tools(recipe):
     if operation in {'cli-storage', 'helper-storage', 'sqlite-profile'} and recipe['host'] == 'macos':
         return {'python'}
     if operation in {"desktop-smoke", "desktop-mismatch", "desktop-storage", "cli-storage", "helper-storage", "macos-directory-backing",
-                     "macos-directory-storage", "macos-preferences",
+                     "macos-directory-storage", "macos-veracrypt-storage", "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "netbsd-cgd-partition", "openbsd-preferences",
                      "dragonfly-preferences", DRAGONFLY_LUKS1_PROFILE, OPENBSD_SOFTRAID_METADATA}:

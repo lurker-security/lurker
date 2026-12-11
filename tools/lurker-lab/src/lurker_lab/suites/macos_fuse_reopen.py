@@ -3,7 +3,7 @@
 from .catalog import assertion
 from .macos_directory_case import BACKINGS, MacDirectoryLifecycle, ROUTES, macos_directory_fixture, macos_directory_recipe
 from .macos_guard import boot_fields
-from .macos_guardian_evidence import mount_record
+from .macos_guardian_evidence import mount_record, verified_macos_fuse_mount
 from .macos_image_case import admit_image_case
 from .macos_reopen import MOUNTS, OPERATION, reopen_boot, reopen_payload
 from .macos_ufs_rename import MacUfsRenameLifecycle, macos_ufs_rename_recipe
@@ -72,12 +72,7 @@ class MacVeraCryptReopen(MacUfsRenameLifecycle):
         fuse_reopens(self, self.source, passphrase)
 
     def payload_mount(self):
-        mount = self.probe.read_mount(self.mountpoint)
-        if (mount['filesystem'] != 'macfuse' or mount['readonly'] is not False
-                or mount['root']['device'] != self.volume['mount_device']
-                or not self.volume['native_mount'].startswith(mount['source'] + ' on ' + self.mountpoint + ' (')):
-            raise ValueError('five-file workload does not hold the identified VeraCrypt UFS2 mount')
-        return mount
+        return verified_macos_fuse_mount(self.probe, self.volume, self.mountpoint)
 
     def detached_after_close(self, label):
         return self.detached(label)

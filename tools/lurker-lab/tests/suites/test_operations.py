@@ -68,7 +68,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          (bsd_base - {"desktop-smoke", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
-                                                        "macos-preferences", "macos-directory-storage", "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",
+                                                        "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage",
+                                                        "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",
                                                             "helper-storage", "sqlite-profile", "macos-desktop-mismatch-policy"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
             supported_operations("unknown")

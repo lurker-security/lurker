@@ -31,7 +31,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_mac_native_image_storage_freezes_the_full_workload(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
-        images = [row for row in rows if row['id'] == 'V01']
+        images = [row for row in rows if row['id'] == 'V01' and row['key'].split('/')[2] in {'apple', 'apfs'}]
         required = {key for key in storage_scope_keys('macos') if '/apfs/inner/file/' in key
                     and key.split('/')[2] in {'apple', 'apfs'}}
         self.assertEqual({row['key'] for row in images}, required)
@@ -45,6 +45,23 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('append-payload-phase-complete'), checks.index('verify-original-native-mount'))
             self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-close-exit'))
             self.assertIn('installed-source-unchanged', checks)
+
+    def test_mac_veracrypt_storage_binds_native_filesystems_and_package_checks(self):
+        catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
+        cases = [row for row in rows if row['key'].startswith('macos/V01/veracrypt/')]
+        required = {key for key in storage_scope_keys('macos') if key.startswith('macos/V01/veracrypt/')
+                    and key.split('/')[3] in {'btrfs', 'xfs', 'ufs2'}}
+        self.assertEqual({row['key'] for row in cases}, required)
+        for row in cases:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_capabilities(recipe), {'macos.macfuse-installation'})
+            self.assertEqual(required_tools(recipe), {'python', 'cc'})
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            checks = row['assertions']
+            driver = 'native-ufs2-admitted' if '/ufs2/' in row['key'] else 'native-guardian-admitted'
+            self.assertLess(checks.index(driver), checks.index('pinned-inputs-match'))
+            self.assertLess(checks.index('write-original-native-mount'), checks.index('namespace-move-file-between-parents'))
+            self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-detached'))
 
     def test_mac_directory_storage_freezes_separate_plain_native_backings(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')

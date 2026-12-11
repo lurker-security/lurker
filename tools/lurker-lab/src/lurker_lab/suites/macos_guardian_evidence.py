@@ -133,3 +133,12 @@ def guardian_ready(frame, evidence, uid):
         raise ValueError('live guardian reply did not bind the assigned login, driver and provider')
     return {'state': 'ready', 'pid': evidence['pid'], 'fsid': [number(216), number(224)],
             'filesystem': evidence['filesystem'], 'provider_bytes': evidence['provider_bytes']}
+
+
+def verified_macos_fuse_mount(probe, volume, mountpoint):
+    mount = probe.read_mount(mountpoint)
+    if (mount['filesystem'] != 'macfuse' or mount['readonly'] is not False
+            or mount['root']['device'] != volume['mount_device']
+            or not volume['native_mount'].startswith(mount['source'] + ' on ' + mountpoint + ' (')):
+        raise ValueError('the payload descriptor does not hold the verified Mac VeraCrypt mount')
+    return mount
