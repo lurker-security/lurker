@@ -55,6 +55,12 @@ Standing pilot `pilot-20261211T073301Z-6dbaadd7` used product `ff6bfb9f` and sui
 
 Use `--suite freebsd-device-storage` to run the four file cases and the four matching partition cases in one package cycle. Supply a disposable GPT data partition with 512-byte sectors. For Btrfs, the partition must be at least 4 GiB. Specify the disk serial, byte length, transport, and GPT partition UUID in the private site file. The observer checks the idle disk again before create and before each mount. It checks the original partition after each close and requires the VeraCrypt device-flush protocol for VeraCrypt. The four partition cases require installed-package results.
 
+## V01 UFS1 and UFS2 partitions
+
+Use \`--suite freebsd-device-storage\` for the two GELI UFS partition cases. Supply a disposable GPT data partition of at least 512 MiB on a disk with 512-byte sectors. The suite checks the assigned serial, partition UUID, byte range, and idle GEOM topology immediately before it starts the installed create or mount command. GELI uses 4096-byte encrypted sectors for these two cases.
+
+On each open, verify the original GELI provider, the UFS superblock, the filesystem ID, and the writable mount. Run the same payload, namespace, and access checks as the file cases. Close normally. Verify the original GPT partition and storage inventory before the next case starts. The installed-package results for both UFS partition cases are open.
+
 ## V01 exFAT and NTFS file vaults
 
 Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. Both NTFS cases passed in the [stock file pilot](#stock-installed-file-pilot).
