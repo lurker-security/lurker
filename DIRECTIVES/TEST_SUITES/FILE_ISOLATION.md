@@ -308,7 +308,7 @@ Never use unstarted or startup retirement to remove this changed tree.
 ## Installed worker adapter
 
 `file_dependencies.py` implements both E11 variants through the native worker.
-Require B05. Verify the admitted installation before freezing its CLI runtime.
+Verify the installation before freezing its CLI runtime. Apply the [installed-case prerequisite](PLAN.md#dependencies-and-limits) for the selected run.
 Match the canonical CLI source digest to an executable file in that admitted inventory.
 Require administrator ownership. Recheck the installed inventory after the case.
 An inert fixture or a source build cannot supply installed-product acceptance.
@@ -352,7 +352,7 @@ The native file I/O profile and guarded incomplete-preparation retirement are im
 Fixed public PDF input seeding and its unchanged-tree retirement are implemented.
 The shared private observer, typed supervisor, fixed command sequence, and changed-root retirement are implemented.
 `file_dependencies_recipe.py` defines two independent E11 variants with 27 ordered assertions each.
-Both variants require B05 and the pinned PDF. The fixed eight-case development pilot remains unchanged.
+Both variants require the verified installation and the pinned PDF. In the current build pilot, B05 supplies the installation evidence.
 The recipes specify the physical Mac negative-policy block.
 The worker adapter, installed-source binding, independent prerequisites, and operation registration are implemented.
 Obtain installed-product receipts through the complete qualification plan when B05 permits execution.
