@@ -23,7 +23,7 @@ FreeBSD and NetBSD started without Git and Python. Native bootstrap installed bo
 
 A clean arm64 guest booted macOS 27.2.1, build `26B131`, from an Apple restore image with SHA-256 prefix `233e85a09887579d`. The coordinator verified SSH key access and passwordless sudo. The test account had an active graphical login. The guest started without Xcode Command Line Tools or Homebrew.
 
-Apply `20261211T233240Z-ecd7b4e1` verified that the SDK and compiler were absent. It requested Command Line Tools installation with `xcode-select --install` and kept the operation ready to resume. The standing arm64 Mac has separate passing DMG package-cycle evidence. The clean guest still needs a completed Apply, Repeat Apply, and Verify.
+Apply `20261211T233240Z-ecd7b4e1` verified that the SDK and compiler were absent. It requested Command Line Tools installation with `xcode-select --install` and kept the operation ready to resume. Apple Software Update installed Command Line Tools 27.2 on the guest. The native checks found the SDK and compiler. Resume reported a boot identity mismatch. The OS returned a different microsecond field for the same boot time after first-boot setup. Keep the original operation evidence. The clean guest still needs a completed Apply, Repeat Apply, and Verify. The standing arm64 Mac has separate passing DMG package-cycle evidence.
 
 ## Repeat after qualification
 
@@ -43,7 +43,7 @@ Ubuntu Apply installed one rebuilt Linux filesystem helper. Repeat Apply and Ver
 
 NetBSD and FreeBSD reported ready. NetBSD passed the package cycle with product `29af1edf` in round `pilot-20261210T094303Z-9b12be25`. FreeBSD passed the package cycle with product `ff6bfb9f` in round `pilot-20261210T145126Z-8385d079`. The FreeBSD repeat also verified the setup after the V10 reboot.
 
-OpenBSD reported ready. The package cycle stays open because the native packaging check rejected a VeraCrypt runtime dependency. See the [OpenBSD results in the completion checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md).
+OpenBSD reported ready. The earlier native packaging check rejected a VeraCrypt runtime dependency. A later stock console run passed the native build, package installation, and restoration. See the [OpenBSD results in the completion checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md#build-install-and-restore).
 
 ## Setup and package handoff
 
