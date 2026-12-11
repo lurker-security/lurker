@@ -22,7 +22,7 @@ from lurker_lab.suites.qualification_scope import bsd_macos_worker_loss_keys, me
 from lurker_lab.suites.storage_commands import storage_cli_command
 from lurker_lab.suites.storage_recipe import storage_case_recipe
 from lurker_lab.suites.terminal_worker import output_options
-from lurker_lab.suites.worker import required_capabilities
+from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class QualificationCandidateTests(unittest.TestCase):
@@ -38,6 +38,7 @@ class QualificationCandidateTests(unittest.TestCase):
         for row in images:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'macos-image-storage')
+            self.assertEqual(required_capabilities(recipe), set())
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             checks = row['assertions']
             self.assertLess(checks.index('write-payload-phase-complete'), checks.index('namespace-move-file-between-parents'))
@@ -690,6 +691,9 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(json_bytes(recipe)).hexdigest(), row["recipe_sha256"])
             self.assertEqual(recipe["requires"], row["requires"])
             self.assertTrue(set(row["requires"]) <= available)
+            with self.subTest(key=row['key']):
+                self.assertIsInstance(required_capabilities(recipe), set)
+                self.assertIsInstance(required_tools(recipe), set)
 
     def test_uncovered_procedures_and_distinct_file_recipes_are_reported(self):
         catalog, rows = qualification_candidates("1" * 64, self.registered)
