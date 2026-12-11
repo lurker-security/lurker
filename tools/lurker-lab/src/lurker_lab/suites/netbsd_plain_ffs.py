@@ -30,7 +30,7 @@ from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
 from .netbsd_storage_fixture import netbsd_fixture_query
 from .netbsd_storage_release import netbsd_storage_released
-from .netbsd_zfs_backing import netbsd_zfs_pool, netbsd_zfs_pool_names
+from .netbsd_zfs_backing import netbsd_zfs_identity, netbsd_zfs_pool, netbsd_zfs_pool_names
 
 
 NETBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/netbsd-plain-ffs'
@@ -377,7 +377,7 @@ def administrator_netbsd_plain_ffs_source(filesystem='ufs2'):
                  parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, vnode_backing_identity, device_units,
                  ffs_superblock_identity, netbsd_storage_released, plain_ffs_vnode_idle, plain_ffs_mount,
                  plain_ffs_vnode, plain_ffs_observation, decode_ext4_superblock, decode_ntfs_boot_sector,
-                 plain_fuse_observation, plain_hammer2_data, decode_zfs_pool, netbsd_zfs_pool,
+                 plain_fuse_observation, plain_hammer2_data, decode_zfs_pool, netbsd_zfs_identity, netbsd_zfs_pool,
                  netbsd_zfs_pool_names, plain_native_observation, netbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += f'''

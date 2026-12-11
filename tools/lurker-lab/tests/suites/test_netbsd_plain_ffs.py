@@ -107,3 +107,27 @@ class PlainNetBSDBackingControls(unittest.TestCase):
         for wrong in ('', 'NAME\n', 'NAME\nrpool\nrpool\n', 'NAME\n/other\n'):
             with self.subTest(wrong=wrong), self.assertRaises(ValueError):
                 backing.netbsd_zfs_pool_names(lambda argv: wrong)
+
+    def test_zfs_identity_checks_the_exact_vdev_and_its_bounds(self):
+        pool = 'lurker_qa_' + '4' * 32
+        nodes = ('vnd0d', '/dev/vnd0d')
+        for leaf in (*nodes, 'vnd1d'):
+            with self.subTest(leaf=leaf):
+                status = (f'  pool: {pool}\n state: ONLINE\n  scan: none requested\nconfig:\n\n'
+                          f'        NAME STATE READ WRITE CKSUM\n        {pool} ONLINE 0 0 0\n'
+                          f'          {leaf} ONLINE 0 0 0\n\nerrors: No known data errors\n')
+                native = {'list': { '/sbin/zpool': f'{pool}\t123\t4096\tONLINE\n',
+                                    '/sbin/zfs': f'{pool}\t456\tlegacy\tyes\n'},
+                          'status': {'/sbin/zpool': status}, 'get': {'/sbin/zpool': 'none\n'}}
+
+                def output(argv):
+                    return native[argv[1]][argv[0]]
+
+                if leaf in nodes:
+                    facts = backing.netbsd_zfs_identity(pool, 4096, nodes, output, mounted=True)
+                    self.assertEqual((facts['pool_guid'], facts['dataset_guid'], facts['vdev']), ('123', '456', leaf))
+                    with self.assertRaisesRegex(ValueError, 'original extent'):
+                        backing.netbsd_zfs_identity(pool, 4095, nodes, output, mounted=True)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'original vdev'):
+                        backing.netbsd_zfs_identity(pool, 4096, nodes, output, mounted=True)

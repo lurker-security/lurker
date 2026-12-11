@@ -20,11 +20,17 @@ def netbsd_zfs_pool_names(output):
 
 def netbsd_zfs_pool(claim, output, *, mounted):
     pool = 'lurker_qa_' + claim['transaction']
+    return netbsd_zfs_identity(pool, claim['source']['bytes'], (claim['unit'] + 'd',), output, mounted=mounted)
+
+
+def netbsd_zfs_identity(pool, provider_bytes, expected_leaves, output, *, mounted):
     listing = output(['/sbin/zpool', 'list', '-H', '-p', '-o', 'name,guid,size,health', pool])
     status = output(['/sbin/zpool', 'status', pool])
     datasets = output(['/sbin/zfs', 'list', '-H', '-p', '-r', '-t', 'all', '-o', 'name,guid,mountpoint,mounted', pool])
     if output(['/sbin/zpool', 'get', '-H', '-o', 'value', 'cachefile', pool]) != 'none\n':
         raise ValueError('NetBSD ZFS fixture has a persistent cache file')
     topology = '\n'.join(line for line in status.splitlines() if line.strip() != 'scan: none requested')
-    return decode_zfs_pool(pool, claim['source']['bytes'], listing, topology, datasets,
-                           file_vdev=claim['unit'] + 'd', mounted=mounted)
+    leaves = [fields[0] for line in topology.splitlines() if (fields := line.split()) and fields[0] in expected_leaves]
+    if len(leaves) != 1:
+        raise ValueError('NetBSD ZFS pool does not identify the original vdev')
+    return decode_zfs_pool(pool, provider_bytes, listing, topology, datasets, file_vdev=leaves[0], mounted=mounted)
