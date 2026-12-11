@@ -27,6 +27,10 @@ Stock FreeBSD repeat `pilot-20261211T010024Z-75b20ac4` used the same product and
 
 Stock FreeBSD repeat `pilot-20261211T014014Z-b2af1bee` used product `ff6bfb9f` and suite `40706b2a`. All twelve cases passed. GELI and VeraCrypt passed the complete file sequence on UFS1 and UFS2, including the rename checks and final hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
 
+## V01 exFAT and NTFS in VeraCrypt files
+
+Use `--suite bsd-file-storage` for both file cases. The test checks the installed VeraCrypt session and its exact native provider before each boot sector read. It holds the writable FUSE mount and records the volume serial and sector geometry on each open. It runs the fixed file and namespace sequence, checks both accounts, and confirms the original VeraCrypt header digests after the final close. These two cases require native installed-package results.
+
 ## V02 exFAT and NTFS backing
 
 Use `--suite bsd-directory-storage` for CryFS, gocryptfs, and Cryptomator on exFAT and NTFS. Provide the native formatter and FUSE mount tool for each filesystem. Each case creates a private 512 MiB memory-disk image. The script compares the GEOM backing identity, native mount and original volume serial on each open. It runs the fixed file and namespace sequence inside the directory vault. It checks access for both accounts and tests normal close before it releases the backing memory disk.
