@@ -367,7 +367,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'openbsd':
                 additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
             if host == 'dragonflybsd':
-                additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
+                additions.extend((bsd_file_lifecycle_recipe(host, filesystem='hammer2'),
+                                  dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                                   dragonfly_veracrypt_lifecycle_recipe('Y02'),
                                   bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1'),
                                   bsd_veracrypt_lifecycle_recipe(host, filesystem='fat32'),
@@ -390,6 +391,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                               dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
         if suite == 'dragonfly-device':
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=True) for identifier in ('V01', 'Y02'))
+            additions.append(bsd_file_lifecycle_recipe(host, filesystem='hammer2'))
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1', assigned=assigned)
                              for assigned in (False, True))
             additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)

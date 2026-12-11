@@ -14,7 +14,7 @@ from .freebsd_fixture_case import FreeBSDStorageFixture
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
-from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
+from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
                                       NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, stable_storage_chain)
 
 
@@ -75,6 +75,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
         profile = 'installed-dragonfly-sqlite-v1' if sqlite else 'installed-dragonfly-storage-v1'
         if fixture.configured_close:
             profile = DRAGONFLY_CONFIGURED_CLOSE
+        elif fixture.filesystem == 'hammer2':
+            profile = DRAGONFLY_HAMMER2
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, FreeBSDStorageFixture):
         profile = 'installed-freebsd-sqlite-v1' if sqlite else 'installed-freebsd-storage-v1'

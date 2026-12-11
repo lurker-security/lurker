@@ -48,7 +48,8 @@ def dragonfly_storage_released(claim, chain, query):
         mounts = parse_mounts(dragonfly_storage_read(query, ['/sbin/mount', '-p']))
         for row in mounts:
             mounted = mount_unescape(row['target'])
-            if mounted == target or mounted.startswith(target + '/') or mount_unescape(row['source']) in original_maps:
+            source = mount_unescape(row['source']).removesuffix('@DATA')
+            if mounted == target or mounted.startswith(target + '/') or source in original_maps:
                 raise ValueError('DragonFly original fixture still has a live mount')
         mapper_names = dragonfly_mapper_names(dragonfly_storage_read(query, ['/sbin/dmsetup', 'ls']))
         if detached_names & mapper_names or any(os.path.lexists(path) for path in original_maps):

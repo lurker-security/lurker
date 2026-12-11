@@ -640,7 +640,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 14)
+        self.assertEqual(len(routes), len(hosts) + 15)
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
@@ -660,6 +660,14 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(parameters['profile']['native_filesystem'], 'msdos')
                 create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt', filesystem='fat32')
                 self.assertEqual(create[1:6], ['create', '--type', 'cgd', '--filesystem', 'fat32'])
+                self.assertIn('open-verify-source-chain-match', steps)
+            if row['key'].startswith('dragonflybsd/V01/luks1/hammer2/'):
+                parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
+                self.assertEqual(parameters['filesystem_option'], 'hammer2')
+                self.assertEqual(parameters['profile']['native_filesystem'], 'hammer2')
+                create = storage_cli_command('dragonflybsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
+                                             filesystem='hammer2')
+                self.assertEqual(create[1:6], ['create', '--type', 'luks1', '--filesystem', 'hammer2'])
                 self.assertIn('open-verify-source-chain-match', steps)
             if '/raid1c/' in row['key']:
                 recipe = catalog['recipes'][row['recipe_sha256']]

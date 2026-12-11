@@ -118,7 +118,7 @@ def storage_payload_manifest(path):
     else:
         claim = {'source': request['expected_image'], 'profile': expected.get('profile'),
                  'image': request['image'], 'mountpoint': request['mountpoint']}
-        if policy['system'] == 'NetBSD' and 'inner_filesystem' in policy:
+        if policy['system'] in {'NetBSD', 'DragonFly'} and 'inner_filesystem' in policy:
             claim['filesystem'] = policy['inner_filesystem']
         elif policy['system'] == 'OpenBSD':
             claim['filesystem'] = policy.get('inner_filesystem', 'ufs2')
@@ -163,7 +163,8 @@ def run_storage_payload(manifest,result):
                                                       ffs1=manifest['profile'] == NETBSD_FFS1)
     elif system == 'DragonFly':
         python = freebsd_administrator_python()
-        program = administrator_dragonfly_fixture_source(configured_close=manifest['profile'] == DRAGONFLY_CONFIGURED_CLOSE)
+        program = administrator_dragonfly_fixture_source(configured_close=manifest['profile'] == DRAGONFLY_CONFIGURED_CLOSE,
+                                                         filesystem=policy.get('inner_filesystem', 'ufs1'))
     else:
         python = openbsd_administrator_python()
         program = administrator_openbsd_fixture_source(configured_close=manifest['profile'] == OPENBSD_CONFIGURED_CLOSE,
@@ -195,7 +196,7 @@ def run_storage_payload(manifest,result):
     def dragonfly_mount(path):
         if path != manifest['chain_request']['mountpoint']:
             raise ValueError('DragonFly payload mount authority requires the original fixture mountpoint')
-        return observe(f'dragonfly-mount-{sequence + 1}', administrator_dragonfly_mount_source(),
+        return observe(f'dragonfly-mount-{sequence + 1}', administrator_dragonfly_mount_source(filesystem=policy.get('inner_filesystem', 'ufs1')),
                        {'schema': 1, 'lock': request['lock'], 'transaction': request['transaction'], 'path': path})
 
     def chain(label):

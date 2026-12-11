@@ -13,10 +13,10 @@ from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_processes import active_references
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
-from .dragonfly_luks1_chain import (dragonfly_live_mount, dragonfly_luks1_session, dragonfly_mapper_node,
+from .dragonfly_luks1_chain import (dragonfly_hammer2_luks1_identity, dragonfly_live_mount, dragonfly_luks1_session, dragonfly_mapper_node,
                                    dragonfly_owned_sessions, dragonfly_storage_read, observe_dragonfly_luks1)
 from .dragonfly_mapper_identity import dragonfly_luks1_mappers, dragonfly_mapper_dependencies, parse_dragonfly_mapper_dependencies
-from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
+from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE, DRAGONFLY_LUKS1_MOUNTS
 from .dragonfly_state import parse_disks
 from .dragonfly_storage_release import dragonfly_mapper_names, dragonfly_storage_released
 from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
@@ -87,13 +87,14 @@ def dragonfly_fixture_queries(directory):
     return query
 
 
-def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes'):
+def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes', *, filesystem='ufs1'):
     fields = {'schema', 'lock', 'transaction', 'action'}
     opens = {'observe-open-' + phase for phase in DRAGONFLY_PHASES}
     closes = {'observe-close-' + phase for phase in DRAGONFLY_PHASES}
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'retire', 'observe-payload'} | opens | closes
     if (platform.system() != 'DragonFly' or platform.machine() != 'x86_64'
             or profile_cipher not in DRAGONFLY_LUKS1_CIPHERS or (configured_close and profile_cipher != 'aes')
+            or filesystem not in DRAGONFLY_LUKS1_MOUNTS or (filesystem != 'ufs1' and (configured_close or profile_cipher != 'aes'))
             or not isinstance(request, dict) or type(request.get('schema')) is not int or request['schema'] != 1
             or not isinstance(request.get('action'), str) or request['action'] not in actions
             or not isinstance(request.get('transaction'), str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
@@ -127,6 +128,8 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes')
                  'gid': login.pw_gid, 'configured_close': configured_close, 'luks_format': 'luks1', 'source': None, 'profile': None}
         if profile_cipher != 'aes':
             claim['profile_cipher'] = profile_cipher
+        if filesystem != 'ufs1':
+            claim['filesystem'] = filesystem
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_filesystem': None, 'current_chain': None}
         save_record(journal / 'claim.json', claim)
@@ -142,6 +145,7 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes')
         if (claim['lock'] != owner or claim['scope'] != DRAGONFLY_FIXTURE_SCOPE or claim['transaction'] != transaction
                 or claim['configured_close'] is not configured_close or claim['luks_format'] != 'luks1'
                 or claim.get('profile_cipher', 'aes') != profile_cipher
+                or claim.get('filesystem', 'ufs1') != filesystem
                 or claim['image'] != str(source / 'image') or claim['source_parent'] != str(source)
                 or claim['mountpoint'] != str(mountpoint) or state['status'] not in {'prepared', 'closed', 'open', 'retired'}
                 or type(state['sequence']) is not int or not 0 <= state['sequence'] < 1000000
@@ -186,10 +190,10 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes')
         elif action in opens:
             dragonfly_fixture_source(claim)
             chain = observe_dragonfly_luks1(claim, request['expected_mount'], query)
-            filesystem = chain['filesystem']
-            if state['original_filesystem'] is not None and state['original_filesystem'] != filesystem:
-                raise ValueError('DragonFly reopened a different UFS1 filesystem')
-            state.update(status='open', original_filesystem=filesystem, current_chain=chain)
+            volume = chain['filesystem']
+            if state['original_filesystem'] is not None and state['original_filesystem'] != volume:
+                raise ValueError(f'DragonFly reopened a different {filesystem.upper()} filesystem')
+            state.update(status='open', original_filesystem=volume, current_chain=chain)
         elif action in closes:
             dragonfly_fixture_source(claim)
             release = dragonfly_storage_released(claim, state['current_chain'], query)
@@ -215,19 +219,20 @@ def dragonfly_fixture_operation(request, configured_close, profile_cipher='aes')
         os.close(descriptor)
 
 
-def administrator_dragonfly_fixture_source(*, configured_close=False, profile_cipher='aes'):
+def administrator_dragonfly_fixture_source(*, configured_close=False, profile_cipher='aes', filesystem='ufs1'):
     source = ('import fcntl,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
               'from pathlib import Path\n_probe_children=[]\n')
     constants = {'DRAGONFLY_FIXTURE_BASE': DRAGONFLY_FIXTURE_BASE, 'DRAGONFLY_FIXTURE_SCOPE': DRAGONFLY_FIXTURE_SCOPE,
                  'DRAGONFLY_PHASES': DRAGONFLY_PHASES, 'CONFIGURED_CLOSE': configured_close,
-                 'DRAGONFLY_LUKS1_CIPHERS': DRAGONFLY_LUKS1_CIPHERS, 'PROFILE_CIPHER': profile_cipher}
+                 'DRAGONFLY_LUKS1_CIPHERS': DRAGONFLY_LUKS1_CIPHERS, 'PROFILE_CIPHER': profile_cipher,
+                 'DRAGONFLY_LUKS1_MOUNTS': DRAGONFLY_LUKS1_MOUNTS, 'FILESYSTEM': filesystem}
     source += ''.join(f'{name}={value!r}\n' for name, value in constants.items())
     functions = (unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory,
                  boot_fields, boot_matches, guard_owner, save_record, NativeProbeTimeout, native_query,
                  parse_mounts, mount_unescape, mount_root_metadata, open_mount_directory, storage_source_record,
                  decode_luks1_profile, read_luks1_profile, read_dragonfly_vnode, decode_dragonfly_vnode,
                  dragonfly_vnode_identity, parse_dragonfly_mapper_dependencies, dragonfly_mapper_dependencies,
-                 dragonfly_luks1_mappers, dragonfly_ufs1_identity,
+                 dragonfly_luks1_mappers, dragonfly_ufs1_identity, dragonfly_hammer2_luks1_identity,
                  dragonfly_owned_sessions, dragonfly_luks1_session, dragonfly_storage_read, dragonfly_live_mount,
                  dragonfly_mapper_node, observe_dragonfly_luks1, parse_disks, active_references, dragonfly_mapper_names,
                  dragonfly_storage_released, dragonfly_fixture_directories, dragonfly_fixture_source,
@@ -237,7 +242,7 @@ def administrator_dragonfly_fixture_source(*, configured_close=False, profile_ci
 try:
  raw=sys.stdin.buffer.read(32769)
  if len(raw)>32768:raise ValueError('DragonFly fixture request exceeds its bound')
- print(json.dumps(dragonfly_fixture_operation(load_json(raw),CONFIGURED_CLOSE,PROFILE_CIPHER),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(dragonfly_fixture_operation(load_json(raw),CONFIGURED_CLOSE,PROFILE_CIPHER,filesystem=FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'state':'refused','error_type':type(error).__name__}),flush=True)
  raise SystemExit(1)

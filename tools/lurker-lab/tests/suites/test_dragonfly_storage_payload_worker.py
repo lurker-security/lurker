@@ -59,6 +59,24 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
             compile(source, 'VeraCrypt alternate statfs', 'exec')
             self.assertIn(f"load_json(raw), case_id='V01', filesystem={option!r}", source)
 
+    def test_luks1_hammer2_statfs_identifies_only_the_original_data_pfs(self):
+        transaction = 'd' * 32
+        request = {'schema': 1, 'lock': {'uid': 1300}, 'transaction': transaction,
+                   'path': f'{dragonfly_mount.DRAGONFLY_FIXTURE_BASE}/{transaction}/mnt'}
+        observed = {'root': {'uid': 1300}, 'source': '/dev/mapper/lurker_luks1_80_111_1@DATA',
+                    'filesystem': 'hammer2', 'readonly': False}
+        with (patch.object(dragonfly_mount, 'guard_owner', return_value=request['lock']),
+              patch.object(dragonfly_mount, 'read_dragonfly_mount', return_value=observed) as native):
+            self.assertEqual(dragonfly_mount.observe_dragonfly_mount(request, filesystem='hammer2'), observed)
+            with self.assertRaises(ValueError):
+                dragonfly_mount.observe_dragonfly_mount(request)
+            native.return_value = observed | {'source': observed['source'].replace('@DATA', '@BOOT')}
+            with self.assertRaises(ValueError):
+                dragonfly_mount.observe_dragonfly_mount(request, filesystem='hammer2')
+        source = dragonfly_mount.administrator_dragonfly_mount_source(filesystem='hammer2')
+        compile(source, 'LUKS1 HAMMER2 statfs', 'exec')
+        self.assertIn("load_json(raw), filesystem='hammer2'", source)
+
     def test_configured_close_payload_rechecks_its_exact_mount_and_original_source_chain(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         transaction = 'e' * 32
@@ -97,7 +115,7 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
               patch.object(worker, 'run_payload_phase', return_value={})):
             result = {}
             worker.run_storage_payload(manifest, result)
-        source.assert_called_once_with(configured_close=True)
+        source.assert_called_once_with(configured_close=True, filesystem='ufs1')
         expected = {'schema': 1, 'lock': owner, 'transaction': transaction, 'action': 'observe-payload', 'expected_mount': mount}
         self.assertEqual(requests, [('mount-program', {'schema': 1, 'lock': owner, 'transaction': transaction, 'path': path}),
                                     ('fixture-program', expected), ('fixture-program', expected)])

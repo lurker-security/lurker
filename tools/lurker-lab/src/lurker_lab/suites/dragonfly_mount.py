@@ -9,6 +9,7 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 
 
 DRAGONFLY_FIXTURE_BASE = '/var/db/lurker-lab/dfly-storage'
+DRAGONFLY_LUKS1_MOUNTS = {'ufs1': ('ufs', ''), 'hammer2': ('hammer2', '@DATA')}
 DRAGONFLY_VERACRYPT_MOUNTS = {None: 'hammer2', 'ufs1': 'ufs', 'fat32': 'msdos'}
 DRAGONFLY_VERACRYPT_PROVIDER = r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+'
 
@@ -57,19 +58,22 @@ def read_dragonfly_mount(path):
         os.close(descriptor)
 
 
-def observe_dragonfly_mount(request):
+def observe_dragonfly_mount(request, *, filesystem='ufs1'):
     import re
 
-    if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'path'}
+    if (filesystem not in DRAGONFLY_LUKS1_MOUNTS
+            or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'path'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['path'] != f'{DRAGONFLY_FIXTURE_BASE}/{request["transaction"]}/mnt'):
         raise ValueError('DragonFly mount observation requires its assigned native fixture')
     owner = guard_owner(request['lock'])
     current = read_dragonfly_mount(request['path'])
-    if (current['filesystem'] != 'ufs' or current['readonly'] or current['root']['uid'] != owner['uid']
-            or re.fullmatch(r'/dev/mapper/lurker_luks1_[0-9]+_[0-9]+_[0-9]+', current['source']) is None):
-        raise ValueError('DragonFly administrator statfs does not identify the original writable UFS mount')
+    native_type, suffix = DRAGONFLY_LUKS1_MOUNTS[filesystem]
+    provider = r'/dev/mapper/lurker_luks1_[0-9]+_[0-9]+_[0-9]+' + suffix
+    if (current['filesystem'] != native_type or current['readonly'] or current['root']['uid'] != owner['uid']
+            or re.fullmatch(provider, current['source']) is None):
+        raise ValueError('DragonFly administrator statfs does not identify the original writable LUKS1 mount')
     guard_owner(owner)
     return current
 
@@ -97,15 +101,23 @@ def observe_dragonfly_veracrypt_mount(request, *, case_id='Y01', filesystem=None
 
 
 def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', filesystem=None):
+    if case_id not in {'V01', 'Y01', 'Y02'}:
+        raise ValueError('DragonFly mount observation requires an assigned native case')
     observer = observe_dragonfly_veracrypt_mount if veracrypt else observe_dragonfly_mount
-    if (case_id not in {'V01', 'Y01', 'Y02'} or filesystem not in DRAGONFLY_VERACRYPT_MOUNTS
-            or (filesystem is not None and (not veracrypt or case_id != 'V01'))):
-        raise ValueError('DragonFly VeraCrypt requires an assigned native case')
-    options = f', case_id={case_id!r}, filesystem={filesystem!r}' if veracrypt else ''
+    if veracrypt:
+        if filesystem not in DRAGONFLY_VERACRYPT_MOUNTS or (filesystem is not None and case_id != 'V01'):
+            raise ValueError('DragonFly VeraCrypt requires an assigned native case')
+        options = f', case_id={case_id!r}, filesystem={filesystem!r}'
+    else:
+        filesystem = 'ufs1' if filesystem is None else filesystem
+        if filesystem not in DRAGONFLY_LUKS1_MOUNTS:
+            raise ValueError('DragonFly LUKS1 requires an assigned native filesystem')
+        options = f', filesystem={filesystem!r}'
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
                  open_mount_directory, mount_root_metadata, read_dragonfly_mount, observer)
     source = '\n'.join(inspect.getsource(function) for function in functions)
     constants = (f'DRAGONFLY_FIXTURE_BASE={DRAGONFLY_FIXTURE_BASE!r}\n'
+                 f'DRAGONFLY_LUKS1_MOUNTS={DRAGONFLY_LUKS1_MOUNTS!r}\n'
                  f'DRAGONFLY_VERACRYPT_MOUNTS={DRAGONFLY_VERACRYPT_MOUNTS!r}\n'
                  f'DRAGONFLY_VERACRYPT_PROVIDER={DRAGONFLY_VERACRYPT_PROVIDER!r}\n')
     return 'import json,sys\n' + constants + source + f'''

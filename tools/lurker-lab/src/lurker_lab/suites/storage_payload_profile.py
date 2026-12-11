@@ -14,6 +14,7 @@ NETBSD_DISKLABEL_PROFILES = {NETBSD_NTFS: 'ntfs', NETBSD_FAT32: 'fat32'}
 OPENBSD_CONFIGURED_CLOSE = 'installed-openbsd-configured-close-v1'
 OPENBSD_FFS1 = 'installed-openbsd-ufs1-v1'
 DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
+DRAGONFLY_HAMMER2 = 'installed-dragonfly-hammer2-v1'
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 FREEBSD_UFS1 = 'installed-freebsd-ufs1-v1'
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
@@ -53,6 +54,7 @@ def storage_payload_profile(name):
         OPENBSD_CONFIGURED_CLOSE: ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
         'installed-dragonfly-storage-v1': ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
         DRAGONFLY_CONFIGURED_CLOSE: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'ufs', False),
+        DRAGONFLY_HAMMER2: ('DragonFly', 'dfly-storage', '/usr/local/bin/sudo', 'hammer2', False),
         'installed-linux-sqlite-v1': ('Linux', 'storage-fixtures', '/usr/bin/sudo', 'btrfs', False),
         'installed-freebsd-sqlite-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-netbsd-sqlite-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
@@ -85,6 +87,8 @@ def storage_payload_profile(name):
         policy['inner_filesystem'] = 'ufs1'
     if name == NETBSD_FFS1 or name in NETBSD_DISKLABEL_PROFILES:
         policy['inner_filesystem'] = 'ufs1' if name == NETBSD_FFS1 else NETBSD_DISKLABEL_PROFILES[name]
+    if name == DRAGONFLY_HAMMER2:
+        policy['inner_filesystem'] = 'hammer2'
     if policy['filesystem'] in TCRYPT_BLOCK_FILESYSTEMS:
         policy['native_filesystem'] = policy['filesystem']
     if name in (LINUX_TCRYPT_UFS1, LINUX_TCRYPT_UFS2):

@@ -19,7 +19,7 @@ BSD_FILE_HOSTS = frozenset(('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'))
 def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')
-    eligible = {'freebsd': {'ufs1'}, 'openbsd': {'ufs1'}, 'netbsd': {'ufs1', *CGD_DISKLABEL_MOUNTS}}
+    eligible = {'freebsd': {'ufs1'}, 'openbsd': {'ufs1'}, 'netbsd': {'ufs1', *CGD_DISKLABEL_MOUNTS}, 'dragonflybsd': {'hammer2'}}
     if filesystem is not None and filesystem not in eligible.get(host, ()):
         raise ValueError('BSD V01 requires its assigned native filesystem')
     recipe = storage_smoke_recipe(host, 'S03')
@@ -28,11 +28,13 @@ def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
         raise ValueError('V01 requires the assigned BSD file backend')
     key = recipe['key'].replace('/S03/', '/V01/').replace('/container/', '/inner/')
     if filesystem is not None:
-        key = key.replace('/ufs2/', '/' + filesystem + '/')
+        key = key.replace('/' + parameters['profile']['filesystem'] + '/', '/' + filesystem + '/')
         parameters.update(filesystem_option=filesystem, create_selection='explicit-native-cli')
         parameters['profile']['filesystem'] = filesystem
         if host == 'netbsd' and filesystem in CGD_DISKLABEL_MOUNTS:
             parameters['profile']['native_filesystem'] = CGD_DISKLABEL_MOUNTS[filesystem]
+        elif filesystem == 'hammer2':
+            parameters['profile']['native_filesystem'] = 'hammer2'
     case_key(key)
     recipe.update(id='V01', key=key, suite='storage')
     checks = recipe['assertions']

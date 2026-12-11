@@ -26,7 +26,7 @@ class DragonFlyStorageFixture(StorageFixture):
             expected = storage_case_recipe('dragonflybsd', identifier, backend=profile['backend'],
                                            credential=profile['credential'], cipher=profile['cipher'])
         else:
-            expected = storage_case_recipe('dragonflybsd', identifier)
+            expected = storage_case_recipe('dragonflybsd', identifier, filesystem=case.recipe['parameters'].get('filesystem_option'))
         if (identity.host_id != 'dragonflybsd' or identity.system != 'DragonFly' or platform.system() != 'DragonFly'
                 or platform.machine() != 'x86_64' or identity.sudo != '/usr/local/bin/sudo'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid or case.status != 'PASS' or case.retained
@@ -53,6 +53,7 @@ class DragonFlyStorageFixture(StorageFixture):
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.configured_close = expected['id'] == 'R04'
         self.profile_cipher = expected['parameters']['profile']['cipher']
+        self.filesystem = expected['parameters']['profile']['filesystem']
         self.base, self.scope = DRAGONFLY_FIXTURE_BASE, DRAGONFLY_FIXTURE_SCOPE
         self.python = administrator_python()
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False
@@ -61,13 +62,15 @@ class DragonFlyStorageFixture(StorageFixture):
         self.probe.dragonfly_authority = self.observe_mount_as_administrator
 
     def source_program(self):
-        return administrator_dragonfly_fixture_source(configured_close=self.configured_close, profile_cipher=self.profile_cipher)
+        return administrator_dragonfly_fixture_source(configured_close=self.configured_close, profile_cipher=self.profile_cipher,
+                                                      filesystem=self.filesystem)
 
     def observe_mount_as_administrator(self, path):
         if self.claim is None or path != self.claim['mountpoint']:
             raise ValueError('DragonFly native mount observation requires the original fixture target')
         self.mount_observations += 1
-        argv = [self.identity.sudo, '-n', '--', self.python, '-I', '-S', '-B', '-c', administrator_dragonfly_mount_source()]
+        program = administrator_dragonfly_mount_source(filesystem=self.filesystem)
+        argv = [self.identity.sudo, '-n', '--', self.python, '-I', '-S', '-B', '-c', program]
         request = {'schema': 1, 'lock': self.owner, 'transaction': self.transaction, 'path': path}
         result = self.case.operation(f'storage-dragonfly-fsid-{self.mount_observations}', argv, self.case.work,
                                      self.environment, timeout_seconds=30, control_input=json_bytes(request))
@@ -95,6 +98,7 @@ class DragonFlyStorageFixture(StorageFixture):
         claim, state = value['claim'], value['state']
         if (claim.get('configured_close') is not self.configured_close or claim.get('luks_format') != 'luks1'
                 or claim.get('profile_cipher', 'aes') != self.profile_cipher
+                or claim.get('filesystem', 'ufs1') != self.filesystem
                 or type(state.get('sequence')) is not int or not 1 <= state['sequence'] < 1000000):
             raise ValueError('DragonFly fixture changed its close policy or native state')
         if action != 'inspect' and (state['pending_action'] is not None
