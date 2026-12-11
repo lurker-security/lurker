@@ -68,7 +68,8 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch("lurker_lab.suites.coordinator.collect_round", return_value={"revision": 1}) as collect, \
              redirect_stdout(StringIO()) as output:
             result = run_pilot(self.site, self.fixture.fixture.source, "candidate", "debian", suite="file")
-        prepare.assert_called_once_with(self.site, self.fixture.fixture.source, "candidate", "debian", suite="file")
+        prepare.assert_called_once_with(self.site, self.fixture.fixture.source, "candidate", "debian",
+                                        suite="file", candidate_manifest=None, case_keys=())
         transfer.assert_called_once_with(self.root)
         collect.assert_called_once_with(self.root, self.site, wait=True)
         self.assertEqual(result, {"revision": 1})
