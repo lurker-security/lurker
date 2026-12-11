@@ -540,13 +540,17 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V02']
         self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
-                         {'dragonflybsd': 3, 'freebsd': 8, 'netbsd': 2, 'openbsd': 1})
+                         {'dragonflybsd': 3, 'freebsd': 8, 'netbsd': 2, 'openbsd': 2})
         self.assertEqual({row['key'] for row in routes if row['host'] == 'freebsd'}, {
             key for key in storage_scope_keys('freebsd') if '/V02/' in key and ('/ufs1/' in key or '/ufs2/' in key)
         })
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
+            if row['key'] == 'openbsd/V02/cryfs/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default':
+                self.assertEqual(catalog['recipes'][row['recipe_sha256']]['parameters']['filesystem'], 'ufs1')
+                self.assertIn('plain-ufs1-backing', steps)
+                self.assertIn('plain-ufs1-retired', steps)
             self.assertLess(steps.index('write-payload-phase-complete'), steps.index('namespace-payload-protected-before'))
             self.assertLess(steps.index('verify-payload-phase-complete'), steps.index('directory-unrelated-access-denied'))
             self.assertLess(steps.index('directory-feature-observations-recorded'), steps.index('verify-close-exit'))

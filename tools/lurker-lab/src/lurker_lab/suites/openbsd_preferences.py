@@ -1,4 +1,4 @@
-"""Run R02 with the installed OpenBSD CryFS engine on plain FFSv2."""
+"""Run directory workloads with the installed OpenBSD CryFS engine on plain FFS."""
 
 import os
 import platform
@@ -25,15 +25,24 @@ def openbsd_preferences_recipe():
     return directory_preferences_recipe('openbsd', 'cryfs', 'ufs2', OPERATION)
 
 
+def openbsd_directory_lifecycle_recipe(filesystem='ufs2'):
+    if filesystem not in ('ufs1', 'ufs2'):
+        raise ValueError('OpenBSD V02 requires its native FFS backing')
+    base = directory_preferences_recipe('openbsd', 'cryfs', filesystem, OPERATION)
+    recipe = bsd_directory_lifecycle_recipe(base)
+    if filesystem == 'ufs1':
+        recipe['parameters']['filesystem'] = filesystem
+    return recipe
+
+
 def openbsd_cryfs_profile_recipe():
     return offline_cryfs_profile_recipe(openbsd_preferences_recipe())
 
 
 class OpenBSDPreferences(DirectoryPreferences):
-    filesystem = 'ufs2'
-
     def __init__(self, case, inputs, identity, state, owner, crypto=None):
         super().__init__(case, inputs, identity, state, owner)
+        self.filesystem = case.recipe['parameters'].get('filesystem', 'ufs2')
         self.cryfs_crypto = crypto
         if self.cli != '/usr/local/bin/lurker':
             raise ValueError('OpenBSD preferences require the native installed CLI')
@@ -44,7 +53,7 @@ class OpenBSDPreferences(DirectoryPreferences):
             self.admin = administrator_python()
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': 'openbsd.ffs2-preferences-tools', 'problem': str(error)})
-        self.program = administrator_openbsd_plain_ffs_source()
+        self.program = administrator_openbsd_plain_ffs_source(self.filesystem)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         _, self.point = openbsd_preferences_paths(self.transaction)
         self.read = openbsd_preferences_observer(owner, self.transaction)
@@ -87,7 +96,7 @@ class OpenBSDPreferences(DirectoryPreferences):
 def openbsd_preferences_case(case, inputs, identity, state, owner, archive=None):
     expected = openbsd_preferences_recipe()
     if case.recipe['id'] == 'V02':
-        expected = bsd_directory_lifecycle_recipe(expected)
+        expected = openbsd_directory_lifecycle_recipe(case.recipe['parameters'].get('filesystem', 'ufs2'))
     elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
