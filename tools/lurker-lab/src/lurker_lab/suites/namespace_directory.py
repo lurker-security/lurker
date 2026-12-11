@@ -9,6 +9,14 @@ from .mounted_identity import MountGuard
 from .payload_files import PayloadDirectory, PayloadMismatch, payload_file_record, payload_name
 
 
+def namespace_file_identity(mount, record):
+    # These FreeBSD FUSE engines can refresh cached timestamps after a write or rename.
+    # Keep the timestamps in the evidence and compare the file identity and content separately.
+    if (mount['system'] == 'FreeBSD' and mount.get('filesystem') in {'fusefs.cryfs', 'fusefs.gocryptf'}):
+        return {name: value for name, value in record.items() if name not in {'ctime_ns', 'mtime_ns'}}
+    return record
+
+
 class NamespaceDirectory(PayloadDirectory):
     def __init__(self, parent, name):
         if not isinstance(parent,(MountGuard,NamespaceDirectory)):
@@ -53,6 +61,7 @@ class NamespaceDirectory(PayloadDirectory):
             refreshed = (after_rename and mount['system'] == 'FreeBSD' and mount.get('filesystem') == 'ufs'
                          and original['ctime_ns'] < observed['ctime_ns']
                          and json_bytes(original | {'ctime_ns': observed['ctime_ns']}) == json_bytes(observed))
+            refreshed = refreshed or namespace_file_identity(mount, observed) == namespace_file_identity(mount, original)
             if not refreshed or self.read(name) != (data, observed):
                 raise PayloadMismatch({'expected_file': original, 'observed_file': observed},
                                       'namespace file differs from its original verified bytes or metadata')
@@ -91,7 +100,7 @@ class NamespaceDirectory(PayloadDirectory):
             mount = self.guard.expected
             if (mount['system'], mount.get('filesystem')) == ('NetBSD', 'msdos'):
                 changed_by_rename.add('inode')
-            stable = before.keys() - changed_by_rename
+            stable = namespace_file_identity(mount, before).keys() - changed_by_rename
             if (received!=data or any(after[key]!=before[key] for key in stable)
                     or held!={key:value for key,value in after.items() if key!='sha256'}):
                 raise PayloadMismatch({'before_rename': before, 'after_rename': after, 'held_file': held,

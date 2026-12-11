@@ -10,7 +10,7 @@ from lurker_lab.common.source import private_directory
 from .bundles import load_json
 from .mounted_identity import MountGuard
 from .mounted_payload import PayloadFailure, PayloadMismatch, payload_journal_path
-from .namespace_directory import NamespaceDirectory
+from .namespace_directory import NamespaceDirectory, namespace_file_identity
 from .native_probe import native_query
 from .payload_files import PayloadDirectory, appledouble_records
 from .payload_spec import payload_expectations, verified_payloads
@@ -125,7 +125,13 @@ def run_namespace_phase(guard, inputs, payload_phase, journal):
     def protect_after():
         after=protected_payload_snapshot(guard,inputs,payload_phase)
         receipt['protected_after']=after
-        if json_bytes(after)!=json_bytes(before):raise PayloadMismatch({'protected_metadata_and_bytes_match':False,'after':after})
+
+        def identity(snapshot):
+            return snapshot | {'files': {filename: namespace_file_identity(mount, record)
+                                         for filename, record in snapshot['files'].items()}}
+
+        if json_bytes(identity(after)) != json_bytes(identity(before)):
+            raise PayloadMismatch({'protected_metadata_and_bytes_match':False,'after':after})
         receipt['protected_unchanged']=True
         return after
 

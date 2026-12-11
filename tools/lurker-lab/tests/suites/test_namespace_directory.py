@@ -10,7 +10,7 @@ from unittest.mock import Mock,patch
 
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.namespace_directory import NamespaceDirectory
+from lurker_lab.suites.namespace_directory import NamespaceDirectory, namespace_file_identity
 from lurker_lab.suites.payload_files import PayloadMismatch
 
 
@@ -89,6 +89,24 @@ class NamespaceDirectoryControls(unittest.TestCase):
         self.assertNotEqual(path.stat().st_ino,original['inode'])
         with self.assertRaises(ValueError):parent.remove_file('before',original)
         self.assertEqual(path.read_bytes(),b'fixed original')
+
+    def test_only_the_affected_freebsd_fuse_engines_allow_namespace_timestamp_refresh(self):
+        parent = self.directory()
+        original = parent.create('before.bin', b'fixed original')
+        stale = original | {'mtime_ns': original['mtime_ns'] + 11000, 'ctime_ns': original['ctime_ns'] - 22000}
+        for system, filesystem, changed in (('FreeBSD', 'fusefs.cryfs', False), ('FreeBSD', 'fusefs.gocryptf', False),
+                                            ('FreeBSD', 'fusefs', True), ('Linux', 'fusefs.cryfs', True)):
+            with self.subTest(system=system, filesystem=filesystem):
+                mount = self.expected | {'system': system, 'filesystem': filesystem}
+                self.assertEqual(namespace_file_identity(mount, original) != namespace_file_identity(mount, stale), changed)
+                for key in ('inode', 'device', 'mode', 'uid', 'gid', 'links', 'bytes', 'sha256'):
+                    modified = stale | {key: 'different'}
+                    self.assertNotEqual(namespace_file_identity(mount, original), namespace_file_identity(mount, modified))
+        with patch.object(self.guard, 'expected', self.expected | {'system': 'FreeBSD', 'filesystem': 'fusefs.cryfs'}):
+            result = parent.rename_file('before.bin', parent, 'after.bin', stale)
+            self.assertEqual(result['sha256'], original['sha256'])
+            self.assertTrue(result['old_name_absent'])
+            self.assertEqual(result['mtime_ns'], original['mtime_ns'])
 
     def test_remove_verifies_absence_and_sync_without_stat_of_the_unlinked_inode(self):
         parent = self.directory()
