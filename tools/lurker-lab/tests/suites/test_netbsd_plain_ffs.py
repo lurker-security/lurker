@@ -31,6 +31,20 @@ class PlainNetBSDBackingControls(unittest.TestCase):
             with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, 'assigned writable vnode'):
                 backing.plain_ffs_mount(claim, wrong)
 
+    def test_ext4_mount_identifies_vnode_by_type_when_puffs_is_the_source(self):
+        claim = {'unit': 'vnd0', 'mountpoint': '/work/backing', 'filesystem': 'ext4'}
+        root = '/dev/dk1 on / type ffs (local)\n'
+        other = '/dev/puffs on /other type puffs|/dev/vnd1d (nodev, nosuid)\n'
+        native = '/dev/puffs on /work/backing type puffs|/dev/vnd0d (nodev, nosuid)\n'
+        self.assertEqual(backing.plain_ffs_mount(claim, root + other + native), {
+            'source': '/dev/puffs', 'target': '/work/backing', 'type': 'puffs|/dev/vnd0d',
+            'flags': ['nodev', 'nosuid'],
+        })
+        for wrong in (native.replace('vnd0d', 'vnd1d'), native.replace('nodev, nosuid', 'read-only'),
+                      native + native.replace('/work/backing', '/alternate')):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, 'assigned writable vnode'):
+                backing.plain_ffs_mount(claim, root + other + wrong)
+
     def test_ntfs_socket_limit_refuses_before_allocating_the_image(self):
         owner = {'uid': 1001}
         request = {'schema': 1, 'lock': owner, 'transaction': '4' * 32, 'action': 'prepare'}
