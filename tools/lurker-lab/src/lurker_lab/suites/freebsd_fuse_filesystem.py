@@ -11,7 +11,8 @@ import subprocess
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
 from .freebsd_state import parse_mounts
-from .freebsd_zfs_identity import FREEBSD_VAULT_ZFS_POOL, read_freebsd_zfs_filesystem, validate_freebsd_vault_pool
+from .freebsd_zfs_identity import (FREEBSD_VAULT_ZFS_POOL, decode_freebsd_zfs_filesystem,
+                                  read_freebsd_zfs_filesystem, validate_freebsd_vault_pool)
 from .hammer2_data import HAMMER2_UUID
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
@@ -33,17 +34,20 @@ def freebsd_fuse_sector_matches(filesystem, logical_bytes, provider_bytes):
     return logical_bytes == provider_bytes or (filesystem == 'exfat' and (logical_bytes, provider_bytes) == (512, 4096))
 
 
-def read_freebsd_fuse_filesystem(path, filesystem, size, sector_bytes):
+def decode_freebsd_fuse_filesystem(header, filesystem, size, sector_bytes):
     if (filesystem not in FREEBSD_FUSE_FILESYSTEMS
             or type(size) is not int or not 512 <= size < 1 << 63
             or sector_bytes not in {512, 4096} or size % sector_bytes):
-        raise ValueError('FreeBSD FUSE filesystem requires its admitted MD provider and extent')
-    read = read_freebsd_md_header(path, sector_bytes)
+        raise ValueError('FreeBSD FUSE filesystem requires its admitted provider and extent')
     decode = decode_exfat_boot_sector if filesystem == 'exfat' else decode_ntfs_boot_sector
-    facts = decode(read[:512], size)
+    facts = decode(header, size)
     if not int(facts['filesystem_id'], 16) or not freebsd_fuse_sector_matches(filesystem, facts['sector_bytes'], sector_bytes):
         raise ValueError('FreeBSD FUSE filesystem has a different sector size or lacks a serial')
     return facts
+
+
+def read_freebsd_fuse_filesystem(path, filesystem, size, sector_bytes):
+    return decode_freebsd_fuse_filesystem(read_freebsd_md_header(path, sector_bytes)[:512], filesystem, size, sector_bytes)
 
 
 def freebsd_md_mount_source(provider, filesystem):
@@ -71,28 +75,35 @@ def read_freebsd_md_header(path, read_bytes, *, stable_prefix=None):
         os.close(descriptor)
 
 
-def read_freebsd_ext4_filesystem(path, size, sector_bytes):
+def decode_freebsd_ext4_filesystem(superblock, size, sector_bytes):
     if (type(size) is not int or not 4096 <= size < 1 << 63
             or sector_bytes not in {512, 4096} or size % sector_bytes):
-        raise ValueError('FreeBSD ext4 requires its admitted MD provider extent')
-    data = read_freebsd_md_header(path, 4096)
-    facts = decode_ext4_superblock(data[1024:2048], size)
+        raise ValueError('FreeBSD ext4 requires its admitted provider extent')
+    facts = decode_ext4_superblock(superblock, size)
     if not 0 <= size - facts['filesystem_bytes'] < facts['block_bytes']:
         raise ValueError('FreeBSD ext4 extent differs from its original provider')
     return facts
 
 
+def read_freebsd_ext4_filesystem(path, size, sector_bytes):
+    return decode_freebsd_ext4_filesystem(read_freebsd_md_header(path, 4096)[1024:2048], size, sector_bytes)
+
+
+def decode_freebsd_hammer2_filesystem(signature, size, output):
+    if signature not in {bytes.fromhex('11201705324D4148'), bytes.fromhex('48414D3205172011')}:
+        raise ValueError('FreeBSD HAMMER2 provider lacks its native volume signature')
+    filesystem_id, cluster_uuid = (output(command).strip() for command in ('pfs-fsid', 'pfs-clid'))
+    if any(re.fullmatch(HAMMER2_UUID, value) is None or not int(value.replace('-', ''), 16)
+           for value in (filesystem_id, cluster_uuid)):
+        raise ValueError('FreeBSD HAMMER2 DATA lacks its filesystem or cluster UUID')
+    return {'filesystem': 'hammer2', 'provider_bytes': size, 'filesystem_id': filesystem_id, 'cluster_uuid': cluster_uuid}
+
+
 def read_freebsd_hammer2_filesystem(provider, target, size, output):
     # Only the format signature is stable while the mounted filesystem flushes metadata.
     first = read_freebsd_md_header(provider, 4096, stable_prefix=8)
-    if int.from_bytes(first[:8], 'little') not in {0x48414D3205172011, 0x11201705324D4148}:
-        raise ValueError('FreeBSD HAMMER2 provider lacks its native volume signature')
     tool = ['/usr/local/sbin/hammer2', '-s', target]
-    identities = {key: output([*tool, command, 'DATA']).strip() for key, command in
-                  (('filesystem_id', 'pfs-fsid'), ('cluster_uuid', 'pfs-clid'))}
-    if any(re.fullmatch(HAMMER2_UUID, value) is None or not int(value.replace('-', ''), 16) for value in identities.values()):
-        raise ValueError('FreeBSD HAMMER2 DATA lacks its filesystem or cluster UUID')
-    return {'filesystem': 'hammer2', 'provider_bytes': size, **identities}
+    return decode_freebsd_hammer2_filesystem(first[:8], size, lambda command: output([*tool, command, 'DATA']))
 
 
 def observe_freebsd_veracrypt_md(request, filesystem):
@@ -173,10 +184,10 @@ def administrator_freebsd_veracrypt_md_source(filesystem):
               f'FREEBSD_MD_FILESYSTEM_MOUNTS={FREEBSD_MD_FILESYSTEM_MOUNTS!r}\nHAMMER2_UUID={HAMMER2_UUID!r}\n')
     functions = (unique_object, reject_constant, load_json, boot_fields, boot_matches, guard_owner, root_path,
                  parse_mounts, mount_unescape, open_mount_directory, mount_root_metadata, decode_exfat_boot_sector,
-                 decode_ntfs_boot_sector, decode_ext4_superblock, freebsd_fuse_sector_matches,
+                 decode_ntfs_boot_sector, decode_ext4_superblock, freebsd_fuse_sector_matches, decode_freebsd_fuse_filesystem,
                  freebsd_md_mount_source, read_freebsd_md_header, read_freebsd_fuse_filesystem,
-                 read_freebsd_ext4_filesystem, read_freebsd_hammer2_filesystem,
-                 decode_zfs_pool, validate_freebsd_vault_pool, read_freebsd_zfs_filesystem,
+                 decode_freebsd_ext4_filesystem, decode_freebsd_hammer2_filesystem, read_freebsd_ext4_filesystem, read_freebsd_hammer2_filesystem,
+                 decode_zfs_pool, validate_freebsd_vault_pool, decode_freebsd_zfs_filesystem, read_freebsd_zfs_filesystem,
                  observe_freebsd_veracrypt_md)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + f'''

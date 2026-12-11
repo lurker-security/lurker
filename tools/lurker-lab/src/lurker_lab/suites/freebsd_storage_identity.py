@@ -4,7 +4,8 @@ import inspect
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bundles import load_json
-from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS, freebsd_fuse_sector_matches,
+from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS, decode_freebsd_ext4_filesystem,
+                                      decode_freebsd_fuse_filesystem, decode_freebsd_hammer2_filesystem, freebsd_fuse_sector_matches,
                                       freebsd_md_mount_source, read_freebsd_ext4_filesystem, read_freebsd_fuse_filesystem,
                                       read_freebsd_hammer2_filesystem, read_freebsd_md_header)
 from .freebsd_geli_identity import freebsd_geli_identity
@@ -12,7 +13,8 @@ from .freebsd_geli_profile import decode_geli_smoke_profile, read_geli_smoke_pro
 from .freebsd_md_identity import freebsd_md_identity
 from .freebsd_state import parse_mounts
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
-from .freebsd_zfs_identity import FREEBSD_VAULT_ZFS_POOL, read_freebsd_zfs_filesystem, validate_freebsd_vault_pool
+from .freebsd_zfs_identity import (FREEBSD_VAULT_ZFS_POOL, decode_freebsd_zfs_filesystem,
+                                  read_freebsd_zfs_filesystem, validate_freebsd_vault_pool)
 from .hammer2_data import HAMMER2_UUID
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
@@ -189,10 +191,10 @@ def administrator_freebsd_storage_source(*, credential='passphrase', filesystem=
                  boot_fields, boot_matches, guard_owner, open_mount_directory, mount_root_metadata,
                  storage_source_record, parse_mounts, mount_unescape, freebsd_md_identity,
                  freebsd_geli_identity, freebsd_ufs2_identity, decode_geli_smoke_profile, read_geli_smoke_profile,
-                 decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, freebsd_fuse_sector_matches,
+                 decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, freebsd_fuse_sector_matches, decode_freebsd_fuse_filesystem,
                  freebsd_md_mount_source, read_freebsd_md_header, read_freebsd_fuse_filesystem,
-                 read_freebsd_ext4_filesystem, read_freebsd_hammer2_filesystem,
-                 decode_zfs_pool, validate_freebsd_vault_pool, read_freebsd_zfs_filesystem,
+                 decode_freebsd_ext4_filesystem, decode_freebsd_hammer2_filesystem, read_freebsd_ext4_filesystem, read_freebsd_hammer2_filesystem,
+                 decode_zfs_pool, validate_freebsd_vault_pool, decode_freebsd_zfs_filesystem, read_freebsd_zfs_filesystem,
                  NativeProbeTimeout, native_query, observe_freebsd_storage, freebsd_storage_observation)
     source = 'import json,os,re,stat,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nFREEBSD_GELI_FILESYSTEMS={FREEBSD_GELI_FILESYSTEMS!r}\n'
