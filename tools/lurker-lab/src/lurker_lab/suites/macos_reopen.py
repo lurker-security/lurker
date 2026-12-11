@@ -14,7 +14,7 @@ from .storage_case_inputs import prepare_storage_case_inputs
 
 OPERATION = 'macos-native-reopen'
 MOUNTS = (('initial', 'write'), ('append', 'append'), ('verify', 'verify'), ('extra', 'verify'))
-BOOT = ['/usr/sbin/sysctl', '-n', 'kern.boottime']
+BOOT = ['/usr/sbin/sysctl', '-n', 'kern.bootsessionuuid']
 
 
 def macos_reopen_recipe(backend):
@@ -38,7 +38,9 @@ def macos_reopen_recipe(backend):
 
 def reopen_boot(lifecycle, label):
     reported = boot_fields(lifecycle.native(label, BOOT).decode('ascii'))
-    lifecycle.case.add_evidence(label + '-identity', {'seconds': reported[0], 'microseconds': reported[1]})
+    if not isinstance(reported, str):
+        raise ValueError('native Mac reopen requires a boot session UUID')
+    lifecycle.case.add_evidence(label + '-identity', {'boot_session_uuid': reported})
     return reported
 
 

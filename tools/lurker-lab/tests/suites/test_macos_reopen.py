@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import sha256_file
 from lurker_lab.suites.macos_image_recipe import macos_image_recipe
-from lurker_lab.suites.macos_reopen import MacReopenLifecycle, macos_reopen_recipe
+from lurker_lab.suites.macos_reopen import MacReopenLifecycle, macos_reopen_recipe, reopen_boot
 from lurker_lab.suites.payload_spec import storage_sources
 
 
@@ -24,13 +24,21 @@ class MacExtraReopenControls(unittest.TestCase):
                 self.assertLess(identifiers.index('extra-payload-matches'), identifiers.index('extra-close-exit'))
                 self.assertEqual(identifiers[-2:], ['final-boot-matched', 'cleanup-complete'])
 
+    def test_reopen_reads_and_records_the_boot_session_uuid(self):
+        boot = 'C81E5907-BC84-42B8-A8E3-0042A1B6B619'
+        lifecycle = Mock()
+        lifecycle.native.return_value = (boot + '\n').encode('ascii')
+        self.assertEqual(reopen_boot(lifecycle, 'boot-before'), boot)
+        lifecycle.native.assert_called_once_with('boot-before', ['/usr/sbin/sysctl', '-n', 'kern.bootsessionuuid'])
+        lifecycle.case.add_evidence.assert_called_once_with('boot-before-identity', {'boot_session_uuid': boot})
+
     def test_additional_reopen_verifies_the_final_payload_and_boot_after_a_close(self):
         lifecycle = object.__new__(MacReopenLifecycle)
         lifecycle.case = Mock()
-        lifecycle.identity = SimpleNamespace(boot='{ sec = 123456, usec = 456 } fixture')
+        lifecycle.identity = SimpleNamespace(boot='C81E5907-BC84-42B8-A8E3-0042A1B6B619')
         lifecycle.source, lifecycle.mountpoint = '/case/payload/vault.dmg', '/case/payload/mount'
         lifecycle.create_image = Mock(return_value='known-volume')
-        lifecycle.boot = Mock(side_effect=[(123456, 456), (123456, 456)])
+        lifecycle.boot = Mock(side_effect=['C81E5907-BC84-42B8-A8E3-0042A1B6B619', 'C81E5907-BC84-42B8-A8E3-0042A1B6B619'])
         lifecycle.terminal = Mock()
         lifecycle.observe = Mock(side_effect=[{'uuid': 'known-volume', 'volume': f'disk{n}s1'} for n in range(4)])
         lifecycle.payload = Mock()

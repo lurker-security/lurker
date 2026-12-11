@@ -74,7 +74,8 @@ IDENTITY_PROBE = r'''
 set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin:/usr/pkg/bin:/usr/pkg/sbin:/opt/homebrew/bin
 export PATH LC_ALL=C
-printf 'system\t%s\n' "$(uname -s)"
+system=$(uname -s)
+printf 'system\t%s\n' "$system"
 printf 'arch\t%s\n' "$(uname -m)"
 printf 'release\t%s\n' "$(uname -r)"
 printf 'uid\t%s\n' "$(id -u)"
@@ -92,11 +93,14 @@ elif [ -r /etc/ssh/ssh_host_ed25519_key.pub ]; then
 else
     printf 'machine\tnative:%s\n' "$(sysctl -n kern.hostuuid 2>/dev/null || true)"
 fi
-if [ -r /proc/sys/kernel/random/boot_id ]; then
-    printf 'boot\t%s\n' "$(cat /proc/sys/kernel/random/boot_id)"
+if [ "$system" = Darwin ]; then
+    boot=$(/usr/sbin/sysctl -n kern.bootsessionuuid)
+elif [ -r /proc/sys/kernel/random/boot_id ]; then
+    boot=$(cat /proc/sys/kernel/random/boot_id)
 else
-    printf 'boot\t%s\n' "$(sysctl -n kern.boottime)"
+    boot=$(sysctl -n kern.boottime)
 fi
+printf 'boot\t%s\n' "$boot"
 for sudo_path in /usr/bin/sudo /usr/local/bin/sudo /usr/pkg/bin/sudo; do
     if [ -x "$sudo_path" ]; then
         printf 'sudo\t%s\n' "$sudo_path"

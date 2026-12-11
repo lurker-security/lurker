@@ -17,6 +17,10 @@ def boot_fields(value):
     if not isinstance(value, str) or len(value) > 512:
         raise ValueError('invalid native Mac boot identity')
     value = value.strip()
+    if re.fullmatch(r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', value):
+        if value == '00000000-0000-0000-0000-000000000000':
+            raise ValueError('native Mac boot UUID is nil')
+        return value.upper()
     match = re.fullmatch(r'\{\s*sec\s*=\s*([0-9]{1,20}),\s*usec\s*=\s*([0-9]{1,6})\s*\}(?:[ \t]+[^\r\n\x00]*)?', value)
     if match is None or any(char in value for char in '\r\n\x00'):
         raise ValueError('native Mac boot identity lacks its numeric kernel fields')
@@ -117,8 +121,12 @@ def guard_owner(owner):
         machine = 'native:' + native
     if hashlib.sha256(machine.encode()).hexdigest() != owner['machine']:
         raise ValueError('native Mac stable machine identity changed')
-    boot = subprocess.check_output(['/usr/sbin/sysctl', '-n', 'kern.boottime'], env={'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'LC_ALL': 'C', 'TZ': 'UTC'}, text=True)
-    if boot_fields(boot) != boot_fields(owner['boot']):
+    expected_boot = boot_fields(owner['boot'])
+    # A retained transaction must still match the form of identity it recorded.
+    kernel_field = 'kern.bootsessionuuid' if isinstance(expected_boot, str) else 'kern.boottime'
+    boot = subprocess.check_output(['/usr/sbin/sysctl', '-n', kernel_field],
+                                   env={'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'LC_ALL': 'C', 'TZ': 'UTC'}, text=True)
+    if boot_fields(boot) != expected_boot:
         raise ValueError('native Mac transaction belongs to another boot')
     return active
 

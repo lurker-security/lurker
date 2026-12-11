@@ -19,6 +19,13 @@ class MacTransactionGuardControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 macos_guard.boot_fields(invalid)
 
+    def test_boot_session_uuid_is_canonical_and_distinct_from_a_legacy_timestamp(self):
+        boot = 'C81E5907-BC84-42B8-A8E3-0042A1B6B619'
+        self.assertEqual(macos_guard.boot_fields(boot.lower() + '\n'), boot)
+        self.assertNotEqual(macos_guard.boot_fields(boot), macos_guard.boot_fields('{ sec = 1796559743, usec = 853208 }'))
+        with self.assertRaises(ValueError):
+            macos_guard.boot_fields('00000000-0000-0000-0000-000000000000')
+
     def test_private_sdk_and_directory_links_cannot_be_administrator_paths(self):
         native = Path('/bin/sh').resolve()
         self.assertEqual(macos_guard.trusted_path(native), native)

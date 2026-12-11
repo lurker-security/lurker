@@ -26,8 +26,8 @@ class MacFuseReopenControls(unittest.TestCase):
 
     def test_fourth_open_verifies_final_bytes_after_the_third_release(self):
         lifecycle = Mock(backend='cryfs', mountpoint='/fixture/plain', compiled={'library': '/fixture/probe'})
-        lifecycle.identity = SimpleNamespace(boot='{ sec = 123456, usec = 456 } fixture')
-        with (patch('lurker_lab.suites.macos_fuse_reopen.reopen_boot', return_value=(123456, 456)),
+        lifecycle.identity = SimpleNamespace(boot='C81E5907-BC84-42B8-A8E3-0042A1B6B619')
+        with (patch('lurker_lab.suites.macos_fuse_reopen.reopen_boot', return_value='C81E5907-BC84-42B8-A8E3-0042A1B6B619'),
               patch('lurker_lab.suites.macos_fuse_reopen.reopen_payload') as payload):
             lifecycle.attach_mock(payload, 'payload')
             fuse_reopens(lifecycle, '/fixture/source', b'inert')
