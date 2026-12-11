@@ -5,13 +5,14 @@ import plistlib
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.cases import Case
 from lurker_lab.suites.commands import utc_now, utc_text
-from lurker_lab.suites.macos_image_case import MacImageLifecycle, payload_digest
+from lurker_lab.suites.macos_image_case import HDIUTIL, MacImageLifecycle, payload_digest
 from lurker_lab.suites.macos_image_recipe import macos_image_recipe
+from lurker_lab.suites.macos_image_storage import MacImageStorage, macos_image_storage_recipe
 from test_schema import plan
 
 
@@ -100,6 +101,23 @@ class MacImageCaseControls(unittest.TestCase):
         self.assertTrue(any(item.endswith('-reopened-root-permissions.json') for item in result['evidence']))
         self.assertEqual(actions, ['create', 'outer-encryption', 'created-locked', 'open', 'opened', 'close-before',
                                    'close-exit', 'closed-locked', 'reopen', 'reopened', 'final-close-before', 'final-close-exit'])
+
+    def test_v01_apfs_inspects_and_detaches_the_owned_locked_volume(self):
+        lifecycle = MacImageStorage.__new__(MacImageStorage)
+        lifecycle.case = SimpleNamespace(recipe=macos_image_storage_recipe('apfs'))
+        lifecycle.source = self.root / 'image.dmg'
+        volume = {'carrier': '/dev/disk7', 'uuid': 'f892bf47-0ee8-11ee-be56-0242ac120002'}
+        with (patch.object(lifecycle, 'source_unchanged', return_value=True),
+              patch.object(lifecycle, 'detached', return_value=True),
+              patch.object(lifecycle, 'native') as native,
+              patch.object(MacImageLifecycle, 'observe', return_value=volume) as observe):
+            self.assertEqual(lifecycle.probe_locked('created'), volume['uuid'])
+            observe.assert_called_once_with('created-locked', locked=True, cleanup=False)
+            self.assertEqual(native.call_args_list, [
+                call('created-attach', [HDIUTIL, 'attach', '-nomount', '-nobrowse', '-readonly', '-plist', str(lifecycle.source)]),
+                call('created-detach', [HDIUTIL, 'detach', volume['carrier']]),
+            ])
+        self.assertIsNone(lifecycle.inspection)
 
     def test_payload_failure_closes_only_its_original_verified_volume(self):
         _, result, actions = self.run_image('apple', bad_read=True)

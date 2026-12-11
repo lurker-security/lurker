@@ -47,9 +47,11 @@ class MacImageStorage(MacImageLifecycle):
             case.block('setup', {'capability': 'native-mac-administrator-python'})
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
 
-    def observe(self, label, *, cleanup=False):
+    def observe(self, label, *, locked=False, cleanup=False):
         if self.case.recipe['parameters']['filesystem'] == 'apfs':
-            return super().observe(label, cleanup=cleanup)
+            return super().observe(label, locked=locked, cleanup=cleanup)
+        if locked:
+            raise ValueError('the exFAT image does not use a locked APFS volume')
         if not self.source_unchanged():
             raise ValueError('test image changed its original file identity')
         current = self.inventory(label + '-topology', cleanup=cleanup)
