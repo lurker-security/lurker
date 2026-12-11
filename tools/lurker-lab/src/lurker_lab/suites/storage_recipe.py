@@ -103,7 +103,7 @@ def storage_case_recipe(host, identifier, *, filesystem=None, backend=None, cred
         return sqlite_profile_recipe(host)
     if identifier == 'R06':
         from .desktop_storage_recipe import desktop_handoff_recipe
-        if filesystem is not None or backend not in (None, 'geli' if host == 'freebsd' else 'luks'):
+        if filesystem is not None or backend not in (None, default_storage_profile(host)['backend']):
             raise ValueError('desktop handoff requires the default native file profile')
         return desktop_handoff_recipe(host)
     if identifier == 'R08':

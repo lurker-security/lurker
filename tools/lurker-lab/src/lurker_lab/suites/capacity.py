@@ -9,6 +9,8 @@ from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .freebsd_geli_profile import freebsd_geli_image_bytes
 from .freebsd_guardian_file_admin import FIXTURE_ROOT as FREEBSD_GUARDIAN_FIXTURE_ROOT
+from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
+from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .openbsd_storage_fixture import OPENBSD_FIXTURE_BASE
@@ -145,8 +147,9 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work = GIB
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
-        fixture = "freebsd-storage-fixtures" if host_id == "freebsd" else "storage-fixtures"
-        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, GIB)
+        fixture = {"freebsd": FREEBSD_STORAGE_FIXTURE_BASE, "netbsd": NETBSD_FIXTURE_BASE,
+                   "openbsd": OPENBSD_FIXTURE_BASE, "dragonflybsd": DRAGONFLY_FIXTURE_BASE}
+        allocations["encrypted-fixture"] = (fixture.get(host_id, "/var/db/lurker-lab/storage-fixtures"), GIB)
     elif operation == DRAGONFLY_LUKS1_PROFILE:
         allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
     elif operation == OPENBSD_SOFTRAID_METADATA:

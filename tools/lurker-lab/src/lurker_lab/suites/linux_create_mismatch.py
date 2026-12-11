@@ -12,6 +12,15 @@ from lurker_lab.common.source import private_directory
 from .x11_input_owner import DesktopInputUnavailable
 
 
+CREATE_LAYOUTS = {
+    'Linux': ('linux_create_state', 344, 416, 658, 725, b'refused.luks'),
+    'FreeBSD': ('freebsd_create_state', 366, 436, 660, 726, b'refused.geli'),
+    'NetBSD': ('netbsd_create_state', 357, 442, 644, 721, b'refused.cgd'),
+    'DragonFly': ('dragonfly_create_state', 344, 416, 658, 725, b'refused.luks'),
+    'OpenBSD': ('openbsd_create_state', 357, 442, 644, 721, b'refused.softraid'),
+}
+
+
 def _wait(observe_state, confirmation, enabled, timeout):
     expected = {'light_palette': True, 'create_enabled': enabled, 'create_disabled': not enabled,
                 'confirmation': confirmation}
@@ -52,16 +61,9 @@ def linux_create_mismatch(owner, directory, *, step_timeout=3, system='Linux'):
     facts = {'schema': 1, 'phases': [], 'target_directory_unchanged': False,
              'cancellation': 'normal-window-close-required', 'helper_action_absence': 'unverified'}
 
-    layouts = {
-        'Linux': ('linux_create_state', 344, 416, 658, 725, b'refused.luks'),
-        'FreeBSD': ('freebsd_create_state', 366, 436, 660, 726, b'refused.geli'),
-        'NetBSD': ('netbsd_create_state', 357, 442, 644, 721, b'refused.cgd'),
-        'DragonFly': ('dragonfly_create_state', 344, 416, 658, 725, b'refused.luks'),
-        'OpenBSD': ('openbsd_create_state', 357, 442, 644, 721, b'refused.softraid'),
-    }
-    if system not in layouts:
+    if system not in CREATE_LAYOUTS:
         raise ValueError('desktop create form has no frozen native layout')
-    method, location_y, filename_y, password_y, confirmation_y, filename = layouts[system]
+    method, location_y, filename_y, password_y, confirmation_y, filename = CREATE_LAYOUTS[system]
     observe_state = getattr(owner, method)
 
     def observe(phase, confirmation, enabled):

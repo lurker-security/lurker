@@ -9,8 +9,11 @@ from .storage_commands import default_storage_profile
 from .storage_recipe import storage_smoke_recipe
 
 
+X11_STORAGE_HOSTS = LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}
+
+
 def desktop_storage_recipe(host):
-    if host not in LINUX and host != 'freebsd':
+    if host not in X11_STORAGE_HOSTS:
         raise ValueError('desktop storage requires a supported native X11 host')
     profile = default_storage_profile(host)
     values = dict.fromkeys(DIMENSIONS, 'none')
@@ -20,7 +23,9 @@ def desktop_storage_recipe(host):
     names = ['installed-artifact-match', 'installed-desktop-admitted', 'installed-helper-admitted',
              'software-renderer-build', 'pinned-inputs-match', 'storage-inventory-readable',
              'source-parent-admitted', 'mountpoint-admitted', 'display-observer-compiled',
-             'create-input-completed', 'created-source-owned', 'created-backend-match']
+             'create-input-completed', 'created-source-owned']
+    if host != 'openbsd':
+        names.append('created-backend-match')
     for phase in ('write', 'append', 'verify'):
         names += ['open-' + phase + '-' + name for name in
                   ('input-completed', 'source-chain-match', 'mount-identity-match', 'caller-match', 'writable', 'volume-list-updated')]
@@ -41,7 +46,7 @@ def desktop_storage_recipe(host):
             'parameters': {'profile': profile, 'inputs': storage_sources(), 'frontend': 'desktop',
                 'display': 'private-authenticated-x11', 'backend': 'winit-software', 'ui_profile': 'light-1340x860-100',
                 'credential_storage': 'memory-only', 'input_channel': 'private-x11-stdin', 'output_policy': 'withhold',
-                'helper_observation': ('exact-installed-path-ktrace-seven-phases' if host == 'freebsd'
+                'helper_observation': ('exact-installed-path-ktrace-seven-phases' if host not in LINUX
                                        else 'exact-inode-fanotify-seven-phases'), 'namespace': True,
                 'payload_phases': ['write', 'append', 'verify'], 'application_signals': 'forbidden'}}
 
@@ -63,7 +68,7 @@ def desktop_handoff_recipe(host):
     case_key(key)
     parameters = cli['parameters'] | desktop['parameters'] | {
         'frontend': 'cli-desktop-cli', 'input_channel': 'private-hidden-terminal-and-x11-stdin',
-        'helper_observation': ('exact-installed-path-ktrace-desktop-open-close' if host == 'freebsd'
+        'helper_observation': ('exact-installed-path-ktrace-desktop-open-close' if host not in LINUX
                                else 'exact-inode-fanotify-desktop-open-close'),
     }
     return desktop | {'id': 'R06', 'key': key, 'suite': 'regression', 'timeout_seconds': 3600,

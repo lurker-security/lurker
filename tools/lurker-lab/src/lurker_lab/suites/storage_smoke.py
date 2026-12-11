@@ -160,6 +160,14 @@ def storage_open_chain_matches(chain,claim,identity):
     except (KeyError,TypeError):return False
 
 
+def storage_resources_released(observation, system):
+    resources = {'Linux': ('kernel_loops',), 'FreeBSD': ('kernel_mds',),
+                 'NetBSD': ('kernel_vnodes', 'kernel_cgd'), 'OpenBSD': ('kernel_vnodes', 'kernel_softraid'),
+                 'DragonFly': ('kernel_vnodes', 'kernel_mappers')}[system]
+    return observation['status'] == 'closed' and all(
+        observation['release'][name] == 0 for name in (*resources, 'process_references'))
+
+
 def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     """Run the frozen lifecycle through its installed frontend and native observations."""
     case.guard();expected=storage_case_recipe(identity.host_id,case.recipe.get('id'),
@@ -356,14 +364,9 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             closed=frontend.command('close-'+phase,claim['image'],claim['mountpoint'])
             case.check('close-'+phase+'-original-processes-terminal',storage_original_command_terminal(closed) and not case.retained)
             released=observe('observe-close-'+phase,'close-'+phase+'-native-resources-released')
-            release = released['state']['release']
-            resources = {'Linux': ('kernel_loops',), 'FreeBSD': ('kernel_mds',),
-                         'NetBSD': ('kernel_vnodes', 'kernel_cgd'), 'OpenBSD': ('kernel_vnodes', 'kernel_softraid'),
-                         'DragonFly': ('kernel_vnodes', 'kernel_mappers')}[identity.system]
-            case.check('close-'+phase+'-native-resources-released',released['state']['status']=='closed'
-                       and all(release[name] == 0 for name in (*resources, 'process_references')))
+            case.check('close-'+phase+'-native-resources-released', storage_resources_released(released['state'], identity.system))
             if ufs2_namespace:
-                case.check('close-'+phase+'-ufs2-driver-terminal',release.get('ufs2_driver_terminal') is True)
+                case.check('close-'+phase+'-ufs2-driver-terminal',released['state']['release'].get('ufs2_driver_terminal') is True)
             if phase == 'write' and expected['id'] == 'N01':
                 netbsd_missing_sidecar(case, frontend, fixture, secret)
             if phase == 'write' and expected['id'] == 'V04':

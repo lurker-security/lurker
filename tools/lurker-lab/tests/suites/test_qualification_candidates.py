@@ -1175,11 +1175,11 @@ class QualificationCandidateTests(unittest.TestCase):
         gaps = "; ".join(other_qualification_gaps(rows))
         self.assertNotIn('B01–B06, S01–S04, S08 or E01–E11 recipes', gaps)
         self.assertIn("1 full S05 procedures, starting with macos/S05", gaps)
-        self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
-        self.assertIn("R01–R08 procedures, starting with dragonflybsd/R06", gaps)
+        self.assertIn("S06–S07 procedures, starting with macos/S06", gaps)
+        self.assertIn("R01–R08 procedures, starting with macos/R06", gaps)
         self.assertNotIn('BSD and macOS R03 worker-loss routes', gaps)
         self.assertTrue(set(bsd_macos_worker_loss_keys('openbsd')) <= keys)
-        self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, LINUX | {'freebsd'})
+        self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, set(HOST_IDS) - {'macos'})
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})
         for host in LINUX:

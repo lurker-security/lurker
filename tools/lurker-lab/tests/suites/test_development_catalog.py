@@ -159,14 +159,18 @@ class DevelopmentCatalogTests(unittest.TestCase):
                 self.assertIn('open-write-source-chain-match', checks)
             self.assertEqual(required_capabilities(recipe), capabilities)
         handoff = [row for row in rows if row['id'] == 'R06']
+        profiles = {host: 'luks/btrfs' for host in LINUX} | {
+            'freebsd': 'geli/ufs2', 'netbsd': 'cgd/ufs2', 'openbsd': 'softraid/ufs2', 'dragonflybsd': 'luks1/ufs1'}
         self.assertEqual({row['key'] for row in handoff},
-                         {f'{host}/R06/luks/btrfs/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default'
-                          for host in LINUX} | {'freebsd/R06/geli/ufs2/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default'})
+                         {f'{host}/R06/{profile}/container/file/mixed/cli-desktop-cli/passphrase/aes/x11-default'
+                          for host, profile in profiles.items()})
         for row in handoff:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'desktop-storage')
             self.assertIn('frontend-handoff-bound', row['assertions'])
             capabilities = {'kernel.module.dm_crypt', 'kernel.module.btrfs'} if row['host'] in LINUX else set()
+            if row['host'] == 'openbsd':
+                capabilities = {'setting.openbsd.memory-maps'}
             self.assertEqual(required_capabilities(recipe), capabilities)
         preferences = [row for row in rows if row['id'] == 'R02']
         self.assertEqual(len(preferences), 9)
@@ -348,7 +352,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 357)
+        self.assertEqual(len(rows), 360)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -361,7 +365,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             35 if host in LINUX else 30 if host in {'netbsd', 'freebsd'} else 29)
+                             {'netbsd': 31, 'macos': 29}.get(host, 35 if host in LINUX else 30))
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -371,11 +375,11 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "frontend-pilot")
-        self.assertEqual(len(rows), 139)
+        self.assertEqual(len(rows), 142)
         for host in HOST_IDS:
             expected = ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"]
             expected.insert(-1, "S05")
-            if host in LINUX or host == 'freebsd':
+            if host != 'macos':
                 expected.insert(-1, "S06")
             expected.insert(-1, "S07")
             self.assertEqual([row["id"] for row in rows if row["host"] == host], expected)
@@ -396,7 +400,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
 
     def test_s06_requires_its_complete_installed_adapter_and_frozen_storage_inputs(self):
         from lurker_lab.suites.payload_spec import storage_sources
-        for host in LINUX | {'freebsd'}:
+        for host in set(HOST_IDS) - {'macos'}:
             with self.assertRaisesRegex(ValueError, 'desktop-storage'):
                 development_catalog([host], '1'*64, supported_operations(host) - {'desktop-storage'}, suite='frontend')
             catalog, rows = development_catalog([host], '1'*64, supported_operations(host), suite='frontend')

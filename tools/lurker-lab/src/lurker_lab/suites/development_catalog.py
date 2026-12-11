@@ -34,7 +34,7 @@ from .directory_preferences import directory_destination_recipe, directory_wrong
 from .credential_recipe import credential_smoke_recipe
 from .desktop_recipe import desktop_smoke_recipe
 from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
-from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
+from .desktop_storage_recipe import X11_STORAGE_HOSTS, desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_abi import dragonfly_abi_recipe
 from .dragonfly_fat32_case import dragonfly_fat32_recipe
 from .dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
@@ -265,7 +265,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(linux_busy_recipe(host, identifier='R04'))
                 additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
                 additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in ('luks', 'luks1', 'veracrypt'))
-            if host in LINUX or host == 'freebsd':
+            if host in X11_STORAGE_HOSTS:
                 additions.append(desktop_handoff_recipe(host))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_busy_recipe(host, identifier='R04'))
@@ -557,7 +557,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_lifecycle_recipe(host, backend, 'ufs1') for backend in DIRECTORY_ENGINES)
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
-            if host in LINUX or host == 'freebsd':
+            if host in X11_STORAGE_HOSTS:
                 additions.append(desktop_storage_recipe(host))
             if host == 'macos':
                 additions.append(macos_desktop_mismatch_recipe())

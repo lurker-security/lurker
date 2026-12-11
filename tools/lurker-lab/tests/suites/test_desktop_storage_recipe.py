@@ -3,7 +3,6 @@ import unittest
 
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
-from lurker_lab.suites.catalog import LINUX
 from lurker_lab.suites.desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from lurker_lab.suites.mounted_namespace import NAMESPACE_ACTIONS
 from lurker_lab.suites.mounted_payload import payload_actions
@@ -13,7 +12,7 @@ import test_storage_fixture_case as fixture_controls
 
 class DesktopStorageRecipeControls(unittest.TestCase):
     def test_native_case_requires_install_and_each_payload_phase_between_gui_open_and_close(self):
-        for host in {*LINUX, 'freebsd'}:
+        for host in set(HOST_IDS) - {'macos'}:
             recipe = desktop_storage_recipe(host)
             self.assertEqual(case_key(recipe['key'])[7], 'desktop')
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
@@ -28,9 +27,8 @@ class DesktopStorageRecipeControls(unittest.TestCase):
                     expected += ['namespace-' + action for action in NAMESPACE_ACTIONS] + ['namespace-source-chain-stable']
                 self.assertEqual(ids[start+1:end], expected)
             self.assertEqual(recipe['parameters']['profile']['logical_image_bytes'], 536870912)
-        for host in set(HOST_IDS) - {*LINUX, 'freebsd'}:
-            with self.assertRaises(ValueError):
-                desktop_storage_recipe(host)
+        with self.assertRaises(ValueError):
+            desktop_storage_recipe('macos')
 
     def test_fixture_admission_binds_the_complete_desktop_recipe_and_original_lock(self):
         from lurker_lab.suites.storage_fixture_case import LinuxStorageFixture
@@ -49,7 +47,7 @@ class DesktopStorageRecipeControls(unittest.TestCase):
             control.doCleanups()
 
     def test_handoff_checks_cli_and_desktop_in_order_on_each_supported_host(self):
-        for host in {*LINUX, 'freebsd'}:
+        for host in set(HOST_IDS) - {'macos'}:
             recipe = desktop_handoff_recipe(host)
             self.assertEqual(case_key(recipe['key'])[7], 'cli-desktop-cli')
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])

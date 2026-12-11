@@ -152,7 +152,7 @@ class DesktopStorageControls(unittest.TestCase):
                 'shutil.which': lambda *args, **kwargs: sys.executable, 'sha256_file': hashed,
                 'prepare_storage_case_inputs': pinned, 'prepare_linux_inventory': lambda *args: None,
                 'capture_storage': inventory, 'LinuxStorageFixture': lambda *args: fixture,
-                'storage_leaf_matches': lambda *args: True, 'storage_default_backend_matches': lambda *args: True,
+                'storage_leaf_matches': lambda *args: True, 'storage_default_backend_matches': lambda *args, **kwargs: True,
                 'storage_open_chain_matches': lambda *args: fault != 'source-chain',
                 'compile_x11_probe': lambda *args: descriptor, 'DesktopExecClient': lambda *args: client,
                 'DesktopAppendExecClient': lambda *args: client, 'CliStorageFrontend': setup_cli,

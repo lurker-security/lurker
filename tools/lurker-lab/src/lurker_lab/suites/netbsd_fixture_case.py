@@ -7,6 +7,7 @@ import platform
 
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
+from .desktop_storage_recipe import desktop_storage_recipe
 from .mount_paths import open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
@@ -21,9 +22,10 @@ class NetBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
         identifier = case.recipe.get("id")
         filesystem = case.recipe["parameters"].get("filesystem_option") if identifier == "V01" else None
-        expected = storage_case_recipe(identity.host_id, identifier, filesystem=filesystem)
+        expected = (desktop_storage_recipe(identity.host_id) if identifier == 'S06'
+                    else storage_case_recipe(identity.host_id, identifier, filesystem=filesystem))
         if (platform.system() != "NetBSD" or identity.system != "NetBSD" or identity.host_id != "netbsd"
-                or case.recipe.get("id") not in {"S03", "S04", "N01", "N03", "N04", "R01", "R04",
+                or identifier not in {"S03", "S04", "S06", "N01", "N03", "N04", "R01", "R04", "R06",
                                                  "V01", "V04", "V05", "V06", "V08", "V09"}
                 or os.geteuid() == 0 or os.getuid() != os.geteuid() or identity.uid != os.getuid()
                 or case.status != "PASS" or case.retained or json_bytes(case.recipe) != json_bytes(expected)
@@ -37,7 +39,7 @@ class NetBSDStorageFixture(StorageFixture):
         self.owner = load_json(json_bytes(owner))
         self.transaction = hashlib.sha256((case.plan_sha256 + "/" + case.planned["key"]).encode()).hexdigest()[:32]
         self.python = administrator_python()
-        self.filesystem = expected["parameters"]["filesystem_option"] or "ffs"
+        self.filesystem = expected["parameters"].get("filesystem_option") or "ffs"
         self.configured_close = expected["id"] == "R04"
         self.base, self.scope = NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE
         self.sequence, self.claim, self.state, self.uncertain = 0, None, None, False

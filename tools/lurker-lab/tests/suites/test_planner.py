@@ -179,9 +179,9 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["catalog"]["kind"], "frontend-pilot")
         self.assertEqual(len(frozen["plan"]["plan"]), 13)
         self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
-        self.assertIn("Linux and FreeBSD S06", frozen["presentation"]["limits"][0])
-        self.assertTrue(any("Linux and FreeBSD S06 use the installed desktop" in item for item in frozen["presentation"]["limits"]))
-        self.assertTrue(any("The other targets still need S06" in item
+        self.assertIn("Linux and BSD S06", frozen["presentation"]["limits"][0])
+        self.assertTrue(any("Linux and BSD S06 use the installed desktop" in item for item in frozen["presentation"]["limits"]))
+        self.assertTrue(any("macOS still needs S06" in item
                             for item in frozen["presentation"]["limits"]))
         from lurker_lab.suites.payload_spec import storage_sources
         fixtures = read_json(root / "fixtures.json")
@@ -191,7 +191,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
 
     def test_frontend_without_a_storage_case_does_not_fetch_unused_storage_inputs(self):
         with patch('lurker_lab.suites.planner.qualification_fixtures', side_effect=AssertionError('unused storage inputs')):
-            root = self.prepare(host='netbsd', suite='frontend')
+            root = self.prepare(host='macos', suite='frontend')
         self.assertEqual(read_json(root / 'fixtures.json')['kind'], 'pilot')
 
     def test_freebsd_frontend_freezes_the_desktop_storage_fixture(self):
@@ -328,7 +328,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 357)
+        self.assertEqual(len(frozen["plan"]["plan"]), 360)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -365,7 +365,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 357)
+        self.assertEqual(len(frozen["plan"]["plan"]), 360)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item

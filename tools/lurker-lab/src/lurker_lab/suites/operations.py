@@ -159,9 +159,9 @@ def supported_operations(host_id):
                        MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'macos-desktop-mismatch-policy'})
     else:
-        result.add(GUEST_REBOOT_POLICY)
+        result.update({GUEST_REBOOT_POLICY, "desktop-storage"})
     if host_id == 'freebsd':
-        result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'desktop-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
+        result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
                        FREEBSD_PREFERENCES})
@@ -174,7 +174,7 @@ def supported_operations(host_id):
                        OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE})
     if host_id in LINUX:
         result.update({"cli-storage", "helper-storage", "linux-create-policy", "linux-device-policy", "desktop-mismatch",
-                       "desktop-storage", "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
+                       "sqlite-profile", "linux-keyslots", LINUX_KEYSLOT_PAYLOAD,
                        "linux-cross-mode", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", LINUX_CREATE_REFUSAL,
                        LINUX_LUKS_METADATA, VERACRYPT_OPERATION, LINUX_FOLDER_RECOVERY, LINUX_PREFERENCES, LINUX_DIRECTORY_LIFECYCLE,
                        LINUX_DIRECTORY_REFUSAL, LINUX_DIRECTORY_WRONG_CREDENTIAL, LINUX_DIRECTORY_DUPLICATE,
