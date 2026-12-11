@@ -761,6 +761,22 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-identity-before-close'))
             self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
 
+    def test_openbsd_veracrypt_on_assigned_partitions_uses_the_native_workload(self):
+        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd-device-storage')
+        routes = [row for row in rows if row['id'] == 'V01' and '/veracrypt/' in row['key']]
+        self.assertEqual({row['key'] for row in routes}, {
+            key for key in storage_scope_keys('openbsd') if '/V01/veracrypt/' in key and '/inner/device/' in key})
+        for row in routes:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
+            self.assertTrue(recipe['parameters']['assigned_partition'])
+            self.assertEqual(required_tools(recipe), {'python', 'cc'})
+            checks = row['assertions']
+            self.assertLess(checks.index('assigned-partition-admitted'), checks.index('create-exit'))
+            self.assertLess(checks.index('native-encryption-profile-match'), checks.index('namespace-move-file-between-parents'))
+            self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-released'))
+            self.assertLess(checks.index('verify-released'), checks.index('original-headers-preserved'))
+
     def test_bsd_default_file_lifecycle_checks_access_and_native_features_before_close(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-storage')

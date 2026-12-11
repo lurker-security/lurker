@@ -113,7 +113,7 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
               patch.object(filesystem.os, 'stat', return_value=inode) as read,
               patch.object(filesystem, 'vnode_backing_identity', return_value=vnode) as match,
               patch.object(filesystem, 'openbsd_exchange_filesystem', return_value=facts) as inspect):
-            record = filesystem.observe_openbsd_veracrypt_exchange(request, 'ntfs')
+            record = filesystem.observe_openbsd_veracrypt_provider(request, 'ntfs')
             self.assertEqual(record, facts | {'vnode': vnode, 'mount_id': 'fsid:2000', 'auxiliary_fsid': '1000'})
             read.assert_called_with('volume', dir_fd=31, follow_symlinks=False)
             self.assertEqual(inspect.call_args.args[:-1], ('ntfs', '/dev/vnd12a', request['path'], 123, 124, length))
@@ -121,13 +121,38 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
             match.return_value = vnode | {'source_inode': 111}
             inspect.reset_mock()
             with self.assertRaisesRegex(ValueError, 'original auxiliary volume'):
-                filesystem.observe_openbsd_veracrypt_exchange(request, 'ntfs')
+                filesystem.observe_openbsd_veracrypt_provider(request, 'ntfs')
             inspect.assert_not_called()
         for kind in ('ntfs', 'exfat'):
-            program = filesystem.administrator_openbsd_veracrypt_exchange_source(kind)
+            program = filesystem.administrator_openbsd_veracrypt_provider_source(kind)
             result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{}',
                                     capture_output=True, timeout=5, check=False)
             self.assertEqual((result.returncode, result.stderr), (1, b''))
+
+    def test_openbsd_ffs_provider_uses_its_auxiliary_and_original_block_node(self):
+        auxiliary = '/tmp/.veracrypt_aux_mnt-' + 'a' * 32
+        request = {'schema': 1, 'lock': {'uid': 123}, 'path': '/tmp/lurker-v01-12345678/mnt', 'provider': '/dev/vnd12a',
+                   'auxiliary': auxiliary, 'source_bytes': 512 * 1024**2, 'gid': 124}
+        mounted = {'filesystem': 'ffs', 'source': '/dev/vnd12a', 'readonly': False, 'fsid': '2000',
+                   'root': {'uid': 123, 'device': 100}}
+        backed = mounted | {'filesystem': 'fuse', 'source': 'fusefs', 'fsid': '1000', 'root': {'uid': 0}}
+        image = SimpleNamespace(st_mode=stat.S_IFREG, st_size=request['source_bytes'] - 2 * filesystem.VERACRYPT_HEADER_REGION,
+                                st_dev=123, st_ino=456)
+        provider = SimpleNamespace(st_mode=stat.S_IFBLK, st_uid=0, st_rdev=100, st_dev=3, st_ino=99)
+        with (patch.object(filesystem, 'observe_openbsd_mount', side_effect=lambda r: backed if r['path'] == auxiliary else mounted),
+              patch.object(filesystem, 'mount_root_metadata', return_value=backed['root']),
+              patch.object(filesystem, 'open_mount_directory', return_value=31), patch.object(filesystem.os, 'fstat'),
+              patch.object(filesystem.os, 'close'), patch.object(filesystem.os, 'stat', return_value=image),
+              patch.object(filesystem.os, 'lstat', return_value=provider),
+              patch.object(filesystem, 'vnode_backing_identity', return_value={'source_device': 123, 'source_inode': 456}),
+              patch.object(filesystem, 'raw_ffs1_identity', return_value={'filesystem': 'ufs1', 'filesystem_bytes': 257}) as read):
+            record = filesystem.observe_openbsd_veracrypt_provider(request, 'ufs1')
+            self.assertEqual(record['filesystem']['filesystem'], 'ufs1')
+            self.assertEqual(record['mount_id'], 'fsid:2000')
+            read.assert_called_once_with('vnd12', 100, provider='vnd')
+            provider.st_rdev = 101
+            with self.assertRaisesRegex(ValueError, 'assigned block device'):
+                filesystem.observe_openbsd_veracrypt_provider(request, 'ufs1')
 
     def test_freebsd_zfs_requires_a_new_private_native_dataset(self):
         before = {'valid': True, 'mounts': []}

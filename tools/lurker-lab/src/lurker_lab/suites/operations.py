@@ -91,6 +91,7 @@ from .openbsd_raid1c_case import openbsd_raid1c_case
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_case import openbsd_softraid_metadata_case
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
+from .openbsd_veracrypt_partition_case import openbsd_veracrypt_partition_case
 from .bsd_reader_case import bsd_reader_case
 from .bsd_reader_recipe import FREEBSD as FREEBSD_READER_IMPORT, OPENBSD as OPENBSD_READER_IMPORT
 from .openbsd_smoke import cli_smoke as openbsd_cli_smoke
@@ -329,8 +330,8 @@ def execute_case(case, context):
         return bsd_veracrypt_keyfile_case(case, inputs, identity, state, context['lock'])
     if operation == BSD_VERACRYPT_PROFILE:
         if case.recipe['parameters'].get('assigned_partition') is True:
-            return dragonfly_partition_case(case, inputs, identity, state, context['archive'], context['lock'],
-                                            context['assigned_devices'])
+            run_partition = openbsd_veracrypt_partition_case if identity.host_id == 'openbsd' else dragonfly_partition_case
+            return run_partition(case, inputs, identity, state, context['archive'], context['lock'], context['assigned_devices'])
         if case.recipe['id'] in {'V01', 'Y01', 'Y02'}:
             return bsd_veracrypt_lifecycle_case(case, inputs, identity, state, context['archive'], context['lock'])
         return bsd_veracrypt_profile_case(case, inputs, identity, state, context['lock'])

@@ -10,7 +10,7 @@ from lurker_lab.common.records import json_bytes
 from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS
 from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from .bsd_veracrypt_filesystem import (administrator_dragonfly_veracrypt_fuse_source,
-                                      administrator_openbsd_veracrypt_exchange_source, native_veracrypt_filesystem)
+                                      administrator_openbsd_veracrypt_provider_source, native_veracrypt_filesystem)
 from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_profile import BSDVeraCryptProfile, bsd_veracrypt_profile_recipe
 from .bundles import load_json
@@ -54,9 +54,12 @@ def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, a
     alternate_filesystems.update(('openbsd', name) for name in OPENBSD_EXCHANGE_TOOLS)
     if filesystem is not None and (identifier != 'V01' or (host, filesystem) not in alternate_filesystems):
         raise ValueError('VeraCrypt requires its assigned native BSD filesystem')
-    if assigned and (host != 'dragonflybsd' or identifier not in {'V01', 'Y02'}
-                     or filesystem not in {None, 'ufs1', *DRAGONFLY_ENCRYPTED_FUSE}):
-        raise ValueError('VeraCrypt requires its assigned DragonFly partition case')
+    if assigned:
+        approved = ((host == 'dragonflybsd' and identifier in {'V01', 'Y02'}
+                     and filesystem in {None, 'ufs1', *DRAGONFLY_ENCRYPTED_FUSE})
+                    or (host == 'openbsd' and identifier == 'V01' and filesystem in {None, 'ufs1', *OPENBSD_EXCHANGE_TOOLS}))
+        if not approved:
+            raise ValueError('VeraCrypt requires its assigned BSD partition case')
     recipe = bsd_veracrypt_profile_recipe(host, 'aes', 'passphrase')
     system, default_filesystem = ROUTES[host]
     recipe.update(id=identifier, key=recipe['key'].replace('/V09/', f'/{identifier}/'),
@@ -115,12 +118,12 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         if device is None or row.get('auxiliary') != volume['auxiliary']:
             raise ValueError('OpenBSD VeraCrypt listing does not identify the original auxiliary provider')
         provider = device[1] + 'a'
-        program = administrator_openbsd_veracrypt_exchange_source(self.openbsd_filesystem)
+        program = administrator_openbsd_veracrypt_provider_source(self.openbsd_filesystem)
         argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', program]
         request = {'schema': 1, 'lock': self.owner, 'path': self.mountpoint, 'provider': provider,
                    'auxiliary': volume['auxiliary'], 'source_bytes': self.original['bytes'], 'gid': os.getgid()}
-        exchange = load_json(self.native(label + '-exchange', argv, cleanup=cleanup, control_input=json_bytes(request)))
-        return volume | {'provider': provider, 'exchange': exchange, 'profile': row.get('profile')}
+        mapping = load_json(self.native(label + '-openbsd-provider', argv, cleanup=cleanup, control_input=json_bytes(request)))
+        return volume | {'provider': provider, 'openbsd_mapping': mapping, 'profile': row.get('profile')}
 
     def read_mount_as_administrator(self, path):
         if path != self.mountpoint:
@@ -137,7 +140,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
 
     def observe_filesystem(self, label, filesystem, mount):
         if self.openbsd_filesystem is not None:
-            return self.volume['exchange']['filesystem']
+            return self.volume['openbsd_mapping']['filesystem']
         if self.dragonfly_filesystem in DRAGONFLY_ENCRYPTED_FUSE:
             return self.dragonfly_fuse(label, 'mounted')
         if self.freebsd_filesystem is not None:
@@ -226,11 +229,11 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             stable_filesystem = {key: value for key, value in filesystem.items() if key != 'vdev'} if provider else filesystem
             facts = {'filesystem': filesystem, 'mount': mount, 'selection': backend}
             if self.openbsd_filesystem is not None:
-                facts.update(provider=self.volume['provider'], auxiliary=self.volume['auxiliary'], exchange=self.volume['exchange'])
+                facts.update(provider=self.volume['provider'], auxiliary=self.volume['auxiliary'], mapping=self.volume['openbsd_mapping'])
             case.add_evidence(phase + '-native-filesystem', facts)
             case.check(phase + '-original-' + inner + '-mount', filesystem['filesystem'] == inner
                        and ('mount_id' not in filesystem or filesystem['mount_id'] == mount['mount_id'])
-                       and (self.openbsd_filesystem is None or self.volume['exchange']['mount_id'] == mount['mount_id'])
+                       and (self.openbsd_filesystem is None or self.volume['openbsd_mapping']['mount_id'] == mount['mount_id'])
                        and mount['filesystem'] == self.volume['filesystem']
                        and mount['source'].removesuffix('@DATA') == self.volume['source'].removesuffix('@DATA')
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
@@ -254,7 +257,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
                 verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace', inner_filesystem=filesystem['filesystem'])
             if identifier == 'V01' and phase == 'verify':
                 synthetic = (self.freebsd_filesystem in FREEBSD_FUSE_FILESYSTEMS
-                             or self.dragonfly_filesystem in {'ntfs', 'exfat'} or self.openbsd_filesystem is not None)
+                             or self.dragonfly_filesystem in {'ntfs', 'exfat'} or self.openbsd_filesystem in OPENBSD_EXCHANGE_TOOLS)
                 file_modes = (0o100600, 0o100700) if synthetic else (0o100600,)
                 verify_bsd_vault_access(self, mount, payloads, file_modes=file_modes)
             case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume

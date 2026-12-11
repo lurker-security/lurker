@@ -71,21 +71,22 @@ except (OSError, ValueError, KeyError, TypeError):
     return source
 
 
-def observe_openbsd_veracrypt_exchange(request, filesystem):
-    if (filesystem not in OPENBSD_EXCHANGE_TOOLS or not isinstance(request, dict)
+def observe_openbsd_veracrypt_provider(request, filesystem):
+    exchange = filesystem in OPENBSD_EXCHANGE_TOOLS
+    if (filesystem not in {'ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS} or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'path', 'provider', 'auxiliary', 'source_bytes', 'gid'}
             or not isinstance(request['provider'], str)
             or re.fullmatch(r'/dev/vnd(?:0|[1-9][0-9]{0,4})a', request['provider']) is None
             or not isinstance(request['auxiliary'], str) or re.fullmatch(VERACRYPT_AUXILIARY, request['auxiliary']) is None
             or type(request['source_bytes']) is not int or not 128 * 1024**2 <= request['source_bytes'] < 2**63
             or request['source_bytes'] % 512 or type(request['gid']) is not int or request['gid'] < 0):
-        raise ValueError('OpenBSD VeraCrypt requires its original exchange mount and auxiliary provider')
+        raise ValueError('OpenBSD VeraCrypt requires its original mount and auxiliary provider')
 
     def native(argv):
         root_path(argv[0])
         result = subprocess.run(argv, capture_output=True, timeout=10, env={'LC_ALL': 'C'})
         if result.returncode or result.stderr or len(result.stdout) > 1024**2:
-            raise ValueError('OpenBSD VeraCrypt exchange observation did not complete')
+            raise ValueError('OpenBSD VeraCrypt provider observation did not complete')
         return result.stdout.decode('utf-8', 'strict')
 
     path = request['path']
@@ -94,12 +95,12 @@ def observe_openbsd_veracrypt_exchange(request, filesystem):
     aux_request = mount_request | {'path': request['auxiliary']}
     mount = observe_openbsd_mount(mount_request)
     aux_mount = observe_openbsd_mount(aux_request)
-    if (mount['source'] != 'fusefs' or mount['filesystem'] != 'fuse' or mount['readonly'] is not False
+    provider = request['provider']
+    if (mount['source'] != ('fusefs' if exchange else provider) or mount['filesystem'] != ('fuse' if exchange else 'ffs')
+            or mount['readonly'] is not False
             or mount['root']['uid'] != lock['uid'] or aux_mount['filesystem'] != 'fuse'
             or aux_mount['fsid'] == mount['fsid']):
-        raise ValueError('OpenBSD VeraCrypt did not publish the assigned writable exchange mount')
-
-    provider = request['provider']
+        raise ValueError('OpenBSD VeraCrypt did not publish the assigned writable mount')
     unit = Path(provider).name.removesuffix('a')
     length = request['source_bytes'] - 2 * VERACRYPT_HEADER_REGION
     parent = open_mount_directory(request['auxiliary'])
@@ -114,7 +115,18 @@ def observe_openbsd_veracrypt_exchange(request, filesystem):
             return vnode
 
         vnode = backing()
-        facts = openbsd_exchange_filesystem(filesystem, provider, path, lock['uid'], request['gid'], length, native)
+        if exchange:
+            facts = openbsd_exchange_filesystem(filesystem, provider, path, lock['uid'], request['gid'], length, native)
+        else:
+            node = os.lstat(provider)
+            if (not stat.S_ISBLK(node.st_mode) or node.st_uid != 0 or node.st_mode & 0o022
+                    or mount['root']['device'] != node.st_rdev):
+                raise ValueError('OpenBSD VeraCrypt FFS mount differs from its assigned block device')
+            read = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
+            identity = read(unit, node.st_rdev, provider='vnd')
+            if not 0 < identity['filesystem_bytes'] <= length or node_identity(os.lstat(provider)) != node_identity(node):
+                raise ValueError('OpenBSD VeraCrypt FFS extent or device changed during observation')
+            facts = {'filesystem': identity, 'block_identity': list(node_identity(node))}
         if (backing() != vnode or observe_openbsd_mount(mount_request) != mount
                 or observe_openbsd_mount(aux_request) != aux_mount):
             raise ValueError('OpenBSD VeraCrypt mount or auxiliary provider changed during observation')
@@ -123,9 +135,9 @@ def observe_openbsd_veracrypt_exchange(request, filesystem):
     return facts | {'vnode': vnode, 'mount_id': 'fsid:' + mount['fsid'], 'auxiliary_fsid': aux_mount['fsid']}
 
 
-def administrator_openbsd_veracrypt_exchange_source(filesystem):
-    if filesystem not in OPENBSD_EXCHANGE_TOOLS:
-        raise ValueError('OpenBSD VeraCrypt requires its assigned exchange filesystem')
+def administrator_openbsd_veracrypt_provider_source(filesystem):
+    if filesystem not in {'ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS}:
+        raise ValueError('OpenBSD VeraCrypt requires its assigned native filesystem')
     source = administrator_mount_source().rsplit('\ntry:\n', 1)[0]
     source += ('\nfrom contextlib import contextmanager\nfrom pathlib import Path\n'
                'import fcntl,os,platform,re,stat,struct,subprocess\n'
@@ -133,15 +145,17 @@ def administrator_openbsd_veracrypt_exchange_source(filesystem):
                'VNDIOCGET=0xc0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3\n')
     source += f'VERACRYPT_HEADER_REGION={VERACRYPT_HEADER_REGION}\nVERACRYPT_AUXILIARY={VERACRYPT_AUXILIARY!r}\n'
     source += f'OPENBSD_EXCHANGE_TOOLS={OPENBSD_EXCHANGE_TOOLS!r}\n'
-    functions = (node_identity, raw_node, vnode_backing_identity, decode_exfat_boot_sector, decode_ntfs_boot_sector,
+    source += f'FFS1_OFFSET={FFS1_OFFSET}\nFFS2_OFFSET={FFS2_OFFSET}\nSUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\n'
+    functions = (node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
+                 raw_ffs1_identity, raw_ffs2_identity, decode_exfat_boot_sector, decode_ntfs_boot_sector,
                  openbsd_exchange_extent, openbsd_exchange_writer, openbsd_exchange_filesystem,
-                 observe_openbsd_veracrypt_exchange)
+                 observe_openbsd_veracrypt_provider)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + f'''
 try:
  raw=sys.stdin.buffer.read(16385)
- if len(raw)>16384:raise ValueError('VeraCrypt exchange request exceeds its bound')
- print(json.dumps(observe_openbsd_veracrypt_exchange(load_json(raw),{filesystem!r}),sort_keys=True,allow_nan=False))
+ if len(raw)>16384:raise ValueError('VeraCrypt provider request exceeds its bound')
+ print(json.dumps(observe_openbsd_veracrypt_provider(load_json(raw),{filesystem!r}),sort_keys=True,allow_nan=False))
 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
  raise SystemExit(1)
 '''

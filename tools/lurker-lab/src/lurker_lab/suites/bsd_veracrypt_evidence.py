@@ -39,14 +39,14 @@ def bsd_veracrypt_mount(system, before, after, target, *, dragonfly_filesystem=N
         raise ValueError('Native VeraCrypt requires the assigned DragonFly filesystem')
     if freebsd_filesystem is not None and (system != 'FreeBSD' or freebsd_filesystem not in FREEBSD_MD_FILESYSTEM_MOUNTS):
         raise ValueError('Native VeraCrypt requires the assigned FreeBSD filesystem')
-    if openbsd_filesystem is not None and (system != 'OpenBSD' or openbsd_filesystem not in OPENBSD_EXCHANGE_TOOLS):
+    if openbsd_filesystem is not None and (system != 'OpenBSD' or openbsd_filesystem not in {'ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS}):
         raise ValueError('Native VeraCrypt requires the assigned OpenBSD filesystem')
     dragonfly_type = DRAGONFLY_VERACRYPT_MOUNTS[dragonfly_filesystem]
     dragonfly_provider = dragonfly_veracrypt_mount_pattern(dragonfly_filesystem)
     freebsd_mount = r'/dev/md(?:0|[1-9][0-9]{0,7})' + ('@DATA' if freebsd_filesystem == 'hammer2' else '')
     if freebsd_filesystem == 'zfs':
         freebsd_mount = FREEBSD_VAULT_ZFS_POOL
-    openbsd_mount = ('fuse', 'fusefs') if openbsd_filesystem else ('ffs', r'/dev/vnd(?:0|[1-9][0-9]{0,4})a')
+    openbsd_mount = ('fuse', 'fusefs') if openbsd_filesystem in OPENBSD_EXCHANGE_TOOLS else ('ffs', r'/dev/vnd(?:0|[1-9][0-9]{0,4})a')
     expected = {'FreeBSD': (FREEBSD_MD_FILESYSTEM_MOUNTS.get(freebsd_filesystem, 'ufs'), freebsd_mount),
                 'OpenBSD': openbsd_mount,
                 'DragonFly': (dragonfly_type, dragonfly_provider)}
@@ -71,6 +71,6 @@ def bsd_veracrypt_mount(system, before, after, target, *, dragonfly_filesystem=N
     volume = {'source': source, 'mountpoint': target, 'filesystem': filesystem}
     if openbsd_filesystem:
         if len(extras) != 1 or re.fullmatch(VERACRYPT_AUXILIARY, mount_unescape(extras[0]['target'])) is None:
-            raise ValueError('OpenBSD exchange mount requires one new VeraCrypt auxiliary generation')
+            raise ValueError('OpenBSD mount requires one new VeraCrypt auxiliary generation')
         volume['auxiliary'] = mount_unescape(extras[0]['target'])
     return volume
