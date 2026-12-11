@@ -73,6 +73,12 @@ Standing NetBSD directory pilot `pilot-20261211T000902Z-e2e2c7e7` used product `
 
 N03 passed after the lab supplied the required NetBSD socket buffer limit. In N04, CryFS reported a successful cross-parent move, but the new path returned `ENOENT`. The suite closed the CryFS layer. The first close of the NTFS backing failed and the suite kept its original fixture and lock. The lab verified the original CGD source and mounted NTFS identity. A later ordinary close through the installed CLI passed. The lab retired the fixture, verified the original device inventory, restored the package state and socket limit, and released the lock. Offline replay reproduced all seven original report files.
 
+## V02 plain NTFS backing
+
+Use `--suite bsd-directory-storage` for the installed CryFS case on plain NTFS. Supply the [native NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs). The script checks the socket buffer limit before it allocates a fixture. It formats a private 512 MiB image and attaches it to one vnode disk. It verifies the image inode, writable perfuse mount, login ownership, and NTFS serial. The script runs the fixed payload and namespace sequence inside the CryFS vault. It checks access for both accounts. It closes the CryFS mount, unmounts NTFS, and verifies that the original vnode releases the image.
+
+The standing NetBSD backing control verified the same mounted volume twice and retired the vnode with no live references. The lab restored the prior socket buffer limit and released the host lock. The installed CryFS lifecycle requires a native package run.
+
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
 Use `DIRECTIVES/ENVIRONMENT_SETUP/native/netbsd/README.md` for the exact host prerequisites.
 Never classify a missing sidecar, forced import or successful retry as a clean first open or close.
