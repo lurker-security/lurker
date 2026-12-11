@@ -12,7 +12,7 @@ Use each installed-product receipt as the evidence for its case.
 Select `--host netbsd --suite netbsd` to run N02, N03, N04, N05, CGD V01 on a GPT wedge, and the CGD V09 case with the installed pkgsrc candidate.
 Verify [the NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs) before you create an NTFS fixture in N03 or N04.
 
-The `bsd-file-storage` selection runs V01 with separate CGD files for NTFS and FAT32. For NTFS, the script checks the socket buffer limit before it creates the image. On each open, it checks the disklabel recovery sidecar, the original vnode, the filesystem serial, and the native mount. It verifies the namespace changes and the final file hashes. It checks the fixed owner modes and access from a separate account before the final close.
+The `bsd-file-storage` selection runs V01 with separate CGD files for NTFS, FAT32, and HAMMER2. For NTFS, the script checks the socket buffer limit before it creates the image. For HAMMER2, supply the native writable driver and tools. The script uses a 1032 MiB image and checks the disklabel slice, the native signature, and the DATA filesystem and cluster UUIDs. Each case checks the disklabel recovery sidecar, original vnode, and native mount. It verifies the namespace changes, final file hashes, owner modes, and access from a separate account before the final close.
 
 V09 creates a fresh default CGD file with a password. It reads the sidecar of the original closed image. It checks AES-XTS, the 512-bit key length, the FFS verifier, and the fixed Argon2id parameters. It verifies that the image has no native references before it removes the image and sidecar.
 For N03, verify the original CGD image, its disklabel recovery sidecar and the mounted NTFS partition.
@@ -81,6 +81,8 @@ Suite `a50996e0` checks the new FAT32 inode against the file descriptor that it 
 
 Standing control `netbsd-cgd-hammer2-native-control.fZQYmf0U` used a private 1032 MiB image and native CGD. It put the first data slice at sector 2048, formatted 1024 MiB of that slice, and read the HAMMER2 signature from a complete 512-byte sector. Both opens mounted the first CGD slice with `@DATA` in the mount source. The filesystem and cluster UUIDs stayed the same, and the login read the original data after reopen. The control released CGD, the vnode, and the host lock. The installed file and wedge routes remain open.
 
+Suite `0151015e` adds the installed HAMMER2 file case. Standing control `netbsd-cgd-hammer2-file-observer.h2wWBBEp` ran its mount observer before and after reopen. The observer matched the vnode inode, AES-XTS mapping, bounded slice, held mount, and both UUIDs. The installed file case still needs a package run.
+
 Standing NetBSD directory pilot `pilot-20261211T000902Z-e2e2c7e7` used product `29af1edf` and suite `b7272bfa`. Eight cases passed. Both CryFS V02 cases failed on the cross-parent file move. CryFS reported a successful rename, then returned `ENOENT` when the script opened the new name. This occurred on both FFSv1 and FFSv2. The suite closed both fixtures, restored the package state, and released the lock. Offline replay reproduced all seven report files.
 
 N03 passed after the lab supplied the required NetBSD socket buffer limit. In N04, CryFS reported a successful cross-parent move, but the new path returned `ENOENT`. The suite closed the CryFS layer. The first close of the NTFS backing failed and the suite kept its original fixture and lock. The lab verified the original CGD source and mounted NTFS identity. A later ordinary close through the installed CLI passed. The lab retired the fixture, verified the original device inventory, restored the package state and socket limit, and released the lock. Offline replay reproduced all seven original report files.
@@ -96,6 +98,8 @@ Standing control `netbsd-ext4-backing-fixture.0MNoXG4N` used suite code from `6f
 Use `--suite bsd-directory-storage` for the CryFS case on plain HAMMER2. Supply the writable NetBSD HAMMER2 driver and its native tools. The script checks for 1 GiB of free space before it creates an image. It formats only the vnode that holds that image. It checks the `DATA` filesystem and cluster UUIDs from the formatter against the mounted filesystem. The login owns the private ciphertext directory.
 
 Standing control `netbsd-hammer2-backing-fixture.Wb7jGNLR` used suite code from `28741280`. The login moved and read the fixed data. The held mount descriptor and the native mount table reported the same writable HAMMER2 mount. The script unmounted the volume, detached the vnode, and found no live references to the image. It released the host lock. The installed CryFS case still requires a native package run.
+
+Suite `b7705253` lets the login read the test mount's parent directory for the descriptor check. Control `bsd-directory-parent-control.R2Ugt8kB` verified that the login could open every parent. The administrator journal stayed private. The script released the mount, image, and host lock.
 
 ## V02 plain ZFS backing
 
