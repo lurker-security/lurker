@@ -16,7 +16,8 @@ from .directory_preferences import (DirectoryPreferences, case_sessions, directo
                                     registered_native_mount_matches,
                                     writable_freebsd_preferences_mount)
 from .freebsd_backing_case import PEFS_TOOLS
-from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS, FREEBSD_PLAIN_BACKINGS, administrator_plain_ufs2_source
+from .freebsd_plain_ufs2 import (FREEBSD_EXT4_FORMAT, FREEBSD_FUSE_BACKINGS, FREEBSD_PLAIN_BACKINGS,
+                                administrator_plain_ufs2_source)
 from .freebsd_state import storage_restored
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
@@ -82,6 +83,8 @@ class FreeBSDPreferences(DirectoryPreferences):
                 formatter, mounter = FREEBSD_FUSE_BACKINGS[self.filesystem]
                 for name in (formatter[0], mounter, '/usr/sbin/fstyp'):
                     administrator_file(name)
+            elif self.filesystem == 'ext4':
+                administrator_file(FREEBSD_EXT4_FORMAT[0])
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'freebsd.{self.filesystem}-preferences-tools', 'problem': str(error)})
         self.program = administrator_plain_ufs2_source(self.filesystem)
@@ -101,11 +104,11 @@ class FreeBSDPreferences(DirectoryPreferences):
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
         backing = self.backing['backing']
-        if self.filesystem in FREEBSD_FUSE_BACKINGS:
+        if self.filesystem == 'ext4' or self.filesystem in FREEBSD_FUSE_BACKINGS:
             native = self.probe.read_mount(backing['row']['target'])
-            if (native['source'] != backing['row']['source'] or native['filesystem'] != 'fusefs'
+            if (native['source'] != backing['row']['source'] or native['filesystem'] != backing['row']['type']
                     or native['readonly'] is not False or native['root'] != backing['root']):
-                raise ValueError('FreeBSD backing descriptor differs from the original writable FUSE mount')
+                raise ValueError('FreeBSD backing descriptor differs from the original writable mount')
             backing_id = native['mount_id']
         else:
             backing_id = backing['superblock']['mount_id']
