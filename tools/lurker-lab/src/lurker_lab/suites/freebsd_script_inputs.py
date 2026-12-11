@@ -6,6 +6,7 @@ import re
 
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.environment.protected_install import observe_installation
+from .script_test_tools import input_stage
 
 
 CRYPTOMATOR_ARCHIVES = ('jfuse-api', 'jfuse-linux-amd64', 'fuse-nio-adapter')
@@ -78,15 +79,6 @@ def guardian_inputs(installation, destination):
             raise ValueError('FreeBSD guardian test input path is outside the audited source tree')
         copy_verified_guardian_file(source / relative, destination / relative, checksum)
     return files
-
-
-def input_stage(case, inputs, environment, label, argv):
-    result = case.operation(label, argv, inputs.source, environment, timeout_seconds=600)
-    if case.retained:
-        case.check('unittest-exit', None, argv=argv, exit_value=result['exit'], log=result['published_log'],
-                   duration_ms=result['duration_ms'], failure_reason='timeout')
-    if result['status'] != 'completed' or result['exit'] != 0:
-        case.block('setup', {'capability': label, 'exit': result['exit'], 'log': result['published_log']})
 
 
 def freebsd_script_inputs(case, inputs, environment):

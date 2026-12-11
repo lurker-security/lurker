@@ -7,6 +7,15 @@ import platform
 from .pkg_inputs import administrator_file
 
 
+def input_stage(case, inputs, environment, label, argv):
+    result = case.operation(label, argv, inputs.source, environment, timeout_seconds=600)
+    if case.retained:
+        case.check('unittest-exit', None, argv=argv, exit_value=result['exit'], log=result['published_log'],
+                   duration_ms=result['duration_ms'], failure_reason='timeout')
+    if result['status'] != 'completed' or result['exit'] != 0:
+        case.block('setup', {'capability': label, 'exit': result['exit'], 'log': result['published_log']})
+
+
 def script_test_environment(case, inputs):
     environment = inputs.environment | {'PYTHONDONTWRITEBYTECODE': '1'}
     if case.recipe['host'] != 'freebsd':

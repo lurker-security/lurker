@@ -214,7 +214,7 @@ def required_tools(recipe):
     if operation in {"workspace-check", "workspace-tests"}:
         return {"git", "cargo", "rustc"}
     if operation == "script-tests":
-        return {"git", "python", "cc"}
+        return {"git", "python", "cc", "make"} if recipe['host'] == 'openbsd' else {"git", "python", "cc"}
     if operation == 'macos-native-reopen' and recipe['parameters']['backend'] in {'veracrypt', 'gocryptfs', 'cryfs', 'cryptomator'}:
         return {'python', 'cc'}
     if operation == 'macos-image-storage':

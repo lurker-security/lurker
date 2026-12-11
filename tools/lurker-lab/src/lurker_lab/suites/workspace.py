@@ -9,6 +9,7 @@ from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from . import cargo_observations
 from .dragonfly_workspace import dragonfly_test_argv
 from .freebsd_script_inputs import freebsd_script_inputs
+from .openbsd_script_inputs import openbsd_script_inputs
 from .schema import fields
 from .script_test_tools import script_test_environment
 
@@ -150,6 +151,8 @@ def script_tests(case, inputs):
     environment = script_test_environment(case, inputs)
     if case.recipe['host'] == 'freebsd':
         environment = freebsd_script_inputs(case, inputs, environment)
+    elif case.recipe['host'] == 'openbsd' and (inputs.source / 'scripts/tests/test_build_openbsd_lkl.py').is_file():
+        environment = openbsd_script_inputs(case, inputs, environment)
     case.command("unittest-exit", argv, inputs.source, environment, collect=collect)
     case.check("test-count", observed["executed"])
     case.check("unexpected-skips", observed["unexpected_skips"])
