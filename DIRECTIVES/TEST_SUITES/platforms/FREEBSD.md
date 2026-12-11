@@ -17,6 +17,8 @@ Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for
 
 The native GELI UFS1 control formatted a private memory disk with the FreeBSD `newfs` command. It verified the original 536,866,816-byte decrypted provider, 4,096-byte fragments, and one persistent filesystem ID. Normal detach removed the GELI and memory disk providers. This control verifies the observer. The installed V01 file cases still require native results for UFS1.
 
+Stock FreeBSD file pilot `pilot-20261210T233556Z-42d09929` used product `ff6bfb9f` and suite `f740de24`. All ten cases passed. The two V01 cases verified the original UFS2 filesystem in separate GELI and VeraCrypt files. Both completed the namespace actions and verified the five final file hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
+
 | ID | Procedure | Required result |
 | --- | --- | --- |
 | F01 | Inspect a new GELI provider for each of XFS, Btrfs and UFS2. | Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count. |
