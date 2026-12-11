@@ -47,7 +47,11 @@ Standing control `freebsd-geli-zfs-native.vxpMM56K` used the native commands fro
 
 ## V01 XFS and Btrfs file vaults
 
-Use `--suite bsd-file-storage` for XFS and Btrfs on GELI and VeraCrypt files. Provide the [native guardian and formatters](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md). Each case checks the live guardian, decrypted provider, filesystem UUID, and the mount ID from the held directory before payload I/O. It checks both accounts and completes the namespace sequence. Each normal close must show the original guardian's successful terminal state and provider release. Use the assigned files for these cases. Use F02 for the separate close checks on the assigned data partition. The four V01 cases require installed-package results.
+Use `--suite bsd-file-storage` for XFS and Btrfs on GELI and VeraCrypt files. Provide the [native guardian and formatters](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md). The script creates a private image for each case. It checks the live guardian, decrypted provider, filesystem UUID, and the mount ID from the held directory before payload I/O. It checks both accounts and completes the namespace sequence. Each normal close must show the original guardian's successful terminal state and provider release. The four file cases require installed-package results.
+
+## V01 XFS and Btrfs partitions
+
+Use `--suite freebsd-device-storage` to run the four file cases and the four matching partition cases in one package cycle. Supply a disposable GPT data partition with 512-byte sectors. For Btrfs, the partition must be at least 4 GiB. Specify the disk serial, byte length, transport, and GPT partition UUID in the private site file. The observer checks the idle disk again before create and before each mount. It checks the original partition after each close and requires the VeraCrypt device-flush protocol for VeraCrypt. The four partition cases require installed-package results.
 
 ## V01 exFAT and NTFS file vaults
 
