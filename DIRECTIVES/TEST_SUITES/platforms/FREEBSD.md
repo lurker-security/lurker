@@ -61,6 +61,12 @@ Use `--suite freebsd-device-storage` for the two GELI UFS partition cases. Suppl
 
 On each open, verify the original GELI provider, the UFS superblock, the filesystem ID, and the writable mount. Run the same payload, namespace, and access checks as the file cases. Close normally. Verify the original GPT partition and storage inventory before the next case starts. The installed-package results for both UFS partition cases are open.
 
+## V01 additional GELI partition filesystems
+
+Use `--suite freebsd-device-storage` for ext4, HAMMER2, exFAT, NTFS, and ZFS on a GELI data partition. Use the same partition requirements as for UFS1 and UFS2. Supply the native formatter and driver for each filesystem. The suite verifies the original GELI provider before it reads the filesystem identity.
+
+For ext4, read the superblock and verify the UUID and filesystem size. For HAMMER2, verify the volume signature and both DATA UUIDs. For exFAT and NTFS, check the boot sector, volume serial, and size. For ZFS, verify one dataset, the pool and dataset GUIDs, and the sole GELI device. Check that normal close exports the original pool. Each case runs the full payload, namespace, and access workload and checks the original partition again after close. The installed-package results for these cases are open.
+
 ## V01 exFAT and NTFS file vaults
 
 Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. Both NTFS cases passed in the [stock file pilot](#stock-installed-file-pilot).
