@@ -214,6 +214,8 @@ def freebsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             source, profile = freebsd_fixture_source(claim)
             mounted = request['expected_mount']
             name = mounted.get('source') if isinstance(mounted, dict) else None
+            if filesystem == 'hammer2' and isinstance(name, str):
+                name = name.removesuffix('@DATA')
             match = re.fullmatch(r'/dev/(md(?:0|[1-9][0-9]{0,7}))\.eli', name) if isinstance(name, str) else None
             if match is None:
                 raise ValueError('FreeBSD fixture caller mount does not name one GELI provider')
@@ -222,7 +224,8 @@ def freebsd_fixture_operation(request, *, configured_close=False, filesystem='uf
                                             query, credential=claim.get('profile_credential', 'passphrase'), filesystem=filesystem)
             original = state['original_chain']
             if (chain['profile'] != profile or original is not None and
-                    (original[filesystem]['filesystem_id'] != chain[filesystem]['filesystem_id'] or original['profile'] != profile)):
+                    (original[filesystem]['filesystem_id'] != chain[filesystem]['filesystem_id'] or original['profile'] != profile
+                     or filesystem == 'hammer2' and original[filesystem]['cluster_uuid'] != chain[filesystem]['cluster_uuid'])):
                 raise ValueError('FreeBSD reopen changed the original filesystem or GELI profile')
             state.update(status='open', original_chain=original or chain, current_chain=chain)
         elif action.startswith('observe-close-'):

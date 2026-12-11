@@ -113,6 +113,23 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/EXT4'):
             self.load()
 
+    def test_hammer2_payload_requires_the_data_mount_and_cluster_uuid(self):
+        self.value['profile'] = 'installed-freebsd-hammer2-v1'
+        chain = self.value['expected_chain']
+        chain.pop('ufs2')
+        chain['mount'].update(filesystem='hammer2', source='/dev/md7.eli@DATA')
+        chain['hammer2'] = {'filesystem': 'hammer2', 'provider_bytes': 536866816,
+                            'filesystem_id': 'fed01234-0000-4000-8000-0123456789ab',
+                            'cluster_uuid': 'fe000000-0000-4000-8000-0123456789ab'}
+        self.assertEqual(self.load(), self.value)
+        chain['mount']['source'] = '/dev/md8.eli@DATA'
+        with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/HAMMER2'):
+            self.load()
+        chain['mount']['source'] = '/dev/md7.eli@DATA'
+        chain['hammer2']['cluster_uuid'] = '00000000-0000-0000-0000-000000000000'
+        with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/HAMMER2'):
+            self.load()
+
     def test_keyfile_payload_uses_the_original_geli_credential_kind_for_both_observations(self):
         self.value['profile'] = 'installed-freebsd-keyfile-v1'
         with self.assertRaises(ValueError):

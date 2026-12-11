@@ -5,12 +5,14 @@ import inspect
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bundles import load_json
 from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS, freebsd_fuse_sector_matches,
-                                      read_freebsd_ext4_filesystem, read_freebsd_fuse_filesystem, read_freebsd_md_header)
+                                      freebsd_md_mount_source, read_freebsd_ext4_filesystem, read_freebsd_fuse_filesystem,
+                                      read_freebsd_hammer2_filesystem, read_freebsd_md_header)
 from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_geli_profile import decode_geli_smoke_profile, read_geli_smoke_profile
 from .freebsd_md_identity import freebsd_md_identity
 from .freebsd_state import parse_mounts
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
+from .hammer2_data import HAMMER2_UUID
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_loop_identity import storage_source_record
@@ -48,6 +50,8 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
     unit, image, target = request['md'], request['image'], request['mountpoint']
     if not isinstance(unit, str) or re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})', unit) is None:
         raise ValueError('FreeBSD storage admission requires its original MD unit')
+    provider = '/dev/' + unit + '.eli'
+    mount_source = freebsd_md_mount_source(provider, filesystem)
     for path in (image, target):
         if (not isinstance(path, str) or not path.startswith('/') or str(Path(path)) != path
                 or path == '/' or '..' in Path(path).parts or Path(path).is_relative_to('/dev')
@@ -58,7 +62,7 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
     if (not isinstance(mounted, dict) or set(mounted) != mount_fields
             or type(mounted['schema']) is not int or mounted['schema'] != 1 or mounted['system'] != 'FreeBSD'
             or mounted['namespace'] is not None or mounted['fsid_authority'] != 'descriptor'
-            or mounted['source'] != '/dev/' + unit + '.eli' or mounted['mountpoint'] != target
+            or mounted['source'] != mount_source or mounted['mountpoint'] != target
             or mounted['filesystem'] != mount_type or mounted['readonly'] is not False
             or not isinstance(mounted['mount_id'], str) or re.fullmatch(r'fsid:[a-f0-9]{16}', mounted['mount_id']) is None
             or not isinstance(mounted['root'], dict) or set(mounted['root']) != {'device', 'inode', 'mode', 'uid', 'gid'}
@@ -69,6 +73,8 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
     tools = ['/sbin/geom', '/sbin/mount']
     if mount_type == 'ufs':
         tools.append('/sbin/dumpfs')
+    elif filesystem == 'hammer2':
+        tools.append('/usr/local/sbin/hammer2')
     for path in tools:
         root_path(Path(path).resolve(strict=True))
     def output(argv):
@@ -79,8 +85,10 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
         return value['stdout'].decode('utf-8', 'strict')
     def mount_row():
         rows = parse_mounts(output(['/sbin/mount', '-p']))
-        selected = [row for row in rows if mount_unescape(row['target']) == target]
-        if (len(selected) != 1 or mount_unescape(selected[0]['source']) != mounted['source']
+        selected = [row for row in rows if mount_unescape(row['target']) == target
+                    or mount_unescape(row['source']) in {provider, mount_source}]
+        if (len(selected) != 1 or mount_unescape(selected[0]['target']) != target
+                or mount_unescape(selected[0]['source']) != mount_source
                 or selected[0]['type'] != mount_type or set(selected[0]['flags']) & {'ro', 'rw'} != {'rw'}):
             raise ValueError('FreeBSD mounted source or native writable flags changed')
         return selected[0]
@@ -101,11 +109,15 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
             row = mount_row()
             md = freebsd_md_identity(output(['/sbin/geom', 'md', 'list', unit]), unit, expected)
             geli = freebsd_geli_identity(output(['/sbin/geom', 'eli', 'list', unit + '.eli']), unit, expected['bytes'])
-            md_node, geli_node = node('/dev/' + unit), node(mounted['source'])
+            md_node, geli_node = node('/dev/' + unit), node(provider)
             if filesystem == 'ext4':
                 facts = read_freebsd_ext4_filesystem(geli['path'], geli['bytes'], geli['sector_bytes'])
                 if node(geli['path']) != geli_node or geli_node['rdevice'] != mounted['root']['device']:
                     raise ValueError('FreeBSD ext4 identity differs from the held mount or GELI provider')
+            elif filesystem == 'hammer2':
+                facts = read_freebsd_hammer2_filesystem(provider, target, geli['bytes'], output)
+                if node(provider) != geli_node:
+                    raise ValueError('FreeBSD HAMMER2 provider changed during DATA identity observation')
             elif fuse:
                 # fstyp makes short reads that 4096-byte GELI providers reject.
                 # The aligned reader checks the filesystem signature and geometry.
@@ -167,11 +179,12 @@ def administrator_freebsd_storage_source(*, credential='passphrase', filesystem=
                  storage_source_record, parse_mounts, mount_unescape, freebsd_md_identity,
                  freebsd_geli_identity, freebsd_ufs2_identity, decode_geli_smoke_profile, read_geli_smoke_profile,
                  decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, freebsd_fuse_sector_matches,
-                 read_freebsd_md_header, read_freebsd_fuse_filesystem, read_freebsd_ext4_filesystem,
+                 freebsd_md_mount_source, read_freebsd_md_header, read_freebsd_fuse_filesystem,
+                 read_freebsd_ext4_filesystem, read_freebsd_hammer2_filesystem,
                  NativeProbeTimeout, native_query, observe_freebsd_storage, freebsd_storage_observation)
     source = 'import json,os,re,stat,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nFREEBSD_GELI_FILESYSTEMS={FREEBSD_GELI_FILESYSTEMS!r}\n'
-    source += f'FREEBSD_MD_FILESYSTEM_MOUNTS={FREEBSD_MD_FILESYSTEM_MOUNTS!r}\n'
+    source += f'FREEBSD_MD_FILESYSTEM_MOUNTS={FREEBSD_MD_FILESYSTEM_MOUNTS!r}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '\nFREEBSD_CREDENTIAL=' + repr(credential) + '\n'
     source += 'FREEBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'

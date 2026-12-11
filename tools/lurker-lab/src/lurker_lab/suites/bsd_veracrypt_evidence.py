@@ -35,7 +35,8 @@ def bsd_veracrypt_mount(system, before, after, target, *, dragonfly_filesystem=N
         raise ValueError('Native VeraCrypt requires the assigned FreeBSD filesystem')
     dragonfly_type = DRAGONFLY_VERACRYPT_MOUNTS[dragonfly_filesystem]
     dragonfly_provider = dragonfly_veracrypt_mount_pattern(dragonfly_filesystem)
-    expected = {'FreeBSD': (FREEBSD_MD_FILESYSTEM_MOUNTS.get(freebsd_filesystem, 'ufs'), r'/dev/md(?:0|[1-9][0-9]{0,7})'),
+    freebsd_mount = r'/dev/md(?:0|[1-9][0-9]{0,7})' + ('@DATA' if freebsd_filesystem == 'hammer2' else '')
+    expected = {'FreeBSD': (FREEBSD_MD_FILESYSTEM_MOUNTS.get(freebsd_filesystem, 'ufs'), freebsd_mount),
                 'OpenBSD': ('ffs', r'/dev/vnd(?:0|[1-9][0-9]{0,4})a'),
                 'DragonFly': (dragonfly_type, dragonfly_provider)}
     if system not in expected:

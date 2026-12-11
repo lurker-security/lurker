@@ -75,7 +75,9 @@ class BSDVeraCryptProfile(BSDVeraCryptRefusal):
         [row] = [item for item in rows if item['source'] == str(self.source)]
         source = self.volume['source']
         providers = {source}
-        if self.identity.system == 'OpenBSD':
+        if self.identity.system == 'FreeBSD':
+            providers.add(source.removesuffix('@DATA'))
+        elif self.identity.system == 'OpenBSD':
             providers.add(source.removesuffix('a') + 'c')
         if row.get('device') not in providers:
             raise ValueError('Native VeraCrypt listing does not identify the original mounted provider')

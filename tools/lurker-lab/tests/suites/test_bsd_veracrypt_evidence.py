@@ -133,6 +133,17 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bsd_veracrypt_mount('DragonFly', before, after, target, freebsd_filesystem=option)
 
+    def test_freebsd_hammer2_requires_the_md_data_suffix(self):
+        before = {'valid': True, 'mounts': []}
+        target, source = '/tmp/lurker-v01-12345678/mnt', '/dev/md2@DATA'
+        row = {'source': source, 'target': target, 'type': 'hammer2', 'flags': ['rw']}
+        self.assertEqual(bsd_veracrypt_mount('FreeBSD', before, {'valid': True, 'mounts': [row]}, target,
+                                             freebsd_filesystem='hammer2')['source'], source)
+        for wrong in ('/dev/md2', '/dev/md2@BOOT', '/dev/md2.eli@DATA'):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                bsd_veracrypt_mount('FreeBSD', before, {'valid': True, 'mounts': [row | {'source': wrong}]}, target,
+                                    freebsd_filesystem='hammer2')
+
     def test_dragonfly_ufs1_reads_the_verified_provider_extent(self):
         mapper = '/dev/mapper/lurker_vc_12_3_4'
         for size in (512 * 1024**2, 1071627776):

@@ -17,7 +17,7 @@ from .linux_guard import administrator_python
 from .linux_storage_identity import administrator_storage_source, linux_storage_route
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS, administrator_freebsd_storage_source
-from .freebsd_storage_smoke import freebsd_ext4_mount_matches, freebsd_fuse_mount_matches
+from .freebsd_storage_smoke import freebsd_ext4_mount_matches, freebsd_fuse_mount_matches, freebsd_hammer2_mount_matches
 from .pkg_program import administrator_python as freebsd_administrator_python
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard, mounted_mode_matches
@@ -116,6 +116,7 @@ def storage_payload_manifest(path):
                     or expected['geli_node'].get('rdevice') != expected['mount']['root'].get('device')))
                 or (fuse and not freebsd_fuse_mount_matches(expected, version))
                 or (version == 'ext4' and not freebsd_ext4_mount_matches(expected))
+                or (version == 'hammer2' and not freebsd_hammer2_mount_matches(expected))
                 or expected['profile'].get('format')!='geli' or expected['profile'].get('cipher')!='aes-xts'
                 or expected['profile'].get('iterations') != (-1 if keyfile else 600000)
                 or keyfile and expected['profile'].get('kdf') != 'keyfile'

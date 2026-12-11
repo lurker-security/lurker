@@ -138,6 +138,22 @@ class FreeBSDStorageChainControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'native writable flags changed'):
                 control.observe_freebsd_storage(self.request, self.query, filesystem='ext4')
 
+    def test_hammer2_uses_the_geli_provider_and_its_data_mount(self):
+        self.mounted.update(filesystem='hammer2', source='/dev/md7.eli@DATA')
+        self.text['mount'] = (self.text['mount'].replace(b'/dev/md7.eli ', b'/dev/md7.eli@DATA ')
+                              .replace(b'ufs rw,nosuid', b'hammer2 rw,nosuid'))
+        facts = {'filesystem': 'hammer2', 'provider_bytes': 536866816,
+                 'filesystem_id': 'fed01234-0000-4000-8000-0123456789ab',
+                 'cluster_uuid': 'fe000000-0000-4000-8000-0123456789ab'}
+        with patch.object(control, 'read_freebsd_hammer2_filesystem', return_value=facts) as read:
+            chain = control.observe_freebsd_storage(self.request, self.query, filesystem='hammer2')
+            self.assertEqual((chain['hammer2'], chain['geli']['path']), (facts, '/dev/md7.eli'))
+            self.assertEqual(read.call_count, 2)
+            self.assertEqual(read.call_args.args[:3], ('/dev/md7.eli', str(self.target), 536866816))
+            self.text['mount'] = self.text['mount'].replace(b'@DATA', b'@BOOT')
+            with self.assertRaisesRegex(ValueError, 'native writable flags changed'):
+                control.observe_freebsd_storage(self.request, self.query, filesystem='hammer2')
+
     def test_foreign_md_backing_geli_consumer_and_ufs_id_are_refused(self):
         for key, before, after in [('md', b'-INO' + str(self.expected['inode']).encode(), b'-INO999999999'),
                                    ('eli', b'1. Name: md7\n', b'1. Name: md8\n'),

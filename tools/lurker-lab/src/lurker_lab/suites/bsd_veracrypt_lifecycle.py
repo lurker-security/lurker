@@ -21,7 +21,7 @@ from .dragonfly_veracrypt_header import native_header_profiles
 from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS,
                                       administrator_freebsd_veracrypt_md_source)
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
-from .freebsd_storage_smoke import require_freebsd_ext4_tools
+from .freebsd_storage_smoke import require_freebsd_ext4_tools, require_freebsd_hammer2_tools
 from .installed_helper import installed_package_unchanged
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
@@ -121,7 +121,8 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         if self.freebsd_filesystem is not None:
             code = administrator_freebsd_veracrypt_md_source(filesystem)
             argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', code]
-            request = {'schema': 1, 'lock': self.owner, 'mount': mount, 'source': self.volume['source']}
+            provider = self.volume['source'].removesuffix('@DATA')
+            request = {'schema': 1, 'lock': self.owner, 'mount': mount, 'source': provider}
             return load_json(self.native(label, argv, control_input=json_bytes(request)))
         if filesystem != 'fat32':
             return native_veracrypt_filesystem(self, label, self.volume, filesystem=filesystem)
@@ -247,6 +248,8 @@ def bsd_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
     if identity.system == 'FreeBSD' and filesystem in FREEBSD_MD_FILESYSTEM_MOUNTS:
         if filesystem == 'ext4':
             require_freebsd_ext4_tools(case)
+        elif filesystem == 'hammer2':
+            require_freebsd_hammer2_tools(case)
         else:
             try:
                 formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]

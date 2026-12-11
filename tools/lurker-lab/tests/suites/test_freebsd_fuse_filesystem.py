@@ -54,3 +54,25 @@ class FreeBSDFuseFilesystemControls(unittest.TestCase):
             parse.return_value = expected | {'filesystem_bytes': size - 4096}
             with self.assertRaisesRegex(ValueError, 'extent differs'):
                 fuse.read_freebsd_ext4_filesystem('/dev/md1.eli', size, 4096)
+
+    def test_hammer2_requires_the_native_signature_and_both_data_uuids(self):
+        fsid = 'a1a2b3b4-c1c2-4321-841a-1234567890ab'
+        clid = 'b1b2c3c4-d1d2-4321-841a-1234567890ab'
+        path, mount, size = '/dev/md1.eli', '/fixture/mount', 536866816
+        signature = bytes.fromhex('11201705324d4148') + bytes(4088)
+
+        def query(argv):
+            self.assertEqual(argv[:3], ['/usr/local/sbin/hammer2', '-s', mount])
+            self.assertEqual(argv[4:], ['DATA'])
+            return {'pfs-fsid': fsid, 'pfs-clid': clid}[argv[3]] + '\n'
+
+        with patch.object(fuse, 'read_freebsd_md_header', return_value=signature) as read:
+            facts = fuse.read_freebsd_hammer2_filesystem(path, mount, size, query)
+            self.assertEqual(facts, {'filesystem': 'hammer2', 'provider_bytes': size,
+                                     'filesystem_id': fsid, 'cluster_uuid': clid})
+            read.assert_called_once_with(path, 4096, stable_prefix=8)
+            with self.assertRaisesRegex(ValueError, 'DATA lacks'):
+                fuse.read_freebsd_hammer2_filesystem(path, mount, size, lambda argv: '00000000-0000-0000-0000-000000000000')
+            read.return_value = bytes(4096)
+            with self.assertRaisesRegex(ValueError, 'volume signature'):
+                fuse.read_freebsd_hammer2_filesystem(path, mount, size, query)

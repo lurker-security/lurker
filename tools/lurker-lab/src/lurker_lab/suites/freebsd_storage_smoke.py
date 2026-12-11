@@ -4,9 +4,10 @@ import os
 import re
 from uuid import UUID
 
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, freebsd_fuse_sector_matches
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, freebsd_fuse_sector_matches, freebsd_md_mount_source
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
+from .hammer2_data import HAMMER2_UUID
 from .pkg_inputs import administrator_file
 
 
@@ -52,6 +53,18 @@ def freebsd_ext4_mount_matches(chain):
         return False
 
 
+def freebsd_hammer2_mount_matches(chain):
+    try:
+        facts, mount, geli = chain['hammer2'], chain['mount'], chain['geli']
+        return (facts['filesystem'] == 'hammer2' and facts['provider_bytes'] == geli['bytes']
+                and mount['filesystem'] == 'hammer2' and mount['readonly'] is False
+                and mount['source'] == freebsd_md_mount_source(geli['path'], 'hammer2')
+                and all(re.fullmatch(HAMMER2_UUID, facts[key]) and int(facts[key].replace('-', ''), 16)
+                        for key in ('filesystem_id', 'cluster_uuid')))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def freebsd_chain_matches(chain, claim, identity):
     try:
         version = claim.get('filesystem', 'ufs2')
@@ -62,6 +75,8 @@ def freebsd_chain_matches(chain, claim, identity):
             inner_matches = freebsd_fuse_mount_matches(chain, version)
         elif version == 'ext4':
             inner_matches = freebsd_ext4_mount_matches(chain)
+        elif version == 'hammer2':
+            inner_matches = freebsd_hammer2_mount_matches(chain)
         else:
             inner_matches = (filesystem['bytes'] == geli['bytes'] and filesystem['filesystem'] == version
                              and filesystem['mount_id'] == mounted['mount_id'] and mounted['filesystem'] == 'ufs'
@@ -75,7 +90,7 @@ def freebsd_chain_matches(chain, claim, identity):
                 and geli['consumer'] == md['unit'] and geli['provider'] == md['unit'] + '.eli'
                 and geli['path'] == '/dev/' + geli['provider'] and geli['readonly'] is False
                 and geli['bytes'] == 536866816 and geli['sector_bytes'] == 4096 and inner_matches
-                and mounted['source'] == geli['path'] and mounted['readonly'] is False
+                and mounted['source'] == freebsd_md_mount_source(geli['path'], version) and mounted['readonly'] is False
                 and mounted['mountpoint'] == claim['mountpoint'] and mounted['fsid_authority'] == 'descriptor')
     except (KeyError, TypeError, AttributeError): return False
 
@@ -90,6 +105,19 @@ def require_freebsd_ext4_tools(case):
     case.add_evidence('native-freebsd-ext4-formatter', {'path': path, 'sha256': digest})
 
 
+def require_freebsd_hammer2_tools(case):
+    tools = {}
+    try:
+        for name in ('newfs_hammer2', 'mount_hammer2', 'hammer2'):
+            path, digest = administrator_file('/usr/local/sbin/' + name)
+            if not os.access(path, os.X_OK):
+                raise ValueError(f'FreeBSD {name} is not executable')
+            tools[name] = {'path': path, 'sha256': digest}
+    except (OSError, ValueError):
+        case.block('setup', {'capability': 'native-freebsd-hammer2-tools'})
+    case.add_evidence('native-freebsd-hammer2-tools', tools)
+
+
 def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
     from .storage_smoke import installed_storage_smoke
     if identity.system != 'FreeBSD':
@@ -97,6 +125,8 @@ def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
     filesystem = case.recipe['parameters'].get('filesystem_option')
     if filesystem == 'ext4':
         require_freebsd_ext4_tools(case)
+    elif filesystem == 'hammer2':
+        require_freebsd_hammer2_tools(case)
     elif filesystem in FREEBSD_FUSE_FILESYSTEMS:
         formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]
         try:
