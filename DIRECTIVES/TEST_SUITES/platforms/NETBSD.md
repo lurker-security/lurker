@@ -79,6 +79,12 @@ Standing NetBSD directory pilot `pilot-20261211T000902Z-e2e2c7e7` used product `
 
 N03 passed after the lab supplied the required NetBSD socket buffer limit. In N04, CryFS reported a successful cross-parent move, but the new path returned `ENOENT`. The suite closed the CryFS layer. The first close of the NTFS backing failed and the suite kept its original fixture and lock. The lab verified the original CGD source and mounted NTFS identity. A later ordinary close through the installed CLI passed. The lab retired the fixture, verified the original device inventory, restored the package state and socket limit, and released the lock. Offline replay reproduced all seven original report files.
 
+## V02 plain ext4 backing
+
+Use `--suite bsd-directory-storage` for CryFS on ext4. The suite formats a new 512 MiB image with the features supported by the native `fuse-ext2` driver. It checks the ext4 UUID, the original vnode, and the writable PUFFS mount. The login owns the private ciphertext directory.
+
+Standing control `netbsd-ext4-backing-fixture.0MNoXG4N` used suite code from `6f7d6cd3`. The login moved and read the fixed data. The original volume and mount identities stayed the same. The suite unmounted the volume, detached the vnode, and released the host lock. The installed CryFS case still requires a native package run.
+
 ## V02 plain NTFS backing
 
 Use `--suite bsd-directory-storage` for the installed CryFS case on plain NTFS. Supply the [native NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs). The script checks the socket buffer limit before it allocates a fixture. It formats a private 512 MiB image and attaches it to one vnode disk. It verifies the image inode, writable perfuse mount, login ownership, and NTFS serial. The script runs the fixed payload and namespace sequence inside the CryFS vault. It checks access for both accounts. It closes the CryFS mount, unmounts NTFS, and verifies that the original vnode releases the image.
