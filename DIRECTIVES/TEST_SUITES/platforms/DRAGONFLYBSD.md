@@ -41,6 +41,8 @@ In the external site file, add one `[[hosts.dragonflybsd.devices]]` entry. Set `
 
 Run `lurker-test pilot --config "$site" --repo "$repo" --commit "$commit" --host dragonflybsd --suite dragonfly-device`. It runs the V01 and Y02 partition cases in one package cycle. The suite checks the disk serial, GPT extent, kernel device number, and active use before it runs `create --force`. It checks the mapper, HAMMER2 DATA identity, cluster UUID, and payload on each open. After normal close it checks the storage inventory and both original VeraCrypt header hashes. The assigned disk remains available for reuse.
 
+Stock pilot `pilot-20261211T004258Z-fcc6463d` used product `223bfa40` and suite `35fb445d`. B04 measured 9,968,877,568 available bytes on the build filesystem and needed 12,616,466,432 bytes. Three source cases passed and seven cases stayed blocked, including both assigned partition cases. The worker released the host lock. Offline replay reproduced all seven report files. The lab reclaimed free blocks on its private HAMMER2 work volume before the repeat.
+
 ### Other controls
 
 For the Y08 development control, set `control` to the absolute path of an administrator-controlled copy of `scripts/test-backends.py`. Set `binary` and `python` to the absolute paths of the installed CLI and selected Python executable. Set `fixtures` to the directory assigned for disposable files. Run `sudo -n -- "$python" -I "$control" --binary "$binary" --root "$fixtures" --backend veracrypt --filesystem fat32`. The script uses a 260 MiB image by default. It records the FAT32 geometry and caller ownership after reopen.
