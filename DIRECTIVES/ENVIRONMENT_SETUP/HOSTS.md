@@ -34,6 +34,7 @@ Use the [six Linux distribution setup profiles](LINUX.md) for package names, ker
   Install `gpatch`. Setup selects `/usr/local/bin/gpatch` as `patch` in the lab workspace for source tests.
   Install `gcc`, `binutils`, `gsed` and `coreutils` for the OpenBSD LKL tool check. It compiles one object with `egcc` and reads the object format with GNU `objdump`.
   Install `libfsapfs` and `libfsxfs` from the native package repository. These packages supply the read-only APFS and XFS mount tools for V03 and O05. Use the base `mount_ext2fs` for compatible ext4 images.
+  Setup installs `ntfs_3g` and `exfat-fuse` for writable NTFS and exFAT. These packages supply `mkntfs`, `ntfs-3g`, `mkexfatfs`, and `mount.exfat-fuse`.
   Setup records the build account's soft and hard process data limits in bytes. A compiler process can reach its data limit while the host still has free memory. If the compiler reports an allocation failure, give the setup record and compiler log to the site administrator. The administrator manages the login class and host memory.
 - **DragonFly BSD.** Install repository Rust, Python, cryptsetup, dmsetup, HAMMER2 tools and stock libfuse2. Build the private tcplay wrapper, patched gocryptfs/Go-FUSE, CryFS and private Cryptomator runtime with the project builders. Keep normal kernel storage settings.
   Install `py312-sqlite3` for the source and SQLite tests. Install `patch` from the native repository. Setup gives its GNU executable the command name `patch` in the lab workspace for source tests and native builds.
