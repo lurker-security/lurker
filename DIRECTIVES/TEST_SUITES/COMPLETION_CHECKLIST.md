@@ -421,6 +421,8 @@ Stock FreeBSD repeat `pilot-20261210T111803Z-25558581` used the same product and
 
 Stock FreeBSD repeat `pilot-20261210T114701Z-9d071503` used the same product and suite `930023b1`. All nine case verdicts matched the previous run. B06 restored the original package state. The host released its lock, and offline replay reproduced all seven report files.
 
+Stock FreeBSD repeat `pilot-20261211T014014Z-b2af1bee` used product `ff6bfb9f` and suite `40706b2a`. All twelve cases passed, including the four V01 GELI and VeraCrypt file cases on UFS1 and UFS2. See the [FreeBSD rename results](platforms/FREEBSD.md).
+
 Stock FreeBSD directory metadata pilot `pilot-20261210T121402Z-f9998fcc` used the same product and suite `1e77a2ea`. B04 found 12.94 GiB available and required 13.75 GiB. It stopped before the release build, and all four installed metadata cases stayed blocked. Three source checks passed. The host released its lock. Offline replay reproduced all seven report files.
 
 Stock FreeBSD repeat `pilot-20261210T123509Z-2425c3cc` used the same product and suite after the lab archived completed build artifacts. All twelve cases passed. Both PEFS V09 cases verified `aes256-xts`, the declared password iteration setting, the original verifier, and unchanged metadata across three opens. The gocryptfs and Cryptomator profiles also passed. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files.
