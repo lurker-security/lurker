@@ -17,7 +17,9 @@ class NetBSDMappingCaseTests(unittest.TestCase):
     def test_native_selection_requires_its_fuse_capability_and_package(self):
         _, rows = development_catalog(["netbsd"], "0" * 64, supported_operations("netbsd"), suite="netbsd")
         case = next(row for row in rows if row["id"] == "N05")
-        self.assertCountEqual([row["id"] for row in rows], (*PILOT_IDS, "N02", "N03", "N04", "N05", *("V01",) * 4, "V09"))
+        self.assertCountEqual([row["id"] for row in rows], (*PILOT_IDS, "N02", "N03", "N04", "N05", *("V01",) * 8, "V09"))
+        self.assertEqual({row['key'].split('/')[3] for row in rows if row['id'] == 'V01'},
+                         {'ufs1', 'ufs2', 'fat32', 'ntfs', 'ext4', 'exfat', 'hammer2', 'zfs'})
         self.assertEqual(case["requires"][0].split("/")[:2], ["netbsd", "B05"])
         self.assertEqual(required_capabilities(netbsd_mapping_recipe()), {"host.netbsd-fuse"})
         with self.assertRaisesRegex(ValueError, "requires the NetBSD host"):

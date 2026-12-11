@@ -80,10 +80,11 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_netbsd_wedge_selection_freezes_and_describes_the_assigned_cases(self):
         frozen = verify_archive(self.prepare(host='netbsd', suite='netbsd-wedge'))
         self.assertEqual(frozen['catalog']['kind'], 'netbsd-wedge-pilot')
-        self.assertIn('FFSv1, FFSv2, FAT32 and NTFS', frozen['presentation']['limits'][0])
+        self.assertIn('assigned CGD wedge', frozen['presentation']['limits'][0])
         cases = [row['key'].split('/') for row in frozen['plan']['plan'] if row['id'] == 'V01']
-        self.assertEqual({parts[3] for parts in cases if parts[5] == 'device'}, {'ufs1', 'ufs2', 'fat32', 'ntfs'})
-        self.assertEqual({parts[3] for parts in cases if parts[5] == 'file'}, {'fat32', 'ntfs'})
+        file_systems = {'fat32', 'ntfs', 'ext4', 'exfat', 'hammer2', 'zfs'}
+        self.assertEqual({parts[3] for parts in cases if parts[5] == 'device'}, file_systems | {'ufs1', 'ufs2'})
+        self.assertEqual({parts[3] for parts in cases if parts[5] == 'file'}, file_systems)
 
     def test_admitted_round_freezes_all_hosts_scope_and_exact_source_revision(self):
         registered = {host: supported_operations(host) for host in HOST_IDS}
