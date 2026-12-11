@@ -75,7 +75,7 @@ Preserve a failed observation and retain uncertain resources.
 The flow returns `helper_action_absence=unverified` and `cancellation=normal-window-close-required`.
 The caller must establish final cancellation, absent targets and sessions, and absence of a helper create action.
 A missed process poll does not establish action absence. Control-state evidence alone does not complete S07.
-The Linux and FreeBSD S07 adapters check these conditions before they can pass.
+The Linux, FreeBSD, and NetBSD S07 adapters check these conditions before they can pass.
 
 ## Linux helper execution observation
 
@@ -117,9 +117,17 @@ Run the installed helper's `capabilities` query in a traced shell child before a
 Use the FreeBSD native trace specification.
 https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.1-RELEASE&query=ktrace&sektion=1
 
+## NetBSD default file form and helper trace
+
+Use the stock CGD file form at 1340 × 860, with the light theme and 100 percent scale. Click Location at x=600, y=357 and Filename at x=550, y=442. Name the private target `refused.cgd`. Click Passphrase at x=600, y=644 and Confirmation at x=600, y=721. Use the fixed Create button and confirmation regions. Run the five form states in order and require 19 input operations. Close the original window normally.
+
+Use the installed desktop and helper from the verified native package. Bind the desktop PID to its parent, login UID, native start time, and pathname from the NetBSD process sysctl. Check that the native `sudo` executable and its ancestors are administrator-controlled. The login account only needs execute access to `sudo`. Use the administrator-owned base `ktrace` and `kdump` tools. Record only system calls.
+
+Use three private files for the first helper control, the desktop, and the second helper control. A later trace to the same NetBSD file can overwrite earlier records. Require one inherited helper execution and its exit in each control file. Require the original PID through normal exit in the desktop file. Reject dropped or unknown records, another process, or another execution attempt. Clear and remove the three owned trace files before package restoration. Publish the bounded results and verify the private home and target.
+
 ## Console selection
 
-Select `lurker-test pilot --suite frontend` or `--suite implemented` on an assigned Linux or FreeBSD host. To reuse a verified package, supply its manifest and add `--case S07`.
+Select `lurker-test pilot --suite frontend` or `--suite implemented` on an assigned Linux, FreeBSD, or NetBSD host. To reuse a verified package, supply its manifest and add `--case S07`.
 The planner includes S07 after its B05 install dependency. Keep the native package transaction active through the case.
 The worker compiles the native display observer and runs the fixed driver from the frozen suite archive.
 The recipe requires all 18 ordered assertions, unchanged installed bytes, and unchanged complete storage inventories.
