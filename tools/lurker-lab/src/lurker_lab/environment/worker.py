@@ -133,6 +133,9 @@ def execute(request, job):
     else:
         requested = (previous.get("checkout") or {}).get("requested_commit") if previous else None
         checkout = observe_checkout(destination, requested, request["git"])
+    if host.id == "fedora":
+        from . import fedora_headers
+        changes.extend(fedora_headers.prepare(identity, job, apply=request["action"] == "apply"))
     if host.id == 'opensuse':
         from . import opensuse_headers
         native_changes, settings['kernel_headers'] = opensuse_headers.prepare(
