@@ -74,6 +74,10 @@ Pilot `pilot-20261211T005649Z-78c800e8` used product `ff6bfb9f` and suite `e9a8c
 
 Pilot `pilot-20261211T013752Z-7356dec2` used the same product and suite `da681b85`. Seven cases passed. The encrypted APFS case attached its private image for read-only inspection. A suite error stopped the locked-volume check. The worker kept that attachment and the host lock. B06 failed its resource check, and 15 cases stayed blocked. The lab matched the original case image and locked APFS volume, detached it normally, verified the initial disk inventory, restored the package, and released the lock. Offline replay reproduced all seven original report files. Suite `5744293c` passes the lock state to the APFS observer. It also includes the VeraCrypt exFAT capacity correction from `8922f284`.
 
+Pilot `pilot-20261211T020356Z-830993fc` used the same product and suite `5744293c`. Nine cases passed, including V01 Apple APFS and VeraCrypt Btrfs. Native encrypted APFS opened, but the login account could not create its payload directory. On both exFAT routes, the unrelated account could open the test page for reading and writing. The suite kept both access failures. On VeraCrypt exFAT, `diskutil` reported an empty partition scheme for the whole-device filesystem. The suite did not read that inventory, so it left the mount open. B06 failed and eleven later cases stayed blocked.
+
+The lab verified the original VeraCrypt session, filesystem UUID, and device. It closed the vault normally, matched the original disk inventory, restored the package, and released the lock. Offline replay reproduced all seven original report files. Suite `dc028475` reads the empty partition scheme for an unpartitioned disk. The parser passed against the original native inventory. Automatic cleanup still needs a native repeat.
+
 ## V02 directory storage pilot
 
 The `--suite macos-storage` selection also runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, and exFAT. For each case, the suite creates a separate plain backing image. It verifies the original APFS volume through native tools or the exact ext4 or exFAT image through macFUSE. Use local FUSE-T FSKit for the plaintext mount.
