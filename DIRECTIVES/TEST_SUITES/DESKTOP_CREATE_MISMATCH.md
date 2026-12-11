@@ -75,7 +75,7 @@ Preserve a failed observation and retain uncertain resources.
 The flow returns `helper_action_absence=unverified` and `cancellation=normal-window-close-required`.
 The caller must establish final cancellation, absent targets and sessions, and absence of a helper create action.
 A missed process poll does not establish action absence. Control-state evidence alone does not complete S07.
-The Linux, FreeBSD, NetBSD, and DragonFly BSD S07 adapters check these conditions before they can pass.
+The Linux and BSD S07 adapters check these conditions before they can pass.
 
 ## Linux helper execution observation
 
@@ -131,9 +131,15 @@ Use the stock LUKS1 file form at 1340 × 860, with the light theme and 100 perce
 
 Bind the installed desktop PID and executable with the native process sysctl. Verify the package bytes and use the base `ktrace` and `kdump` tools. Keep three private trace files, one for each helper control and one for the desktop. Parse DragonFly's combined process and thread field. Require the installed helper to record a successful execution and exit in each control. Require system call records through the desktop exit and reject every execution attempt in the desktop trace. Retire the private traces before package restoration.
 
+## OpenBSD default file form and helper trace
+
+Use the stock softraid file form at 1340 × 860, with the light theme and 100 percent scale. Click Location at x=600, y=357 and Filename at x=550, y=442. Name the private target `refused.softraid`. Click Passphrase at x=600, y=644 and Confirmation at x=600, y=721. Use the fixed Create button and confirmation regions. Require 19 input operations and normal close.
+
+Match the desktop's PID, parent, login UID and start time. Use `fstat` with the installed executable path and require its exact text vnode. Use the administrator-owned `ktrace` and `kdump -H` commands. Keep separate private trace files for both helper controls and the desktop. Bind the OpenBSD process and thread field to the original PID. Require each control to record a successful installed helper execution and exit. Reject an additional execution or an unexpected process in the desktop trace. Verify the original normal exit, clear the traces, and verify cleanup before package restoration.
+
 ## Console selection
 
-Select `lurker-test pilot --suite frontend` or `--suite implemented` on an assigned Linux, FreeBSD, NetBSD, or DragonFly BSD host. To reuse a verified package, supply its manifest and add `--case S07`.
+Select `lurker-test pilot --suite frontend` or `--suite implemented` on an assigned Linux or BSD host. To reuse a verified package, supply its manifest and add `--case S07`.
 The planner includes S07 after its B05 install dependency. Keep the native package transaction active through the case.
 The worker compiles the native display observer and runs the fixed driver from the frozen suite archive.
 The recipe requires all 18 ordered assertions, unchanged installed bytes, and unchanged complete storage inventories.
