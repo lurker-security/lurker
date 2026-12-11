@@ -277,8 +277,9 @@ def collect_round(root, site, *, wait):
         return result
 
 
-def run_pilot(site, repo, commit, host, *, suite="smoke"):
-    return start_round(prepare_pilot(site, repo, commit, host, suite=suite), site)
+def run_pilot(site, repo, commit, host, *, suite="smoke", candidate_manifest=None, case_keys=()):
+    return start_round(prepare_pilot(site, repo, commit, host, suite=suite,
+                                     candidate_manifest=candidate_manifest, case_keys=case_keys), site)
 
 
 def run_qualification(site, repo, commit):

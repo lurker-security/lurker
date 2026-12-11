@@ -473,6 +473,30 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in later_plan["plan"]["plan"]], ["S01"])
         self.assertEqual(later_plan["plan"]["plan"][0]["requires"], [])
         self.assertEqual(later_plan["files"]["candidates/debian/scheduling-control.deb"], b"test package")
+        later_job = self.root / "later-job"
+        later_job.mkdir(mode=0o700)
+
+        def use_candidate(case, context):
+            self.assertEqual(case.planned["id"], "S01")
+            case.artifact_sha256 = context["state"]["installed"]["sha256"]
+            for assertion in case.recipe["assertions"]:
+                expected = assertion["expected"]
+                case.check(assertion["id"], expected["min"] if assertion["comparison"] == "integer-range" else expected)
+
+        with (patch("lurker_lab.suites.worker.native_identity", return_value=self.identity),
+              patch("lurker_lab.suites.worker.HostLock"),
+              patch("lurker_lab.suites.worker.tools_identity", return_value=fixtures.tool_identity()),
+              patch("lurker_lab.suites.worker.observe_setup", return_value=self.ready_observation()),
+              patch("lurker_lab.suites.worker.checkout_capacity", return_value={"ready": True}),
+              patch("lurker_lab.suites.worker.case_capacity", side_effect=admission),
+              patch("lurker_lab.suites.candidate_installation.observe_files",
+                    return_value={"bytes_match": True, "admin_owned": True}),
+              patch("lurker_lab.suites.candidate_installation.native_install") as install,
+              patch("lurker_lab.suites.worker.execute_case", side_effect=use_candidate) as product_case):
+            repeat = execute(self.packet(later), later_job)
+        install.assert_not_called()
+        product_case.assert_called_once()
+        self.assertEqual(repeat["status"], "PASS")
 
     def test_uncertain_source_target_removal_blocks_release_without_retrying_removal(self):
         def script_failure(case, context):

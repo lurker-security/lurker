@@ -54,7 +54,9 @@ def main(argv=None, default_repo=None):
         command.add_argument("--commit", default="HEAD")
         if name == "pilot":
             command.add_argument("--host", required=True, help="one configured host ID, or all eleven hosts")
-            command.add_argument("--suite", choices=DEVELOPMENT_SUITES, default="smoke")
+            command.add_argument("--suite", action="append", choices=(*DEVELOPMENT_SUITES, "all"))
+            command.add_argument("--candidate-manifest", type=Path, help="candidate manifest from a verified producing round")
+            command.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     collect = commands.add_parser("collect")
     collect.add_argument("--config", type=Path, required=True)
     collect.add_argument("--round", required=True)
@@ -82,7 +84,14 @@ def main(argv=None, default_repo=None):
         if args.action == "run":
             result = run_qualification(site, args.repo, args.commit)
         elif args.action == "pilot":
-            result = run_pilot(site, args.repo, args.commit, args.host, suite=args.suite)
+            suites = args.suite or ["smoke"]
+            if args.candidate_manifest is None:
+                if len(suites) != 1 or "all" in suites or args.case_keys:
+                    raise ValueError("multiple suites, all product cases and case filters require a candidate manifest")
+                result = run_pilot(site, args.repo, args.commit, args.host, suite=suites[0])
+            else:
+                result = run_pilot(site, args.repo, args.commit, args.host, suite=suites,
+                                   candidate_manifest=args.candidate_manifest, case_keys=args.case_keys)
         else:
             identifier = round_id(args.round)
             roots = [site.output_root / name / identifier for name in ("pilots", "rounds")]

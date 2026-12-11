@@ -119,6 +119,14 @@ def report_data(round_record, plan_sha256, snapshot, evidence, bundles, presenta
             delta = timestamp(inventory["ended"]) - timestamp(inventory["started"])
             elapsed = milliseconds((delta.days * 86400 + delta.seconds) * 1000 + delta.microseconds // 1000)
             package = "; ".join(value["sha256"] for value in inventory["packages"] if value["kind"] == "package") or UNAVAILABLE
+            if "candidate_sha256" in round_record and "evidence/candidate-admission.json" in bundle.files:
+                candidate = bundle.json("evidence/candidate-admission.json")
+                package = candidate.get("sha256", UNAVAILABLE)
+                if candidate["status"] == "ready":
+                    action = "Verified existing installation" if candidate["installation"] == "verified-in-place" else "Installed saved package"
+                    build = action + " from " + candidate["origin_round"]
+                else:
+                    build = "Candidate blocked. " + candidate["problem"]
         totals = total["counts"]
         hosts.append({"id": item.host, "platform": platform, "verdict": total["verdict"],
                       "executed": totals["PASS"] + totals["FAIL"], "planned": totals["planned"],

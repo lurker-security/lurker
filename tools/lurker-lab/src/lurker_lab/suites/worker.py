@@ -17,6 +17,8 @@ from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
+from .candidate_catalog import candidate_catalog
+from .candidate_installation import admit_candidate
 from .candidates import record_installed_package
 from .cases import Case
 from .build_cleanup import retire_build_target
@@ -303,13 +305,20 @@ def execute(request, job):
             or request["report_runtime"]["python"] != request["python"]):
         raise ValueError("native launch runtime differs from the frozen setup handoff")
     kind = frozen["catalog"]["kind"]
-    if kind != "qualification" and kind not in CATALOG_SUITES:
+    candidate = (load_json(frozen["files"]["candidate-inputs.json"])
+                 if "candidate-inputs.json" in frozen["files"] else None)
+    if (kind == "candidate") != (candidate is not None):
+        raise ValueError("candidate catalog differs from the frozen candidate selection")
+    if kind not in {"qualification", "candidate"} and kind not in CATALOG_SUITES:
         raise ValueError("unsupported native case catalog")
     lockfiles = {recipe["parameters"]["lockfile_sha256"] for recipe in frozen["catalog"]["recipes"].values()
                  if "lockfile_sha256" in recipe["parameters"]}
-    if len(lockfiles) != 1:
+    if candidate is not None:
+        lockfile_sha256 = candidate["lockfile_sha256"]
+    elif len(lockfiles) == 1:
+        lockfile_sha256 = lockfiles.pop()
+    else:
         raise ValueError("native catalog requires one frozen product lockfile")
-    lockfile_sha256 = lockfiles.pop()
     if kind == "qualification":
         if plan["hosts"] != sorted(HOST_IDS) or set(inventory["hosts"]) != set(HOST_IDS):
             raise ValueError("native qualification requires the complete eleven-host assignment")
@@ -319,6 +328,11 @@ def execute(request, job):
         matrix = {name: filesystem_scope(name, mac_usb_assigned=usb and name == "macos") for name in plan["hosts"]}
         if frozen["presentation"]["kind"] != "qualification" or frozen["presentation"]["matrix"] != matrix:
             raise ValueError("native qualification filesystem scope differs from the fixed profile")
+    elif candidate is not None:
+        expected_catalog, expected_rows = candidate_catalog(
+            plan["hosts"], lockfile_sha256, {name: supported_operations(name) for name in HOST_IDS},
+            suites=candidate["suites"], cases=candidate["cases"],
+            reboot_hosts={name for name, entry in inventory["hosts"].items() if entry["reboot_guest"]})
     else:
         expected_catalog, expected_rows = development_catalog(
             plan["hosts"], lockfile_sha256,
@@ -376,6 +390,12 @@ def execute(request, job):
                "assigned_devices": host.devices, "reboot_guest": host.reboot_guest,
                "assets": {name: assets["files"][name] for name in selected_assets},
                "archive": str(job / "inputs"), "build_runtimes": observed.get("build_runtimes", {})}
+    admission, restoration = None, None
+    if candidate is not None:
+        admission, restoration = admit_candidate(
+            candidate["hosts"][host.id], plan, plan_sha, facts, job, context, observed,
+            lambda recipe: case_capacity(roots, job, environment, host.id, recipe))
+        atomic_json(facts / "evidence/candidate-admission.json", admission)
     outcomes = {}
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
@@ -383,6 +403,9 @@ def execute(request, job):
         case = Case(plan, row, recipe, plan_sha, facts, job / "cases", artifact)
 
         def run(current):
+            if admission is not None:
+                if admission["status"] != "ready":
+                    current.block("setup", {"capability": "verified-native-candidate", **admission})
             if any(outcomes[required]["status"] != "PASS" for required in row["requires"]):
                 current.block("dependency")
             if not observed["ready"]:
@@ -428,6 +451,17 @@ def execute(request, job):
             state["pending_cleanup"].append(case.prefix)
         atomic_json(job / "progress.json", {"schema": 1, "round": plan["round"], "host": host.id,
                                            "completed": len(outcomes), "planned": len(rows), "last_key": row["key"]})
+    if restoration is not None:
+        case, restore = restoration
+        try:
+            restored = restore(case, inputs, identity, state)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            restored = False
+            case.add_evidence("restoration-error", {"problem": str(error)})
+        if not restored:
+            state["pending_cleanup"].append("saved-package-restoration")
+        atomic_json(facts / "evidence/candidate-restoration.json",
+                    {"restored": restored, "observations": case.evidence})
     retained = sorted(set(state["pending_cleanup"]))
     if state.get("package_transaction") and not state["package_transaction"]["restored"]:
         retained.append("package-" + state["package_transaction"]["id"])
