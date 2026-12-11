@@ -12,6 +12,13 @@ from .linux_state import mount_inventory
 from .mount_paths import mount_root_metadata, open_mount_directory
 
 
+def mounted_mode_matches(mount, observed, expected):
+    if mount.get('system') == 'NetBSD' and mount.get('filesystem') == 'msdos':
+        # NetBSD MSDOSFS reports S_ARCH1 in st_mode, outside the access and file-type bits.
+        return (observed & ~0o200000) == (expected & ~0o200000)
+    return observed == expected
+
+
 def mount_unescape(value):
     if re.search(r'\\(?!040|011|012|134)',value):
         raise ValueError('native mount path contains an unknown escape')

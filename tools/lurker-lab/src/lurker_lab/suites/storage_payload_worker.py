@@ -20,7 +20,7 @@ from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS, administrator_fr
 from .freebsd_storage_smoke import freebsd_fuse_mount_matches
 from .pkg_program import administrator_python as freebsd_administrator_python
 from .mount_probe import NativeMountProbe, compile_mount_probe
-from .mounted_identity import MountGuard
+from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_payload import PayloadFailure,run_payload_phase
 from .mounted_namespace import run_namespace_phase
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
@@ -232,7 +232,7 @@ def run_storage_payload(manifest,result):
     elif policy['filesystem'] == 'ntfs':
         labels.add('ntfs3')
     if (mount['filesystem'] not in labels or mount['readonly'] or mount['root']['uid']!=os.getuid()
-            or mount['root']['gid']!=os.getgid() or mount['root']['mode']!=0o40700):
+            or mount['root']['gid']!=os.getgid() or not mounted_mode_matches(mount, mount['root']['mode'], 0o40700)):
         raise ValueError('encrypted mounted payload root lacks its private writable caller identity')
     with MountGuard(manifest['chain_request']['mountpoint'], mount, os.getuid(), probe=probe) as guard:
         primary=None

@@ -6,6 +6,7 @@ import os
 from .bsd_storage_access import observe_unrelated_bsd_access
 from .catalog import assertion
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .mounted_identity import mounted_mode_matches
 from .mounted_namespace import protected_payload_snapshot
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .payload_inputs import load_payload_inputs
@@ -81,7 +82,8 @@ def observe_bsd_file_lifecycle(case, fixture, input_directory):
         snapshot = protected_payload_snapshot(guard, payloads, 'verify')
         root = mount['root']
         owner = os.getuid() == os.geteuid() == identity.uid == root['uid'] and os.getgid() == root['gid']
-        private_directory = all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode'))
+        private_directory = (all(snapshot['root'][name] == root[name] for name in ('uid', 'gid'))
+                             and mounted_mode_matches(mount, snapshot['root']['mode'], root['mode']))
         files = snapshot['files'].values()
         kind = case.recipe['parameters']['filesystem_option']
         file_modes = (0o100600,)
@@ -89,10 +91,10 @@ def observe_bsd_file_lifecycle(case, fixture, input_directory):
             file_modes = (0o100700,)
         elif identity.host_id == 'freebsd' and kind in FREEBSD_FUSE_FILESYSTEMS:
             file_modes = (0o100600, 0o100700)
-        private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] in file_modes
-                            for item in files)
+        private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid']
+                            and any(mounted_mode_matches(mount, item['mode'], mode) for mode in file_modes) for item in files)
         case.add_evidence('bsd-owner-payload', snapshot)
-        case.check('bsd-owner-access', owner and root['mode'] == 0o40700 and private_directory
+        case.check('bsd-owner-access', owner and mounted_mode_matches(mount, root['mode'], 0o40700) and private_directory
                    and private_files and snapshot['all_bytes_match'])
         case.check('bsd-unrelated-access-denied', observe_unrelated_bsd_access(case, fixture, guard),
                    failure_reason='timeout' if case.retained else 'assertion')

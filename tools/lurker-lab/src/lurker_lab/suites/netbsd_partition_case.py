@@ -18,7 +18,7 @@ from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
-from .mounted_identity import MountGuard
+from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .native_probe import NativeProbeTimeout
@@ -130,11 +130,13 @@ class NetBsdPartitionCase:
             root = mount['root']
             disklabel = self.filesystem in CGD_DISKLABEL_MOUNTS
             file_mode = 0o100700 if disklabel else 0o100600
-            private = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == file_mode
+            private = all(item['uid'] == root['uid'] and item['gid'] == root['gid']
+                          and mounted_mode_matches(mount, item['mode'], file_mode)
                           for item in snapshot['files'].values())
             case.add_evidence('bsd-owner-payload', snapshot)
             case.check('bsd-owner-access', snapshot['all_bytes_match'] and private
-                       and all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode')))
+                       and all(snapshot['root'][name] == root[name] for name in ('uid', 'gid'))
+                       and mounted_mode_matches(mount, snapshot['root']['mode'], root['mode']))
             user = pwd.getpwnam('nobody')
             parent = mount_root_metadata(Path(self.mountpoint).parent.lstat())
             probe = self.observe('access', 'verify-unrelated-observation') or {}
@@ -170,7 +172,8 @@ class NetBsdPartitionCase:
             case.check(phase + '-original-wedge-mounted', self.mapping is not None and mount['source'] == self.mapping['path']
                        and mount['filesystem'] == native_filesystem and mount['readonly'] is False
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
-                       and mount['root']['mode'] == 0o40700 and bool(filesystem) and original_fs in (None, filesystem)
+                       and mounted_mode_matches(mount, mount['root']['mode'], 0o40700)
+                       and bool(filesystem) and original_fs in (None, filesystem)
                        and (inner != 'ntfs' or filesystem['within_slice'] is True))
             original_fs = filesystem
             self.exercise_payload(phase, mount, inputs)

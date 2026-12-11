@@ -25,6 +25,7 @@ from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_
 from .linux_force import refuse_open_replacement, replace_closed_image
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
+from .mounted_identity import mounted_mode_matches
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_crypto_chain import openbsd_chain_matches
@@ -302,7 +303,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             except (OSError,ValueError):mounted=None
             case.check('open-'+phase+'-mount-identity-match',mounted is not None and json_bytes(mounted)==json_bytes(chain['mount']))
             case.check('open-'+phase+'-caller-match',os.getuid()==os.geteuid()==identity.uid
-                       and mounted['root']['uid']==identity.uid and mounted['root']['gid']==os.getgid() and mounted['root']['mode']==0o40700)
+                       and mounted['root']['uid']==identity.uid and mounted['root']['gid']==os.getgid()
+                       and mounted_mode_matches(mounted, mounted['root']['mode'], 0o40700))
             case.check('open-'+phase+'-writable',mounted['readonly'] is False)
             if ufs1:
                 loaded=read_ufs_module(identity,require_loaded=True)

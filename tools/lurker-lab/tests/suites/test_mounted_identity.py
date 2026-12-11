@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.mount_paths import mount_root_metadata, open_mount_directory
-from lurker_lab.suites.mounted_identity import MountGuard, linux_mount_identity, mount_unescape
+from lurker_lab.suites.mounted_identity import MountGuard, linux_mount_identity, mount_unescape, mounted_mode_matches
 
 
 class MountedIdentityControls(unittest.TestCase):
@@ -28,6 +28,16 @@ class MountedIdentityControls(unittest.TestCase):
         self.assertEqual((value['mountpoint'],value['mount_id'],value['namespace']),(str(self.path),'35','mnt:[123]'))
         self.assertEqual(value['root'],mount_root_metadata(os.fstat(self.fd)))
         self.assertIs(value['readonly'],False)
+
+    def test_netbsd_fat32_permission_check_excludes_only_the_archive_state_bit(self):
+        mount = {'system': 'NetBSD', 'filesystem': 'msdos'}
+        self.assertTrue(mounted_mode_matches(mount, 0o240700, 0o40700))
+        self.assertTrue(mounted_mode_matches(mount, 0o100700, 0o300700))
+        for invalid in (0o240720, 0o244700, 0o300700, 0o640700):
+            with self.subTest(mode=oct(invalid)):
+                self.assertFalse(mounted_mode_matches(mount, invalid, 0o40700))
+        self.assertFalse(mounted_mode_matches(mount | {'filesystem': 'ffs'}, 0o240700, 0o40700))
+        self.assertFalse(mounted_mode_matches(mount | {'system': 'OpenBSD'}, 0o240700, 0o40700))
 
     def test_absent_duplicate_wrong_fd_or_device_and_ambiguous_access_refuse(self):
         for row in (self.row.replace(str(self.path).replace(' ',r'\040'),'/other'),self.row+self.row.replace('35 24','36 24'),
