@@ -114,9 +114,14 @@ def execute(request, job):
             'setting.dragonfly.x11-directory', x11_directory.EXPECTED, x11_settings,
             x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned DragonFly X11 socket directory.'))
     if host.id == "netbsd":
-        from . import netbsd
+        from . import netbsd, x11_directory
         native_changes, settings = netbsd.prepare(identity, job, apply=request["action"] == "apply")
         changes.extend(native_changes)
+        x11_changes, x11_settings = x11_directory.prepare(identity, job, apply=request['action'] == 'apply')
+        changes.extend(x11_changes)
+        native_configuration_capabilities.append(capability(
+            'setting.netbsd.x11-directory', x11_directory.EXPECTED, x11_settings,
+            x11_settings == x11_directory.EXPECTED, 'Apply the standard root-owned NetBSD X11 socket directory.'))
     if host.id == "openbsd":
         from . import openbsd
         native_changes, settings = openbsd.prepare(identity, job, apply=request["action"] == "apply", owner=lock_owner)

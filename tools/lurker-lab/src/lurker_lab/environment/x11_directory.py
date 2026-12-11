@@ -1,4 +1,4 @@
-"""Prepare the standard DragonFly X11 socket directory for login-user Xvfb."""
+"""Prepare the standard native X11 socket directory for login-user Xvfb."""
 
 import os
 from pathlib import Path
@@ -10,6 +10,7 @@ from .packages import command
 
 
 DIRECTORY = Path('/tmp/.X11-unix')
+SYSTEMS = {'dragonflybsd': 'DragonFly', 'netbsd': 'NetBSD'}
 EXPECTED = {'directory': True, 'uid': 0, 'gid': 0, 'mode': 0o1777}
 CONFIGURE = '''
 set -eu
@@ -31,19 +32,21 @@ def snapshot():
 
 
 def prepare(identity, journal, *, apply):
-    if identity.host_id != 'dragonflybsd' or platform.system() != 'DragonFly':
-        raise ValueError('X11 socket directory setup requires the assigned DragonFly host')
+    if SYSTEMS.get(identity.host_id) != platform.system():
+        raise ValueError('X11 socket directory setup requires the assigned native host')
     before = snapshot()
     changes = []
     if before != EXPECTED and apply:
-        step = {'id': 'dragonfly-x11-directory', 'owner': 'root', 'before': before,
+        prefix = 'dragonfly' if identity.host_id == 'dragonflybsd' else 'netbsd'
+        step_id = prefix + '-x11-directory'
+        step = {'id': step_id, 'owner': 'root', 'before': before,
                 'requested': EXPECTED, 'status': 'started'}
-        path = Path(journal) / 'dragonfly-x11-directory.json'
+        path = Path(journal) / (step_id + '.json')
         atomic_json(path, step)
         command([identity.sudo, '-n', '/bin/sh', '-c', CONFIGURE, 'lurker-lab-x11-directory'])
         observed = snapshot()
         if observed != EXPECTED:
-            raise RuntimeError('DragonFly X11 socket directory does not have its standard root ownership and permissions')
+            raise RuntimeError('X11 socket directory does not have its standard root ownership and permissions')
         step.update(observed=observed, status='ready')
         atomic_json(path, step)
         changes.append(step)

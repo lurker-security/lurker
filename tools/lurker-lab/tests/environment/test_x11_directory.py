@@ -44,6 +44,18 @@ class X11DirectoryControls(unittest.TestCase):
             self.assertNotEqual(value, x11_directory.EXPECTED)
         self.assertFalse(value['directory'])
 
+    def test_netbsd_uses_its_own_journal_and_native_sudo(self):
+        identity = SimpleNamespace(host_id='netbsd', sudo='/usr/pkg/bin/sudo')
+        absent = {'directory': False, 'uid': None, 'gid': None, 'mode': None}
+        with patch('platform.system', return_value='NetBSD'), \
+             patch.object(x11_directory, 'snapshot', side_effect=[absent, x11_directory.EXPECTED, x11_directory.EXPECTED]), \
+             patch.object(x11_directory, 'command') as command:
+            changes, value = x11_directory.prepare(identity, self.root, apply=True)
+        self.assertEqual(value, x11_directory.EXPECTED)
+        self.assertEqual(changes[0]['id'], 'netbsd-x11-directory')
+        self.assertTrue((self.root/'netbsd-x11-directory.json').is_file())
+        self.assertEqual(command.call_args.args[0][0], identity.sudo)
+
     def test_wrong_host_or_failed_postcondition_does_not_report_a_successful_change(self):
         with self.assertRaises(ValueError):
             x11_directory.prepare(SimpleNamespace(host_id='freebsd'), self.root, apply=True)
