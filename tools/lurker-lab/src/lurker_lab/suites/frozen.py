@@ -12,7 +12,7 @@ from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
 from lurker_lab.common.source import SOURCE_REF, private_directory
 from .assertions import validate_expected
 from .baseline import baseline_record
-from .bundles import file_record, load_json, regular_bytes
+from .bundles import EvidenceTimestampChanged, file_record, load_json, regular_bytes
 from .fixtures import validate_lock
 from .receipts import choice
 from .schema import digest, evidence_path, fields, integer, round_plan, schema, sequence, slug
@@ -54,7 +54,11 @@ def verify_archive(root):
         raise ValueError("incomplete or ambiguous frozen round inputs")
     data = {}
     for item in lock["files"]:
-        content = regular_bytes(root, item["path"])
+        try:
+            content = regular_bytes(root, item["path"])
+        except EvidenceTimestampChanged:
+            # This input has an expected digest. A second stable read must still match it.
+            content = regular_bytes(root, item["path"])
         if len(content) != item["bytes"] or hashlib.sha256(content).hexdigest() != item["sha256"]:
             raise ValueError("frozen input bytes changed: " + item["path"])
         data[item["path"]] = content

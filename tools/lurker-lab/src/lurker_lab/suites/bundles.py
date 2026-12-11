@@ -11,6 +11,10 @@ from lurker_lab.common.records import atomic_json, reject_constant, unique_objec
 from .schema import digest, evidence_path, fields, integer, schema, sequence
 
 
+class EvidenceTimestampChanged(ValueError):
+    """The held file's change time advanced during the read."""
+
+
 def load_json(data):
     return json.loads(data.decode("utf-8", errors="strict"), object_pairs_hook=unique_object,
                       parse_constant=reject_constant)
@@ -36,9 +40,11 @@ def regular_bytes(root, name, sync=False):
         if sync:
             os.fsync(stream.fileno())
         after = os.fstat(stream.fileno())
-    if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
-            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+    identity = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_uid', 'st_gid', 'st_mode', 'st_nlink')
+    if any(getattr(before, name) != getattr(after, name) for name in identity):
         raise ValueError("evidence changed during verification")
+    if before.st_ctime_ns != after.st_ctime_ns:
+        raise EvidenceTimestampChanged("evidence changed during verification")
     return data
 
 

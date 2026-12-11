@@ -3,9 +3,11 @@ import io
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json
+from lurker_lab.suites.bundles import EvidenceTimestampChanged, regular_bytes
 from lurker_lab.suites.frozen import freeze_archive, verify_archive
 from test_schema import plan
 
@@ -66,6 +68,28 @@ class FrozenArchiveTests(unittest.TestCase):
             with self.subTest(mutation=mutation), self.assertRaises((ValueError, zipfile.BadZipFile)):
                 freeze_archive(self.root, value, inputs)
             self.assertFalse(self.root.exists())
+
+    def test_frozen_content_retries_one_change_time_transition_and_still_requires_the_digest(self):
+        value, inputs = frozen_inputs()
+        frozen = freeze_archive(self.root, value, inputs)
+        for second in ('stable', 'changed', 'unstable'):
+            attempts = []
+
+            def read(root, name):
+                if name != 'source.bundle':
+                    return regular_bytes(root, name)
+                attempts.append(name)
+                if len(attempts) == 1 or second == 'unstable':
+                    raise EvidenceTimestampChanged('evidence changed during verification')
+                return regular_bytes(root, name) if second == 'stable' else b'forged'
+
+            with self.subTest(second=second), patch('lurker_lab.suites.frozen.regular_bytes', side_effect=read):
+                if second == 'stable':
+                    self.assertEqual(verify_archive(self.root), frozen)
+                else:
+                    with self.assertRaises(ValueError):
+                        verify_archive(self.root)
+                self.assertEqual(len(attempts), 2)
 
     def test_unsafe_input_path_cannot_write_outside_the_archive(self):
         value, inputs = frozen_inputs()
