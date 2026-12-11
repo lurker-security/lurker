@@ -1,4 +1,4 @@
-"""Own one plain DragonFly HAMMER2 DATA image for the directory preferences cases."""
+"""Own one plain DragonFly image for the directory cases."""
 
 import inspect
 import re
@@ -7,13 +7,15 @@ from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_processes import active_references
 from .bundles import load_json
 from .dragonfly_luks1_chain import dragonfly_storage_read
+from .dragonfly_mount import read_dragonfly_mount
 from .dragonfly_state import parse_disks
 from .dragonfly_storage_fixture import dragonfly_fixture_queries
+from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity, read_dragonfly_vnode
 from .freebsd_state import parse_mounts
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
-from .mount_paths import mount_root_metadata
+from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
@@ -21,6 +23,7 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, r
 
 DRAGONFLY_PLAIN_HAMMER2_BASE = '/var/db/lurker-lab/dfly-h2'
 HAMMER2_IMAGE_BYTES = 1024**3
+UFS1_IMAGE_BYTES = 512 * 1024**2
 UUID = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
 
 
@@ -31,7 +34,7 @@ def dragonfly_data_fsid(format_output):
     return identifiers[0]
 
 
-def dragonfly_hammer2_operation(request):
+def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
     import fcntl
     import os
     from pathlib import Path
@@ -40,21 +43,25 @@ def dragonfly_hammer2_operation(request):
     import struct
     import tempfile
 
-    if (platform.system() != 'DragonFly' or platform.machine() != 'x86_64'
+    if (filesystem not in ('hammer2', 'ufs1') or platform.system() != 'DragonFly' or platform.machine() != 'x86_64'
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['action'] not in ('prepare', 'observe', 'retire')):
-        raise ValueError('DragonFly plain HAMMER2 requires its fixed fixture action')
+        raise ValueError('DragonFly plain backing requires its fixed fixture action and filesystem')
     owner = guard_owner(request['lock'])
     transaction, action = request['transaction'], request['action']
     base = Path(DRAGONFLY_PLAIN_HAMMER2_BASE) / transaction
+    hammer2 = filesystem == 'hammer2'
+    image_bytes = HAMMER2_IMAGE_BYTES if hammer2 else UFS1_IMAGE_BYTES
+    mount_type = 'hammer2' if hammer2 else 'ufs'
+    suffix = '@DATA' if hammer2 else ''
     if action == 'prepare':
         space = os.statvfs(base.parent.parent)
         free = space.f_bavail * space.f_frsize
-        if free < HAMMER2_IMAGE_BYTES:
+        if free < image_bytes:
             return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(base.parent.parent),
-                    'required_bytes': HAMMER2_IMAGE_BYTES, 'available_bytes': free}
+                    'required_bytes': image_bytes, 'available_bytes': free}
         root_directory(base.parent, 0o755)
         # The login's descriptor observer opens every ancestor read-only.
         base.mkdir(mode=0o755)
@@ -86,12 +93,12 @@ def dragonfly_hammer2_operation(request):
 
         def binding():
             if storage_source_record(image.lstat()) != claim['source']:
-                raise ValueError('DragonFly HAMMER2 image differs from its original file')
+                raise ValueError('DragonFly backing image differs from its original file')
             return dragonfly_vnode_identity(device, str(image))
 
         def mount():
             rows = parse_mounts(native(['/sbin/mount', '-p']))
-            target, source = str(backing), device + '@DATA'
+            target, source = str(backing), device + suffix
             allowed = {str(payload / 'mount')} if action == 'observe' else set()
             selected = [row for row in rows if mount_unescape(row['target']) == target or mount_unescape(row['source']) == source]
             for row in rows:
@@ -101,22 +108,32 @@ def dragonfly_hammer2_operation(request):
             if not selected:
                 return None
             if (len(selected) != 1 or mount_unescape(selected[0]['target']) != target
-                    or mount_unescape(selected[0]['source']) != source or selected[0]['type'] != 'hammer2'
+                    or mount_unescape(selected[0]['source']) != source or selected[0]['type'] != mount_type
                     or set(selected[0]['flags']) & {'rw', 'ro'} != {'rw'}):
-                raise ValueError('DragonFly HAMMER2 mount differs from its assigned writable DATA filesystem')
+                raise ValueError('DragonFly mount differs from its assigned writable backing')
             return selected[0]
 
         def observe(current):
             if current is None:
-                raise ValueError('DragonFly plain HAMMER2 fixture has no mounted backing')
+                raise ValueError('DragonFly plain fixture has no mounted backing')
             original = binding()
-            fsid = native(['/sbin/hammer2', '-s', str(backing), 'pfs-fsid', 'DATA'])
-            if fsid != root_path(journal / 'data-id', single=True).read_text() or binding() != original or mount() != current:
-                raise ValueError('DragonFly native HAMMER2 DATA filesystem differs from its formatted identity')
+            if hammer2:
+                fsid = native(['/sbin/hammer2', '-s', str(backing), 'pfs-fsid', 'DATA'])
+                if fsid != root_path(journal / 'data-id', single=True).read_text():
+                    raise ValueError('DragonFly HAMMER2 DATA differs from its formatted identity')
+                superblock = {'filesystem': filesystem, 'pfs_fsid': fsid.strip()}
+            else:
+                superblock = dragonfly_ufs1_identity(native(['/sbin/dumpfs', device]), image_bytes)
+                live = read_dragonfly_mount(str(backing))
+                if (superblock != claim['superblock'] or live['source'] != device or live['filesystem'] != mount_type
+                        or live['readonly'] or superblock['mount_id'] != 'fsid:' + live['fsid']):
+                    raise ValueError('DragonFly UFS1 differs from its formatted image or live mount')
+            if binding() != original or mount() != current:
+                raise ValueError('DragonFly backing changed during its native observation')
             root = mount_root_metadata(backing.lstat())
             if root['uid'] != 0 or root['mode'] != 0o40755:
                 raise ValueError('DragonFly backing root owner or mode changed')
-            return {'vnode': original, 'mount': current, 'root': root, 'superblock': {'filesystem': 'hammer2', 'pfs_fsid': fsid.strip()}}
+            return {'vnode': original, 'mount': current, 'root': root, 'superblock': superblock}
 
         claim_path, ready_path, retired_path = (journal / name for name in ('claim.json', 'ready.json', 'retired.json'))
         if action == 'prepare':
@@ -124,32 +141,48 @@ def dragonfly_hammer2_operation(request):
             if unit is None:
                 raise ValueError('DragonFly has no available native vnode unit')
             backing.mkdir(mode=0o700)
-            with image.open('xb') as stream:
-                os.fchmod(stream.fileno(), 0o600)
-                os.ftruncate(stream.fileno(), HAMMER2_IMAGE_BYTES)
-                os.fsync(stream.fileno())
-                source = storage_source_record(os.fstat(stream.fileno()))
+            if hammer2:
+                with image.open('xb') as stream:
+                    os.fchmod(stream.fileno(), 0o600)
+                    os.ftruncate(stream.fileno(), image_bytes)
+                    os.fsync(stream.fileno())
+            else:
+                seed = journal / 'empty-root'
+                seed.mkdir(mode=0o755)
+                seed.chmod(0o755)
+                native(['/usr/sbin/makefs', '-t', 'ffs', '-s', str(image_bytes), '-o', 'version=1,bsize=32768,fsize=4096',
+                        str(image), str(seed)])
+                seed.rmdir()
+                image.chmod(0o600)
+            source = storage_source_record(root_path(image, single=True).stat())
+            if source['mode'] != 0o100600 or source['bytes'] != image_bytes:
+                raise ValueError('DragonFly backing image has the wrong native extent or mode')
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source, 'unit': unit,
                      'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat())}
+            if not hammer2:
+                claim['filesystem'] = filesystem
+                claim['superblock'] = dragonfly_ufs1_identity(native(['/sbin/dumpfs', str(image)]), image_bytes)
             save_record(claim_path, claim)
             device = '/dev/' + unit
             if storage_source_record(image.lstat()) != source or not idle(unit):
                 raise ValueError('DragonFly image or free vnode changed before attach')
             native(['/usr/sbin/vnconfig', '-c', unit, str(image)])
             original = binding()
-            fsid = dragonfly_data_fsid(native(['/sbin/newfs_hammer2', '-L', 'DATA', '-s', '1g', device]))
-            with (journal / 'data-id').open('x') as stream:
-                stream.write(fsid + '\n')
+            if hammer2:
+                fsid = dragonfly_data_fsid(native(['/sbin/newfs_hammer2', '-L', 'DATA', '-s', '1g', device]))
+                with (journal / 'data-id').open('x') as stream:
+                    stream.write(fsid + '\n')
             if binding() != original:
-                raise ValueError('DragonFly vnode changed while formatting HAMMER2')
-            native(['/sbin/mount', '-t', 'hammer2', device + '@DATA', str(backing)])
+                raise ValueError('DragonFly vnode changed before mounting the plain backing')
+            native(['/sbin/mount', '-t', mount_type, device + suffix, str(backing)])
         else:
             claim = load_json(root_path(claim_path, single=True).read_bytes())
             unit = claim['unit']
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
-                    or claim['mountpoint'] != str(backing) or re.fullmatch(r'vn(?:0|[1-9][0-9]{0,7})', unit) is None
+                    or claim['mountpoint'] != str(backing) or claim.get('filesystem', 'hammer2') != filesystem
+                    or re.fullmatch(r'vn(?:0|[1-9][0-9]{0,7})', unit) is None
                     or retired_path.exists()):
-                raise ValueError('DragonFly HAMMER2 fixture differs from its original transaction')
+                raise ValueError('DragonFly plain fixture differs from its original transaction')
             device = '/dev/' + unit
         current = mount()
         started = load_json(root_path(ready_path, single=True).read_bytes()) if ready_path.exists() else None
@@ -162,7 +195,7 @@ def dragonfly_hammer2_operation(request):
             if current is not None:
                 observed = observe(current)
                 if started is not None and observed != started['backing']:
-                    raise ValueError('DragonFly native HAMMER2 backing changed before close')
+                    raise ValueError('DragonFly native backing changed before close')
                 native(['/sbin/umount', str(backing)])
             if mount() is not None or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir()):
                 raise ValueError('DragonFly backing did not return to its original underlay')
@@ -214,27 +247,31 @@ def dragonfly_hammer2_operation(request):
             if action == 'prepare':
                 save_record(ready_path, result)
             elif result != started:
-                raise ValueError('DragonFly HAMMER2 fixture differs from its original mounted identity')
+                raise ValueError('DragonFly plain fixture differs from its original mounted identity')
         guard_owner(owner)
         return result
     finally:
         os.close(descriptor)
 
 
-def administrator_dragonfly_plain_hammer2_source():
+def administrator_dragonfly_plain_backing_source(filesystem='hammer2'):
+    if filesystem not in ('hammer2', 'ufs1'):
+        raise ValueError('DragonFly plain backing requires an assigned filesystem')
     source = 'import json,re,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
-    for name in ('DRAGONFLY_PLAIN_HAMMER2_BASE', 'HAMMER2_IMAGE_BYTES', 'UUID'):
+    source += f'FILESYSTEM={filesystem!r}\n'
+    for name in ('DRAGONFLY_PLAIN_HAMMER2_BASE', 'HAMMER2_IMAGE_BYTES', 'UFS1_IMAGE_BYTES', 'UUID'):
         source += f'{name}={globals()[name]!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
                  save_record, NativeProbeTimeout, native_query, dragonfly_fixture_queries, active_references,
-                 parse_mounts, parse_disks, mount_unescape, storage_source_record, mount_root_metadata, dragonfly_storage_read,
-                 read_dragonfly_vnode, decode_dragonfly_vnode, dragonfly_vnode_identity, dragonfly_data_fsid, dragonfly_hammer2_operation)
+                 parse_mounts, parse_disks, mount_unescape, storage_source_record, mount_root_metadata, open_mount_directory,
+                 dragonfly_storage_read, read_dragonfly_vnode, decode_dragonfly_vnode, dragonfly_vnode_identity,
+                 dragonfly_data_fsid, dragonfly_ufs1_identity, read_dragonfly_mount, dragonfly_plain_backing_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
 try:
  raw=sys.stdin.buffer.read(16385)
- if len(raw)>16384:raise ValueError('DragonFly plain HAMMER2 request exceeds its bound')
- print(json.dumps(dragonfly_hammer2_operation(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+ if len(raw)>16384:raise ValueError('DragonFly plain backing request exceeds its bound')
+ print(json.dumps(dragonfly_plain_backing_operation(load_json(raw),filesystem=FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'status':'refused','problem':str(error)},sort_keys=True),flush=True)
  raise SystemExit(1)

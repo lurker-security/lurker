@@ -644,14 +644,18 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V02']
         self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
-                         {'dragonflybsd': 3, 'freebsd': 8, 'netbsd': 2, 'openbsd': 2})
+                         {'dragonflybsd': 6, 'freebsd': 8, 'netbsd': 2, 'openbsd': 2})
         self.assertEqual({row['key'] for row in routes if row['host'] == 'freebsd'}, {
             key for key in storage_scope_keys('freebsd') if '/V02/' in key and ('/ufs1/' in key or '/ufs2/' in key)
+        })
+        self.assertEqual({row['key'] for row in routes if row['host'] == 'dragonflybsd'}, {
+            key for key in storage_scope_keys('dragonflybsd') if '/V02/' in key and '/file-backed-dir/' in key
+            and key.split('/')[3] in {'ufs1', 'hammer2'}
         })
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
-            if row['key'] == 'openbsd/V02/cryfs/ufs1/backing/file-backed-dir/mixed/cli/passphrase/none/default':
+            if row['host'] in {'dragonflybsd', 'openbsd'} and '/ufs1/' in row['key']:
                 self.assertEqual(catalog['recipes'][row['recipe_sha256']]['parameters']['filesystem'], 'ufs1')
                 self.assertIn('plain-ufs1-backing', steps)
                 self.assertIn('plain-ufs1-retired', steps)

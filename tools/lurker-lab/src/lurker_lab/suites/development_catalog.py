@@ -5,7 +5,6 @@ import hashlib
 from lurker_lab.common.records import json_bytes
 from .assertions import validate_expected
 from .catalog import LINUX, bounded_close_recipe, pilot_catalog
-from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe
 from .bsd_file_lifecycle import BSD_FILE_HOSTS as BSD_STORAGE_HOSTS, bsd_file_lifecycle_recipe
 from .bsd_passphrase_refusal import ROUTES as BSD_PASSPHRASE_ROUTES, bsd_passphrase_refusal_recipe
 from .linux_folder_recovery import linux_folder_recovery_recipe
@@ -21,7 +20,7 @@ from .linux_directory_wrong_credential import linux_directory_wrong_credential_r
 from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe)
-from .dragonfly_preferences import dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
+from .dragonfly_preferences import dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
 from .directory_duplicate import directory_duplicate_recipe
@@ -373,8 +372,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                                  for filesystem in ('ufs1', 'ufs2') for backend in FREEBSD_PREFERENCES_BACKENDS)
             elif host == 'dragonflybsd':
                 additions.append(dragonfly_go_replacement_recipe())
-                additions.extend(bsd_directory_lifecycle_recipe(dragonfly_preferences_recipe(backend))
-                                 for backend in DIRECTORY_ENGINES)
+                additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
+                                 for filesystem in ('hammer2', 'ufs1') for backend in DIRECTORY_ENGINES)
             elif host == 'netbsd':
                 additions.extend(netbsd_directory_lifecycle_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
             else:

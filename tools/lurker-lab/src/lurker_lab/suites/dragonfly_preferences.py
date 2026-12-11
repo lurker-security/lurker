@@ -12,7 +12,7 @@ from .directory_profile import directory_profile_recipe
 
 from .directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
                                     directory_wrong_credential_recipe)
-from .dragonfly_plain_hammer2 import administrator_dragonfly_plain_hammer2_source
+from .dragonfly_plain_hammer2 import administrator_dragonfly_plain_backing_source
 from .dragonfly_preferences_observer import dragonfly_preferences_observer, dragonfly_preferences_paths
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
@@ -30,6 +30,15 @@ def dragonfly_preferences_recipe(backend):
     return directory_preferences_recipe('dragonflybsd', backend, 'hammer2', OPERATION)
 
 
+def dragonfly_directory_lifecycle_recipe(backend, filesystem='hammer2'):
+    if backend not in DIRECTORY_ENGINES or filesystem not in ('hammer2', 'ufs1'):
+        raise ValueError('DragonFly V02 requires an assigned native directory engine and backing')
+    recipe = bsd_directory_lifecycle_recipe(directory_preferences_recipe('dragonflybsd', backend, filesystem, OPERATION))
+    if filesystem == 'ufs1':
+        recipe['parameters']['filesystem'] = filesystem
+    return recipe
+
+
 def dragonfly_directory_profile_recipe(backend):
     preferences = dragonfly_preferences_recipe(backend)
     return offline_cryfs_profile_recipe(preferences) if backend == 'cryfs' else directory_profile_recipe(preferences)
@@ -41,6 +50,7 @@ class DragonFlyPreferences(DirectoryPreferences):
     def __init__(self, case, inputs, identity, state, owner, crypto=None):
         super().__init__(case, inputs, identity, state, owner)
         self.cryfs_crypto = crypto
+        self.filesystem = case.recipe['parameters'].get('filesystem', 'hammer2')
         if self.cli != '/usr/local/bin/lurker':
             raise ValueError('DragonFly preferences require the native installed CLI')
         try:
@@ -49,8 +59,8 @@ class DragonFlyPreferences(DirectoryPreferences):
             self.sudo = identity.sudo
             self.admin = administrator_python()
         except (OSError, ValueError) as error:
-            case.block('setup', {'capability': 'dragonfly.hammer2-preferences-tools', 'problem': str(error)})
-        self.program = administrator_dragonfly_plain_hammer2_source()
+            case.block('setup', {'capability': f'dragonfly.{self.filesystem}-preferences-tools', 'problem': str(error)})
+        self.program = administrator_dragonfly_plain_backing_source(self.filesystem)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         _, self.point = dragonfly_preferences_paths(self.transaction)
         self.read = dragonfly_preferences_observer(owner, self.transaction)
@@ -98,7 +108,8 @@ class DragonFlyPreferences(DirectoryPreferences):
 def dragonfly_preferences_case(case, inputs, identity, state, owner, archive=None):
     expected = dragonfly_preferences_recipe(case.recipe['parameters']['backend'])
     if case.recipe['id'] == 'V02':
-        expected = bsd_directory_lifecycle_recipe(expected)
+        expected = dragonfly_directory_lifecycle_recipe(case.recipe['parameters']['backend'],
+                                                        case.recipe['parameters'].get('filesystem', 'hammer2'))
     elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
