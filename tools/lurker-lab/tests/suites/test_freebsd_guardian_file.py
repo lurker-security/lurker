@@ -117,6 +117,10 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
             guard.assert_called_once_with({})
             with self.assertRaises(ValueError):
                 guardian_file_request(request | {"device": "/dev/da1p1"})
+            for action in ("prepare-storage", "retire-storage"):
+                self.assertEqual(guardian_file_request(request | {"action": action}), {})
+                with self.assertRaisesRegex(ValueError, "private regular-file"):
+                    guardian_file_request(request | {"action": action, "assignments": [{}]})
 
     def test_administrator_uses_only_observed_site_partitions(self):
         fields = {"kind": "guest-disk", "bytes": 8589934592, "transport": "virtio",

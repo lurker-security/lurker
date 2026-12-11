@@ -686,11 +686,11 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 35)
+        self.assertEqual(len(routes), len(hosts) + 39)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
-                         {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs'})
+                         {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs', 'xfs', 'btrfs'})
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},
-                         {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs'})
+                         {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs', 'xfs', 'btrfs'})
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
@@ -767,7 +767,15 @@ class QualificationCandidateTests(unittest.TestCase):
                                              filesystem='hammer2')
                 self.assertEqual(create[1:6], ['create', '--type', 'luks1', '--filesystem', 'hammer2'])
                 self.assertIn('open-verify-source-chain-match', steps)
-            if '/raid1c/' in row['key']:
+            if row['host'] == 'freebsd' and row['key'].split('/')[3] in {'xfs', 'btrfs'}:
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(required_capabilities(recipe), {'host.freebsd-guardian', 'fuse.device-access'})
+                self.assertEqual(required_tools(recipe), {'python', 'cc'})
+                self.assertLess(steps.index('write-original-guardian-mount'), steps.index('native-encryption-profile-match'))
+                self.assertLess(steps.index('namespace-move-file-between-parents'), steps.index('write-guardian-close-proven'))
+                self.assertLess(steps.index('payload-verify-phase-complete'), steps.index('bsd-owner-access'))
+                close = 'verify-guardian-close-proven'
+            elif '/raid1c/' in row['key']:
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(required_tools(recipe), {'python', 'cc'})
                 self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])

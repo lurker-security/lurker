@@ -36,8 +36,11 @@ def guardian_file_request(request):
               "cli_sha256", "guardian_sha256", "pdf", "action"}
     if (not isinstance(request, dict) or set(request) not in (fields, fields | {"assignments"})
             or request["backend"] not in ("geli", "veracrypt")
-            or request["filesystem"] not in FILE_SIZES or request["action"] not in ("run", "retire")):
+            or request["filesystem"] not in FILE_SIZES
+            or request["action"] not in ("run", "retire", "prepare-storage", "retire-storage")):
         raise ValueError("guardian test requires its original case and action")
+    if request["action"] in ("prepare-storage", "retire-storage") and "assignments" in request:
+        raise ValueError("guardian file storage requires its private regular-file fixture")
     for name, length in (("transaction", 32), ("product_commit", 40),
                          ("tools_sha256", 64), ("cli_sha256", 64), ("guardian_sha256", 64)):
         if not isinstance(request[name], str) or re.fullmatch(rf"[a-f0-9]{{{length}}}", request[name]) is None:
@@ -129,11 +132,49 @@ def guardian_receipt(result, directory, login_command, partition=None):
     return source, facts
 
 
+def administer_guardian_storage(directory, request, claim):
+    owner = request["owner"]
+    scratch = directory / "scratch"
+    work, plain = scratch / "work", scratch / "plain"
+    source, target = work / "vault.img", plain / "mount"
+    record_path = directory / "storage-layout.json"
+
+    def layout():
+        return [[info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid]
+                for info in (path.lstat() for path in (work, plain, target))]
+
+    if request["action"] == "prepare-storage":
+        if hash_file(root_path(Path(GUARDIAN).resolve(strict=True), single=True)) != request["guardian_sha256"]:
+            raise ValueError("installed guardian differs from its admitted digest")
+        directory.mkdir(mode=0o755)
+        directory.chmod(0o755)
+        stage_backing_inputs(directory, request, (OBSERVER,))
+        account = pwd.getpwuid(owner["uid"])
+        for path in (work, plain, target):
+            path.mkdir(mode=0o700)
+            os.chown(path, account.pw_uid, account.pw_gid)
+        with record_path.open("x") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            json.dump({"claim": claim, "layout": layout()}, stream, sort_keys=True)
+        guard_owner(owner)
+        return {"status": "prepared", "source": str(source), "mountpoint": str(target)}
+
+    record = load_json(bounded_regular_file(root_path(record_path, single=True), 16384))
+    if (record != {"claim": claim, "layout": layout()} or not shutil.rmtree.avoids_symlink_attacks
+            or not guardian_refs_absent(directory, target, source)):
+        raise ValueError("guardian storage retirement requires its original released fixture")
+    shutil.rmtree(root_path(directory, directory=True))
+    guard_owner(owner)
+    return {"status": "removed", "removed": True}
+
+
 def administer_guardian_file(request):
     owner = guardian_file_request(request)
     root = root_directory(FIXTURE_ROOT, mode=0o755)
     directory = root / request["transaction"]
     claim = {key: value for key, value in request.items() if key != "action"}
+    if request["action"] in ("prepare-storage", "retire-storage"):
+        return administer_guardian_storage(directory, request, claim)
     target = directory / "scratch" / "mount"
     partition_path = directory / "partition-claim.json"
     uses_device = "assignments" in request
@@ -203,7 +244,8 @@ def administrator_guardian_file_source():
                                                     "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "READ_RECEIPT")}
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, hash_file, stage_backing_inputs, freebsd_fstat_empty, guardian_file_request,
-                 guardian_native, original_partition, choose_partition, guardian_refs_absent, guardian_receipt, administer_guardian_file)
+                 guardian_native, original_partition, choose_partition, guardian_refs_absent, guardian_receipt,
+                 administer_guardian_storage, administer_guardian_file)
     return ("import hashlib,io,json,os,pwd,re,runpy,shutil,stat,subprocess,sys,zipfile\nfrom pathlib import Path\n"
             + "".join(f"{name} = {value!r}\n" for name, value in constants.items())
             + "\n".join(inspect.getsource(function) for function in functions)

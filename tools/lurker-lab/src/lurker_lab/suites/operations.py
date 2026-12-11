@@ -33,6 +33,7 @@ from .freebsd_backing_case import CRYFS_OPERATION as FREEBSD_CRYFS, OPERATION as
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR, freebsd_cryptomator_case
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE, freebsd_guardian_file_case
 from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
+from .freebsd_guardian_storage import OPERATION as FREEBSD_GUARDIAN_STORAGE, freebsd_guardian_storage_case
 from .dragonfly_smoke import cli_smoke as dragonfly_cli_smoke
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
 from .dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32, dragonfly_fat32_case
@@ -155,6 +156,7 @@ def supported_operations(host_id):
     if host_id == 'freebsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
+                       FREEBSD_GUARDIAN_STORAGE,
                        FREEBSD_PREFERENCES})
     if host_id == 'netbsd':
         result.update({'cli-storage', 'helper-storage', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
@@ -220,6 +222,8 @@ def execute_case(case, context):
     if operation == FREEBSD_GUARDIAN_DEVICE:
         fixture = Path(context["archive"]) / "fixtures" / case.recipe["parameters"]["input"]["sha256"]
         return freebsd_guardian_file_case(case, inputs, identity, state, fixture, context["lock"], context["assigned_devices"])
+    if operation == FREEBSD_GUARDIAN_STORAGE:
+        return freebsd_guardian_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == OPENBSD_CRYFS_AUTHORIZATION:
         return openbsd_cryfs_case(case, inputs, identity, state)
     if operation == OPENBSD_PREFERENCES:
