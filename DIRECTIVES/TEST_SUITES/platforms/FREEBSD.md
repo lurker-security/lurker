@@ -19,6 +19,10 @@ The native GELI UFS1 control formatted a private memory disk with the FreeBSD `n
 
 Stock FreeBSD file pilot `pilot-20261210T233556Z-42d09929` used product `ff6bfb9f` and suite `f740de24`. All ten cases passed. The two V01 cases verified the original UFS2 filesystem in separate GELI and VeraCrypt files. Both completed the namespace actions and verified the five final file hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
 
+Stock FreeBSD file pilot `pilot-20261211T001706Z-70f87e6c` used the same product and suite `cdb02d67`. Nine cases passed, including GELI UFS1. The other three storage cases moved the file successfully, then failed before removal because the stored change time had advanced. The inode, modification time, ownership, mode and bytes matched. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files.
+
+A stock host control reproduced the delay on plain UFS1 and UFS2 with soft updates. Each filesystem showed one delayed change in 100 moves. Suite `9f7d7ddc` checks the moved file again before removal if only its change time advances. It still requires a stable inode, modification time, permissions, link count and contents. The installed repeat remains open.
+
 | ID | Procedure | Required result |
 | --- | --- | --- |
 | F01 | Inspect a new GELI provider for each of XFS, Btrfs and UFS2. | Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count. |
