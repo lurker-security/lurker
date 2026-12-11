@@ -63,7 +63,7 @@ class StoragePayloadManifestControls(unittest.TestCase):
             self.load()
 
     @patch('platform.system', return_value='NetBSD')
-    def test_netbsd_ffs1_payload_requires_the_exact_cgd_and_superblock(self, _):
+    def test_netbsd_payload_requires_the_original_cgd_and_filesystem(self, _):
         token = self.value['transaction']
         base = '/var/db/lurker-lab/netbsd-storage-fixtures/' + token
         source = {'device': 25, 'inode': 73, 'uid': os.getuid(), 'gid': os.getgid()}
@@ -108,6 +108,19 @@ class StoragePayloadManifestControls(unittest.TestCase):
             chain['ntfs'][key] = original
         native['verification'] = 'ffs'
         with self.assertRaisesRegex(ValueError, 'original NetBSD CGD/NTFS'):
+            self.load()
+
+        self.value['profile'] = 'installed-netbsd-fat32-v1'
+        native['verification'] = 'disklabel'
+        chain.pop('ntfs')
+        chain['fat32'] = {'filesystem': 'fat32', 'type': 'fat32', 'filesystem_id': '1234abcd',
+                          'raw_partition': '/dev/rcgd0a'}
+        with self.assertRaisesRegex(ValueError, 'original NetBSD CGD/FAT32'):
+            self.load()
+        mount['filesystem'] = 'msdos'
+        self.assertEqual(self.load(), self.value)
+        chain['fat32']['filesystem_id'] = '0' * 8
+        with self.assertRaisesRegex(ValueError, 'original NetBSD CGD/FAT32'):
             self.load()
 
     def test_luks1_mounted_payload_refuses_the_other_header_format(self):

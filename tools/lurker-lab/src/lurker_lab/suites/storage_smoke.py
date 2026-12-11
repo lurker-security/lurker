@@ -25,6 +25,7 @@ from .storage_keyfile_regression import observe_changed_keyfile, prepare_binary_
 from .linux_force import refuse_open_replacement, replace_closed_image
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture
@@ -181,10 +182,10 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     binary_keyfiles = expected['parameters']['profile']['credential'] == 'keyfile'
     filesystem = expected['parameters']['profile']['filesystem']
     ntfs = linux and filesystem == 'ntfs'
-    netbsd_ntfs = identity.system == 'NetBSD' and filesystem == 'ntfs'
+    netbsd_disklabel = identity.system == 'NetBSD' and filesystem in CGD_DISKLABEL_MOUNTS
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
     ntfs_driver = require_native_ntfs(case, identity, environment) if ntfs else None
-    if netbsd_ntfs:
+    if netbsd_disklabel and filesystem == 'ntfs':
         from .netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, environment)
     if v01 and linux and filesystem == 'exfat':
@@ -269,7 +270,7 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
                    and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
                    and (not helper or d02 or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
         # OpenBSD identifies the actual CRYPTO backend when the native disk is open.
-        if netbsd_ntfs:
+        if netbsd_disklabel:
             case.check('created-backend-match', netbsd_backend_matches(profile, verification='disklabel'))
         elif identity.system != 'OpenBSD':
             case.check('created-backend-match',storage_default_backend_matches(

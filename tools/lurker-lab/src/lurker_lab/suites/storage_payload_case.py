@@ -11,10 +11,11 @@ from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .storage_fixture_case import LinuxStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
-                                      NETBSD_FFS1, NETBSD_NTFS, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, stable_storage_chain)
+                                      NETBSD_FFS1, OPENBSD_CONFIGURED_CLOSE, OPENBSD_FFS1, stable_storage_chain)
 
 
 def storage_payload_bootstrap():
@@ -60,8 +61,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
             profile = NETBSD_CONFIGURED_CLOSE
         elif fixture.filesystem == 'ufs1':
             profile = NETBSD_FFS1
-        elif fixture.filesystem == 'ntfs':
-            profile = NETBSD_NTFS
+        elif fixture.filesystem in CGD_DISKLABEL_MOUNTS:
+            profile = f'installed-netbsd-{fixture.filesystem}-v1'
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, OpenBSDStorageFixture):
         profile = 'installed-openbsd-sqlite-v1' if sqlite else 'installed-openbsd-storage-v1'

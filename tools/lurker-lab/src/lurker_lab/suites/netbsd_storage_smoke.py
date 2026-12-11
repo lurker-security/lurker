@@ -2,6 +2,8 @@
 
 import re
 
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+
 
 def netbsd_backend_matches(profile, *, verification='ffs'):
     if verification not in ('ffs', 'disklabel'):
@@ -25,9 +27,10 @@ def netbsd_chain_matches(chain, claim, boot):
         source, profile, cgd, mounted = (chain[name] for name in ("source", "profile", "cgd", "mount"))
         backing = cgd["backing"]
         filesystem = claim.get('filesystem', 'ffs')
+        disklabel = filesystem in CGD_DISKLABEL_MOUNTS
         if not (chain["system"] == "NetBSD" and chain["boot"] == boot and chain["image"] == claim["image"]
                 and source == claim["source"] and profile == claim["profile"]
-                and netbsd_backend_matches(profile, verification='disklabel' if filesystem == 'ntfs' else 'ffs')
+                and netbsd_backend_matches(profile, verification='disklabel' if disklabel else 'ffs')
                 and profile["sidecar"]["uid"] == source["uid"] and profile["sidecar"]["gid"] == source["gid"]
                 and profile["sidecar"]["device"] == source["device"] and profile["sidecar"]["inode"] != source["inode"]
                 and cgd["path"] == "/dev/" + cgd["unit"] + "d" and cgd["cipher"] == "aes-xts"
@@ -36,17 +39,20 @@ def netbsd_chain_matches(chain, claim, boot):
                 and mounted["mountpoint"] == claim["mountpoint"] and mounted["fsid_authority"] == "descriptor"
                 and mounted["readonly"] is False):
             return False
-        if filesystem == 'ntfs':
-            ntfs = chain['ntfs']
-            return ('ffs' not in chain and ntfs['filesystem'] == ntfs['type'] == 'ntfs'
-                    and re.fullmatch('[a-f0-9]{16}', ntfs['filesystem_id']) is not None
-                    and int(ntfs['filesystem_id'], 16) != 0
-                    and ntfs['raw_partition'] == '/dev/r' + cgd['unit'] + 'a'
+        if disklabel:
+            facts = chain[filesystem]
+            digits = 16 if filesystem == 'ntfs' else 8
+            return ({'ffs', *CGD_DISKLABEL_MOUNTS} & chain.keys() == {filesystem}
+                    and facts['filesystem'] == facts['type'] == filesystem
+                    and re.fullmatch(rf'[a-f0-9]{{{digits}}}', facts['filesystem_id']) is not None
+                    and int(facts['filesystem_id'], 16) != 0
+                    and facts['raw_partition'] == '/dev/r' + cgd['unit'] + 'a'
                     and mounted['source'] == '/dev/' + cgd['unit'] + 'a'
-                    and mounted['filesystem'] == 'puffs|perfuse|fuseblk')
+                    and mounted['filesystem'] == CGD_DISKLABEL_MOUNTS[filesystem])
         ffs = chain['ffs']
         version, offset = {"ffs": ("ufs2", 65536), "ufs1": ("ufs1", 8192)}[filesystem]
-        return ('ntfs' not in chain and ffs["filesystem"] == version and ffs["superblock_offset"] == offset
+        return (not CGD_DISKLABEL_MOUNTS.keys() & chain.keys()
+                and ffs["filesystem"] == version and ffs["superblock_offset"] == offset
                 and re.fullmatch(r"[a-f0-9]{1,8}:[a-f0-9]{1,8}", ffs["filesystem_id"]) is not None
                 and mounted["source"] == cgd["path"] and mounted["filesystem"] == "ffs" and chain["wapbl"] is True)
     except (KeyError, TypeError, ValueError):
