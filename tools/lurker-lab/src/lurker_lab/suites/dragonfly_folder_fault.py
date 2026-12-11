@@ -136,7 +136,7 @@ def administrator_fault_source():
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, bsd_preferences_paths, private_folder_record, native_folder_query, native_folder_ended,
                  bsd_process_matches, dragonfly_folder_roles_match, observe_bsd_sigkill, native_folder_fault)
-    source = ('import json,os,stat,sys\nfrom pathlib import Path\n'
+    source = ('import json,os,re,stat,sys\nfrom pathlib import Path\n'
               f'DRAGONFLY_PLAIN_HAMMER2_BASE={DRAGONFLY_PLAIN_HAMMER2_BASE!r}\nNATIVE_PROGRAM={NATIVE_PROGRAM!r}\n')
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + '''

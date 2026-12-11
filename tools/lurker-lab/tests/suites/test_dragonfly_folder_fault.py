@@ -4,7 +4,7 @@ import signal
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.dragonfly_folder_fault import administrator_fault_source, archived_folder_fault_matches, native_folder_fault
+from lurker_lab.suites.dragonfly_folder_fault import administrator_fault_source, archived_folder_fault_matches
 
 
 class DragonFlyFolderFaultTests(unittest.TestCase):
@@ -37,11 +37,14 @@ class DragonFlyFolderFaultTests(unittest.TestCase):
         invalid = {'schema': 1, 'action': 'interrupt', 'role': 'worker', 'lock': {}, 'backend': 'cryfs',
                    'transaction': 'f' * 32, 'mount': {'source': '/var/run/other/fuse', 'fsid': '0123456789ab0123'},
                    'native_sha256': 'a' * 64}
+        source, _, _ = administrator_fault_source().partition('\ntry:\n')
+        namespace = {}
+        exec(source, namespace)
         with (patch('platform.system', return_value='DragonFly'),
-              patch('lurker_lab.suites.dragonfly_folder_fault.guard_owner', return_value={'uid': 1401}),
+              patch.dict(namespace, {'guard_owner': lambda _: {'uid': 1401}}),
               patch('os.kill') as interrupt):
             with self.assertRaisesRegex(ValueError, 'exact session mount source'):
-                native_folder_fault(invalid)
+                namespace['native_folder_fault'](invalid)
         interrupt.assert_not_called()
 
     def test_native_observer_source_compiles(self):
