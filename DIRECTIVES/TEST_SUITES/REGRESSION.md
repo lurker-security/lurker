@@ -78,7 +78,9 @@ The script commits fixed file and database data in a new vault. It identifies th
 
 On DragonFly BSD, select `--suite regression` or `--suite dragonfly-platform`. Run gocryptfs, CryFS, and Cryptomator on separate plain HAMMER2 images. After the fixed files are synced, match the live worker to the native mount and the original monitor. Send SIGKILL to the worker and check its exit status. Run the installed CLI unmount command with the original ciphertext directory. Require exit 1, a diagnostic that reports SIGKILL, and the original failed session archive. Reopen with Auto. Verify the original bytes, append the fixed data, and verify all five final hashes after another reopen. Close normally and release the backing. Native installed results remain open.
 
-FreeBSD requires one R03 case for each of gocryptfs, CryFS, and Cryptomator. NetBSD and OpenBSD each require one R03 case for CryFS. These five procedures still need scripts.
+On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check the failed session archive and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
+
+OpenBSD CryFS still needs an R03 script.
 On the shared Mac, select `--suite macos-preferences`. The suite records one policy block for each of gocryptfs, CryFS, and Cryptomator before it creates a fixture or starts a backend.
 
 ## R04 configured close
