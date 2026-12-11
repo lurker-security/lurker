@@ -9,7 +9,7 @@ The site administrator supplies the [coordinator requirements](COMMON.md#coordin
 
 Setup gives the developer an editable Lurker clone. It also records which build and test operations the host can perform.
 A capability is one such operation. Examples include the creation of a DEB package and access to FUSE.
-The qualification tool uses these records. It builds a release from a clean checkout when the operator requests a fresh build. The saved-package procedure uses the original release and a clean checkout for the required test scripts and other source files. See the [test suite implementation plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#implement-reuse-of-an-existing-candidate).
+The setup tool prepares the host and writes a receipt. The qualification tool reads the receipt. A fresh build round makes one release from a clean checkout on each selected target. A saved-package run uses the original release. It can use a clean checkout for test scripts and other required input files without compiling the release. See the [test suite implementation plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#implement-reuse-of-an-existing-candidate).
 
 ## Host administration boundary
 
@@ -124,7 +124,9 @@ Before a round, verify the current state again. If it changed, run the affected 
 Give the suite worker the verified receipt and dependency lock. The suite worker records the receipt digest in `host.json`.
 A missing device or display blocks its dependent cases. Other capabilities can remain ready.
 
-For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), require a current Apply receipt for the host and boot, the private report runtime, Git and Python for checkout, and the tools and capabilities required by the selected cases. Check the saved package against the current target. The original build record describes the tools and inputs that produced the package. A difference in the current build toolchain or full package inventory alone does not block a saved-package test. A new test attempt, refreshed setup receipt, or changed suite revision alone does not require a new Lurker build.
+For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), require a current Apply receipt for the host and boot. Check the private report runtime, Git and Python for checkout, and the tools and capabilities the selected cases need. Also check native installation prerequisites if the host must install the saved package. Verify that the package is compatible with the current target.
+
+Keep the producing build record for the tool versions and input files used to create the package. Use the current setup receipt and live checks for runtime decisions. Judge a host change by its effect on the selected work. A change to an unrelated package or unused build tool does not block a runtime case. A missing required tool or driver blocks the affected case. A refreshed setup receipt, new test attempt, or suite change does not start a Lurker build.
 
 Measure the space for checkout, results, the selected fixtures and any necessary package installation. Use the release-build estimate only for a fresh build. If a check finds too little space, stop the affected work and give the administrator the required and available space. The administrator supplies any additional storage.
 
@@ -138,7 +140,7 @@ Measure the space for checkout, results, the selected fixtures and any necessary
 6. Repeat setup with the same inputs. Require zero configuration changes and preservation of the edit.
 7. Remove one managed prerequisite on the disposable guest. Require `verify` to identify it. Require `apply` to restore it.
 8. Interrupt SSH after a package operation. Require one completed installation after reconnection.
-9. Run one Debian release build from a separate clean checkout. Use the suite tool to verify the installed package. Use that same package for later product runs. Keep the original build record and the current setup receipt with their respective run records.
+9. Run one Debian release build from a separate clean checkout. Verify the installed package and retain the producing manifest. Use that package for a later product-only run. Verify the current setup receipt, selected runtime prerequisites, unchanged package digest, and zero product builds in that run. Keep the original build record with the producing run.
 10. Repeat bootstrap and packaging on FreeBSD and arm64 macOS. Then complete the other eight profiles.
 11. Repeat the inventory checks with different account names, SSH aliases, tool paths, and remote roots.
 12. For release acceptance, verify all eleven host receipts. Attach the stock image identity and both setup runs to each result.
