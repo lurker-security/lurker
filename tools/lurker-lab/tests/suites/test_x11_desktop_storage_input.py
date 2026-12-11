@@ -49,6 +49,9 @@ class InputOwner:
     def linux_manage_state(self):
         return self.manage.pop(0).copy()
 
+    def netbsd_manage_state(self):
+        return self.manage.pop(0).copy()
+
 
 class DesktopStorageInputControls(unittest.TestCase):
     def setUp(self):
@@ -135,6 +138,23 @@ class DesktopStorageInputControls(unittest.TestCase):
         source.chmod(0o644)
         with self.assertRaisesRegex(ValueError, 'original private CLI file'):
             self.flow(append_only=True)
+
+    def test_netbsd_handoff_uses_the_passphrase_only_form_and_retains_the_sidecar(self):
+        source = Path(self.claim['image'])
+        with source.open('xb') as stream:
+            stream.truncate(536870912)
+        source.chmod(0o600)
+        self.claim.update(scope='installed-netbsd-storage-fixture', source=storage_source_record(source.lstat()),
+                          profile={'sidecar': {'size': 64}})
+        with patch('lurker_lab.suites.x11_desktop_storage_input.NETBSD_FIXTURE_BASE', str(self.base)):
+            with self.assertRaisesRegex(ValueError, 'private original directory'):
+                self.flow(system='NetBSD', append_only=True)
+            source.with_name('image.cgdparams').touch(mode=0o600)
+            flow = self.flow(system='NetBSD', append_only=True)
+        flow.open('append')
+        self.assertEqual([(item['x'], item['y']) for item in self.owner.requests if item['action'] == 'click'],
+                         [(600, 530), (600, 500), (600, 602), (600, 722), (1070, 788)])
+        self.assertEqual(self.executions, ['open-append'])
 
     def test_missing_control_state_keeps_the_failed_action_unavailable_for_replay(self):
         flow = self.flow()
