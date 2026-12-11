@@ -90,7 +90,8 @@ class X11DesktopStorageInput:
 
     def _manage(self, volumes, unlock=None):
         deadline, consecutive, previous = time.monotonic() + self.timeout, 0, None
-        observe = self.owner.netbsd_manage_state if self.system == 'NetBSD' else self.owner.linux_manage_state
+        method = {'NetBSD': 'netbsd_manage_state', 'OpenBSD': 'openbsd_manage_state'}.get(self.system, 'linux_manage_state')
+        observe = getattr(self.owner, method)
         while time.monotonic() < deadline:
             state = observe()
             matches = (state['light_palette'] is True and state['manage_selected'] is True
@@ -103,11 +104,14 @@ class X11DesktopStorageInput:
             time.sleep(0.05)
         raise DesktopInputUnavailable('desktop-storage-controls-did-not-settle')
 
+    def _scroll(self, direction):
+        self.owner.dispatch({'action': 'scroll', 'direction': direction, 'count': 10, 'x': 1000, 'y': 610})
+
     def create(self):
         self._start('create')
         self.owner.dispatch({'action': 'key', 'key': 'create-view'})
         if self.system == 'FreeBSD':
-            self.owner.dispatch({'action': 'scroll', 'direction': 'down', 'count': 10, 'x': 1000, 'y': 610})
+            self._scroll('down')
         method, location_y, size_y, password_y, confirm_y, _ = CREATE_LAYOUTS[self.system]
         observe_create = getattr(self.owner, method)
         _wait(observe_create, 'empty', False, self.timeout)
@@ -129,20 +133,23 @@ class X11DesktopStorageInput:
             self.owner.dispatch({'action': 'key', 'key': 'manage-view'})
             if self.system == 'FreeBSD' and self.next_action > 0:
                 # The two FreeBSD views share the scroll offset after a create.
-                self.owner.dispatch({'action': 'scroll', 'direction': 'up', 'count': 10, 'x': 1000, 'y': 610})
+                self._scroll('up')
             self._manage({'empty'}, 'unavailable')
             self.owner.dispatch({'action': 'click', 'x': 600, 'y': 530})
-            self._manage({'empty'}, 'disabled')
             self.source_activated = True
-        else:
-            self._manage({'empty'}, 'disabled')
-        image_y, secret_y, mount_y, unlock_y = (500, 602, 722, 788) if self.system == 'NetBSD' else (492, 630, 744, 806)
+        if self.system == 'OpenBSD':
+            self._scroll('down')
+        self._manage({'empty'}, 'disabled')
+        coordinates = {'NetBSD': (500, 602, 722, 788), 'OpenBSD': (422, 612, 725, 788)}
+        image_y, secret_y, mount_y, unlock_y = coordinates.get(self.system, (492, 630, 744, 806))
         _field(self.owner, 600, image_y, self._image)
         _field(self.owner, 600, secret_y, self._secret)
         _field(self.owner, 600, mount_y, self._mount)
         before = self._manage({'empty'}, 'enabled')
         self.execution.phase(action)
         self.owner.dispatch({'action': 'click', 'x': 1070, 'y': unlock_y})
+        if self.system == 'OpenBSD':
+            self._scroll('up')
         after = self._manage({'one-rw-collapsed', 'one-rw-expanded'})
         return self._complete(action, before, after)
 
@@ -152,10 +159,12 @@ class X11DesktopStorageInput:
         before = self._manage({'one-rw-collapsed', 'one-rw-expanded'})
         if before['volume_state'] == 'one-rw-collapsed':
             self.owner.dispatch({'action': 'click', 'x': 600, 'y': 180})
+        if self.system in {'NetBSD', 'OpenBSD'}:
+            self._scroll('up')
         before = self._manage({'one-rw-expanded'})
         self.execution.phase(action)
         self.owner.dispatch({'action': 'click', 'x': 1070, 'y': 245})
-        after = self._manage({'empty'}, 'disabled')
+        after = self._manage({'empty'}, 'unavailable' if self.system == 'OpenBSD' else 'disabled')
         return self._complete(action, before, after)
 
     def release_secret(self):

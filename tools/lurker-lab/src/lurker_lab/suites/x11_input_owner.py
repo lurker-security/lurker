@@ -154,6 +154,9 @@ class X11InputOwner:
     def netbsd_manage_state(self):
         return self._manage_state('netbsd')
 
+    def openbsd_manage_state(self):
+        return self._manage_state('openbsd')
+
     def _manage_state(self, layout):
         """Read the fixed Manage profile; an unsettled profile authorizes no action."""
         if self._failed or not self.pump():
