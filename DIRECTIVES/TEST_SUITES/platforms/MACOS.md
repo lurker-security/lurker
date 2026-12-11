@@ -82,7 +82,7 @@ Pilot `pilot-20261211T024149Z-221b6bf9` used the same product and suite `9eb4c4e
 
 ## V02 directory storage pilot
 
-The `--suite macos-storage` selection also runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, and exFAT. For each case, the suite creates a separate plain backing image. It verifies the original APFS volume through native tools or the exact ext4 or exFAT image through macFUSE. Use local FUSE-T FSKit for the plaintext mount.
+The `--suite macos-storage` selection runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, exFAT, UFS2, and NTFS. The suite creates a separate plain backing image for each case. It uses the native APFS tools, macFUSE for ext4, exFAT, and UFS2, or TT NTFS FSKit for NTFS. Use local FUSE-T FSKit for the plaintext mount.
 
 Run the write, namespace, append, final hash, and access checks in the installed vault. Close the plaintext vault between opens. Keep the plain backing mounted and verify its identity through every open and close. After the final close, detach the backing image or release its driver. Verify the original disk and mount inventories and restore the package state.
 
@@ -96,6 +96,10 @@ Pilot `pilot-20261211T011556Z-0f3ac910` used product `ff6bfb9f` and suite `b3cbf
 | Cryptomator on exFAT and gocryptfs on ext4 | All five final hashes matched. The unrelated account could open the test page for reading and writing. |
 
 The older suite also reproduced both V01 prerequisite errors described above. Eight cases passed, including package restore. All nine V02 cases released their storage and the host released its lock. Offline replay reproduced all seven report files.
+
+Standing control `macos-plain-ufs2-control.EXW7KjVT` created a private 64 MiB image with `ufs2tool`. The login wrote a file, closed the mount, and read the original bytes after reopen. The UFS2 filesystem ID stayed the same. The driver exited after each normal close and the host released its lock. The three installed UFS2 backing cases require native package results.
+
+Standing control `macos-ntfs-adapter-control.wXpsrd0e` used the NTFS fixture code with a private 64 MiB image. The login wrote, renamed, and read a file. The boot sector serial, FSKit mount ID, and native volume UUID matched before and after the write. The driver's ownership policy reported mode `0755` for the backing data directory. The enclosing case directory was private. The control unmounted and detached the image, restored the disk and mount inventories, and released its lock. The three installed NTFS backing cases require native package results.
 
 ## M05 console pilot
 
