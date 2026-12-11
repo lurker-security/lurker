@@ -58,3 +58,15 @@ class OpenBSDCryptoReleaseTests(unittest.TestCase):
         self.nodes.return_value = (['vnd1'], [])
         with self.assertRaisesRegex(ValueError, 'original vnode unit cannot be observed'):
             openbsd_crypto_released(self.claim, self.chain, self.query)
+
+    def test_exchange_device_references_use_the_native_device_probe(self):
+        chain = self.chain | {'writer_pid': 37}
+        command = ('/usr/bin/fstat', '/dev/sd1a', '/dev/rsd1a')
+        header = 'USER CMD PID FD MOUNT INUM MODE R/W SZ|DV NAME\n'
+        self.rows[command] = header
+        self.assertEqual(openbsd_crypto_released(self.claim, chain, self.query)['process_references'], 0)
+        self.processes.assert_called_once_with(['/private/source', '/private/mnt', '/private/source/image'],
+                                                self.query, 'OpenBSD')
+        self.rows[command] += 'root ntfs-3g 37 9 / 45 brw-r----- rw sd1a /dev/sd1a\n'
+        with self.assertRaisesRegex(ValueError, 'closed exchange device'):
+            openbsd_crypto_released(self.claim, chain, self.query)

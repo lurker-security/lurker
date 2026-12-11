@@ -54,11 +54,16 @@ def openbsd_crypto_released(claim, chain, query, *, additional_paths=()):
     paths = [claim['source_parent'], mountpoint, *additional_paths]
     if source is not None:
         paths.append(claim['image'])
-    if chain is not None and 'writer_pid' in chain:
-        paths.append('/dev/' + disk + 'a')
     processes = bsd_active_references(paths, query, 'OpenBSD')
     if processes['processes']:
         raise ValueError('OpenBSD native processes still reference the closed fixture')
+    if chain is not None and 'writer_pid' in chain:
+        providers = ['/dev/' + disk + 'a', '/dev/r' + disk + 'a']
+        rows = read(['/usr/bin/fstat', *providers]).splitlines()
+        if not rows or rows[0].split() != ['USER', 'CMD', 'PID', 'FD', 'MOUNT', 'INUM', 'MODE', 'R/W', 'SZ|DV', 'NAME']:
+            raise ValueError('OpenBSD exchange device references cannot be verified')
+        if len(rows) != 1:
+            raise ValueError('OpenBSD native processes still reference the closed exchange device')
     check_mounts_and_disks()
     check_vnodes()
     if vnode_nodes() != (units, nodes):
