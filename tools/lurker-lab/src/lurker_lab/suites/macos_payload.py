@@ -68,7 +68,7 @@ def run_phase(request):
         raise ValueError('Mac payload mount must belong to the private test work directory')
     source = None if sqlite else load_payload_inputs(request['inputs'])
     if 'compiled' in request:
-        if (mount.get('system') != 'Darwin' or mount.get('filesystem') not in {'fuse-t', 'macfuse', 'exfat'}
+        if (mount.get('system') != 'Darwin' or mount.get('filesystem') not in {'fuse-t', 'macfuse', 'exfat', 'msdos'}
                 or mount.get('readonly') is not False):
             raise ValueError('Mac payload requires a writable native mount identity')
         probe, expected = NativeMountProbe(request['compiled']), mount

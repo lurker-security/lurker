@@ -33,20 +33,20 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         images = [row for row in rows if row['id'] == 'V01' and row['key'].split('/')[2] in {'apple', 'apfs'}]
         required = {key for key in storage_scope_keys('macos') if '/inner/file/' in key
-                    and tuple(key.split('/')[2:4]) in {('apple', 'apfs'), ('apple', 'exfat'), ('apfs', 'apfs')}}
+                    and tuple(key.split('/')[2:4]) in {('apple', 'apfs'), ('apple', 'exfat'), ('apple', 'fat32'), ('apfs', 'apfs')}}
         self.assertEqual({row['key'] for row in images}, required)
         for row in images:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'macos-image-storage')
             self.assertEqual(required_capabilities(recipe), set())
-            exfat = recipe['parameters']['filesystem'] == 'exfat'
-            self.assertEqual(required_tools(recipe), {'python', 'cc'} if exfat else {'python'})
+            mount_modes = recipe['parameters']['filesystem'] in {'exfat', 'fat32'}
+            self.assertEqual(required_tools(recipe), {'python', 'cc'} if mount_modes else {'python'})
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             checks = row['assertions']
             self.assertLess(checks.index('write-payload-phase-complete'), checks.index('namespace-move-file-between-parents'))
             self.assertLess(checks.index('append-payload-phase-complete'), checks.index('verify-original-native-mount'))
             self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-close-exit'))
-            self.assertIn('macos-owner-payload-match' if exfat else 'macos-owner-payload-private', checks)
+            self.assertIn('macos-owner-payload-match' if mount_modes else 'macos-owner-payload-private', checks)
             self.assertIn('installed-source-unchanged', checks)
 
     def test_mac_veracrypt_storage_binds_native_filesystems_and_package_checks(self):

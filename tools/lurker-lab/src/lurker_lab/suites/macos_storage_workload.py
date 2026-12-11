@@ -7,6 +7,7 @@ import pwd
 from .bsd_directory_access import observe_unrelated_directory
 from .bsd_file_lifecycle import observe_pathconf_feature
 from .catalog import assertion
+from .macos_image_evidence import NATIVE_DOS_MOUNTS
 from .macos_reopen import macos_payload_bound, macos_payload_receipt
 from .mounted_identity import MountGuard
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot
@@ -17,7 +18,7 @@ from .payload_spec import payload_expectations
 
 PHASES = ('write', 'append', 'verify')
 ACCESS = ('macos-owner-payload-private', 'macos-unrelated-payload-denied', 'macos-filesystem-features-recorded')
-EXFAT_OWNER_CHECK = 'macos-owner-payload-match'
+DOS_OWNER_CHECK = 'macos-owner-payload-match'
 
 
 def macos_storage_assertions(*, filesystem=None):
@@ -29,7 +30,7 @@ def macos_storage_assertions(*, filesystem=None):
         if phase == 'write':
             checks.extend(assertion('namespace-' + action) for action in NAMESPACE_ACTIONS)
         if phase == 'verify':
-            owner_check = EXFAT_OWNER_CHECK if filesystem == 'exfat' else ACCESS[0]
+            owner_check = DOS_OWNER_CHECK if filesystem in NATIVE_DOS_MOUNTS else ACCESS[0]
             checks.extend(assertion(name) for name in (owner_check, *ACCESS[1:]))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-detached')))
@@ -76,10 +77,10 @@ def verify_macos_storage_access(lifecycle, mount, probe):
                  and all(item['uid'] == owner and item['gid'] == group for item in files))
         private_modes = root['mode'] == 0o40700 and all(item['mode'] == 0o100600 for item in files)
         case.add_evidence('macos-owner-payload', snapshot)
-        exfat = mount['filesystem'] == 'exfat'
-        # Native exFAT reports mount-wide modes. The unrelated account still has to be denied.
-        owner_check = EXFAT_OWNER_CHECK if exfat else ACCESS[0]
-        case.check(owner_check, snapshot['all_bytes_match'] and owned and (exfat or private_modes))
+        uses_mount_modes = mount['filesystem'] in NATIVE_DOS_MOUNTS.values()
+        # Native FAT filesystems report mount-wide modes. Still check access as an unrelated account.
+        owner_check = DOS_OWNER_CHECK if uses_mount_modes else ACCESS[0]
+        case.check(owner_check, snapshot['all_bytes_match'] and owned and (uses_mount_modes or private_modes))
         lifecycle.point = Path(lifecycle.mountpoint)
         denied = observe_unrelated_directory(lifecycle, pwd.getpwnam('nobody'), allow_root_read=True)
         case.check(ACCESS[1], denied and guard.check(writable=True) == mount)

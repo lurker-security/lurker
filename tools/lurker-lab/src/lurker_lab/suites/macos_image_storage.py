@@ -5,7 +5,7 @@ import os
 from .catalog import assertion
 from .installed_helper import installed_package_unchanged
 from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, mount_permissions
-from .macos_image_evidence import mounted_dos_image
+from .macos_image_evidence import NATIVE_DOS_MOUNTS, mounted_dos_image
 from .macos_image_recipe import macos_image_recipe
 from .macos_payload import MacImageMountProbe
 from .macos_program import administrator_python
@@ -21,7 +21,7 @@ OPERATION = 'macos-image-storage'
 
 def macos_image_storage_recipe(backend, filesystem='apfs'):
     original = macos_image_recipe(backend)
-    if filesystem != 'apfs' and (backend, filesystem) != ('apple', 'exfat'):
+    if filesystem != 'apfs' and (backend != 'apple' or filesystem not in NATIVE_DOS_MOUNTS):
         raise ValueError('Mac image storage requires an assigned native filesystem and backend')
     prefix = original['assertions'][:8 if backend == 'apfs' else 7]
     prefix.insert(1, assertion('pinned-inputs-match'))
@@ -48,24 +48,26 @@ class MacImageStorage(MacImageLifecycle):
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
 
     def observe(self, label, *, locked=False, cleanup=False):
-        if self.case.recipe['parameters']['filesystem'] == 'apfs':
+        filesystem = self.case.recipe['parameters']['filesystem']
+        if filesystem == 'apfs':
             return super().observe(label, locked=locked, cleanup=cleanup)
         if locked:
-            raise ValueError('the exFAT image does not use a locked APFS volume')
+            raise ValueError('the selected image filesystem has no APFS volume to inspect')
         if not self.source_unchanged():
             raise ValueError('test image changed its original file identity')
         current = self.inventory(label + '-topology', cleanup=cleanup)
         details = self.native(label + '-info', [DISKUTIL, 'info', '-plist', self.mountpoint], cleanup=cleanup)
-        volume = mounted_dos_image(current, self.before, str(self.source), self.mountpoint, details)
+        volume = mounted_dos_image(current, self.before, str(self.source), self.mountpoint, details, filesystem=filesystem)
         self.case.add_evidence(label + '-identity', volume)
         return volume
 
     def exercise(self, passphrase):
         case = self.case
+        filesystem = case.recipe['parameters']['filesystem']
         self.mount_parent.mkdir(mode=0o700)
         locked_uuid = self.create_image(passphrase)
         compiled = probe = None
-        if case.recipe['parameters']['filesystem'] == 'exfat':
+        if filesystem in NATIVE_DOS_MOUNTS:
             compiled, probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
         original = None
         for phase in PHASES:
@@ -79,8 +81,9 @@ class MacImageStorage(MacImageLifecycle):
                 mount = {'mountpoint': self.mountpoint, 'volume': volume_id, 'uuid': self.volume['uuid']}
             else:
                 mount = probe.read_mount(self.mountpoint)
-                if (mount['source'] != '/dev/' + volume_id or mount['filesystem'] != 'exfat' or mount['readonly'] is not False):
-                    raise ValueError('the payload descriptor does not hold the verified exFAT image volume')
+                if (mount['source'] != '/dev/' + volume_id or mount['filesystem'] != NATIVE_DOS_MOUNTS[filesystem]
+                        or mount['readonly'] is not False):
+                    raise ValueError('the payload descriptor does not hold the verified image volume')
             case.add_evidence(phase + '-root-permissions', mount_permissions(self.mountpoint, volume_id))
             case.check(phase + '-original-native-mount', identity == original and locked_uuid in {None, identity[0]})
             verify_macos_storage_workload(self, phase, mount, compiled=compiled)
