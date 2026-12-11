@@ -169,7 +169,7 @@ def supported_operations(host_id):
         result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', NETBSD_CRYFS_MAPPING, NETBSD_CGD_METADATA,
                        NETBSD_PREFERENCES, NETBSD_CGD_PARTITION})
     if host_id == "openbsd":
-        result.update({"cli-storage", "helper-storage", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
+        result.update({"cli-storage", "helper-storage", "desktop-mismatch", "sqlite-profile", OPENBSD_CRYFS_AUTHORIZATION, OPENBSD_READER_IMPORT,
                        OPENBSD_PREFERENCES, OPENBSD_SOFTRAID_METADATA, OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL,
                        OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE})
     if host_id in LINUX:

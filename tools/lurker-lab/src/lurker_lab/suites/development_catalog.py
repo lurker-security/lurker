@@ -558,10 +558,10 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
             if host in LINUX:
                 additions.append(desktop_storage_recipe(host))
-            if host in LINUX or host in {'freebsd', 'netbsd', 'dragonflybsd'}:
-                additions.append(desktop_mismatch_recipe(host))
-            elif host == 'macos':
+            if host == 'macos':
                 additions.append(macos_desktop_mismatch_recipe())
+            else:
+                additions.append(desktop_mismatch_recipe(host))
         if suite in {"file", "implemented"}:
             additions.extend(factory(host) for factory in (
                 age_recipient_recipe, gpg_passphrase_recipe, gpg_recipient_recipe,

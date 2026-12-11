@@ -46,14 +46,15 @@ def mismatch_result(path, system='Linux'):
 
 def desktop_mismatch(case, inputs, identity, state, owner):
     expected = desktop_mismatch_recipe(identity.host_id)
-    bsd = identity.system in {'FreeBSD', 'NetBSD', 'DragonFly'}
+    bsd = identity.system in {'FreeBSD', 'NetBSD', 'DragonFly', 'OpenBSD'}
     if (identity.system != platform.system() or identity.system != expected['parameters']['system'] or identity.uid != os.getuid()
             or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
             or not installed_under_lock(state, owner)):
         raise ValueError('desktop mismatch requires its frozen native recipe and original package lock')
     desktop = installed_desktop(case, state)
     bsd_install = {'FreeBSD': ('pkg', 'usr/local/bin/lurker-helper'), 'NetBSD': ('netbsd', 'usr/pkg/bin/lurker-helper'),
-                   'DragonFly': ('pkg', 'usr/local/bin/lurker-helper')}
+                   'DragonFly': ('pkg', 'usr/local/bin/lurker-helper'),
+                   'OpenBSD': ('openbsd', 'usr/local/bin/lurker-helper')}
     layout, helper_path = bsd_install.get(identity.system, ('linux', 'usr/lib/lurker/bin/lurker-helper'))
     helper = state['installed']['files'].get(helper_path)
     try:

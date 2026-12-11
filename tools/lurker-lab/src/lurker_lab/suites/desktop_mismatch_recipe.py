@@ -4,7 +4,7 @@ from .catalog import LINUX, assertion, key_for
 
 
 def desktop_mismatch_recipe(host):
-    bsd = {'freebsd': 'FreeBSD', 'netbsd': 'NetBSD', 'dragonflybsd': 'DragonFly'}
+    bsd = {'freebsd': 'FreeBSD', 'netbsd': 'NetBSD', 'dragonflybsd': 'DragonFly', 'openbsd': 'OpenBSD'}
     if host not in LINUX and host not in bsd:
         raise ValueError('desktop mismatch requires an assigned X11 host with native observation')
     parts = key_for(host, 'S07').split('/')

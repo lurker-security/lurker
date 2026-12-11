@@ -40,14 +40,13 @@ class MismatchRecipeControls(unittest.TestCase):
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
             self.assertEqual(len(recipe['assertions']), 18)
             self.assertEqual(recipe['parameters']['helper_observation'], 'exact-inode-fanotify-two-controls')
-        for host, system in (('freebsd', 'FreeBSD'), ('netbsd', 'NetBSD'), ('dragonflybsd', 'DragonFly')):
+        for host, system in (('freebsd', 'FreeBSD'), ('netbsd', 'NetBSD'), ('dragonflybsd', 'DragonFly'), ('openbsd', 'OpenBSD')):
             recipe = desktop_mismatch_recipe(host)
             self.assertEqual(recipe['parameters']['system'], system)
             self.assertEqual(recipe['parameters']['helper_observation'], 'inherited-desktop-ktrace-two-controls')
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
-        for host in ('openbsd', 'macos'):
-            with self.assertRaises(ValueError):
-                desktop_mismatch_recipe(host)
+        with self.assertRaises(ValueError):
+            desktop_mismatch_recipe('macos')
 
 
 class MismatchReceiptControls(unittest.TestCase):

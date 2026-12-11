@@ -57,6 +57,7 @@ def linux_create_mismatch(owner, directory, *, step_timeout=3, system='Linux'):
         'FreeBSD': ('freebsd_create_state', 366, 436, 660, 726, b'refused.geli'),
         'NetBSD': ('netbsd_create_state', 357, 442, 644, 721, b'refused.cgd'),
         'DragonFly': ('dragonfly_create_state', 344, 416, 658, 725, b'refused.luks'),
+        'OpenBSD': ('openbsd_create_state', 357, 442, 644, 721, b'refused.softraid'),
     }
     if system not in layouts:
         raise ValueError('desktop create form has no frozen native layout')

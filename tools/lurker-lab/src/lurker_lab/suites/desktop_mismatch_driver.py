@@ -61,10 +61,10 @@ def helper_processes_closed(client):
 
 def run_mismatch(request):
     system = platform.system()
-    bsd = system in {'FreeBSD', 'NetBSD', 'DragonFly'}
+    bsd = system in {'FreeBSD', 'NetBSD', 'DragonFly', 'OpenBSD'}
     if (not isinstance(request, dict) or set(request) != {'schema', 'root', 'desktop', 'lock', 'helper_sha256', 'deadline'}
             or type(request['schema']) is not int or request['schema'] != 1
-            or system not in {'Linux', 'FreeBSD', 'NetBSD', 'DragonFly'} or os.getuid() == 0
+            or system not in {'Linux', 'FreeBSD', 'NetBSD', 'DragonFly', 'OpenBSD'} or os.getuid() == 0
             or not isinstance(request['lock'], dict) or request['lock'].get('uid') != os.getuid()):
         raise ValueError('desktop mismatch requires its assigned native login owner')
     digest(request['helper_sha256'])

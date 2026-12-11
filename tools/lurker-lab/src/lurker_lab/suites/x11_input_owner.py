@@ -111,6 +111,9 @@ class X11InputOwner:
     def dragonfly_create_state(self):
         return self._create_state('dragonfly-luks1-create-light-1340x860-100')
 
+    def openbsd_create_state(self):
+        return self._create_state('openbsd-softraid-create-light-1340x860-100')
+
     def _create_state(self, profile):
         """Read only the fixed button and confirmation-indicator projection."""
         if self._failed or not self.pump():
