@@ -87,7 +87,7 @@ def root_trace():
 
     def verify_application():
         pid = str(data['application'])
-        line = command(ps, '-p', pid, '-o', 'ppid=', '-o', 'uid=', '-o', 'lstart=').decode('ascii').split(maxsplit=2)
+        line = command(ps, '-p', pid, '-o', 'ppid=', '-o', 'uid=', '-o', 'lstart=').decode('ascii').strip().split(maxsplit=2)
         executable = command(procstat, '-b', '-h', pid).decode('ascii').splitlines()
         if (line != [str(data['parent']), str(owner['uid']), data['birth']] or len(executable) != 1
                 or executable[0].split()[0] != pid or executable[0].split()[-1] != str(app) or not same_binary()):

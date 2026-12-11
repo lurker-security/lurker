@@ -82,6 +82,8 @@ def run_mismatch(request):
     def workflow(input_owner):
         nonlocal client, home_before
         if freebsd:
+            private_directory(target)
+            home_before = private_home_state(home)
             client = FreeBSDDesktopTrace(request['lock'], input_owner.application, request['desktop']['binary_sha256'],
                                          request['helper_sha256'])
             client.start()
@@ -91,7 +93,7 @@ def run_mismatch(request):
             client.start()
             client.control('before')
             client.begin()
-        home_before = private_home_state(home)
+            home_before = private_home_state(home)
         result['mismatch'] = (linux_create_mismatch(input_owner, target, freebsd=True) if freebsd
                               else linux_create_mismatch(input_owner, target))
         return True
