@@ -9,7 +9,7 @@ The site administrator supplies the [coordinator requirements](COMMON.md#coordin
 
 Setup gives the developer an editable Lurker clone. It also records which build and test operations the host can perform.
 A capability is one such operation. Examples include the creation of a DEB package and access to FUSE.
-The setup tool prepares the host and writes a receipt. The qualification tool reads the receipt. When the operator requests a fresh build, the qualification tool makes one release from a clean checkout on each selected target. When the operator supplies a verified package, the qualification tool uses it for the whole selection. It can use a clean checkout for test scripts and other required input files without compiling the release. See the [test suite implementation plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#reuse-an-existing-candidate).
+The setup tool prepares the host and writes a receipt. The qualification tool reads that receipt and uses a separate clean checkout. Setup can install compilers and prepare host tools. A fresh qualification build produces one Lurker release per selected target. When the operator supplies a verified package, the qualification tool uses its installation for the whole selection and uses the clean checkout for required test inputs. See the [test suite implementation plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#reuse-an-existing-candidate).
 
 ## Host administration boundary
 
@@ -126,9 +126,11 @@ A missing device or display blocks its dependent cases. Other capabilities can r
 
 For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), finish setup before the operator starts the test round. Require a current Apply receipt for the host and boot. Check the private report runtime, Git and Python for checkout, and the tools and capabilities the selected cases need. Also check native installation prerequisites if the host must install the saved package. Verify that the package is compatible with the current target.
 
-Keep the producing build record for the tool versions and input files used to create the package. Use the current setup receipt and live checks for runtime decisions. Judge a host change by its effect on the selected work. A change to an unrelated package or unused build tool does not block a runtime case. A missing required tool or driver blocks the affected case. A refreshed setup receipt, new test attempt, or suite change does not start a Lurker build.
+For a fresh build, compare the recorded package versions and tool digests with the live host. On Arch Linux this includes the full recorded package list when the receipt supplies it. Keep those records with the producing run.
 
-If the latest Apply receipt changes after planning, the worker blocks the cases on that host before they start. Keep the blocked report and start a new product-only run with the current receipt and the original candidate manifest. This refreshes the setup evidence and keeps the package digest. Finish any required setup under the shared host lock before starting that run.
+For a saved-package run, retain the producing record to identify the release. Use the current setup receipt and live checks for runtime decisions. Record the observed package versions and check the tools and capabilities required by each selected case. A missing required tool or driver blocks the cases that need it. A change to an unrelated package or unused build tool does not block a runtime case by itself.
+
+The worker compares the current Apply receipt with the copy frozen in the plan. If the receipt or host identity changes, the worker blocks the planned cases on that host. Keep the blocked report. Use the site configuration with the current receipt. Run Apply first if the host or its boot identity requires new setup evidence. Start a new product-only run with the original candidate manifest. The new run records the new setup evidence, keeps the package digest, and runs zero Lurker builds.
 
 Measure the space for checkout, results, the selected fixtures and any necessary package installation. Use the release-build estimate only for a fresh build. If a check finds too little space, stop the affected work and give the administrator the required and available space. The administrator supplies any additional storage. If the operator repeats a product case after the administrator frees space, use the original candidate manifest. A planned full-storage test fills its disposable fixture. The host still needs sufficient space for the worker and its evidence.
 
@@ -143,7 +145,7 @@ Measure the space for checkout, results, the selected fixtures and any necessary
 7. Remove one managed prerequisite on the disposable guest. Require `verify` to identify it. Require `apply` to restore it.
 8. Interrupt SSH after a package operation. Require one completed installation after reconnection.
 9. Run one Debian release build from a separate clean checkout. Verify the installed package and retain the producing manifest. Use that package for a later product-only run. Verify the current setup receipt, selected runtime prerequisites, unchanged package digest, and zero product builds in that run. Keep the original build record with the producing run.
-10. Repeat bootstrap and packaging on FreeBSD and arm64 macOS. Then complete the other eight profiles.
+10. Review the [stock setup records](ACCEPTANCE.md). Complete stock setup for arm64 macOS on a clean eligible host. Verify Xcode tools, Homebrew, the applicable native prerequisites, and repeat Apply with zero changes. Record graphical approvals for the cases that need them. Keep the standing Mac's package-cycle result as separate evidence.
 11. Repeat the inventory checks with different account names, SSH aliases, tool paths, and remote roots.
 12. For release acceptance, verify all eleven host receipts. Attach the stock image identity and both setup runs to each result.
 
