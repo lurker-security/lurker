@@ -17,6 +17,14 @@ OPENBSD_EXCHANGE_TOOLS = {
 }
 
 
+def require_openbsd_exchange_tools(case, filesystem):
+    try:
+        for tool in OPENBSD_EXCHANGE_TOOLS[filesystem]:
+            root_path(tool)
+    except (OSError, ValueError):
+        case.block('setup', {'capability': 'native-openbsd-' + filesystem + '-tools'})
+
+
 def openbsd_exchange_extent(unit, label, container_bytes):
     if (re.fullmatch(r'(?:sd|vnd)(?:0|[1-9][0-9]{0,4})', unit) is None
             or type(container_bytes) is not int or not 64 * 1024**2 <= container_bytes < 2**63

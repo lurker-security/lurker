@@ -8,6 +8,7 @@ import stat
 import subprocess
 import uuid
 
+from .bsd_veracrypt_evidence import VERACRYPT_AUXILIARY
 from .bundles import load_json
 from .dragonfly_luks1_chain import dragonfly_encrypted_fuse_identity, dragonfly_mapper_node
 from .dragonfly_mount import (DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_VERACRYPT_PROVIDER, administrator_dragonfly_mount_source,
@@ -19,9 +20,12 @@ from .freebsd_ufs2_identity import freebsd_ufs2_identity
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_ntfs_identity import decode_ntfs_boot_sector
+from .mount_paths import mount_root_metadata, open_mount_directory
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity, node_identity,
-                                     raw_ffs1_identity, raw_ffs2_identity, raw_node)
-from .openbsd_guard import administrator_python
+                                     raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
+from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,
+                                         openbsd_exchange_writer)
+from .openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
 from .pkg_guard import guard_owner
 from .storage_source_digest import VERACRYPT_HEADER_REGION
@@ -65,6 +69,82 @@ except (OSError, ValueError, KeyError, TypeError):
  raise SystemExit(1)
 '''
     return source
+
+
+def observe_openbsd_veracrypt_exchange(request, filesystem):
+    if (filesystem not in OPENBSD_EXCHANGE_TOOLS or not isinstance(request, dict)
+            or set(request) != {'schema', 'lock', 'path', 'provider', 'auxiliary', 'source_bytes', 'gid'}
+            or not isinstance(request['provider'], str)
+            or re.fullmatch(r'/dev/vnd(?:0|[1-9][0-9]{0,4})a', request['provider']) is None
+            or not isinstance(request['auxiliary'], str) or re.fullmatch(VERACRYPT_AUXILIARY, request['auxiliary']) is None
+            or type(request['source_bytes']) is not int or not 128 * 1024**2 <= request['source_bytes'] < 2**63
+            or request['source_bytes'] % 512 or type(request['gid']) is not int or request['gid'] < 0):
+        raise ValueError('OpenBSD VeraCrypt requires its original exchange mount and auxiliary provider')
+
+    def native(argv):
+        root_path(argv[0])
+        result = subprocess.run(argv, capture_output=True, timeout=10, env={'LC_ALL': 'C'})
+        if result.returncode or result.stderr or len(result.stdout) > 1024**2:
+            raise ValueError('OpenBSD VeraCrypt exchange observation did not complete')
+        return result.stdout.decode('utf-8', 'strict')
+
+    path = request['path']
+    lock = request['lock']
+    mount_request = {'schema': request['schema'], 'lock': lock, 'path': path}
+    aux_request = mount_request | {'path': request['auxiliary']}
+    mount = observe_openbsd_mount(mount_request)
+    aux_mount = observe_openbsd_mount(aux_request)
+    if (mount['source'] != 'fusefs' or mount['filesystem'] != 'fuse' or mount['readonly'] is not False
+            or mount['root']['uid'] != lock['uid'] or aux_mount['filesystem'] != 'fuse'
+            or aux_mount['fsid'] == mount['fsid']):
+        raise ValueError('OpenBSD VeraCrypt did not publish the assigned writable exchange mount')
+
+    provider = request['provider']
+    unit = Path(provider).name.removesuffix('a')
+    length = request['source_bytes'] - 2 * VERACRYPT_HEADER_REGION
+    parent = open_mount_directory(request['auxiliary'])
+    try:
+        def backing():
+            image = os.stat('volume', dir_fd=parent, follow_symlinks=False)
+            vnode = vnode_backing_identity(unit)
+            if (mount_root_metadata(os.fstat(parent)) != aux_mount['root'] or not stat.S_ISREG(image.st_mode)
+                    or image.st_size != length
+                    or (vnode['source_device'], vnode['source_inode']) != (image.st_dev, image.st_ino)):
+                raise ValueError('OpenBSD VeraCrypt vnode does not cover the original auxiliary volume')
+            return vnode
+
+        vnode = backing()
+        facts = openbsd_exchange_filesystem(filesystem, provider, path, lock['uid'], request['gid'], length, native)
+        if (backing() != vnode or observe_openbsd_mount(mount_request) != mount
+                or observe_openbsd_mount(aux_request) != aux_mount):
+            raise ValueError('OpenBSD VeraCrypt mount or auxiliary provider changed during observation')
+    finally:
+        os.close(parent)
+    return facts | {'vnode': vnode, 'mount_id': 'fsid:' + mount['fsid'], 'auxiliary_fsid': aux_mount['fsid']}
+
+
+def administrator_openbsd_veracrypt_exchange_source(filesystem):
+    if filesystem not in OPENBSD_EXCHANGE_TOOLS:
+        raise ValueError('OpenBSD VeraCrypt requires its assigned exchange filesystem')
+    source = administrator_mount_source().rsplit('\ntry:\n', 1)[0]
+    source += ('\nfrom contextlib import contextmanager\nfrom pathlib import Path\n'
+               'import fcntl,os,platform,re,stat,struct,subprocess\n'
+               'VND_QUERY=struct.Struct("@1024siIQ")\n'
+               'VNDIOCGET=0xc0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3\n')
+    source += f'VERACRYPT_HEADER_REGION={VERACRYPT_HEADER_REGION}\nVERACRYPT_AUXILIARY={VERACRYPT_AUXILIARY!r}\n'
+    source += f'OPENBSD_EXCHANGE_TOOLS={OPENBSD_EXCHANGE_TOOLS!r}\n'
+    functions = (node_identity, raw_node, vnode_backing_identity, decode_exfat_boot_sector, decode_ntfs_boot_sector,
+                 openbsd_exchange_extent, openbsd_exchange_writer, openbsd_exchange_filesystem,
+                 observe_openbsd_veracrypt_exchange)
+    source += '\n'.join(inspect.getsource(function) for function in functions)
+    return source + f'''
+try:
+ raw=sys.stdin.buffer.read(16385)
+ if len(raw)>16384:raise ValueError('VeraCrypt exchange request exceeds its bound')
+ print(json.dumps(observe_openbsd_veracrypt_exchange(load_json(raw),{filesystem!r}),sort_keys=True,allow_nan=False))
+except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
+ raise SystemExit(1)
+'''
 
 
 def observe_dragonfly_veracrypt_fuse(request, filesystem):

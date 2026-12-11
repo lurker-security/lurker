@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 from lurker_lab.suites import bsd_veracrypt_filesystem as filesystem
 from lurker_lab.suites.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
 from lurker_lab.suites.bsd_veracrypt_filesystem import administrator_openbsd_veracrypt_source
+from lurker_lab.suites.veracrypt_listing import veracrypt_listing
 
 
 class BSDVeraCryptEvidenceTests(unittest.TestCase):
@@ -73,6 +74,60 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                     bsd_veracrypt_mount('DragonFly', before, after, target)
                 with self.assertRaises(ValueError):
                     bsd_veracrypt_mount('FreeBSD', before, after, target, dragonfly_filesystem=option)
+
+    def test_openbsd_exchange_mount_requires_the_same_auxiliary_generation_as_the_engine(self):
+        target = '/tmp/lurker-v01-12345678/mnt'
+        auxiliary = '/tmp/.veracrypt_aux_mnt-' + 'a' * 32
+        before = {'valid': True, 'mounts': []}
+        row = {'source': 'fusefs', 'target': target, 'type': 'fuse', 'flags': ['rw']}
+        aux = row | {'target': auxiliary}
+        listing = f'Slot: 1\nVolume: /private/image\nVirtual Device: /dev/vnd12c\nLurker Auxiliary Directory: {auxiliary}\n'
+        [engine] = veracrypt_listing(0, listing.encode(), include_auxiliary=True)
+        self.assertEqual(engine, {'source': '/private/image', 'device': '/dev/vnd12c', 'auxiliary': auxiliary})
+        with self.assertRaisesRegex(ValueError, 'repeated native field'):
+            veracrypt_listing(0, (listing + listing.splitlines()[-1]).encode(), include_auxiliary=True)
+        for option in ('ntfs', 'exfat'):
+            result = bsd_veracrypt_mount('OpenBSD', before, {'valid': True, 'mounts': [row, aux]}, target,
+                                         openbsd_filesystem=option)
+            self.assertEqual(result, {'source': 'fusefs', 'filesystem': 'fuse', 'mountpoint': target,
+                                      'auxiliary': engine['auxiliary']})
+            for extras in ([], [aux | {'target': '/tmp/.veracrypt_aux_mnt12'}], [aux, aux]):
+                with self.assertRaises(ValueError):
+                    bsd_veracrypt_mount('OpenBSD', before, {'valid': True, 'mounts': [row, *extras]}, target,
+                                        openbsd_filesystem=option)
+
+    def test_openbsd_exchange_vnode_must_cover_the_auxiliary_volume(self):
+        auxiliary = '/tmp/.veracrypt_aux_mnt-' + 'a' * 32
+        request = {'schema': 1, 'lock': {'uid': 123}, 'path': '/tmp/lurker-v01-12345678/mnt', 'provider': '/dev/vnd12a',
+                   'auxiliary': auxiliary, 'source_bytes': 512 * 1024**2, 'gid': 124}
+        length = request['source_bytes'] - 2 * filesystem.VERACRYPT_HEADER_REGION
+        target = {'filesystem': 'fuse', 'source': 'fusefs', 'readonly': False, 'fsid': '2000', 'root': {'uid': 123}}
+        backing = target | {'fsid': '1000', 'root': {'uid': 0}}
+        inode = SimpleNamespace(st_size=length, st_mode=stat.S_IFREG, st_dev=777, st_ino=888)
+        vnode = {'source_device': 777, 'source_inode': 888}
+        facts = {'filesystem': {'filesystem': 'ntfs'}, 'writer_pid': 13}
+        with (patch.object(filesystem, 'observe_openbsd_mount', side_effect=lambda r: backing if r['path'] == auxiliary else target),
+              patch.object(filesystem, 'open_mount_directory', return_value=31),
+              patch.object(filesystem, 'mount_root_metadata', return_value=backing['root']),
+              patch.object(filesystem.os, 'fstat'), patch.object(filesystem.os, 'close') as close,
+              patch.object(filesystem.os, 'stat', return_value=inode) as read,
+              patch.object(filesystem, 'vnode_backing_identity', return_value=vnode) as match,
+              patch.object(filesystem, 'openbsd_exchange_filesystem', return_value=facts) as inspect):
+            record = filesystem.observe_openbsd_veracrypt_exchange(request, 'ntfs')
+            self.assertEqual(record, facts | {'vnode': vnode, 'mount_id': 'fsid:2000', 'auxiliary_fsid': '1000'})
+            read.assert_called_with('volume', dir_fd=31, follow_symlinks=False)
+            self.assertEqual(inspect.call_args.args[:-1], ('ntfs', '/dev/vnd12a', request['path'], 123, 124, length))
+            close.assert_called_once_with(31)
+            match.return_value = vnode | {'source_inode': 111}
+            inspect.reset_mock()
+            with self.assertRaisesRegex(ValueError, 'original auxiliary volume'):
+                filesystem.observe_openbsd_veracrypt_exchange(request, 'ntfs')
+            inspect.assert_not_called()
+        for kind in ('ntfs', 'exfat'):
+            program = filesystem.administrator_openbsd_veracrypt_exchange_source(kind)
+            result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{}',
+                                    capture_output=True, timeout=5, check=False)
+            self.assertEqual((result.returncode, result.stderr), (1, b''))
 
     def test_freebsd_zfs_requires_a_new_private_native_dataset(self):
         before = {'valid': True, 'mounts': []}

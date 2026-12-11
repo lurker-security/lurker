@@ -16,7 +16,7 @@ def expected_veracrypt_profile(cipher):
             'block-size': '128 bits', 'mode': 'XTS', 'kdf': 'HMAC-SHA-512', 'format-version': '2', 'backup-header': 'Yes'}
 
 
-def veracrypt_listing(exit_value, output, *, profile_source=None, allow_empty_mount=False):
+def veracrypt_listing(exit_value, output, *, profile_source=None, allow_empty_mount=False, include_auxiliary=False):
     if type(exit_value) is not int or type(output) is not bytes or len(output) > 1024**2 or b'\0' in output:
         raise ValueError('VeraCrypt inventory must be one bounded native result')
     if exit_value == 1 and output.strip() == b'Error: No volumes mounted.':
@@ -25,6 +25,8 @@ def veracrypt_listing(exit_value, output, *, profile_source=None, allow_empty_mo
         raise ValueError('VeraCrypt inventory did not complete')
     rows = []
     fields = {'Volume': 'source', 'Virtual Device': 'device', 'Mount Directory': 'mount', 'Read-Only': 'read_only'}
+    if include_auxiliary:
+        fields['Lurker Auxiliary Directory'] = 'auxiliary'
     for line in output.decode('utf-8', 'strict').splitlines():
         name, _, value = line.partition(': ')
         if name == 'Volume':
