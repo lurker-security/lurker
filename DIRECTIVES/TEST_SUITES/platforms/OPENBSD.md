@@ -70,6 +70,16 @@ The suite checks both native RAID1C member headers and the new persistent descri
 
 Stock control `openbsd-raid1c-disks.Sd8Q6E4u` used a staged CLI from product `829a66f6`. All four filesystems passed create, write, append, verify, and both Auto reopens. Every close returned both disks to idle state. The control removed each test descriptor, restored the native inventory, and released the host lock. The installed cases require a successful native package installation.
 
+## V01 VeraCrypt on an assigned data partition
+
+Use `--suite openbsd-device-storage` for VeraCrypt on FFSv1, FFSv2, NTFS, and exFAT. Supply the [OpenBSD GPT assignment](../../ENVIRONMENT_SETUP/INVENTORY.md#assigned-resources). The create subcommand overwrites the assigned data partition. The suite verifies the SCSI disk, both GPT copies, and the exact disklabel partition before create.
+
+The suite checks that the private engine's listing names the original partition. It matches the auxiliary volume's inode to the native vnode. It checks the filesystem on the inner partition before each close. After the final close, compare both original header digests and verify that the assigned partition is idle.
+
+Stock control `openbsd-gpt-admission.9PwVVjVg` rejected the reserved GPT slice and rejected the assigned partition while a native descriptor was open. It read both header regions without changing the partition.
+
+Stock control `openbsd-native-veracrypt-partition.qub935GY` ran the compiled private engine directly on the assigned partition. For each filesystem, the login wrote and renamed a file and read back the same bytes after reopen. Both encrypted header digests matched throughout the run. The control dismounted the volume, restored the native inventory, and released the host lock. The installed cases require a package that passes the native dependency check.
+
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
