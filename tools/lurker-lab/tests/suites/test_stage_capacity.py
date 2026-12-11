@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.capacity import GIB, RESERVE, allocated_target, allocation_capacity, case_capacity, checkout_capacity
+from lurker_lab.suites.macos_veracrypt_storage import FILESYSTEMS, macos_veracrypt_storage_recipe
 
 
 def observed(path, free=16 * GIB, device=1):
@@ -159,6 +160,17 @@ class CaseCapacityTests(unittest.TestCase):
         self.assertFalse(positive['ready'])
         self.assertEqual(positive['paths']['work']['additional_bytes'], 4352 * 1024**2)
         self.assertTrue(blocked['ready'])
+
+    def test_mac_v01_budgets_the_image_for_every_veracrypt_filesystem(self):
+        with patch('lurker_lab.suites.capacity.volume', side_effect=observed):
+            for filesystem in FILESYSTEMS:
+                with self.subTest(filesystem=filesystem):
+                    recipe = macos_veracrypt_storage_recipe(filesystem)
+                    report = case_capacity(self.roots, '/lab/job', self.environment, 'macos', recipe)
+                    self.assertTrue(report['ready'])
+                    self.assertEqual(report['paths']['work']['additional_bytes'], recipe['parameters']['image_mib'] * 2 * 1024**2)
+                    if filesystem == 'exfat':
+                        self.assertEqual(report['paths']['work']['additional_bytes'], GIB)
 
     def test_x11_accounts_for_native_keyboard_temporary_files_without_blocking_other_cases(self):
         def native(path):

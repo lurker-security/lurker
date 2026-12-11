@@ -31,7 +31,8 @@ def macos_veracrypt_storage_recipe(filesystem):
         raise ValueError('Mac V01 VeraCrypt requires an assigned native filesystem')
     if filesystem == 'exfat':
         base = macos_veracrypt_profile_recipe('aes', 'passphrase')
-        parameters = {'backend': 'veracrypt', 'filesystem': 'exfat', 'size_gb': '0.5', 'volume_encrypted': False}
+        parameters = {'backend': 'veracrypt', 'filesystem': 'exfat', 'size_gb': '0.5',
+                      'image_mib': VERACRYPT_FILE_BYTES // 1024**2, 'volume_encrypted': False}
     else:
         base = macos_ufs_rename_recipe() if filesystem == 'ufs2' else macos_guardian_recipe(filesystem)
         parameters = base['parameters']
