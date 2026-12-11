@@ -1,4 +1,4 @@
-"""Run directory workloads with the installed OpenBSD CryFS engine on plain FFS."""
+"""Run directory workloads with the installed OpenBSD CryFS engine on a plain backing."""
 
 import os
 import platform
@@ -14,7 +14,8 @@ from .directory_preferences import (DirectoryPreferences, directory_destination_
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .openbsd_guard import administrator_python, root_path
-from .openbsd_plain_ffs import administrator_openbsd_plain_ffs_source
+from .openbsd_plain_ffs import (OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT, OPENBSD_PLAIN_BACKINGS,
+                                administrator_openbsd_plain_ffs_source)
 from .openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
 
 
@@ -26,11 +27,11 @@ def openbsd_preferences_recipe():
 
 
 def openbsd_directory_lifecycle_recipe(filesystem='ufs2'):
-    if filesystem not in ('ufs1', 'ufs2'):
-        raise ValueError('OpenBSD V02 requires its native FFS backing')
+    if filesystem not in OPENBSD_PLAIN_BACKINGS:
+        raise ValueError('OpenBSD V02 requires its assigned native backing')
     base = directory_preferences_recipe('openbsd', 'cryfs', filesystem, OPERATION)
     recipe = bsd_directory_lifecycle_recipe(base)
-    if filesystem == 'ufs1':
+    if filesystem != 'ufs2':
         recipe['parameters']['filesystem'] = filesystem
     return recipe
 
@@ -53,6 +54,13 @@ class OpenBSDPreferences(DirectoryPreferences):
             self.admin = administrator_python()
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': 'openbsd.ffs2-preferences-tools', 'problem': str(error)})
+        if self.filesystem == 'ntfs':
+            try:
+                for tool in (OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT):
+                    if not os.access(root_path(tool), os.X_OK):
+                        raise ValueError('OpenBSD NTFS backing requires executable native tools')
+            except (OSError, ValueError) as error:
+                case.block('setup', {'capability': 'openbsd.ntfs-preferences-tools', 'problem': str(error)})
         self.program = administrator_openbsd_plain_ffs_source(self.filesystem)
         self.compiled, self.probe = case_mount_probe(case, inputs.tools['cc'], self.environment)
         _, self.point = openbsd_preferences_paths(self.transaction)

@@ -86,6 +86,7 @@ from .netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe, openbsd_preferences_recipe
+from .openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS
 from .openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
                                      openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
                                      openbsd_raid1c_passphrase_recipe, openbsd_raid1c_storage_recipe,
@@ -393,7 +394,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             elif host == 'netbsd':
                 additions.extend(netbsd_directory_lifecycle_recipe(filesystem) for filesystem in NETBSD_PLAIN_BACKINGS)
             else:
-                additions.extend(openbsd_directory_lifecycle_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
+                additions.extend(openbsd_directory_lifecycle_recipe(filesystem) for filesystem in OPENBSD_PLAIN_BACKINGS)
         if suite == 'dragonfly-platform':
             additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                               dragonfly_veracrypt_lifecycle_recipe('Y02'),
