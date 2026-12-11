@@ -26,6 +26,8 @@ SCRIPTS = (OBSERVER, "bsd-readers/test-filesystem-cli.py", "bsd-readers/native_m
 FIXTURE_ROOT = "/var/db/lurker-lab/freebsd-guardian-fixtures"
 GUARDIAN = "/usr/local/sbin/lklfuse-host-guardian"
 FILE_SIZES = {"xfs": "0.5", "btrfs": "4"}
+NATIVE_UFS = ("ufs1", "ufs2")
+STORAGE_ACTIONS = ("prepare-storage", "retire-storage", "verify-storage-partition")
 READ_RECEIPT = """import os,sys
 fd=os.open(sys.argv[1],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
 with os.fdopen(fd,'rb') as stream:sys.stdout.buffer.write(stream.read(65537))"""
@@ -36,13 +38,19 @@ def guardian_file_request(request):
               "cli_sha256", "guardian_sha256", "pdf", "action"}
     if (not isinstance(request, dict) or set(request) not in (fields, fields | {"assignments"})
             or request["backend"] not in ("geli", "veracrypt")
-            or request["filesystem"] not in FILE_SIZES
-            or request["action"] not in ("run", "retire", "prepare-storage", "retire-storage", "verify-storage-partition")):
+            or request["filesystem"] not in (*FILE_SIZES, *NATIVE_UFS)
+            or request["action"] not in ("run", "retire", *STORAGE_ACTIONS)):
         raise ValueError("guardian test requires its original case and action")
+    native_ufs = request["filesystem"] in NATIVE_UFS
+    if native_ufs and (request["action"] not in STORAGE_ACTIONS or request["backend"] != "geli"
+                       or "assignments" not in request or request["guardian_sha256"] is not None):
+        raise ValueError("native UFS requires its original assigned GELI storage request")
     if request["action"] == "verify-storage-partition" and "assignments" not in request:
         raise ValueError("guardian storage partition verification requires site assignments")
-    for name, length in (("transaction", 32), ("product_commit", 40),
-                         ("tools_sha256", 64), ("cli_sha256", 64), ("guardian_sha256", 64)):
+    lengths = {"transaction": 32, "product_commit": 40, "tools_sha256": 64, "cli_sha256": 64}
+    if not native_ufs:
+        lengths["guardian_sha256"] = 64
+    for name, length in lengths.items():
         if not isinstance(request[name], str) or re.fullmatch(rf"[a-f0-9]{{{length}}}", request[name]) is None:
             raise ValueError("guardian file test has an invalid frozen identity")
     if "assignments" in request:
@@ -146,7 +154,7 @@ def administer_guardian_storage(directory, request, claim):
                 for info in (path.lstat() for path in (work, plain, target))]
 
     if request["action"] == "prepare-storage":
-        if hash_file(root_path(Path(GUARDIAN).resolve(strict=True), single=True)) != request["guardian_sha256"]:
+        if request["filesystem"] in FILE_SIZES and hash_file(root_path(Path(GUARDIAN).resolve(strict=True), single=True)) != request["guardian_sha256"]:
             raise ValueError("installed guardian differs from its admitted digest")
         directory.mkdir(mode=0o755)
         directory.chmod(0o755)
@@ -202,7 +210,7 @@ def administer_guardian_file(request):
     root = root_directory(FIXTURE_ROOT, mode=0o755)
     directory = root / request["transaction"]
     claim = {key: value for key, value in request.items() if key != "action"}
-    if request["action"] in ("prepare-storage", "retire-storage", "verify-storage-partition"):
+    if request["action"] in STORAGE_ACTIONS:
         return administer_guardian_storage(directory, request, claim)
     target = directory / "scratch" / "mount"
     partition_path = directory / "partition-claim.json"
@@ -270,7 +278,7 @@ def administer_guardian_file(request):
 
 def administrator_guardian_file_source():
     constants = {key: globals()[key] for key in ("CLI", "ENVIRONMENT", "PDF_BYTES", "PDF_SHA256", "OBSERVER", "PARTITION_OBSERVER", "SCRIPTS",
-                                                    "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "READ_RECEIPT")}
+                                                    "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "NATIVE_UFS", "STORAGE_ACTIONS", "READ_RECEIPT")}
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, hash_file, stage_backing_inputs, freebsd_fstat_empty, guardian_file_request,
                  guardian_native, original_partition, choose_partition, guardian_refs_absent, guardian_receipt,

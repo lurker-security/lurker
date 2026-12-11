@@ -79,6 +79,7 @@ from .freebsd_backing_case import freebsd_cryfs_recipe, freebsd_pefs_metadata_re
 from .freebsd_cryptomator_case import freebsd_cryptomator_recipe
 from .freebsd_guardian_file import BACKENDS as FREEBSD_GUARDIAN_BACKENDS, FILE_SYSTEMS as FREEBSD_GUARDIAN_FILESYSTEMS
 from .freebsd_guardian_file import freebsd_guardian_file_recipe
+from .freebsd_guardian_file_admin import NATIVE_UFS as FREEBSD_NATIVE_UFS
 from .freebsd_guardian_storage import freebsd_guardian_storage_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
@@ -312,6 +313,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, source)
                              for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS
                              for source in ('file', 'device'))
+            additions.extend(freebsd_guardian_storage_recipe('geli', filesystem, 'device') for filesystem in FREEBSD_NATIVE_UFS)
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
             additions.extend((openbsd_raid1c_lifecycle_recipe(), openbsd_raid1c_input_refusal_recipe()))

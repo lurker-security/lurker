@@ -13,10 +13,10 @@ from lurker_lab.suites.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FIL
 from lurker_lab.suites.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
 from lurker_lab.suites.freebsd_guardian_file import guardian_case_key, guardian_file_checks
 from lurker_lab.suites.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
-from lurker_lab.suites.freebsd_guardian_storage import freebsd_guardian_storage_case, freebsd_guardian_storage_recipe
+from lurker_lab.suites.freebsd_guardian_storage import GELI_PARTITION_OPERATION, freebsd_guardian_storage_case, freebsd_guardian_storage_recipe
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps
-from lurker_lab.suites.worker import required_capabilities
+from lurker_lab.suites.worker import required_capabilities, required_tools
 
 
 class FreeBSDGuardianFileTests(unittest.TestCase):
@@ -64,17 +64,21 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         registered = supported_operations("freebsd")
         catalog, rows = development_catalog(["freebsd"], "1" * 64, registered, suite="freebsd-device-storage")
         planned = [row for row in rows if row["id"] == "V01"]
-        self.assertEqual(len(rows), 16)
-        self.assertEqual(len(planned), 8)
+        self.assertEqual(len(rows), 18)
+        self.assertEqual(len(planned), 10)
         self.assertEqual({row["key"] for row in planned},
                          {freebsd_guardian_storage_recipe(backend, filesystem, source)["key"]
                           for backend in ("geli", "veracrypt") for filesystem in ("xfs", "btrfs")
-                          for source in ("file", "device")})
+                          for source in ("file", "device")}
+                         | {f"freebsd/V01/geli/{kind}/inner/device/mixed/cli/passphrase/aes/default" for kind in ("ufs1", "ufs2")})
         for row in (item for item in planned if "/device/" in item["key"]):
             recipe = catalog["recipes"][row["recipe_sha256"]]
             self.assertEqual(recipe["fixture"], "assigned-gpt-partition")
             self.assertIn("created-original-partition", row["assertions"])
-            self.assertIn("verify-guardian-close-proven", row["assertions"])
+            native = recipe["operation"] == GELI_PARTITION_OPERATION
+            self.assertIn("verify-geli-ufs-close-proven" if native else "verify-guardian-close-proven", row["assertions"])
+            self.assertEqual(required_capabilities(recipe), set() if native else {"host.freebsd-guardian", "fuse.device-access"})
+            self.assertEqual(required_tools(recipe), {"python", "cc"})
 
     def test_guardian_storage_does_not_stage_a_device_without_a_partition_assignment(self):
         recipe = freebsd_guardian_storage_recipe("geli", "btrfs", "device")
@@ -82,11 +86,24 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         identity = SimpleNamespace(host_id="freebsd")
         inputs = SimpleNamespace(tools_archive=Path("/private/tools.zip"))
         with (patch("lurker_lab.suites.freebsd_guardian_storage.admit_bsd_veracrypt_case"),
-              patch("lurker_lab.suites.freebsd_guardian_storage.FreeBSDGuardianStorage") as lifecycle):
+              patch("lurker_lab.suites.freebsd_guardian_storage.FreeBSDVaultStorage") as lifecycle):
             with self.assertRaises(RuntimeError):
                 freebsd_guardian_storage_case(case, inputs, identity, {}, None, {}, ({"kind": "guest-disk"},))
             case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition"})
             lifecycle.assert_not_called()
+
+    def test_native_ufs_administrator_request_requires_its_geli_partition_and_storage_action(self):
+        device = {"kind": "guest-disk", "serial": "test-disk", "bytes": 3 << 30, "transport": "virtio",
+                  "partition_uuid": "45821ceb-2be0-4e8c-816f-14f53baf9a40"}
+        request = {"owner": {"uid": 1001}, "transaction": "a" * 32, "backend": "geli", "filesystem": "ufs1",
+                   "product_commit": "b" * 40, "tools": "/archive/tools.zip", "tools_sha256": "c" * 64,
+                   "cli_sha256": "d" * 64, "guardian_sha256": None, "pdf": "/archive/pdf",
+                   "action": "prepare-storage", "assignments": [device]}
+        with patch("lurker_lab.suites.freebsd_guardian_file_admin.guard_owner", return_value=request["owner"]):
+            self.assertEqual(guardian_file_request(request), request["owner"])
+            for changed in ({"assignments": []}, {"backend": "veracrypt"}, {"action": "run"}, {"guardian_sha256": "e" * 64}):
+                with self.subTest(changed=changed), self.assertRaises(ValueError):
+                    guardian_file_request(request | changed)
 
     def test_each_original_marker5_session_must_supply_terminal_proof(self):
         request = {"backend": "geli", "filesystem": "btrfs", "product_commit": "1" * 40, "cli_sha256": "2" * 64,

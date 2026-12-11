@@ -73,7 +73,7 @@ def prepare_storage_case_inputs(case,archive):
                                                         'linux-ufs2-namespace','linux-directory-lifecycle',
                                                         'macos-native-reopen','macos-image-storage','macos-veracrypt-storage',
                                                         'macos-ext4-storage','macos-directory-storage','macos-directory-backing',
-                                                        'linux-userspace-veracrypt-file','freebsd-guardian-storage'})
+                                                        'linux-userspace-veracrypt-file','freebsd-guardian-storage','freebsd-geli-partition-storage'})
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):
         raise ValueError('storage inputs require the original installed case and its next frozen assertion')

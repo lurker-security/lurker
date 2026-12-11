@@ -34,7 +34,7 @@ from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
 from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
-from .freebsd_guardian_storage import OPERATION as FREEBSD_GUARDIAN_STORAGE
+from .freebsd_guardian_storage import GELI_PARTITION_OPERATION, OPERATION as FREEBSD_GUARDIAN_STORAGE
 from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
 from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
@@ -217,7 +217,7 @@ def required_tools(recipe):
         return {'python'}
     if operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
         return {'python', 'cc'} if recipe['id'] == 'V01' else {'python'}
-    if operation == FREEBSD_GUARDIAN_STORAGE or operation == 'bsd-veracrypt-profile' and recipe['id'] != 'V09':
+    if operation in {FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION} or operation == 'bsd-veracrypt-profile' and recipe['id'] != 'V09':
         return {'python', 'cc'}
     if operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile', 'bsd-file-destination-refusal',
                      'linux-userspace-veracrypt-refusal',

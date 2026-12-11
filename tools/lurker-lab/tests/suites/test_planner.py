@@ -70,11 +70,13 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         frozen = verify_archive(self.prepare(host='freebsd', suite='freebsd-device-storage'))
         self.assertEqual(frozen['catalog']['kind'], 'freebsd-device-storage-pilot')
         self.assertIn('XFS and Btrfs files and assigned partitions', frozen['presentation']['limits'][0])
+        self.assertIn('GELI on UFS1 and UFS2 partitions', frozen['presentation']['limits'][0])
         cases = [row['key'].split('/') for row in frozen['plan']['plan'] if row['id'] == 'V01']
-        self.assertEqual(len(cases), 8)
+        self.assertEqual(len(cases), 10)
         self.assertEqual({(parts[2], parts[3], parts[5]) for parts in cases},
                          {(backend, fs, kind) for backend in ('geli', 'veracrypt')
-                          for fs in ('xfs', 'btrfs') for kind in ('file', 'device')})
+                          for fs in ('xfs', 'btrfs') for kind in ('file', 'device')}
+                         | {('geli', fs, 'device') for fs in ('ufs1', 'ufs2')})
 
     def test_netbsd_wedge_selection_freezes_and_describes_the_assigned_cases(self):
         frozen = verify_archive(self.prepare(host='netbsd', suite='netbsd-wedge'))
