@@ -24,6 +24,11 @@ Use the site's module signature and loading policies. A module that matches
 the kernel release still needs a writable `ufstype=44bsd` mount and a payload check
 after reopen. See [distribution check D03](../TEST_SUITES/platforms/LINUX.md#distribution-checks).
 
+On Fedora, setup selects the DNF `kernel-devel` package for the exact running
+kernel release and architecture. It verifies the installed header release marker
+after installation. If the exact package is unavailable, setup reports the
+blocked header capability. Verify reads the installed marker without running DNF.
+
 For openSUSE, setup identifies the package that owns the running kernel image.
 It selects `kernel-devel` and `kernel-default-devel` from that package's version
 and source revision. It checks the native package plan before installation.
