@@ -442,6 +442,20 @@ class QualificationCandidateTests(unittest.TestCase):
             archive.write_bytes(b'frozen archive bytes')
             self.assertEqual(namespace['bounded_regular_file'](archive, 32), b'frozen archive bytes')
 
+        [row] = [row for row in rows if row['id'] == 'V01' and '/fat32/' in row['key']]
+        self.assertIn(row['key'], storage_scope_keys('dragonflybsd'))
+        lifecycle = catalog['recipes'][row['recipe_sha256']]
+        self.assertEqual(lifecycle['parameters']['filesystem_option'], 'fat32')
+        self.assertEqual(required_capabilities(lifecycle), {'setting.dragonfly.device-mapper'})
+        self.assertEqual(required_tools(lifecycle), {'python', 'cc'})
+        checks = row['assertions']
+        self.assertLess(checks.index('write-original-fat32-mount'), checks.index('namespace-move-file-between-parents'))
+        self.assertLess(checks.index('verify-original-fat32-mount'), checks.index('bsd-unrelated-access-denied'))
+        self.assertLess(checks.index('verify-released'), checks.index('original-headers-preserved'))
+        source = administrator_fat32_source('V01')
+        compile(source, '<dragonfly-fat32-lifecycle-observer>', 'exec')
+        self.assertIn("CASE_ID='V01'", source)
+
     def test_mac_worker_loss_reports_policy_without_starting_a_backend(self):
         from lurker_lab.suites.cases import CaseBlocked
         from lurker_lab.suites.macos_preferences import macos_preferences_case
@@ -592,7 +606,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 8)
+        self.assertEqual(len(routes), len(hosts) + 9)
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']

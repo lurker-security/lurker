@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import pwd
+import re
 import secrets
 from uuid import UUID
 
@@ -14,6 +15,7 @@ from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_profile import BSDVeraCryptProfile, bsd_veracrypt_profile_recipe
 from .bundles import load_json
 from .catalog import assertion
+from .dragonfly_fat32_case import read_fat32_geometry
 from .dragonfly_mount import administrator_dragonfly_mount_source
 from .dragonfly_veracrypt_header import native_header_profiles
 from .installed_helper import installed_package_unchanged
@@ -40,7 +42,8 @@ def dragonfly_veracrypt_lifecycle_recipe(identifier='Y01'):
 def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, assigned=False):
     if identifier != 'V01' and (host != 'dragonflybsd' or identifier not in {'Y01', 'Y02'}):
         raise ValueError('VeraCrypt requires its assigned BSD file lifecycle')
-    if filesystem is not None and (identifier != 'V01' or filesystem != 'ufs1' or host not in {'freebsd', 'openbsd'}):
+    alternate_filesystems = {('freebsd', 'ufs1'), ('openbsd', 'ufs1'), ('dragonflybsd', 'fat32')}
+    if filesystem is not None and (identifier != 'V01' or (host, filesystem) not in alternate_filesystems):
         raise ValueError('VeraCrypt requires its assigned native BSD filesystem')
     if assigned and (host != 'dragonflybsd' or identifier not in {'V01', 'Y02'} or filesystem is not None):
         raise ValueError('VeraCrypt requires its assigned DragonFly HAMMER2 partition case')
@@ -55,6 +58,8 @@ def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, a
     if filesystem is not None:
         recipe['key'] = recipe['key'].replace(f'/{default_filesystem}/', f'/{filesystem}/')
         recipe['parameters']['filesystem_option'] = filesystem
+    if filesystem == 'fat32':
+        recipe['key'] = recipe['key'].removesuffix('/default') + '/exchange'
     inner = filesystem or default_filesystem
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable',
                                          'pinned-inputs-match', 'create-terminal-protocol')]
@@ -95,13 +100,24 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         if path != self.mountpoint:
             raise ValueError('BSD statfs requires the original VeraCrypt mountpoint')
         self.mount_observations += 1
-        source = (administrator_dragonfly_mount_source(veracrypt=True, case_id=self.case.recipe['id'])
+        source = (administrator_dragonfly_mount_source(veracrypt=True, case_id=self.case.recipe['id'], fat32=self.fat32)
                   if self.identity.system == 'DragonFly'
                   else openbsd_mount_source())
         argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', source]
         request = {'schema': 1, 'lock': self.owner, 'path': path}
         result = self.native(f'veracrypt-mount-statfs-{self.mount_observations}', argv, control_input=json_bytes(request))
         return load_json(result)
+
+    def observe_filesystem(self, label, filesystem):
+        if not self.fat32:
+            return native_veracrypt_filesystem(self, label, self.volume, filesystem=filesystem)
+        geometry = read_fat32_geometry(self, label, self.admin)
+        if (geometry['image_bytes'] != self.image_bytes or geometry['uid'] != self.identity.uid
+                or geometry['gid'] != os.getgid() or not 0 < geometry['total_bytes'] < self.image_bytes
+                or geometry['cluster_bytes'] < 4096 or geometry['data_offset_bytes'] % 4096
+                or re.fullmatch(r'[0-9a-f]{8}', geometry['volume_serial']) is None):
+            raise ValueError('Native FAT32 geometry differs from the original exchange image')
+        return {'filesystem': 'fat32', 'geometry': geometry}
 
     def verify_payload(self, phase, mount, payloads):
         case = self.case
@@ -197,7 +213,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             opened = self.terminal(phase, 'mount', [self.source, self.mountpoint], secret, backend=backend)
             case.check(phase + '-exit', opened['exit'])
             self.volume = self.observe(phase + '-mounted')
-            filesystem = native_veracrypt_filesystem(self, phase + '-filesystem', self.volume, filesystem=filesystem_option)
+            filesystem = self.observe_filesystem(phase + '-filesystem', filesystem_option)
             mount = self.probe.read_mount(self.mountpoint)
             case.add_evidence(phase + '-native-filesystem', {'filesystem': filesystem, 'mount': mount, 'selection': backend})
             case.check(phase + '-original-' + inner + '-mount', filesystem['filesystem'] == inner
@@ -233,8 +249,8 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
 
 
 def bsd_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
-    recipe = bsd_veracrypt_lifecycle_recipe(identity.host_id, case.recipe['id'],
-                                           filesystem=case.recipe['parameters'].get('filesystem_option'))
+    filesystem = case.recipe['parameters'].get('filesystem_option')
+    recipe = bsd_veracrypt_lifecycle_recipe(identity.host_id, case.recipe['id'], filesystem=filesystem)
     admit_bsd_veracrypt_case(case, identity, owner, recipe)
     try:
         python = openbsd_python() if identity.system == 'OpenBSD' else administrator_python()
@@ -242,4 +258,5 @@ def bsd_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
         case.block('setup', {'capability': 'native-administrator-python'})
     lifecycle = BSDVeraCryptLifecycle(case, inputs, identity, state, owner)
     lifecycle.archive, lifecycle.package, lifecycle.admin = archive, state, python
+    lifecycle.fat32 = filesystem == 'fat32'
     lifecycle.run()

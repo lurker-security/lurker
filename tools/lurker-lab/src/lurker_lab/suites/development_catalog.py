@@ -362,6 +362,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'dragonflybsd':
                 additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                                   dragonfly_veracrypt_lifecycle_recipe('Y02'),
+                                  bsd_veracrypt_lifecycle_recipe(host, filesystem='fat32'),
                                   dragonfly_fat32_recipe()))
         if suite == 'bsd-directory-storage':
             if host == 'freebsd':
