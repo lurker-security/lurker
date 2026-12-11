@@ -27,6 +27,8 @@ Apply `20261211T233240Z-ecd7b4e1` verified that the SDK and compiler were absent
 
 Tool revision `0ef6d6c6` used the kernel boot session UUID. The native administrator guard verified the UUID against the active setup lock. Apply `20261211T234630Z-d3539ef8` installed Homebrew and the native build packages. It created the development checkout and prepared the private DMG and report tools. Repeat Apply `20261211T235154Z-a6798852` and Verify `20261211T235241Z-94ca1994` made zero changes and preserved a local branch and tracked edit. All three records report the same boot UUID. They list the missing macFUSE and FUSE-T runtimes as blocks. The graphical login was ready. The selected Python still needs Accessibility approval for desktop input.
 
+The lab installed the signed macFUSE 5.5.0 and FUSE-T 1.2.9 packages on the clean guest. Apply `20261211T235658Z-599257df` and Verify `20261211T235745Z-8b12c2e9` reported ready and made zero changes. The branch and edit still matched the initial observations. The FUSE checks verified the installed files. Separate native cases must verify that each required filesystem extension can mount and release a fixture.
+
 ## Repeat after qualification
 
 The tool at revision `043c2199` used the existing stock guests. Repeat Apply and Verify made zero changes on all five hosts. The receipts kept the same checkout commit, tree, dirty flag, and dependency lock for all three operations.
