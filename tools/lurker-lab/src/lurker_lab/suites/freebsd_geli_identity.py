@@ -1,13 +1,16 @@
 """Bind a FreeBSD GELI provider to its admitted storage consumer."""
 
 
-def freebsd_geli_identity(content, unit, source_bytes, *, partition=False):
+def freebsd_geli_identity(content, unit, source_bytes, *, partition=False, encrypted_sector_bytes=None):
     import re
 
     name = r'[A-Za-z][A-Za-z0-9_.-]{0,63}' if partition else r'md(?:0|[1-9][0-9]{0,7})'
+    if encrypted_sector_bytes is None:
+        encrypted_sector_bytes = 512 if partition else 4096
     if (type(partition) is not bool or not isinstance(unit, str) or re.fullmatch(name, unit) is None
-            or type(source_bytes) is not int or not 1024 <= source_bytes < 2**63 or source_bytes % 512
-            or not partition and source_bytes != 536870912):
+            or type(encrypted_sector_bytes) is not int or encrypted_sector_bytes not in {512, 4096}
+            or type(source_bytes) is not int or not encrypted_sector_bytes + 512 <= source_bytes < 2**63
+            or source_bytes % 512 or not partition and (source_bytes != 536870912 or encrypted_sector_bytes != 4096)):
         raise ValueError('FreeBSD GELI identity requires the original admitted source and extent')
     if not isinstance(content, str) or not 0 < len(content.encode('utf-8')) <= 65536:
         raise ValueError('FreeBSD GELI observation exceeds its bound')
@@ -37,7 +40,6 @@ def freebsd_geli_identity(content, unit, source_bytes, *, partition=False):
     # The native eli_mediasize reserves the final backing sector, then rounds
     # down to a complete encrypted sector. No authenticated-sector overhead is used.
     # https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli.h
-    encrypted_sector_bytes = 512 if partition else 4096
     decrypted_bytes = (source_bytes - 512) // encrypted_sector_bytes * encrypted_sector_bytes
     for record, name, size, sector in ((exported, provider, decrypted_bytes, encrypted_sector_bytes),
                                        (backing, unit, source_bytes, 512)):
