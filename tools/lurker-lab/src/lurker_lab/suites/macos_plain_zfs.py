@@ -21,6 +21,7 @@ from .pkg_inputs import administrator_file
 
 IMAGE_BYTES = 256 * 1024**2
 POOL_NAME = r'lurker_qa_[a-f0-9]{32}'
+ENCRYPTED_IMAGE_POOL_NAME = r'lurker_[a-f0-9]{32}'
 
 
 def macos_zfs_inventory(text):
@@ -35,7 +36,7 @@ def macos_zfs_inventory(text):
     return pools
 
 
-def macos_zfs_file_label(text, pool, image):
+def macos_zfs_vdev_label(text, pool, *, leaf_type, file_path=None):
     if not isinstance(text, str) or not 0 < len(text) <= 16384:
         raise ValueError('Mac OpenZFS label observation exceeds its bound')
     labels = re.split(r'^LABEL [0-3] *$', text, flags=re.MULTILINE)[1:]
@@ -50,33 +51,59 @@ def macos_zfs_file_label(text, pool, image):
 
     identities = set()
     for label in labels:
+        if (len(re.findall(r'^    vdev_tree: *$', label, flags=re.MULTILINE)) != 1
+                or re.search(r'^ *(?:children|spares|l2cache)(?:\[|:)', label, flags=re.MULTILINE)):
+            raise ValueError('Mac OpenZFS label lacks an unambiguous sole vdev')
         pool_guid, vdev_guid = (field(label, 4, name) for name in ('pool_guid', 'top_guid'))
         if (field(label, 4, 'name') != repr(pool) or field(label, 4, 'vdev_children') != '1'
                 or field(label, 4, 'guid') != vdev_guid or field(label, 8, 'guid') != vdev_guid
-                or field(label, 8, 'type') != "'file'" or field(label, 8, 'path') != "'" + image + "'"
+                or field(label, 8, 'type') != repr(leaf_type)
+                or (file_path is not None and field(label, 8, 'path') != "'" + file_path + "'")
                 or any(re.fullmatch(r'[1-9][0-9]{0,19}', guid) is None or int(guid) >= 2**64 for guid in (pool_guid, vdev_guid))):
-            raise ValueError('Mac OpenZFS label differs from the original pool and file vdev')
+            raise ValueError('Mac OpenZFS label differs from the original pool and vdev')
         identities.add((pool_guid, vdev_guid))
     if len(identities) != 1:
         raise ValueError('Mac OpenZFS labels disagree on the original pool or vdev')
     return next(iter(identities))
 
 
-def macos_zfs_backing_identity(pool, image, output, *, mounted):
-    if re.fullmatch(POOL_NAME, pool) is None:
-        raise ValueError('Mac OpenZFS requires its scoped case pool')
+def macos_zfs_file_label(text, pool, image):
+    return macos_zfs_vdev_label(text, pool, leaf_type='file', file_path=image)
+
+
+def observe_macos_zfs_pool(pool, provider, provider_bytes, output, *, mounted, leaf_type):
     listing = output('zpool', 'list', '-H', '-p', '-o', 'name,guid,size,health', pool)
     status = output('zpool', 'status', '-g', pool)
     datasets = output('zfs', 'list', '-H', '-p', '-r', '-t', 'all', '-o', 'name,guid,mountpoint,mounted', pool)
     properties = output('zpool', 'get', '-H', '-o', 'property,value', 'cachefile,readonly', pool)
     if set(properties.splitlines()) != {'cachefile\tnone', 'readonly\toff'} or len(properties.splitlines()) != 2:
         raise ValueError('Mac OpenZFS pool has a persistent cache or read-only policy')
-    pool_guid, vdev_guid = macos_zfs_file_label(output('zdb', '-l', image), pool, image)
+    labels = output('zdb', '-l', provider)
+    pool_guid, vdev_guid = macos_zfs_vdev_label(labels, pool, leaf_type=leaf_type,
+                                               file_path=provider if leaf_type == 'file' else None)
     status = '\n'.join(line for line in status.splitlines() if line.strip() != 'scan: none requested')
-    facts = decode_zfs_pool(pool, IMAGE_BYTES, listing, status, datasets, file_vdev=vdev_guid, mounted=mounted)
+    facts = decode_zfs_pool(pool, provider_bytes, listing, status, datasets, file_vdev=vdev_guid, mounted=mounted)
     if facts['pool_guid'] != pool_guid:
         raise ValueError('Mac OpenZFS pool GUID differs from the original vdev label')
-    return facts | {'vdev': image, 'vdev_guid': vdev_guid}
+    if leaf_type == 'disk':
+        paths = output('zpool', 'status', '-P', pool)
+        paths = '\n'.join(line for line in paths.splitlines() if line.strip() != 'scan: none requested')
+        device_facts = decode_zfs_pool(pool, provider_bytes, listing, paths, datasets, mounted=mounted)
+        if device_facts['vdev'] != provider:
+            raise ValueError('Mac OpenZFS pool uses a different live virtual disk')
+    return facts | {'vdev': provider, 'vdev_guid': vdev_guid}
+
+
+def macos_zfs_backing_identity(pool, image, output, *, mounted):
+    if re.fullmatch(POOL_NAME, pool) is None:
+        raise ValueError('Mac OpenZFS requires its scoped case pool')
+    return observe_macos_zfs_pool(pool, image, IMAGE_BYTES, output, mounted=mounted, leaf_type='file')
+
+
+def macos_zfs_disk_identity(pool, device, device_bytes, output):
+    if re.fullmatch(ENCRYPTED_IMAGE_POOL_NAME, pool) is None or re.fullmatch(r'/dev/disk[0-9]+(?:s[0-9]+)?', device) is None:
+        raise ValueError('Mac OpenZFS requires its scoped pool and native virtual disk')
+    return observe_macos_zfs_pool(pool, device, device_bytes, output, mounted=True, leaf_type='disk')
 
 
 def macos_zfs_mount_source(pool, path, row):

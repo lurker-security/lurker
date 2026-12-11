@@ -4,6 +4,7 @@ import unittest
 from lurker_lab.suites.macos_plain_zfs import (
     administrator_zfs_directory_source,
     macos_zfs_backing_identity,
+    macos_zfs_disk_identity,
     macos_zfs_file_label,
     macos_zfs_inventory,
     macos_zfs_mount_source,
@@ -53,6 +54,31 @@ class MacPlainZFSTests(unittest.TestCase):
                         self.label(image).replace("type: 'file'", "type: 'disk'")):
             with self.assertRaises(ValueError):
                 macos_zfs_file_label(altered, self.pool, image)
+
+    def test_virtual_disk_requires_its_current_live_path_and_matching_on_disk_guid(self):
+        pool = self.pool.replace('lurker_qa_', 'lurker_')
+        disk = '/dev/disk22s1'
+        label = self.label('/dev/disk18s1').replace(self.pool, pool).replace("type: 'file'", "type: 'disk'")
+        facts = {'filesystem': 'zfs', 'pool_guid': '17', 'dataset_guid': '35', 'filesystem_bytes': 267386880,
+                 'vdev': disk, 'vdev_guid': '11'}
+
+        def output(name, *args):
+            if (name, args[0]) == ('zdb', '-l'):
+                self.assertEqual(args[1], disk)
+                return label
+            if (name, args[0]) == ('zpool', 'status') and args[1] == '-P':
+                return self.output(leaf=live_path)(name, 'status', '-g', self.pool).replace(self.pool, pool)
+            return self.output()(name, *args[:-1], self.pool).replace(self.pool, pool)
+
+        live_path = disk
+        self.assertEqual(macos_zfs_disk_identity(pool, disk, 512 * 1024**2, output), facts)
+        live_path = '/dev/disk23s1'
+        with self.assertRaisesRegex(ValueError, 'different live virtual disk'):
+            macos_zfs_disk_identity(pool, disk, 512 * 1024**2, output)
+        live_path = disk
+        label = label.replace('guid: 11', 'guid: 12')
+        with self.assertRaises(ValueError):
+            macos_zfs_disk_identity(pool, disk, 512 * 1024**2, output)
 
     def test_pool_inventory_and_generated_admin_program(self):
         self.assertEqual(macos_zfs_inventory(''), {})
