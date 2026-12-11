@@ -54,6 +54,7 @@ from .macos_storage_smoke import macos_storage_smoke
 from .macos_image_recipe import OPERATION as MACOS_NATIVE_IMAGE
 from .macos_guardian_case import OPERATION as MACOS_NATIVE_GUARDIAN, macos_device_policy, macos_guardian_case
 from .macos_directory_case import OPERATION as MACOS_DIRECTORY_BACKING, macos_directory_case
+from .macos_directory_storage import OPERATION as MACOS_DIRECTORY_STORAGE, macos_directory_storage_case
 from .macos_preferences import OPERATION as MACOS_PREFERENCES, macos_preferences_case
 from .linux_directory_lifecycle import OPERATION as LINUX_DIRECTORY_LIFECYCLE, linux_directory_lifecycle_case
 from .linux_directory_busy import OPERATION as LINUX_DIRECTORY_BUSY, linux_directory_busy_case
@@ -143,7 +144,8 @@ def supported_operations(host_id):
         result.add(BSD_DESTINATION_REFUSAL)
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_IMAGE_STORAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
-                       MACOS_DIRECTORY_BACKING, MACOS_PREFERENCES, MACOS_KEYFILE, MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
+                       MACOS_DIRECTORY_BACKING, MACOS_DIRECTORY_STORAGE, MACOS_PREFERENCES, MACOS_KEYFILE,
+                       MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'macos-desktop-mismatch-policy'})
     else:
         result.add(GUEST_REBOOT_POLICY)
@@ -320,6 +322,8 @@ def execute_case(case, context):
         return macos_ufs_rename_case(case, inputs, identity, state)
     if operation == MACOS_DIRECTORY_BACKING:
         return macos_directory_case(case, inputs, identity, state, context['archive'])
+    if operation == MACOS_DIRECTORY_STORAGE:
+        return macos_directory_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == MACOS_PREFERENCES:
         return macos_preferences_case(case, inputs, identity, state)
     if operation == 'macos-device-policy':

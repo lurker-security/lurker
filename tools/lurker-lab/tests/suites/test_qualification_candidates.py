@@ -45,6 +45,23 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-close-exit'))
             self.assertIn('installed-source-unchanged', checks)
 
+    def test_mac_directory_storage_freezes_three_separate_plain_apfs_backings(self):
+        catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
+        directories = [row for row in rows if row['id'] == 'V02']
+        required = {key for key in storage_scope_keys('macos') if '/V02/' in key and '/apfs/backing/' in key}
+        self.assertEqual(len(directories), 3)
+        self.assertEqual({row['key'] for row in directories}, required)
+        for row in directories:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['operation'], 'macos-directory-storage')
+            self.assertEqual(required_capabilities(recipe), {'macos.fuse-t-installation'})
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            checks = row['assertions']
+            self.assertLess(checks.index('plain-apfs-image-admitted'), checks.index('create-exit'))
+            self.assertLess(checks.index('write-payload-phase-complete'), checks.index('namespace-move-file-between-parents'))
+            self.assertLess(checks.index('verify-detached'), checks.index('apfs-backing-retired'))
+
+
     def test_dragonfly_luks1_profiles_freeze_the_native_cipher_and_authenticate_ufs1(self):
         host = 'dragonflybsd'
         catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='dragonfly-luks1-metadata')

@@ -75,6 +75,25 @@ class MacPayloadMountControls(unittest.TestCase):
                                          probe=probe.return_value)
             namespace.assert_called_once_with(guard.__enter__.return_value, inputs.return_value, 'write', request['journal'])
 
+    def test_namespace_phase_accepts_the_verified_local_fskit_mount(self):
+        mount = {'mountpoint': str(self.root / 'mnt'), 'filesystem': 'fuse-t', 'system': 'Darwin', 'readonly': False}
+        compiled = {'library': 'controlled fixture'}
+        request = {'schema': 1, 'phase': 'namespace', 'journal': str(self.root / 'namespace'),
+                   'inputs': str(self.root / 'inputs'), 'mount': mount, 'compiled': compiled}
+        guard = MagicMock()
+        with (patch('lurker_lab.suites.macos_payload.platform.system', return_value='Darwin'),
+              patch('lurker_lab.suites.macos_payload.os.getuid', return_value=501),
+              patch('lurker_lab.suites.macos_payload.os.geteuid', return_value=501),
+              patch('lurker_lab.suites.macos_payload.load_payload_inputs') as inputs,
+              patch('lurker_lab.suites.macos_payload.NativeMountProbe') as probe,
+              patch('lurker_lab.suites.macos_payload.MountGuard', return_value=guard) as held,
+              patch('lurker_lab.suites.macos_payload.run_namespace_phase') as namespace):
+            self.assertIs(run_phase(request), namespace.return_value)
+            held.assert_called_once_with(mount['mountpoint'], mount, 501, probe=probe.return_value)
+            namespace.assert_called_once_with(guard.__enter__.return_value, inputs.return_value, 'write', request['journal'])
+            with self.assertRaisesRegex(ValueError, 'writable native mount identity'):
+                run_phase(request | {'mount': mount | {'filesystem': 'nfs'}})
+
     def test_sqlite_reopen_requires_an_admitted_apfs_mount_and_original_profile(self):
         mount = {'mountpoint': str(self.root / 'mnt'), 'volume': 'disk10s1', 'uuid': self.probe.uuid}
         Path(mount['mountpoint']).mkdir()
