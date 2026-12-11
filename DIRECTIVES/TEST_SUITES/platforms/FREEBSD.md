@@ -49,6 +49,8 @@ Standing control `freebsd-geli-zfs-native.vxpMM56K` used the native commands fro
 
 Use `--suite bsd-file-storage` for XFS and Btrfs on GELI and VeraCrypt files. Provide the [native guardian and formatters](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md). The script creates a private image for each case. It checks the live guardian, decrypted provider, filesystem UUID, and the mount ID from the held directory before payload I/O. It checks both accounts and completes the namespace sequence. Each normal close must show the original guardian's successful terminal state and provider release. The four file cases require installed-package results.
 
+Standing pilot `pilot-20261211T073301Z-6dbaadd7` used product `ff6bfb9f` and suite `b1561a7f`. B04 measured 12,838,727,680 free bytes on the build filesystem and required 13,690,208,256 bytes. It stopped before package creation. Three cases passed and 23 were blocked. The host released its lock, and offline replay reproduced all seven report files.
+
 ## V01 XFS and Btrfs partitions
 
 Use `--suite freebsd-device-storage` to run the four file cases and the four matching partition cases in one package cycle. Supply a disposable GPT data partition with 512-byte sectors. For Btrfs, the partition must be at least 4 GiB. Specify the disk serial, byte length, transport, and GPT partition UUID in the private site file. The observer checks the idle disk again before create and before each mount. It checks the original partition after each close and requires the VeraCrypt device-flush protocol for VeraCrypt. The four partition cases require installed-package results.
