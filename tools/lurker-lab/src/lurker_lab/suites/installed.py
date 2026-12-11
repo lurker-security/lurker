@@ -8,6 +8,12 @@ import re
 
 def macos_candidate(installed, state):
     transaction = installed.get("transaction")
+    if transaction is None and installed.get("existing") is True:
+        app = "/Applications/Lurker.app"
+        if installed["path"] != app + "/Contents/MacOS/lurker":
+            raise ValueError("existing Mac CLI differs from the verified application layout")
+        trusted_path(installed["path"])
+        return observe_app_files(trusted_path(app, True), installed["files"])
     owner = state.get("package_transaction", {})
     if (not isinstance(transaction, str) or re.fullmatch("[a-f0-9]{32}", transaction) is None
             or owner.get("id") != transaction or owner.get("restored") is not False

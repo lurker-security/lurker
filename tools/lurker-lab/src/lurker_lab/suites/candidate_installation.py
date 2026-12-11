@@ -4,13 +4,16 @@ import hashlib
 from pathlib import Path
 from subprocess import SubprocessError
 
-from lurker_lab.common.records import json_bytes
+from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
 from .candidates import candidate_input_path
 from .cases import Case, CaseBlocked, CaseFailed
 from .catalog import pilot_recipes
 from .deb_install import install_deb, restore_deb
 from .installed_files import observe_files
+from .installed import macos_candidate
 from .linux_install import install_linux, restore_linux
+from .macos_install import install_macos, restore_macos
+from .macos_release import AUDIT_JOBS, capture_commands, output_record, retain_uncertain, worker_argv
 from .netbsd_install import install_netbsd, restore_netbsd
 from .openbsd_install import install_openbsd, restore_openbsd
 from .pkg_install import install_pkg, restore_pkg
@@ -27,6 +30,10 @@ LAYOUTS = {
 def native_install(case, context, transaction):
     inputs, identity, state = (context[name] for name in ("inputs", "identity", "state"))
     host, lock, assets = identity.host_id, context["lock"], context["assets"]
+    if host == "macos":
+        audit_saved_dmg(case, inputs, state, assets)
+        install_macos(case, inputs, identity, state, transaction, lock, saved=True)
+        return restore_macos
     if host in {"debian", "ubuntu"}:
         install_deb(case, inputs, identity, state, assets, transaction, lock, saved=True)
         return restore_deb
@@ -42,9 +49,56 @@ def native_install(case, context, transaction):
     return restore
 
 
-def installation_check(plan, plan_sha, facts, job, host):
+def audit_saved_dmg(case, inputs, state, assets):
+    candidate = state["candidate"]
+    original, request, output, journal = [case.work / name for name in
+                                         ("dmg-inputs.json", "dmg-request.json", "dmg-result.json", "dmg-audit")]
+    atomic_json(original, candidate["dmg_inputs"])
+    parameters = {name: candidate[name] for name in ("sha256", "bytes", "version", "architecture")}
+    atomic_json(request, parameters | {"candidate": str(candidate["path"]), "inputs": str(original),
+                "inputs_sha256": sha256_file(original), "commit": inputs.product["commit"], "assets": assets})
+    result = case.operation("saved-dmg-audit", worker_argv(inputs, "macos_dmg", request, journal, output),
+                            inputs.source, inputs.environment, timeout_seconds=7200)
+    try:
+        audited = output_record(output)
+        capture_commands(case, journal, AUDIT_JOBS, "saved-dmg")
+    except (OSError, ValueError, KeyError, TypeError):
+        audited = {}
+    case.add_evidence("saved-dmg-audit-result", audited)
+    if audited.get("retained") is not False:
+        retain_uncertain(case, journal)
+    if (result["exit"] != 0 or audited.get("valid") is not True or audited.get("detached") is not True
+            or audited.get("retained") is not False or audited.get("sha256") != candidate["sha256"]
+            or audited.get("app") != str(journal / "Lurker.app")):
+        case.block("setup", {"capability": "saved-dmg-readonly-audit"})
+    state["staged"] = {"archive": candidate["path"], "kind": "macos-dmg", "sha256": candidate["sha256"],
+                       "app": journal / "Lurker.app", "files": candidate["files"],
+                       "version": candidate["version"], "observation": audited}
+
+
+def existing_installation(case, context, layout, package):
+    if layout != "macos":
+        installed = {"layout": layout, "path": LAYOUTS[layout], "sha256": package["sha256"], "files": package["files"]}
+        return installed, observe_files(package["files"], layout=layout)
+    installed = {"layout": "macos", "path": "/Applications/Lurker.app/Contents/MacOS/lurker",
+                 "sha256": package["sha256"], "files": package["files"], "existing": True}
+    try:
+        files = macos_candidate(installed, context["state"])
+    except (OSError, ValueError):
+        return installed, {"bytes_match": False, "admin_owned": False}
+    if files["bytes_match"] and files["admin_owned"]:
+        inputs = context["inputs"]
+        result = case.operation("existing-app-signature", ["/usr/bin/codesign", "--verify", "--deep", "--strict",
+                                "/Applications/Lurker.app"], inputs.source, inputs.environment, timeout_seconds=600)
+        if result["exit"] != 0 or result["retained"]:
+            case.block("setup", {"capability": "verified-existing-mac-app-signature"})
+    return installed, files
+
+
+def installation_check(plan, plan_sha, facts, job, host, version):
     """Use the native install observations without issuing a build case receipt."""
     recipe = next(item for item in pilot_recipes(host, "0" * 64) if item["id"] == "B05")
+    recipe["parameters"]["version"] = version
     creation = {"native-package-exit", "native-package-valid"}
     recipe["assertions"] = [step for step in recipe["assertions"] if step["id"] not in creation]
     row = {"key": recipe["key"], "recipe_sha256": hashlib.sha256(json_bytes(recipe)).hexdigest(),
@@ -64,20 +118,17 @@ def admit_candidate(entry, plan, plan_sha, facts, job, context, observed, measur
     if not observed["ready"]:
         return evidence | {"status": "blocked", "problem": "current setup verification failed"}, None
     host = identity.host_id
-    if host == "macos":
-        return evidence | {"status": "blocked", "problem": "saved DMG admission is unavailable"}, None
-    layout = "linux" if identity.system == "Linux" else host if host in {"netbsd", "openbsd"} else "pkg"
+    layout = "linux" if identity.system == "Linux" else host if host in {"macos", "netbsd", "openbsd"} else "pkg"
     path = Path(context["archive"]) / candidate_input_path(host, package)
     state["candidate"] = {name: package[name] for name in ("sha256", "bytes", "files", "version")}
     state["candidate"].update(package["native"], path=path)
-    case = installation_check(plan, plan_sha, facts, job, host)
+    case = installation_check(plan, plan_sha, facts, job, host, package["version"])
     restore = None
     try:
-        files = observe_files(package["files"], layout=layout)
+        installed, files = existing_installation(case, context, layout, package)
         case.add_evidence("existing-installation", files)
         if files["bytes_match"] and files["admin_owned"]:
-            state["installed"] = {"layout": layout, "path": LAYOUTS[layout],
-                                  "sha256": package["sha256"], "files": package["files"]}
+            state["installed"] = installed
             mode = "verified-in-place"
         else:
             capacity = measure_install(case.recipe)

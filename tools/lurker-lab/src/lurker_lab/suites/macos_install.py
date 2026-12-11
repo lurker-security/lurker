@@ -45,7 +45,7 @@ def cycle_macos(case, inputs, identity, state):
     return cycle_package(case, inputs, identity, state, native_action)
 
 
-def install_macos(case, inputs, identity, state, transaction_id, lock):
+def install_macos(case, inputs, identity, state, transaction_id, lock, *, saved=False):
     if identity.system != 'Darwin' or identity.host_id != 'macos':
         raise ValueError('Mac installation requires the native Mac host profile')
     source_clean(case, inputs)
@@ -78,13 +78,19 @@ def install_macos(case, inputs, identity, state, transaction_id, lock):
         case.block('setup', {'capability': 'initial-installation-restore', 'observed': prepared})
     case.check('initial-installation-restorable', prepared.get('initial', {}).get('prefix_absent') is True
                and prepared.get('initial_restored') is True)
-    case.command('native-package-exit', ['/usr/bin/hdiutil', 'verify', str(package)], inputs.source, inputs.environment)
+    if not saved:
+        case.command('native-package-exit', ['/usr/bin/hdiutil', 'verify', str(package)], inputs.source, inputs.environment)
     current = package.lstat()
     matching = (stat.S_ISREG(current.st_mode) and current.st_nlink == 1 and current.st_size == candidate['bytes']
                 and sha256_file(package) == candidate['sha256'] and prepared.get('sha256') == candidate['sha256']
                 and prepared.get('files', {}).get('bytes_match') is True and prepared.get('files', {}).get('admin_owned') is True
                 and prepared.get('prefix') == '/usr/local/share/lurker-lab/macos-apps/' + transaction_id)
-    case.check('native-package-valid', matching)
+    if saved:
+        if not matching:
+            case.cleanup = 'unknown'
+            case.block('setup', {'capability': 'verified-saved-dmg', 'problem': 'prepared app differs from the saved candidate'})
+    else:
+        case.check('native-package-valid', matching)
     state['candidate'] = candidate | {'path': package}
     state.setdefault('artifacts', []).append({'name': 'B05-native-dmg', 'kind': 'package', 'sha256': candidate['sha256'], 'bytes': candidate['bytes']})
     case.artifact_sha256 = candidate['sha256']

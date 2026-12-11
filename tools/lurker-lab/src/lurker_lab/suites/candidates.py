@@ -10,7 +10,7 @@ from .schema import digest, evidence_path, fields, integer, schema, slug, text
 
 NATIVE_FIELDS = (
     "architecture", "distribution", "glibc_floor", "abi", "altabi", "system",
-    "osreldate", "release", "dependencies", "source_commit", "pkgtools_version", "wantlibs", "native",
+    "osreldate", "release", "dependencies", "source_commit", "pkgtools_version", "wantlibs", "native", "dmg_inputs",
 )
 
 
@@ -43,6 +43,9 @@ def record_installed_package(case, identity, profile_sha256, state):
         raise ValueError("verified installation differs from the saved package")
     path = Path(candidate["path"]).relative_to(case.result_root).as_posix()
     plan = case.plan
+    native = {name: candidate[name] for name in NATIVE_FIELDS if name in candidate}
+    if identity.system == "Darwin":
+        native["dmg_inputs"] = state["staged"]["inputs"]
     record = package_record({
         "schema": 1, "host": identity.host_id, "os": identity.system,
         "release": identity.release, "arch": identity.arch, "round": plan["round"],
@@ -50,7 +53,7 @@ def record_installed_package(case, identity, profile_sha256, state):
         "product_tree": plan["product_tree"], "suite_commit": plan["suite_commit"],
         "profile_sha256": profile_sha256, "path": path, "sha256": candidate["sha256"],
         "bytes": candidate["bytes"], "version": candidate["version"], "files": installed["files"],
-        "native": {name: candidate[name] for name in NATIVE_FIELDS if name in candidate},
+        "native": native,
     })
     case.add_evidence("reusable-package", record)
 
