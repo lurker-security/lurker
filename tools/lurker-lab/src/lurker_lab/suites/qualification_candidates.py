@@ -41,6 +41,7 @@ SELECTION_HOSTS = {
     "netbsd-wedge": {"netbsd"},
     "dragonfly-abi": {"dragonflybsd"},
     "dragonfly-platform": {"dragonflybsd"},
+    "dragonfly-device": {"dragonflybsd"},
     "dragonfly-luks1-metadata": {"dragonflybsd"},
     "dragonfly-disk-metadata": {"dragonflybsd"},
     "macos-images": {"macos"},

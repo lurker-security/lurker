@@ -38,6 +38,7 @@ from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI, run_dragonfly_abi
 from .dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32, dragonfly_fat32_case
 from .dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT, dragonfly_go_replacement_case
 from .bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_case
+from .dragonfly_partition_case import dragonfly_partition_case
 from .dragonfly_luks1_case import dragonfly_luks1_profile_case
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .linux_smoke import cli_smoke
@@ -298,6 +299,9 @@ def execute_case(case, context):
     if operation == BSD_VERACRYPT_KEYFILE:
         return bsd_veracrypt_keyfile_case(case, inputs, identity, state, context['lock'])
     if operation == BSD_VERACRYPT_PROFILE:
+        if case.recipe['parameters'].get('assigned_partition') is True:
+            return dragonfly_partition_case(case, inputs, identity, state, context['archive'], context['lock'],
+                                            context['assigned_devices'])
         if case.recipe['id'] in {'V01', 'Y01', 'Y02'}:
             return bsd_veracrypt_lifecycle_case(case, inputs, identity, state, context['archive'], context['lock'])
         return bsd_veracrypt_profile_case(case, inputs, identity, state, context['lock'])

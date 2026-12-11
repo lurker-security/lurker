@@ -37,31 +37,38 @@ def dragonfly_veracrypt_lifecycle_recipe(identifier='Y01'):
     return bsd_veracrypt_lifecycle_recipe('dragonflybsd', identifier)
 
 
-def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None):
+def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, assigned=False):
     if identifier != 'V01' and (host != 'dragonflybsd' or identifier not in {'Y01', 'Y02'}):
         raise ValueError('VeraCrypt requires its assigned BSD file lifecycle')
     if filesystem is not None and (identifier != 'V01' or filesystem != 'ufs1' or host not in {'freebsd', 'openbsd'}):
         raise ValueError('VeraCrypt requires its assigned native BSD filesystem')
+    if assigned and (host != 'dragonflybsd' or identifier not in {'V01', 'Y02'} or filesystem is not None):
+        raise ValueError('VeraCrypt requires its assigned DragonFly HAMMER2 partition case')
     recipe = bsd_veracrypt_profile_recipe(host, 'aes', 'passphrase')
     system, default_filesystem = ROUTES[host]
     recipe.update(id=identifier, key=recipe['key'].replace('/V09/', f'/{identifier}/'),
                   suite='storage' if identifier == 'V01' else 'platform', timeout_seconds=2400)
     recipe['parameters']['inputs'] = storage_sources()
+    if assigned:
+        recipe.update(key=recipe['key'].replace('/inner/file/', '/inner/device/'), fixture='assigned-gpt-partition')
+        recipe['parameters']['assigned_partition'] = True
     if filesystem is not None:
         recipe['key'] = recipe['key'].replace(f'/{default_filesystem}/', f'/{filesystem}/')
         recipe['parameters']['filesystem_option'] = filesystem
     inner = filesystem or default_filesystem
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable', 'session-baseline-readable',
                                          'pinned-inputs-match', 'create-terminal-protocol')]
+    if assigned:
+        checks.insert(1, assertion('assigned-partition-admitted'))
     checks.extend((assertion('create-exit', 0), assertion('created-source-owned'), assertion('create-left-no-attachment')))
-    if system == 'DragonFly':
+    if system == 'DragonFly' and not assigned:
         checks.append(assertion('native-encryption-profile-match'))
     for phase in ('write', 'append', 'verify'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-original-' + inner + '-mount')))
         if system != 'DragonFly' and phase == 'write':
             checks.append(assertion('native-encryption-profile-match'))
-        if identifier == 'Y02':
+        if identifier == 'Y02' or assigned:
             checks.append(assertion(phase + '-hammer2-data-cluster-stable'))
         checks.extend(assertion(f'payload-{phase}-{action}') for action in payload_actions(phase))
         if identifier != 'Y01' and phase == 'write':
@@ -76,6 +83,14 @@ def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None):
 
 
 class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
+    def create_source(self, secret, filesystem_option):
+        self.source.parent.mkdir(mode=0o700)
+        options = ['--filesystem', filesystem_option] if filesystem_option is not None else []
+        return self.terminal('create', 'create', ['--cipher', 'aes', *options, self.source, '0.5'], secret)
+
+    def lifecycle_header_digests(self, label):
+        return self.header_digests()
+
     def read_mount_as_administrator(self, path):
         if path != self.mountpoint:
             raise ValueError('BSD statfs requires the original VeraCrypt mountpoint')
@@ -153,6 +168,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         identifier = case.recipe['id']
         system, default_filesystem = ROUTES[self.identity.host_id]
         filesystem_option = case.recipe['parameters'].get('filesystem_option')
+        assigned = case.recipe['parameters'].get('assigned_partition', False)
         inner = filesystem_option or default_filesystem
         payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, self.archive)))
         _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
@@ -163,16 +179,14 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         self.point = Path(self.mountpoint)
         self.mount_observations = 0
         secret = secrets.token_urlsafe(24).encode('ascii')
-        self.source.parent.mkdir(mode=0o700)
-        options = ['--filesystem', filesystem_option] if filesystem_option is not None else []
-        created = self.terminal('create', 'create', ['--cipher', 'aes', *options, self.source, '0.5'], secret)
+        created = self.create_source(secret, filesystem_option)
         case.check('create-exit', created['exit'])
         self.original = self.source_record()
         case.check('created-source-owned', True)
         case.check('create-left-no-attachment', self.released('created'))
-        header_digests = self.header_digests()
+        header_digests = self.lifecycle_header_digests('before-payload')
         expected = case.recipe['parameters']['native_profile']
-        if system == 'DragonFly':
+        if system == 'DragonFly' and not assigned:
             regions = read_veracrypt_header_regions(self.source, self.header_identity())
             profiles = native_header_profiles(regions, 'aes', secret, self.header_library)
             case.add_evidence('native-encryption-profile', profiles)
@@ -196,7 +210,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
                 profile = self.native_profile()
                 case.add_evidence('native-encryption-profile', profile)
                 case.check('native-encryption-profile-match', profile == expected)
-            if identifier == 'Y02':
+            if identifier == 'Y02' or assigned:
                 cluster = self.hammer2_cluster(phase)
                 case.add_evidence(phase + '-hammer2-data', {'cluster_uuid': cluster, 'filesystem_uuid': filesystem['id']})
                 case.check(phase + '-hammer2-data-cluster-stable', mount['source'].endswith('@DATA')
@@ -212,7 +226,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
             case.check(phase + '-released', self.released(phase + '-closed'))
             self.volume = None
-        case.check('original-headers-preserved', self.header_digests() == header_digests)
+        case.check('original-headers-preserved', self.lifecycle_header_digests('after-payload') == header_digests)
         installed = installed_package_unchanged(self.package)
         case.add_evidence('installed-source-final', installed)
         case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])

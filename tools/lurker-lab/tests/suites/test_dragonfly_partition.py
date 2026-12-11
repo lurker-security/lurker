@@ -1,8 +1,11 @@
 """Verify stock DragonFly GPT identifiers and their independent kernel geometry."""
 
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from lurker_lab.suites.dragonfly_partition import dragonfly_disk_geometry, dragonfly_disk_unit, dragonfly_gpt_partition
+from lurker_lab.suites.dragonfly_partition_case import DragonFlyVeraCryptPartition
 from lurker_lab.suites.dragonfly_partition_guard import administrator_dragonfly_partition_source, dragonfly_open_device
 
 
@@ -61,3 +64,12 @@ class DragonFlyPartitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dragonfly_open_device(header + native.replace(':0', '-0'), whole)
         compile(administrator_dragonfly_partition_source(), 'DragonFly partition guard', 'exec')
+
+    def test_create_uses_the_admitted_partition_and_default_hammer2(self):
+        lifecycle = object.__new__(DragonFlyVeraCryptPartition)
+        lifecycle.source = Path(DATA)
+        with patch.object(lifecycle, 'terminal') as terminal:
+            lifecycle.create_source(b'private', None)
+            terminal.assert_called_once_with('create', 'create', ['--cipher', 'aes', '--force', Path(DATA)], b'private')
+            with self.assertRaises(ValueError):
+                lifecycle.create_source(b'private', 'ufs1')

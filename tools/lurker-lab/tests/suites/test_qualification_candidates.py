@@ -305,6 +305,18 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn('verify-hammer2-data-cluster-stable', checks)
         device = file['key'].replace('/inner/file/', '/inner/device/')
         self.assertIn('1 DragonFly Y02 HAMMER2 routes, starting with ' + device, other_qualification_gaps(rows))
+        catalog, partitions = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
+        assigned = [row for row in partitions if row['id'] in {'V01', 'Y02'}]
+        self.assertEqual([row['key'] for row in assigned], [device.replace('/Y02/', '/V01/'), device])
+        for row in assigned:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
+            self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            checks = row['assertions']
+            self.assertLess(checks.index('assigned-partition-admitted'), checks.index('create-exit'))
+            self.assertLess(checks.index('write-hammer2-data-cluster-stable'), checks.index('namespace-create-file'))
+            self.assertIn('original-headers-preserved', checks)
 
     def test_dragonfly_y01_veracrypt_requires_its_original_native_profile_and_payload(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
@@ -732,7 +744,7 @@ class QualificationCandidateTests(unittest.TestCase):
                      for row in rows]
         self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
         self.assertIn("platform procedures, starting with dragonflybsd/Y04", gaps)
-        self.assertIn("DragonFly Y02 HAMMER2 routes, starting with dragonflybsd/Y02/veracrypt/hammer2/inner/device/", gaps)
+        self.assertNotIn("DragonFly Y02 HAMMER2 routes", gaps)
         self.assertNotIn('DragonFly Y01 file routes', gaps)
         self.assertNotIn('Linux L05 UFS2 routes', gaps)
         missing_ufs2_directory = 'archlinux/L05/cryfs/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
