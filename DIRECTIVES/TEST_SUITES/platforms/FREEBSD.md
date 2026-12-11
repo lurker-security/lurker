@@ -27,6 +27,14 @@ Stock FreeBSD repeat `pilot-20261211T010024Z-75b20ac4` used the same product and
 
 Stock FreeBSD repeat `pilot-20261211T014014Z-b2af1bee` used product `ff6bfb9f` and suite `40706b2a`. All twelve cases passed. GELI and VeraCrypt passed the complete file sequence on UFS1 and UFS2, including the rename checks and final hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
 
+## V02 exFAT and NTFS backing
+
+Use `--suite bsd-directory-storage` for CryFS, gocryptfs, and Cryptomator on exFAT and NTFS. Provide the native formatter and FUSE mount tool for each filesystem. Each case creates a private 512 MiB memory-disk image. The script compares the GEOM backing identity, native mount and original volume serial on each open. It runs the fixed file and namespace sequence inside the directory vault. It checks access for both accounts and tests normal close before it releases the backing memory disk.
+
+The stock FreeBSD backing control verified both volume serials, the login ownership and mode of the mounted directories, and the repeated native observations. Both memory disks retired normally. The installed directory vault cases require a native package run.
+
+## Platform cases
+
 | ID | Procedure | Required result |
 | --- | --- | --- |
 | F01 | Inspect a new GELI provider for each of XFS, Btrfs and UFS2. | Require 512-byte sectors for XFS/Btrfs and 4096 for UFS2. Verify AES-XTS and the fixed password iteration count. |
