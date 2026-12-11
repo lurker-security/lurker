@@ -1,6 +1,7 @@
 """Check native Xcode tools and retain a required console installation step."""
 
 from pathlib import Path
+import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_lab.common.ssh import RemoteCommandError, RemoteError
@@ -24,9 +25,17 @@ printf 'developer\t%s\nsdk\t%s\ncompiler\t%s\nready\t%s\n' "$developer" "$sdk" "
 
 
 def inspect(transport):
-    result = transport.shell(PROBE)
+    return parse_probe(transport.shell(PROBE).stdout)
+
+
+def inspect_local():
+    result = subprocess.run(["/bin/sh", "-c", PROBE], capture_output=True, timeout=30, check=True)
+    return parse_probe(result.stdout)
+
+
+def parse_probe(output):
     values = {}
-    for line in result.stdout.decode().splitlines():
+    for line in output.decode().splitlines():
         name, separator, value = line.partition("\t")
         if not separator or name in values or name not in ("developer", "sdk", "compiler", "ready"):
             raise RemoteError("malformed Xcode bootstrap observation")

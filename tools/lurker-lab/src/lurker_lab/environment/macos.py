@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 
+from . import xcode_bootstrap
 from .probes import capability
 
 
@@ -23,10 +24,10 @@ def administrator_file(path):
 
 def capabilities(identity):
     records = []
-    status, developer = observed_command(["/usr/bin/xcode-select", "-p"])
-    ready = status == 0 and Path(developer).is_dir()
-    records.append(capability("macos.xcode-tools", {"selected": True}, {"exit": status, "path": developer}, ready,
-                              "Install and approve the Xcode command line tools on the console."))
+    xcode = xcode_bootstrap.inspect_local()
+    records.append(capability("macos.xcode-tools", {"ready": "yes"}, xcode, xcode["ready"] == "yes",
+                              "Complete Xcode tools installation and console approvals. "
+                              "Verify the macOS SDK and clang with xcrun."))
     for name, path in {
         "macfuse": "/Library/Filesystems/macfuse.fs/Contents/Resources/mount_macfuse",
         "fuse-t": "/Library/Application Support/fuse-t/bin/go-nfsv4-1.2.9",
