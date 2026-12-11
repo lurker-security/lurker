@@ -19,7 +19,11 @@ Keep each stock image receipt and the full tool output in the lab records. The d
 
 FreeBSD and NetBSD started without Git and Python. Native bootstrap installed both tools. Each listed host made zero changes during Repeat Apply and Verify. The Debian, NetBSD, and OpenBSD records include the preserved tracked local edit. The Linux and DragonFly BSD records include the results of optional kernel and encryption capability checks. Review the host rows in the [completion checklist](../TEST_SUITES/COMPLETION_CHECKLIST.md) for the native package results and open prerequisites.
 
-The standing arm64 Mac passed the DMG package cycle. Clean Mac setup and operator approvals remain open.
+### arm64 macOS first Apply
+
+A clean arm64 guest booted macOS 27.2.1, build `26B131`, from an Apple restore image with SHA-256 prefix `233e85a09887579d`. The coordinator verified SSH key access and passwordless sudo. The test account had an active graphical login. The guest started without Xcode Command Line Tools or Homebrew.
+
+Apply `20261211T233240Z-ecd7b4e1` verified that the SDK and compiler were absent. It requested Command Line Tools installation with `xcode-select --install` and kept the operation ready to resume. The standing arm64 Mac has separate passing DMG package-cycle evidence. The clean guest still needs a completed Apply, Repeat Apply, and Verify.
 
 ## Repeat after qualification
 
