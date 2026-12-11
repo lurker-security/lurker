@@ -18,6 +18,7 @@ from .linux_directory_duplicate import linux_directory_duplicate_recipe
 from .linux_directory_refusal import linux_directory_refusal_recipe
 from .linux_directory_wrong_credential import linux_directory_wrong_credential_recipe
 from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
+from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe)
 from .dragonfly_preferences import dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
@@ -378,6 +379,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'freebsd':
                 additions.extend(freebsd_directory_lifecycle_recipe(backend, filesystem)
                                  for filesystem in ('ufs1', 'ufs2') for backend in FREEBSD_PREFERENCES_BACKENDS)
+                additions.extend(freebsd_directory_lifecycle_recipe(backend, filesystem)
+                                 for filesystem in FREEBSD_FUSE_BACKINGS for backend in DIRECTORY_ENGINES)
             elif host == 'dragonflybsd':
                 additions.append(dragonfly_go_replacement_recipe())
                 additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)

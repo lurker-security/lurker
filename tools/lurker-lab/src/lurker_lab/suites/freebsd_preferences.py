@@ -1,4 +1,4 @@
-"""Run installed directory engines on their assigned plain FreeBSD UFS backing."""
+"""Run installed directory engines on their assigned plain FreeBSD backing."""
 
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ from .directory_preferences import (DirectoryPreferences, case_sessions, directo
                                     registered_native_mount_matches,
                                     writable_freebsd_preferences_mount)
 from .freebsd_backing_case import PEFS_TOOLS
-from .freebsd_plain_ufs2 import administrator_plain_ufs2_source
+from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS, FREEBSD_PLAIN_BACKINGS, administrator_plain_ufs2_source
 from .freebsd_state import storage_restored
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
@@ -38,11 +38,12 @@ def freebsd_preferences_recipe(backend):
 
 
 def freebsd_directory_lifecycle_recipe(backend, filesystem='ufs2'):
-    if filesystem not in ('ufs1', 'ufs2') or backend not in BACKENDS:
-        raise ValueError('FreeBSD V02 requires a native UFS backing and its assigned engine')
+    if (filesystem not in FREEBSD_PLAIN_BACKINGS or backend not in BACKENDS
+            or backend == 'pefs' and filesystem in FREEBSD_FUSE_BACKINGS):
+        raise ValueError('FreeBSD V02 requires an admitted backing and its assigned engine')
     base = directory_preferences_recipe('freebsd', backend, filesystem, OPERATION)
     recipe = bsd_directory_lifecycle_recipe(base)
-    if filesystem == 'ufs1':
+    if filesystem != 'ufs2':
         recipe['parameters']['filesystem'] = filesystem
     return recipe
 
@@ -77,6 +78,10 @@ class FreeBSDPreferences(DirectoryPreferences):
             if self.backend == 'pefs':
                 for name in PEFS_TOOLS:
                     administrator_file(name)
+            if self.filesystem in FREEBSD_FUSE_BACKINGS:
+                formatter, mounter = FREEBSD_FUSE_BACKINGS[self.filesystem]
+                for name in (formatter[0], mounter, '/usr/sbin/fstyp'):
+                    administrator_file(name)
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'freebsd.{self.filesystem}-preferences-tools', 'problem': str(error)})
         self.program = administrator_plain_ufs2_source(self.filesystem)
@@ -95,10 +100,19 @@ class FreeBSDPreferences(DirectoryPreferences):
 
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
+        backing = self.backing['backing']
+        if self.filesystem in FREEBSD_FUSE_BACKINGS:
+            native = self.probe.read_mount(backing['row']['target'])
+            if (native['source'] != backing['row']['source'] or native['filesystem'] != 'fusefs'
+                    or native['readonly'] is not False or native['root'] != backing['root']):
+                raise ValueError('FreeBSD backing descriptor differs from the original writable FUSE mount')
+            backing_id = native['mount_id']
+        else:
+            backing_id = backing['superblock']['mount_id']
         if (self.cipher is None or mount_root_metadata(self.vault.lstat()) != self.cipher
                 or current['root']['uid'] != self.identity.uid
                 or not writable_freebsd_preferences_mount(current, self.backend)
-                or current['mount_id'] == self.backing['backing']['superblock']['mount_id']):
+                or current['mount_id'] == backing_id):
             raise ValueError('FreeBSD plaintext mount differs from the original directory vault')
         if self.backend == 'pefs':
             if current['source'] != str(self.vault):
