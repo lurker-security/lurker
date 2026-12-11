@@ -44,7 +44,7 @@ def verify_bsd_vault_namespace(lifecycle, mount, payloads, label, *, inner_files
                    and entries[index]['id'] == action and entries[index]['status'] == 'PASS')
 
 
-def verify_bsd_vault_access(lifecycle, mount, payloads, *, file_modes=(0o100600,)):
+def verify_bsd_vault_access(lifecycle, mount, payloads, *, file_modes=(0o100600,), trusted_parent=False):
     case = lifecycle.case
     with MountGuard(lifecycle.mountpoint, mount, lifecycle.identity.uid, lifecycle.probe) as guard:
         snapshot = protected_payload_snapshot(guard, payloads, 'verify')
@@ -54,7 +54,7 @@ def verify_bsd_vault_access(lifecycle, mount, payloads, *, file_modes=(0o100600,
         case.add_evidence('bsd-owner-payload', snapshot)
         case.check('bsd-owner-access', snapshot['all_bytes_match'] and private
                    and all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode')))
-        denied = observe_unrelated_directory(lifecycle, pwd.getpwnam('nobody'))
+        denied = observe_unrelated_directory(lifecycle, pwd.getpwnam('nobody'), trusted_parent=trusted_parent)
         case.check('bsd-unrelated-access-denied', denied and guard.check(writable=True) == mount,
                    failure_reason='timeout' if case.retained else 'assertion')
         case.add_evidence('bsd-filesystem-features', {

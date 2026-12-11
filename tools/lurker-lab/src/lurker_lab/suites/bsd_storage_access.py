@@ -107,7 +107,7 @@ def probe_bsd_access(request):
         os.close(descriptor)
 
 
-def probe_bsd_directory_access(request, *, mount_leaf='mount'):
+def probe_bsd_directory_access(request, *, mount_leaf='mount', trusted_parent=False):
     import os
     import pwd
 
@@ -120,8 +120,9 @@ def probe_bsd_directory_access(request, *, mount_leaf='mount'):
     descriptor = os.open('.', flags)
     try:
         expected = mount_root_metadata(os.fstat(descriptor))
-        if expected != request['parent'] or expected['uid'] != owner['uid'] or expected['mode'] != 0o40711:
-            raise ValueError('BSD directory access requires the assigned temporary traversal directory')
+        required = (0, 0o40755) if trusted_parent else (owner['uid'], 0o40711)
+        if expected != request['parent'] or (expected['uid'], expected['mode']) != required:
+            raise ValueError('BSD directory access requires the assigned traversal directory')
         foreign = pwd.getpwnam('nobody')
         if foreign.pw_uid in {0, owner['uid']} or foreign.pw_gid in {0, expected['gid']}:
             raise ValueError('BSD directory access requires a distinct unprivileged account')
@@ -135,11 +136,13 @@ def probe_bsd_directory_access(request, *, mount_leaf='mount'):
         os.close(descriptor)
 
 
-def administrator_bsd_access_source(system, *, directory=False, mount_leaf='mount'):
+def administrator_bsd_access_source(system, *, directory=False, mount_leaf='mount', trusted_parent=False):
     if system not in BASES and (system != 'Darwin' or not directory):
         raise ValueError('BSD access requires an assigned file fixture')
     if mount_leaf not in ('mount', 'mnt') or not directory and mount_leaf != 'mount':
         raise ValueError('BSD access requires its fixed plaintext directory name')
+    if trusted_parent and (system != 'FreeBSD' or not directory or mount_leaf != 'mount'):
+        raise ValueError('administrator-owned directory access requires the assigned FreeBSD guardian fixture')
     if system == 'Darwin':
         authority = (macos_guard.trusted_path, macos_guard.boot_fields, macos_guard.guard_owner)
     else:
@@ -148,6 +151,8 @@ def administrator_bsd_access_source(system, *, directory=False, mount_leaf='moun
         authority = (guards.root_path, *boot, guards.guard_owner)
     probe = probe_bsd_directory_access if directory else probe_bsd_access
     arguments = f'load_json(raw), mount_leaf={mount_leaf!r}' if directory else 'load_json(raw)'
+    if trusted_parent:
+        arguments += ', trusted_parent=True'
     functions = (unique_object, reject_constant, load_json, *authority,
                  mount_root_metadata, drop_control_user, process_groups, bsd_access_record, probe)
     source = ('import json,sys\n' + f'BASE = {BASES.get(system)!r}\nACTIONS = {ACTIONS!r}\nPAYLOAD_DIRECTORY = {PAYLOAD_DIRECTORY!r}\n'

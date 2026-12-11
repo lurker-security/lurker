@@ -91,3 +91,12 @@ class BSDStorageAccessTests(unittest.TestCase):
         self.assertTrue(unrelated_bsd_access_denied(result, parent, 123, 124, allow_root_read=True))
         exposed = result | {'observations': observations | {'open-page-read': 0}}
         self.assertFalse(unrelated_bsd_access_denied(exposed, parent, 123, 124, allow_root_read=True))
+
+    def test_administrator_owned_traversal_mode_is_specific_to_the_freebsd_guardian(self):
+        source = administrator_bsd_access_source('FreeBSD', directory=True, trusted_parent=True)
+        compile(source, '<freebsd-guardian-directory-access>', 'exec')
+        self.assertIn("probe_bsd_directory_access(load_json(raw), mount_leaf='mount', trusted_parent=True)", source)
+        self.assertIn('Unrelated user did not read the assigned traversal control', source)
+        for system, directory in (('Darwin', True), ('OpenBSD', True), ('FreeBSD', False)):
+            with self.subTest(system=system, directory=directory), self.assertRaises(ValueError):
+                administrator_bsd_access_source(system, directory=directory, trusted_parent=True)

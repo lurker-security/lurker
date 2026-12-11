@@ -399,7 +399,7 @@ class FreeBSDVaultStorage:
                 verify_bsd_vault_namespace(self, mount, payloads, f'{self.route}-namespace', inner_filesystem=self.filesystem)
             elif phase == 'verify':
                 modes = (0o100600, 0o100700) if self.filesystem in FREEBSD_FUSE_FILESYSTEMS else (0o100600,)
-                verify_bsd_vault_access(self, mount, payloads, file_modes=modes)
+                verify_bsd_vault_access(self, mount, payloads, file_modes=modes, trusted_parent=not self.native_partition)
             case.check(phase + '-volume-before-close', self.observe(phase + '-preclose') == binding
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.check(f'{phase}-{self.route}-close-proven', self.close(phase + '-close'))

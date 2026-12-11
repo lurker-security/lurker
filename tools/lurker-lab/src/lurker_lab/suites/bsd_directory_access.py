@@ -14,26 +14,28 @@ from .mounted_namespace import protected_payload_snapshot
 from .payload_inputs import load_payload_inputs
 
 
-def observe_unrelated_directory(lifecycle, user, *, allow_root_read=False):
+def observe_unrelated_directory(lifecycle, user, *, allow_root_read=False, trusted_parent=False):
     case = lifecycle.case
     parent = lifecycle.point.parent
     leaf = lifecycle.point.name
-    program = administrator_bsd_access_source(lifecycle.identity.system, directory=True, mount_leaf=leaf)
+    program = administrator_bsd_access_source(lifecycle.identity.system, directory=True, mount_leaf=leaf,
+                                             trusted_parent=trusted_parent)
     held = open_mount_directory(str(parent))
     marker = 'traversal-control'
     original_marker = None
     try:
         info = os.fstat(held)
-        if (info.st_uid != lifecycle.identity.uid or info.st_mode != 0o40700
-                or os.listdir(held) != [leaf]):
+        required = (0, 0o40755, {leaf, marker}) if trusted_parent else (lifecycle.identity.uid, 0o40700, {leaf})
+        if (info.st_uid, info.st_mode, set(os.listdir(held))) != required:
             raise ValueError('BSD directory access requires the original private mount parent')
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
-        descriptor = os.open(marker, flags, 0o644, dir_fd=held)
-        with os.fdopen(descriptor, 'wb') as stream:
-            original_marker = os.fstat(stream.fileno())
-            stream.write(TRAVERSAL_CONTROL)
-            os.fchmod(stream.fileno(), 0o644)
-        os.fchmod(held, 0o711)
+        if not trusted_parent:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+            descriptor = os.open(marker, flags, 0o644, dir_fd=held)
+            with os.fdopen(descriptor, 'wb') as stream:
+                original_marker = os.fstat(stream.fileno())
+                stream.write(TRAVERSAL_CONTROL)
+                os.fchmod(stream.fileno(), 0o644)
+            os.fchmod(held, 0o711)
         expected = mount_root_metadata(os.fstat(held))
         sudo = [lifecycle.sudo, '-n', '--'] if isinstance(lifecycle.sudo, str) else lifecycle.sudo
         command = [*sudo, lifecycle.admin, '-I', '-S', '-B', '-c', program]

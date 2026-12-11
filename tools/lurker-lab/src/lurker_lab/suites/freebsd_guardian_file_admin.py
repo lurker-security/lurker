@@ -14,6 +14,7 @@ import sys
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_reader_admin import bounded_regular_file, hash_file
+from .bsd_storage_access import TRAVERSAL_CONTROL
 from .bundles import load_json
 from .freebsd_backing_admin import CLI, ENVIRONMENT, PDF_BYTES, PDF_SHA256, stage_backing_inputs
 from .freebsd_fstat import freebsd_fstat_empty
@@ -176,7 +177,14 @@ def administer_guardian_storage(directory, request, claim):
         account = pwd.getpwuid(owner["uid"])
         for path in (work, plain, target):
             path.mkdir(mode=0o700)
-            os.chown(path, account.pw_uid, account.pw_gid)
+            if path == plain and request["filesystem"] in FILE_SIZES:
+                # The guardian requires administrator-controlled ancestors above its caller-owned mount leaf.
+                path.chmod(0o755)
+                with (path / "traversal-control").open("xb") as marker:
+                    marker.write(TRAVERSAL_CONTROL)
+                    os.fchmod(marker.fileno(), 0o644)
+            else:
+                os.chown(path, account.pw_uid, account.pw_gid)
         with record_path.open("x") as stream:
             os.fchmod(stream.fileno(), 0o600)
             json.dump({"claim": claim, "layout": layout()}, stream, sort_keys=True)
@@ -279,7 +287,8 @@ def administer_guardian_file(request):
 
 def administrator_guardian_file_source():
     constants = {key: globals()[key] for key in ("CLI", "ENVIRONMENT", "PDF_BYTES", "PDF_SHA256", "OBSERVER", "PARTITION_OBSERVER", "SCRIPTS",
-                                                    "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "NATIVE_PARTITIONS", "STORAGE_ACTIONS", "READ_RECEIPT")}
+                                                    "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "NATIVE_PARTITIONS",
+                                                    "STORAGE_ACTIONS", "READ_RECEIPT", "TRAVERSAL_CONTROL")}
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, hash_file, stage_backing_inputs, freebsd_fstat_empty, guardian_file_request,
                  guardian_native, original_partition, choose_partition, guardian_refs_absent, guardian_receipt,
