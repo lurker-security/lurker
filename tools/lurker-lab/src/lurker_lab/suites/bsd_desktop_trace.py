@@ -321,7 +321,11 @@ def root_trace():
     def decode(path):
         if not 0 < path.stat().st_size < limit:
             raise ValueError('native trace exceeds its allowed size')
-        options = ('-H',) if not separate or openbsd else ()
+        if openbsd:
+            # Friendly syscall decoding can add unprefixed argument lines.
+            options = ('-H', '-n', '-t', trace_points)
+        else:
+            options = ('-H',) if not separate else ()
         return command(kdump, *options, '-f', path).decode('ascii')
 
     try:
