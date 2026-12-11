@@ -101,7 +101,7 @@ static int linux_create_state(Display *display, Window window, XWindowAttributes
 
 typedef struct { int light, selected, lock_enabled; const char *volume, *unlock; } ManageState;
 
-static int linux_manage_state(Display *display, Window window, XWindowAttributes *attributes, ManageState *state) {
+static int manage_view_state(Display *display, Window window, XWindowAttributes *attributes, ManageState *state, int netbsd) {
     *state = (ManageState){0, 0, 0, "unrecognized", "unavailable"};
     if (attributes->visual->class != TrueColor || attributes->width != 1340 || attributes->height != 860) return 0;
     ColorCounts palette, selected, icon, rw, second, lock, background, unlock;
@@ -117,12 +117,14 @@ static int linux_manage_state(Display *display, Window window, XWindowAttributes
             || !colors(display, window, 412, 236, 12, 18, &second)
             || !colors(display, window, 1008, 234, 6, 16, &lock)
             || !colors(display, window, 1000, 220, 6, 16, &background)) return 0;
+    if (netbsd && icon.white != 60 && icon.red == 0
+            && !colors(display, window, 412, 176, 12, 18, &icon)) return 0;
     if (second.red != 0) return 0;
     if (icon.neutral == 216 && icon.white == 60 && rw.green == 0 && lock.red == 0) {
         state->volume = "empty";
         /* Read this fill only in the empty top-position profile. The same
            coordinates can belong to an editable field in another layout. */
-        if (!colors(display, window, 986, 798, 6, 16, &unlock)) return 0;
+        if (!colors(display, window, 986, netbsd ? 780 : 798, 6, 16, &unlock)) return 0;
         if (unlock.red >= 90 && unlock.neutral < 90) state->unlock = "enabled";
         else if (unlock.neutral >= 90 && unlock.white < 12) state->unlock = "disabled";
     } else if (icon.red >= 32 && rw.green >= 20) {
@@ -187,7 +189,8 @@ int main(int argc, char **argv) {
     int ready = !strcmp(argv[1], "ready"), close_window = !strcmp(argv[1], "close");
     int identity = !strcmp(argv[1], "identity");
     int create_state = !strcmp(argv[1], "linux-create-state");
-    int manage_state = !strcmp(argv[1], "linux-manage-state");
+    int netbsd_manage = !strcmp(argv[1], "netbsd-manage-state");
+    int manage_state = !strcmp(argv[1], "linux-manage-state") || netbsd_manage;
     if ((!ready && !close_window && !identity && !create_state && !manage_state && strcmp(argv[1], "snapshot"))
             || (ready && argc != 2) || ((close_window || identity || create_state || manage_state) && argc != 3)
             || (!ready && !close_window && !identity && !create_state && !manage_state && argc != 4)) return 64;
@@ -212,7 +215,7 @@ int main(int argc, char **argv) {
     CreateState state = {0, 0, 0, "unrecognized"};
     ManageState manage = {0, 0, 0, "unrecognized", "unavailable"};
     int completed = create_state ? linux_create_state(display, window, &attributes, &state)
-        : manage_state ? linux_manage_state(display, window, &attributes, &manage)
+        : manage_state ? manage_view_state(display, window, &attributes, &manage, netbsd_manage)
         : identity ? 1 : close_window ? ordinary_close(display, window)
         : snapshot(display, window, &attributes, argv[3]);
     printf("{\"found\":true,\"pid\":%lu,\"window\":\"0x%lx\",\"visible\":true,"

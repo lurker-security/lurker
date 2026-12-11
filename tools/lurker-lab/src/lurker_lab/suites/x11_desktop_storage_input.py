@@ -90,8 +90,9 @@ class X11DesktopStorageInput:
 
     def _manage(self, volumes, unlock=None):
         deadline, consecutive, previous = time.monotonic() + self.timeout, 0, None
+        observe = self.owner.netbsd_manage_state if self.system == 'NetBSD' else self.owner.linux_manage_state
         while time.monotonic() < deadline:
-            state = self.owner.linux_manage_state()
+            state = observe()
             matches = (state['light_palette'] is True and state['manage_selected'] is True
                        and state['volume_state'] in volumes and (unlock is None or state['unlock_state'] == unlock)
                        and state['lock_enabled'] == (state['volume_state'] == 'one-rw-expanded'))
@@ -135,12 +136,13 @@ class X11DesktopStorageInput:
             self.source_activated = True
         else:
             self._manage({'empty'}, 'disabled')
-        _field(self.owner, 600, 492, self._image)
-        _field(self.owner, 600, 630, self._secret)
-        _field(self.owner, 600, 744, self._mount)
+        image_y, secret_y, mount_y, unlock_y = (500, 602, 722, 788) if self.system == 'NetBSD' else (492, 630, 744, 806)
+        _field(self.owner, 600, image_y, self._image)
+        _field(self.owner, 600, secret_y, self._secret)
+        _field(self.owner, 600, mount_y, self._mount)
         before = self._manage({'empty'}, 'enabled')
         self.execution.phase(action)
-        self.owner.dispatch({'action': 'click', 'x': 1070, 'y': 806})
+        self.owner.dispatch({'action': 'click', 'x': 1070, 'y': unlock_y})
         after = self._manage({'one-rw-collapsed', 'one-rw-expanded'})
         return self._complete(action, before, after)
 

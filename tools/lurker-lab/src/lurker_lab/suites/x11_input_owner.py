@@ -149,13 +149,19 @@ class X11InputOwner:
         return [child.identity for child in self._commands if not child.pump()]
 
     def linux_manage_state(self):
+        return self._manage_state('linux')
+
+    def netbsd_manage_state(self):
+        return self._manage_state('netbsd')
+
+    def _manage_state(self, layout):
         """Read the fixed Manage profile; an unsettled profile authorizes no action."""
         if self._failed or not self.pump():
             raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
         window = self._guard()
         if (window['width'], window['height']) != (1340, 860):
             raise DesktopInputUnavailable('desktop-manage-layout-unavailable')
-        code, data = self._query('manage-control-state', [self._observer['path'], 'linux-manage-state',
+        code, data = self._query('manage-control-state', [self._observer['path'], layout + '-manage-state',
                                                          str(self.application.pid)], timeout=5)
         try:
             if len(data) > 4096:
@@ -181,7 +187,7 @@ class X11InputOwner:
         except (ValueError, TypeError, KeyError):
             self._failed = True
             raise DesktopInputUnavailable('desktop-manage-state-unavailable') from None
-        self.states.append({'profile': 'linux-manage-light-1340x860-100', 'window': deepcopy(window),
+        self.states.append({'profile': layout + '-manage-light-1340x860-100', 'window': deepcopy(window),
                             'completed': code == 0, 'controls': deepcopy(controls)})
         self._manage_unsettled = code != 0
         return deepcopy(controls)
