@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.freebsd_desktop_trace import ROOT_SOURCE, trace_interval
+from lurker_lab.suites.bsd_desktop_trace import netbsd_trace_interval, root_source, trace_interval
 
 
 def control(shell, helper):
@@ -42,6 +42,36 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
 
     def test_administrator_program_is_self_contained(self):
         namespace = {}
-        source = ROOT_SOURCE.rsplit('\nprint(', maxsplit=1)[0]
+        source = root_source('FreeBSD').rsplit('\nprint(', maxsplit=1)[0]
         exec(compile(source, '<freebsd-desktop-trace>', 'exec'), namespace)
         self.assertEqual(namespace['trace_interval'](self.before + self.body + self.after, 413)['control_executions'], 2)
+
+
+class NetBSDDesktopTraceTests(unittest.TestCase):
+    def setUp(self):
+        self.before = control(411, 412).replace('_exit', 'exit')
+        self.after = control(414, 415).replace('_exit', 'exit')
+        self.body = '413 413 lurker-desktop CALL poll(3)\n413 413 lurker-desktop CALL exit(0)\n'
+
+    def test_separate_controls_and_an_exit_from_the_original_desktop(self):
+        self.assertEqual(netbsd_trace_interval(self.before, self.body, self.after, 413),
+                         {'application_records': 2, 'application_exit_traced': True, 'control_executions': 2})
+
+    def test_missing_control_foreign_pid_and_unexpected_execution_refuse_the_trace(self):
+        for before, body, after in (
+                ('', self.body, self.after),
+                (self.before, self.body, self.before),
+                (self.before, self.body, self.after.replace('JUSTRETURN', '-1')),
+                (self.before, self.body + '416 416 sh CALL exit(0)\n', self.after),
+                (self.before, self.body + '413 413 lurker-desktop CALL fexecve(3)\n', self.after),
+                (self.before, self.body.replace('exit', 'poll'), self.after)):
+            with self.subTest(before=before, body=body, after=after), self.assertRaises(ValueError):
+                netbsd_trace_interval(before, body, after, 413)
+
+    def test_administrator_program_supplies_the_native_guard_and_parser(self):
+        namespace = {}
+        source = root_source('NetBSD').rsplit('\nprint(', maxsplit=1)[0]
+        exec(compile(source, '<netbsd-desktop-trace>', 'exec'), namespace)
+        self.assertEqual(namespace['TRACE_SYSTEM'], 'NetBSD')
+        self.assertIn('boot_identity', namespace)
+        self.assertEqual(namespace['netbsd_trace_interval'](self.before, self.body, self.after, 413)['control_executions'], 2)

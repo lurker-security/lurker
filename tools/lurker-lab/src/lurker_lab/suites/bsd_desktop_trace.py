@@ -1,21 +1,21 @@
-"""Observe a FreeBSD desktop's execution interval with native kernel tracing."""
+"""Observe a BSD desktop's execution interval with native kernel tracing."""
 
 import inspect
 import json
 import os
+import platform
 import select
 import subprocess
 
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
+from . import netbsd_guard, pkg_guard
 from .bundles import load_json
-from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 from .pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 
 
-def trace_interval(decoded, application):
-    """Admit only two inherited helper controls around a closed desktop."""
+def trace_records(decoded):
     records = []
     for line in decoded.splitlines():
         fields = line.split(maxsplit=5)
@@ -24,6 +24,12 @@ def trace_interval(decoded, application):
             raise ValueError('invalid native trace record or dropped events')
         pid, _, process, action, name = fields[:5]
         records.append((int(pid), process, action, name.split('(', 1)[0], fields[5:]))
+    return records
+
+
+def trace_interval(decoded, application):
+    """Admit only two inherited helper controls around a closed FreeBSD desktop."""
+    records = trace_records(decoded)
     executions = [(index, pid, process) for index, (pid, process, action, name, _) in enumerate(records)
                   if action == 'CALL' and 'execve' in name]
     controls = [(index, pid) for index, (pid, process, action, name, value) in enumerate(records)
@@ -50,6 +56,52 @@ def trace_interval(decoded, application):
     return {'application_records': len(body), 'application_exit_traced': True, 'control_executions': 2}
 
 
+def netbsd_trace_interval(before, decoded, after, application):
+    """Verify the isolated NetBSD control files and the original desktop trace."""
+    control_pids = set()
+    for control in (before, after):
+        records = trace_records(control)
+        executions = [(pid, process, name) for pid, process, action, name, _ in records
+                      if action == 'CALL' and 'execve' in name]
+        completed = [(pid, process) for pid, process, action, name, value in records
+                     if (action, name, value) == ('RET', 'execve', ['JUSTRETURN'])]
+        if (len(executions) != 2 or [(process, name) for _, process, name in executions] !=
+                [('ktrace', 'execve'), ('sh', 'execve')]):
+            raise ValueError('unexpected execution or missing NetBSD helper control')
+        shell, helper = (row[0] for row in executions)
+        required_exits = {(shell, 'sh'), (helper, 'lurker-helper')}
+        exits = {(pid, process) for pid, process, action, name, _ in records
+                 if (action, name) == ('CALL', 'exit')}
+        if (len(required_exits & exits) != 2 or shell == helper or application in (shell, helper)
+                or control_pids.intersection({shell, helper}) or completed != [(shell, 'sh'), (helper, 'lurker-helper')]):
+            raise ValueError('NetBSD helper control did not execute and exit')
+        control_pids.update((shell, helper))
+    records = trace_records(decoded)
+    if (any(pid != application or (action == 'CALL' and 'execve' in name)
+            for pid, _, action, name, _ in records)
+            or not any((action, name) == ('CALL', 'exit') for _, _, action, name, _ in records)):
+        raise ValueError('NetBSD trace does not cover only the original desktop through exit')
+    return {'application_records': len(records), 'application_exit_traced': True, 'control_executions': 2}
+
+
+def netbsd_process_executable(pid):
+    import ctypes
+    from pathlib import Path
+
+    library = root_path(Path('/usr/lib/libc.so').resolve(strict=True))
+    native = ctypes.CDLL(str(library), use_errno=True).sysctl
+    native.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_uint, ctypes.c_void_p,
+                       ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p, ctypes.c_size_t]
+    native.restype = ctypes.c_int
+    # CTL_KERN, KERN_PROC_ARGS, the original process, KERN_PROC_PATHNAME.
+    mib = (ctypes.c_int * 4)(1, 48, pid, 5)
+    value = ctypes.create_string_buffer(4096)
+    size = ctypes.c_size_t(len(value))
+    if native(mib, len(mib), value, ctypes.byref(size), None, 0) != 0 or not 1 < size.value <= len(value):
+        raise ValueError('NetBSD desktop executable pathname is unavailable')
+    return value.value.decode('ascii')
+
+
 def root_trace():
     """Run through the protected interpreter with a pipe back to the desktop owner."""
     import json
@@ -66,19 +118,20 @@ def root_trace():
     prefix = '/var/db/lurker-lab'
     environment = {'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'LC_ALL': 'C', 'TZ': 'UTC'}
     data = load_json(sys.stdin.buffer.readline(4097))
-    if platform.system() != 'FreeBSD' or set(data) != {'lock', 'application', 'parent', 'birth', 'desktop', 'helper'}:
+    if platform.system() != TRACE_SYSTEM or set(data) != {'lock', 'application', 'parent', 'birth', 'desktop', 'helper'}:
         raise ValueError('invalid native desktop record')
     owner = guard_owner(data['lock'])
     if os.environ.get('SUDO_UID') != str(owner['uid']) or any(
             type(data[field]) is not int or not 1 < data[field] < 2**31 for field in ('application', 'parent')):
         raise ValueError('native desktop owner differs from the machine lock')
-    app = root_path('/usr/local/bin/lurker-desktop', single=True)
-    helper = root_path('/usr/local/bin/lurker-helper', single=True)
-    ktrace = root_path('/usr/bin/ktrace', single=True)
-    kdump = root_path('/usr/bin/kdump', single=True)
-    ps = root_path('/bin/ps', single=True)
-    procstat = root_path('/usr/bin/procstat')
-    shell = root_path('/bin/sh', single=True)
+    netbsd = TRACE_SYSTEM == 'NetBSD'
+    bin_root = '/usr/pkg/bin' if netbsd else '/usr/local/bin'
+    app = root_path(bin_root + '/lurker-desktop', single=True)
+    helper = root_path(bin_root + '/lurker-helper', single=True)
+    ktrace = root_path('/usr/bin/ktrace', single=not netbsd)
+    kdump = root_path('/usr/bin/kdump', single=not netbsd)
+    ps = root_path('/bin/ps', single=not netbsd)
+    shell = root_path('/bin/sh', single=not netbsd)
 
     def command(*argv):
         value = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, env=environment, timeout=15)
@@ -92,17 +145,29 @@ def root_trace():
     def verify_application():
         pid = str(data['application'])
         line = command(ps, '-p', pid, '-o', 'ppid=', '-o', 'uid=', '-o', 'lstart=').decode('ascii').strip().split(maxsplit=2)
-        executable = command(procstat, '-b', '-h', pid).decode('ascii').splitlines()
-        if (line != [str(data['parent']), str(owner['uid']), data['birth']] or len(executable) != 1
-                or executable[0].split()[0] != pid or executable[0].split()[-1] != str(app) or not same_binary()):
+        if netbsd:
+            executable_matches = netbsd_process_executable(data['application']) == str(app)
+        else:
+            procstat = root_path('/usr/bin/procstat')
+            executable = command(procstat, '-b', '-h', pid).decode('ascii').splitlines()
+            executable_matches = (len(executable) == 1 and executable[0].split()[0] == pid
+                                  and executable[0].split()[-1] == str(app))
+        if (line != [str(data['parent']), str(owner['uid']), data['birth']]
+                or not executable_matches or not same_binary()):
             raise ValueError('protected application process or package bytes changed')
 
-    def control():
-        # The nested shell proves that the same trace captures a descendant's exec.
-        value = command(ktrace, '-a', '-i', '-t', 'c', '-f', trace, shell, '-c',
-                        '/usr/local/bin/lurker-helper capabilities & wait $!')
+    def control(target):
+        # The nested shell proves that the native trace captures a descendant's exec.
+        value = command(ktrace, '-a', '-i', '-t', 'c', '-f', target, shell, '-c',
+                        str(helper) + ' capabilities & wait $!')
         if not isinstance(load_json(value), dict):
             raise ValueError('installed helper control did not complete')
+
+    def decode(path):
+        if not 0 < path.stat().st_size < limit:
+            raise ValueError('native trace exceeds its allowed size')
+        options = () if netbsd else ('-H',)
+        return command(kdump, *options, '-f', path).decode('ascii')
 
     try:
         verify_application()
@@ -113,9 +178,13 @@ def root_trace():
     reason = 'desktop exit was not reported before trace retirement'
     directory = Path(tempfile.mkdtemp(prefix='s07-trace.' + owner['token'] + '.', dir=root_path(prefix, directory=True)))
     trace = directory / 'events'
-    trace.touch(mode=0o600, exist_ok=False)
+    # Sequential NetBSD traces to the same file can overwrite prior records.
+    before, after = (directory / 'before', directory / 'after') if netbsd else (trace, trace)
+    paths = (before, trace, after) if netbsd else (trace,)
     try:
-        control()
+        for path in paths:
+            path.touch(mode=0o600, exist_ok=False)
+        control(before)
         verify_application()
         command(ktrace, '-a', '-i', '-d', '-t', 'c', '-f', trace, '-p', str(data['application']))
         verify_application()
@@ -126,31 +195,39 @@ def root_trace():
                 if sys.stdin.buffer.readline(16) == b'finish\n':
                     command(ktrace, '-c', '-t', 'c', '-f', trace)
                     guard_owner(owner)
-                    control()
-                    if not 0 < trace.stat().st_size < limit or not same_binary():
-                        raise ValueError('native trace or installed package exceeds its allowed state')
-                    proof = trace_interval(command(kdump, '-H', '-f', trace).decode('ascii'), data['application'])
+                    control(after)
+                    if not same_binary():
+                        raise ValueError('installed package changed during native observation')
+                    if netbsd:
+                        proof = netbsd_trace_interval(decode(before), decode(trace), decode(after), data['application'])
+                    else:
+                        proof = trace_interval(decode(trace), data['application'])
                 break
     except ValueError as error:
         reason = str(error)
     except (OSError, subprocess.SubprocessError):
         reason = 'native desktop trace input or execution failed'
     finally:
-        command(ktrace, '-c', '-t', 'c', '-f', trace)
-        root_path(trace, single=True).unlink()
+        for path in paths:
+            if path.exists():
+                command(ktrace, '-c', '-t', 'c', '-f', path)
+                root_path(path, single=True).unlink()
         directory.rmdir()
     return {'state': 'completed' if proof else 'failed', 'resources_closed': proof is not None, 'retirement': proof,
             'unexpected_executions': 0 if proof else None, 'trace_retired': True, 'reason': 'ok' if proof else reason}
 
 
-ROOT_SOURCE = '\n'.join(inspect.getsource(function) for function in (
-    unique_object, reject_constant, load_json, sha256_file, root_path, boot_fields, boot_matches, guard_owner,
-    trace_interval, root_trace))
-ROOT_SOURCE = ('import hashlib,json,sys\nfrom pathlib import Path\n' + ROOT_SOURCE +
-               '\nprint(json.dumps(root_trace()), flush=True)\n')
+def root_source(system):
+    guards = {'FreeBSD': (pkg_guard.root_path, pkg_guard.boot_fields, pkg_guard.boot_matches, pkg_guard.guard_owner),
+              'NetBSD': (netbsd_guard.root_path, netbsd_guard.boot_identity, netbsd_guard.guard_owner)}[system]
+    functions = (unique_object, reject_constant, load_json, sha256_file, *guards,
+                 trace_records, trace_interval, netbsd_trace_interval, netbsd_process_executable, root_trace)
+    return (f'import hashlib,json,sys\nfrom pathlib import Path\nTRACE_SYSTEM={system!r}\n'
+            + '\n'.join(inspect.getsource(function) for function in functions)
+            + '\nprint(json.dumps(root_trace()), flush=True)\n')
 
 
-class FreeBSDDesktopTrace:
+class BSDDesktopTrace:
     def __init__(self, owner, application, desktop_sha256, helper_sha256):
         self.process = None
         self.identity = None
@@ -161,8 +238,11 @@ class FreeBSDDesktopTrace:
                        'birth': process_identity(application.pid, 'UTC'), 'desktop': desktop_sha256, 'helper': helper_sha256}
 
     def start(self):
-        sudo, _ = administrator_file('/usr/local/bin/sudo')
-        self.process = subprocess.Popen([sudo, '-n', '--', administrator_python(), '-I', '-S', '-B', '-c', ROOT_SOURCE],
+        system = platform.system()
+        netbsd = system == 'NetBSD'
+        sudo, _ = administrator_file('/usr/pkg/bin/sudo' if netbsd else '/usr/local/bin/sudo')
+        python = netbsd_guard.administrator_python() if netbsd else administrator_python()
+        self.process = subprocess.Popen([sudo, '-n', '--', python, '-I', '-S', '-B', '-c', root_source(system)],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.identity = {'pid': self.process.pid, 'signature': process_identity(self.process.pid, 'UTC'), 'signature_tz': 'UTC'}
         self.process.stdin.write((json.dumps(self.record, separators=(',', ':')) + '\n').encode('utf-8'))

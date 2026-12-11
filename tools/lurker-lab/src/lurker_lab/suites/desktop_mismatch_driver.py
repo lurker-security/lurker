@@ -9,7 +9,7 @@ import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
-from .freebsd_desktop_trace import FreeBSDDesktopTrace
+from .bsd_desktop_trace import BSDDesktopTrace
 from .helper_exec_client import HelperExecClient
 from .linux_create_mismatch import linux_create_mismatch
 from .schema import digest, timestamp
@@ -84,7 +84,7 @@ def run_mismatch(request):
         if freebsd:
             private_directory(target)
             home_before = private_home_state(home)
-            client = FreeBSDDesktopTrace(request['lock'], input_owner.application, request['desktop']['binary_sha256'],
+            client = BSDDesktopTrace(request['lock'], input_owner.application, request['desktop']['binary_sha256'],
                                          request['helper_sha256'])
             client.start()
         else:
