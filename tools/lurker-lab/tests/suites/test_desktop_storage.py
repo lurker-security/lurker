@@ -157,7 +157,7 @@ class DesktopStorageControls(unittest.TestCase):
                 'compile_x11_probe': lambda *args: descriptor, 'DesktopExecClient': lambda *args: client,
                 'DesktopAppendExecClient': lambda *args: client, 'CliStorageFrontend': setup_cli,
                 'storage_original_command_terminal': lambda result: result['exit'] == 0,
-                'LinuxDesktopStorageInput': lambda *args, **kwargs: flow, 'run_desktop': display, 'storage_payload_case': payload,
+                'X11DesktopStorageInput': lambda *args, **kwargs: flow, 'run_desktop': display, 'storage_payload_case': payload,
                 'helper_processes_closed': lambda *args: fault != 'live-helper',
                 'installed_package_unchanged': lambda *args: {'bytes_match': True, 'admin_owned': True},
                 'private_home_state': Mock(side_effect=[{}, {'new': True}, {'new': True}]) if fault == 'home' else lambda *args: {}}

@@ -14,7 +14,7 @@ from .mount_paths import mount_root_metadata
 from .x11_input_owner import DesktopInputUnavailable
 
 
-class LinuxDesktopStorageInput:
+class X11DesktopStorageInput:
     def __init__(self, owner, execution, claim, secret, *, timeout=60, append_only=False):
         if (type(timeout) not in (int, float) or not 1 <= timeout <= 60 or type(secret) is not bytes
                 or not 32 <= len(secret) <= 64 or any(value < 32 or value > 126 for value in secret)

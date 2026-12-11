@@ -14,7 +14,6 @@ from .desktop_storage_cleanup import cleanup_desktop_storage
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
-from .linux_desktop_storage_input import LinuxDesktopStorageInput
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
@@ -23,6 +22,7 @@ from .storage_payload_case import storage_payload_case
 from .storage_smoke import (storage_default_backend_matches, storage_leaf_matches, storage_open_chain_matches,
                             storage_original_command_terminal)
 from .x11_desktop import run_desktop
+from .x11_desktop_storage_input import X11DesktopStorageInput
 from .x11_probe import compile_x11_probe
 
 
@@ -149,8 +149,8 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
             observer_type = DesktopAppendExecClient if handoff else DesktopExecClient
             execution = observer_type(owner, input_owner.application, helper['sha256'], case.work / 'helper-execution', case.plan['deadline'])
             execution.start(); execution.control('before'); execution.begin()
-            flow = (LinuxDesktopStorageInput(input_owner, execution, bound, secret, append_only=True) if handoff
-                    else LinuxDesktopStorageInput(input_owner, execution, prepared, secret))
+            flow = X11DesktopStorageInput(input_owner, execution, bound if handoff else prepared,
+                                          secret, append_only=handoff)
             try:
                 if not handoff:
                     created = flow.create()

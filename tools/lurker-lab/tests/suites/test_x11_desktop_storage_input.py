@@ -9,9 +9,9 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.desktop_exec import DesktopExecActivity
-from lurker_lab.suites.linux_desktop_storage_input import LinuxDesktopStorageInput
 from lurker_lab.suites.linux_loop_identity import storage_source_record
 from lurker_lab.suites.mount_paths import mount_root_metadata
+from lurker_lab.suites.x11_desktop_storage_input import X11DesktopStorageInput
 from lurker_lab.suites.x11_input_owner import DesktopInputUnavailable
 
 
@@ -67,8 +67,8 @@ class DesktopStorageInputControls(unittest.TestCase):
         self.secret = b'Private-desktop-storage-passphrase-31827'
 
     def flow(self, **changes):
-        with patch('lurker_lab.suites.linux_desktop_storage_input.STORAGE_FIXTURE_BASE', str(self.base)):
-            return LinuxDesktopStorageInput(self.owner, self.execution, self.claim, self.secret, timeout=0.1 + 1, **changes)
+        with patch('lurker_lab.suites.x11_desktop_storage_input.STORAGE_FIXTURE_BASE', str(self.base)):
+            return X11DesktopStorageInput(self.owner, self.execution, self.claim, self.secret, timeout=0.1 + 1, **changes)
 
     def test_seven_actions_use_the_shipping_fields_and_only_expand_a_collapsed_owned_row(self):
         flow = self.flow()
