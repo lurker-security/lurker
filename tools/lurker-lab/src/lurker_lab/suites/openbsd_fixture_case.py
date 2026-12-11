@@ -19,7 +19,9 @@ from .storage_recipe import storage_case_recipe
 
 class OpenBSDStorageFixture(StorageFixture):
     def __init__(self, case, inputs, identity, environment, owner):
-        expected = storage_case_recipe('openbsd', case.recipe['id'])
+        identifier = case.recipe['id']
+        filesystem = case.recipe['parameters'].get('filesystem_option') if identifier == 'V01' else None
+        expected = storage_case_recipe('openbsd', identifier, filesystem=filesystem)
         if (identity.host_id != 'openbsd' or identity.system != 'OpenBSD' or platform.system() != 'OpenBSD'
                 or platform.machine() != 'amd64' or identity.sudo != '/usr/local/bin/sudo'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid or case.status != 'PASS' or case.retained
@@ -33,6 +35,7 @@ class OpenBSDStorageFixture(StorageFixture):
         root_path(identity.sudo, single=True)
         self.case, self.inputs, self.identity = case, inputs, identity
         self.environment, self.owner = dict(environment), load_json(json_bytes(owner))
+        self.filesystem = filesystem or 'ufs2'
         self.transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         self.configured_close = expected['id'] == 'R04'
         self.python = administrator_python()
@@ -44,7 +47,7 @@ class OpenBSDStorageFixture(StorageFixture):
         self.probe = probe
 
     def source_program(self):
-        return administrator_openbsd_fixture_source(configured_close=self.configured_close)
+        return administrator_openbsd_fixture_source(configured_close=self.configured_close, filesystem=self.filesystem)
 
     def observe_mount_as_administrator(self, path):
         if self.claim is None or path != self.claim['mountpoint']:
@@ -79,6 +82,7 @@ class OpenBSDStorageFixture(StorageFixture):
         state = value['state']
         required = {'schema', 'status', 'next_phase', 'sequence', 'pending_action', 'original_filesystem', 'current_chain'}
         if (value['claim'].get('configured_close') is not self.configured_close
+                or value['claim'].get('filesystem', 'ufs2') != self.filesystem
                 or not required <= set(state) <= required | {'release'}
                 or type(state['schema']) is not int or state['schema'] != 1
                 or type(state['sequence']) is not int or not 1 <= state['sequence'] < 1000000):

@@ -45,7 +45,8 @@ class StorageCommandControls(unittest.TestCase):
 
     def test_create_selects_the_assigned_backend_and_inner_filesystem(self):
         for host, backend, filesystem in (("ubuntu", "luks", "ufs1"), ("fedora", "luks", "ufs2"),
-                                          ("freebsd", "geli", "ufs1"), ("netbsd", "cgd", "ufs1")):
+                                          ("freebsd", "geli", "ufs1"), ("netbsd", "cgd", "ufs1"),
+                                          ("openbsd", "softraid", "ufs1")):
             base = (host, "/installed/lurker")
             paths = ("/private/image", "/fixture/mount")
             self.assertEqual(storage_cli_command(*base, "create", *paths, filesystem=filesystem),
