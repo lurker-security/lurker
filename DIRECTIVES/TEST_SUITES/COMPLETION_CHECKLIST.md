@@ -90,6 +90,8 @@ Stock DragonFly pilot `pilot-20261211T020113Z-93f19311` passed fourteen of fifte
 
 Stock Ubuntu built one DEB in pilot `pilot-20261211T183922Z-f8fce6fc` with product `1eed894b` and suite `22138b3e`. Suite `e21cd339` used that DEB to pass S03, S04 and L04 in `pilot-20261211T185515Z-e6dd3253`. It passed S03 again in `pilot-20261211T185941Z-c1c0f1dd`. Both later runs used the same package digest, recorded zero build cases, and reproduced their offline reports.
 
+Two more Ubuntu pilots used the same DEB with zero builds. Pilot `pilot-20261211T192556Z-d455db25` passed 125 cases, failed 20, and recorded 36 setup blocks. Seven VeraCrypt device cases stopped at the private creator library manifest check. The DEB contains an empty library inventory. Pilot `pilot-20261211T204830Z-adc4a98d` passed seven of ten, including the corrected S07 and both E11 cases. GnuPG decrypt still failed in E03, E09, and E10. Both pilots restored the initial installation and reproduced their reports offline.
+
 Stock DragonFly BSD file pilot `pilot-20261211T190052Z-5a54f0d9` stopped both E11 cases at a test script error in the terminal observer. Suite `c5d9b7ce` corrected the observer. Both cases passed in `pilot-20261211T190550Z-c637a3d0` using the original native package for product `223bfa40`. The new run used the same package digest and recorded zero build cases. The earlier report keeps its failures and blocks.
 
 Stock Arch Linux passed L07 and S01 in `pilot-20261211T192057Z-942a7a21` with suite `c4a4f993`. The verified package for product `37e41152` came from kernel `7.3.7-arch1-1`. The pilot used kernel `7.3.8-arch1-1` and verified the saved package through the native install procedure. It ran zero build cases and restored the initial package state.
@@ -167,6 +169,8 @@ Stock Debian frontend pilot `pilot-20261210T220316Z-d500f38c` used product `782f
 
 Stock openSUSE frontend pilot `pilot-20261210T221034Z-ac69ac0e` used product `a9086a00` and suite `b8a3a923`. Stock Fedora frontend pilot `pilot-20261210T221148Z-b5800a19` used product `63b6c378` and suite `02580aa7`. All thirteen cases passed on each host, including S05, S06, and S07. Each host restored its package state and released its lock. Offline replay reproduced the seven reports on each host.
 
+Fedora pilot `pilot-20261211T204857Z-9bd42d67` used suite `88b6b1da` to pass S06 and R06 with the RPM from `pilot-20261210T221148Z-b5800a19`. This selection ran zero build cases, restored the initial installation, and reproduced all seven report files from revision 2. Revision 1 remains the incomplete collection snapshot.
+
 Stock FreeBSD S07 passed in `pilot-20261211T200422Z-1957d804` and `pilot-20261211T200630Z-ee425d23` with product `ff6bfb9f` and suite `e57e49f2`. Both pilots used the verified PKG from `pilot-20261211T094502Z-1aae63fe` and ran zero builds. The same 20 inputs and five form states passed in both runs. The two trace controls observed the installed helper. The desktop interval showed normal exit and zero extra executions. The private home, target directory, and storage inventory stayed the same. Both runs restored package absence and released the host lock. Offline replay reproduced all seven report files in each run.
 
 Stock NetBSD S07 passed in `pilot-20261211T203222Z-5971ce18` and `pilot-20261211T203436Z-8a6363d8` with product `29af1edf` and suite `6fab3687`. Both runs reused the original TGZ with zero builds. All 19 input actions and five form states agreed. Each run observed both helper controls, normal desktop exit, and zero extra executions. The worker restored the initial package state. Offline replay reproduced the reports. The same shared trace code also passed on stock FreeBSD in `pilot-20261211T203044Z-a3ea95f7`.
@@ -178,6 +182,28 @@ The separate stock OpenBSD S07 control passed with product `8b362243` and suite 
 Standing Gentoo frontend pilot `pilot-20261210T220345Z-be6728ca` used product `40e3d9d9` and suite `1c9001b3`. Twelve cases passed, including S05 and S07. S06 stopped before it entered the fixed size of 0.5 GiB. The suite found the same text in the JDK version in the tool path. Suite `77270b07` permits the fixed size text there and sends it through the same private input pipe. B06 restored the package state. The host released its lock. Offline replay reproduced all seven original reports.
 
 The Gentoo repeat `pilot-20261210T224013Z-cd78b022` used the same product and suite `77270b07`. All thirteen cases passed. S06 created, opened, and closed the vault in the installed desktop application and verified the reopened payload. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
+
+#### X11 startup text
+
+Suite `f324fd65` passed the complete X11 S05 case on the nine hosts below. Each pilot verified both startup lines, used the saved package with zero Lurker builds, restored the initial installation, and reproduced all seven report files offline.
+
+| Host | Passing pilot |
+| --- | --- |
+| Arch Linux | `pilot-20261211T205509Z-b157ed77` |
+| Debian | `pilot-20261211T205411Z-28de2b1f` |
+| Ubuntu | `pilot-20261211T205411Z-83030844` |
+| Fedora | `pilot-20261211T205342Z-11576c36` |
+| openSUSE Leap | `pilot-20261211T205509Z-35d9ee84` |
+| Gentoo | `pilot-20261211T210218Z-cf3779a3` |
+| FreeBSD | `pilot-20261211T205342Z-56261e20` |
+| NetBSD | `pilot-20261211T205342Z-10784021` |
+| DragonFly BSD | `pilot-20261211T205342Z-93d5e0ba` |
+
+Gentoo pilots `pilot-20261211T205509Z-2a64fec2` and `pilot-20261211T205934Z-b179a00b` used an older coordinator Apply receipt and blocked before S05 started. The passing pilot used the site configuration with the current receipt and the same saved package.
+
+The separate stock OpenBSD control passed S05 with the retained TGZ for product `8b362243` and suite `f324fd65`. Its normal console producing record remains open. The Mac window check leaves its font result open.
+
+#### Other frontend results
 
 Stock Ubuntu repeat `pilot-20261210T184346Z-fbe47683` used the same host, boot, product, suite, inventory, and fixtures. All thirteen cases passed again. Every case had the same verdict, reason, cleanup result, and ordered assertion observations. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven files from the repeat report.
 
