@@ -79,7 +79,7 @@ def root_trace():
     def command(*argv):
         value = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, env=environment, timeout=15)
         if value.returncode != 0 or value.stderr:
-            raise ValueError('native desktop trace command failed')
+            raise ValueError('native desktop trace command failed: ' + Path(argv[0]).name)
         return value.stdout
 
     def same_binary():
@@ -103,8 +103,10 @@ def root_trace():
     try:
         verify_application()
     except (OSError, ValueError, subprocess.SubprocessError):
-        return {'state': 'failed', 'resources_closed': True, 'retirement': None, 'unexpected_executions': None}
+        return {'state': 'failed', 'resources_closed': True, 'retirement': None, 'unexpected_executions': None,
+                'reason': 'native desktop identity could not be verified'}
     proof = None
+    reason = 'desktop exit was not reported before trace retirement'
     directory = Path(tempfile.mkdtemp(prefix='s07-trace.' + owner['token'] + '.', dir=root_path(prefix, directory=True)))
     trace = directory / 'events'
     trace.touch(mode=0o600, exist_ok=False)
@@ -125,14 +127,16 @@ def root_trace():
                         raise ValueError('native trace or installed package exceeds its allowed state')
                     proof = trace_interval(command(kdump, '-H', '-f', trace).decode('ascii'), data['application'])
                 break
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        print(str(error), file=sys.stderr)
+    except ValueError as error:
+        reason = str(error)
+    except (OSError, subprocess.SubprocessError):
+        reason = 'native desktop trace input or execution failed'
     finally:
         command(ktrace, '-c', '-t', 'c', '-f', trace)
         root_path(trace, single=True).unlink()
         directory.rmdir()
     return {'state': 'completed' if proof else 'failed', 'resources_closed': proof is not None, 'retirement': proof,
-            'unexpected_executions': 0 if proof else None}
+            'unexpected_executions': 0 if proof else None, 'trace_retired': True, 'reason': 'ok' if proof else reason}
 
 
 ROOT_SOURCE = '\n'.join(inspect.getsource(function) for function in (
