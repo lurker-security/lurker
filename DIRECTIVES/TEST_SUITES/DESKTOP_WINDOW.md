@@ -2,11 +2,11 @@
 
 Run the installed desktop as the assigned login user. Use the package inventory from B05.
 Do not use a development binary or import a product test module.
-The development variants check the window lifecycle. Full S05 acceptance requires a separate check for font readability.
+Linux and BSD use the fixed X11 window and startup text checks. The Mac variant currently verifies the window lifecycle.
 
 ## X11 prerequisites
 
-Use `desktop_recipe.py`, `desktop_smoke.py`, and `x11_desktop.py` for the `x11-window-only` variant.
+Use `desktop_recipe.py`, `desktop_smoke.py`, and `x11_desktop.py` for the `x11-startup-text` variant.
 Require a native C compiler, X11 headers and libraries, Xvfb, and xauth.
 Record the executable digests. Verify these bytes before launch.
 The scripts use no OCR or language data. No agent selects an outcome.
@@ -40,10 +40,13 @@ Keep frames in private case work. Publish frame digests, dimensions, and fixed c
 
 ## Readable text
 
-The window-lifecycle script does not establish readable text.
-Record `font_readability=unverified` in its observations and frozen recipe.
-Keep this limit in the development report. Pixel variation alone does not satisfy the font requirement.
-Full S05 acceptance still requires a suitable objective text-rendering check.
+Use the second frame from the original visible window. Require a 1340 × 860 RGB image with the same SHA-256 digest as the native window observation.
+
+Compare the shape and contrast of the two English startup lines. Use the fixed reference in `_assets/x11-start-text.json` from the frozen suite. The reference records the dark pixels in the reviewed startup heading and description. Generate a dark pixel only when all three color channels are at most 110. Require both observed shapes to match their reference exactly. The stock Fedora, NetBSD, OpenBSD, and DragonFly BSD reference frames agreed on each pixel in both shapes.
+
+Record the frame digest, the reference name, and the result for each line. A missing or low-contrast line fails the text assertion. Keep the original native close and cleanup observations. Review and replace the fixed reference if a future release changes the intended startup text or its rendering.
+
+Keep the macOS font observation unverified until its native text procedure has a verified reference and an approved graphical session.
 
 ## Normal close and cleanup
 
@@ -98,5 +101,5 @@ Check `identity PID` for the same owned-window facts without pixel capture or a 
 Reject a capture destination for that command. Reject a PID that does not own the window.
 Run `test_x11_desktop_native.py` to check the window script's cleanup with an inert native window.
 Those controls do not give installed Lurker acceptance credit.
-Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.
+Run `test_x11_start_text.py` to check missing text, low contrast, and a changed frame digest. Run `test_x11_desktop.py` and `test_desktop_smoke.py` for prerequisites and receipt behavior.
 Run `test_macos_window_lifecycle.py` and `test_macos_desktop_smoke.py` for macOS process ownership, approval, normal close, and receipts.
