@@ -5,6 +5,7 @@ from pathlib import Path
 
 from lurker_lab.common.records import atomic_json
 from .bundles import load_json, regular_bytes
+from .gentoo_retained_candidate import retained_gentoo_package
 from .schema import digest, evidence_path, fields, integer, schema, slug, text
 
 
@@ -75,13 +76,17 @@ def producing_packages(root, revision):
             continue
         install = passed["B05"].observation
         links = [name for name in install["evidence"] if name.endswith("-reusable-package.json")]
-        if not links:  # Earlier runs have no reusable-package record.
-            continue
-        if len(links) != 1:
+        if len(links) > 1:
             raise ValueError("installation references multiple reusable packages")
         bundle = bundles[host.host]
-        package = package_record(bundle.json(links[0]))
         inventory = host.inventory
+        if links:
+            package = bundle.json(links[0])
+        else:
+            package = retained_gentoo_package(bundle, install, inventory, plan_inputs["plan"]["product_tree"])
+        if package is None:
+            continue
+        package_record(package)
         for name in ("host", "os", "release", "arch", "round", "plan_sha256", "profile_sha256",
                      "product_commit", "suite_commit"):
             if package[name] != inventory[name]:

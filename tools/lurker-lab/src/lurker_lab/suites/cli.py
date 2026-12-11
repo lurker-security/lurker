@@ -8,6 +8,7 @@ import sys
 
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.inventory import load_site
+from .candidates import publish_candidates
 from .development_catalog import DEVELOPMENT_SUITES
 from .coordinator import collect_round, run_pilot, run_qualification
 from .freebsd_shutdown import run_shutdown
@@ -37,6 +38,10 @@ def main(argv=None, default_repo=None):
     report.add_argument("--output-root", type=Path, required=True)
     report.add_argument("--revision", type=int)
     report.add_argument("--host")
+    candidates = commands.add_parser("candidates", help="read native candidate packages from a verified round")
+    candidates.add_argument("--round", required=True)
+    candidates.add_argument("--output-root", type=Path, required=True)
+    candidates.add_argument("--revision", type=int)
     seeds = commands.add_parser("prepare-reader-seeds", help="verify and cache the sealed native reader inputs")
     seeds.add_argument("--config", type=Path, required=True)
     seeds.add_argument("--bundle", type=Path, required=True)
@@ -67,6 +72,19 @@ def main(argv=None, default_repo=None):
     recover.add_argument("--host", choices=("macos",), required=True)
     args = parser.parse_args(argv)
     try:
+        if args.action == "candidates":
+            from .publication import revisions
+            directory = args.output_root / round_id(args.round)
+            available = revisions(directory)
+            if not available:
+                raise ValueError("round has no published snapshot")
+            revision = available[-1] if args.revision is None else args.revision
+            path = publish_candidates(directory, revision)
+            if path is None:
+                print("No reusable native packages in this snapshot", file=sys.stderr)
+                return 2
+            print("qualification_candidates=" + str(path))
+            return 0
         if args.action == "report":
             directory = args.output_root / round_id(args.round)
             result = replay_snapshot(directory, args.revision, args.host or "round")
