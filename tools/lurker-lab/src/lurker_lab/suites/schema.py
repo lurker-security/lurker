@@ -105,8 +105,8 @@ def round_plan(value):
         digest(value["baseline_sha256"])
     if isinstance(value, dict) and type(value.get("schema")) is int and value["schema"] == 2:
         names += " candidate_sha256"
-        digest(value["candidate_sha256"])
         fields(value, names)
+        digest(value["candidate_sha256"])
     else:
         fields(value, names)
         schema(value["schema"])
