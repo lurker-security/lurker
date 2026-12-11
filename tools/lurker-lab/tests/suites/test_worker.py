@@ -425,6 +425,15 @@ class NativeWorkerControlTests(unittest.TestCase):
             if case.planned["id"] == "B01":
                 (target / "checked").touch()
             case.artifact_sha256 = context["inputs"].product["sha256"]
+            if case.planned["id"] == "B05":
+                package = case.result_root / "evidence/scheduling-control.deb"
+                package.write_bytes(b"test package")
+                inventory = {"usr/bin/lurker": {"sha256": "0" * 64, "executable": True}}
+                context["state"]["candidate"] = {
+                    "path": package, "sha256": case.artifact_sha256, "bytes": package.stat().st_size,
+                    "version": "0.1.0", "files": inventory,
+                }
+                context["state"]["installed"] = {"sha256": case.artifact_sha256, "files": inventory}
             kind = case.recipe["artifact_kind"]
             if kind != "none" and not any(item["kind"] == kind for item in context["state"]["artifacts"]):
                 context["state"]["artifacts"].append({"name": "scheduling-control-" + kind, "kind": kind,

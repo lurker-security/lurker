@@ -17,6 +17,7 @@ from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
 from lurker_lab.environment.worker import LocalTransport
 from .bundles import load_json, publish_manifest
+from .candidates import record_installed_package
 from .cases import Case
 from .build_cleanup import retire_build_target
 from .build_temporary import prepare_temporary, retire_temporary
@@ -417,6 +418,8 @@ def execute(request, job):
                 except (OSError, ValueError):
                     current.block("setup", {"capability": "private-cargo-target", "path": str(target)})
             execute_case(current, context)
+            if recipe["operation"] == "package-install":
+                record_installed_package(current, identity, profile["sha256"], state)
 
         outcome = case.run(run, report_script_errors=True)
         outcomes[row["key"]] = outcome
