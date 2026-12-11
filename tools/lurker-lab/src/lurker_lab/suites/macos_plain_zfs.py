@@ -35,17 +35,48 @@ def macos_zfs_inventory(text):
     return pools
 
 
+def macos_zfs_file_label(text, pool, image):
+    if not isinstance(text, str) or not 0 < len(text) <= 16384:
+        raise ValueError('Mac OpenZFS label observation exceeds its bound')
+    labels = re.split(r'^LABEL [0-3] *$', text, flags=re.MULTILINE)[1:]
+    if not labels or len(labels) > 4:
+        raise ValueError('Mac OpenZFS requires native labels on its original image')
+
+    def field(label, indent, key):
+        matches = re.findall(rf'^ {{{indent}}}{key}: (.+?) *$', label, flags=re.MULTILINE)
+        if len(matches) != 1:
+            raise ValueError('Mac OpenZFS label has an absent or ambiguous identity field')
+        return matches[0]
+
+    identities = set()
+    for label in labels:
+        pool_guid, vdev_guid = (field(label, 4, name) for name in ('pool_guid', 'top_guid'))
+        if (field(label, 4, 'name') != repr(pool) or field(label, 4, 'vdev_children') != '1'
+                or field(label, 4, 'guid') != vdev_guid or field(label, 8, 'guid') != vdev_guid
+                or field(label, 8, 'type') != "'file'" or field(label, 8, 'path') != "'" + image + "'"
+                or any(re.fullmatch(r'[1-9][0-9]{0,19}', guid) is None or int(guid) >= 2**64 for guid in (pool_guid, vdev_guid))):
+            raise ValueError('Mac OpenZFS label differs from the original pool and file vdev')
+        identities.add((pool_guid, vdev_guid))
+    if len(identities) != 1:
+        raise ValueError('Mac OpenZFS labels disagree on the original pool or vdev')
+    return next(iter(identities))
+
+
 def macos_zfs_backing_identity(pool, image, output, *, mounted):
     if re.fullmatch(POOL_NAME, pool) is None:
         raise ValueError('Mac OpenZFS requires its scoped case pool')
     listing = output('zpool', 'list', '-H', '-p', '-o', 'name,guid,size,health', pool)
-    status = output('zpool', 'status', '-LP', pool)
+    status = output('zpool', 'status', '-g', pool)
     datasets = output('zfs', 'list', '-H', '-p', '-r', '-t', 'all', '-o', 'name,guid,mountpoint,mounted', pool)
     properties = output('zpool', 'get', '-H', '-o', 'property,value', 'cachefile,readonly', pool)
     if set(properties.splitlines()) != {'cachefile\tnone', 'readonly\toff'} or len(properties.splitlines()) != 2:
         raise ValueError('Mac OpenZFS pool has a persistent cache or read-only policy')
+    pool_guid, vdev_guid = macos_zfs_file_label(output('zdb', '-l', image), pool, image)
     status = '\n'.join(line for line in status.splitlines() if line.strip() != 'scan: none requested')
-    return decode_zfs_pool(pool, IMAGE_BYTES, listing, status, datasets, file_vdev=image, mounted=mounted)
+    facts = decode_zfs_pool(pool, IMAGE_BYTES, listing, status, datasets, file_vdev=vdev_guid, mounted=mounted)
+    if facts['pool_guid'] != pool_guid:
+        raise ValueError('Mac OpenZFS pool GUID differs from the original vdev label')
+    return facts | {'vdev': image, 'vdev_guid': vdev_guid}
 
 
 def macos_zfs_mount_source(pool, path, row):
@@ -177,7 +208,8 @@ class MacPlainZFSImage:
             mount = next(path for path in ('/usr/local/zfs/bin/mount_zfs',
                                             '/Library/Filesystems/zfs.fs/Contents/Resources/mount_zfs') if Path(path).is_file())
             self.tools = {name: administrator_file(path) for name, path in {
-                'zfs': '/usr/local/zfs/bin/zfs', 'zpool': '/usr/local/zfs/bin/zpool', 'mount_zfs': mount}.items()}
+                'zfs': '/usr/local/zfs/bin/zfs', 'zpool': '/usr/local/zfs/bin/zpool', 'zdb': '/usr/local/zfs/bin/zdb',
+                'mount_zfs': mount}.items()}
             # macOS allows the login user to execute system sudo without reading it.
             lifecycle.sudo = str(trusted_path(lifecycle.sudo))
             self.pools_before = self.pool_inventory('zfs-backing-baseline')

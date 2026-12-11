@@ -4,6 +4,7 @@ import unittest
 from lurker_lab.suites.macos_plain_zfs import (
     administrator_zfs_directory_source,
     macos_zfs_backing_identity,
+    macos_zfs_file_label,
     macos_zfs_inventory,
     macos_zfs_mount_source,
     verify_macos_zfs_dataset_device,
@@ -14,30 +15,44 @@ class MacPlainZFSTests(unittest.TestCase):
     pool = 'lurker_qa_' + 'a' * 32
     image = '/private/tmp/case/backing.zfs'
 
-    def output(self, *, leaf=None, mounted='yes', properties='cachefile\tnone\nreadonly\toff\n'):
+    def label(self, path=None):
+        return (f'physmem = 1048576 pages\nLABEL 0 \n    name: {self.pool!r}\n    pool_guid: 17\n'
+                '    top_guid: 11\n    guid: 11\n    vdev_children: 1\n    vdev_tree:\n'
+                f"        type: 'file'\n        guid: 11\n        path: {path or self.image!r}\n    labels = 0 1 2 3 \n")
+
+    def output(self, *, leaf=None, label=None, mounted='yes', properties='cachefile\tnone\nreadonly\toff\n'):
         name = self.pool
         status = (f'  pool: {name}\n state: ONLINE\n  scan: none requested\nconfig:\n'
                   f' NAME STATE READ WRITE CKSUM\n {name} ONLINE 0 0 0\n'
-                  f'   {leaf or self.image} ONLINE 0 0 0\nerrors: No known data errors\n')
+                  f"   {leaf or '11'} ONLINE 0 0 0\nerrors: No known data errors\n")
         commands = {
             ('zpool', 'list', '-H', '-p', '-o', 'name,guid,size,health', name): f'{name}\t17\t267386880\tONLINE\n',
-            ('zpool', 'status', '-LP', name): status,
+            ('zpool', 'status', '-g', name): status,
             ('zfs', 'list', '-H', '-p', '-r', '-t', 'all', '-o', 'name,guid,mountpoint,mounted', name):
                 f'{name}\t35\tlegacy\t{mounted}\n',
             ('zpool', 'get', '-H', '-o', 'property,value', 'cachefile,readonly', name): properties,
+            ('zdb', '-l', self.image): label or self.label(),
         }
         return lambda *argv: commands[argv]
 
     def test_pool_and_dataset_bind_to_the_only_original_file_on_mount_and_export(self):
         expected = {'filesystem': 'zfs', 'pool_guid': '17', 'dataset_guid': '35',
-                    'filesystem_bytes': 267386880, 'vdev': self.image}
+                    'filesystem_bytes': 267386880, 'vdev': self.image, 'vdev_guid': '11'}
         self.assertEqual(macos_zfs_backing_identity(self.pool, self.image, self.output(), mounted=True), expected)
         self.assertEqual(macos_zfs_backing_identity(self.pool, self.image, self.output(mounted='no'), mounted=False), expected)
-        for output in (self.output(leaf='/dev/disk22'), self.output(mounted='no'),
+        for output in (self.output(leaf='12'), self.output(label=self.label('/private/tmp/other/backing.zfs')), self.output(mounted='no'),
                        self.output(properties='cachefile\t/tmp/cache\nreadonly\toff\n'),
                        self.output(properties='cachefile\tnone\nreadonly\ton\n')):
             with self.assertRaises(ValueError):
                 macos_zfs_backing_identity(self.pool, self.image, output, mounted=True)
+
+    def test_full_file_label_binds_the_vdev_guid_even_when_status_shortens_paths(self):
+        image = '/Users/test/' + 'case-' * 25 + '/payload/backing.zfs'
+        self.assertEqual(macos_zfs_file_label(self.label(image), self.pool, image), ('17', '11'))
+        for altered in (self.label(image).replace('guid: 11', 'guid: 0'), self.label(image).replace('vdev_children: 1', 'vdev_children: 2'),
+                        self.label(image).replace("type: 'file'", "type: 'disk'")):
+            with self.assertRaises(ValueError):
+                macos_zfs_file_label(altered, self.pool, image)
 
     def test_pool_inventory_and_generated_admin_program(self):
         self.assertEqual(macos_zfs_inventory(''), {})
