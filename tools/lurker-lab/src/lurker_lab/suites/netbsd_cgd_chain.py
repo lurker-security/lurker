@@ -93,8 +93,17 @@ def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem):
         if tuple(getattr(held, name) for name in fields) != expected:
             raise ValueError('NetBSD CGD raw device changed before the boot sector read')
         # The CGD disklabel reserves the first 2048 sectors outside the data slice.
-        decode = decode_ntfs_boot_sector if filesystem == 'ntfs' else decode_fat32_boot_sector
-        facts = decode(os.pread(descriptor, 512, 0), provider_bytes - 2048 * 512)
+        slice_bytes = provider_bytes - 2048 * 512
+        boot = os.pread(descriptor, 512, 0)
+        if filesystem == 'ntfs':
+            # Keep the proven mount identity for normal close if the positive extent check fails.
+            declared_bytes = int.from_bytes(boot[40:48], 'little') * 512
+            facts = decode_ntfs_boot_sector(boot, declared_bytes)
+            if facts['sector_bytes'] != 512 or declared_bytes > provider_bytes:
+                raise ValueError('NetBSD CGD NTFS exceeds the admitted provider geometry')
+            facts.update(slice_bytes=slice_bytes, within_slice=slice_bytes - declared_bytes in {0, 512})
+        else:
+            facts = decode_fat32_boot_sector(boot, slice_bytes)
         if not int(facts['filesystem_id'], 16):
             raise ValueError('NetBSD CGD data slice has no filesystem serial')
         if tuple(getattr(Path(raw).lstat(), name) for name in fields) != expected:

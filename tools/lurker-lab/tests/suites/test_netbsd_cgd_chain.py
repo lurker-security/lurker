@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.suites.netbsd_cgd_chain import cgd_backing_unit, cgd_partition_identity, cgd_source_chain, observe_mounted_cgd
+from lurker_lab.suites.netbsd_storage_smoke import netbsd_chain_matches
 
 
 class NetBSDCgdChainTests(unittest.TestCase):
@@ -133,8 +134,32 @@ class NetBSDCgdChainTests(unittest.TestCase):
             result = cgd_partition_identity(raw, node, image_bytes, 'ntfs')
             self.assertEqual(result['filesystem_id'], '1234567890abcdef')
             self.assertEqual(result['raw_partition'], raw)
+            self.assertEqual(result['slice_bytes'], image_bytes - 2048 * 512)
+            self.assertTrue(result['within_slice'])
             read.assert_called_once_with(73, 512, 0)
             close.assert_called_once_with(73)
+            struct.pack_into('<Q', sector, 40, image_bytes // 512 - 1)
+            read.return_value = bytes(sector)
+            oversized = cgd_partition_identity(raw, node, image_bytes, 'ntfs')
+            self.assertEqual(oversized['filesystem_id'], result['filesystem_id'])
+            self.assertEqual(oversized['filesystem_bytes'], image_bytes - 512)
+            self.assertFalse(oversized['within_slice'])
             current.return_value = SimpleNamespace(**(vars(node) | {'st_ino': 99}))
             with self.assertRaisesRegex(ValueError, 'changed during'):
                 cgd_partition_identity(raw, node, image_bytes, 'ntfs')
+
+    def test_native_mount_identity_does_not_pass_the_extent_check(self):
+        claim = {'image': '/work/image', 'mountpoint': '/work/mnt', 'filesystem': 'ntfs',
+                 'source': {'uid': 9, 'gid': 9, 'device': 10, 'inode': 11},
+                 'profile': {'sidecar': {'uid': 9, 'gid': 9, 'device': 10, 'inode': 12}}}
+        cgd = {'path': '/dev/cgd0d', 'unit': 'cgd0', 'cipher': 'aes-xts',
+               'backing': {'authority': 'VNDIOCGET', 'source_device': 10, 'source_inode': 11}}
+        mount = {'mountpoint': '/work/mnt', 'fsid_authority': 'descriptor', 'readonly': False,
+                 'source': '/dev/cgd0a', 'filesystem': 'puffs|perfuse|fuseblk'}
+        facts = {'filesystem': 'ntfs', 'type': 'ntfs', 'filesystem_id': '1234567890abcdef',
+                 'raw_partition': '/dev/rcgd0a', 'within_slice': True}
+        chain = claim | {'system': 'NetBSD', 'boot': 'original', 'cgd': cgd, 'mount': mount, 'ntfs': facts}
+        with patch('lurker_lab.suites.netbsd_storage_smoke.netbsd_backend_matches', return_value=True):
+            self.assertTrue(netbsd_chain_matches(chain, claim, 'original'))
+            facts['within_slice'] = False
+            self.assertFalse(netbsd_chain_matches(chain, claim, 'original'))

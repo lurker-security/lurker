@@ -104,7 +104,7 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount):
     netbsd_fixture_mounts(claim, query, mounted=True)
     netbsd_fixture_source(claim)
     chain = observe_mounted_cgd(claim, expected_mount, query, filesystem=claim.get("filesystem", "ffs"))
-    if chain != state["current_chain"]:
+    if chain != state["current_chain"] or ('ntfs' in chain and chain['ntfs']['within_slice'] is not True):
         raise ValueError("NetBSD reopened a different source during the mounted payload")
     guard_owner(claim["lock"])
     return chain

@@ -44,6 +44,7 @@ def netbsd_chain_matches(chain, claim, boot):
             digits = 16 if filesystem == 'ntfs' else 8
             return ({'ffs', *CGD_DISKLABEL_MOUNTS} & chain.keys() == {filesystem}
                     and facts['filesystem'] == facts['type'] == filesystem
+                    and (filesystem != 'ntfs' or facts['within_slice'] is True)
                     and re.fullmatch(rf'[a-f0-9]{{{digits}}}', facts['filesystem_id']) is not None
                     and int(facts['filesystem_id'], 16) != 0
                     and facts['raw_partition'] == '/dev/r' + cgd['unit'] + 'a'

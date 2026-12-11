@@ -170,7 +170,8 @@ class NetBsdPartitionCase:
             case.check(phase + '-original-wedge-mounted', self.mapping is not None and mount['source'] == self.mapping['path']
                        and mount['filesystem'] == native_filesystem and mount['readonly'] is False
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
-                       and mount['root']['mode'] == 0o40700 and bool(filesystem) and original_fs in (None, filesystem))
+                       and mount['root']['mode'] == 0o40700 and bool(filesystem) and original_fs in (None, filesystem)
+                       and (inner != 'ntfs' or filesystem['within_slice'] is True))
             original_fs = filesystem
             self.exercise_payload(phase, mount, inputs)
             if case.recipe['id'] == 'V01' and phase == 'write':

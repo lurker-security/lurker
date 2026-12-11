@@ -138,6 +138,8 @@ def wedge_fixture(request, *, filesystem='ufs2'):
     guard_owner(owner)
     result = {'partition': partition, 'parameters': parameters, 'mapping': mapping, 'mountpoint': str(target)}
     if action == 'access':
+        if filesystem == 'ntfs' and mapping['ntfs']['within_slice'] is not True:
+            raise ValueError('NTFS payload access requires the original disklabel slice bounds')
         observer = pwd.getpwnam('nobody')
         if observer.pw_uid in {0, owner['uid']} or observer.pw_gid in {0, identity.st_gid}:
             raise ValueError('CGD access requires a distinct unprivileged account')
