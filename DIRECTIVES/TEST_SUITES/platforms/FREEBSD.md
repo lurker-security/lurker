@@ -31,19 +31,19 @@ Stock FreeBSD repeat `pilot-20261211T014014Z-b2af1bee` used product `ff6bfb9f` a
 
 Use `--suite bsd-file-storage` for separate GELI and VeraCrypt files with ext4. Provide the native `mkfs.ext4` formatter and the FreeBSD `ext2fs` driver. The script reads the ext4 superblock at offset 1024 in an aligned 4096-byte read. It checks the original MD provider, the filesystem UUID and extent, and the writable mount. On each reopen it checks the original UUID before it permits a payload write. The test also checks both accounts, the namespace operations, and normal release.
 
-Standing control `freebsd-geli-ext4-aligned.A7fqOZuI` used the product's native formatter command on a private GELI provider with 4096-byte sectors. The observer read a 536,866,816-byte filesystem inside the original provider. The native `ext2fs` mount opened read/write and used that provider. Normal close restored the native inventory and released the host lock. The installed GELI and VeraCrypt cases remain open.
+Standing control `freebsd-geli-ext4-aligned.A7fqOZuI` used the product's native formatter command on a private GELI provider with 4096-byte sectors. The observer read a 536,866,816-byte filesystem inside the original provider. The native `ext2fs` mount opened read/write and used that provider. Normal close restored the native inventory and released the host lock. Both installed cases passed in the [stock file pilot](#stock-installed-file-pilot).
 
 ## V01 HAMMER2 file vaults
 
 Use `--suite bsd-file-storage` for separate GELI and VeraCrypt files with HAMMER2. Supply the HAMMER2 port. The script checks the volume signature on the original provider. It requires one writable `@DATA` mount and checks both DATA UUIDs on each reopen. The script uses the same payload, account, namespace, and normal close checks as the other FreeBSD file cases.
 
-Standing controls `freebsd-geli-hammer2-native.DLpsj0H3` and `freebsd-hammer2-autoload.nx2j4oVH` used the native commands from the product with a 512 MiB GELI image. The formatter and writable mount passed. The filesystem and cluster UUIDs matched the formatter output. In the second control, the mount command loaded the driver. Normal close restored the original inventory, and the host released its lock. Installed-package results for GELI and VeraCrypt remain open.
+Standing controls `freebsd-geli-hammer2-native.DLpsj0H3` and `freebsd-hammer2-autoload.nx2j4oVH` used the native commands from the product with a 512 MiB GELI image. The formatter and writable mount passed. The filesystem and cluster UUIDs matched the formatter output. In the second control, the mount command loaded the driver. Normal close restored the original inventory, and the host released its lock. Both installed cases passed in the [stock file pilot](#stock-installed-file-pilot).
 
 ## V01 ZFS file vaults
 
 Use `--suite bsd-file-storage` for separate GELI and VeraCrypt files with ZFS. Provide the native ZFS utilities and driver. Each open must show one writable legacy dataset on the decrypted MD provider. The script checks the pool and dataset GUIDs before each payload phase. It checks both accounts and requires pool export as part of normal close.
 
-Standing control `freebsd-geli-zfs-native.vxpMM56K` used the native commands from the product with a 512 MiB GELI image. It wrote a file, exported the pool, then imported and mounted the original dataset again. The pool GUID, dataset GUID, decrypted provider, and file data matched. The control restored the original pool and mount inventories and released the host lock. Installed-package results for GELI and VeraCrypt remain open.
+Standing control `freebsd-geli-zfs-native.vxpMM56K` used the native commands from the product with a 512 MiB GELI image. It wrote a file, exported the pool, then imported and mounted the original dataset again. The pool GUID, dataset GUID, decrypted provider, and file data matched. The control restored the original pool and mount inventories and released the host lock. Both installed cases passed in the [stock file pilot](#stock-installed-file-pilot).
 
 ## V01 XFS and Btrfs file vaults
 
@@ -57,9 +57,13 @@ Use `--suite freebsd-device-storage` to run the four file cases and the four mat
 
 ## V01 exFAT and NTFS file vaults
 
-Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. These cases require native installed-package results.
+Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. Both NTFS cases passed in the [stock file pilot](#stock-installed-file-pilot).
 
-Stock pilot `pilot-20261211T035750Z-5db71531` used product `ff6bfb9f` and suite `92a200f9`. B04 built the package and B05 installed it. Seven cases passed, two failed, and seven stayed blocked. The first GELI exFAT open reached a writable mount. The suite's `fstyp` read then returned an alignment error, and the suite retained the fixture. Suite `0b365835` uses aligned provider reads and checks the exFAT logical sector size separately. The lab used that check to verify the original mounted volume. The volume used 512-byte logical sectors on the 4096-byte GELI provider. Normal close and retirement succeeded. The lab restored the original package state and released the host lock. Offline replay reproduced all seven report files. The full file cases require a new installed-package run.
+Stock pilot `pilot-20261211T035750Z-5db71531` used product `ff6bfb9f` and suite `92a200f9`. B04 built the package and B05 installed it. Seven cases passed, two failed, and seven stayed blocked. The first GELI exFAT open reached a writable mount. The suite's `fstyp` read then returned an alignment error, and the suite retained the fixture. Suite `0b365835` uses aligned provider reads and checks the exFAT logical sector size separately. The lab used that check to verify the original mounted volume. The volume used 512-byte logical sectors on the 4096-byte GELI provider. Normal close and retirement succeeded. The lab restored the original package state and released the host lock. Offline replay reproduced all seven report files.
+
+### Stock installed file pilot
+
+Pilot `pilot-20261211T072454Z-9b12bc4e` used product `ff6bfb9f` and suite `8e108655`. Twenty of twenty-two cases passed. GELI and VeraCrypt passed the full V01 sequence on ext4, HAMMER2, ZFS, and NTFS. Both exFAT cases stopped at the first file rename. The original file length, digest, inode, owner, mode, and link count matched. Before the rename, the driver reported a fractional second for the modification time. After the rename, it reported the start of the same second on the path and the held file descriptor. The suite recorded both failures and released both fixtures. B06 restored the initial package state, the host released the lock, and offline replay reproduced the report files.
 
 ## V02 ZFS backing
 
