@@ -43,6 +43,10 @@ Suite `0bcdbd69` adds separate V01 LUKS1 files on ext4, exFAT, and NTFS to `bsd-
 
 Suite `46844b1a` adds LUKS1 assigned partition cases on ext4, exFAT, and NTFS. Suite `6eab3e20` adds VeraCrypt file and assigned partition cases for the same filesystems. The scripts check the original partition and encryption mapping, the writable native FUSE mount, and the filesystem identity. After normal close, they check that the original mapping and FUSE mount label are gone. The isolated observers ran on the stock host and refused invalid requests. The installed-package results remain open.
 
+Stock pilot `pilot-20261211T063919Z-5e6d5c7c` used product `223bfa40` and suite `0bcdbd69`. B04 needed 12,616,466,432 bytes on the work filesystem. It measured 8,424,390,656 available bytes and stopped before the release build. Three cases passed and seventeen were blocked.
+
+Stock pilot `pilot-20261211T070321Z-2658ed0e` used the same product and suite `6eab3e20`. The same filesystem had 8,195,670,016 available bytes when B01 and B02 checked capacity. They each needed 9,193,914,368 bytes. B04 needed 12,616,466,432 bytes and stopped before the release build. One case passed and forty-four were blocked. Both pilots released the host lock. Offline replay reproduced all seven report files for each pilot.
+
 ### Assigned data partition
 
 Supply one disposable ATA guest disk with 512-byte sectors. Give it one DragonFly HAMMER2 GPT data partition of at least 512 MiB. Use a GPT index from 1 to 127 as shown by DragonFly `gpt show`. The test overwrites the assigned partition.
