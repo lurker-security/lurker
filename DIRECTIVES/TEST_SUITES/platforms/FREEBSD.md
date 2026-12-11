@@ -23,7 +23,9 @@ Stock FreeBSD file pilot `pilot-20261211T001706Z-70f87e6c` used the same product
 
 A stock host control reproduced the delay on plain UFS1 and UFS2 with soft updates. Each filesystem showed one delayed change in 100 moves. Suite `9f7d7ddc` checks the moved file again before removal if only its change time advances. It still requires a stable inode, modification time, permissions, link count and contents.
 
-Stock FreeBSD repeat `pilot-20261211T010024Z-75b20ac4` used the same product and suite `9f7d7ddc`. Both UFS1 cases passed. Both UFS2 cases stopped before the cross-parent move. The change time from the preceding rename advanced after the suite recorded it. The other file fields and digest matched. B06 restored the package. All four fixtures closed, the host released its lock, and offline replay reproduced all seven report files. Suite `40706b2a` also checks for this advance before a second rename of the same file. The updated suite still needs native results.
+Stock FreeBSD repeat `pilot-20261211T010024Z-75b20ac4` used the same product and suite `9f7d7ddc`. Both UFS1 cases passed. Both UFS2 cases stopped before the cross-parent move. The change time from the preceding rename advanced after the suite recorded it. The other file fields and digest matched. B06 restored the package. All four fixtures closed, the host released its lock, and offline replay reproduced all seven report files. Suite `40706b2a` also checks for this advance before a second rename of the same file.
+
+Stock FreeBSD repeat `pilot-20261211T014014Z-b2af1bee` used product `ff6bfb9f` and suite `40706b2a`. All twelve cases passed. GELI and VeraCrypt passed the complete file sequence on UFS1 and UFS2, including the rename checks and final hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
 
 | ID | Procedure | Required result |
 | --- | --- | --- |
