@@ -32,6 +32,17 @@ Use the nine named pure tests in `adapter_test.go`. Keep broad upstream mount te
 To run Y03 from the coordinator, supply the pinned source archive and Go module cache in `go-inputs/` under the assigned host cache root. Use the stock FUSE wire header or the pinned copy. Run `lurker-test pilot --config "$site" --repo "$repo" --commit "$commit" --host dragonflybsd --suite dragonfly-abi`. This selection runs only Y03 and publishes the native ABI facts and the result of each of the nine named tests.
 For the Y01 LUKS1 binary-keyfile development control, use the selected Python executable to run `scripts/test-bsd-keyfiles.py` as root from an administrator-controlled test source. Supply `--backend luks1`, `--binary` with the installed CLI path, and `--commit` with its full product revision. Use `--root` to select a disposable fixture directory below `/tmp`. Run the case once for each specified `--cipher` value. Use `--payload` to select the directory with the [fixed payload files](../FIXTURES.md).
 The `--suite bsd-file-storage` selection includes both Y01 file cases. It checks the LUKS1 PBKDF2 and SHA-256 fields before open. It authenticates both VeraCrypt headers with the tcplay profile before open. Each case uses one explicit mount and two Auto mounts. It checks the original filesystem and all five final hashes after normal close and reopen.
+
+### Assigned data partition
+
+Supply one disposable ATA guest disk with 512-byte sectors. Give it one DragonFly HAMMER2 GPT data partition of at least 512 MiB. Use a GPT index from 1 to 127 as shown by DragonFly `gpt show`. The test overwrites the assigned partition.
+
+In the external site file, add one `[[hosts.dragonflybsd.devices]]` entry. Set `kind` to `guest-disk` and `transport` to `ata`. Set `serial` to the disk serial shown in `/dev/serno`, `bytes` to the whole disk size, and `partition_uuid` to the partition GUID shown by `gpt show -g`. Supply a disk that the system does not use for mounts, swap, or dump storage.
+
+Run `lurker-test pilot --config "$site" --repo "$repo" --commit "$commit" --host dragonflybsd --suite dragonfly-device`. It runs the V01 and Y02 partition cases in one package cycle. The suite checks the disk serial, GPT extent, kernel device number, and active use before it runs `create --force`. It checks the mapper, HAMMER2 DATA identity, cluster UUID, and payload on each open. After normal close it checks the storage inventory and both original VeraCrypt header hashes. The assigned disk remains available for reuse.
+
+### Other controls
+
 For the Y08 development control, set `control` to the absolute path of an administrator-controlled copy of `scripts/test-backends.py`. Set `binary` and `python` to the absolute paths of the installed CLI and selected Python executable. Set `fixtures` to the directory assigned for disposable files. Run `sudo -n -- "$python" -I "$control" --binary "$binary" --root "$fixtures" --backend veracrypt --filesystem fat32`. The script uses a 260 MiB image by default. It records the FAT32 geometry and caller ownership after reopen.
 
 The `--suite bsd-file-storage` selection includes Y08 on DragonFly BSD. It builds and installs the native package. The test login writes and synchronizes a fixed exchange file. The suite checks the FAT32 geometry and caller ownership before and after reopen. It verifies the original file hash and normal release. The suite reads the FAT32 boot sector through the verified mapper with administrator authority.
