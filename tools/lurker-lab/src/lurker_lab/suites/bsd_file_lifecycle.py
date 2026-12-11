@@ -92,7 +92,8 @@ def observe_bsd_file_lifecycle(case, fixture, input_directory):
         file_modes = (0o100600,)
         if identity.host_id == 'netbsd' and kind in {'ntfs', 'fat32'}:
             file_modes = (0o100700,)
-        elif identity.host_id == 'freebsd' and kind in FREEBSD_FUSE_FILESYSTEMS:
+        elif ((identity.host_id == 'freebsd' and kind in FREEBSD_FUSE_FILESYSTEMS)
+              or (identity.host_id == 'netbsd' and kind == 'exfat')):
             file_modes = (0o100600, 0o100700)
         private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid']
                             and any(mounted_mode_matches(mount, item['mode'], mode) for mode in file_modes) for item in files)

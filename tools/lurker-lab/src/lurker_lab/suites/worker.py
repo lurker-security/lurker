@@ -40,6 +40,7 @@ from .execution_order import execution_order
 from .inputs_transfer import unpack_inputs
 from .native_inputs import observe_setup
 from .native_report import publish_host_report
+from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
@@ -69,9 +70,9 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences'} or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
     if recipe['operation'] == NETBSD_CGD_PARTITION:
-        return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') == 'ext4' else set()
+        return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') in CGD_REFUSE_FILESYSTEMS else set()
     if (recipe['host'] == 'netbsd' and recipe['operation'] == 'cli-storage'
-            and recipe['parameters'].get('filesystem_option') == 'ext4'):
+            and recipe['parameters'].get('filesystem_option') in CGD_REFUSE_FILESYSTEMS):
         return {'host.netbsd-fuse'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'openbsd':
         return {'setting.openbsd.memory-maps'}

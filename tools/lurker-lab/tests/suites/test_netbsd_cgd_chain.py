@@ -213,6 +213,36 @@ class NetBSDCgdChainTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'one writable EXT4 partition'):
             disklabel_mount_record([other, mount, mount | {'target': '/work/duplicate'}], descriptor, 'ext4', 'cgd0')
 
+    def test_exfat_extent_must_fit_the_disklabel_even_if_it_fits_the_whole_provider(self):
+        raw = '/dev/rcgd0a'
+        node = SimpleNamespace(st_mode=stat.S_IFCHR, st_uid=0, st_rdev=os.makedev(81, 0), st_dev=9, st_ino=18)
+        image_bytes = 512 * 1024**2
+        slice_bytes = image_bytes - 1024**2
+        sectors = slice_bytes // 512
+        label = ('# /dev/rcgd0d:\nbytes/sector: 512\ntotal sectors: 1048576\n'
+                 ' a: 1046528 2048 unknown\n d: 1048576 0 unused\n')
+        packet = bytearray(512)
+        packet[:11] = b'\xeb\x76\x90EXFAT   '
+        packet[510:] = b'\x55\xaa'
+        struct.pack_into('<QQ6I', packet, 64, 0, sectors, 24, 256, 512, (sectors - 512) // 64, 2, 0x02468ace)
+        struct.pack_into('<H', packet, 104, 0x100)
+        packet[108:111] = bytes((9, 6, 1))
+
+        with (patch('lurker_lab.suites.netbsd_cgd_chain.os.open', return_value=73),
+              patch('lurker_lab.suites.netbsd_cgd_chain.os.close'),
+              patch('lurker_lab.suites.netbsd_cgd_chain.os.fstat', return_value=node),
+              patch('lurker_lab.suites.netbsd_cgd_chain.os.pread', return_value=bytes(packet)) as read,
+              patch('lurker_lab.suites.netbsd_cgd_chain.Path.lstat', return_value=node)):
+            facts = cgd_partition_identity(raw, node, image_bytes, 'exfat', output=lambda argv: label)
+            self.assertTrue(facts['within_slice'])
+            self.assertEqual((facts['filesystem_id'], facts['slice_bytes']), ('02468ace', slice_bytes))
+            read.assert_called_once_with(73, 512, 0)
+            struct.pack_into('<Q', packet, 72, image_bytes // 512)
+            read.return_value = bytes(packet)
+            oversized = cgd_partition_identity(raw, node, image_bytes, 'exfat', output=lambda argv: label)
+            self.assertFalse(oversized['within_slice'])
+            self.assertEqual(oversized['filesystem_id'], facts['filesystem_id'])
+
     def test_native_mount_identity_does_not_pass_the_extent_check(self):
         claim = {'image': '/work/image', 'mountpoint': '/work/mnt', 'filesystem': 'ntfs',
                  'source': {'uid': 9, 'gid': 9, 'device': 10, 'inode': 11},

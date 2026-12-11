@@ -4,7 +4,7 @@ import re
 from uuid import UUID
 
 from .hammer2_data import HAMMER2_UUID
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, cgd_mount_names
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, cgd_mount_names
 
 
 def netbsd_backend_matches(profile, *, verification='ffs'):
@@ -57,7 +57,7 @@ def netbsd_chain_matches(chain, claim, boot):
                 return (facts['within_slice'] is True and facts['slice_bytes'] == source['bytes'] - 2048 * 512
                         and bool(volume.int) and str(volume) == facts['filesystem_id'])
             digits = 16 if filesystem == 'ntfs' else 8
-            return ((filesystem != 'ntfs' or facts['within_slice'] is True)
+            return ((filesystem not in CGD_EXTENT_CHECK_FILESYSTEMS or facts['within_slice'] is True)
                     and re.fullmatch(rf'[a-f0-9]{{{digits}}}', facts['filesystem_id']) is not None
                     and int(facts['filesystem_id'], 16) != 0)
         ffs = chain['ffs']

@@ -141,19 +141,20 @@ class NetBsdPartitionControls(unittest.TestCase):
                 self.native['/sbin/mount',] = root + wrong
                 assigned_partition(assignment, mounted_on='/fixture', filesystem='hammer2')
 
-    def test_ext4_wedge_binds_its_cgd_slice_from_the_puffs_filesystem_name(self):
+    def test_refuse_wedges_bind_their_cgd_slice_from_the_puffs_filesystem_name(self):
         self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: dk2 aes-xts \n'
         baseline = self.native['/sbin/mount',] + '/dev/puffs on /other type puffs|/dev/vnd0d (local)\n'
         row = '/dev/puffs on /fixture type puffs|/dev/cgd0a (local)\n'
-        self.native['/sbin/mount',] = baseline + row
-        mapping = assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem='ext4')['mapping']
-        self.assertEqual(mapping['path'], '/dev/cgd0a')
-        self.assertEqual((mapping['mount']['source'], mapping['mount']['type']), ('/dev/puffs', 'puffs|/dev/cgd0a'))
-        for wrong in (row.replace('cgd0a', 'cgd0b'), row.replace('(local)', '(read-only, local)'),
-                      row + row.replace('/fixture', '/extra')):
-            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, 'no writable EXT4'):
-                self.native['/sbin/mount',] = baseline + wrong
-                assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem='ext4')
+        for filesystem in ('ext4', 'exfat'):
+            self.native['/sbin/mount',] = baseline + row
+            mapping = assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem=filesystem)['mapping']
+            self.assertEqual(mapping['path'], '/dev/cgd0a')
+            self.assertEqual((mapping['mount']['source'], mapping['mount']['type']), ('/dev/puffs', 'puffs|/dev/cgd0a'))
+            for wrong in (row.replace('cgd0a', 'cgd0b'), row.replace('(local)', '(read-only, local)'),
+                          row + row.replace('/fixture', '/extra')):
+                with self.subTest(filesystem=filesystem, wrong=wrong), self.assertRaisesRegex(ValueError, 'no writable'):
+                    self.native['/sbin/mount',] = baseline + wrong
+                    assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem=filesystem)
 
     def test_administrator_fixture_rejects_an_unbound_native_request(self):
         program = administrator_wedge_source()
@@ -180,7 +181,7 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertIn(ffs1['key'], storage_scope_keys('netbsd'))
         self.assertEqual(ffs1['assertions'], lifecycle['assertions'])
         self.assertIn("filesystem='ufs1'", administrator_wedge_source('ufs1'))
-        for filesystem in ('ntfs', 'fat32', 'hammer2', 'ext4'):
+        for filesystem in ('ntfs', 'fat32', 'hammer2', 'ext4', 'exfat'):
             recipe = netbsd_partition_recipe('V01', filesystem=filesystem)
             self.assertIn(recipe['key'], storage_scope_keys('netbsd'))
             self.assertEqual(recipe['parameters']['filesystem'], filesystem)
@@ -188,6 +189,6 @@ class NetBsdPartitionControls(unittest.TestCase):
             self.assertEqual('ntfs-prerequisites-ready' in steps, filesystem == 'ntfs')
             self.assertIn('verify-original-wedge-mounted', steps)
             self.assertIn(f"filesystem={filesystem!r}", administrator_wedge_source(filesystem))
-            self.assertEqual(required_capabilities(recipe), {'host.netbsd-fuse'} if filesystem == 'ext4' else set())
+            self.assertEqual(required_capabilities(recipe), {'host.netbsd-fuse'} if filesystem in {'ext4', 'exfat'} else set())
         with self.assertRaises(ValueError):
             netbsd_partition_recipe(filesystem='ufs1')

@@ -11,6 +11,7 @@ import struct
 from .bsd_mounts import parse_native_mounts
 from .fat32_identity import decode_fat32_boot_sector
 from .hammer2_data import HAMMER2_UUID
+from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
@@ -18,18 +19,25 @@ from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import root_path
 
 
-CGD_DISKLABEL_MOUNTS = {'ntfs': 'puffs|perfuse|fuseblk', 'fat32': 'msdos', 'hammer2': 'hammer2', 'ext4': 'puffs'}
+CGD_DISKLABEL_MOUNTS = {'ntfs': 'puffs|perfuse|fuseblk', 'fat32': 'msdos', 'hammer2': 'hammer2',
+                       'ext4': 'puffs', 'exfat': 'puffs'}
+CGD_REFUSE_FILESYSTEMS = ('ext4', 'exfat')
+CGD_EXTENT_CHECK_FILESYSTEMS = ('ntfs', *CGD_REFUSE_FILESYSTEMS)
 CGD_HAMMER2_FILE_MIB = 1032
 CGD_HAMMER2_MIN_BYTES = 1025 * 1024**2
 NETBSD_HAMMER2_TOOLS = ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2', '/usr/local/sbin/hammer2')
 NETBSD_EXT4_TOOLS = ('/usr/pkg/sbin/mke2fs', '/usr/pkg/bin/fuse-ext2')
+NETBSD_EXFAT_TOOLS = ('/usr/pkg/sbin/mkexfatfs', '/usr/pkg/sbin/mount.exfat')
 
 
 def require_netbsd_cgd_tools(case, filesystem):
-    tools = {'hammer2': NETBSD_HAMMER2_TOOLS, 'ext4': NETBSD_EXT4_TOOLS}[filesystem]
+    tools = {'hammer2': NETBSD_HAMMER2_TOOLS, 'ext4': NETBSD_EXT4_TOOLS, 'exfat': NETBSD_EXFAT_TOOLS}[filesystem]
     try:
-        if not all(os.access(root_path(tool), os.X_OK) for tool in tools):
-            raise ValueError(f'NetBSD {filesystem} requires executable native tools')
+        for tool in map(Path, tools):
+            # pkgsrc can supply mount.exfat as a link to mount.exfat-fuse.
+            root_path(tool.parent, True)
+            if not os.access(root_path(tool.resolve(strict=True)), os.X_OK):
+                raise ValueError(f'NetBSD {filesystem} requires executable native tools')
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': f'netbsd.{filesystem}-tools', 'problem': str(error)})
 
@@ -83,7 +91,7 @@ def cgd_source_chain(output, unit, source):
 
 def cgd_mount_names(unit, filesystem):
     device = '/dev/' + unit + ('a' if filesystem in CGD_DISKLABEL_MOUNTS else 'd')
-    if filesystem == 'ext4':
+    if filesystem in CGD_REFUSE_FILESYSTEMS:
         return '/dev/puffs', 'puffs|' + device
     source = device + '@DATA' if filesystem == 'hammer2' else device
     return source, CGD_DISKLABEL_MOUNTS.get(filesystem, 'ffs')
@@ -99,7 +107,7 @@ def disklabel_mount_record(rows, descriptor, filesystem, unit):
         raise ValueError(f'The held NetBSD directory does not identify a writable {filesystem.upper()} mount')
     mounted = matches[0]
     related = [row for row in rows if row['source'] == expected_source
-               and (filesystem != 'ext4' or row['type'] == expected_type)]
+               and (filesystem not in CGD_REFUSE_FILESYSTEMS or row['type'] == expected_type)]
     if (mounted["type"] != expected_type or mounted["source"] != expected_source
             or "read-only" in mounted["flags"] or related != [mounted]):
         raise ValueError(f'Native mount does not identify one writable {filesystem.upper()} partition')
@@ -163,6 +171,12 @@ def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpo
         slice_bytes = provider_bytes - 2048 * 512
         if filesystem == 'ext4':
             facts = cgd_ext4_identity(os.pread(descriptor, 1024, 1024), raw, provider_bytes, output)
+        elif filesystem == 'exfat':
+            slice_bytes = cgd_slice_extent(raw, provider_bytes, 'unknown', output)
+            facts = decode_exfat_boot_sector(os.pread(descriptor, 512, 0), provider_bytes)
+            if facts['sector_bytes'] != 512:
+                raise ValueError('NetBSD exFAT requires the original 512-byte CGD slice')
+            facts.update(slice_bytes=slice_bytes, within_slice=facts['filesystem_bytes'] <= slice_bytes)
         elif filesystem == 'ntfs':
             boot = os.pread(descriptor, 512, 0)
             # Keep the proven mount identity for normal close if the positive extent check fails.
@@ -192,9 +206,10 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
         raise ValueError("NetBSD caller descriptor changed the original fixture path")
     is_ffs = filesystem in {"ffs", "ufs1"}
     partition = "d" if is_ffs else "a"
-    prefix = r'puffs\|/dev/' if filesystem == 'ext4' else '/dev/'
+    refuse = filesystem in CGD_REFUSE_FILESYSTEMS
+    prefix = r'puffs\|/dev/' if refuse else '/dev/'
     suffix = '@DATA' if filesystem == 'hammer2' else ''
-    native_name = descriptor['filesystem'] if filesystem == 'ext4' else descriptor['source']
+    native_name = descriptor['filesystem'] if refuse else descriptor['source']
     match = re.fullmatch(prefix + r"(cgd(?:0|[1-9][0-9]{0,4}))" + partition + suffix, native_name)
     if match is None:
         raise ValueError("NetBSD caller descriptor does not name a native CGD file mapping")
@@ -222,7 +237,7 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     raw_info = Path(raw).lstat()
     if (not stat.S_ISBLK(block.st_mode) or not stat.S_ISCHR(raw_info.st_mode)
             or block.st_uid != 0 or raw_info.st_uid != 0
-            or (filesystem not in {'ntfs', 'hammer2', 'ext4'} and block.st_rdev != descriptor['root']['device'])
+            or (filesystem not in {'ntfs', 'hammer2', *CGD_REFUSE_FILESYSTEMS} and block.st_rdev != descriptor['root']['device'])
             or os.minor(block.st_rdev) != os.minor(raw_info.st_rdev)):
         raise ValueError("Native NetBSD CGD device nodes differ from the caller descriptor")
     if is_ffs:
@@ -230,7 +245,7 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
         version = "ufs1" if filesystem == "ufs1" else "ufs2"
         identity = {"ffs": ffs_superblock_identity(observe([str(dumpfs), "-s", raw]), raw, filesystem=version),
                     "wapbl": True}
-    elif filesystem in {'hammer2', 'ext4'}:
+    elif refuse or filesystem == 'hammer2':
         target = descriptor['mountpoint']
         held = open_mount_directory(target)
         try:

@@ -15,9 +15,11 @@ from .fat32_identity import decode_fat32_boot_sector
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .hammer2_data import HAMMER2_UUID
+from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
-from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_HAMMER2_MIN_BYTES, cgd_ext4_identity, cgd_hammer2_identity,
-                               cgd_mount_names, cgd_partition_identity, cgd_slice_extent)
+from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, CGD_HAMMER2_MIN_BYTES,
+                               CGD_REFUSE_FILESYSTEMS, cgd_ext4_identity, cgd_hammer2_identity, cgd_mount_names,
+                               cgd_partition_identity, cgd_slice_extent)
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters
 from .netbsd_ffs_identity import ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
@@ -109,7 +111,7 @@ def wedge_fixture(request, *, filesystem='ufs2'):
         raw = '/dev/r' + unit + ('a' if disklabel else 'd')
         device = node_identity(mapping['path'], block=True)
         raw_device = node_identity(raw)
-        if ((filesystem not in {'ntfs', 'hammer2', 'ext4'} and identity.st_dev != device['rdev'])
+        if ((filesystem not in {'hammer2', *CGD_EXTENT_CHECK_FILESYSTEMS} and identity.st_dev != device['rdev'])
                 or os.minor(device['rdev']) != os.minor(raw_device['rdev'])):
             raise ValueError('the mounted device differs from its native CGD nodes')
         if disklabel:
@@ -144,7 +146,7 @@ def wedge_fixture(request, *, filesystem='ufs2'):
     guard_owner(owner)
     result = {'partition': partition, 'parameters': parameters, 'mapping': mapping, 'mountpoint': str(target)}
     if action == 'access':
-        if filesystem in {'ntfs', 'ext4'} and mapping[filesystem]['within_slice'] is not True:
+        if filesystem in CGD_EXTENT_CHECK_FILESYSTEMS and mapping[filesystem]['within_slice'] is not True:
             raise ValueError('CGD payload access requires the original disklabel slice bounds')
         observer = pwd.getpwnam('nobody')
         if observer.pw_uid in {0, owner['uid']} or observer.pw_gid in {0, identity.st_gid}:
@@ -171,11 +173,13 @@ def administrator_wedge_source(filesystem='ufs2'):
               f'ACTIONS={ACTIONS!r}\nPAYLOAD_DIRECTORY={PAYLOAD_DIRECTORY!r}\n'
               f'CGD_DISKLABEL_MOUNTS={CGD_DISKLABEL_MOUNTS!r}\n'
               f'CGD_HAMMER2_MIN_BYTES={CGD_HAMMER2_MIN_BYTES}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
+              f'CGD_REFUSE_FILESYSTEMS={CGD_REFUSE_FILESYSTEMS!r}\n'
+              f'CGD_EXTENT_CHECK_FILESYSTEMS={CGD_EXTENT_CHECK_FILESYSTEMS!r}\n'
               f'CGD_PARAMETERS=re.compile({CGD_PARAMETERS.pattern!r})\n')
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  parse_native_mounts, wedge_extent, wedge_geometry, ata_identity, gpt_data_partition,
                  native_output, node_identity, cgd_mount_names, assigned_partition, cgd_parameters, ffs_superblock_identity,
-                 decode_fat32_boot_sector, decode_ntfs_boot_sector, decode_ext4_superblock,
+                 decode_fat32_boot_sector, decode_ntfs_boot_sector, decode_ext4_superblock, decode_exfat_boot_sector,
                  cgd_slice_extent, cgd_hammer2_identity, cgd_ext4_identity, cgd_partition_identity,
                  mount_root_metadata, open_mount_directory, drop_control_user, bsd_access_record,
                  wedge_parameters, wedge_fixture)

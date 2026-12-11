@@ -22,7 +22,8 @@ from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .native_probe import NativeProbeTimeout
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, require_netbsd_cgd_tools
+from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_EXTENT_CHECK_FILESYSTEMS, CGD_REFUSE_FILESYSTEMS,
+                               require_netbsd_cgd_tools)
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_partition_fixture import administrator_wedge_source
 from .payload_inputs import load_payload_inputs
@@ -129,9 +130,11 @@ class NetBsdPartitionCase:
             snapshot = protected_payload_snapshot(guard, inputs, 'verify')
             root = mount['root']
             disklabel = self.filesystem in CGD_DISKLABEL_MOUNTS
-            file_mode = 0o100700 if self.filesystem in {'ntfs', 'fat32'} else 0o100600
+            file_modes = (0o100700,) if self.filesystem in {'ntfs', 'fat32'} else (0o100600,)
+            if self.filesystem == 'exfat':
+                file_modes = (0o100600, 0o100700)
             private = all(item['uid'] == root['uid'] and item['gid'] == root['gid']
-                          and mounted_mode_matches(mount, item['mode'], file_mode)
+                          and any(mounted_mode_matches(mount, item['mode'], mode) for mode in file_modes)
                           for item in snapshot['files'].values())
             case.add_evidence('bsd-owner-payload', snapshot)
             case.check('bsd-owner-access', snapshot['all_bytes_match'] and private
@@ -173,7 +176,7 @@ class NetBsdPartitionCase:
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
                        and mounted_mode_matches(mount, mount['root']['mode'], 0o40700)
                        and bool(filesystem) and original_fs in (None, filesystem)
-                       and (inner not in {'ntfs', 'ext4'} or filesystem['within_slice'] is True))
+                       and (inner not in CGD_EXTENT_CHECK_FILESYSTEMS or filesystem['within_slice'] is True))
             original_fs = filesystem
             self.exercise_payload(phase, mount, inputs)
             if case.recipe['id'] == 'V01' and phase == 'write':
@@ -229,7 +232,7 @@ def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignm
     if filesystem == 'ntfs':
         from .netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, fixture.environment)
-    if filesystem in {'hammer2', 'ext4'}:
+    if filesystem in {'hammer2', *CGD_REFUSE_FILESYSTEMS}:
         require_netbsd_cgd_tools(case, filesystem)
     payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, before = capture_storage(case, inputs, identity, fixture.environment, 'storage-before')
