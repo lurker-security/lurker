@@ -221,6 +221,8 @@ The Ubuntu repeat `pilot-20261210T224652Z-99d46a10` used the same product and su
 
 The corrected Ubuntu repeat `pilot-20261210T231303Z-ddc6f178` used the same product and suite `239a220d`. Sixteen cases passed, including the VeraCrypt file and all three directory cases. The raw VeraCrypt case still stopped before a credential prompt because the product rejected its private creator manifest. The suite retired the original loop, B06 restored the initial package state, and the host released its lock. Offline replay reproduced all seven report files.
 
+Ubuntu repeat `pilot-20261210T233914Z-a3e36ac1` used the same host, boot, setup, tools, product, suite, and fixtures. All seventeen verdicts and all 875 ordered assertion observations matched. The rebuilt DEB had a different digest. B06 restored the initial package state. The host released its lock. Offline replay reproduced all seven report files.
+
 Stock openSUSE pilot `pilot-20261209T204811Z-27a2810d` passed all nine cases, including the V01 LUKS2/XFS file lifecycle. It restored the initial package state and released the host lock. It used product `a9086a00` and suite `ef589952`. Offline replay reproduced all seven report files.
 
 Its repeat, `pilot-20261209T212009Z-43c51212`, used the same host boot, setup, tools, revisions, and fixture hashes. All nine verdicts and all required observations matched. Both runs restored the package and released the host lock. The rebuilt RPM had a different digest. Offline replay of the repeat reproduced all seven report files.
