@@ -1,8 +1,8 @@
 # X11 desktop storage lifecycle
 
 Use this contract for S06 in the `frontend` and `implemented` selections.
-The adapter is available for the six assigned Linux hosts and FreeBSD. Qualify each host on that host.
-NetBSD, OpenBSD, DragonFly BSD, and macOS still need native cases.
+The adapter has a native case for each Linux and BSD host. Qualify each host on that host.
+macOS still needs a native case.
 
 Run the installed Lurker desktop as the login user. Use its shipping UI for every storage action.
 Do not replace an action with a CLI command, helper request, callback, or inert application.
@@ -16,18 +16,18 @@ Run this command from a console. The command waits for the result and report.
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host archlinux --suite frontend
 ```
 
-Replace `archlinux` with the assigned host ID. The selection contains thirteen cases on Linux and FreeBSD.
+Replace `archlinux` with the assigned host ID. The selection contains thirteen cases on Linux and BSD.
 For an existing release, use `--candidate-manifest` and `--case S06`. Use the saved package for the whole case.
 For a fresh pilot, B05 installs the native candidate before S06.
 The worker restores the initial package state after the last case if resource release is proven.
-The `implemented` selection contains thirty-five cases on Linux and thirty on FreeBSD.
+The `implemented` selection contains 35 cases on Linux, 31 on NetBSD, and 30 on each other BSD host.
 
 ## Admission
 
 Require the original host identity, login UID, host lock, recipe, and installed package transaction.
 Verify the installed desktop and helper against the admitted package bytes and administrator-owned paths.
 Require the Slint software renderer, C compiler, Xvfb, xauth, and xdotool.
-Require native dm-crypt on Linux or GELI and UFS2 on FreeBSD. Check capacity for the private display and encrypted fixture.
+Require the native encryption and filesystem for the selected host. Check capacity for its private display and encrypted fixture.
 Use the original frozen suite archive and all four pinned storage inputs.
 If an input is unavailable, block the case before fixture preparation.
 Use FIXTURES.md and STORAGE_FRONTENDS.md for the input and source checks.
@@ -41,11 +41,20 @@ Do not publish password bytes or a password digest.
 
 ## Ordered actions
 
-Use the original owned fixture below `/var/db/lurker-lab/storage-fixtures/` on Linux or `/var/db/lurker-lab/freebsd-storage-fixtures/` on FreeBSD.
+Use the original owned fixture below the indicated directory in `/var/db/lurker-lab/`.
+
+| Host | Fixture directory | Format |
+| --- | --- | --- |
+| Linux | `storage-fixtures` | LUKS2 with AES and Btrfs |
+| FreeBSD | `freebsd-storage-fixtures` | GELI with AES and UFS2 |
+| NetBSD | `netbsd-storage-fixtures` | CGD with AES and FFSv2 |
+| OpenBSD | `openbsd-storage-fixtures` | CRYPTO with AES and FFSv2 |
+| DragonFly BSD | `dfly-storage` | LUKS1 with AES and UFS1 |
+
 Require empty caller-owned source and mount leaves with mode 0700 before input.
-Create `source/image` with a size of 0.5 GiB. Use LUKS2 with AES and Btrfs on Linux, or GELI with AES and UFS2 on FreeBSD.
+Create `source/image` with a size of 0.5 GiB. On NetBSD, keep its original CGD parameter file in the same private directory.
 Verify the exact source inode, caller ownership, mode 0600, single link, and 536870912-byte size.
-Verify the native encryption profile before the first unlock.
+Verify the native encryption profile before the first unlock. On OpenBSD, verify CRYPTO at the first native open.
 
 Run these seven actions in this order:
 
@@ -63,7 +72,7 @@ Do not substitute a plain directory for the encrypted mount.
 
 ## Helper and final release
 
-Use the exact-inode helper execution observer from DESKTOP_INPUT.md on Linux. On FreeBSD, trace system calls and pathname lookups for the original desktop and its descendants. Check the protected helper path and package digest. Use one native trace marker for each phase. Verify the helper execution and exit in that phase. Retire the private trace and publish only the observed counts and result.
+Use the exact-inode helper execution observer from DESKTOP_INPUT.md on Linux. On BSD, trace system calls and pathname lookups for the original desktop and its descendants. Check the protected helper path and package digest. Use one native trace marker for each phase. Verify the helper execution and exit in that phase. Retire the private trace and publish only the observed counts and result.
 Acknowledge each of the seven phases before its UI action.
 Require helper executions from the original desktop ancestry in every phase.
 Use the two fixed capability controls before input and after desktop exit.
@@ -73,7 +82,7 @@ Close the original desktop normally. Require exit zero and private display relea
 Require all original helper processes to exit. On Linux, verify that the execution mark and queue are closed.
 Require the private home contents and installed package bytes to remain unchanged.
 Retire only the original closed fixture. Compare the final native inventory with the initial inventory.
-All 107 ordered assertions must pass for S06 to pass.
+Require all ordered assertions for S06 to pass.
 
 ## Failure and cleanup
 
