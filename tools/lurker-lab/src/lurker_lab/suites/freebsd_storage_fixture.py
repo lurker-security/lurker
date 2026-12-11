@@ -6,7 +6,7 @@ from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .freebsd_md_backing import freebsd_md_backing
 from .freebsd_md_identity import freebsd_md_units
-from .freebsd_storage_identity import administrator_freebsd_storage_source, observe_freebsd_storage
+from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS, administrator_freebsd_storage_source, observe_freebsd_storage
 from .freebsd_storage_release import freebsd_storage_unreferenced, require_released_native_sessions
 from .freebsd_fstat import freebsd_fstat_empty
 from .freebsd_geli_profile import freebsd_geli_image_bytes, read_geli_smoke_profile
@@ -84,9 +84,9 @@ def freebsd_fixture_operation(request, *, configured_close=False, filesystem='uf
     import re
     profile_filesystem = request.get('profile_filesystem') if isinstance(request, dict) else None
     profile_credential = request.get('profile_credential') if isinstance(request, dict) else None
-    if (filesystem not in ('ufs1', 'ufs2') or filesystem == 'ufs1'
+    if (filesystem not in FREEBSD_GELI_FILESYSTEMS or filesystem != 'ufs2'
             and (configured_close or profile_filesystem is not None or profile_credential is not None)):
-        raise ValueError('FreeBSD UFS1 requires its own mounted GELI filesystem profile')
+        raise ValueError('FreeBSD alternate filesystems require their own mounted GELI fixture')
     actions = {'prepare', 'inspect', 'bind-source', 'verify-closed', 'observe-open-write', 'observe-close-write',
                'observe-open-append', 'observe-close-append', 'observe-open-verify', 'observe-close-verify', 'retire'}
     if profile_filesystem is not None:
@@ -134,7 +134,7 @@ def freebsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             claim['profile_credential'] = profile_credential
         if configured_close:
             claim['configured_close'] = True
-        if filesystem == 'ufs1':
+        if filesystem != 'ufs2':
             claim['filesystem'] = filesystem
         state = {'schema': 1, 'status': 'prepared', 'next_phase': 0, 'sequence': 0, 'pending_action': None,
                  'original_chain': None, 'current_chain': None}

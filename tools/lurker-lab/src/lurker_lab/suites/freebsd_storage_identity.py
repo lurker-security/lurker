@@ -1,19 +1,25 @@
-"""Read the original FreeBSD image, MD, GELI, UFS, and caller mount chain."""
+"""Read the original FreeBSD image, MD, GELI, filesystem, and caller mount chain."""
 
 import inspect
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bundles import load_json
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, read_freebsd_fuse_filesystem
 from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_geli_profile import decode_geli_smoke_profile, read_geli_smoke_profile
 from .freebsd_md_identity import freebsd_md_identity
 from .freebsd_state import parse_mounts
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
+from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_loop_identity import storage_source_record
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
+
+
+FREEBSD_GELI_FILESYSTEMS = ('ufs1', 'ufs2', *FREEBSD_FUSE_FILESYSTEMS)
 
 
 def observe_freebsd_storage(request, query, *, credential='passphrase', filesystem='ufs2'):
@@ -23,11 +29,13 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
     import pwd
     import re
     import stat
-    if (filesystem not in ('ufs1', 'ufs2') or os.geteuid() != 0 or platform.system() != 'FreeBSD' or not isinstance(request, dict)
+    if (filesystem not in FREEBSD_GELI_FILESYSTEMS or os.geteuid() != 0 or platform.system() != 'FreeBSD' or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'image', 'expected_image', 'md', 'mountpoint', 'expected_mount'}
             or type(request['schema']) is not int or request['schema'] != 1):
         raise ValueError('FreeBSD storage admission requires its fixed administrator request')
     owner = guard_owner(request['lock'])
+    fuse = filesystem in FREEBSD_FUSE_FILESYSTEMS
+    mount_type = 'fusefs' if fuse else 'ufs'
     expected, mounted = request['expected_image'], request['expected_mount']
     gid = pwd.getpwuid(owner['uid']).pw_gid
     if (not isinstance(expected, dict) or set(expected) != {'device', 'inode', 'mode', 'uid', 'gid', 'links', 'bytes'}
@@ -49,14 +57,14 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
             or type(mounted['schema']) is not int or mounted['schema'] != 1 or mounted['system'] != 'FreeBSD'
             or mounted['namespace'] is not None or mounted['fsid_authority'] != 'descriptor'
             or mounted['source'] != '/dev/' + unit + '.eli' or mounted['mountpoint'] != target
-            or mounted['filesystem'] != 'ufs' or mounted['readonly'] is not False
+            or mounted['filesystem'] != mount_type or mounted['readonly'] is not False
             or not isinstance(mounted['mount_id'], str) or re.fullmatch(r'fsid:[a-f0-9]{16}', mounted['mount_id']) is None
             or not isinstance(mounted['root'], dict) or set(mounted['root']) != {'device', 'inode', 'mode', 'uid', 'gid'}
             or any(type(value) is not int or not 0 <= value < 2**64 for value in mounted['root'].values())
             or mounted['root']['uid'] != owner['uid'] or mounted['root']['gid'] != gid
             or mounted['root']['mode'] != stat.S_IFDIR | 0o700):
         raise ValueError('FreeBSD storage requires its held private writable caller mount')
-    for path in ('/sbin/geom', '/sbin/mount', '/sbin/dumpfs'):
+    for path in ('/sbin/geom', '/sbin/mount', '/usr/sbin/fstyp' if fuse else '/sbin/dumpfs'):
         root_path(Path(path).resolve(strict=True))
     def output(argv):
         value = query(argv)
@@ -68,7 +76,7 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
         rows = parse_mounts(output(['/sbin/mount', '-p']))
         selected = [row for row in rows if mount_unescape(row['target']) == target]
         if (len(selected) != 1 or mount_unescape(selected[0]['source']) != mounted['source']
-                or selected[0]['type'] != 'ufs' or set(selected[0]['flags']) & {'ro', 'rw'} != {'rw'}):
+                or selected[0]['type'] != mount_type or set(selected[0]['flags']) & {'ro', 'rw'} != {'rw'}):
             raise ValueError('FreeBSD mounted source or native writable flags changed')
         return selected[0]
     def node(path):
@@ -88,13 +96,18 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
             row = mount_row()
             md = freebsd_md_identity(output(['/sbin/geom', 'md', 'list', unit]), unit, expected)
             geli = freebsd_geli_identity(output(['/sbin/geom', 'eli', 'list', unit + '.eli']), unit, expected['bytes'])
-            ufs = freebsd_ufs2_identity(output(['/sbin/dumpfs', '-s', mounted['source']]), geli['bytes'], filesystem=filesystem)
-            if ufs['mount_id'] != mounted['mount_id']:
-                raise ValueError('FreeBSD UFS filesystem ID differs from the held native mount')
             md_node, geli_node = node('/dev/' + unit), node(mounted['source'])
-            if geli_node['rdevice'] != mounted['root']['device']:
-                raise ValueError('FreeBSD mounted root device differs from the original GELI provider')
-            return {'md': md, 'geli': geli, filesystem: ufs, 'mount_row': row,
+            if fuse:
+                if output(['/usr/sbin/fstyp', geli['path']]) != filesystem + '\n':
+                    raise ValueError('FreeBSD GELI provider has a different native filesystem')
+                facts = read_freebsd_fuse_filesystem(geli['path'], filesystem, geli['bytes'], geli['sector_bytes'])
+                if node(geli['path']) != geli_node:
+                    raise ValueError('FreeBSD GELI provider changed during its boot sector read')
+            else:
+                facts = freebsd_ufs2_identity(output(['/sbin/dumpfs', '-s', mounted['source']]), geli['bytes'], filesystem=filesystem)
+                if facts['mount_id'] != mounted['mount_id'] or geli_node['rdevice'] != mounted['root']['device']:
+                    raise ValueError('FreeBSD UFS identity differs from the held mount or GELI provider')
+            return {'md': md, 'geli': geli, filesystem: facts, 'mount_row': row,
                     'md_node': md_node, 'geli_node': geli_node,
                     'profile': read_geli_smoke_profile(source, credential=credential)}
         observed = chain()
@@ -138,14 +151,16 @@ def freebsd_storage_observation(request, *, credential='passphrase', filesystem=
 
 
 def administrator_freebsd_storage_source(*, credential='passphrase', filesystem='ufs2'):
-    if credential not in ('passphrase', 'keyfile') or filesystem not in ('ufs1', 'ufs2'):
+    if credential not in ('passphrase', 'keyfile') or filesystem not in FREEBSD_GELI_FILESYSTEMS:
         raise ValueError('FreeBSD storage observer requires a fixed credential and filesystem')
     functions = (unique_object, reject_constant, json_bytes, load_json, root_path, root_directory,
                  boot_fields, boot_matches, guard_owner, open_mount_directory, mount_root_metadata,
                  storage_source_record, parse_mounts, mount_unescape, freebsd_md_identity,
                  freebsd_geli_identity, freebsd_ufs2_identity, decode_geli_smoke_profile, read_geli_smoke_profile,
+                 decode_exfat_boot_sector, decode_ntfs_boot_sector, read_freebsd_fuse_filesystem,
                  NativeProbeTimeout, native_query, observe_freebsd_storage, freebsd_storage_observation)
-    source = 'import json,os,re,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
+    source = 'import json,os,re,stat,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
+    source += f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nFREEBSD_GELI_FILESYSTEMS={FREEBSD_GELI_FILESYSTEMS!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '\nFREEBSD_CREDENTIAL=' + repr(credential) + '\n'
     source += 'FREEBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'
