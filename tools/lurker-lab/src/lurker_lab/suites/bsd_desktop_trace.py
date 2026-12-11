@@ -16,34 +16,40 @@ from .pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 
 
+def trace_fields(line, system):
+    if system in {'DragonFly', 'OpenBSD'}:
+        delimiter = ':' if system == 'DragonFly' else '/'
+        combined = line.split(maxsplit=3)
+        identity = combined[0].split(delimiter) if combined else []
+        fields = identity + combined[1:] if len(identity) == 2 else []
+    else:
+        fields = line.split(maxsplit=4)
+    if len(fields) != 5 or not all(value.isascii() and value.isdecimal() for value in fields[:2]):
+        raise ValueError('invalid native trace record or dropped events')
+    pid, thread, process, action, value = fields
+    return int(pid), int(thread), process, action, value
+
+
 def trace_records(decoded, system='FreeBSD'):
     records = []
     for line in decoded.splitlines():
-        if system in {'DragonFly', 'OpenBSD'}:
-            delimiter = ':' if system == 'DragonFly' else '/'
-            combined = line.split(maxsplit=4)
-            identity = combined[0].split(delimiter) if combined else []
-            fields = identity + combined[1:] if len(identity) == 2 else []
-        else:
-            fields = line.split(maxsplit=5)
-        if (len(fields) < 5 or not all(value.isascii() and value.isdecimal() for value in fields[:2])
-                or fields[3] not in {'CALL', 'RET'}):
+        pid, _, process, action, value = trace_fields(line, system)
+        if action not in {'CALL', 'RET'}:
             raise ValueError('invalid native trace record or dropped events')
-        pid, _, process, action, name = fields[:5]
-        records.append((int(pid), process, action, name.split('(', 1)[0], fields[5:]))
+        name, *result = value.split(maxsplit=1)
+        records.append((pid, process, action, name.split('(', 1)[0], result))
     return records
 
 
-def freebsd_exec_paths(decoded):
+def bsd_exec_paths(decoded, system):
     """Match pathname and return records to the original exec syscall thread."""
     system_calls, completed, pending = [], [], {}
+    success = '0' if system == 'DragonFly' else 'JUSTRETURN'
     for line in decoded.splitlines():
-        fields = line.split(maxsplit=4)
-        if (len(fields) != 5 or not all(value.isascii() and value.isdecimal() for value in fields[:2])
-                or fields[3] not in {'CALL', 'RET', 'NAMI'}):
-            raise ValueError('invalid FreeBSD trace record or dropped events')
-        pid, thread, process, action, value = fields
-        key = (int(pid), int(thread))
+        pid, thread, process, action, value = trace_fields(line, system)
+        if action not in {'CALL', 'RET', 'NAMI'}:
+            raise ValueError('invalid native trace record or dropped events')
+        key = (pid, thread)
         if action == 'NAMI':
             if key in pending and pending[key] is None:
                 # The first pathname is the exec target. Further lookups may be for its interpreter.
@@ -52,22 +58,22 @@ def freebsd_exec_paths(decoded):
         system_calls.append(line)
         if action == 'CALL':
             if key in pending:
-                raise ValueError('unfinished FreeBSD exec syscall')
+                raise ValueError('unfinished native exec syscall')
             if value.startswith(('execve(', 'fexecve(')):
                 pending[key] = None
         elif value.startswith(('execve ', 'fexecve ')):
             if key not in pending:
-                raise ValueError('unpaired FreeBSD exec return')
+                raise ValueError('unpaired native exec return')
             path = pending.pop(key)
-            if value in {'execve JUSTRETURN', 'fexecve JUSTRETURN'}:
-                completed.append((len(system_calls) - 1, key[0], process, path))
+            if value in {'execve ' + success, 'fexecve ' + success}:
+                completed.append((len(system_calls) - 1, pid, process, path))
     if pending:
-        raise ValueError('unfinished FreeBSD exec syscall')
+        raise ValueError('unfinished native exec syscall')
     return '\n'.join(system_calls), completed
 
 
 def freebsd_mismatch_interval(decoded, application, shell, helper):
-    syscalls, executions = freebsd_exec_paths(decoded)
+    syscalls, executions = bsd_exec_paths(decoded, 'FreeBSD')
     proof = trace_interval(syscalls, application)
     expected = [('sh', '"' + shell + '"'), ('lurker-helper', '"' + helper + '"')] * 2
     if [(name, path) for _, _, name, path in executions] != expected:
@@ -75,19 +81,21 @@ def freebsd_mismatch_interval(decoded, application, shell, helper):
     return proof | {'installed_helper_paths_verified': True}
 
 
-def freebsd_storage_interval(decoded, application, markers, helper):
-    syscalls, executions = freebsd_exec_paths(decoded)
-    records = trace_records(syscalls)
+def bsd_storage_interval(decoded, application, markers, helper, system, marker):
+    syscalls, executions = bsd_exec_paths(decoded, system)
+    records = trace_records(syscalls, system)
+    exit_call = '_exit' if system == 'FreeBSD' else 'exit'
     terminals = {pid: index for index, (pid, _, action, syscall, _) in enumerate(records)
-                 if (action, syscall) == ('CALL', '_exit')}
+                 if (action, syscall) == ('CALL', exit_call)}
     if application not in terminals:
-        raise ValueError('original desktop exit is missing from the FreeBSD trace')
+        raise ValueError('original desktop exit is missing from the native trace')
+    marker_exec = (marker.rsplit('/', 1)[-1], '"' + marker + '"')
     marker_pids = {pid for _, pid in markers}
     boundaries = [(index, pid) for index, pid, name, path in executions
-                  if pid in marker_pids and (name, path) == ('true', '"/usr/bin/true"')]
+                  if pid in marker_pids and (name, path) == marker_exec]
     if ([pid for _, pid in boundaries] != [pid for _, pid in markers]
             or any(not index < terminals.get(pid, -1) < terminals[application] for index, pid in boundaries)):
-        raise ValueError('FreeBSD trace is missing an original phase marker')
+        raise ValueError('native trace is missing an original phase marker')
     if any(pid == application for _, pid, _, _ in executions):
         raise ValueError('the original desktop changed executable during tracing')
     helper_path = '"' + helper + '"'
@@ -99,10 +107,10 @@ def freebsd_storage_interval(decoded, application, markers, helper):
         phase = [(index, pid) for index, pid, command, path in helpers if start < index < end
                  and (command, path) == ('lurker-helper', helper_path)]
         if len(phase) > 16 or any(not index < terminals.get(pid, -1) < end for index, pid in phase):
-            raise ValueError('installed FreeBSD helper was not bounded or did not exit in its original phase')
+            raise ValueError('installed helper was not bounded or did not exit in its original phase')
         counts.append({'name': name, 'executions': len(phase)})
     if sum(phase['executions'] for phase in counts) != len(helpers):
-        raise ValueError('unexpected FreeBSD helper execution or pathname')
+        raise ValueError('unexpected native helper execution or pathname')
     return {'phases': counts, 'original_processes_exited': True, 'application_exit_traced': True}
 
 
@@ -215,7 +223,7 @@ def root_trace():
     if platform.system() != TRACE_SYSTEM or set(data) != {'lock', 'application', 'parent', 'birth', 'desktop', 'helper', 'activity'}:
         raise ValueError('invalid native desktop record')
     activity = data['activity']
-    if not isinstance(activity, str) or activity not in TRACE_ACTIVITIES or activity and TRACE_SYSTEM != 'FreeBSD':
+    if not isinstance(activity, str) or activity not in TRACE_ACTIVITIES:
         raise ValueError('invalid native desktop trace activity')
     phases = TRACE_ACTIVITIES[activity]
     limit = (64 if phases else 16) * 1024**2
@@ -235,7 +243,7 @@ def root_trace():
     kdump = root_path('/usr/bin/kdump', single=base_single)
     ps = root_path('/bin/ps', single=base_single)
     shell = root_path('/bin/sh', single=base_single)
-    marker = root_path('/usr/bin/true', single=True) if phases else None
+    marker = root_path('/bin/echo', single=base_single) if phases else None
 
     def command(*argv):
         value = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, env=environment, timeout=15)
@@ -264,7 +272,7 @@ def root_trace():
                 or not executable_matches or not same_binary()):
             raise ValueError('protected application process or package bytes changed')
 
-    trace_points = 'c' if separate else 'cn'
+    trace_points = 'cn' if phases or not separate else 'c'
 
     def control(target):
         # The nested shell proves that the native trace captures a descendant's exec.
@@ -327,10 +335,11 @@ def root_trace():
                         raise ValueError('installed package changed during native observation')
                     if phases:
                         expected = [('sh', '"' + str(shell) + '"'), ('lurker-helper', '"' + str(helper) + '"')]
-                        controls = [freebsd_exec_paths(decode(path))[1] for path in (before, after)]
+                        controls = [bsd_exec_paths(decode(path), TRACE_SYSTEM)[1] for path in (before, after)]
                         if any([(name, path) for _, _, name, path in events] != expected for events in controls):
                             raise ValueError('native helper control executed a different pathname')
-                        proof = freebsd_storage_interval(decode(trace), data['application'], markers, str(helper))
+                        proof = bsd_storage_interval(decode(trace), data['application'], markers, str(helper),
+                                                     TRACE_SYSTEM, str(marker))
                         proof.update(control_executions=2, installed_helper_paths_verified=True)
                         complete = len(markers) == len(phases) and all(phase['executions'] for phase in proof['phases'])
                         if not complete:
@@ -380,7 +389,7 @@ def root_source(system):
     else:
         raise ValueError('desktop tracing requires a supported native BSD')
     functions = (unique_object, reject_constant, load_json, sha256_file, *guards,
-                 trace_records, freebsd_exec_paths, freebsd_mismatch_interval, freebsd_storage_interval, trace_interval, separate_trace_interval,
+                 trace_fields, trace_records, bsd_exec_paths, freebsd_mismatch_interval, bsd_storage_interval, trace_interval, separate_trace_interval,
                  sysctl_process_executable, openbsd_text_matches, root_trace)
     activities = {'': (), 'storage': DesktopExecActivity.PHASES, 'handoff': DesktopAppendExecActivity.PHASES}
     return (f'import hashlib,json,sys\nfrom pathlib import Path\nTRACE_SYSTEM={system!r}\nTRACE_ACTIVITIES={activities!r}\n'
@@ -426,7 +435,7 @@ class BSDDesktopTrace:
 
     def phase(self, name):
         if not self.ready or self.closed or name not in DesktopExecActivity.PHASES:
-            raise ValueError('invalid FreeBSD desktop trace phase')
+            raise ValueError('invalid BSD desktop trace phase')
         self.process.stdin.write((name + '\n').encode('ascii'))
         self.process.stdin.flush()
         if (not select.select([self.process.stdout], [], [], 15)[0]

@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.bsd_desktop_trace import (freebsd_mismatch_interval, freebsd_storage_interval, openbsd_text_matches,
+from lurker_lab.suites.bsd_desktop_trace import (bsd_storage_interval, freebsd_mismatch_interval, openbsd_text_matches,
                                                  root_source, separate_trace_interval, trace_interval)
 
 
@@ -77,16 +77,33 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
         opened = execution(82, 'lurker-desktop', 'lurker-helper', helper)
         closed = execution(83, 'lurker-desktop', 'lurker-helper', helper)
         markers = [('open-append', 80), ('close-append', 81)]
-        proof = freebsd_storage_interval(first + opened + second + closed + self.body, 413, markers, helper)
+        proof = bsd_storage_interval(first + opened + second + closed + self.body, 413, markers, helper,
+                                     'FreeBSD', '/usr/bin/true')
         self.assertEqual(proof['phases'], [{'name': phase, 'executions': 1} for phase, _ in markers])
-        early = freebsd_storage_interval(first + opened + second + self.body, 413, markers, helper)
+        early = bsd_storage_interval(first + opened + second + self.body, 413, markers, helper,
+                                     'FreeBSD', '/usr/bin/true')
         self.assertEqual(early['phases'], [{'name': 'open-append', 'executions': 1}, {'name': 'close-append', 'executions': 0}])
         self.assertTrue(early['original_processes_exited'])
         for body in (opened + first + second + closed,
                      first + opened + second + closed.replace(helper, '/tmp/lurker-helper'),
                      first + opened + second + closed.replace('83 300001 lurker-helper CALL _exit(0)\n', '')):
             with self.subTest(body=body), self.assertRaises(ValueError):
-                freebsd_storage_interval(body + self.body, 413, markers, helper)
+                bsd_storage_interval(body + self.body, 413, markers, helper, 'FreeBSD', '/usr/bin/true')
+
+    def test_bsd_storage_trace_uses_native_pid_fields_exec_returns_and_exit(self):
+        for system, delimiter, success in (('NetBSD', ' ', 'JUSTRETURN'), ('OpenBSD', '/', 'JUSTRETURN'),
+                                           ('DragonFly', ':', '0')):
+            marker, app, helper = (f'{pid}{delimiter}{thread}' for pid, thread in ((80, 80), (91, 92), (82, 82)))
+            trace = (f'{marker} ktrace CALL execve(0x1,0x2,0x3)\n{marker} ktrace NAMI "/bin/echo"\n'
+                     f'{marker} echo RET execve {success}\n{marker} echo CALL exit(0)\n'
+                     f'{helper} lurker-desktop CALL execve(0x1,0x2,0x3)\n'
+                     f'{helper} lurker-desktop NAMI "/usr/local/bin/lurker-helper"\n'
+                     f'{helper} lurker-helper RET execve {success}\n{helper} lurker-helper CALL exit(0)\n'
+                     f'{app} lurker-desktop CALL exit(0)\n')
+            with self.subTest(system=system):
+                result = bsd_storage_interval(trace, 91, [('create', 80)], '/usr/local/bin/lurker-helper',
+                                              system, '/bin/echo')
+                self.assertEqual(result['phases'], [{'name': 'create', 'executions': 1}])
 
 
 class NetBSDDesktopTraceTests(unittest.TestCase):
