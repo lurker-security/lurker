@@ -69,7 +69,8 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
             or any(ord(char)<32 for char in binary) or action not in STORAGE_COMMANDS):
         raise ValueError('unknown installed storage command or executable')
     filesystems = LINUX_STORAGE_FILESYSTEMS if host in LINUX else {
-        "freebsd": ("ufs1",), "netbsd": ("fat32", "ntfs", "ufs1"), "openbsd": ("ufs1",), "dragonflybsd": ("hammer2",),
+        "freebsd": ("ufs1", "exfat", "ntfs"), "netbsd": ("fat32", "ntfs", "ufs1"),
+        "openbsd": ("ufs1",), "dragonflybsd": ("hammer2",),
     }.get(host, ())
     if filesystem is not None and filesystem not in filesystems:
         raise ValueError("unknown installed storage filesystem")

@@ -1,5 +1,7 @@
 """Fixed mounted payload profiles and persistent native source-chain facts."""
 
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
 from .linux_storage_identity import stable_linux_filesystem
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
@@ -17,6 +19,7 @@ DRAGONFLY_CONFIGURED_CLOSE = 'installed-dragonfly-configured-close-v1'
 DRAGONFLY_HAMMER2 = 'installed-dragonfly-hammer2-v1'
 FREEBSD_KEYFILE = 'installed-freebsd-keyfile-v1'
 FREEBSD_UFS1 = 'installed-freebsd-ufs1-v1'
+FREEBSD_FUSE_PROFILES = {f'installed-freebsd-{kind}-v1': kind for kind in FREEBSD_FUSE_FILESYSTEMS}
 LINUX_TCRYPT = 'installed-linux-tcrypt-v1'
 LINUX_TCRYPT_UFS1 = 'installed-linux-tcrypt-ufs1-v1'
 LINUX_TCRYPT_UFS2 = 'installed-linux-tcrypt-ufs2-v1'
@@ -43,6 +46,8 @@ def storage_payload_profile(name):
         'native-linux-encrypted-control-v1': ('Linux', 'encrypted-controls', '/usr/bin/sudo', 'btrfs', True),
         'installed-freebsd-storage-v1': ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         FREEBSD_UFS1: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
+        **{name: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'fusefs', False)
+           for name in FREEBSD_FUSE_PROFILES},
         FREEBSD_KEYFILE: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-netbsd-storage-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         NETBSD_FFS1: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
@@ -85,6 +90,8 @@ def storage_payload_profile(name):
         policy['credential'] = 'keyfile'
     if name in (FREEBSD_UFS1, OPENBSD_FFS1):
         policy['inner_filesystem'] = 'ufs1'
+    if name in FREEBSD_FUSE_PROFILES:
+        policy['inner_filesystem'] = FREEBSD_FUSE_PROFILES[name]
     if name == NETBSD_FFS1 or name in NETBSD_DISKLABEL_PROFILES:
         policy['inner_filesystem'] = 'ufs1' if name == NETBSD_FFS1 else NETBSD_DISKLABEL_PROFILES[name]
     if name == DRAGONFLY_HAMMER2:
@@ -101,7 +108,8 @@ def stable_storage_chain(value):
     if value.get('system') == 'DragonFly':
         return value if isinstance(value.get('filesystem'), dict) else None
     if value.get('system') in {'FreeBSD', 'NetBSD', 'OpenBSD'}:
-        names = {'FreeBSD': {'ufs1', 'ufs2'}, 'NetBSD': {'ffs', *CGD_DISKLABEL_MOUNTS}, 'OpenBSD': {'ffs'}}[value['system']]
+        names = {'FreeBSD': set(FREEBSD_GELI_FILESYSTEMS), 'NetBSD': {'ffs', *CGD_DISKLABEL_MOUNTS},
+                 'OpenBSD': {'ffs'}}[value['system']]
         native = names & value.keys()
         if len(native) != 1 or not isinstance(value[next(iter(native))], dict) or 'btrfs' in value:
             return None

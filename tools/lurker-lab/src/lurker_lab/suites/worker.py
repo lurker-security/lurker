@@ -30,6 +30,7 @@ from .dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITI
 from .dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
 from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
 from .deb_build import ASSETS as LINUX_ASSETS
@@ -143,6 +144,8 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'cli-storage','helper-storage','desktop-storage','sqlite-profile'}:
         if recipe['host'] == 'openbsd':
             return {'setting.openbsd.memory-maps'}
+        if recipe['host'] == 'freebsd' and recipe['parameters'].get('filesystem_option') in FREEBSD_FUSE_FILESYSTEMS:
+            return {'fuse.device-access'}
         return set() if recipe['host'] in {'freebsd', 'netbsd', 'dragonflybsd', 'macos'} else {'kernel.module.dm_crypt'}
     if recipe['operation'] == 'linux-create-policy':
         return {'host.linux-filesystem'}

@@ -5,6 +5,7 @@ import os
 
 from .bsd_storage_access import observe_unrelated_bsd_access
 from .catalog import assertion
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .mounted_namespace import protected_payload_snapshot
 from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .payload_inputs import load_payload_inputs
@@ -19,7 +20,8 @@ BSD_FILE_HOSTS = frozenset(('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'))
 def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')
-    eligible = {'freebsd': {'ufs1'}, 'openbsd': {'ufs1'}, 'netbsd': {'ufs1', *CGD_DISKLABEL_MOUNTS}, 'dragonflybsd': {'hammer2'}}
+    eligible = {'freebsd': {'ufs1', *FREEBSD_FUSE_FILESYSTEMS}, 'openbsd': {'ufs1'},
+                'netbsd': {'ufs1', *CGD_DISKLABEL_MOUNTS}, 'dragonflybsd': {'hammer2'}}
     if filesystem is not None and filesystem not in eligible.get(host, ()):
         raise ValueError('BSD V01 requires its assigned native filesystem')
     recipe = storage_smoke_recipe(host, 'S03')
@@ -33,6 +35,8 @@ def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
         parameters['profile']['filesystem'] = filesystem
         if host == 'netbsd' and filesystem in CGD_DISKLABEL_MOUNTS:
             parameters['profile']['native_filesystem'] = CGD_DISKLABEL_MOUNTS[filesystem]
+        elif host == 'freebsd' and filesystem in FREEBSD_FUSE_FILESYSTEMS:
+            parameters['profile']['native_filesystem'] = 'fusefs'
         elif filesystem == 'hammer2':
             parameters['profile']['native_filesystem'] = 'hammer2'
     case_key(key)
@@ -79,10 +83,13 @@ def observe_bsd_file_lifecycle(case, fixture, input_directory):
         owner = os.getuid() == os.geteuid() == identity.uid == root['uid'] and os.getgid() == root['gid']
         private_directory = all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode'))
         files = snapshot['files'].values()
-        uses_mount_mode = (identity.host_id == 'netbsd'
-                           and case.recipe['parameters']['filesystem_option'] in CGD_DISKLABEL_MOUNTS)
-        file_mode = 0o100700 if uses_mount_mode else 0o100600
-        private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == file_mode
+        kind = case.recipe['parameters']['filesystem_option']
+        file_modes = (0o100600,)
+        if identity.host_id == 'netbsd' and kind in CGD_DISKLABEL_MOUNTS:
+            file_modes = (0o100700,)
+        elif identity.host_id == 'freebsd' and kind in FREEBSD_FUSE_FILESYSTEMS:
+            file_modes = (0o100600, 0o100700)
+        private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] in file_modes
                             for item in files)
         case.add_evidence('bsd-owner-payload', snapshot)
         case.check('bsd-owner-access', owner and root['mode'] == 0o40700 and private_directory

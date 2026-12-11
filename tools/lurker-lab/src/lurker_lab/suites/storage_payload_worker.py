@@ -15,7 +15,9 @@ from .dragonfly_mount import administrator_dragonfly_mount_source
 from .dragonfly_storage_fixture import administrator_dragonfly_fixture_source
 from .linux_guard import administrator_python
 from .linux_storage_identity import administrator_storage_source, linux_storage_route
-from .freebsd_storage_identity import administrator_freebsd_storage_source
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS, administrator_freebsd_storage_source
+from .freebsd_storage_smoke import freebsd_fuse_mount_matches
 from .pkg_program import administrator_python as freebsd_administrator_python
 from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard
@@ -101,15 +103,18 @@ def storage_payload_manifest(path):
     elif policy['system'] == 'FreeBSD':
         keyfile = policy.get('credential') == 'keyfile'
         version = policy.get('inner_filesystem', 'ufs2')
-        if ({'ufs1', 'ufs2'} & expected.keys() != {version}
+        fuse = version in FREEBSD_FUSE_FILESYSTEMS
+        if (set(FREEBSD_GELI_FILESYSTEMS) & expected.keys() != {version}
                 or not all(isinstance(expected.get(name),dict) for name in ('md','geli',version,'profile','mount','geli_node'))
                 or not isinstance(request['md'],str) or re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})',request['md']) is None
                 or expected['md'].get('unit')!=request['md'] or expected['geli'].get('consumer')!=request['md']
                 or expected['geli'].get('path')!='/dev/'+request['md']+'.eli' or expected['geli'].get('readonly') is not False
                 or expected['geli'].get('bytes')!=536866816 or expected[version].get('filesystem')!=version
-                or expected[version].get('mount_id')!=expected['mount'].get('mount_id')
-                or expected['mount'].get('filesystem')!='ufs' or not isinstance(expected['mount'].get('root'),dict)
-                or expected['geli_node'].get('rdevice')!=expected['mount']['root'].get('device')
+                or not isinstance(expected['mount'].get('root'), dict)
+                or (not fuse and (expected[version].get('mount_id') != expected['mount'].get('mount_id')
+                    or expected['mount'].get('filesystem') != 'ufs'
+                    or expected['geli_node'].get('rdevice') != expected['mount']['root'].get('device')))
+                or (fuse and not freebsd_fuse_mount_matches(expected, version))
                 or expected['profile'].get('format')!='geli' or expected['profile'].get('cipher')!='aes-xts'
                 or expected['profile'].get('iterations') != (-1 if keyfile else 600000)
                 or keyfile and expected['profile'].get('kdf') != 'keyfile'

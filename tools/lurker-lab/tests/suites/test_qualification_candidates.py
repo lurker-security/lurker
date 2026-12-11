@@ -662,12 +662,22 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 17)
+        self.assertEqual(len(routes), len(hosts) + 19)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
+                         {'ufs1', 'ufs2', 'exfat', 'ntfs'})
+        self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},
                          {'ufs1', 'ufs2', 'exfat', 'ntfs'})
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
+            if row['key'].startswith(('freebsd/V01/geli/exfat/', 'freebsd/V01/geli/ntfs/')):
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                filesystem = row['key'].split('/')[3]
+                self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'fusefs')
+                self.assertEqual(required_capabilities(recipe), {'fuse.device-access'})
+                create = storage_cli_command('freebsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
+                                             filesystem=filesystem)
+                self.assertEqual(create[1:6], ['create', '--type', 'geli', '--filesystem', filesystem])
             if row['key'].startswith('netbsd/V01/cgd/ufs1/'):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
                 self.assertEqual(parameters['filesystem_option'], 'ufs1')

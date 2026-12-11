@@ -1,4 +1,11 @@
-"""FreeBSD GELI and UFS acceptance facts for the installed storage lifecycle."""
+"""FreeBSD GELI acceptance facts for the installed storage lifecycle."""
+
+import re
+
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
+from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
+from .pkg_inputs import administrator_file
 
 
 def freebsd_backend_matches(profile, *, credential='passphrase'):
@@ -14,12 +21,32 @@ def freebsd_backend_matches(profile, *, credential='passphrase'):
             and all(type(profile[name]) is type(value) and profile[name] == value for name, value in expected.items()))
 
 
+def freebsd_fuse_mount_matches(chain, version):
+    try:
+        filesystem, mount, geli = chain[version], chain['mount'], chain['geli']
+        digits = 8 if version == 'exfat' else 16
+        return (mount['filesystem'] == 'fusefs' and mount['source'] == geli['path'] and mount['readonly'] is False
+                and filesystem['filesystem'] == version and filesystem['sector_bytes'] == geli['sector_bytes'] == 4096
+                and 0 < filesystem['filesystem_bytes'] <= geli['bytes']
+                and (version != 'ntfs' or geli['bytes'] - filesystem['filesystem_bytes'] in {0, 4096})
+                and re.fullmatch(rf'[a-f0-9]{{{digits}}}', filesystem['filesystem_id']) is not None
+                and int(filesystem['filesystem_id'], 16) != 0)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def freebsd_chain_matches(chain, claim, identity):
     try:
         version = claim.get('filesystem', 'ufs2')
-        if {'ufs1', 'ufs2'} & chain.keys() != {version}:
+        if set(FREEBSD_GELI_FILESYSTEMS) & chain.keys() != {version}:
             return False
         md, geli, filesystem, mounted = (chain[name] for name in ('md', 'geli', version, 'mount'))
+        if version in FREEBSD_FUSE_FILESYSTEMS:
+            inner_matches = freebsd_fuse_mount_matches(chain, version)
+        else:
+            inner_matches = (filesystem['bytes'] == geli['bytes'] and filesystem['filesystem'] == version
+                             and filesystem['mount_id'] == mounted['mount_id'] and mounted['filesystem'] == 'ufs'
+                             and chain['geli_node']['rdevice'] == mounted['root']['device'])
         return (chain['system'] == 'FreeBSD' and chain['boot'] == identity.boot and chain['image'] == claim['image']
                 and chain['source'] == claim['source'] and chain['profile'] == claim['profile']
                 and freebsd_backend_matches(chain['profile'], credential=claim.get('profile_credential', 'passphrase'))
@@ -28,11 +55,9 @@ def freebsd_chain_matches(chain, claim, identity):
                 and md['identity_authority'] == 'geom-md-vnode-ident' and md['path'] == '/dev/' + md['unit']
                 and geli['consumer'] == md['unit'] and geli['provider'] == md['unit'] + '.eli'
                 and geli['path'] == '/dev/' + geli['provider'] and geli['readonly'] is False
-                and geli['bytes'] == filesystem['bytes'] == 536866816 and geli['sector_bytes'] == 4096
-                and filesystem['filesystem'] == version and filesystem['mount_id'] == mounted['mount_id']
-                and mounted['source'] == geli['path'] and mounted['filesystem'] == 'ufs' and mounted['readonly'] is False
-                and mounted['mountpoint'] == claim['mountpoint'] and mounted['fsid_authority'] == 'descriptor'
-                and chain['geli_node']['rdevice'] == mounted['root']['device'])
+                and geli['bytes'] == 536866816 and geli['sector_bytes'] == 4096 and inner_matches
+                and mounted['source'] == geli['path'] and mounted['readonly'] is False
+                and mounted['mountpoint'] == claim['mountpoint'] and mounted['fsid_authority'] == 'descriptor')
     except (KeyError, TypeError, AttributeError): return False
 
 
@@ -40,4 +65,12 @@ def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
     from .storage_smoke import installed_storage_smoke
     if identity.system != 'FreeBSD':
         raise ValueError('FreeBSD installed storage requires its assigned native host')
+    filesystem = case.recipe['parameters'].get('filesystem_option')
+    if filesystem in FREEBSD_FUSE_FILESYSTEMS:
+        formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]
+        try:
+            for tool in (formatter[0], mounter, '/usr/sbin/fstyp'):
+                administrator_file(tool)
+        except (OSError, ValueError):
+            case.block('setup', {'capability': 'native-freebsd-' + filesystem + '-tools'})
     return installed_storage_smoke(case, inputs, identity, state, archive, owner)

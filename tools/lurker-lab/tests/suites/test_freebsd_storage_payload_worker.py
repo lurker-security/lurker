@@ -79,6 +79,22 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/UFS1'):
             self.load()
 
+    def test_fuse_payload_requires_the_original_provider_with_bounded_filesystem_geometry(self):
+        self.value['profile'] = 'installed-freebsd-ntfs-v1'
+        chain = self.value['expected_chain']
+        chain.pop('ufs2')
+        chain['geli']['sector_bytes'] = 4096
+        chain['mount'].update(filesystem='fusefs', root=chain['mount']['root'] | {'device': 512})
+        chain['ntfs'] = {'filesystem': 'ntfs', 'filesystem_id': '1234567890abcdef', 'sector_bytes': 4096,
+                         'filesystem_bytes': 536862720}
+        self.assertEqual(self.load(), self.value)
+        for key, invalid in (('filesystem_bytes', 536870912), ('sector_bytes', 512), ('filesystem_id', '0' * 16)):
+            fact = chain['ntfs'][key]
+            chain['ntfs'][key] = invalid
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'FreeBSD GELI/NTFS'):
+                self.load()
+            chain['ntfs'][key] = fact
+
     def test_keyfile_payload_uses_the_original_geli_credential_kind_for_both_observations(self):
         self.value['profile'] = 'installed-freebsd-keyfile-v1'
         with self.assertRaises(ValueError):
