@@ -4,8 +4,8 @@
 
 Implement `lurker-test` to qualify one product revision on eleven native hosts.
 A round is one execution of a fixed test plan. A receipt records the result of one case on one host.
-The coordinator selects the cases before it contacts the hosts. For a fresh build qualification, each host builds one native release package and uses it for all installed cases. Routine product tests and later retries must also be able to select that exact package across runs.
-The coordinator collects the receipts and publishes a report. An operator can reproduce the report without a network connection.
+Use the exact installed release for routine product tests. Build one native release per target when the operator needs a new package or requests build qualification.
+The coordinator selects the cases before it contacts the hosts. The operator starts the script from the console. The worker executes the selected cases, and the coordinator collects the receipts and publishes a report. An operator can reproduce the report without a network connection.
 
 Use the [host setup implementation plan](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md) for the Python package, SSH transport, host lock, and setup receipt.
 Install the tool outside the product checkout. Accept the product repository as an explicit input.
@@ -33,10 +33,12 @@ Keep product unit tests with the product. Put tests for the qualification tool i
 | Collector | Host manifests and case receipts | Verified host bundles and an immutable round snapshot |
 | Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
 
-Implement these commands. The first command starts a development run on one host.
+Use these console commands. The first command tests a saved release on one host. The second starts a fresh build pilot on that host.
 
 ```sh
-lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host debian --candidate-manifest CANDIDATES_JSON --suite storage
+lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian --suite storage
 lurker-test run --config site.toml --repo ./lurker --commit HEAD
 lurker-test collect --config site.toml --round ROUND_ID
 lurker-test report --round ROUND_ID --output-root ./target/test-rounds
@@ -53,15 +55,20 @@ Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
 
 The console implements the saved-candidate procedure below. Complete its native acceptance checks on each target. Keep the build qualification command available when the operator needs a new candidate or needs to test source, build, or packaging.
 
-The first implementation plan (`d950c039`) included native build and package checks in the development pilot. It checked that the exact committed source and native dependencies produced a package, that the package installed correctly, and that the worker could restore the initial installation. The original console (`1ced9df0`) scheduled one B04 build and one B05 installation per host. All installed cases in that run shared that package. A new selection or retry required a new pilot, which scheduled another build. Collection could resume the original run and recover its results.
+### Why earlier pilots compiled again
 
-Commit `92607db9` added product-only execution against a verified saved installation. Commits `4292213e` and `2e2d2254` added export from verified reports and support for historical installation receipts. Use that route whenever the objective is to test the same installed release. Keep the one-build route for build qualification and new candidates. See the [build decision](BUILD.md#what-needs-a-build).
+The first plan (`d950c039`) used a development pilot to prove that one exact source revision could produce a native package, install it, and restore the prior installation. The first console (`1ced9df0`) scheduled one B04 release build and one B05 installation per host for each pilot. B05 supplied the same installation to all product cases in that pilot. The next invocation started a new build because the console had no input for an existing package. Collection could resume observation of the original worker.
+
+The old dependency on B05 required proof of the installation for the cases. Saved-package admission now supplies that proof before the cases start. Commit `92607db9` added product-only execution. Commits `4292213e` and `2e2d2254` added manifest export from verified reports and support for historical installation receipts. See the [build decision](BUILD.md#what-needs-a-build).
+
+### Operating rules
 
 1. **Save the build output.** After B04 and B05 succeed for a target, retain the package, installed file manifest and verified producing records outside the directories retired by cleanup. Publish a candidate manifest for the successful targets. An unrelated product-case failure does not change the package identity. Respect any active host or fixture lock.
 2. **Accept a candidate as input.** Use `--candidate-manifest FILE` as described in the [round procedure](ROUND.md#test-an-existing-candidate). Bind each selected target to its original package and product commit. Accept a newer suite revision. Plan one case, a group, or a repeat against that package. Apply the [case dependencies](PLAN.md#dependencies-and-limits) and preserve full qualification coverage checks. If the manifest is valid but the package for a selected host is missing or fails verification, block the affected cases. A fresh build requires a separate operator request.
 3. **Verify on the host.** Reuse the native package and installed-file checks. Pass the verified installation to the same product-case executor used by a fresh build. On a matching pre-installed host, verify in place. When installing the saved package, record the initial package state, install once before the first case, and restore the initial state after the final case. Execute only the selected runtime and fixture prerequisites. A case can require a compiler for its own native probe. Product-only mode runs zero Lurker source checks, release builds, and package creation commands.
 4. **Keep results independent.** Archive the [candidate evidence](EVIDENCE.md#evidence-for-a-saved-candidate) with the current plan. Issue fresh case receipts under a new round ID. Recover interrupted collection by the existing launch token. Display the producing run, digest and current verdict under the [report contract](REPORT.md#summary-view).
-5. **Repeat the product tests.** Start each run from the console as the operator. The script prepares a new fixture for each independent case, runs the cases, verifies cleanup and writes the report. Use the same fixture across the steps of a single fault and recovery case. Keep the original package and report when you correct a test script. Run the corrected test with a new suite revision and a new fixture. Record application failures against the tested release.
+5. **Repeat the product tests.** Start each run from the console as the operator. The script prepares a new fixture for each independent case, runs the cases, verifies cleanup, and writes the report. Use the same fixture across the steps of one fault and recovery case. Keep the original package and report when you correct a test script. Run the corrected test with a new suite revision and a new fixture. Record application failures against the tested release.
+6. **Compare repeat runs.** Use the same release, suite, hardware, runtime prerequisites, and fixture definitions. Compare the verdict, ordered assertions, expected payload hashes, and cleanup state. For a fault case, verify that the script caused the specified fault before checking the recovered data. Separate changing evidence such as timestamps, process IDs, and elapsed time from the expected result.
 
 ### Native acceptance for reuse
 
