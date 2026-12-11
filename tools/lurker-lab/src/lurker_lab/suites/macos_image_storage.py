@@ -49,7 +49,6 @@ class MacImageStorage(MacImageLifecycle):
         self.identity, self.owner, self.package = identity, owner, state
         self.sudo = identity.sudo
         self.ntfs_baseline = None
-        self.filesystem = case.recipe['parameters']['filesystem']
         try:
             self.admin = administrator_python()
         except (OSError, ValueError):
@@ -65,7 +64,7 @@ class MacImageStorage(MacImageLifecycle):
         return sorted(table.splitlines()), registry_sessions()
 
     def observe(self, label, *, locked=False, cleanup=False):
-        filesystem = self.filesystem
+        filesystem = self.case.recipe['parameters']['filesystem']
         if filesystem == 'apfs':
             return super().observe(label, locked=locked, cleanup=cleanup)
         if locked:
@@ -92,7 +91,7 @@ class MacImageStorage(MacImageLifecycle):
 
     def exercise(self, passphrase):
         case = self.case
-        filesystem = self.filesystem
+        filesystem = case.recipe['parameters']['filesystem']
         if filesystem == 'ntfs':
             formatter, digest = macos_ntfs_formatter(self, 'ntfs-fskit')
             case.add_evidence('ntfs-formatter', {'path': str(formatter), 'sha256': digest})
