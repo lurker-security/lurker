@@ -23,7 +23,7 @@ from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_payload import PayloadFailure,run_payload_phase
 from .mounted_namespace import run_namespace_phase
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, cgd_mount_names
 from .netbsd_guard import administrator_python as netbsd_administrator_python
 from .netbsd_storage_fixture import administrator_netbsd_fixture_source
 from .netbsd_storage_smoke import netbsd_chain_matches
@@ -231,6 +231,8 @@ def run_storage_payload(manifest,result):
         labels = {'fuse', 'fuse.ufs'}
     elif policy['filesystem'] == 'ntfs':
         labels.add('ntfs3')
+    elif system == 'NetBSD' and policy.get('inner_filesystem') == 'ext4':
+        labels = {cgd_mount_names(observed['cgd']['unit'], 'ext4')[1]}
     if (mount['filesystem'] not in labels or mount['readonly'] or mount['root']['uid']!=os.getuid()
             or mount['root']['gid']!=os.getgid() or not mounted_mode_matches(mount, mount['root']['mode'], 0o40700)):
         raise ValueError('encrypted mounted payload root lacks its private writable caller identity')

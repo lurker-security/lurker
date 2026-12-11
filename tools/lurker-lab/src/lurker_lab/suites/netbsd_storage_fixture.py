@@ -14,14 +14,16 @@ from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .fat32_identity import decode_fat32_boot_sector
 from .hammer2_data import HAMMER2_UUID
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_HAMMER2_FILE_MIB, CGD_HAMMER2_MIN_BYTES, cgd_backing_unit,
-                               cgd_hammer2_identity, cgd_partition_identity, cgd_source_chain, disklabel_mount_record,
-                               observe_mounted_cgd, vnode_backing_identity)
+                               cgd_ext4_identity, cgd_hammer2_identity, cgd_mount_names, cgd_partition_identity,
+                               cgd_slice_extent, cgd_source_chain, disklabel_mount_record, observe_mounted_cgd,
+                               vnode_backing_identity)
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters, read_cgd_sidecar
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
@@ -107,7 +109,8 @@ def observe_netbsd_fixture_payload(journal, claim, state, expected_mount):
     netbsd_fixture_mounts(claim, query, mounted=True)
     netbsd_fixture_source(claim)
     chain = observe_mounted_cgd(claim, expected_mount, query, filesystem=claim.get("filesystem", "ffs"))
-    if chain != state["current_chain"] or ('ntfs' in chain and chain['ntfs']['within_slice'] is not True):
+    if chain != state["current_chain"] or any(kind in chain and chain[kind]['within_slice'] is not True
+                                               for kind in ('ntfs', 'ext4')):
         raise ValueError("NetBSD reopened a different source during the mounted payload")
     guard_owner(claim["lock"])
     return chain
@@ -270,8 +273,9 @@ def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False):
         unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner, save_record,
         NativeProbeTimeout, native_query, bsd_active_references,
         parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, cgd_backing_unit,
-        vnode_backing_identity, cgd_source_chain, disklabel_mount_record, decode_ntfs_boot_sector, decode_fat32_boot_sector,
-        cgd_hammer2_identity, cgd_partition_identity,
+        vnode_backing_identity, cgd_source_chain, cgd_mount_names, disklabel_mount_record,
+        decode_ntfs_boot_sector, decode_fat32_boot_sector, decode_ext4_superblock,
+        cgd_slice_extent, cgd_hammer2_identity, cgd_ext4_identity, cgd_partition_identity,
         observe_mounted_cgd, cgd_parameters, read_cgd_sidecar,
         ffs_mount_record, ffs_superblock_identity, device_units, netbsd_storage_released, netbsd_fixture_mounts,
         netbsd_fixture_source, netbsd_fixture_query, observe_netbsd_fixture_payload, netbsd_fixture_operation))

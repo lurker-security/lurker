@@ -1,11 +1,13 @@
 import os
 import stat
+import struct
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_cgd_chain import (cgd_backing_unit, cgd_hammer2_identity, cgd_partition_identity,
-                                              cgd_source_chain, observe_mounted_cgd)
+from lurker_lab.suites.netbsd_cgd_chain import (cgd_backing_unit, cgd_ext4_identity, cgd_hammer2_identity,
+                                              cgd_partition_identity, cgd_source_chain, disklabel_mount_record,
+                                              observe_mounted_cgd)
 from lurker_lab.suites.netbsd_storage_smoke import netbsd_chain_matches
 
 
@@ -177,6 +179,39 @@ class NetBSDCgdChainTests(unittest.TestCase):
         responses[(tool, '-s', '/work/mnt', 'pfs-clid', 'DATA')] = '00000000-0000-0000-0000-000000000000\n'
         with self.assertRaisesRegex(ValueError, 'cluster UUID'):
             cgd_hammer2_identity(boot, '/dev/rcgd0a', image_bytes, '/work/mnt', output)
+
+    def test_ext4_checks_restricted_features_and_preserves_an_oversized_volume_for_close(self):
+        provider_bytes = 512 * 1024**2
+        slice_bytes = provider_bytes - 1024**2
+        label = ('# /dev/rcgd0d:\nbytes/sector: 512\ntotal sectors: 1048576\n'
+                 ' a: 1046528 2048 Linux Ext2\n d: 1048576 0 unused\n')
+        sector = bytearray(1024)
+        struct.pack_into('<I', sector, 0x04, slice_bytes // 4096)
+        struct.pack_into('<I', sector, 0x18, 2)
+        sector[0x38:0x3a] = b'\x53\xef'
+        struct.pack_into('<II', sector, 0x5c, 4, 0x40)
+        sector[0x68:0x78] = bytes.fromhex('f9aab4607c2943e8bfacdb9c3428b9f7')
+
+        def observe():
+            return cgd_ext4_identity(bytes(sector), '/dev/rcgd0a', provider_bytes, lambda argv: label)
+
+        fitted = observe()
+        self.assertTrue(fitted['within_slice'])
+        self.assertEqual((fitted['slice_bytes'], fitted['filesystem_bytes']), (slice_bytes, slice_bytes))
+        struct.pack_into('<I', sector, 0x04, provider_bytes // 4096)
+        self.assertFalse(observe()['within_slice'])
+        struct.pack_into('<I', sector, 0x64, 0x400)
+        with self.assertRaisesRegex(ValueError, 'native writable feature profile'):
+            observe()
+
+    def test_ext4_mount_identity_distinguishes_other_puffs_mounts(self):
+        mount = {'source': '/dev/puffs', 'type': 'puffs|/dev/cgd0a', 'target': '/work/mnt', 'flags': ['local']}
+        other = mount | {'type': 'puffs|/dev/vnd0d', 'target': '/work/other'}
+        descriptor = {'system': 'NetBSD', 'source': '/dev/puffs', 'mountpoint': '/work/mnt',
+                      'filesystem': 'puffs|/dev/cgd0a', 'fsid_authority': 'descriptor', 'readonly': False}
+        self.assertEqual(disklabel_mount_record([other, mount], descriptor, 'ext4', 'cgd0'), mount)
+        with self.assertRaisesRegex(ValueError, 'one writable EXT4 partition'):
+            disklabel_mount_record([other, mount, mount | {'target': '/work/duplicate'}], descriptor, 'ext4', 'cgd0')
 
     def test_native_mount_identity_does_not_pass_the_extent_check(self):
         claim = {'image': '/work/image', 'mountpoint': '/work/mnt', 'filesystem': 'ntfs',

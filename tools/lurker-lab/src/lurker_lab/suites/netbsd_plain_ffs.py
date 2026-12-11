@@ -24,7 +24,7 @@ from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_zfs_identity import decode_zfs_pool
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
-from .netbsd_cgd_chain import NETBSD_HAMMER2_TOOLS, vnode_backing_identity
+from .netbsd_cgd_chain import NETBSD_EXT4_TOOLS, NETBSD_HAMMER2_TOOLS, vnode_backing_identity
 from .netbsd_ffs_identity import ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
@@ -38,8 +38,8 @@ NETBSD_PLAIN_FFS_BYTES = 512 * 1024**2
 NETBSD_PLAIN_HAMMER2_BYTES = 1024**3
 NETBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'ntfs', 'hammer2', 'zfs')
 NETBSD_PLAIN_NTFS = 'puffs|perfuse|fuseblk'
-NETBSD_PLAIN_EXT4_FORMAT = ('/usr/pkg/sbin/mke2fs', '-t', 'ext4', '-F', '-b', '4096', '-O', '^64bit,^metadata_csum,^orphan_file')
-NETBSD_PLAIN_EXT4_MOUNT = '/usr/pkg/bin/fuse-ext2'
+NETBSD_PLAIN_EXT4_FORMAT = (NETBSD_EXT4_TOOLS[0], '-t', 'ext4', '-F', '-b', '4096', '-O', '^64bit,^metadata_csum,^orphan_file')
+NETBSD_PLAIN_EXT4_MOUNT = NETBSD_EXT4_TOOLS[1]
 NETBSD_PLAIN_ZFS_TOOLS = ('/sbin/zpool', '/sbin/zfs', '/sbin/mount_zfs')
 
 

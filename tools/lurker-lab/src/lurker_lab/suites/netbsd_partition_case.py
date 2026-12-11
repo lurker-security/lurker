@@ -22,7 +22,7 @@ from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .native_probe import NativeProbeTimeout
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, require_netbsd_hammer2_tools
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, require_netbsd_cgd_tools
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_partition_fixture import administrator_wedge_source
 from .payload_inputs import load_payload_inputs
@@ -161,7 +161,6 @@ class NetBsdPartitionCase:
         case.check('uuid-recovery-record-bound', self.parameters is not None)
         original_fs = None
         inner = self.filesystem if self.filesystem in CGD_DISKLABEL_MOUNTS else 'ffs'
-        native_filesystem = CGD_DISKLABEL_MOUNTS.get(self.filesystem, 'ffs')
         for phase in PHASES:
             backend = 'cgd' if phase == 'write' else 'auto'
             self.terminal(phase, ['mount', '--type', backend, self.partition['source'], self.mountpoint], ['Passphrase:'], secret)
@@ -170,11 +169,11 @@ class NetBsdPartitionCase:
             mount = self.probe.read_mount(self.mountpoint) if self.mapping else {}
             filesystem = {name: value for name, value in (self.mapping or {}).get(inner, {}).items() if name != 'raw_partition'}
             case.check(phase + '-original-wedge-mounted', self.mapping is not None and mount['source'] == self.mapping['mount']['source']
-                       and mount['filesystem'] == native_filesystem and mount['readonly'] is False
+                       and mount['filesystem'] == self.mapping['mount']['type'] and mount['readonly'] is False
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
                        and mounted_mode_matches(mount, mount['root']['mode'], 0o40700)
                        and bool(filesystem) and original_fs in (None, filesystem)
-                       and (inner != 'ntfs' or filesystem['within_slice'] is True))
+                       and (inner not in {'ntfs', 'ext4'} or filesystem['within_slice'] is True))
             original_fs = filesystem
             self.exercise_payload(phase, mount, inputs)
             if case.recipe['id'] == 'V01' and phase == 'write':
@@ -230,8 +229,8 @@ def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignm
     if filesystem == 'ntfs':
         from .netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, fixture.environment)
-    if filesystem == 'hammer2':
-        require_netbsd_hammer2_tools(case)
+    if filesystem in {'hammer2', 'ext4'}:
+        require_netbsd_cgd_tools(case, filesystem)
     payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, before = capture_storage(case, inputs, identity, fixture.environment, 'storage-before')
     if before.get('valid') is not True:

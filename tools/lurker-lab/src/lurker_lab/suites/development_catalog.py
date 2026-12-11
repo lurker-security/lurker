@@ -78,6 +78,7 @@ from .freebsd_cryptomator_case import freebsd_cryptomator_recipe
 from .freebsd_guardian_file import BACKENDS as FREEBSD_GUARDIAN_BACKENDS, FILE_SYSTEMS as FREEBSD_GUARDIAN_FILESYSTEMS
 from .freebsd_guardian_file import freebsd_guardian_file_recipe
 from .gentoo_device_recipe import gentoo_device_recipe
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
 from .netbsd_partition_case import netbsd_partition_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
@@ -314,10 +315,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite in {"netbsd", "netbsd-wedge"}:
             additions.append(netbsd_partition_recipe())
             additions.extend(netbsd_partition_recipe('V01', filesystem=filesystem)
-                             for filesystem in ('ufs1', 'ufs2', 'fat32', 'ntfs', 'hammer2'))
+                             for filesystem in ('ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS))
         if suite == 'netbsd-wedge':
-            additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem)
-                             for filesystem in ('fat32', 'ntfs', 'hammer2'))
+            additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in CGD_DISKLABEL_MOUNTS)
         if suite in {"macos-images", "macos-reopen"}:
             additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
         if suite == 'macos-images':
@@ -367,7 +367,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in {'freebsd', 'netbsd', 'openbsd'}:
                 additions.append(bsd_file_lifecycle_recipe(host, filesystem='ufs1'))
             if host == 'netbsd':
-                additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in ('fat32', 'ntfs', 'hammer2'))
+                additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in CGD_DISKLABEL_MOUNTS)
             if host in BSD_VERACRYPT_PROFILE_HOSTS:
                 additions.append(bsd_veracrypt_lifecycle_recipe(host))
             if host in {'freebsd', 'openbsd'}:

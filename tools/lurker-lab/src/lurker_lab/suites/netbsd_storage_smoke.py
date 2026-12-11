@@ -1,9 +1,10 @@
 """NetBSD acceptance checks for the installed CLI and private helper."""
 
 import re
+from uuid import UUID
 
 from .hammer2_data import HAMMER2_UUID
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, cgd_mount_names
 
 
 def netbsd_backend_matches(profile, *, verification='ffs'):
@@ -42,23 +43,23 @@ def netbsd_chain_matches(chain, claim, boot):
             return False
         if disklabel:
             facts = chain[filesystem]
+            if ({'ffs', *CGD_DISKLABEL_MOUNTS} & chain.keys() != {filesystem}
+                    or facts['filesystem'] != filesystem or facts['type'] != filesystem
+                    or facts['raw_partition'] != '/dev/r' + cgd['unit'] + 'a'
+                    or (mounted['source'], mounted['filesystem']) != cgd_mount_names(cgd['unit'], filesystem)):
+                return False
             if filesystem == 'hammer2':
-                return ({'ffs', *CGD_DISKLABEL_MOUNTS} & chain.keys() == {'hammer2'}
-                        and facts['filesystem'] == facts['type'] == mounted['filesystem'] == 'hammer2'
-                        and facts['raw_partition'] == '/dev/r' + cgd['unit'] + 'a'
-                        and mounted['source'] == '/dev/' + cgd['unit'] + 'a@DATA'
-                        and facts['slice_bytes'] == source['bytes'] - 2048 * 512
+                return (facts['slice_bytes'] == source['bytes'] - 2048 * 512
                         and all(re.fullmatch(HAMMER2_UUID, facts[key]) is not None
                                 and int(facts[key].replace('-', ''), 16) != 0 for key in ('filesystem_id', 'cluster_uuid')))
+            if filesystem == 'ext4':
+                volume = UUID(facts['filesystem_id'])
+                return (facts['within_slice'] is True and facts['slice_bytes'] == source['bytes'] - 2048 * 512
+                        and bool(volume.int) and str(volume) == facts['filesystem_id'])
             digits = 16 if filesystem == 'ntfs' else 8
-            return ({'ffs', *CGD_DISKLABEL_MOUNTS} & chain.keys() == {filesystem}
-                    and facts['filesystem'] == facts['type'] == filesystem
-                    and (filesystem != 'ntfs' or facts['within_slice'] is True)
+            return ((filesystem != 'ntfs' or facts['within_slice'] is True)
                     and re.fullmatch(rf'[a-f0-9]{{{digits}}}', facts['filesystem_id']) is not None
-                    and int(facts['filesystem_id'], 16) != 0
-                    and facts['raw_partition'] == '/dev/r' + cgd['unit'] + 'a'
-                    and mounted['source'] == '/dev/' + cgd['unit'] + 'a'
-                    and mounted['filesystem'] == CGD_DISKLABEL_MOUNTS[filesystem])
+                    and int(facts['filesystem_id'], 16) != 0)
         ffs = chain['ffs']
         version, offset = {"ffs": ("ufs2", 65536), "ufs1": ("ufs1", 8192)}[filesystem]
         return (not CGD_DISKLABEL_MOUNTS.keys() & chain.keys()

@@ -11,24 +11,27 @@ import struct
 from .bsd_mounts import parse_native_mounts
 from .fat32_identity import decode_fat32_boot_sector
 from .hammer2_data import HAMMER2_UUID
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import root_path
 
 
-CGD_DISKLABEL_MOUNTS = {'ntfs': 'puffs|perfuse|fuseblk', 'fat32': 'msdos', 'hammer2': 'hammer2'}
+CGD_DISKLABEL_MOUNTS = {'ntfs': 'puffs|perfuse|fuseblk', 'fat32': 'msdos', 'hammer2': 'hammer2', 'ext4': 'puffs'}
 CGD_HAMMER2_FILE_MIB = 1032
 CGD_HAMMER2_MIN_BYTES = 1025 * 1024**2
 NETBSD_HAMMER2_TOOLS = ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2', '/usr/local/sbin/hammer2')
+NETBSD_EXT4_TOOLS = ('/usr/pkg/sbin/mke2fs', '/usr/pkg/bin/fuse-ext2')
 
 
-def require_netbsd_hammer2_tools(case):
+def require_netbsd_cgd_tools(case, filesystem):
+    tools = {'hammer2': NETBSD_HAMMER2_TOOLS, 'ext4': NETBSD_EXT4_TOOLS}[filesystem]
     try:
-        if not all(os.access(root_path(tool), os.X_OK) for tool in NETBSD_HAMMER2_TOOLS):
-            raise ValueError('NetBSD HAMMER2 requires executable native tools')
+        if not all(os.access(root_path(tool), os.X_OK) for tool in tools):
+            raise ValueError(f'NetBSD {filesystem} requires executable native tools')
     except (OSError, ValueError) as error:
-        case.block('setup', {'capability': 'netbsd.hammer2-tools', 'problem': str(error)})
+        case.block('setup', {'capability': f'netbsd.{filesystem}-tools', 'problem': str(error)})
 
 
 def cgd_backing_unit(output, unit):
@@ -78,18 +81,43 @@ def cgd_source_chain(output, unit, source):
     return {"unit": unit, "path": "/dev/" + unit + "d", "cipher": "aes-xts", "backing": vnode}
 
 
-def disklabel_mount_record(rows, descriptor, filesystem):
-    expected_type = CGD_DISKLABEL_MOUNTS[filesystem]
+def cgd_mount_names(unit, filesystem):
+    device = '/dev/' + unit + ('a' if filesystem in CGD_DISKLABEL_MOUNTS else 'd')
+    if filesystem == 'ext4':
+        return '/dev/puffs', 'puffs|' + device
+    source = device + '@DATA' if filesystem == 'hammer2' else device
+    return source, CGD_DISKLABEL_MOUNTS.get(filesystem, 'ffs')
+
+
+def disklabel_mount_record(rows, descriptor, filesystem, unit):
+    expected_source, expected_type = cgd_mount_names(unit, filesystem)
     matches = [row for row in rows if row["target"] == descriptor["mountpoint"]]
     if (descriptor["system"] != "NetBSD" or descriptor["filesystem"] != expected_type
-            or descriptor["fsid_authority"] != "descriptor" or descriptor["readonly"] is not False
+            or descriptor['source'] != expected_source or descriptor["fsid_authority"] != "descriptor"
+            or descriptor["readonly"] is not False
             or len(matches) != 1):
         raise ValueError(f'The held NetBSD directory does not identify a writable {filesystem.upper()} mount')
     mounted = matches[0]
-    if (mounted["type"] != expected_type or mounted["source"] != descriptor["source"]
-            or "read-only" in mounted["flags"] or sum(row["source"] == mounted["source"] for row in rows) != 1):
+    related = [row for row in rows if row['source'] == expected_source
+               and (filesystem != 'ext4' or row['type'] == expected_type)]
+    if (mounted["type"] != expected_type or mounted["source"] != expected_source
+            or "read-only" in mounted["flags"] or related != [mounted]):
         raise ValueError(f'Native mount does not identify one writable {filesystem.upper()} partition')
     return mounted
+
+
+def cgd_slice_extent(raw, provider_bytes, label_type, output):
+    whole = raw[:-1] + 'd'
+    label = output(['/sbin/disklabel', whole])
+    sectors = provider_bytes // 512
+    if (not label.startswith(f'# {whole}:\n') or re.findall(r'^bytes/sector: ([0-9]+)$', label, re.M) != ['512']
+            or re.findall(r'^total sectors: ([0-9]+)$', label, re.M) != [str(sectors)]
+            or re.findall(r'^ a:[ \t]+([0-9]+)[ \t]+([0-9]+)[ \t]+' + re.escape(label_type) + r'(?:[ \t]|$)', label, re.M)
+            != [(str(sectors - 2048), '2048')]
+            or re.findall(r'^ d:[ \t]+([0-9]+)[ \t]+([0-9]+)[ \t]+unused(?:[ \t]|$)', label, re.M)
+            != [(str(sectors), '0')]):
+        raise ValueError('NetBSD requires the original bounded CGD disklabel slice')
+    return (sectors - 2048) * 512
 
 
 def cgd_hammer2_identity(boot, raw, provider_bytes, mountpoint, output):
@@ -97,23 +125,25 @@ def cgd_hammer2_identity(boot, raw, provider_bytes, mountpoint, output):
         raise ValueError('NetBSD HAMMER2 CGD provider needs at least 1025 MiB')
     if len(boot) != 512 or int.from_bytes(boot[:8], 'little') not in {0x48414D3205172011, 0x11201705324D4148}:
         raise ValueError('NetBSD CGD slice lacks the native HAMMER2 volume signature')
-    whole = raw[:-1] + 'd'
-    label = output(['/sbin/disklabel', whole])
-    sectors = provider_bytes // 512
-    if (not label.startswith(f'# {whole}:\n') or re.findall(r'^bytes/sector: ([0-9]+)$', label, re.M) != ['512']
-            or re.findall(r'^total sectors: ([0-9]+)$', label, re.M) != [str(sectors)]
-            or re.findall(r'^ a:[ \t]+([0-9]+)[ \t]+([0-9]+)[ \t]+unknown(?:[ \t]|$)', label, re.M)
-            != [(str(sectors - 2048), '2048')]
-            or re.findall(r'^ d:[ \t]+([0-9]+)[ \t]+([0-9]+)[ \t]+unused(?:[ \t]|$)', label, re.M)
-            != [(str(sectors), '0')]):
-        raise ValueError('NetBSD HAMMER2 requires the original bounded CGD disklabel slice')
+    slice_bytes = cgd_slice_extent(raw, provider_bytes, 'unknown', output)
     tool = ['/usr/local/sbin/hammer2', '-s', mountpoint]
     identifiers = {field: output([*tool, command, 'DATA']).strip() for field, command in
                    (('filesystem_id', 'pfs-fsid'), ('cluster_uuid', 'pfs-clid'))}
     if any(re.fullmatch(HAMMER2_UUID, value) is None or not int(value.replace('-', ''), 16)
            for value in identifiers.values()):
         raise ValueError('NetBSD HAMMER2 DATA lacks its filesystem or cluster UUID')
-    return {'filesystem': 'hammer2', 'slice_bytes': provider_bytes - 2048 * 512, **identifiers}
+    return {'filesystem': 'hammer2', 'slice_bytes': slice_bytes, **identifiers}
+
+
+def cgd_ext4_identity(data, raw, provider_bytes, output):
+    slice_bytes = cgd_slice_extent(raw, provider_bytes, 'Linux Ext2', output)
+    facts = decode_ext4_superblock(data, provider_bytes)
+    if (not data[0x60] & 0x40 or data[0x60] & 0x80 or int.from_bytes(data[0x64:0x68], 'little') & 0x400
+            or int.from_bytes(data[0x5c:0x60], 'little') & 0x1000 or not facts['has_journal']
+            or facts['block_bytes'] not in {1024, 2048, 4096}):
+        raise ValueError('NetBSD ext4 differs from the native writable feature profile')
+    return facts | {'slice_bytes': slice_bytes,
+                    'within_slice': 0 <= slice_bytes - facts['filesystem_bytes'] < facts['block_bytes']}
 
 
 def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpoint=None, output=None):
@@ -131,8 +161,10 @@ def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpo
             raise ValueError('NetBSD CGD raw device changed before the boot sector read')
         # The CGD disklabel reserves the first 2048 sectors outside the data slice.
         slice_bytes = provider_bytes - 2048 * 512
-        boot = os.pread(descriptor, 512, 0)
-        if filesystem == 'ntfs':
+        if filesystem == 'ext4':
+            facts = cgd_ext4_identity(os.pread(descriptor, 1024, 1024), raw, provider_bytes, output)
+        elif filesystem == 'ntfs':
+            boot = os.pread(descriptor, 512, 0)
             # Keep the proven mount identity for normal close if the positive extent check fails.
             declared_bytes = int.from_bytes(boot[40:48], 'little') * 512
             facts = decode_ntfs_boot_sector(boot, declared_bytes)
@@ -140,9 +172,9 @@ def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpo
                 raise ValueError('NetBSD CGD NTFS exceeds the admitted provider geometry')
             facts.update(slice_bytes=slice_bytes, within_slice=slice_bytes - declared_bytes in {0, 512})
         elif filesystem == 'hammer2':
-            facts = cgd_hammer2_identity(boot, raw, provider_bytes, mountpoint, output)
+            facts = cgd_hammer2_identity(os.pread(descriptor, 512, 0), raw, provider_bytes, mountpoint, output)
         else:
-            facts = decode_fat32_boot_sector(boot, slice_bytes)
+            facts = decode_fat32_boot_sector(os.pread(descriptor, 512, 0), slice_bytes)
         if not int(facts['filesystem_id'].replace('-', ''), 16):
             raise ValueError('NetBSD CGD data slice has no filesystem serial')
         if tuple(getattr(Path(raw).lstat(), name) for name in fields) != expected:
@@ -160,8 +192,10 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
         raise ValueError("NetBSD caller descriptor changed the original fixture path")
     is_ffs = filesystem in {"ffs", "ufs1"}
     partition = "d" if is_ffs else "a"
+    prefix = r'puffs\|/dev/' if filesystem == 'ext4' else '/dev/'
     suffix = '@DATA' if filesystem == 'hammer2' else ''
-    match = re.fullmatch(r"/dev/(cgd(?:0|[1-9][0-9]{0,4}))" + partition + suffix, descriptor["source"])
+    native_name = descriptor['filesystem'] if filesystem == 'ext4' else descriptor['source']
+    match = re.fullmatch(prefix + r"(cgd(?:0|[1-9][0-9]{0,4}))" + partition + suffix, native_name)
     if match is None:
         raise ValueError("NetBSD caller descriptor does not name a native CGD file mapping")
     unit = match[1]
@@ -178,7 +212,7 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
 
     def mount_row():
         rows = parse_native_mounts(observe([str(mount)]), "NetBSD")
-        return ffs_mount_record(rows, descriptor) if is_ffs else disklabel_mount_record(rows, descriptor, filesystem)
+        return ffs_mount_record(rows, descriptor) if is_ffs else disklabel_mount_record(rows, descriptor, filesystem, unit)
 
     def cgd_chain():
         return cgd_source_chain(observe([str(cgdconfig), "-lv", unit]), unit, claim["source"])
@@ -188,7 +222,7 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     raw_info = Path(raw).lstat()
     if (not stat.S_ISBLK(block.st_mode) or not stat.S_ISCHR(raw_info.st_mode)
             or block.st_uid != 0 or raw_info.st_uid != 0
-            or (filesystem not in {'ntfs', 'hammer2'} and block.st_rdev != descriptor['root']['device'])
+            or (filesystem not in {'ntfs', 'hammer2', 'ext4'} and block.st_rdev != descriptor['root']['device'])
             or os.minor(block.st_rdev) != os.minor(raw_info.st_rdev)):
         raise ValueError("Native NetBSD CGD device nodes differ from the caller descriptor")
     if is_ffs:
@@ -196,16 +230,16 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
         version = "ufs1" if filesystem == "ufs1" else "ufs2"
         identity = {"ffs": ffs_superblock_identity(observe([str(dumpfs), "-s", raw]), raw, filesystem=version),
                     "wapbl": True}
-    elif filesystem == 'hammer2':
+    elif filesystem in {'hammer2', 'ext4'}:
         target = descriptor['mountpoint']
         held = open_mount_directory(target)
         try:
             if mount_root_metadata(os.fstat(held)) != descriptor['root']:
-                raise ValueError('NetBSD HAMMER2 mount root differs from the login descriptor')
+                raise ValueError('NetBSD CGD mount root differs from the login descriptor')
             identity = {filesystem: cgd_partition_identity(raw, raw_info, claim['source']['bytes'], filesystem,
                                                           mountpoint=target, output=observe)}
             if mount_root_metadata(Path(target).lstat()) != descriptor['root']:
-                raise ValueError('NetBSD HAMMER2 mount root changed during observation')
+                raise ValueError('NetBSD CGD mount root changed during observation')
         finally:
             os.close(held)
     else:

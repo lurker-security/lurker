@@ -26,7 +26,7 @@ from .linux_force import refuse_open_replacement, replace_closed_image
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import mounted_mode_matches
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, require_netbsd_hammer2_tools
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, require_netbsd_cgd_tools
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture
@@ -189,8 +189,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     if netbsd_disklabel and filesystem == 'ntfs':
         from .netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, environment)
-    if netbsd_disklabel and filesystem == 'hammer2':
-        require_netbsd_hammer2_tools(case)
+    if netbsd_disklabel and filesystem in {'hammer2', 'ext4'}:
+        require_netbsd_cgd_tools(case, filesystem)
     if v01 and linux and filesystem == 'exfat':
         require_exfat_formatter(case)
     if v01 and linux and filesystem == 'hammer2':

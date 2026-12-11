@@ -12,7 +12,7 @@ import subprocess
 from uuid import UUID
 
 from .bsd_mounts import parse_native_mounts
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_HAMMER2_MIN_BYTES
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_HAMMER2_MIN_BYTES, cgd_mount_names
 from .netbsd_guard import root_path
 
 
@@ -168,10 +168,10 @@ def assigned_partition(assignment, *, mounted_on=None, filesystem='ufs2'):
             mappings.remove(row)
             mapped_path = '/dev/' + unit + ('a' if disklabel else 'd')
             provider_paths = {'/dev/' + unit + suffix for suffix in 'abcdefghijklmnop'}
-            expected_source = mapped_path + ('@DATA' if filesystem == 'hammer2' else '')
+            expected_source, expected_type = cgd_mount_names(unit, filesystem)
             expected_mounts = [mount for mount in mounts if mount['target'] == mounted_on
-                               or mount['source'].partition('@')[0] in provider_paths]
-            expected_type = CGD_DISKLABEL_MOUNTS.get(filesystem, 'ffs')
+                               or mount['source'].partition('@')[0] in provider_paths
+                               or (mount['source'] == '/dev/puffs' and mount['type'].removeprefix('puffs|') in provider_paths)]
             if (len(expected_mounts) != 1 or expected_mounts[0]['target'] != mounted_on
                     or expected_mounts[0]['source'] != expected_source or expected_mounts[0]['type'] != expected_type
                     or 'read-only' in expected_mounts[0]['flags'] or (not disklabel and 'log' not in expected_mounts[0]['flags'])):

@@ -69,7 +69,10 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'netbsd-cryfs-mapping', 'netbsd-preferences'} or recipe.get('id') in {'N03', 'N04'}:
         return {'host.netbsd-fuse'}
     if recipe['operation'] == NETBSD_CGD_PARTITION:
-        return set()
+        return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') == 'ext4' else set()
+    if (recipe['host'] == 'netbsd' and recipe['operation'] == 'cli-storage'
+            and recipe['parameters'].get('filesystem_option') == 'ext4'):
+        return {'host.netbsd-fuse'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'openbsd':
         return {'setting.openbsd.memory-maps'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'macos':

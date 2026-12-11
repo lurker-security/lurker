@@ -651,7 +651,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual([row for row in wedge if row['id'] in {'N02', 'V01'} and '/inner/device/' in row['key']],
                          [row for row in platform if row['id'] in {'N02', 'V01'}])
         self.assertEqual({row['key'].split('/')[3] for row in wedge if '/V01/cgd/' in row['key'] and '/inner/file/' in row['key']},
-                         {'fat32', 'ntfs', 'hammer2'})
+                         {'fat32', 'ntfs', 'hammer2', 'ext4'})
         self.assertEqual({row['id'] for row in wedge}, {'B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'E01', 'S01', 'N02', 'V01'})
         with self.assertRaisesRegex(ValueError, 'requires the NetBSD host'):
             development_catalog(['freebsd'], '1' * 64, self.registered, suite='netbsd-wedge')
@@ -662,7 +662,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 20)
+        self.assertEqual(len(routes), len(hosts) + 21)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
                          {'ufs1', 'ufs2', 'exfat', 'ntfs'})
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},
@@ -703,6 +703,13 @@ class QualificationCandidateTests(unittest.TestCase):
                                              filesystem='hammer2')
                 self.assertEqual(create[1:], ['create', '--type', 'cgd', '--filesystem', 'hammer2', '/tmp/image', '1.0078125'])
                 self.assertEqual(create[-1], profile['size_gb'])
+                self.assertIn('open-verify-source-chain-match', steps)
+            if row['key'].startswith('netbsd/V01/cgd/ext4/'):
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'puffs')
+                self.assertEqual(required_capabilities(recipe), {'host.netbsd-fuse'})
+                create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt', filesystem='ext4')
+                self.assertEqual(create[1:], ['create', '--type', 'cgd', '--filesystem', 'ext4', '/tmp/image', '0.5'])
                 self.assertIn('open-verify-source-chain-match', steps)
             if row['key'].startswith('dragonflybsd/V01/luks1/hammer2/'):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
