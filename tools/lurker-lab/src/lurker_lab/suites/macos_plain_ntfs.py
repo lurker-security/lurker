@@ -16,6 +16,15 @@ from .macos_state import uuid_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
 
 
+ATTACH_DEPRECATION = (b"hdiutil: WARNING: 'hdiutil attach -nomount -nobrowse ...' is deprecated. "
+                      b"Please use 'diskutil image attach --noMount --mountOptions nobrowse ...' instead.\n")
+
+
+def ntfs_attachment(packet):
+    # The native command log combines stdout and stderr. Admit this one trailing diagnostic.
+    return entities(native_plist(packet.removesuffix(ATTACH_DEPRECATION)).get('system-entities'))
+
+
 class MacPlainNTFSImage:
     def __init__(self, lifecycle, parent):
         self.lifecycle = lifecycle
@@ -70,7 +79,7 @@ class MacPlainNTFSImage:
         lifecycle.case.add_evidence('ntfs-backing-formatter', {'path': str(formatter), 'sha256': digest})
         self.mountpoint.mkdir(mode=0o700)
         argv = [HDIUTIL, 'attach', '-imagekey', 'diskimage-class=CRawDiskImage', '-nomount', '-nobrowse', '-plist', str(self.source)]
-        devices = entities(native_plist(lifecycle.native('ntfs-backing-attach', argv))['system-entities'])
+        devices = ntfs_attachment(lifecycle.native('ntfs-backing-attach', argv))
         candidate = self.owned_device(lifecycle.inventory('ntfs-backing-attached'))
         if devices != [{'device': candidate, 'mount': None}]:
             raise ValueError('hdiutil did not return the verified raw NTFS disk')
