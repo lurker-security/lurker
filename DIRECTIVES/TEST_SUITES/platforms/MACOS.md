@@ -66,6 +66,12 @@ Use `--suite macos-storage` for the Apple encrypted image and the native encrypt
 
 Open the first time with the explicit backend. Write and sync the four initial files. Run the full namespace workload. Close normally, then use Auto to reopen for the append and final verification phases. Check the same APFS volume UUID on each open. Check all five final hashes, the login user's ownership, and the protection of the payload directory from an unrelated account. The test records access to the mounted root and to the payload separately. Confirm the original disk inventory after each close. Restore the package state.
 
+## V02 directory storage pilot
+
+The `--suite macos-storage` selection also runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, and exFAT. For each case, the suite creates a separate plain backing image. It verifies the original APFS volume through native tools or the exact ext4 or exFAT image through macFUSE. Use local FUSE-T FSKit for the plaintext mount.
+
+Run the write, namespace, append, final hash, and access checks in the installed vault. Close the plaintext vault between opens. Keep the plain backing mounted and verify its identity through every open and close. After the final close, detach the backing image or release its driver. Verify the original disk and mount inventories and restore the package state.
+
 ## M05 console pilot
 
 Use `--suite macos-reopen` to run the six M05 cases. Run M01 for Apple and APFS, M03 for gocryptfs and CryFS, and the positive M04 case for VeraCrypt UFS2 first. After package installation, use a separate exFAT backing file for Cryptomator.
