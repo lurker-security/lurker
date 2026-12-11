@@ -39,9 +39,12 @@ Use a recorded command trace and a distinct ID for each run. The first run build
 
 | Input or event | Required observation |
 | --- | --- |
+| Start one fresh build pilot with several installed cases. | The trace records one B04 release build and one B05 package and installation procedure per target. Each installed case uses that package digest. B06 reinstalls the same package for the package-cycle check. |
 | Select two overlapping groups, then retry one case in a new run. | Each case key appears once per plan. Each executed case uses the original package digest and a fresh fixture. Subsequent runs execute zero Lurker source checks, product builds and package creation commands. |
+| Run an ordinary vault case and an applicable fault and recovery case with one saved candidate. | Both cases use the original installation. Each verifies the committed data on its own fixture. Recovery or retirement applies to the affected fixture. There are no Lurker build commands. |
 | Provide enough space for the installation and fixtures but less than the release-build estimate. | The product cases can run. A shortage on a path actually used stops its dependent work and reports required and available bytes. |
 | Remove the saved package file, alter its bytes, change an installed helper, or select the wrong target. | Test each condition separately. The affected host reports the cause and starts no product case or fallback build. A valid second host can continue. A malformed manifest is invalid input before dispatch. |
+| Plan with an older coordinator Apply receipt for the same remote results directory. | The worker records a setup block before it runs an installed case. Use the site configuration with the current receipt and repeat the selection with the original package digest. The new report verifies the current receipt. Neither selection starts a Lurker build. |
 | Interrupt collection after a product case finishes. Replay the closed report offline. | Collection recovers the original receipt. Offline replay identifies the candidate and reproduces the report bytes. The later report counts only its own planned cases. |
 
 ## Existing automated checks
