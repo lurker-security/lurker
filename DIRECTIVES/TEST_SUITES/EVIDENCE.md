@@ -1,4 +1,4 @@
-# Evidence format, version 1
+# Evidence format
 
 Use UTF-8 JSON for records. Reject duplicate object keys, unknown fields, nonfinite numbers and unknown versions.
 Use UTC timestamps in RFC 3339 format with a final Z. Use nonnegative integer milliseconds for durations.
@@ -12,7 +12,7 @@ Use JSON strings unless a field has an explicit type. `id` in a plan row names i
 
 | File or type | Fields |
 | --- | --- |
-| `round.json` | `schema` (integer 1), `round`, `created`, `deadline`, `product_commit`, `product_tree`, `suite_commit`, `inventory_sha256`, `fixtures_sha256`, `hosts` [host ID], `plan` [Plan] |
+| `round.json` | `schema` (integer 1 for a build round or 2 for a saved-candidate round), `round`, `created`, `deadline`, `product_commit`, `product_tree`, `suite_commit`, `inventory_sha256`, `fixtures_sha256`, `hosts` [host ID], `plan` [Plan], `candidate_sha256` (required for schema 2) |
 | Plan | `key`, `id`, `host`, `suite`, `recipe_sha256`, `requires` [case key], `assertions` [step ID]. The key contains the dimensions in PLAN.md. |
 | `host.json` | `schema`, `round`, `host`, `plan_sha256`, `os`, `release`, `arch`, `kernel`, `boot_ids` [ID], `login_uid` (integer), `started`, `ended`, `profile_sha256`, `setup_sha256`, `product_commit`, `suite_commit`, `tools` [Tool], `packages` [Artifact], `cleanup`, `retained` [resource ID] |
 | Tool | `name`, `path`, `version`, `sha256`. Include external drivers and the running kernel in the host inventory. |
@@ -24,10 +24,10 @@ Use JSON strings unless a field has an explicit type. `id` in a plan row names i
 | `snapshot.json` | `schema`, `round`, `revision` (positive integer), `plan_sha256`, `cutoff`, `inputs` [Input]. Include one Input per planned host. |
 | Input | `host`, `manifest_sha256`?, `transfer`, `reason`. Use transfer values `verified`, `missing` or `invalid`. |
 
-`schema` is always integer 1. `plan_sha256` is the digest of the exact published bytes of `round.json`.
+Use schema 1 for the other records in this table. `plan_sha256` is the digest of the exact published bytes of `round.json`.
 Use suite values `build`, `smoke`, `file`, `storage`, `regression` and `platform`.
 Use cleanup values `clean`, `retained`, `unknown` or `not-needed`.
-Record the exact installed executable digest for product cases. Use null only before a relevant artifact exists.
+Record the artifact digest for the case. For a saved-candidate product case, use the package digest. Record the exact installed executable digests in the installed file evidence. Use null only before a relevant artifact exists.
 Use ordered step IDs from the plan. A successful receipt requires every assertion, in order.
 For setup or dependency failure, use a blocked receipt with the measured reason and dependency key or probe evidence.
 A failed action keeps its measured steps, even if later steps cannot start.
