@@ -35,3 +35,9 @@ For O04, run `lurker-test pilot --config site.toml --repo ./lurker --commit HEAD
 Prepare the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site cache. Run V03 and O05 with the same `--suite openbsd` pilot.
 The worker runs `scripts/test-openbsd-filesystem-imports.py` with the installed CLI and private VeraCrypt backend. It records the mapped extent, read-only flags, payload hashes, refused write and normal unmount for each of the three readers.
 O05 also tries creation on a fresh path. Each case uses its own fixture and verifies the native inventory before retirement.
+
+## V02 on plain NTFS
+
+Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
+
+Standing control `openbsd-plain-ntfs-fixture.EXfVhi2F` used fixture code from `83af6f58`. The login wrote and read fixed bytes. The volume serial, mount identity, and writer stayed the same. The control unmounted the image, detached the vnode, and released the host lock. Separate controls passed the same checks on FFSv1 and FFSv2. Suite `b56b4089` adds the installed CryFS case. That case requires a successful native package installation.
