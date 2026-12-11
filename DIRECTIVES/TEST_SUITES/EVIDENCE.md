@@ -111,7 +111,8 @@ Record safe argv tokens, stdout, stderr, exit status, signal, deadline and nativ
 Replace sensitive input tokens with a fixed redaction marker before persistence. Disable terminal input echo during secret capture.
 Keep keys, test passwords, private application data and unfiltered environment dumps outside every evidence bundle.
 For commands that read private key files or receive private terminal credentials,
-withhold native output before persistence. A declared terminal prompt can use the
+withhold native output before persistence. Set the file creation mask to `077` in the private command before execution. This keeps new files and directories private when a native command uses the login account's default creation modes.
+A declared terminal prompt can use the
 private control pipe while output is withheld. Keep the echo and prompt checks.
 Record only predefined diagnostic matches as Boolean observations.
 Use a string for a literal substring match. Use `{"line": "literal"}` for exactly
