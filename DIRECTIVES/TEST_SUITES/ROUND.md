@@ -56,14 +56,15 @@ lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian
 Replace `debian` with the assigned host ID. This selection plans 23 cases on each host:
 B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two variants for E11.
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
-Use `--suite frontend` for the original eight cases plus S02, S05, S08, Linux S06/S07, and BSD S07.
-This gives thirteen cases per Linux host, twelve on each other host. The Mac count includes the S07 policy block.
+Use `--suite frontend` for the original eight cases plus S02, S05, S08, Linux and FreeBSD S06, and Linux and BSD S07.
+This gives thirteen cases on Linux and FreeBSD, and twelve on each other host. The Mac count includes the S07 policy block.
 S05 checks window lifecycle and verifies two readable X11 startup lines. The Mac variant requires a graphical login and Accessibility approval. Mac font readability remains open.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
 Linux and BSD S07 check the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
 The shared Mac policy blocks S07 before the desktop starts. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
-Linux S06 checks the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
-Non-Linux S06 remains unimplemented. See [the Linux desktop storage contract](DESKTOP_STORAGE.md).
+Linux and FreeBSD S06 check the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
+Use `--suite regression` for R06 on those hosts. R06 prepares the vault with the CLI, appends data through the desktop, and verifies that data through the CLI.
+See [the desktop storage contract](DESKTOP_STORAGE.md) and [the regression profile](REGRESSION.md).
 Use `--suite storage` on any assigned host for the original eight cases plus S03 and S04.
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 S04 runs the same sequence through private installed-helper JSON requests.
