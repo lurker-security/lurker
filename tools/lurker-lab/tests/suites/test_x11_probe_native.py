@@ -216,6 +216,16 @@ class NativeX11ProbeTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (64, b""))
         self.assertFalse(frame.exists())
 
+    def test_fixed_create_state_rejects_a_blank_button_region(self):
+        process = self.launch("create-blank")
+        code, value = self.observe(process, "linux-create-state")
+        self.assertEqual((code, value["completed"]), (1, False))
+        self.assertTrue(value["controls"]["light_palette"])
+        self.assertFalse(value["controls"]["create_enabled"])
+        self.assertFalse(value["controls"]["create_disabled"])
+        self.assertEqual(self.observe(process, "close")[0], 0)
+        self.assertEqual(process.wait(timeout=5), 0)
+
     def test_fixed_manage_states_have_no_image_output_or_editable_text_projection(self):
         for mode, volume, unlock, lock in (
                 ('manage-empty-unavailable', 'empty', 'unavailable', False),

@@ -92,7 +92,7 @@ static int linux_create_state(Display *display, Window window, XWindowAttributes
             || !colors(display, window, 1096, 716, 56, 20, &indicator)) return 0;
     state->light = palette.white == 36;
     state->enabled = button.red >= 90;
-    state->disabled = button.neutral >= 90;
+    state->disabled = button.neutral >= 90 && button.white < 12;
     if (indicator.red >= 8 && indicator.green == 0) state->confirmation = "mismatch";
     else if (indicator.green >= 8 && indicator.red == 0) state->confirmation = "matches";
     else if (indicator.green == 0 && indicator.red == 0) state->confirmation = "empty";

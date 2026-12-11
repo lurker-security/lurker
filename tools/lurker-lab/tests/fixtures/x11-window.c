@@ -39,8 +39,10 @@ int main(int argc, char **argv) {
             XSetForeground(display, context, 0x002244);
             XFillRectangle(display, window, context, 20, 20, 100, 100);
             if (create) {
-                XSetForeground(display, context, !strcmp(mode, "create-matches") ? 0xd82038 : 0xeeeeee);
-                XFillRectangle(display, window, context, 1032, 772, 128, 32);
+                if (strcmp(mode, "create-blank")) {
+                    XSetForeground(display, context, !strcmp(mode, "create-matches") ? 0xd82038 : 0xeeeeee);
+                    XFillRectangle(display, window, context, 1032, 772, 128, 32);
+                }
                 if (!strcmp(mode, "create-matches") || !strcmp(mode, "create-mismatch")) {
                     XSetForeground(display, context, !strcmp(mode, "create-matches") ? 0x159950 : 0xd82038);
                     XFillRectangle(display, window, context, 1100, 720, 48, 10);

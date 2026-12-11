@@ -18,7 +18,7 @@ The observer reads these fixed rectangles in memory. Coordinates are relative to
 | Purpose | Rectangle, in pixels | Required signal |
 | --- | --- | --- |
 | Light palette | x=1000, y=10, width=6, height=6 | All 36 pixels have red, green, and blue values of at least 245. |
-| Create button fill | x=1040, y=780, width=6, height=16 | At least 90 red pixels indicate enabled. At least 90 neutral pixels indicate disabled. Require exactly one signal. |
+| Create button fill | x=1040, y=780, width=6, height=16 | At least 90 red pixels indicate enabled. At least 90 neutral pixels and fewer than 12 white pixels indicate disabled. Require exactly one signal. |
 | Confirmation indicator | x=1096, y=716, width=56, height=20 | At least eight red pixels and no green pixels indicate mismatch. At least eight green pixels and no red pixels indicate a match. No red or green pixels indicate an empty indicator. |
 
 A red pixel has R>=100, R-G>=32, and R-B>=16.
