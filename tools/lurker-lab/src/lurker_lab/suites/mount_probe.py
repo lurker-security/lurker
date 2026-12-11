@@ -92,15 +92,49 @@ class NativeMountProbe:
         self.original = library_record(self.library)
         if self.original['sha256'] != compiled['library_sha256']:
             raise ValueError('native mount observer differs from its compiled digest')
-        self.function = ctypes.CDLL(str(self.library)).lurker_lab_mount_probe
+        self.module = ctypes.CDLL(str(self.library))
+        self.function = self.module.lurker_lab_mount_probe
         self.function.argtypes = [ctypes.c_int,ctypes.c_void_p,ctypes.c_size_t]
         self.function.restype = ctypes.c_int
         self.openbsd_authority = openbsd_authority
         self.dragonfly_authority = dragonfly_authority
 
-    def _observe(self, descriptor, root=None, path=None):
+    def _check_runtime(self):
         if os.geteuid() == 0 or library_record(self.library) != self.original:
             raise ValueError('native mount observer runtime or library changed')
+
+    def mount_present(self, path):
+        self._check_runtime()
+        if not isinstance(path, str) or not path.startswith('/') or '\0' in path:
+            raise ValueError('cached mount observation requires an absolute target')
+        read = self.module.lurker_lab_mount_present
+        read.argtypes = [ctypes.c_char_p]
+        read.restype = ctypes.c_int
+        observed = read(os.fsencode(path))
+        if observed not in {0, 1}:
+            raise ValueError('cached native mount observation is unavailable or ambiguous')
+        return observed == 1
+
+    def process(self, pid):
+        self._check_runtime()
+        if platform.system() not in {'FreeBSD', 'NetBSD', 'OpenBSD'} or type(pid) is not int or not 1 < pid < 2**31:
+            raise ValueError('native process observation requires an admitted platform and PID')
+        read = self.module.lurker_lab_process_probe
+        read.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_size_t]
+        read.restype = ctypes.c_int
+        result = ctypes.create_string_buffer(1024)
+        if read(pid, result, len(result)) != 0:
+            raise ValueError('kernel process identity is unavailable')
+        value = load_json(result.value)
+        if value == {'absent': True}:
+            return value
+        if (not isinstance(value, dict) or value.get('pid') != pid or value.get('zombie') is not False
+                or any(type(value.get(name)) is not int for name in ('pid', 'ppid', 'uid', 'ruid', 'svuid', 'birth_sec', 'birth_usec'))):
+            raise ValueError('kernel process observation did not identify the assigned process')
+        return value
+
+    def _observe(self, descriptor, root=None, path=None):
+        self._check_runtime()
         system, before = platform.system(), mount_root_metadata(os.fstat(descriptor))
         output = ctypes.create_string_buffer(65536)
         if self.function(descriptor,output,len(output)) != 0:

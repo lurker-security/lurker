@@ -3,6 +3,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,6 +24,17 @@ typedef struct statfs lab_mount;
 #define LAB_FLAGS f_flags
 #define LAB_RDONLY MNT_RDONLY
 #define LAB_NOWAIT MNT_NOWAIT
+#endif
+
+#if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+#include <signal.h>
+#include <sys/proc.h>
+#include <sys/sysctl.h>
+#if defined(__FreeBSD__)
+#include <sys/user.h>
+#elif defined(__NetBSD__)
+#include <sys/lwp.h>
+#endif
 #endif
 
 static int quoted(char *out, size_t size, const char *value, size_t bound)
@@ -78,3 +90,71 @@ int lurker_lab_mount_probe(int descriptor, char *output, size_t capacity)
     if (length < 0 || (size_t)length >= capacity) return EOVERFLOW;
     return 0;
 }
+
+/* Use the kernel's cached table. Opening a dead FUSE mount can block. */
+int lurker_lab_mount_present(const char *target)
+{
+    lab_mount *rows;
+    int count = getmntinfo(&rows, LAB_NOWAIT);
+    if (count <= 0 || count > 65536) return -EIO;
+    int found = 0;
+    for (int n = 0; n < count; n++) {
+        if (!strcmp(rows[n].f_mntonname, target)) found++;
+    }
+    return found <= 1 ? found : -ESTALE;
+}
+
+#if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+int lurker_lab_process_probe(int pid, char *output, size_t capacity)
+{
+    if (pid <= 1) return EINVAL;
+#if defined(__FreeBSD__)
+    struct kinfo_proc info;
+    int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
+#elif defined(__NetBSD__)
+    struct kinfo_proc2 info;
+    int mib[] = {CTL_KERN, KERN_PROC2, KERN_PROC_PID, pid, sizeof(info), 1};
+#else
+    struct kinfo_proc info;
+    int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid, sizeof(info), 1};
+#endif
+    size_t length;
+    int status;
+    do {
+        length = sizeof(info);
+        status = sysctl(mib, sizeof(mib) / sizeof(mib[0]), &info, &length, NULL, 0);
+    } while (status < 0 && errno == EINTR);
+    if ((status == 0 && length == 0) || (status < 0 && errno == ESRCH)) {
+        int written = snprintf(output, capacity, "{\"absent\":true}");
+        return written < 0 || (size_t)written >= capacity ? EOVERFLOW : 0;
+    }
+    if (status != 0) return errno;
+    if (length != sizeof(info)) return EIO;
+
+#if defined(__FreeBSD__)
+    int found = info.ki_pid, parent = info.ki_ppid, dead = info.ki_stat == SZOMB;
+    unsigned uid = info.ki_uid, real = info.ki_ruid, saved = info.ki_svuid;
+    uintmax_t seconds = info.ki_start.tv_sec, micros = info.ki_start.tv_usec;
+#else
+    int found = info.p_pid, parent = info.p_ppid;
+    unsigned uid = info.p_uid, real = info.p_ruid, saved = info.p_svuid;
+    uintmax_t seconds = info.p_ustart_sec, micros = info.p_ustart_usec;
+#if defined(__NetBSD__)
+    int dead = info.p_stat == LSZOMB;
+#else
+    int dead = info.p_stat == SZOMB || info.p_stat == SDEAD;
+#endif
+    if (!dead && !info.p_uvalid) return EAGAIN;
+#endif
+    if (found != pid) return ESTALE;
+    if (dead) {
+        int written = snprintf(output, capacity, "{\"absent\":true}");
+        return written < 0 || (size_t)written >= capacity ? EOVERFLOW : 0;
+    }
+    if (seconds == 0 || micros >= 1000000) return EIO;
+    int written = snprintf(output, capacity,
+        "{\"pid\":%d,\"ppid\":%d,\"uid\":%u,\"ruid\":%u,\"svuid\":%u,\"birth_sec\":%ju,\"birth_usec\":%ju,\"zombie\":false}",
+        found, parent, uid, real, saved, seconds, micros);
+    return written < 0 || (size_t)written >= capacity ? EOVERFLOW : 0;
+}
+#endif
