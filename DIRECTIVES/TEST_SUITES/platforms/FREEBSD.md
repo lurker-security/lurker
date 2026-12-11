@@ -31,6 +31,12 @@ Stock FreeBSD repeat `pilot-20261211T014014Z-b2af1bee` used product `ff6bfb9f` a
 
 Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. These cases require native installed-package results.
 
+## V02 HAMMER2 backing
+
+Use `--suite bsd-directory-storage` for CryFS, gocryptfs, Cryptomator, and PEFS on HAMMER2. The suite uses the HAMMER2 port to format a new 1 GiB memory disk. It records the DATA filesystem UUID and cluster UUID. It then compares both values with the live writable mount. For PEFS, use a work root on a compatible filesystem such as UFS2 for the plaintext mountpoint.
+
+Standing control `freebsd-hammer2-backing-repeat.4YHFpK39` used the backing code from `e0dc218f`. The login moved and read the fixed file. The original volume UUIDs, memory disk, and native mount identity stayed the same. The suite released the image and host lock. The first control reached unmount and detach but stopped at the image-size check. Suite `a6a3535c` records the expected image size for this cleanup. Suite `0edf086f` adds the four installed vault cases. These cases still require a native package run.
+
 ## V02 ext4 backing
 
 Use `--suite bsd-directory-storage` for CryFS, gocryptfs, Cryptomator, and PEFS on ext4. The suite formats a new 512 MiB memory disk with extents, 4096-byte blocks, and no journal. It uses the FreeBSD `ext2fs` driver to mount this private backing. The suite verifies the ext4 UUID and the original memory disk. The login owns the private ciphertext directory.
