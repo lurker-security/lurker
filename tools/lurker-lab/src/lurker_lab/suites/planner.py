@@ -102,7 +102,8 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         needs_storage_inputs = any(recipe["parameters"].get("inputs") == storage_inputs
                                    for recipe in catalog["recipes"].values())
         fixture_loader = qualification_fixtures if qualification or needs_storage_inputs else pilot_fixtures
-        if suite == "dragonfly-abi":
+        needs_public_payload = any("input" in recipe["parameters"] for recipe in catalog["recipes"].values())
+        if suite == "dragonfly-abi" or (candidate is not None and not needs_storage_inputs and not needs_public_payload):
             fixtures, payloads = {"schema": 1, "kind": "pilot", "payloads": {}}, {}
         else:
             fixtures, payloads = fixture_loader(site.fixture_cache)

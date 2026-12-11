@@ -471,6 +471,7 @@ class NativeWorkerControlTests(unittest.TestCase):
                               candidate_manifest=manifest)
         later_plan = verify_archive(later)
         self.assertEqual(later_plan["plan"]["schema"], 2)
+        self.assertEqual(read_json(later / "fixtures.json")["payloads"], {})
         self.assertEqual([row["id"] for row in later_plan["plan"]["plan"]], ["S01"])
         self.assertEqual(later_plan["plan"]["plan"][0]["requires"], [])
         saved_name = Path(entry["package"]["path"]).name
