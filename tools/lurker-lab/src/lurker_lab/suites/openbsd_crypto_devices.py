@@ -1,4 +1,4 @@
-"""Read OpenBSD amd64 vnode and FFSv2 identities without changing storage."""
+"""Read OpenBSD amd64 vnode and FFS identities without changing storage."""
 
 from contextlib import contextmanager
 import fcntl
@@ -14,6 +14,7 @@ from .openbsd_guard import root_path
 # OpenBSD amd64 <dev/vndioctl.h>, <sys/ioccom.h> and <ufs/ffs/fs.h>.
 VND_QUERY = struct.Struct("@1024siIQ")
 VNDIOCGET = 0xC0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3
+FFS1_OFFSET = 8192
 FFS2_OFFSET = 65536
 SUPERBLOCK_SIZE = 8192
 
@@ -55,6 +56,21 @@ def vnode_backing_identity(unit):
     if selected != int(unit[3:]) or inode <= 0:
         raise ValueError("Kernel vnode query returned a different unit or no attached backing file")
     return {"unit": unit, "source_device": device, "source_inode": inode, "authority": "VNDIOCGET"}
+
+
+def ffs1_identity(superblock):
+    if len(superblock) != SUPERBLOCK_SIZE:
+        raise ValueError("Native FFSv1 superblock read has an unexpected length")
+    magic, = struct.unpack_from("<I", superblock, 1372)
+    fragments, = struct.unpack_from("<i", superblock, 36)
+    block, fragment, ratio = struct.unpack_from("<iii", superblock, 48)
+    first_id, second_id = struct.unpack_from("<II", superblock, 144)
+    if (magic != 0x011954 or not (first_id or second_id) or fragments <= 0
+            or not 512 <= fragment <= block <= 65536 or fragment & (fragment - 1) or block & (block - 1)
+            or ratio not in (1, 2, 4, 8) or block != fragment * ratio):
+        raise ValueError("Native raw partition does not identify a standard FFSv1 superblock")
+    return {"filesystem": "ufs1", "id": f"{first_id:08x}:{second_id:08x}", "superblock_offset": FFS1_OFFSET,
+            "block_bytes": block, "fragment_bytes": fragment, "filesystem_bytes": fragment * fragments}
 
 
 def ffs2_identity(superblock):

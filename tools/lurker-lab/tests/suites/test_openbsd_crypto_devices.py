@@ -17,6 +17,21 @@ def ffs2_block():
 
 
 class DeviceObservationTests(unittest.TestCase):
+    def test_reads_ffs1_extent_from_the_legacy_fragment_count(self):
+        data = ffs2_block()
+        struct.pack_into("<I", data, 1372, 0x011954)
+        struct.pack_into("<i", data, 36, 32752)
+        struct.pack_into("<i", data, 56, 8)
+        self.assertEqual(devices.ffs1_identity(data), {
+            "filesystem": "ufs1", "id": "6b1711e5:2ed4e721", "superblock_offset": 8192,
+            "block_bytes": 16384, "fragment_bytes": 2048, "filesystem_bytes": 67076096,
+        })
+        for offset, fmt, value in ((1372, "<I", 0x19540119), (144, "<Q", 0), (36, "<i", -1), (56, "<i", 4)):
+            with self.subTest(offset=offset), self.assertRaisesRegex(ValueError, "FFSv1 superblock"):
+                changed = bytearray(data)
+                struct.pack_into(fmt, changed, offset, value)
+                devices.ffs1_identity(changed)
+
     def test_reads_stable_ffs2_identity_and_geometry(self):
         data = ffs2_block()
         identity = {"filesystem": "ufs2", "id": "6b1711e5:2ed4e721", "superblock_offset": 65536,
