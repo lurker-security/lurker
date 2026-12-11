@@ -92,3 +92,27 @@ class OpenSuseUfs2Inputs(unittest.TestCase):
             verify_leap_rpm(self.case, None, self.identity, state)
             self.assertEqual(self.case.check.call_args.args, ("leap-rpm-installed", False))
             self.assertEqual(action.call_count, 1)
+
+    def test_saved_candidate_requires_the_native_rpm_probe(self):
+        candidate = {
+            "distribution": "opensuse-leap", "architecture": "x86_64", "version": "0.1.0",
+            "sha256": "f" * 64, "files": {},
+        }
+        state = {
+            "candidate": candidate,
+            "installed": {"sha256": candidate["sha256"], "files": candidate["files"]},
+            "package_transaction": {"kind": "rpm", "restored": False},
+        }
+        operation = {"argv": [], "exit": 0, "duration_ms": 1, "published_log": "", "status": "completed"}
+        observed = {
+            "stage": "installed", "initial_restored": False,
+            "files": {"bytes_match": True, "admin_owned": True},
+        }
+        with patch("lurker_lab.suites.opensuse_ufs2.native_action", return_value=(operation, observed, 0)) as action:
+            verify_leap_rpm(self.case, None, self.identity, state)
+            action.assert_called_once_with(self.case, None, self.identity, state, "probe")
+            self.assertEqual(self.case.check.call_args.args, ("leap-rpm-installed", True))
+
+            observed["files"]["bytes_match"] = False
+            verify_leap_rpm(self.case, None, self.identity, state)
+            self.assertEqual(self.case.check.call_args.args, ("leap-rpm-installed", False))

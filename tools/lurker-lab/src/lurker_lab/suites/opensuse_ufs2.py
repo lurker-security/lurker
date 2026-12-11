@@ -13,18 +13,24 @@ def verify_leap_rpm(case, inputs, identity, state):
         raise ValueError("D05 requires its native openSUSE Leap host")
 
     candidate, installed = state["candidate"], state["installed"]
-    transaction, audit = state["package_transaction"], candidate["observation"]
+    transaction = state["package_transaction"]
+    audit = candidate.get("observation")
     case.artifact_sha256 = candidate["sha256"]
     admitted = (
         transaction["kind"] == "rpm"
         and transaction["restored"] is False
-        and candidate["distribution"] == audit["distribution"] == identity.distribution
-        and candidate["architecture"] == audit["architecture"] == identity.arch
-        and candidate["version"] == audit["version"]
-        and candidate["sha256"] == audit["sha256"] == installed["sha256"]
-        and candidate["files"] == audit["files"] == installed["files"]
-        and audit["valid"] is True
+        and candidate["distribution"] == identity.distribution
+        and candidate["architecture"] == identity.arch
+        and candidate["sha256"] == installed["sha256"]
+        and candidate["files"] == installed["files"]
     )
+    # A saved package may lack the local builder's audit object. Its native
+    # transaction still audits the protected RPM and probes the live installation.
+    if audit is not None:
+        admitted = admitted and audit["valid"] is True and all(
+            candidate[name] == audit[name]
+            for name in ("distribution", "architecture", "version", "sha256", "files")
+        )
     if not admitted:
         case.check("leap-rpm-installed", False)
         return
