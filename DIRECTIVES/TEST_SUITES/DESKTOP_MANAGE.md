@@ -1,14 +1,16 @@
-# Linux desktop Manage controls
+# X11 desktop Manage controls
 
-Use this profile for the Linux S06 input implementation.
+Use this profile for the Linux and FreeBSD desktop storage cases.
 Use [the installed S06 contract](DESKTOP_STORAGE.md) for full acceptance in the frontend and implemented selections.
 Control observations alone do not prove create, unlock, lock, payload, or reopen acceptance.
 
-Require the original visible Linux desktop window at 1340 by 860 pixels, light theme, and 100% scale.
+Require the original visible desktop window at 1340 by 860 pixels, light theme, and 100% scale.
 Use the native observer's `linux-manage-state PID` action through `X11InputOwner.linux_manage_state()`.
 Keep the original application, display, window, installed bytes, and deadline checks from DESKTOP_INPUT.md.
 Do not supply an image path or arbitrary sample coordinates.
 Do not use OCR, a model, or an AI agent.
+
+On FreeBSD S06, scroll the Manage view to the top after leaving the scrolled Create view. Then verify the empty Manage list before typing the source path. R06 starts in Manage without a prior Create scroll.
 
 ## Fixed regions
 
