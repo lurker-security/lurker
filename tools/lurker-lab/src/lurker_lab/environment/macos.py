@@ -8,6 +8,17 @@ from . import xcode_bootstrap
 from .probes import capability
 
 
+ACCESSIBILITY_PREFLIGHT = '''\
+import ctypes as ct
+
+framework = ct.CDLL('/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices')
+trusted = framework.AXIsProcessTrusted
+trusted.argtypes = []
+trusted.restype = ct.c_bool
+print(int(trusted()))
+'''
+
+
 def observed_command(argv):
     result = subprocess.run(argv, capture_output=True, text=True, timeout=30)
     return result.returncode, result.stdout.strip()
@@ -22,7 +33,7 @@ def administrator_file(path):
                for item in (resolved, *resolved.parents))
 
 
-def capabilities(identity):
+def capabilities(identity, python=None):
     records = []
     xcode = xcode_bootstrap.inspect_local()
     records.append(capability("macos.xcode-tools", {"ready": "yes"}, xcode, xcode["ready"] == "yes",
@@ -39,7 +50,16 @@ def capabilities(identity):
     status, console = observed_command(["/usr/bin/stat", "-f", "%u", "/dev/console"])
     domain, unused = observed_command(["/bin/launchctl", "print", "gui/" + str(identity.uid)])
     ready = status == 0 and console == str(identity.uid) and domain == 0
+    approval = None
+    if ready and python:
+        try:
+            exit_status, result = observed_command([python, '-I', '-S', '-B', '-c', ACCESSIBILITY_PREFLIGHT])
+            if exit_status == 0 and result in {'0', '1'}:
+                approval = result == '1'
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     records.append(capability("desktop.login-session", {"uid": identity.uid, "graphical_domain": True},
-                              {"console_uid": console, "graphical_domain_exit": domain}, ready,
+                              {"console_uid": console, "graphical_domain_exit": domain,
+                               "approval_python": python, "accessibility_approved": approval}, ready,
                               "Log in to the assigned graphical account on the console."))
     return records

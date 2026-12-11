@@ -251,7 +251,10 @@ def execute(request, job):
                                            settings[name] == expected, "Apply the managed FreeBSD setup settings."))
     if host.id == "macos":
         from . import macos
-        capabilities.extend(macos.capabilities(identity))
+        python = toolchains.get('tools', {}).get('python')
+        if not python:
+            python = next((item['observed'].get('path') for item in capabilities if item['id'] == 'tool.python'), None)
+        capabilities.extend(macos.capabilities(identity, python))
     if host.id == "dragonflybsd":
         capabilities.append(capability("setting.dragonfly.stock-fuse", dragonfly.EXPECTED, settings,
                                        settings == dragonfly.EXPECTED, "Apply the stock DragonFly FUSE setup setting."))
