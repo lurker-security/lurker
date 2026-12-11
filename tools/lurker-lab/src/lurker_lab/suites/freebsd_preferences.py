@@ -89,6 +89,9 @@ class FreeBSDPreferences(DirectoryPreferences):
                 for name in ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2',
                              '/usr/local/sbin/hammer2', '/boot/modules/hammer2.ko'):
                     administrator_file(name)
+            elif self.filesystem == 'zfs':
+                for name in ('/sbin/zpool', '/sbin/zfs'):
+                    administrator_file(name)
         except (OSError, ValueError) as error:
             case.block('setup', {'capability': f'freebsd.{self.filesystem}-preferences-tools', 'problem': str(error)})
         self.program = administrator_plain_ufs2_source(self.filesystem)
@@ -108,7 +111,7 @@ class FreeBSDPreferences(DirectoryPreferences):
     def observe_mount(self):
         current = self.probe.read_mount(str(self.point))
         backing = self.backing['backing']
-        if self.filesystem in {'ext4', 'hammer2'} or self.filesystem in FREEBSD_FUSE_BACKINGS:
+        if self.filesystem in {'ext4', 'hammer2', 'zfs'} or self.filesystem in FREEBSD_FUSE_BACKINGS:
             native = self.probe.read_mount(backing['row']['target'])
             if (native['source'] != backing['row']['source'] or native['filesystem'] != backing['row']['type']
                     or native['readonly'] is not False or native['root'] != backing['root']):

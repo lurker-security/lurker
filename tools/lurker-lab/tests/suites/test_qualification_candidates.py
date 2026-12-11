@@ -734,10 +734,10 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V02']
         self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
-                         {'dragonflybsd': 15, 'freebsd': 22, 'netbsd': 3, 'openbsd': 3})
+                         {'dragonflybsd': 15, 'freebsd': 26, 'netbsd': 3, 'openbsd': 3})
         self.assertEqual({row['key'] for row in routes if row['host'] == 'freebsd'}, {
             key for key in storage_scope_keys('freebsd') if '/V02/' in key
-            and key.split('/')[3] in {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs'}
+            and key.split('/')[3] in {'ufs1', 'ufs2', 'ext4', 'hammer2', 'zfs', 'exfat', 'ntfs'}
         })
         self.assertEqual({row['key'] for row in routes if row['host'] == 'dragonflybsd'}, {
             key for key in storage_scope_keys('dragonflybsd') if '/V02/' in key and '/file-backed-dir/' in key
@@ -774,7 +774,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(required_capabilities(recipe), {'fuse.device-access'})
                 self.assertIn(f'plain-{filesystem}-backing', steps)
                 self.assertIn(f'plain-{filesystem}-retired', steps)
-            if row['host'] == 'freebsd' and (filesystem := row['key'].split('/')[3]) in {'ext4', 'hammer2'}:
+            if row['host'] == 'freebsd' and (filesystem := row['key'].split('/')[3]) in {'ext4', 'hammer2', 'zfs'}:
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['filesystem'], filesystem)
                 capabilities = set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}
