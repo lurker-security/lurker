@@ -181,7 +181,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertIn("S01, S02, S08", frozen["presentation"]["limits"][0])
         self.assertIn("Linux S06/S07", frozen["presentation"]["limits"][0])
         self.assertTrue(any("Linux S06 uses the installed desktop" in item for item in frozen["presentation"]["limits"]))
-        self.assertTrue(any("Non-Linux S06 and S07 on OpenBSD and DragonFly BSD remain unimplemented" in item
+        self.assertTrue(any("Non-Linux S06 and OpenBSD S07 remain unimplemented" in item
                             for item in frozen["presentation"]["limits"]))
         from lurker_lab.suites.payload_spec import storage_sources
         fixtures = read_json(root / "fixtures.json")
@@ -321,7 +321,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
     def test_all_hosts_freeze_one_source_catalog_and_both_platform_asset_sets_before_ssh(self):
         frozen = verify_archive(self.prepare(host="all", suite="implemented"))
         self.assertEqual(frozen["plan"]["hosts"], sorted(HOST_IDS))
-        self.assertEqual(len(frozen["plan"]["plan"]), 354)
+        self.assertEqual(len(frozen["plan"]["plan"]), 355)
         self.assertEqual(frozen["catalog"]["kind"], "implemented-pilot")
         profiles = read_json(self.site.output_root / "pilots/pilot-native-control/profiles.json")
         self.assertEqual(set(profiles["hosts"]), set(HOST_IDS))
@@ -358,7 +358,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         atomic_json(self.site.output_root / "setup/001/hosts/openbsd/receipt.json", receipt)
         root = self.prepare(host="all", suite="implemented")
         frozen = verify_archive(root)
-        self.assertEqual(len(frozen["plan"]["plan"]), 354)
+        self.assertEqual(len(frozen["plan"]["plan"]), 355)
         handoff = read_json(root / "setup/openbsd.json")
         self.assertEqual((handoff["status"], handoff["problem"]), ("unavailable", "apply-receipt-invalid"))
         self.assertTrue(any("openbsd: setup is unavailable (apply-receipt-invalid)" in item

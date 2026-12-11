@@ -145,7 +145,7 @@ def supported_operations(host_id):
     if host_id == "dragonflybsd":
         result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_GO_REPLACEMENT, DRAGONFLY_LUKS1_PROFILE,
                        DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES, DRAGONFLY_FOLDER_LIFECYCLE,
-                       'cli-storage', 'helper-storage', 'sqlite-profile'})
+                       'cli-storage', 'helper-storage', 'sqlite-profile', 'desktop-mismatch'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
     if host_id in STORAGE_OPTION_HOSTS:

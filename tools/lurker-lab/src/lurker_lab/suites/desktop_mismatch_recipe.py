@@ -4,9 +4,9 @@ from .catalog import LINUX, assertion, key_for
 
 
 def desktop_mismatch_recipe(host):
-    bsd = {'freebsd': 'FreeBSD', 'netbsd': 'NetBSD'}
+    bsd = {'freebsd': 'FreeBSD', 'netbsd': 'NetBSD', 'dragonflybsd': 'DragonFly'}
     if host not in LINUX and host not in bsd:
-        raise ValueError('desktop mismatch requires an assigned Linux, FreeBSD, or NetBSD host')
+        raise ValueError('desktop mismatch requires an assigned X11 host with native observation')
     parts = key_for(host, 'S07').split('/')
     parts[6], parts[7], parts[8], parts[-1] = 'mixed', 'desktop', 'unequal-confirmation', 'x11-create-mismatch'
     names = ('installed-artifact-match', 'installed-desktop-admitted', 'installed-helper-admitted',

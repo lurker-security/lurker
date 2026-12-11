@@ -131,7 +131,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "dragonfly-luks1-metadata": "build, DragonFly LUKS1 V09 create profiles and UFS1 authentication",
                      "dragonfly-disk-metadata": "one build, DragonFly LUKS1 and VeraCrypt V09, S01 and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
-                     "frontend": "build, S01, S02, S08, S05, Linux S06/S07, FreeBSD and NetBSD S07 and age passphrase cases",
+                     "frontend": "build, S01, S02, S08, S05, Linux S06/S07, FreeBSD, NetBSD and DragonFly BSD S07 and age passphrase cases",
                      "storage": "build, installed native S03/S04, S01 and age passphrase cases",
                      "linux-btrfs": "build, LUKS2 and kernel VeraCrypt Btrfs file and owned-device V01, V04–V06, LUKS2 V08, S01 and age passphrase cases",
                      "linux-userspace-veracrypt": "build, login-user VeraCrypt V01 on Btrfs, ext4, XFS, exFAT, NTFS and FAT32, Btrfs V04–V06, S01 and age passphrase cases",
@@ -176,7 +176,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
                      "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, Linux S06/S07, FreeBSD and NetBSD S07, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
+                     "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, Linux S06/S07, FreeBSD, NetBSD and DragonFly BSD S07, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
         if suite == "candidate":
             matrix = {host: ["not selected"] * 10 for host in hosts}
             limits = ["Product tests use an existing candidate. Build and package-cycle cases are outside this plan."]
@@ -194,9 +194,9 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. Non-Linux S06 and S07 on OpenBSD and DragonFly BSD remain unimplemented. The shared Mac policy blocks S07.")
+            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. Non-Linux S06 and OpenBSD S07 remain unimplemented. The shared Mac policy blocks S07.")
             presentation["limits"].append("Linux S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release.")
-            presentation["limits"].append("Linux, FreeBSD and NetBSD S07 use the installed create form, normal cancellation, and native helper execution observation with two controls.")
+            presentation["limits"].append("Linux, FreeBSD, NetBSD and DragonFly BSD S07 use the installed create form, normal cancellation, and native helper execution observation with two controls.")
             presentation["limits"].append("S05 covers window lifecycle only. Font readability remains unverified.")
         if not qualification and any(row["id"] == "S03" for row in rows):
             presentation["limits"].append("S03 and S04 exercise the installed CLI and helper on Linux, FreeBSD and NetBSD.")
