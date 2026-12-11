@@ -3,6 +3,7 @@
 from .fedora_ufs2_recipe import fedora_ufs2_recipe
 from .linux_install import native_action
 from .linux_ufs_module import admit_corrected_ufs2_driver
+from .rpm_existing import check_existing_rpm
 
 
 def admit_fedora_ufs2(case, inputs, identity, state):
@@ -10,6 +11,9 @@ def admit_fedora_ufs2(case, inputs, identity, state):
     if (case.recipe != fedora_ufs2_recipe() or identity.host_id != "fedora"
             or identity.distribution != "fedora" or identity.system != "Linux"):
         raise ValueError("Fedora UFS2 admission requires its assigned native RPM case")
+    if "verified_installation_lock" in state:
+        check_existing_rpm(case, inputs, state, "installed-rpm-match")
+        return admit_corrected_ufs2_driver(case, inputs)
     if state.get("package_transaction", {}).get("kind") != "rpm":
         raise ValueError("Fedora UFS2 requires the original RPM transaction")
 

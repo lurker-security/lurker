@@ -6,6 +6,7 @@ from lurker_lab.environment.linux_kernel import module
 from lurker_lab.environment.protected_install import observe_installation
 
 from .linux_install import native_action
+from .rpm_existing import check_existing_rpm
 
 
 def verify_leap_rpm(case, inputs, identity, state):
@@ -13,6 +14,10 @@ def verify_leap_rpm(case, inputs, identity, state):
         raise ValueError("D05 requires its native openSUSE Leap host")
 
     candidate, installed = state["candidate"], state["installed"]
+    if "verified_installation_lock" in state:
+        case.artifact_sha256 = candidate["sha256"]
+        check_existing_rpm(case, inputs, state, "leap-rpm-installed")
+        return
     transaction = state["package_transaction"]
     audit = candidate.get("observation")
     case.artifact_sha256 = candidate["sha256"]
