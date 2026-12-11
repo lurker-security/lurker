@@ -662,7 +662,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 19)
+        self.assertEqual(len(routes), len(hosts) + 20)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
                          {'ufs1', 'ufs2', 'exfat', 'ntfs'})
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},
@@ -694,6 +694,15 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(parameters['profile']['native_filesystem'], 'msdos')
                 create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt', filesystem='fat32')
                 self.assertEqual(create[1:6], ['create', '--type', 'cgd', '--filesystem', 'fat32'])
+                self.assertIn('open-verify-source-chain-match', steps)
+            if row['key'].startswith('netbsd/V01/cgd/hammer2/'):
+                parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
+                profile = parameters['profile']
+                self.assertEqual((profile['native_filesystem'], profile['source_bytes']), ('hammer2', 1032 * 1024**2))
+                create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
+                                             filesystem='hammer2')
+                self.assertEqual(create[1:], ['create', '--type', 'cgd', '--filesystem', 'hammer2', '/tmp/image', '1.0078125'])
+                self.assertEqual(create[-1], profile['size_gb'])
                 self.assertIn('open-verify-source-chain-match', steps)
             if row['key'].startswith('dragonflybsd/V01/luks1/hammer2/'):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']

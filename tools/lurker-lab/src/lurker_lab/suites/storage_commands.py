@@ -4,6 +4,7 @@ from pathlib import PurePosixPath
 
 from .catalog import LINUX
 from .helper_recipe import helper_system
+from .netbsd_cgd_chain import CGD_HAMMER2_FILE_MIB
 
 
 STORAGE_COMMANDS=('create','open-write','close-write','open-append','close-append','open-verify','close-verify')
@@ -25,6 +26,12 @@ def default_storage_profile(host):
             'credential':'passphrase','cipher':'aes',
             'source_kind':'file','happy_only':host=='macos',
             'cli_prompt_policy':'linux-cryptsetup-v1' if host in LINUX else 'lurker-passphrase-v1'}
+
+
+def netbsd_cgd_hammer2_size():
+    extent = CGD_HAMMER2_FILE_MIB * 1024**2
+    return {'size_gb': str(CGD_HAMMER2_FILE_MIB / 1024), 'size_mib': CGD_HAMMER2_FILE_MIB,
+            'logical_image_bytes': extent, 'source_bytes': extent}
 
 
 def storage_paths(image, mountpoint):
@@ -69,7 +76,7 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
             or any(ord(char)<32 for char in binary) or action not in STORAGE_COMMANDS):
         raise ValueError('unknown installed storage command or executable')
     filesystems = LINUX_STORAGE_FILESYSTEMS if host in LINUX else {
-        "freebsd": ("ufs1", "exfat", "ntfs"), "netbsd": ("fat32", "ntfs", "ufs1"),
+        "freebsd": ("ufs1", "exfat", "ntfs"), "netbsd": ("fat32", "ntfs", "ufs1", "hammer2"),
         "openbsd": ("ufs1",), "dragonflybsd": ("hammer2",),
     }.get(host, ())
     if filesystem is not None and filesystem not in filesystems:
@@ -103,7 +110,8 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
         return [binary, 'create', '--type', backend, '--cipher', cipher, *options, image, profile['size_gb']]
     if action=='create':
         options = ["--type", profile["backend"], "--filesystem", filesystem] if filesystem is not None else []
-        return [binary,'create',*options,image,profile['size_gb']]
+        size = netbsd_cgd_hammer2_size()['size_gb'] if host == 'netbsd' and filesystem == 'hammer2' else profile['size_gb']
+        return [binary,'create',*options,image,size]
     if action.startswith('open-'):
         backend=profile['backend'] if action=='open-write' else 'auto'
         return [binary,'mount','--type',backend,image,mountpoint]

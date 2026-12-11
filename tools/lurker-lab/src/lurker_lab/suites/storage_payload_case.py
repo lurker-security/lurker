@@ -12,7 +12,7 @@ from .mounted_payload import payload_actions
 from .storage_fixture_case import LinuxStorageFixture
 from .freebsd_fixture_case import FreeBSDStorageFixture
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_FILE_DISKLABEL_MOUNTS
 from .netbsd_fixture_case import NetBSDStorageFixture
 from .openbsd_fixture_case import OpenBSDStorageFixture
 from .storage_payload_profile import (DRAGONFLY_CONFIGURED_CLOSE, DRAGONFLY_HAMMER2, FREEBSD_KEYFILE, FREEBSD_UFS1, LINUX_TCRYPT, NETBSD_CONFIGURED_CLOSE,
@@ -62,7 +62,7 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
             profile = NETBSD_CONFIGURED_CLOSE
         elif fixture.filesystem == 'ufs1':
             profile = NETBSD_FFS1
-        elif fixture.filesystem in CGD_DISKLABEL_MOUNTS:
+        elif fixture.filesystem in CGD_FILE_DISKLABEL_MOUNTS:
             profile = f'installed-netbsd-{fixture.filesystem}-v1'
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, OpenBSDStorageFixture):

@@ -4,7 +4,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_cgd_chain import cgd_backing_unit, cgd_partition_identity, cgd_source_chain, observe_mounted_cgd
+from lurker_lab.suites.netbsd_cgd_chain import (cgd_backing_unit, cgd_hammer2_identity, cgd_partition_identity,
+                                              cgd_source_chain, observe_mounted_cgd)
 from lurker_lab.suites.netbsd_storage_smoke import netbsd_chain_matches
 
 
@@ -147,6 +148,35 @@ class NetBSDCgdChainTests(unittest.TestCase):
             current.return_value = SimpleNamespace(**(vars(node) | {'st_ino': 99}))
             with self.assertRaisesRegex(ValueError, 'changed during'):
                 cgd_partition_identity(raw, node, image_bytes, 'ntfs')
+
+    def test_hammer2_requires_its_aligned_signature_bounded_slice_and_data_identifiers(self):
+        image_bytes = 1032 * 1024**2
+        boot = bytes.fromhex('11201705324d4148') + bytes(504)
+        label = ('# /dev/rcgd0d:\nbytes/sector: 512\ntotal sectors: 2113536\n'
+                 ' a:   2111488      2048    unknown    # comment\n'
+                 ' d:   2113536         0     unused\n')
+        fsid = '60ad1d0c-bda5-4f66-85a8-650506737544'
+        cluster = '16090bab-3419-46e8-9334-570c56efa04f'
+        tool = '/usr/local/sbin/hammer2'
+        responses = {('/sbin/disklabel', '/dev/rcgd0d'): label,
+                     (tool, '-s', '/work/mnt', 'pfs-fsid', 'DATA'): fsid + '\n',
+                     (tool, '-s', '/work/mnt', 'pfs-clid', 'DATA'): cluster + '\n'}
+
+        def output(argv):
+            return responses[tuple(argv)]
+
+        result = cgd_hammer2_identity(boot, '/dev/rcgd0a', image_bytes, '/work/mnt', output)
+        self.assertEqual(result, {'filesystem': 'hammer2', 'filesystem_id': fsid, 'cluster_uuid': cluster,
+                                  'slice_bytes': image_bytes - 1024**2})
+        with self.assertRaisesRegex(ValueError, 'volume signature'):
+            cgd_hammer2_identity(boot[:8], '/dev/rcgd0a', image_bytes, '/work/mnt', output)
+        responses[('/sbin/disklabel', '/dev/rcgd0d')] = label.replace('2111488', '2113536')
+        with self.assertRaisesRegex(ValueError, 'disklabel slice'):
+            cgd_hammer2_identity(boot, '/dev/rcgd0a', image_bytes, '/work/mnt', output)
+        responses[('/sbin/disklabel', '/dev/rcgd0d')] = label
+        responses[(tool, '-s', '/work/mnt', 'pfs-clid', 'DATA')] = '00000000-0000-0000-0000-000000000000\n'
+        with self.assertRaisesRegex(ValueError, 'cluster UUID'):
+            cgd_hammer2_identity(boot, '/dev/rcgd0a', image_bytes, '/work/mnt', output)
 
     def test_native_mount_identity_does_not_pass_the_extent_check(self):
         claim = {'image': '/work/image', 'mountpoint': '/work/mnt', 'filesystem': 'ntfs',

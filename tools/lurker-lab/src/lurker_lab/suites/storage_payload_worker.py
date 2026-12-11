@@ -23,7 +23,7 @@ from .mount_probe import NativeMountProbe, compile_mount_probe
 from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_payload import PayloadFailure,run_payload_phase
 from .mounted_namespace import run_namespace_phase
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_FILE_DISKLABEL_MOUNTS
 from .netbsd_guard import administrator_python as netbsd_administrator_python
 from .netbsd_storage_fixture import administrator_netbsd_fixture_source
 from .netbsd_storage_smoke import netbsd_chain_matches
@@ -128,7 +128,7 @@ def storage_payload_manifest(path):
         elif policy['system'] == 'OpenBSD':
             claim['filesystem'] = policy.get('inner_filesystem', 'ufs2')
         filesystem = claim.get('filesystem')
-        netbsd_route = 'NetBSD CGD/' + (filesystem.upper() if filesystem in CGD_DISKLABEL_MOUNTS else 'FFS')
+        netbsd_route = 'NetBSD CGD/' + (filesystem.upper() if filesystem in CGD_FILE_DISKLABEL_MOUNTS else 'FFS')
         matches, native = {'NetBSD': (netbsd_chain_matches, netbsd_route),
                            'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFS'),
                            'DragonFly': (dragonfly_chain_matches, 'DragonFly LUKS1/UFS1')}[policy['system']]

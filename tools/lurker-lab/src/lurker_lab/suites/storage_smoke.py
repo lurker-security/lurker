@@ -26,7 +26,8 @@ from .linux_force import refuse_open_replacement, replace_closed_image
 from .linux_luks_refusal import observe_wrong_luks_passphrase
 from .mount_paths import mount_root_metadata,open_mount_directory
 from .mounted_identity import mounted_mode_matches
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_FILE_DISKLABEL_MOUNTS
+from .netbsd_plain_ffs import NETBSD_PLAIN_HAMMER2_TOOLS
 from .netbsd_guard import root_path as netbsd_root_path
 from .openbsd_crypto_chain import openbsd_chain_matches
 from .openbsd_fixture_case import OpenBSDStorageFixture
@@ -183,12 +184,18 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
     binary_keyfiles = expected['parameters']['profile']['credential'] == 'keyfile'
     filesystem = expected['parameters']['profile']['filesystem']
     ntfs = linux and filesystem == 'ntfs'
-    netbsd_disklabel = identity.system == 'NetBSD' and filesystem in CGD_DISKLABEL_MOUNTS
+    netbsd_disklabel = identity.system == 'NetBSD' and filesystem in CGD_FILE_DISKLABEL_MOUNTS
     cli = CliStorageFrontend(case,inputs,identity,state,environment,owner=owner) if d02 or not helper else None
     ntfs_driver = require_native_ntfs(case, identity, environment) if ntfs else None
     if netbsd_disklabel and filesystem == 'ntfs':
         from .netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, environment)
+    if netbsd_disklabel and filesystem == 'hammer2':
+        try:
+            if not all(os.access(netbsd_root_path(tool), os.X_OK) for tool in NETBSD_PLAIN_HAMMER2_TOOLS):
+                raise ValueError('NetBSD HAMMER2 requires executable native tools')
+        except (OSError, ValueError) as error:
+            case.block('setup', {'capability': 'netbsd.hammer2-tools', 'problem': str(error)})
     if v01 and linux and filesystem == 'exfat':
         require_exfat_formatter(case)
     if v01 and linux and filesystem == 'hammer2':
@@ -268,7 +275,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
             replace_closed_image(case, frontend, fixture, secret, original_key.get('keyfile'), before)
         bound=observe('bind-source','created-source-owned')['claim'];original=bound['source'];profile=bound['profile']
         case.check('created-source-owned',original['uid']==identity.uid and original['gid']==os.getgid()
-                   and original['mode']==0o100600 and original['links']==1 and original['bytes']==536870912
+                   and original['mode']==0o100600 and original['links']==1
+                   and original['bytes']==expected['parameters']['profile']['source_bytes']
                    and (not helper or d02 or not linux or helper_created_source_matches(created,original,identity.uid,os.getgid())))
         # OpenBSD identifies the actual CRYPTO backend when the native disk is open.
         if netbsd_disklabel:
