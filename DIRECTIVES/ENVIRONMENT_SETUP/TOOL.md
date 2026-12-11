@@ -91,6 +91,8 @@ Use the original inventory, action, selected hosts, and operation ID.
 lurker-env apply --config /absolute/private/site.toml --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
 ```
 
+On macOS, use the kernel boot session UUID for new setup records and locks. The UUID stays fixed during a clock adjustment. A retained lock with an older boot timestamp needs separate reconciliation before a new operation can use the host.
+
 Resume observes the saved initial installer or detached worker.
 It does not start a second installer when the saved owner is uncertain.
 For a terminal failure that retains its lock, use explicit recovery.
