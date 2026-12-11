@@ -80,7 +80,8 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         if path != self.mountpoint:
             raise ValueError('BSD statfs requires the original VeraCrypt mountpoint')
         self.mount_observations += 1
-        source = (administrator_dragonfly_mount_source(veracrypt=True) if self.identity.system == 'DragonFly'
+        source = (administrator_dragonfly_mount_source(veracrypt=True, case_id=self.case.recipe['id'])
+                  if self.identity.system == 'DragonFly'
                   else openbsd_mount_source())
         argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', source]
         request = {'schema': 1, 'lock': self.owner, 'path': path}

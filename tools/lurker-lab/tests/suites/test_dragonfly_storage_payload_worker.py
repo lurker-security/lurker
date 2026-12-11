@@ -11,7 +11,7 @@ from lurker_lab.suites.storage_payload_profile import DRAGONFLY_CONFIGURED_CLOSE
 
 
 class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
-    def test_veracrypt_statfs_authority_accepts_only_the_original_y01_hammer2_mount(self):
+    def test_veracrypt_statfs_authority_accepts_only_the_assigned_hammer2_mount(self):
         owner = {'host_id': 'dragonflybsd', 'uid': 1300}
         path = '/tmp/lurker-y01-abcdefgh/mnt'
         request = {'schema': 1, 'lock': owner, 'path': path}
@@ -23,10 +23,18 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
             native.assert_called_once_with(path)
             with self.assertRaisesRegex(ValueError, 'assigned native fixture'):
                 dragonfly_mount.observe_dragonfly_veracrypt_mount(request | {'path': '/tmp/foreign/mnt'})
+            for case_id in ('Y02', 'V01'):
+                assigned = request | {'path': path.replace('y01', case_id.lower())}
+                with self.assertRaisesRegex(ValueError, 'assigned native fixture'):
+                    dragonfly_mount.observe_dragonfly_veracrypt_mount(assigned)
+                self.assertEqual(dragonfly_mount.observe_dragonfly_veracrypt_mount(assigned, case_id=case_id), observed)
             observed['source'] = '/dev/mapper/lurker_luks1_80_111_1'
             with self.assertRaisesRegex(ValueError, 'original login-user VeraCrypt'):
                 dragonfly_mount.observe_dragonfly_veracrypt_mount(request)
-        compile(dragonfly_mount.administrator_dragonfly_mount_source(veracrypt=True), 'VeraCrypt statfs', 'exec')
+        for case_id in ('Y01', 'Y02', 'V01'):
+            source = dragonfly_mount.administrator_dragonfly_mount_source(veracrypt=True, case_id=case_id)
+            compile(source, 'VeraCrypt statfs', 'exec')
+            self.assertIn(f'load_json(raw), case_id={case_id!r}', source)
 
     def test_configured_close_payload_rechecks_its_exact_mount_and_original_source_chain(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()

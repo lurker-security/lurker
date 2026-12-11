@@ -72,12 +72,12 @@ def observe_dragonfly_mount(request):
     return current
 
 
-def observe_dragonfly_veracrypt_mount(request):
+def observe_dragonfly_veracrypt_mount(request, *, case_id='Y01'):
     import re
 
-    if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path'}
+    if (case_id not in {'V01', 'Y01', 'Y02'} or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path'}
             or type(request['schema']) is not int or request['schema'] != 1 or not isinstance(request['path'], str)
-            or re.fullmatch(r'/tmp/lurker-y01-[a-z0-9_]{8}/mnt', request['path']) is None):
+            or re.fullmatch(rf'/tmp/lurker-{case_id.lower()}-[a-z0-9_]{{8}}/mnt', request['path']) is None):
         raise ValueError('The VeraCrypt mount observation requires its assigned native fixture')
     owner = guard_owner(request['lock'])
     if owner['host_id'] != 'dragonflybsd':
@@ -90,8 +90,11 @@ def observe_dragonfly_veracrypt_mount(request):
     return current
 
 
-def administrator_dragonfly_mount_source(*, veracrypt=False):
+def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01'):
     observer = observe_dragonfly_veracrypt_mount if veracrypt else observe_dragonfly_mount
+    if case_id not in {'V01', 'Y01', 'Y02'}:
+        raise ValueError('DragonFly VeraCrypt requires an assigned native case')
+    options = f', case_id={case_id!r}' if veracrypt else ''
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
                  open_mount_directory, mount_root_metadata, read_dragonfly_mount, observer)
     source = '\n'.join(inspect.getsource(function) for function in functions)
@@ -99,7 +102,7 @@ def administrator_dragonfly_mount_source(*, veracrypt=False):
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('DragonFly mount observation request exceeds its bound')
- print(json.dumps({observer.__name__}(load_json(raw)),sort_keys=True,allow_nan=False))
+ print(json.dumps({observer.__name__}(load_json(raw){options}),sort_keys=True,allow_nan=False))
 except Exception as error:
  print(json.dumps({{'schema':1,'state':'refused','error_type':type(error).__name__}},sort_keys=True))
  raise SystemExit(1)
