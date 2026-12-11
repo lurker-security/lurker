@@ -37,6 +37,7 @@ from .freebsd_guardian_file import DEVICE_OPERATION as FREEBSD_GUARDIAN_DEVICE
 from .freebsd_guardian_storage import OPERATION as FREEBSD_GUARDIAN_STORAGE
 from .deb_build import ASSETS as LINUX_ASSETS
 from .macos_inputs import ASSETS as MACOS_ASSETS
+from .macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
 from .commands import utc_now, utc_text
 from .execution_order import execution_order
 from .inputs_transfer import unpack_inputs
@@ -101,7 +102,7 @@ def required_capabilities(recipe):
         return {'macos.macfuse-installation'}
     if recipe['operation'] == 'macos-directory-storage':
         needed = {'macos.fuse-t-installation'}
-        if recipe['parameters']['filesystem'] != 'apfs':
+        if recipe['parameters']['filesystem'] in MACOS_DIRECTORY_BACKING_DRIVERS:
             needed.add('macos.macfuse-installation')
         return needed
     if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}:

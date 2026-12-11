@@ -76,19 +76,21 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_mac_directory_storage_freezes_separate_plain_native_backings(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         directories = [row for row in rows if row['id'] == 'V02']
-        required = {key for key in storage_scope_keys('macos') if '/V02/' in key and key.split('/')[3] in {'apfs', 'ext4', 'exfat', 'ufs2'}}
-        self.assertEqual(len(directories), 12)
+        backing_types = {'apfs', 'ext4', 'exfat', 'ufs2', 'ntfs'}
+        required = {key for key in storage_scope_keys('macos') if '/V02/' in key and key.split('/')[3] in backing_types}
+        self.assertEqual(len(directories), 15)
         self.assertEqual({row['key'] for row in directories}, required)
         for row in directories:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'macos-directory-storage')
-            apfs = recipe['parameters']['filesystem'] == 'apfs'
-            required_tools = {'macos.fuse-t-installation'} if apfs else {'macos.fuse-t-installation', 'macos.macfuse-installation'}
+            filesystem = recipe['parameters']['filesystem']
+            native_image = filesystem in {'apfs', 'ntfs'}
+            required_tools = {'macos.fuse-t-installation'} if native_image else {'macos.fuse-t-installation', 'macos.macfuse-installation'}
             self.assertEqual(required_capabilities(recipe), required_tools)
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             checks = row['assertions']
-            backing = 'plain-apfs-image-admitted' if apfs else 'local-macfuse-backing'
-            retired = 'apfs-backing-retired' if apfs else 'backing-driver-retired'
+            backing = f'plain-{filesystem}-image-admitted' if native_image else 'local-macfuse-backing'
+            retired = f'{filesystem}-backing-retired' if native_image else 'backing-driver-retired'
             self.assertLess(checks.index(backing), checks.index('create-exit'))
             self.assertLess(checks.index('write-payload-phase-complete'), checks.index('namespace-move-file-between-parents'))
             self.assertLess(checks.index('verify-detached'), checks.index(retired))

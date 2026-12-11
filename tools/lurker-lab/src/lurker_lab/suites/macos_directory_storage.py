@@ -9,6 +9,7 @@ from .macos_directory_case import MacDirectoryLifecycle, macos_directory_fixture
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import admit_image_case
 from .macos_plain_apfs import MacPlainAPFSImage
+from .macos_plain_ntfs import MacPlainNTFSImage
 from .macos_preferences import MacPreferencesLifecycle
 from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
@@ -20,17 +21,18 @@ from .storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'macos-directory-storage'
-FILESYSTEMS = ('apfs', *DRIVERS)
+NATIVE_IMAGES = {'apfs': MacPlainAPFSImage, 'ntfs': MacPlainNTFSImage}
+FILESYSTEMS = (*NATIVE_IMAGES, *DRIVERS)
 
 
 def macos_directory_storage_recipe(backend, filesystem='apfs'):
     if backend not in DIRECTORY_ENGINES or filesystem not in FILESYSTEMS:
         raise ValueError('Mac V02 requires an assigned native directory engine and filesystem')
-    if filesystem == 'apfs':
+    if filesystem in NATIVE_IMAGES:
         checks = [assertion('installed-artifact-match'), assertion('pinned-inputs-match'), assertion('native-inventory-readable'),
-                  assertion('plain-apfs-image-admitted'), assertion('create-terminal-protocol'), assertion('create-exit', 0),
+                  assertion(f'plain-{filesystem}-image-admitted'), assertion('create-terminal-protocol'), assertion('create-exit', 0),
                   assertion('ciphertext-directory-owned')]
-        retire = 'apfs-backing-retired'
+        retire = f'{filesystem}-backing-retired'
     else:
         base = macos_directory_fixture(backend, 'V02', OPERATION, filesystem=filesystem)
         checks = base['assertions']
@@ -82,7 +84,8 @@ def check_installed_directory_source(lifecycle):
 class MacDirectoryStorage(MacPreferencesLifecycle):
     def __init__(self, case, inputs, identity, state, owner, archive):
         super().__init__(case, inputs, identity, state, case.recipe['parameters']['backend'])
-        self.image = MacPlainAPFSImage(self, self.source.parent)
+        self.filesystem = case.recipe['parameters']['filesystem']
+        self.image = NATIVE_IMAGES[self.filesystem](self, self.source.parent)
         prepare_directory_access(self, identity, owner, state)
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
 
@@ -107,26 +110,28 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
             if self.case.retained:
                 return {'clean': False, 'problem': 'retained-command'}
             if self.initial_mounts is not None:
-                table = self.mounts('apfs-cleanup-mounts', cleanup=True)
+                label = f'{self.filesystem}-cleanup'
+                table = self.mounts(label + '-mounts', cleanup=True)
                 if mount_record(table, self.mountpoint) is not None:
-                    if self.volume is None or self.observe('apfs-cleanup-owned-mount', cleanup=True) != self.volume:
+                    if self.volume is None or self.observe(label + '-owned-mount', cleanup=True) != self.volume:
                         return {'clean': False, 'problem': 'plaintext FSKit ownership unresolved'}
-                    self.native('apfs-cleanup-close-vault', self.close_arguments(), cleanup=True)
-                if not self.retire('apfs-cleanup-backing', cleanup=True):
-                    return {'clean': False, 'problem': 'plain APFS backing release unresolved'}
+                    self.native(label + '-close-vault', self.close_arguments(), cleanup=True)
+                if not self.retire(label + '-backing', cleanup=True):
+                    return {'clean': False, 'problem': 'plain native backing release unresolved'}
             return cleanup_private_trees(self.case)
         except (OSError, ValueError, TypeError, KeyError) as error:
             return {'clean': False, 'problem': str(error)}
 
     def exercise(self, passphrase):
         case = self.case
-        self.initial_mounts = sorted(self.mounts('apfs-directory-before').splitlines())
+        label = f'{self.filesystem}-directory'
+        self.initial_mounts = sorted(self.mounts(label + '-before').splitlines())
         self.compiled, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
         attached = self.image.attach()
-        self.backing_mounts = sorted(self.mounts('apfs-directory-backing-mounted').splitlines())
+        self.backing_mounts = sorted(self.mounts(label + '-backing-mounted').splitlines())
         self.source = self.image.directory / 'vault'
         self.backing = self.backing_identity()
-        case.check('plain-apfs-image-admitted', self.backing['device'] == attached['directory']['device'])
+        case.check(f'plain-{self.filesystem}-image-admitted', self.backing['device'] == attached['directory']['device'])
         self.mount_parent.mkdir(mode=0o700)
         self.mount_parent.joinpath('mount').mkdir(mode=0o700)
         self.terminal('create', 'create', [str(self.source)], passphrase)
@@ -135,7 +140,7 @@ class MacDirectoryStorage(MacPreferencesLifecycle):
                    and cipher.st_dev == self.backing['device'])
         self.source_identity = (cipher.st_dev, cipher.st_ino)
         run_directory_storage(self, self.source, passphrase)
-        case.check('apfs-backing-retired', self.retire('apfs-directory-retired'))
+        case.check(f'{self.filesystem}-backing-retired', self.retire(label + '-retired'))
         check_installed_directory_source(self)
 
 
@@ -165,5 +170,5 @@ def macos_directory_storage_case(case, inputs, identity, state, archive, owner):
     if (not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
             or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
         raise ValueError('Mac directory storage requires the active case host lock')
-    lifecycle = MacDirectoryStorage if filesystem == 'apfs' else MacFuseDirectoryStorage
+    lifecycle = MacDirectoryStorage if filesystem in NATIVE_IMAGES else MacFuseDirectoryStorage
     lifecycle(case, inputs, identity, state, owner, archive).run()
