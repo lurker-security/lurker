@@ -11,7 +11,7 @@ from .macos_backing import IMAGE_BYTES, exact_transport
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, HDIUTIL, image_identity
 from .macos_image_evidence import owned_whole_image_device
-from .macos_images import entities, native_plist
+from .macos_images import WHOLE, entities, native_plist
 from .macos_state import uuid_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
 
@@ -39,6 +39,38 @@ def mounted_ntfs_volume(device, path, extent_bytes, *, row, packet, mount, backi
         raise ValueError('held descriptor does not identify the original caller-owned NTFS mount')
     return {'descriptor': mount, 'uuid': uuid_identity(details.get('VolumeUUID')),
             'permissions': details['GlobalPermissionsEnabled']}
+
+
+def macos_ntfs_formatter(lifecycle, label):
+    plugins = lifecycle.native(label, ['/usr/bin/pluginkit', '-m', '-p', 'com.apple.fskit.fsmodule']).decode('utf-8')
+    choices = [Path('/usr/local/libexec/lurker-filesystems/mkntfs')]
+    choices.extend(Path(prefix) / 'opt/ntfs-3g-mac/sbin/mkntfs' for prefix in ('/opt/homebrew', '/usr/local'))
+    formatter = next((path.resolve(strict=True) for path in choices if path.is_file() and os.access(path, os.X_OK)), None)
+    if formatter is None or not any(re.fullmatch(r'\s*\+\s+ch\.techtag\.ntfs\.extension\([^)]+\)\s*', line)
+                                    for line in plugins.splitlines()):
+        lifecycle.case.block('setup', {'capability': 'native-mac-ntfs-fskit-and-formatter'})
+    return formatter, sha256_file(formatter)
+
+
+def native_ntfs_boot_sector(device, extent_bytes):
+    if WHOLE.fullmatch(device) is None:
+        raise ValueError('native NTFS boot sector requires its admitted whole virtual disk')
+
+    def identity(info):
+        return info.st_dev, info.st_ino, info.st_rdev, info.st_mode, info.st_uid
+
+    descriptor = os.open(device, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        info = os.fstat(descriptor)
+        if (not stat.S_ISBLK(info.st_mode) or not info.st_rdev or info.st_uid not in {0, os.getuid()}
+                or identity(os.lstat(device)) != identity(info)):
+            raise ValueError('native NTFS device changed before its read-only boot sector check')
+        result = decode_ntfs_boot_sector(os.pread(descriptor, 512, 0), extent_bytes)
+        if identity(os.lstat(device)) != identity(info) or identity(os.fstat(descriptor)) != identity(info):
+            raise ValueError('native NTFS device changed during its read-only boot sector check')
+        return result
+    finally:
+        os.close(descriptor)
 
 
 class MacPlainNTFSImage:
@@ -75,14 +107,7 @@ class MacPlainNTFSImage:
 
     def attach(self):
         lifecycle = self.lifecycle
-        plugins = lifecycle.native('ntfs-backing-fskit',
-                                   ['/usr/bin/pluginkit', '-m', '-p', 'com.apple.fskit.fsmodule']).decode('utf-8')
-        choices = [Path(prefix) / 'opt/ntfs-3g-mac/sbin/mkntfs' for prefix in ('/opt/homebrew', '/usr/local')]
-        formatter = next((path.resolve(strict=True) for path in choices if path.is_file() and os.access(path, os.X_OK)), None)
-        if formatter is None or not any(re.fullmatch(r'\s*\+\s+ch\.techtag\.ntfs\.extension\([^)]+\)\s*', line)
-                                        for line in plugins.splitlines()):
-            lifecycle.case.block('setup', {'capability': 'native-mac-ntfs-fskit-and-formatter'})
-        digest = sha256_file(formatter)
+        formatter, digest = macos_ntfs_formatter(lifecycle, 'ntfs-backing-fskit')
         with self.source.open('xb') as image:
             os.fchmod(image.fileno(), 0o600)
             image.truncate(IMAGE_BYTES)

@@ -18,7 +18,7 @@ from .payload_spec import payload_expectations
 
 PHASES = ('write', 'append', 'verify')
 ACCESS = ('macos-owner-payload-private', 'macos-unrelated-payload-denied', 'macos-filesystem-features-recorded')
-DOS_OWNER_CHECK = 'macos-owner-payload-match'
+MOUNT_OWNER_CHECK = 'macos-owner-payload-match'
 
 
 def macos_storage_assertions(*, filesystem=None):
@@ -30,7 +30,7 @@ def macos_storage_assertions(*, filesystem=None):
         if phase == 'write':
             checks.extend(assertion('namespace-' + action) for action in NAMESPACE_ACTIONS)
         if phase == 'verify':
-            owner_check = DOS_OWNER_CHECK if filesystem in NATIVE_DOS_MOUNTS else ACCESS[0]
+            owner_check = MOUNT_OWNER_CHECK if filesystem in {*NATIVE_DOS_MOUNTS, 'ntfs'} else ACCESS[0]
             checks.extend(assertion(name) for name in (owner_check, *ACCESS[1:]))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-detached')))
@@ -77,9 +77,11 @@ def verify_macos_storage_access(lifecycle, mount, probe):
                  and all(item['uid'] == owner and item['gid'] == group for item in files))
         private_modes = root['mode'] == 0o40700 and all(item['mode'] == 0o100600 for item in files)
         case.add_evidence('macos-owner-payload', snapshot)
-        uses_mount_modes = mount['filesystem'] in NATIVE_DOS_MOUNTS.values()
-        # Native FAT filesystems report mount-wide modes. Still check access as an unrelated account.
-        owner_check = DOS_OWNER_CHECK if uses_mount_modes else ACCESS[0]
+        ntfs = mount['filesystem'] == 'ntfs'
+        uses_mount_modes = (mount['filesystem'] in NATIVE_DOS_MOUNTS.values()
+                            or ntfs and lifecycle.volume['permissions'] is False)
+        # Native FAT and NTFS with ownership disabled report mount-wide modes.
+        owner_check = MOUNT_OWNER_CHECK if ntfs or uses_mount_modes else ACCESS[0]
         case.check(owner_check, snapshot['all_bytes_match'] and owned and (uses_mount_modes or private_modes))
         lifecycle.point = Path(lifecycle.mountpoint)
         denied = observe_unrelated_directory(lifecycle, pwd.getpwnam('nobody'), allow_root_read=True)
