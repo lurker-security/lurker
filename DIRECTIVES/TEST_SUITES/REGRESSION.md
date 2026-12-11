@@ -70,13 +70,15 @@ On NetBSD and OpenBSD, select `--suite regression`. Run CryFS on a private plain
 
 On DragonFly, select `--suite regression`. Run CryFS, gocryptfs, and Cryptomator on separate plain HAMMER2 images. The suite records the native DATA filesystem identity for each image. Use passwordless `sudo` for CryFS creation and for each mount and unmount. Create gocryptfs and Cryptomator vaults as the test login. Run all three preferences phases as the test login. Verify normal close before the suite detaches the vnode and removes its image.
 
-## R03 Linux folder worker recovery
+## R03 folder worker recovery
 
 Select `--suite regression` on an assigned Linux test host. The suite runs one installed case for each of gocryptfs, CryFS, and Cryptomator. Use native FUSE, Python with SQLite, and Linux PID file descriptor support.
 
 The script commits fixed file and database data in a new vault. It identifies the original worker and sends SIGKILL through its PID file descriptor. It uses ordinary CLI close with the original ciphertext path. Require a failed close, an archived record for the original session, and evidence of the worker signal or of the missing exit result. Reopen the original vault. Verify the file bytes and the database before normal close.
 
-FreeBSD and DragonFly BSD each require one R03 case for gocryptfs, CryFS, and Cryptomator. NetBSD and OpenBSD each require one R03 case for CryFS. These eight native procedures remain open.
+On DragonFly BSD, select `--suite regression` or `--suite dragonfly-platform`. Run gocryptfs, CryFS, and Cryptomator on separate plain HAMMER2 images. After the fixed files are synced, match the live worker to the native mount and the original monitor. Send SIGKILL to the worker and check its exit status. Run the installed CLI unmount command with the original ciphertext directory. Require exit 1, a diagnostic that reports SIGKILL, and the original failed session archive. Reopen with Auto. Verify the original bytes, append the fixed data, and verify all five final hashes after another reopen. Close normally and release the backing. Native installed results remain open.
+
+FreeBSD requires one R03 case for each of gocryptfs, CryFS, and Cryptomator. NetBSD and OpenBSD each require one R03 case for CryFS. These five procedures still need scripts.
 On the shared Mac, select `--suite macos-preferences`. The suite records one policy block for each of gocryptfs, CryFS, and Cryptomator before it creates a fixture or starts a backend.
 
 ## R04 configured close
