@@ -60,7 +60,7 @@ def openbsd_trace_lines(decoded):
 
 
 def bsd_exec_paths(decoded, system):
-    """Match pathname and return records to the original exec syscall thread."""
+    """Match pathname lookups to the exec call and verify its return."""
     system_calls, completed, pending = [], [], {}
     success = '0' if system == 'DragonFly' else 'JUSTRETURN'
     lines = openbsd_trace_lines(decoded) if system == 'OpenBSD' else decoded.splitlines()
@@ -81,10 +81,16 @@ def bsd_exec_paths(decoded, system):
             if value.startswith(('execve(', 'fexecve(')):
                 pending[key] = None
         elif value.startswith(('execve ', 'fexecve ')):
+            finished = value in {'execve ' + success, 'fexecve ' + success}
+            if system == 'DragonFly' and finished and thread == 1 and key not in pending:
+                # On success DragonFly can return on thread 1 of the same process.
+                matches = [original for original in pending if original[0] == pid]
+                if len(matches) == 1:
+                    key = matches[0]
             if key not in pending:
                 raise ValueError('unpaired native exec return')
             path = pending.pop(key)
-            if value in {'execve ' + success, 'fexecve ' + success}:
+            if finished:
                 completed.append((len(system_calls) - 1, pid, process, path))
     if pending:
         raise ValueError('unfinished native exec syscall')

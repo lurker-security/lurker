@@ -16,6 +16,19 @@ class OpenBSDPathTraceTests(unittest.TestCase):
                 bsd_exec_paths(start + malformed + end, 'OpenBSD')
 
 
+class DragonFlyPathTraceTests(unittest.TestCase):
+    def test_exec_return_can_move_to_the_original_process_first_thread(self):
+        start = ('81:2 lurker-desktop CALL execve(0x1,0x2,0x3)\n'
+                 '81:2 lurker-desktop NAMI "/usr/local/bin/lurker-helper"\n')
+        end = '81:1 lurker-helper RET execve 0\n'
+        self.assertEqual(bsd_exec_paths(start + end, 'DragonFly')[1],
+                         [(1, 81, 'lurker-helper', '"/usr/local/bin/lurker-helper"')])
+        for broken in (start + end.replace('81:1', '82:1'), start + end.replace('81:1', '81:3'),
+                       start + start.replace('81:2', '81:3') + end, start + end.replace('execve 0', 'execve -1')):
+            with self.subTest(broken=broken), self.assertRaisesRegex(ValueError, 'unpaired native exec return'):
+                bsd_exec_paths(broken, 'DragonFly')
+
+
 def control(shell, helper):
     return (f'{shell} 300001 ktrace CALL execve(0x1,0x2,0x3)\n'
             f'{shell} 300001 sh RET execve JUSTRETURN\n'
