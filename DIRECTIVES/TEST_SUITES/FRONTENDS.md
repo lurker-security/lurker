@@ -17,7 +17,7 @@ Use the OS default file container for the storage cases. Supply a test password 
 Use [the installed helper contract](HELPER_SMOKE.md) for the frozen S02 responses and native inventories.
 Use [the desktop window contract](DESKTOP_WINDOW.md) for S05 window observations, normal close, and current coverage limits.
 Use [the scripted input contract](DESKTOP_INPUT.md) for native Unix input commands and private typed text.
-The frontend and implemented selections register Linux S06 and S07, and S07 on FreeBSD, NetBSD, and DragonFly BSD. They record S07 as blocked on the shared Mac. The shared Mac policy permits positive cases only. S07 on OpenBSD remains open. S06 outside Linux remains open.
+The frontend and implemented selections register Linux S06 and S07, and BSD S07. They record S07 as blocked on the shared Mac. The shared Mac policy permits positive cases only. S06 outside Linux remains open.
 Use [the Linux desktop storage contract](DESKTOP_STORAGE.md) for the installed S06 lifecycle and native payload checks.
 Use [the mismatch control](DESKTOP_CREATE_MISMATCH.md) for fixed control states, scripted unequal confirmation, and native helper execution evidence.
 Use [the installed storage frontend contract](STORAGE_FRONTENDS.md) for S03/S04 recipes and private helper input.
