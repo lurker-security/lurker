@@ -64,7 +64,7 @@ This selection covers the two file cases. The shared Mac policy excludes physica
 
 Use `--suite macos-storage` for the Apple encrypted image, the native encrypted APFS volume in an image, and the VeraCrypt files. Use the installed CLI as the login user. Use a separate file for each case.
 
-- For the Apple and native APFS cases, check the layer that holds the encryption. Check the same APFS volume UUID on each open.
+- For the Apple and native APFS cases, check the layer that holds the encryption. Check the same volume UUID on each open. For Apple exFAT, also match the mounted device to the original image attachment and verify the native ownership policy.
 - For VeraCrypt Btrfs and XFS, verify the original filesystem through the provider file and the native guardian mount. For UFS2, use the native UFS2 driver and check the original superblock.
 - For VeraCrypt exFAT, verify the native mount source, volume UUID, and mount ownership policy. Check both original VeraCrypt header regions after the final close.
 
