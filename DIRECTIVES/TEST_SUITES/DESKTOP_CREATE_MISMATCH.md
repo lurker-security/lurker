@@ -1,4 +1,4 @@
-# Linux create-form mismatch control
+# Create-form mismatch control
 
 Use `linux_create_mismatch.py` with the owned workflow in DESKTOP_INPUT.md.
 Run the installed desktop as the login user. Admit its native package and software renderer first.
@@ -75,8 +75,7 @@ Preserve a failed observation and retain uncertain resources.
 The flow returns `helper_action_absence=unverified` and `cancellation=normal-window-close-required`.
 The caller must establish final cancellation, absent targets and sessions, and absence of a helper create action.
 A missed process poll does not establish action absence. Control-state evidence alone does not complete S07.
-The Linux S07 adapter checks these conditions before it can pass.
-The non-Linux S07 adapters remain unimplemented.
+The Linux and FreeBSD S07 adapters check these conditions before they can pass.
 
 ## Linux helper execution observation
 
@@ -105,9 +104,22 @@ Run `test_helper_exec_observer_native.py` on each assigned Linux VM.
 Its private root-owned OS executable checks both successful observation and refusal after an extra execution.
 This test checks the script mechanism only. It does not establish installed Lurker acceptance.
 
+## FreeBSD default file form and helper trace
+
+Use the stock GELI file-container form at the same window size, light theme, and scale. Send ten downward wheel steps at x=1000, y=610 before the initial empty-state observation. Use the same fixed observer rectangles after the scroll. Stop if the Create button or confirmation area cannot be identified.
+
+Click Location at x=600, y=366 and Filename at x=550, y=436. Name the private target `refused.geli`. Click Passphrase at x=600, y=660 and Confirmation at x=600, y=726. Use the same unequal, equal, restored unequal, and disabled-click sequence. Require twenty input operations, including the scroll. Close the original window normally and verify the private home, target directory, installed bytes, and native storage inventory.
+
+Use FreeBSD `ktrace` and `kdump` from the base system. Run the trace owner through the protected interpreter under the current machine lock. Verify the desktop and helper against the installed package. Bind tracing to the original desktop PID, parent, login account, native start signature, and executable. Trace only the system call class. Keep argument contents, environment variables, and application I/O outside the trace.
+
+Run the installed helper's `capabilities` query in a traced shell child before and after the desktop observation. Require a successful helper execution from each inherited control. Stop tracing through the private trace file after the desktop exits. Require native desktop records through normal exit, no dropped events, and no execution attempts except the two control shells and their helper children. Retire only the private trace. Publish the bounded observation counts and fixed facts. Keep private command and syscall output out of the report.
+
+Use the FreeBSD native trace specification.
+https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+15.1-RELEASE&query=ktrace&sektion=1
+
 ## Console selection
 
-Select `lurker-test pilot --suite frontend` or `--suite implemented` on an assigned Linux host.
+Select `lurker-test pilot --suite frontend` or `--suite implemented` on an assigned Linux or FreeBSD host. To reuse a verified package, supply its manifest and add `--case S07`.
 The planner includes S07 after its B05 install dependency. Keep the native package transaction active through the case.
 The worker compiles the native display observer and runs the fixed driver from the frozen suite archive.
 The recipe requires all 18 ordered assertions, unchanged installed bytes, and unchanged complete storage inventories.
