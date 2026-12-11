@@ -157,7 +157,7 @@ Other controls used the same stock guest and archived CLI. The metadata read ver
 | --- | --- |
 | S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Verify the registered CLI and helper storage tests on each host. Check creation, mount identity, writes, close, reopen, and final release. |
 | S05 | Check installed window identity, the software renderer, normal close, and the two X11 startup text lines. Keep the native Mac font result unverified. Mac window observation requires an approved graphical session. |
-| S06–S07 | Extend installed desktop coverage beyond the passing Arch and Ubuntu pilots. Use scripted input to create, unlock, lock, reopen, and cancel. Verify the helper identity, mounted bytes, and the result of unequal password confirmation. Apply the site's restrictions to negative cases. |
+| S06–S07 | Verify desktop create, unlock, lock, and reopen on Linux and FreeBSD. Add S06 on NetBSD, OpenBSD, DragonFly BSD, and macOS. Verify the helper identity and mounted bytes. Check unequal password confirmation with S07 on Linux and BSD. Apply the site's restrictions to negative cases. |
 | E01–E08 | Verify installed age, GnuPG, and OpenSSL encryption and decryption with the specified passphrases, recipients, shared keys, and combinations. Compare restored bytes with the fixed input. |
 | E09–E11 | Test existing output files, truncated ciphertext, and missing optional encryption tools. Verify preserved files and expected errors for each backend. Record a policy block for prohibited negative tests on the physical Mac. |
 
@@ -171,7 +171,13 @@ Stock openSUSE frontend pilot `pilot-20261210T221034Z-ac69ac0e` used product `a9
 
 Fedora pilot `pilot-20261211T204857Z-9bd42d67` used suite `88b6b1da` to pass S06 and R06 with the RPM from `pilot-20261210T221148Z-b5800a19`. This selection ran zero build cases, restored the initial installation, and reproduced all seven report files from revision 2. Revision 1 remains the incomplete collection snapshot.
 
+Fedora pilot `pilot-20261211T212405Z-ebd6a1c1` passed S06 and R06 again with the same RPM after the suite shared the X11 input flow with FreeBSD. It ran zero builds, restored the initial installation, and reproduced all seven report files offline.
+
 Stock FreeBSD S07 passed in `pilot-20261211T200422Z-1957d804` and `pilot-20261211T200630Z-ee425d23` with product `ff6bfb9f` and suite `e57e49f2`. Both pilots used the verified PKG from `pilot-20261211T094502Z-1aae63fe` and ran zero builds. The same 20 inputs and five form states passed in both runs. The two trace controls observed the installed helper. The desktop interval showed normal exit and zero extra executions. The private home, target directory, and storage inventory stayed the same. Both runs restored package absence and released the host lock. Offline replay reproduced all seven report files in each run.
+
+FreeBSD pilot `pilot-20261211T212742Z-4025eba1` passed S06, S07, and R06 with suite `0270b220` and the same PKG. S06 verified all seven desktop actions and the native GELI/UFS2 payloads. R06 verified data across the CLI, desktop, and CLI. The trace verified the installed helper path and six helper executions in each storage action. The run used zero builds, retired the fixtures, restored package absence, and released the host lock. Offline replay reproduced all seven report files.
+
+The preceding FreeBSD pilots `pilot-20261211T211703Z-a278c48b` and `pilot-20261211T212331Z-5759b6fa` passed R06. The first S06 stopped after Create because Manage kept its scroll offset. The second completed the storage actions and stopped at the trace check. The passing S06 captured 17,791,161 trace bytes, more than the former 16 MiB bound. The lab verified and retired the two closed fixtures, restored package absence, and released both retained locks. The original failure reports remain available.
 
 Stock NetBSD S07 passed in `pilot-20261211T203222Z-5971ce18` and `pilot-20261211T203436Z-8a6363d8` with product `29af1edf` and suite `6fab3687`. Both runs reused the original TGZ with zero builds. All 19 input actions and five form states agreed. Each run observed both helper controls, normal desktop exit, and zero extra executions. The worker restored the initial package state. Offline replay reproduced the reports. The same shared trace code also passed on stock FreeBSD in `pilot-20261211T203044Z-a3ea95f7`.
 
@@ -221,7 +227,7 @@ Stock Fedora file pilot `pilot-20261209T212250Z-0e308033` passed 21 cases with p
 | V09–V10 | Inspect encryption metadata for each specified cipher and credential. On assigned disposable guests, reboot normally with the test vault open. Reopen it and verify the committed data. Exclude the shared Mac from reboot cases. |
 | R01 | Verify the registered SQLite case on each default native file backend. Commit one row in the vault, close and reopen, commit a second row, then close and reopen again. Verify both rows in order, check database integrity, and release the native fixture. |
 | R02–R05 | Verify atomic replacement of preferences, loss of an identified directory worker, normal and busy session close, and close timeout. Check retained data, process state, and the expected exit status. |
-| R06–R08 | Verify the Linux R06 routes and add native desktop and CLI handoff cases on BSD and macOS. Reopen a CLI-created vault from the desktop and verify its updated contents through the CLI. Verify the registered tests for spaces and Unicode in passwords, cancellation, identical binary keyfiles, and changed keyfiles. |
+| R06–R08 | Verify the Linux and FreeBSD R06 routes. Add native desktop and CLI handoff on NetBSD, OpenBSD, DragonFly BSD, and macOS. Reopen a CLI-created vault from the desktop and verify its updated contents through the CLI. Verify the registered tests for spaces and Unicode in passwords, cancellation, identical binary keyfiles, and changed keyfiles. |
 
 Use the [storage cases](STORAGE.md), [fixtures](FIXTURES.md), and [regression cases](REGRESSION.md). Assign a disposable resource before any device operation. Check its identity before each change.
 
