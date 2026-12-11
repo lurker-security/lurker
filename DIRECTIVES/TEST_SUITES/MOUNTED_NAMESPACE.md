@@ -13,6 +13,7 @@ Refuse an existing rename destination. Refuse a changed source, multiple links, 
 Keep the file descriptor open during file rename and removal.
 Check that file rename preserves bytes, inode, owner, group, mode, length, link count, and modification time.
 Record the actual change time after rename. Native rename can change that field.
+On FreeBSD UFS, the new change time can appear during the first read after rename. Accept only an increase in this field while the held file and the new path still agree. Read the same file again. Require the same bytes and stable metadata on that read. Preserve the original checks for all other fields.
 Sync each affected parent. A cross-parent move must sync both parents.
 Remove only a verified owned file or an empty verified directory.
 Keep an unexpected entry and stop the phase.
