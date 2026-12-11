@@ -55,7 +55,7 @@ Keep the first observation unchanged when late output or exit becomes available.
 
 Use `X11InputOwner` from `x11_input_owner.py` with `run_desktop(request, workflow=fixed_script)`.
 The workflow is an internal script function. Do not load a function from an operator request.
-The ordinary S05 entry point still selects its window-only check.
+The ordinary X11 S05 entry point verifies the startup window and its readable text before any typed input.
 
 The input owner requires the original application and display process handles and birth records.
 Before each command, verify those records, the installed application bytes, the observer, the tools, and the authorization file.
