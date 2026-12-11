@@ -11,6 +11,7 @@ from .catalog import assertion
 from .directory_lifecycle import PHASES
 from .directory_payload import directory_payload_actions
 from .directory_payload_case import execute_directory_payload
+from .dragonfly_folder_fault import archived_folder_fault_matches, observe_folder_fault
 from .dragonfly_folder_roles import NATIVE_PROGRAM, observe_dragonfly_folder_roles
 from .dragonfly_preferences import DragonFlyPreferences, dragonfly_preferences_recipe
 from .mount_paths import mount_root_metadata
@@ -24,11 +25,18 @@ HELPER = '/usr/local/bin/lurker-helper'
 CRYFS = '/usr/local/libexec/lurker/backends/cryfs'
 CRYFS_PROVENANCE = '/usr/local/share/lurker/provenance/cryfs.json'
 CRYFS_RUNTIME = {'privilege': 'root', 'source_kind': 'directory', 'allocator': 'upstream'}
+FOLDER_VARIANTS = ('helper-lifecycle', 'worker-loss', 'monitor-loss')
 
 
-def dragonfly_folder_lifecycle_recipe(backend):
+def dragonfly_folder_lifecycle_recipe(backend, variant='helper-lifecycle'):
+    if variant not in FOLDER_VARIANTS:
+        raise ValueError('DragonFly Y06 requires one folder lifecycle variant')
     base = dragonfly_preferences_recipe(backend)
-    key = base['key'].replace('/R02/', '/Y06/').replace('/cli/', '/helper/').replace('/default', '/helper-lifecycle')
+    key = base['key'].replace('/R02/', '/Y06/').replace('/cli/', '/helper/').replace('/default', '/' + variant)
+    role = None if variant == 'helper-lifecycle' else variant.removesuffix('-loss')
+    parameters = {'backend': backend, 'inputs': storage_sources()}
+    if role is not None:
+        parameters['fault_role'] = role
     checks = [assertion(name) for name in ('installed-artifact-match', 'installed-helper-admitted')]
     if backend == 'cryfs':
         checks.append(assertion('cryfs-upstream-allocator-provenance'))
@@ -37,10 +45,14 @@ def dragonfly_folder_lifecycle_recipe(backend):
     for phase in PHASES:
         checks.extend(assertion(phase + '-' + name) for name in ('helper-ok', 'native-roles-match'))
         checks.extend(assertion(phase + '-payload-' + action) for action in directory_payload_actions(phase))
-        checks.extend(assertion(phase + '-' + name) for name in ('volume-before-close', 'close-helper-ok', 'detached'))
+        checks.append(assertion(phase + '-volume-before-close'))
+        if phase == 'write' and role:
+            checks.extend(assertion(name) for name in ('fault-target-exited', 'fault-close-reported', 'fault-session-archived'))
+        else:
+            checks.extend(assertion(phase + '-' + name) for name in ('close-helper-ok', 'detached'))
     checks.extend(assertion(name) for name in ('plain-hammer2-retired', 'native-inventory-restored', 'cleanup-complete'))
     return base | {'id': 'Y06', 'key': key, 'suite': 'platform', 'operation': OPERATION,
-                   'parameters': {'backend': backend, 'inputs': storage_sources()}, 'assertions': checks}
+                   'parameters': parameters, 'assertions': checks}
 
 
 class DragonFlyHelperFolder(DragonFlyPreferences):
@@ -49,6 +61,9 @@ class DragonFlyHelperFolder(DragonFlyPreferences):
         files = state['installed']['files']
         self.native_sha256 = files[NATIVE_PROGRAM.lstrip('/')]['sha256']
         self.helper_sha256 = files[HELPER.lstrip('/')]['sha256']
+        self.fault_role = case.recipe['parameters'].get('fault_role')
+        self.fault_mount = None
+        self.fault_close_attempted = False
         path, digest = administrator_file(HELPER, self.helper_sha256)
         case.add_evidence('installed-helper', {'path': path, 'sha256': digest})
         case.check('installed-helper-admitted', path == HELPER and os.access(path, os.X_OK))
@@ -59,23 +74,28 @@ class DragonFlyHelperFolder(DragonFlyPreferences):
             case.check('cryfs-upstream-allocator-provenance', record.get('backend') == 'cryfs' and record.get('runtime') == CRYFS_RUNTIME
                        and record.get('sha256') == files[CRYFS.lstrip('/')]['sha256'])
 
-    def helper_action(self, label, action, **fields):
+    def helper_action(self, label, action, *, cleanup=False, **fields):
         path, _ = administrator_file(HELPER, self.helper_sha256)
         if path != HELPER:
             raise ValueError('DragonFly folder helper differs from the admitted executable')
         request = {'action': action, 'privilege_mode': 'privileged', 'volume_type': self.backend, **fields}
-        result = self.case.private_json_operation(label, [path, 'run'], self.case.work, self.environment,
-                                                  self.inputs, request, timeout_seconds=150)
+        run = self.case.cleanup_private_json_operation if cleanup else self.case.private_json_operation
+        return run(label, [path, 'run'], self.case.work, self.environment, self.inputs, request, timeout_seconds=150)
+
+    def check_helper_action(self, label, action, *, accepted=True, **fields):
+        result = self.helper_action(label, action, **fields)
         response = result['response']
-        self.case.check(label + '-helper-ok', result['status'] == 'completed' and result['exit'] == 0
+        check = label + '-helper-ok' if accepted else 'fault-close-reported'
+        self.case.check(check, result['status'] == 'completed' and result['exit'] == 0
                         and result['protocol_valid'] is True and not self.case.retained
-                        and all(response[name] is True for name in ('response_valid', 'ok', 'error_absent', 'stderr_empty')),
+                        and response['ok'] is accepted and response['error_absent'] is accepted
+                        and response['response_valid'] is True and response['stderr_empty'] is True,
                         log=result['published_log'], failure_reason='timeout' if result['status'] == 'timeout' else 'assertion')
 
     def create_vault(self, secret):
         self.vault = Path(self.backing['directory']['path']) / 'vault'
-        self.helper_action('create', 'create', target=str(self.vault), source_kind='directory',
-                           cipher='aes', force=False, passphrase=secret)
+        self.check_helper_action('create', 'create', target=str(self.vault), source_kind='directory',
+                                 cipher='aes', force=False, passphrase=secret)
         self.cipher = mount_root_metadata(self.vault.lstat())
         self.case.check('ciphertext-directory-owned', stat.S_ISDIR(self.cipher['mode'])
                         and self.cipher['uid'] == self.identity.uid and self.cipher['device'] == self.backing['directory']['device'])
@@ -86,7 +106,7 @@ class DragonFlyHelperFolder(DragonFlyPreferences):
         password = secret.decode('ascii')
         self.create_vault(password)
         for phase in PHASES:
-            self.helper_action(phase, 'mount', source=str(self.vault), mountpoint=str(self.point), passphrase=password)
+            self.check_helper_action(phase, 'mount', source=str(self.vault), mountpoint=str(self.point), passphrase=password)
             try:
                 mount = self.observe_mount()
                 roles = observe_dragonfly_folder_roles(self, phase, mount, self.native_sha256)
@@ -97,12 +117,58 @@ class DragonFlyHelperFolder(DragonFlyPreferences):
             execute_directory_payload(self, phase, mount)
             case.check(phase + '-volume-before-close', self.observe_mount() == mount
                        and self.backing_action('observe', phase + '-backing') == self.backing)
-            self.helper_action(phase + '-close', 'unmount', target=str(self.point))
-            case.check(phase + '-detached', not os.path.ismount(self.point) and not self.session_remains())
+            if phase == 'write' and self.fault_role:
+                self.exercise_fault(mount)
+            else:
+                self.check_helper_action(phase + '-close', 'unmount', target=str(self.point))
+                case.check(phase + '-detached', not os.path.ismount(self.point) and not self.session_remains())
+
+    def exercise_fault(self, mount):
+        case = self.case
+        self.fault_mount = mount
+        try:
+            interrupted = observe_folder_fault(self, 'fault-interrupt', 'interrupt', self.fault_role, mount)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            case.add_evidence('fault-interrupt-error', {'problem': str(error)})
+            interrupted = {}
+        case.check('fault-target-exited', interrupted.get('exited') is True)
+        self.fault_close_attempted = True
+        self.check_helper_action('fault-close', 'unmount', accepted=False, target=str(self.point))
+        try:
+            archived = observe_folder_fault(self, 'fault-archive', 'archived', self.fault_role, mount)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            case.add_evidence('fault-archive-error', {'problem': str(error)})
+            archived = {}
+        case.check('fault-session-archived', archived_folder_fault_matches(interrupted, archived))
+        self.fault_mount = None
+
+    def cleanup(self, before):
+        # Query the cached mount state through the original archive before any
+        # descriptor access. A dead FUSE worker can leave the old path blocked.
+        if self.fault_mount is not None:
+            if self.case.retained:
+                return False, False
+            try:
+                if not self.fault_close_attempted:
+                    result = self.helper_action('fault-close', 'unmount', cleanup=True, target=str(self.point))
+                    response = result['response']
+                    if (not self.case.retained and result['status'] == 'completed' and result['exit'] == 0
+                            and result['protocol_valid'] is True and response['ok'] is True):
+                        return super().cleanup(before)
+                archived = observe_folder_fault(self, 'cleanup-fault-archive', 'archived',
+                                                self.fault_role, self.fault_mount, cleanup=True)
+                if archived.get('released') is not True:
+                    return False, False
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                self.case.add_evidence('fault-cleanup-error', {'problem': str(error)})
+                return False, False
+        return super().cleanup(before)
 
 
 def dragonfly_folder_lifecycle_case(case, inputs, identity, state, owner, archive):
-    expected = dragonfly_folder_lifecycle_recipe(case.recipe['parameters']['backend'])
+    parameters = case.recipe['parameters']
+    variant = parameters['fault_role'] + '-loss' if 'fault_role' in parameters else 'helper-lifecycle'
+    expected = dragonfly_folder_lifecycle_recipe(parameters['backend'], variant)
     if (platform.system() != 'DragonFly' or identity.system != 'DragonFly' or identity.host_id != 'dragonflybsd'
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key'] or not isinstance(owner, dict)

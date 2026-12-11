@@ -186,22 +186,32 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn('1 DragonFly Y04 gocryptfs backing routes, starting with ' + absent,
                       other_qualification_gaps([row for row in rows if row['key'] != absent]))
 
-    def test_dragonfly_y06_helper_routes_use_three_separate_engines_and_preserve_the_fault_requirements(self):
+    def test_dragonfly_y06_uses_a_separate_case_for_each_engine_and_fault(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
-        y06 = {row['key'].split('/')[2]: row for row in rows if row['id'] == 'Y06'}
-        self.assertEqual(set(y06), {'gocryptfs', 'cryfs', 'cryptomator'})
-        for backend, row in y06.items():
-            self.assertTrue(row['key'].endswith('/helper/passphrase/none/helper-lifecycle'))
+        y06 = [row for row in rows if row['id'] == 'Y06']
+        self.assertEqual(len(y06), 9)
+        routes = {(parts[2], parts[-1]) for row in y06 if (parts := row['key'].split('/'))[6] == 'mixed'}
+        self.assertEqual(routes, {(backend, variant) for backend in ('gocryptfs', 'cryfs', 'cryptomator')
+                                  for variant in ('helper-lifecycle', 'worker-loss', 'monitor-loss')})
+        for row in y06:
+            backend, variant = row['key'].split('/')[2], row['key'].split('/')[-1]
+            self.assertIn('/helper/passphrase/none/', row['key'])
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(required_tools(recipe), {'python', 'cc'})
             self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
             checks = row['assertions']
             self.assertEqual('cryfs-upstream-allocator-provenance' in checks, backend == 'cryfs')
-            self.assertLess(checks.index('write-native-roles-match'), checks.index('write-close-helper-ok'))
+            if variant == 'helper-lifecycle':
+                self.assertLess(checks.index('write-native-roles-match'), checks.index('write-close-helper-ok'))
+            else:
+                self.assertLess(checks.index('write-payload-phase-complete'), checks.index('fault-target-exited'))
+                self.assertLess(checks.index('fault-session-archived'), checks.index('append-helper-ok'))
             self.assertLess(checks.index('verify-payload-verify-second-txt'), checks.index('verify-close-helper-ok'))
-        missing = y06['cryfs']['key'].replace('/helper-lifecycle', '/monitor-loss')
-        self.assertIn('6 DragonFly Y06 helper and process-loss routes, starting with ' + missing, other_qualification_gaps(rows))
+        missing = next(row['key'] for row in y06 if '/cryfs/' in row['key'] and row['key'].endswith('/monitor-loss'))
+        without_monitor = [row for row in rows if row['key'] != missing]
+        self.assertIn('1 DragonFly Y06 helper and process-loss routes, starting with ' + missing,
+                      other_qualification_gaps(without_monitor))
 
     def test_dragonfly_luks1_profiles_freeze_the_native_cipher_and_authenticate_ufs1(self):
         host = 'dragonflybsd'
@@ -461,7 +471,7 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_dragonfly_platform_selection_uses_one_package_cycle_for_its_native_storage_cases(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
         self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')],
-                         ['Y01', 'Y01', 'Y02', 'Y04', 'Y04', 'Y04', 'Y04', 'Y04', 'Y05', 'Y06', 'Y06', 'Y06', 'Y08'])
+                         ['Y01', 'Y01', 'Y02', *(['Y04'] * 5), 'Y05', *(['Y06'] * 9), 'Y08'])
         self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B05' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B06' for row in rows), 1)
@@ -1208,7 +1218,7 @@ class QualificationCandidateTests(unittest.TestCase):
         alternate = [row | {"key": dragonfly_key.replace("/ufs1/", "/hammer2/")} if row["key"] == dragonfly_key else row
                      for row in rows]
         self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
-        self.assertIn("DragonFly Y06 helper and process-loss routes", gaps)
+        self.assertNotIn("DragonFly Y06 helper and process-loss routes", gaps)
         self.assertNotIn("DragonFly Y02 HAMMER2 routes", gaps)
         self.assertNotIn('DragonFly Y01 file routes', gaps)
         self.assertNotIn('Linux L05 UFS2 routes', gaps)

@@ -4,7 +4,7 @@ from lurker_lab.common.inventory import HOST_IDS
 from .catalog import LINUX, key_for
 from .development_catalog import DISTRIBUTION_CASES
 from .bsd_veracrypt_lifecycle import dragonfly_veracrypt_lifecycle_recipe
-from .dragonfly_folder_lifecycle import dragonfly_folder_lifecycle_recipe
+from .dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from .dragonfly_preferences import dragonfly_go_backing_recipe
 from .freebsd_guardian_file import BACKENDS as GUARDIAN_BACKENDS, FILE_SYSTEMS as GUARDIAN_FILESYSTEMS, guardian_case_key
@@ -68,8 +68,8 @@ def other_qualification_gaps(rows):
     dragonfly_hammer2_file = dragonfly_veracrypt_lifecycle_recipe('Y02')['key']
     dragonfly_hammer2 = {dragonfly_hammer2_file, dragonfly_hammer2_file.replace('/inner/file/', '/inner/device/')}
     dragonfly_go_backings = {dragonfly_go_backing_recipe(filesystem)['key'] for filesystem in DRAGONFLY_PLAIN_BACKINGS}
-    dragonfly_folder_routes = {dragonfly_folder_lifecycle_recipe(backend)['key'].replace('/helper-lifecycle', '/' + variant)
-                               for backend in DIRECTORY_ENGINES for variant in ('helper-lifecycle', 'worker-loss', 'monitor-loss')}
+    dragonfly_folder_routes = {dragonfly_folder_lifecycle_recipe(backend, variant)['key']
+                               for backend in DIRECTORY_ENGINES for variant in FOLDER_VARIANTS}
     linux_ufs2 = {f"{host}/L05/luks/ufs2/inner/file/mixed/cli/passphrase/aes/default" for host in LINUX}
     linux_ufs2.update(f"{host}/L05/{backend}/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default"
                       for host in LINUX for backend in DIRECTORY_ENGINES)
