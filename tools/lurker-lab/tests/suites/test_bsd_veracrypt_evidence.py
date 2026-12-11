@@ -74,6 +74,19 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bsd_veracrypt_mount('FreeBSD', before, after, target, dragonfly_filesystem=option)
 
+    def test_freebsd_zfs_requires_a_new_private_native_dataset(self):
+        before = {'valid': True, 'mounts': []}
+        target = '/tmp/lurker-v01-12345678/mnt'
+        pool = 'lurker_123_1796970000000000000_0'
+        row = {'source': pool, 'type': 'zfs', 'target': target, 'flags': ['rw']}
+        after = {'valid': True, 'mounts': [row]}
+        self.assertEqual(bsd_veracrypt_mount('FreeBSD', before, after, target, freebsd_filesystem='zfs'),
+                         {'source': pool, 'mountpoint': target, 'filesystem': 'zfs'})
+        for source in ('zroot', '/dev/md7', pool + '/child'):
+            changed = {'valid': True, 'mounts': [row | {'source': source}]}
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                bsd_veracrypt_mount('FreeBSD', before, changed, target, freebsd_filesystem='zfs')
+
     def test_dragonfly_fuse_volume_requires_the_pinned_label_and_extent(self):
         target = '/tmp/lurker-v01-12345678/mnt'
         mapper = '/dev/mapper/lurker_vc_12_3_4'

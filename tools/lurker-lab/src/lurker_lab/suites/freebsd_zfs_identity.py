@@ -5,8 +5,11 @@ import re
 from .linux_zfs_identity import decode_zfs_pool
 
 
+FREEBSD_VAULT_ZFS_POOL = r'lurker_[0-9]{1,10}_[0-9]{1,24}_[0-9]{1,20}'
+
+
 def validate_freebsd_vault_pool(pool):
-    if not isinstance(pool, str) or re.fullmatch(r'lurker_[0-9]{1,10}_[0-9]{1,24}_[0-9]{1,20}', pool) is None:
+    if not isinstance(pool, str) or re.fullmatch(FREEBSD_VAULT_ZFS_POOL, pool) is None:
         raise ValueError('FreeBSD storage requires a Lurker-created ZFS pool name')
 
 
@@ -29,4 +32,7 @@ def read_freebsd_zfs_filesystem(pool, size, output, *, geli):
 def freebsd_vault_pool_exported(pool, output):
     validate_freebsd_vault_pool(pool)
     names = output(['/sbin/zpool', 'list', '-H', '-o', 'name']).splitlines()
+    if (len(set(names)) != len(names)
+            or any(re.fullmatch(r'[A-Za-z][A-Za-z0-9:_.-]{0,254}', name) is None for name in names)):
+        raise ValueError('FreeBSD ZFS pool inventory is invalid')
     return pool not in names

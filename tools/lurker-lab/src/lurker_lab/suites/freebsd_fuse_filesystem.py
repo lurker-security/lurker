@@ -11,17 +11,20 @@ import subprocess
 from lurker_lab.common.records import reject_constant, unique_object
 from .bundles import load_json
 from .freebsd_state import parse_mounts
+from .freebsd_zfs_identity import FREEBSD_VAULT_ZFS_POOL, read_freebsd_zfs_filesystem, validate_freebsd_vault_pool
 from .hammer2_data import HAMMER2_UUID
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_ntfs_identity import decode_ntfs_boot_sector
+from .linux_zfs_identity import decode_zfs_pool
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 
 
 FREEBSD_FUSE_FILESYSTEMS = ('exfat', 'ntfs')
-FREEBSD_MD_FILESYSTEM_MOUNTS = {'ext4': 'ext2fs', 'hammer2': 'hammer2', **dict.fromkeys(FREEBSD_FUSE_FILESYSTEMS, 'fusefs')}
+FREEBSD_MD_FILESYSTEM_MOUNTS = {'ext4': 'ext2fs', 'hammer2': 'hammer2', 'zfs': 'zfs',
+                              **dict.fromkeys(FREEBSD_FUSE_FILESYSTEMS, 'fusefs')}
 VERACRYPT_PAYLOAD_BYTES = 536608768
 
 
@@ -95,14 +98,19 @@ def read_freebsd_hammer2_filesystem(provider, target, size, output):
 def observe_freebsd_veracrypt_md(request, filesystem):
     if (platform.system() != 'FreeBSD' or filesystem not in FREEBSD_MD_FILESYSTEM_MOUNTS or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'mount', 'source'}
-            or type(request['schema']) is not int or request['schema'] != 1
-            or re.fullmatch(r'/dev/md(?:0|[1-9][0-9]{0,7})', request['source']) is None):
+            or type(request['schema']) is not int or request['schema'] != 1):
         raise ValueError('FreeBSD VeraCrypt requires its assigned MD mount request')
     owner = guard_owner(request['lock'])
     mount, source = request['mount'], request['source']
     target = mount['mountpoint']
     mount_type = FREEBSD_MD_FILESYSTEM_MOUNTS[filesystem]
-    mount_source = freebsd_md_mount_source(source, filesystem)
+    if filesystem == 'zfs':
+        validate_freebsd_vault_pool(source)
+        mount_source = source
+    else:
+        if not isinstance(source, str) or re.fullmatch(r'/dev/md(?:0|[1-9][0-9]{0,7})', source) is None:
+            raise ValueError('FreeBSD VeraCrypt requires its assigned MD provider')
+        mount_source = freebsd_md_mount_source(source, filesystem)
     if (re.fullmatch(r'/tmp/lurker-v01-[a-z0-9_]{8}/mnt', target) is None
             or mount['system'] != 'FreeBSD' or mount['source'] != mount_source or mount['filesystem'] != mount_type
             or mount['readonly'] is not False or mount['fsid_authority'] != 'descriptor'
@@ -132,16 +140,23 @@ def observe_freebsd_veracrypt_md(request, filesystem):
     descriptor = open_mount_directory(target)
     try:
         row = check_mount(descriptor)
-        extent = read(['/usr/sbin/diskinfo', source])
-        if extent.split()[:4] != [source, '512', str(VERACRYPT_PAYLOAD_BYTES), str(VERACRYPT_PAYLOAD_BYTES // 512)]:
+        provider = source
+        if filesystem == 'zfs':
+            filesystem_facts = read_freebsd_zfs_filesystem(source, VERACRYPT_PAYLOAD_BYTES, read, geli=False)
+            provider = filesystem_facts['vdev']
+        extent = read(['/usr/sbin/diskinfo', provider])
+        if extent.split()[:4] != [provider, '512', str(VERACRYPT_PAYLOAD_BYTES), str(VERACRYPT_PAYLOAD_BYTES // 512)]:
             raise ValueError('FreeBSD VeraCrypt provider has a different native payload extent')
         if filesystem == 'ext4':
             filesystem_facts = read_freebsd_ext4_filesystem(source, VERACRYPT_PAYLOAD_BYTES, 512)
         elif filesystem == 'hammer2':
             filesystem_facts = read_freebsd_hammer2_filesystem(source, target, VERACRYPT_PAYLOAD_BYTES, read)
+        elif filesystem == 'zfs':
+            if read_freebsd_zfs_filesystem(source, VERACRYPT_PAYLOAD_BYTES, read, geli=False) != filesystem_facts:
+                raise ValueError('FreeBSD VeraCrypt ZFS pool changed during inspection')
         else:
             filesystem_facts = read_freebsd_fuse_filesystem(source, filesystem, VERACRYPT_PAYLOAD_BYTES, 512)
-        if read(['/usr/sbin/diskinfo', source]) != extent or check_mount(descriptor) != row:
+        if read(['/usr/sbin/diskinfo', provider]) != extent or check_mount(descriptor) != row:
             raise ValueError('FreeBSD VeraCrypt provider or mount changed during inspection')
         guard_owner(owner)
         return filesystem_facts
@@ -154,12 +169,14 @@ def administrator_freebsd_veracrypt_md_source(filesystem):
         raise ValueError('FreeBSD VeraCrypt requires an admitted MD filesystem')
     source = ('import json,os,platform,re,stat,subprocess,sys\nfrom pathlib import Path\n'
               f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nVERACRYPT_PAYLOAD_BYTES={VERACRYPT_PAYLOAD_BYTES}\n'
+              f'FREEBSD_VAULT_ZFS_POOL={FREEBSD_VAULT_ZFS_POOL!r}\n'
               f'FREEBSD_MD_FILESYSTEM_MOUNTS={FREEBSD_MD_FILESYSTEM_MOUNTS!r}\nHAMMER2_UUID={HAMMER2_UUID!r}\n')
     functions = (unique_object, reject_constant, load_json, boot_fields, boot_matches, guard_owner, root_path,
                  parse_mounts, mount_unescape, open_mount_directory, mount_root_metadata, decode_exfat_boot_sector,
                  decode_ntfs_boot_sector, decode_ext4_superblock, freebsd_fuse_sector_matches,
                  freebsd_md_mount_source, read_freebsd_md_header, read_freebsd_fuse_filesystem,
                  read_freebsd_ext4_filesystem, read_freebsd_hammer2_filesystem,
+                 decode_zfs_pool, validate_freebsd_vault_pool, read_freebsd_zfs_filesystem,
                  observe_freebsd_veracrypt_md)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + f'''

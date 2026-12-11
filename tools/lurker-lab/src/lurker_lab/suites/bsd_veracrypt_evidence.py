@@ -5,6 +5,7 @@ import re
 
 from .dragonfly_mount import DRAGONFLY_VERACRYPT_MOUNTS, dragonfly_veracrypt_mount_pattern
 from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
+from .freebsd_zfs_identity import FREEBSD_VAULT_ZFS_POOL
 from .mounted_identity import mount_unescape
 
 
@@ -36,6 +37,8 @@ def bsd_veracrypt_mount(system, before, after, target, *, dragonfly_filesystem=N
     dragonfly_type = DRAGONFLY_VERACRYPT_MOUNTS[dragonfly_filesystem]
     dragonfly_provider = dragonfly_veracrypt_mount_pattern(dragonfly_filesystem)
     freebsd_mount = r'/dev/md(?:0|[1-9][0-9]{0,7})' + ('@DATA' if freebsd_filesystem == 'hammer2' else '')
+    if freebsd_filesystem == 'zfs':
+        freebsd_mount = FREEBSD_VAULT_ZFS_POOL
     expected = {'FreeBSD': (FREEBSD_MD_FILESYSTEM_MOUNTS.get(freebsd_filesystem, 'ufs'), freebsd_mount),
                 'OpenBSD': ('ffs', r'/dev/vnd(?:0|[1-9][0-9]{0,4})a'),
                 'DragonFly': (dragonfly_type, dragonfly_provider)}

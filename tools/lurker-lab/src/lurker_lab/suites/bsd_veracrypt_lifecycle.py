@@ -21,7 +21,8 @@ from .dragonfly_veracrypt_header import native_header_profiles
 from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, FREEBSD_MD_FILESYSTEM_MOUNTS,
                                       administrator_freebsd_veracrypt_md_source)
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
-from .freebsd_storage_smoke import require_freebsd_ext4_tools, require_freebsd_hammer2_tools
+from .freebsd_storage_smoke import require_freebsd_ext4_tools, require_freebsd_hammer2_tools, require_freebsd_zfs_tools
+from .freebsd_zfs_identity import freebsd_vault_pool_exported
 from .installed_helper import installed_package_unchanged
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
@@ -146,6 +147,11 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             return False
         if self.dragonfly_filesystem in DRAGONFLY_ENCRYPTED_FUSE and self.volume is not None:
             return self.dragonfly_fuse(label + '-mapper-release', 'released', cleanup=cleanup) == {'released': True}
+        if self.freebsd_filesystem == 'zfs' and self.volume is not None:
+            def output(argv):
+                tool, _ = administrator_file(argv[0])
+                return self.native(label + '-pool-export', [*self.sudo, tool, *argv[1:]], cleanup=cleanup).decode('ascii')
+            return freebsd_vault_pool_exported(self.volume['source'], output)
         return True
 
     def hammer2_cluster(self, phase):
@@ -191,17 +197,20 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             case.check(phase + '-exit', opened['exit'])
             self.volume = self.observe(phase + '-mounted')
             mount = self.probe.read_mount(self.mountpoint)
-            profile = self.native_profile(phase + '-engine-profile') if self.freebsd_filesystem else None
             filesystem = self.observe_filesystem(phase + '-filesystem', filesystem_option, mount)
+            provider = filesystem['vdev'] if self.freebsd_filesystem == 'zfs' else None
+            profile = self.native_profile(phase + '-engine-profile', provider=provider) if self.freebsd_filesystem else None
+            stable_filesystem = {key: value for key, value in filesystem.items() if key != 'vdev'} if provider else filesystem
             case.add_evidence(phase + '-native-filesystem', {'filesystem': filesystem, 'mount': mount, 'selection': backend})
             case.check(phase + '-original-' + inner + '-mount', filesystem['filesystem'] == inner
                        and ('mount_id' not in filesystem or filesystem['mount_id'] == mount['mount_id'])
                        and mount['filesystem'] == self.volume['filesystem']
                        and mount['source'].removesuffix('@DATA') == self.volume['source'].removesuffix('@DATA')
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
-                       and mount['root']['mode'] == 0o40700 and mount['readonly'] is False and original_fs in (None, filesystem)
+                       and mount['root']['mode'] == 0o40700 and mount['readonly'] is False
+                       and original_fs in (None, stable_filesystem)
                        and (not self.freebsd_filesystem or profile == expected))
-            original_fs = filesystem
+            original_fs = stable_filesystem
             if system != 'DragonFly' and phase == 'write':
                 if not self.freebsd_filesystem:
                     profile = self.native_profile()
@@ -250,6 +259,8 @@ def bsd_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
             require_freebsd_ext4_tools(case)
         elif filesystem == 'hammer2':
             require_freebsd_hammer2_tools(case)
+        elif filesystem == 'zfs':
+            require_freebsd_zfs_tools(case)
         else:
             try:
                 formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]

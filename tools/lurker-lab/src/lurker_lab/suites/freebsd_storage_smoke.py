@@ -7,6 +7,7 @@ from uuid import UUID
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, freebsd_fuse_sector_matches, freebsd_md_mount_source
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
+from .freebsd_zfs_identity import validate_freebsd_vault_pool
 from .hammer2_data import HAMMER2_UUID
 from .pkg_inputs import administrator_file
 
@@ -77,6 +78,8 @@ def freebsd_chain_matches(chain, claim, identity):
             inner_matches = freebsd_ext4_mount_matches(chain)
         elif version == 'hammer2':
             inner_matches = freebsd_hammer2_mount_matches(chain)
+        elif version == 'zfs':
+            inner_matches = freebsd_zfs_mount_matches(chain)
         else:
             inner_matches = (filesystem['bytes'] == geli['bytes'] and filesystem['filesystem'] == version
                              and filesystem['mount_id'] == mounted['mount_id'] and mounted['filesystem'] == 'ufs'
@@ -90,9 +93,36 @@ def freebsd_chain_matches(chain, claim, identity):
                 and geli['consumer'] == md['unit'] and geli['provider'] == md['unit'] + '.eli'
                 and geli['path'] == '/dev/' + geli['provider'] and geli['readonly'] is False
                 and geli['bytes'] == 536866816 and geli['sector_bytes'] == 4096 and inner_matches
-                and mounted['source'] == freebsd_md_mount_source(geli['path'], version) and mounted['readonly'] is False
+                and (version == 'zfs' or mounted['source'] == freebsd_md_mount_source(geli['path'], version))
+                and mounted['readonly'] is False
                 and mounted['mountpoint'] == claim['mountpoint'] and mounted['fsid_authority'] == 'descriptor')
     except (KeyError, TypeError, AttributeError): return False
+
+
+def freebsd_zfs_mount_matches(chain):
+    try:
+        facts, mount, geli = chain['zfs'], chain['mount'], chain['geli']
+        validate_freebsd_vault_pool(facts['pool'])
+        return (facts['filesystem'] == mount['filesystem'] == 'zfs'
+                and facts['pool'] == mount['source'] and facts['vdev'] == geli['path'] and mount['readonly'] is False
+                and type(facts['filesystem_bytes']) is int and 0 < facts['filesystem_bytes'] <= geli['bytes']
+                and all(re.fullmatch(r'[1-9][0-9]{0,19}', facts[key]) and int(facts[key]) < 2**64
+                        for key in ('filesystem_id', 'pool_guid')))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def require_freebsd_zfs_tools(case):
+    tools = {}
+    try:
+        for name in ('zpool', 'zfs'):
+            path, digest = administrator_file('/sbin/' + name)
+            if not os.access(path, os.X_OK):
+                raise ValueError(f'FreeBSD {name} is not executable')
+            tools[name] = {'path': path, 'sha256': digest}
+    except (OSError, ValueError):
+        case.block('setup', {'capability': 'native-freebsd-zfs-tools'})
+    case.add_evidence('native-freebsd-zfs-tools', tools)
 
 
 def require_freebsd_ext4_tools(case):
@@ -127,6 +157,8 @@ def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
         require_freebsd_ext4_tools(case)
     elif filesystem == 'hammer2':
         require_freebsd_hammer2_tools(case)
+    elif filesystem == 'zfs':
+        require_freebsd_zfs_tools(case)
     elif filesystem in FREEBSD_FUSE_FILESYSTEMS:
         formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]
         try:

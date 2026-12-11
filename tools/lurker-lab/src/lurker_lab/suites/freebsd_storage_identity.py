@@ -12,11 +12,13 @@ from .freebsd_geli_profile import decode_geli_smoke_profile, read_geli_smoke_pro
 from .freebsd_md_identity import freebsd_md_identity
 from .freebsd_state import parse_mounts
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
+from .freebsd_zfs_identity import FREEBSD_VAULT_ZFS_POOL, read_freebsd_zfs_filesystem, validate_freebsd_vault_pool
 from .hammer2_data import HAMMER2_UUID
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
+from .linux_zfs_identity import decode_zfs_pool
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
@@ -59,6 +61,9 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
             raise ValueError('FreeBSD storage paths must be canonical disposable paths')
     mount_fields = {'schema', 'system', 'namespace', 'mount_id', 'fsid_authority', 'root',
                     'source', 'mountpoint', 'filesystem', 'readonly'}
+    if filesystem == 'zfs' and isinstance(mounted, dict):
+        mount_source = mounted.get('source')
+        validate_freebsd_vault_pool(mount_source)
     if (not isinstance(mounted, dict) or set(mounted) != mount_fields
             or type(mounted['schema']) is not int or mounted['schema'] != 1 or mounted['system'] != 'FreeBSD'
             or mounted['namespace'] is not None or mounted['fsid_authority'] != 'descriptor'
@@ -75,6 +80,8 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
         tools.append('/sbin/dumpfs')
     elif filesystem == 'hammer2':
         tools.append('/usr/local/sbin/hammer2')
+    elif filesystem == 'zfs':
+        tools.extend(('/sbin/zpool', '/sbin/zfs'))
     for path in tools:
         root_path(Path(path).resolve(strict=True))
     def output(argv):
@@ -118,6 +125,10 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
                 facts = read_freebsd_hammer2_filesystem(provider, target, geli['bytes'], output)
                 if node(provider) != geli_node:
                     raise ValueError('FreeBSD HAMMER2 provider changed during DATA identity observation')
+            elif filesystem == 'zfs':
+                facts = read_freebsd_zfs_filesystem(mount_source, geli['bytes'], output, geli=True)
+                if facts['vdev'] != provider or node(provider) != geli_node:
+                    raise ValueError('FreeBSD ZFS pool uses a different GELI provider')
             elif fuse:
                 # fstyp makes short reads that 4096-byte GELI providers reject.
                 # The aligned reader checks the filesystem signature and geometry.
@@ -181,10 +192,12 @@ def administrator_freebsd_storage_source(*, credential='passphrase', filesystem=
                  decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, freebsd_fuse_sector_matches,
                  freebsd_md_mount_source, read_freebsd_md_header, read_freebsd_fuse_filesystem,
                  read_freebsd_ext4_filesystem, read_freebsd_hammer2_filesystem,
+                 decode_zfs_pool, validate_freebsd_vault_pool, read_freebsd_zfs_filesystem,
                  NativeProbeTimeout, native_query, observe_freebsd_storage, freebsd_storage_observation)
     source = 'import json,os,re,stat,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nFREEBSD_GELI_FILESYSTEMS={FREEBSD_GELI_FILESYSTEMS!r}\n'
     source += f'FREEBSD_MD_FILESYSTEM_MOUNTS={FREEBSD_MD_FILESYSTEM_MOUNTS!r}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
+    source += f'FREEBSD_VAULT_ZFS_POOL={FREEBSD_VAULT_ZFS_POOL!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '\nFREEBSD_CREDENTIAL=' + repr(credential) + '\n'
     source += 'FREEBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'

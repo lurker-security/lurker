@@ -79,6 +79,23 @@ class FreeBSDStoragePayloadControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/UFS1'):
             self.load()
 
+    def test_zfs_payload_requires_the_original_pool_and_decrypted_leaf(self):
+        self.value['profile'] = 'installed-freebsd-zfs-v1'
+        chain = self.value['expected_chain']
+        chain.pop('ufs2')
+        pool = 'lurker_123_1796970000000000000_0'
+        chain['mount'].update(filesystem='zfs', source=pool)
+        chain['zfs'] = {'filesystem': 'zfs', 'pool': pool, 'pool_guid': '591', 'filesystem_id': '592',
+                        'filesystem_bytes': 520093696, 'vdev': '/dev/md7.eli'}
+        self.assertEqual(self.load(), self.value)
+        for key, foreign in (('vdev', '/dev/md8.eli'), ('pool', pool + '1'), ('pool_guid', '0')):
+            with self.subTest(key=key):
+                original = chain['zfs'][key]
+                chain['zfs'][key] = foreign
+                with self.assertRaisesRegex(ValueError, 'FreeBSD GELI/ZFS'):
+                    self.load()
+                chain['zfs'][key] = original
+
     def test_fuse_payload_requires_the_original_provider_with_bounded_filesystem_geometry(self):
         self.value['profile'] = 'installed-freebsd-ntfs-v1'
         chain = self.value['expected_chain']

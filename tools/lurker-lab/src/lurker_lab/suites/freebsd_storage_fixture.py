@@ -11,6 +11,7 @@ from .freebsd_storage_release import freebsd_storage_unreferenced, require_relea
 from .freebsd_fstat import freebsd_fstat_empty
 from .freebsd_geli_profile import freebsd_geli_image_bytes, read_geli_smoke_profile
 from .freebsd_state import parse_mounts
+from .freebsd_zfs_identity import freebsd_vault_pool_exported, read_freebsd_zfs_filesystem
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
@@ -184,6 +185,14 @@ def freebsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             observed = native_query(journal, label, argv, timeout=60, limit=32*1024**2)
             return {'exit': observed['exit'], 'stdout': Path(observed['stdout']['path']).read_bytes(),
                     'stderr': Path(observed['stderr']['path']).read_bytes()}
+
+        def zfs_output(argv):
+            root_path(Path(argv[0]).resolve(strict=True))
+            value = query(argv)
+            if value['exit'] != 0 or value['stderr'] or len(value['stdout']) > 16384:
+                raise ValueError('FreeBSD fixture ZFS observation failed')
+            return value['stdout'].decode('ascii', 'strict')
+
         if action == 'prepare':
             freebsd_fixture_directories(claim, query)
             if os.listdir(claim['source_parent']):
@@ -216,6 +225,8 @@ def freebsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             name = mounted.get('source') if isinstance(mounted, dict) else None
             if filesystem == 'hammer2' and isinstance(name, str):
                 name = name.removesuffix('@DATA')
+            elif filesystem == 'zfs':
+                name = read_freebsd_zfs_filesystem(name, 536866816, zfs_output, geli=True)['vdev']
             match = re.fullmatch(r'/dev/(md(?:0|[1-9][0-9]{0,7}))\.eli', name) if isinstance(name, str) else None
             if match is None:
                 raise ValueError('FreeBSD fixture caller mount does not name one GELI provider')
@@ -225,7 +236,9 @@ def freebsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             original = state['original_chain']
             if (chain['profile'] != profile or original is not None and
                     (original[filesystem]['filesystem_id'] != chain[filesystem]['filesystem_id'] or original['profile'] != profile
-                     or filesystem == 'hammer2' and original[filesystem]['cluster_uuid'] != chain[filesystem]['cluster_uuid'])):
+                     or filesystem == 'hammer2' and original[filesystem]['cluster_uuid'] != chain[filesystem]['cluster_uuid']
+                     or filesystem == 'zfs' and any(original['zfs'][key] != chain['zfs'][key]
+                                                    for key in ('pool', 'pool_guid', 'filesystem_bytes')))):
                 raise ValueError('FreeBSD reopen changed the original filesystem or GELI profile')
             state.update(status='open', original_chain=original or chain, current_chain=chain)
         elif action.startswith('observe-close-'):
@@ -237,6 +250,8 @@ def freebsd_fixture_operation(request, *, configured_close=False, filesystem='uf
             chain = state['current_chain']
             if os.path.lexists(chain['md']['path']) or os.path.lexists(chain['geli']['path']):
                 raise ValueError('FreeBSD original MD or GELI node remains after normal product close')
+            if filesystem == 'zfs' and not freebsd_vault_pool_exported(chain['zfs']['pool'], zfs_output):
+                raise ValueError('FreeBSD original GELI ZFS pool remains after normal product close')
             released = freebsd_storage_unreferenced(claim, query)
             state.update(status='closed', next_phase=index + 1, current_chain=None, release=released)
         elif action == 'retire':
@@ -271,6 +286,7 @@ def administrator_freebsd_fixture_source(*, configured_close=False, filesystem='
     source += '\n'.join(inspect.getsource(function) for function in
                         (save_record, freebsd_md_units, freebsd_md_backing, freebsd_fstat_empty, freebsd_geli_image_bytes,
                          bounded_regular_file, require_released_native_sessions, freebsd_storage_unreferenced,
+                         freebsd_vault_pool_exported,
                          freebsd_fixture_directories, freebsd_fixture_source, freebsd_fixture_operation))
     source += '''
 try:
