@@ -43,17 +43,18 @@ class StorageCommandControls(unittest.TestCase):
             self.assertNotIn('passphrase',closed)
             with self.assertRaises(ValueError):storage_helper_request(host,'close-verify',image,point,secret)
 
-    def test_distribution_create_selects_only_the_fixed_linux_filesystems(self):
-        for host, filesystem in (("ubuntu", "ufs1"), ("fedora", "ufs2")):
+    def test_create_selects_the_assigned_backend_and_inner_filesystem(self):
+        for host, backend, filesystem in (("ubuntu", "luks", "ufs1"), ("fedora", "luks", "ufs2"),
+                                          ("freebsd", "geli", "ufs1"), ("netbsd", "cgd", "ufs1")):
             base = (host, "/installed/lurker")
             paths = ("/private/image", "/fixture/mount")
             self.assertEqual(storage_cli_command(*base, "create", *paths, filesystem=filesystem),
-                             [base[1], "create", "--type", "luks", "--filesystem",
+                             [base[1], "create", "--type", backend, "--filesystem",
                               filesystem, paths[0], "0.5"])
             self.assertEqual(storage_cli_command(*base, "open-append", *paths, filesystem=filesystem),
                              storage_cli_command(*base, "open-append", *paths))
         with self.assertRaises(ValueError):
-            storage_cli_command("freebsd", "/installed/lurker", "create", *paths, filesystem="ufs1")
+            storage_cli_command("freebsd", "/installed/lurker", "create", *paths, filesystem="ext4")
 
     def test_luks1_block_file_create_keeps_both_cli_selections(self):
         binary, image, target = '/installed/lurker', '/private/image', '/fixture/mount'
