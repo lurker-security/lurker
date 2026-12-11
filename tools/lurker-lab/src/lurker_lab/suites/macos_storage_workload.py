@@ -17,9 +17,10 @@ from .payload_spec import payload_expectations
 
 PHASES = ('write', 'append', 'verify')
 ACCESS = ('macos-owner-payload-private', 'macos-unrelated-payload-denied', 'macos-filesystem-features-recorded')
+EXFAT_OWNER_CHECK = 'macos-owner-payload-match'
 
 
-def macos_storage_assertions():
+def macos_storage_assertions(*, filesystem=None):
     checks = []
     for phase in PHASES:
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
@@ -28,7 +29,8 @@ def macos_storage_assertions():
         if phase == 'write':
             checks.extend(assertion('namespace-' + action) for action in NAMESPACE_ACTIONS)
         if phase == 'verify':
-            checks.extend(assertion(name) for name in ACCESS)
+            owner_check = EXFAT_OWNER_CHECK if filesystem == 'exfat' else ACCESS[0]
+            checks.extend(assertion(name) for name in (owner_check, *ACCESS[1:]))
         checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
                        assertion(phase + '-detached')))
     return checks
@@ -69,11 +71,15 @@ def verify_macos_storage_access(lifecycle, mount, probe):
         snapshot = protected_payload_snapshot(guard, payloads, 'verify')
         owner, group = lifecycle.identity.uid, os.getgid()
         root = snapshot['root']
-        private = (root['uid'] == owner and root['gid'] == group and root['mode'] == 0o40700
-                   and all(item['uid'] == owner and item['gid'] == group and item['mode'] == 0o100600
-                           for item in snapshot['files'].values()))
+        files = snapshot['files'].values()
+        owned = (root['uid'] == owner and root['gid'] == group
+                 and all(item['uid'] == owner and item['gid'] == group for item in files))
+        private_modes = root['mode'] == 0o40700 and all(item['mode'] == 0o100600 for item in files)
         case.add_evidence('macos-owner-payload', snapshot)
-        case.check(ACCESS[0], snapshot['all_bytes_match'] and private)
+        exfat = mount['filesystem'] == 'exfat'
+        # Native exFAT reports mount-wide modes. The unrelated account still has to be denied.
+        owner_check = EXFAT_OWNER_CHECK if exfat else ACCESS[0]
+        case.check(owner_check, snapshot['all_bytes_match'] and owned and (exfat or private_modes))
         lifecycle.point = Path(lifecycle.mountpoint)
         denied = observe_unrelated_directory(lifecycle, pwd.getpwnam('nobody'), allow_root_read=True)
         case.check(ACCESS[1], denied and guard.check(writable=True) == mount)
