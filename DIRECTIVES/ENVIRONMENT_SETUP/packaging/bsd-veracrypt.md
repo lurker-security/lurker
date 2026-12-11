@@ -14,6 +14,12 @@ older static wx cache is reused only when its artifact hashes, compiler/OS/wx
 configuration and verified upstream build recipe still match. Its build prefix
 stays in place through `WX_BUILD_DIR`.
 
+On OpenBSD, configure the static wxWidgets base library with
+`--disable-secretstore`. Headless VeraCrypt uses its explicit credential
+input. The desktop secret service would add libsecret, GLib, and libffi to the
+runtime and fail the native package check. The configure flag is part of the
+wx build record, so the older wx build cannot satisfy this recipe.
+
 Build prerequisites are a native C/C++ compiler, GNU make, Python 3.11+, yasm,
 pkg-config, readelf/ldd/strip, FUSE2 headers and PC/SC headers. FreeBSD package
 names are `gmake yasm pkgconf fusefs-libs pcsc-lite libiconv`; OpenBSD has FUSE
