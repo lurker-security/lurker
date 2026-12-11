@@ -80,7 +80,7 @@ On DragonFly BSD, select `--suite regression` or `--suite dragonfly-platform`. R
 
 On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check the failed session archive and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
 
-OpenBSD CryFS still needs an R03 script.
+On OpenBSD, select `--suite regression`. The case opens installed CryFS on a private FFSv2 image and writes the fixed files as the login user. The administrator observer uses the original fixture transaction, mounted filesystem and root-owned CryFS journal to identify the worker and its monitor. It checks their native start times, root credentials and parent relationship before the fault. It runs the same cached-mount and failed-session checks as the other BSD cases. Reopen the original vault, append the fixed data and verify all five final hashes. The case requires an installed native package.
 On the shared Mac, select `--suite macos-preferences`. The suite records one policy block for each of gocryptfs, CryFS, and Cryptomator before it creates a fixture or starts a backend.
 
 ## R04 configured close
