@@ -1,20 +1,17 @@
 # Native build and installation cases
 
-Run B01–B06 when qualifying a build on each of the eleven hosts. Use the frozen checkout and the selected host recipe.
-Give each case its own receipt. Use the installed release for all subsequent product cases.
+Select the work by its objective. A **release** under test is the exact native package and the verified files that it installs. Record the package SHA-256. Use one verified installation per target for the selected product cases.
 
 ## What needs a build
 
-Use the test objective to select the work. If you already have the verified native package for the release under test, start with that package. If you need to make the release, build it once per target profile, then use it for all applicable product tests and retries.
-
 | Objective | Required work per target |
 | --- | --- |
-| Qualify source, build, packaging, and installation, or produce a new candidate | Run source checks B01–B03. Run one B04 release build and one B05 package and installation procedure. B04 also makes the DMG on macOS. Use the verified installation for all selected product cases. Run B06 once after those cases to test removal and reinstallation with the same package bytes. |
-| Test an installed release, add a product case, repeat a failure, or verify a test script change | Supply the manifest for the original verified native package. Verify the installed CLI, desktop, helper, and private backends required by the package profile. Install the saved package once if necessary. Run zero Lurker source checks, release builds, and package creation commands. |
+| Test an existing release, add cases, or repeat a test | Use the original verified native package. Verify the installed files. If the package is absent, install the saved bytes once before the first case. Run zero Lurker source checks, release builds, and package creation commands. |
+| Qualify source, build, packaging, and installation, or produce a new candidate | Run B01–B03 for the source checks. Run one B04 release build and one B05 package and installation procedure. B04 also makes the DMG on macOS. Use this installation for all selected product cases. After the cases, run B06 once to test removal and reinstallation with the same package bytes. Give each B-case its own receipt. |
 
-The B04 count measures release builds. B01 and B02 can also compile source for checks and tests. B05 verifies the native package and installed files. B06 checks removal and reinstallation with the original artifact. These stages provide evidence about producing and installing a release. A product case uses the resulting installation.
+A product case exercises the installed release. B01–B03 check source. B01 and B02 can also compile source for checks and tests. B04 counts the native release build. B05 checks the new package and installed files. B06 uses the original package to test the package cycle. A native probe that a product case compiles is part of that case.
 
-For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases. Prepare a new vault or mount for the next independent case. If a fault damaged a fixture, recover or retire that fixture. If a fault damaged the installation, use the same verified package to restore it before a later run. Stop affected cases when safe recovery or the installed file check fails.
+For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases. Recover or retire a damaged fixture before reusing its resources. If a fault damages the installation, restore it from the same verified package. Stop affected cases when safe recovery or the installed file check fails.
 
 ## Candidate reuse across runs
 
