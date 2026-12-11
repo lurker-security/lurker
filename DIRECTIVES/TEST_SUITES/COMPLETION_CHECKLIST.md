@@ -87,6 +87,10 @@ Stock DragonFly pilot `pilot-20261211T020113Z-93f19311` passed fourteen of fifte
 - [ ] Complete the normal package cycle on OpenBSD. Record the package digest, installed executable paths, case results, and final package state. Keep every result tied to its product and suite revisions.
 - [ ] Fix defects in the suite scripts. Report application defects against the tested Lurker revision. Keep a missing prerequisite, a failed product assertion, and invalid evidence distinct in the report.
 
+Stock Ubuntu built one DEB in pilot `pilot-20261211T183922Z-f8fce6fc` with product `1eed894b` and suite `22138b3e`. Suite `e21cd339` used that DEB to pass S03, S04 and L04 in `pilot-20261211T185515Z-e6dd3253`. It passed S03 again in `pilot-20261211T185941Z-c1c0f1dd`. Both later runs used the same package digest, recorded zero build cases, and reproduced their offline reports.
+
+Stock DragonFly BSD file pilot `pilot-20261211T190052Z-5a54f0d9` stopped both E11 cases at a test script error in the terminal observer. Suite `c5d9b7ce` corrected the observer. Both cases passed in `pilot-20261211T190550Z-c637a3d0` using the original native package for product `223bfa40`. The new run used the same package digest and recorded zero build cases. The earlier report keeps its failures and blocks.
+
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
 
 | Host | Pilot | Product | Suite |
