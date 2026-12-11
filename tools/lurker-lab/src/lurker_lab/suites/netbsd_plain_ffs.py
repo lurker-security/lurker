@@ -1,4 +1,4 @@
-"""Own one plain NetBSD FFS image for an installed directory case."""
+"""Own one plain NetBSD filesystem image for an installed directory case."""
 
 import fcntl
 import inspect
@@ -8,7 +8,9 @@ import platform
 import pwd
 import re
 import stat
+import subprocess
 import tempfile
+import time
 
 from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
@@ -16,7 +18,8 @@ from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
-from .mount_paths import mount_root_metadata
+from .linux_ntfs_identity import decode_ntfs_boot_sector
+from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .netbsd_cgd_chain import vnode_backing_identity
 from .netbsd_ffs_identity import ffs_superblock_identity
@@ -28,6 +31,8 @@ from .netbsd_storage_release import netbsd_storage_released
 
 NETBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/netbsd-plain-ffs'
 NETBSD_PLAIN_FFS_BYTES = 512 * 1024**2
+NETBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ntfs')
+NETBSD_PLAIN_NTFS = 'puffs|perfuse|fuseblk'
 
 
 def plain_ffs_vnode_idle(unit, output):
@@ -46,10 +51,11 @@ def plain_ffs_mount(claim, output):
         raise ValueError('NetBSD plain FFS fixture has an unexpected nested mount')
     if not selected:
         return None
+    native_type = NETBSD_PLAIN_NTFS if claim.get('filesystem') == 'ntfs' else 'ffs'
     if (len(selected) != 1 or selected[0]['target'] != target or selected[0]['source'] != source
-            or selected[0]['type'] != 'ffs' or 'read-only' in selected[0]['flags']
+            or selected[0]['type'] != native_type or 'read-only' in selected[0]['flags']
             or claim.get('filesystem') == 'ufs1' and 'log' not in selected[0]['flags']):
-        raise ValueError('NetBSD plain FFS mount differs from the assigned writable vnode')
+        raise ValueError('NetBSD plain mount differs from the assigned writable vnode')
     return selected[0]
 
 
@@ -81,17 +87,56 @@ def plain_ffs_observation(claim, mount, output):
     return {'vnode': vnode, 'mount': mount, 'root': root, 'superblock': superblock}
 
 
+def plain_ntfs_observation(claim, mount, output):
+    vnode = plain_ffs_vnode(claim)
+    raw = '/dev/r' + claim['unit'] + 'd'
+    block = Path('/dev/' + claim['unit'] + 'd').lstat()
+    if (mount is None or not stat.S_ISBLK(block.st_mode) or block.st_uid != 0 or block.st_mode & 0o022
+            or output(['/usr/sbin/fstyp', '-u', raw]) != 'ntfs\n'):
+        raise ValueError('NetBSD plain NTFS lacks its mounted vnode or native filesystem')
+    target = claim['mountpoint']
+    descriptor = open_mount_directory(target)
+    try:
+        root = mount_root_metadata(os.fstat(descriptor))
+        if (root['uid'], root['gid'], root['mode']) != (claim['lock']['uid'], claim['gid'], 0o40700):
+            raise ValueError('NetBSD plain NTFS requires its private login root')
+        raw_fd = os.open(raw, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        try:
+            held = os.fstat(raw_fd)
+            if (not stat.S_ISCHR(held.st_mode) or held.st_uid != 0 or held.st_mode & 0o022
+                    or os.minor(held.st_rdev) != os.minor(block.st_rdev)
+                    or not os.path.samestat(held, Path(raw).lstat())):
+                raise ValueError('NetBSD plain NTFS boot sector requires the original raw vnode')
+            superblock = decode_ntfs_boot_sector(os.pread(raw_fd, 512, 0), claim['source']['bytes'])
+        finally:
+            os.close(raw_fd)
+        if (superblock['sector_bytes'] != 512 or root != mount_root_metadata(Path(target).lstat())
+                or plain_ffs_vnode(claim) != vnode or plain_ffs_mount(claim, output(['/sbin/mount'])) != mount):
+            raise ValueError('NetBSD plain NTFS identity changed during observation')
+        return {'vnode': vnode, 'mount': mount, 'root': root, 'superblock': superblock}
+    finally:
+        os.close(descriptor)
+
+
 def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
-    if (filesystem not in ('ufs1', 'ufs2') or platform.system() != 'NetBSD' or platform.machine() not in {'amd64', 'x86_64'}
+    if (filesystem not in NETBSD_PLAIN_BACKINGS or platform.system() != 'NetBSD' or platform.machine() not in {'amd64', 'x86_64'}
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['action'] not in ('prepare', 'observe', 'retire')):
-        raise ValueError('NetBSD plain FFS requires its fixed native fixture action')
+        raise ValueError('NetBSD plain backing requires its fixed native fixture action')
     owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
-    prefix = Path(NETBSD_PLAIN_FFS_BASE) / transaction
+    ntfs = filesystem == 'ntfs'
+    base = Path(NETBSD_PLAIN_FFS_BASE)
+    prefix = (base.with_name('netbsd-plain-ntfs') if ntfs else base) / transaction
     if action == 'prepare':
+        if ntfs:
+            tool = str(root_path('/sbin/sysctl'))
+            socket = subprocess.run([tool, '-n', 'kern.sbmax'], stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+            if (socket.returncode != 0 or socket.stderr or re.fullmatch(rb'[0-9]{1,18}\n', socket.stdout) is None
+                    or int(socket.stdout) < 4194304):
+                raise ValueError('NetBSD plain NTFS requires the host socket buffer limit')
         space = os.statvfs(prefix.parent.parent)
         free = space.f_bavail * space.f_frsize
         if free < NETBSD_PLAIN_FFS_BYTES:
@@ -125,6 +170,7 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
         def idle(unit):
             return plain_ffs_vnode_idle(unit, output(['/usr/sbin/vndconfig', '-l', unit]))
 
+        observe = plain_ntfs_observation if ntfs else plain_ffs_observation
         claim_path, mounted_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
         if action == 'prepare':
             unit = next((name for name in device_units('vnd') if idle(name)), None)
@@ -141,17 +187,32 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source,
                      'source_parent': str(journal), 'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat()),
                      'gid': pwd.getpwuid(owner['uid']).pw_gid, 'unit': unit}
-            if filesystem == 'ufs1':
+            if filesystem != 'ufs2':
                 claim['filesystem'] = filesystem
             save_record(claim_path, claim)
-            output(['/sbin/newfs', '-F', '-O', filesystem[-1], '-S', '512', '-s', str(NETBSD_PLAIN_FFS_BYTES // 512),
-                    '-b', '32768', '-f', '4096', str(image)])
+            if ntfs:
+                tool = str(root_path('/usr/pkg/sbin/mkntfs'))
+                if query([tool, '-F', '-Q', str(image)])['exit'] != 0:
+                    raise ValueError('NetBSD plain NTFS format failed')
+            else:
+                output(['/sbin/newfs', '-F', '-O', filesystem[-1], '-S', '512', '-s', str(NETBSD_PLAIN_FFS_BYTES // 512),
+                        '-b', '32768', '-f', '4096', str(image)])
             if storage_source_record(image.lstat()) != source or not idle(unit):
                 raise ValueError('NetBSD image or unallocated vnode changed before attach')
             output(['/usr/sbin/vndconfig', '-c', unit, str(image)])
             plain_ffs_vnode(claim)
-            options = ['-o', 'log'] if filesystem == 'ufs1' else []
-            output(['/sbin/mount', '-t', 'ffs', *options, '/dev/' + unit + 'd', str(backing)])
+            device = '/dev/' + unit + 'd'
+            if ntfs:
+                tool = str(root_path('/usr/pkg/bin/ntfs-3g'))
+                options = f"rw,uid={owner['uid']},gid={claim['gid']},umask=077"
+                if query([tool, '-o', options, device, str(backing)])['exit'] != 0:
+                    raise ValueError('NetBSD plain NTFS mount failed')
+                deadline = time.monotonic() + 5
+                while plain_ffs_mount(claim, output(['/sbin/mount'])) is None and time.monotonic() < deadline:
+                    time.sleep(0.1)
+            else:
+                options = ['-o', 'log'] if filesystem == 'ufs1' else []
+                output(['/sbin/mount', '-t', 'ffs', *options, device, str(backing)])
         else:
             claim = load_json(root_path(claim_path, single=True).read_bytes())
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
@@ -165,7 +226,7 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
         directory = backing / 'data'
         if action == 'retire':
             if observed is not None:
-                current = plain_ffs_observation(claim, observed, output)
+                current = observe(claim, observed, output)
                 if mounted_path.exists() and load_json(root_path(mounted_path, single=True).read_bytes())['backing'] != current:
                     raise ValueError('NetBSD plain FFS native backing changed before close')
                 output(['/sbin/umount', str(backing)])
@@ -184,11 +245,12 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             result = {'schema': 1, 'transaction': transaction, 'status': 'retired', 'release': release}
             save_record(retired_path, result)
         else:
-            current = plain_ffs_observation(claim, observed, output)
+            current = observe(claim, observed, output)
             if action == 'prepare':
                 directory.mkdir(mode=0o700)
-                os.chown(directory, owner['uid'], claim['gid'])
-                directory.chmod(0o700)
+                if not ntfs:
+                    os.chown(directory, owner['uid'], claim['gid'])
+                    directory.chmod(0o700)
             data = mount_root_metadata(directory.lstat())
             if ((data['uid'], data['gid'], data['mode']) != (owner['uid'], claim['gid'], 0o40700)
                     or data['device'] != current['root']['device']):
@@ -206,16 +268,17 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
 
 
 def administrator_netbsd_plain_ffs_source(filesystem='ufs2'):
-    if filesystem not in ('ufs1', 'ufs2'):
-        raise ValueError('Plain NetBSD backing requires FFSv1 or FFSv2')
-    source = ('import fcntl,json,os,platform,pwd,re,stat,struct,sys,tempfile,time\n'
+    if filesystem not in NETBSD_PLAIN_BACKINGS:
+        raise ValueError('Plain NetBSD backing requires FFSv1, FFSv2, or NTFS')
+    source = ('import fcntl,json,os,platform,pwd,re,stat,struct,subprocess,sys,tempfile,time\n'
               'from pathlib import Path\n_probe_children=[]\n')
     source += f'NETBSD_PLAIN_FFS_BASE={NETBSD_PLAIN_FFS_BASE!r}\nNETBSD_PLAIN_FFS_BYTES={NETBSD_PLAIN_FFS_BYTES}\n'
+    source += f'NETBSD_PLAIN_BACKINGS={NETBSD_PLAIN_BACKINGS!r}\nNETBSD_PLAIN_NTFS={NETBSD_PLAIN_NTFS!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query, netbsd_fixture_query, bsd_active_references,
-                 parse_native_mounts, storage_source_record, mount_root_metadata, vnode_backing_identity, device_units,
+                 parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, vnode_backing_identity, device_units,
                  ffs_superblock_identity, netbsd_storage_released, plain_ffs_vnode_idle, plain_ffs_mount,
-                 plain_ffs_vnode, plain_ffs_observation, netbsd_plain_ffs_operation)
+                 plain_ffs_vnode, plain_ffs_observation, decode_ntfs_boot_sector, plain_ntfs_observation, netbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += f'''
 try:
