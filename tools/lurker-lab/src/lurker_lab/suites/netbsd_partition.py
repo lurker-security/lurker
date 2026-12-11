@@ -12,7 +12,7 @@ import subprocess
 from uuid import UUID
 
 from .bsd_mounts import parse_native_mounts
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_HAMMER2_MIN_BYTES
 from .netbsd_guard import root_path
 
 
@@ -141,6 +141,8 @@ def assigned_partition(assignment, *, mounted_on=None, filesystem='ufs2'):
                 raise ValueError('the assigned FFS data wedge lacks usable CGD geometry')
             if disklabel and (sector != 512 or blocks > 0xffffffff):
                 raise ValueError('the CGD disklabel requires a bounded wedge with 512-byte sectors')
+            if filesystem == 'hammer2' and size < CGD_HAMMER2_MIN_BYTES:
+                raise ValueError('the assigned HAMMER2 wedge needs at least 1025 MiB')
             selected.append({'source': '/dev/' + wedge, 'raw': raw, 'partition_uuid': str(partition_uuid),
                              'index': index, 'offset_bytes': offset * sector, 'length_bytes': size, 'sector_bytes': sector})
         if len(selected) != 1:
@@ -166,10 +168,12 @@ def assigned_partition(assignment, *, mounted_on=None, filesystem='ufs2'):
             mappings.remove(row)
             mapped_path = '/dev/' + unit + ('a' if disklabel else 'd')
             provider_paths = {'/dev/' + unit + suffix for suffix in 'abcdefghijklmnop'}
-            expected_mounts = [mount for mount in mounts if mount['target'] == mounted_on or mount['source'] in provider_paths]
+            expected_source = mapped_path + ('@DATA' if filesystem == 'hammer2' else '')
+            expected_mounts = [mount for mount in mounts if mount['target'] == mounted_on
+                               or mount['source'].partition('@')[0] in provider_paths]
             expected_type = CGD_DISKLABEL_MOUNTS.get(filesystem, 'ffs')
             if (len(expected_mounts) != 1 or expected_mounts[0]['target'] != mounted_on
-                    or expected_mounts[0]['source'] != mapped_path or expected_mounts[0]['type'] != expected_type
+                    or expected_mounts[0]['source'] != expected_source or expected_mounts[0]['type'] != expected_type
                     or 'read-only' in expected_mounts[0]['flags'] or (not disklabel and 'log' not in expected_mounts[0]['flags'])):
                 label = filesystem.upper() if disklabel else 'WAPBL'
                 raise ValueError(f'the original CGD mapping has no writable {label} mount at the assigned target')

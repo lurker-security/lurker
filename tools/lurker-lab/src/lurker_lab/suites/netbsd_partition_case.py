@@ -22,7 +22,7 @@ from .mounted_identity import MountGuard, mounted_mode_matches
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .native_probe import NativeProbeTimeout
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, require_netbsd_hammer2_tools
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_partition_fixture import administrator_wedge_source
 from .payload_inputs import load_payload_inputs
@@ -129,7 +129,7 @@ class NetBsdPartitionCase:
             snapshot = protected_payload_snapshot(guard, inputs, 'verify')
             root = mount['root']
             disklabel = self.filesystem in CGD_DISKLABEL_MOUNTS
-            file_mode = 0o100700 if disklabel else 0o100600
+            file_mode = 0o100700 if self.filesystem in {'ntfs', 'fat32'} else 0o100600
             private = all(item['uid'] == root['uid'] and item['gid'] == root['gid']
                           and mounted_mode_matches(mount, item['mode'], file_mode)
                           for item in snapshot['files'].values())
@@ -169,7 +169,7 @@ class NetBsdPartitionCase:
             self.mapping = (observed or {}).get('mapping')
             mount = self.probe.read_mount(self.mountpoint) if self.mapping else {}
             filesystem = {name: value for name, value in (self.mapping or {}).get(inner, {}).items() if name != 'raw_partition'}
-            case.check(phase + '-original-wedge-mounted', self.mapping is not None and mount['source'] == self.mapping['path']
+            case.check(phase + '-original-wedge-mounted', self.mapping is not None and mount['source'] == self.mapping['mount']['source']
                        and mount['filesystem'] == native_filesystem and mount['readonly'] is False
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
                        and mounted_mode_matches(mount, mount['root']['mode'], 0o40700)
@@ -230,6 +230,8 @@ def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignm
     if filesystem == 'ntfs':
         from .netbsd_ntfs_case import admit_ntfs
         admit_ntfs(case, fixture.environment)
+    if filesystem == 'hammer2':
+        require_netbsd_hammer2_tools(case)
     payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, before = capture_storage(case, inputs, identity, fixture.environment, 'storage-before')
     if before.get('valid') is not True:

@@ -118,6 +118,29 @@ class NetBsdPartitionControls(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'no writable'):
                         assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem=filesystem)
 
+    def test_hammer2_checks_wedge_capacity_and_binds_the_data_mount_to_the_original_slice(self):
+        with self.assertRaisesRegex(ValueError, 'at least 1025 MiB'):
+            assigned_partition(ASSIGNMENT, filesystem='hammer2')
+
+        blocks = 1032 * 2048
+        self.native['/sbin/atactl', '/dev/rwd0d', 'identify'] = ATA.replace('2097152', '4194304')
+        self.native['/sbin/gpt', 'show', '-g', '/dev/rwd0d'] = GPT.replace('1048576', str(blocks)).replace('2097151', '4194303')
+        wedge = self.native['/sbin/dkctl', '/dev/rdk2', 'getwedgeinfo']
+        self.native['/sbin/dkctl', '/dev/rdk2', 'getwedgeinfo'] = wedge.replace('1048576', str(blocks))
+        self.native['/sbin/dkctl', '/dev/rdk2', 'getgeometry'] = f'/dev/rdk2: {blocks * 512} bytes in {blocks} blocks of 512 bytes\n'
+        assignment = ASSIGNMENT | {'bytes': 2 * 1024**3}
+        self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: dk2 aes-xts \n'
+        root = self.native['/sbin/mount',]
+        row = '/dev/cgd0a@DATA on /fixture type hammer2 (local)\n'
+        self.native['/sbin/mount',] = root + row
+        mapping = assigned_partition(assignment, mounted_on='/fixture', filesystem='hammer2')['mapping']
+        self.assertEqual((mapping['path'], mapping['mount']['source']), ('/dev/cgd0a', '/dev/cgd0a@DATA'))
+        for wrong in (row.replace('@DATA', '@OTHER'), row.replace('(local)', '(read-only, local)'),
+                      row + row.replace('a@DATA on /fixture', 'b@DATA on /other')):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, 'no writable HAMMER2'):
+                self.native['/sbin/mount',] = root + wrong
+                assigned_partition(assignment, mounted_on='/fixture', filesystem='hammer2')
+
     def test_administrator_fixture_rejects_an_unbound_native_request(self):
         program = administrator_wedge_source()
         result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{"source":"/dev/dk1"}',
@@ -143,7 +166,7 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertIn(ffs1['key'], storage_scope_keys('netbsd'))
         self.assertEqual(ffs1['assertions'], lifecycle['assertions'])
         self.assertIn("filesystem='ufs1'", administrator_wedge_source('ufs1'))
-        for filesystem in ('ntfs', 'fat32'):
+        for filesystem in ('ntfs', 'fat32', 'hammer2'):
             recipe = netbsd_partition_recipe('V01', filesystem=filesystem)
             self.assertIn(recipe['key'], storage_scope_keys('netbsd'))
             self.assertEqual(recipe['parameters']['filesystem'], filesystem)

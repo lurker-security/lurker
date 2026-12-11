@@ -24,7 +24,7 @@ from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_zfs_identity import decode_zfs_pool
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
-from .netbsd_cgd_chain import vnode_backing_identity
+from .netbsd_cgd_chain import NETBSD_HAMMER2_TOOLS, vnode_backing_identity
 from .netbsd_ffs_identity import ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
@@ -40,8 +40,6 @@ NETBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'ntfs', 'hammer2', 'zfs')
 NETBSD_PLAIN_NTFS = 'puffs|perfuse|fuseblk'
 NETBSD_PLAIN_EXT4_FORMAT = ('/usr/pkg/sbin/mke2fs', '-t', 'ext4', '-F', '-b', '4096', '-O', '^64bit,^metadata_csum,^orphan_file')
 NETBSD_PLAIN_EXT4_MOUNT = '/usr/pkg/bin/fuse-ext2'
-NETBSD_PLAIN_HAMMER2_TOOLS = ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2',
-                             '/usr/local/sbin/hammer2')
 NETBSD_PLAIN_ZFS_TOOLS = ('/sbin/zpool', '/sbin/zfs', '/sbin/mount_zfs')
 
 
@@ -161,7 +159,7 @@ def plain_native_observation(claim, mount, output):
         if claim['filesystem'] == 'zfs':
             facts = netbsd_zfs_pool(claim, output, mounted=True)
         else:
-            tool = [NETBSD_PLAIN_HAMMER2_TOOLS[2], '-s', target]
+            tool = [NETBSD_HAMMER2_TOOLS[2], '-s', target]
             facts = {'filesystem': 'hammer2', 'pfs_fsid': output([*tool, 'pfs-fsid', 'DATA']).strip(),
                      'cluster_uuid': output([*tool, 'pfs-clid', 'DATA']).strip()}
         if facts != claim['data'] or (root['uid'], root['mode']) != (0, 0o40755):
@@ -286,7 +284,7 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                 while plain_ffs_mount(claim, output(['/sbin/mount'])) is None and time.monotonic() < deadline:
                     time.sleep(0.1)
             elif hammer2:
-                formatter, mounter, _ = NETBSD_PLAIN_HAMMER2_TOOLS
+                formatter, mounter, _ = NETBSD_HAMMER2_TOOLS
                 claim['data'] = plain_hammer2_data(output([formatter, '-L', 'DATA', '-s', '1g', device]))
                 if plain_ffs_vnode(claim) != vnode:
                     raise ValueError('NetBSD HAMMER2 vnode changed during format')
@@ -373,7 +371,7 @@ def administrator_netbsd_plain_ffs_source(filesystem='ufs2'):
     source += f'NETBSD_PLAIN_BACKINGS={NETBSD_PLAIN_BACKINGS!r}\nNETBSD_PLAIN_NTFS={NETBSD_PLAIN_NTFS!r}\n'
     source += f'NETBSD_PLAIN_EXT4_FORMAT={NETBSD_PLAIN_EXT4_FORMAT!r}\nNETBSD_PLAIN_EXT4_MOUNT={NETBSD_PLAIN_EXT4_MOUNT!r}\n'
     source += f'NETBSD_PLAIN_HAMMER2_BYTES={NETBSD_PLAIN_HAMMER2_BYTES}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
-    source += f'NETBSD_PLAIN_HAMMER2_TOOLS={NETBSD_PLAIN_HAMMER2_TOOLS!r}\n'
+    source += f'NETBSD_HAMMER2_TOOLS={NETBSD_HAMMER2_TOOLS!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query, netbsd_fixture_query, bsd_active_references,
                  parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, vnode_backing_identity, device_units,

@@ -8,7 +8,7 @@ from .catalog import assertion
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .mounted_identity import mounted_mode_matches
 from .mounted_namespace import protected_payload_snapshot
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_FILE_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .payload_inputs import load_payload_inputs
 from .schema import case_key
 from .storage_commands import netbsd_cgd_hammer2_size
@@ -23,7 +23,7 @@ def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')
     eligible = {'freebsd': {'ufs1', *FREEBSD_FUSE_FILESYSTEMS}, 'openbsd': {'ufs1'},
-                'netbsd': {'ufs1', *CGD_FILE_DISKLABEL_MOUNTS}, 'dragonflybsd': {'hammer2'}}
+                'netbsd': {'ufs1', *CGD_DISKLABEL_MOUNTS}, 'dragonflybsd': {'hammer2'}}
     if filesystem is not None and filesystem not in eligible.get(host, ()):
         raise ValueError('BSD V01 requires its assigned native filesystem')
     recipe = storage_smoke_recipe(host, 'S03')
@@ -35,8 +35,8 @@ def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
         key = key.replace('/' + parameters['profile']['filesystem'] + '/', '/' + filesystem + '/')
         parameters.update(filesystem_option=filesystem, create_selection='explicit-native-cli')
         parameters['profile']['filesystem'] = filesystem
-        if host == 'netbsd' and filesystem in CGD_FILE_DISKLABEL_MOUNTS:
-            parameters['profile']['native_filesystem'] = CGD_FILE_DISKLABEL_MOUNTS[filesystem]
+        if host == 'netbsd' and filesystem in CGD_DISKLABEL_MOUNTS:
+            parameters['profile']['native_filesystem'] = CGD_DISKLABEL_MOUNTS[filesystem]
             if filesystem == 'hammer2':
                 parameters['profile'].update(netbsd_cgd_hammer2_size())
         elif host == 'freebsd' and filesystem in FREEBSD_FUSE_FILESYSTEMS:
@@ -90,7 +90,7 @@ def observe_bsd_file_lifecycle(case, fixture, input_directory):
         files = snapshot['files'].values()
         kind = case.recipe['parameters']['filesystem_option']
         file_modes = (0o100600,)
-        if identity.host_id == 'netbsd' and kind in CGD_DISKLABEL_MOUNTS:
+        if identity.host_id == 'netbsd' and kind in {'ntfs', 'fat32'}:
             file_modes = (0o100700,)
         elif identity.host_id == 'freebsd' and kind in FREEBSD_FUSE_FILESYSTEMS:
             file_modes = (0o100600, 0o100700)

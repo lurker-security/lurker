@@ -19,9 +19,9 @@ from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .linux_ntfs_identity import decode_ntfs_boot_sector
-from .netbsd_cgd_chain import (CGD_FILE_DISKLABEL_MOUNTS, CGD_HAMMER2_FILE_MIB, cgd_backing_unit, cgd_hammer2_identity,
-                               cgd_partition_identity, cgd_source_chain, disklabel_mount_record, observe_mounted_cgd,
-                               vnode_backing_identity)
+from .netbsd_cgd_chain import (CGD_DISKLABEL_MOUNTS, CGD_HAMMER2_FILE_MIB, CGD_HAMMER2_MIN_BYTES, cgd_backing_unit,
+                               cgd_hammer2_identity, cgd_partition_identity, cgd_source_chain, disklabel_mount_record,
+                               observe_mounted_cgd, vnode_backing_identity)
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters, read_cgd_sidecar
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
@@ -72,7 +72,7 @@ def netbsd_fixture_source(claim):
             size = CGD_HAMMER2_FILE_MIB * 1024**2 if claim.get('filesystem') == 'hammer2' else 512 * 1024**2
             if (image["uid"], image["gid"], image["mode"], image["links"], image["bytes"]) != (uid, gid, 0o100600, 1, size):
                 raise ValueError("NetBSD fixture image is not the expected private caller-owned file")
-            verifier = 'disklabel' if claim.get('filesystem') in CGD_FILE_DISKLABEL_MOUNTS else 'ffs'
+            verifier = 'disklabel' if claim.get('filesystem') in CGD_DISKLABEL_MOUNTS else 'ffs'
             sidecar = read_cgd_sidecar(parent, "image", uid, gid, verification=verifier)
             if image != storage_source_record(os.stat("image", dir_fd=parent, follow_symlinks=False)):
                 raise ValueError("NetBSD fixture image pathname changed during observation")
@@ -126,7 +126,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False):
     if ffs1 != (filesystem == "ufs1") or ffs1 and configured_close:
         raise ValueError("NetBSD fixture requires its planned filesystem")
     if "filesystem" in request:
-        if filesystem not in {'ufs1', *CGD_FILE_DISKLABEL_MOUNTS} or configured_close:
+        if filesystem not in {'ufs1', *CGD_DISKLABEL_MOUNTS} or configured_close:
             raise ValueError("NetBSD fixture requires its planned filesystem")
         expected_fields.add("filesystem")
     if action.startswith("observe-open-") or action == "observe-payload":
@@ -215,7 +215,7 @@ def netbsd_fixture_operation(request, *, configured_close=False, ffs1=False):
         elif opening:
             netbsd_fixture_source(claim)
             chain = observe_mounted_cgd(claim, request["expected_mount"], query, filesystem=filesystem)
-            if filesystem not in CGD_FILE_DISKLABEL_MOUNTS:
+            if filesystem not in CGD_DISKLABEL_MOUNTS:
                 fs_id = chain["ffs"]["filesystem_id"]
                 if state["ffs_id"] is not None and state["ffs_id"] != fs_id:
                     version = "FFSv1" if filesystem == "ufs1" else "FFSv2"
@@ -263,8 +263,9 @@ def administrator_netbsd_fixture_source(*, configured_close=False, ffs1=False):
                         ("NETBSD_FIXTURE_PHASES", NETBSD_FIXTURE_PHASES), ("CONFIGURED_CLOSE", configured_close),
                         ("FFS1", ffs1)):
         source += name + " = " + repr(value) + "\n"
-    source += f'CGD_PARAMETERS = re.compile({CGD_PARAMETERS.pattern!r})\nCGD_FILE_DISKLABEL_MOUNTS = {CGD_FILE_DISKLABEL_MOUNTS!r}\n'
+    source += f'CGD_PARAMETERS = re.compile({CGD_PARAMETERS.pattern!r})\nCGD_DISKLABEL_MOUNTS = {CGD_DISKLABEL_MOUNTS!r}\n'
     source += f'CGD_HAMMER2_FILE_MIB = {CGD_HAMMER2_FILE_MIB}\nHAMMER2_UUID = {HAMMER2_UUID!r}\n'
+    source += f'CGD_HAMMER2_MIN_BYTES = {CGD_HAMMER2_MIN_BYTES}\n'
     source += "\n".join(inspect.getsource(function) for function in (
         unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner, save_record,
         NativeProbeTimeout, native_query, bsd_active_references,

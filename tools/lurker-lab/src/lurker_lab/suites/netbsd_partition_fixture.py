@@ -14,7 +14,8 @@ from .bundles import load_json
 from .fat32_identity import decode_fat32_boot_sector
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
-from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, cgd_partition_identity
+from .hammer2_data import HAMMER2_UUID
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, CGD_HAMMER2_MIN_BYTES, cgd_hammer2_identity, cgd_partition_identity
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters
 from .netbsd_ffs_identity import ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
@@ -106,14 +107,17 @@ def wedge_fixture(request, *, filesystem='ufs2'):
         raw = '/dev/r' + unit + ('a' if disklabel else 'd')
         device = node_identity(mapping['path'], block=True)
         raw_device = node_identity(raw)
-        if ((filesystem != 'ntfs' and identity.st_dev != device['rdev'])
+        if ((filesystem not in {'ntfs', 'hammer2'} and identity.st_dev != device['rdev'])
                 or os.minor(device['rdev']) != os.minor(raw_device['rdev'])):
             raise ValueError('the mounted device differs from its native CGD nodes')
         if disklabel:
             raw_info = Path(raw).lstat()
             if (raw_info.st_dev, raw_info.st_ino, raw_info.st_rdev) != tuple(raw_device[name] for name in ('device', 'inode', 'rdev')):
                 raise ValueError('the mounted disklabel slice changed before observation')
-            mapping[filesystem] = cgd_partition_identity(raw, raw_info, partition['length_bytes'], filesystem)
+            mapping[filesystem] = cgd_partition_identity(raw, raw_info, partition['length_bytes'], filesystem,
+                                                         mountpoint=str(target), output=lambda argv: native_output(*argv))
+            if mount_root_metadata(target.lstat()) != mount_root_metadata(identity):
+                raise ValueError('the mounted CGD root changed during observation')
         else:
             mapping['ffs'] = ffs_superblock_identity(native_output('/usr/sbin/dumpfs', '-s', raw), raw, filesystem=filesystem)
     if action == 'retire':
@@ -164,11 +168,12 @@ def administrator_wedge_source(filesystem='ufs2'):
               f'DISK={DISK!r}\nWEDGE={WEDGE!r}\nMAX_BYTES={MAX_BYTES!r}\nBASE={BASE!r}\n'
               f'ACTIONS={ACTIONS!r}\nPAYLOAD_DIRECTORY={PAYLOAD_DIRECTORY!r}\n'
               f'CGD_DISKLABEL_MOUNTS={CGD_DISKLABEL_MOUNTS!r}\n'
+              f'CGD_HAMMER2_MIN_BYTES={CGD_HAMMER2_MIN_BYTES}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
               f'CGD_PARAMETERS=re.compile({CGD_PARAMETERS.pattern!r})\n')
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  parse_native_mounts, wedge_extent, wedge_geometry, ata_identity, gpt_data_partition,
                  native_output, node_identity, assigned_partition, cgd_parameters, ffs_superblock_identity,
-                 decode_fat32_boot_sector, decode_ntfs_boot_sector, cgd_partition_identity,
+                 decode_fat32_boot_sector, decode_ntfs_boot_sector, cgd_hammer2_identity, cgd_partition_identity,
                  mount_root_metadata, open_mount_directory, drop_control_user, bsd_access_record,
                  wedge_parameters, wedge_fixture)
     source += '\n'.join(inspect.getsource(function) for function in functions)

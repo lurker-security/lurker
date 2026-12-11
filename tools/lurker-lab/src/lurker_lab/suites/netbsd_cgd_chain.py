@@ -17,9 +17,18 @@ from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import root_path
 
 
-CGD_DISKLABEL_MOUNTS = {'ntfs': 'puffs|perfuse|fuseblk', 'fat32': 'msdos'}
-CGD_FILE_DISKLABEL_MOUNTS = CGD_DISKLABEL_MOUNTS | {'hammer2': 'hammer2'}
+CGD_DISKLABEL_MOUNTS = {'ntfs': 'puffs|perfuse|fuseblk', 'fat32': 'msdos', 'hammer2': 'hammer2'}
 CGD_HAMMER2_FILE_MIB = 1032
+CGD_HAMMER2_MIN_BYTES = 1025 * 1024**2
+NETBSD_HAMMER2_TOOLS = ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2', '/usr/local/sbin/hammer2')
+
+
+def require_netbsd_hammer2_tools(case):
+    try:
+        if not all(os.access(root_path(tool), os.X_OK) for tool in NETBSD_HAMMER2_TOOLS):
+            raise ValueError('NetBSD HAMMER2 requires executable native tools')
+    except (OSError, ValueError) as error:
+        case.block('setup', {'capability': 'netbsd.hammer2-tools', 'problem': str(error)})
 
 
 def cgd_backing_unit(output, unit):
@@ -70,7 +79,7 @@ def cgd_source_chain(output, unit, source):
 
 
 def disklabel_mount_record(rows, descriptor, filesystem):
-    expected_type = CGD_FILE_DISKLABEL_MOUNTS[filesystem]
+    expected_type = CGD_DISKLABEL_MOUNTS[filesystem]
     matches = [row for row in rows if row["target"] == descriptor["mountpoint"]]
     if (descriptor["system"] != "NetBSD" or descriptor["filesystem"] != expected_type
             or descriptor["fsid_authority"] != "descriptor" or descriptor["readonly"] is not False
@@ -84,6 +93,8 @@ def disklabel_mount_record(rows, descriptor, filesystem):
 
 
 def cgd_hammer2_identity(boot, raw, provider_bytes, mountpoint, output):
+    if provider_bytes < CGD_HAMMER2_MIN_BYTES:
+        raise ValueError('NetBSD HAMMER2 CGD provider needs at least 1025 MiB')
     if len(boot) != 512 or int.from_bytes(boot[:8], 'little') not in {0x48414D3205172011, 0x11201705324D4148}:
         raise ValueError('NetBSD CGD slice lacks the native HAMMER2 volume signature')
     whole = raw[:-1] + 'd'
@@ -106,7 +117,7 @@ def cgd_hammer2_identity(boot, raw, provider_bytes, mountpoint, output):
 
 
 def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpoint=None, output=None):
-    if (filesystem not in CGD_FILE_DISKLABEL_MOUNTS or type(provider_bytes) is not int
+    if (filesystem not in CGD_DISKLABEL_MOUNTS or type(provider_bytes) is not int
             or not 64 * 1024**2 <= provider_bytes <= 0xffffffff * 512 or provider_bytes % 512
             or not stat.S_ISCHR(raw_info.st_mode) or raw_info.st_uid != 0 or raw_info.st_mode & 0o022
             or re.fullmatch(r'/dev/rcgd(?:0|[1-9][0-9]{0,4})a', raw) is None):
@@ -143,7 +154,7 @@ def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem, *, mountpo
 
 def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     """Bind the caller descriptor and native mount to the original CGD vnode file."""
-    if filesystem not in {'ffs', 'ufs1', *CGD_FILE_DISKLABEL_MOUNTS}:
+    if filesystem not in {'ffs', 'ufs1', *CGD_DISKLABEL_MOUNTS}:
         raise ValueError("NetBSD fixture requires its planned inner filesystem")
     if descriptor["mountpoint"] != claim["mountpoint"]:
         raise ValueError("NetBSD caller descriptor changed the original fixture path")

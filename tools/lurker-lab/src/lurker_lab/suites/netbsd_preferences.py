@@ -16,10 +16,11 @@ from .directory_preferences import (DirectoryPreferences, case_sessions, directo
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .netbsd_cryfs_mapping import cryfs_mount_matches
+from .netbsd_cgd_chain import NETBSD_HAMMER2_TOOLS
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_ntfs_case import admit_ntfs
 from .netbsd_plain_ffs import (NETBSD_PLAIN_BACKINGS, NETBSD_PLAIN_EXT4_FORMAT, NETBSD_PLAIN_EXT4_MOUNT,
-                               NETBSD_PLAIN_HAMMER2_TOOLS, NETBSD_PLAIN_ZFS_TOOLS, administrator_netbsd_plain_ffs_source)
+                               NETBSD_PLAIN_ZFS_TOOLS, administrator_netbsd_plain_ffs_source)
 
 
 OPERATION = 'netbsd-preferences'
@@ -62,7 +63,7 @@ class NetBSDPreferences(DirectoryPreferences):
             self.sudo = identity.sudo
             self.admin = administrator_python()
             tools = {'ext4': (NETBSD_PLAIN_EXT4_FORMAT[0], NETBSD_PLAIN_EXT4_MOUNT),
-                     'hammer2': NETBSD_PLAIN_HAMMER2_TOOLS, 'zfs': NETBSD_PLAIN_ZFS_TOOLS}.get(self.filesystem, ())
+                     'hammer2': NETBSD_HAMMER2_TOOLS, 'zfs': NETBSD_PLAIN_ZFS_TOOLS}.get(self.filesystem, ())
             for tool in tools:
                 if not os.access(root_path(tool), os.X_OK):
                     raise ValueError(f'NetBSD {self.filesystem} backing requires executable native tools')

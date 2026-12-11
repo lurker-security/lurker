@@ -3,7 +3,7 @@
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
 from .linux_storage_identity import stable_linux_filesystem
-from .netbsd_cgd_chain import CGD_FILE_DISKLABEL_MOUNTS
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .storage_commands import TCRYPT_BLOCK_FILESYSTEMS
 
 SQLITE_PROFILES = ('installed-linux-sqlite-v1', 'installed-freebsd-sqlite-v1', 'installed-netbsd-sqlite-v1',
@@ -51,7 +51,7 @@ def storage_payload_profile(name):
         FREEBSD_KEYFILE: ('FreeBSD', 'freebsd-storage-fixtures', '/usr/local/bin/sudo', 'ufs', False),
         'installed-netbsd-storage-v1': ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         NETBSD_FFS1: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
-        **{name: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', CGD_FILE_DISKLABEL_MOUNTS[kind], False)
+        **{name: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', CGD_DISKLABEL_MOUNTS[kind], False)
            for name, kind in NETBSD_DISKLABEL_PROFILES.items()},
         NETBSD_CONFIGURED_CLOSE: ('NetBSD', 'netbsd-storage-fixtures', '/usr/pkg/bin/sudo', 'ffs', False),
         'installed-openbsd-storage-v1': ('OpenBSD', 'openbsd-storage-fixtures', '/usr/local/bin/sudo', 'ffs', False),
@@ -108,7 +108,7 @@ def stable_storage_chain(value):
     if value.get('system') == 'DragonFly':
         return value if isinstance(value.get('filesystem'), dict) else None
     if value.get('system') in {'FreeBSD', 'NetBSD', 'OpenBSD'}:
-        names = {'FreeBSD': set(FREEBSD_GELI_FILESYSTEMS), 'NetBSD': {'ffs', *CGD_FILE_DISKLABEL_MOUNTS},
+        names = {'FreeBSD': set(FREEBSD_GELI_FILESYSTEMS), 'NetBSD': {'ffs', *CGD_DISKLABEL_MOUNTS},
                  'OpenBSD': {'ffs'}}[value['system']]
         native = names & value.keys()
         if len(native) != 1 or not isinstance(value[next(iter(native))], dict) or 'btrfs' in value:
