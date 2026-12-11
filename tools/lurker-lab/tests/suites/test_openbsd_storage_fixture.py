@@ -5,11 +5,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lurker_lab.common.records import atomic_json
 from lurker_lab.suites import openbsd_storage_fixture as fixture
-from lurker_lab.suites.openbsd_plain_ffs import openbsd_plain_ffs_label
+from lurker_lab.suites.openbsd_plain_ffs import openbsd_plain_ffs_label, openbsd_plain_ntfs_daemon
 
 
 class OpenBSDStorageAuthorityTests(unittest.TestCase):
@@ -31,6 +31,21 @@ class OpenBSDStorageAuthorityTests(unittest.TestCase):
                     ready.replace('131072', '131073'), ready + '  b: 64 0 swap\n'):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 openbsd_plain_ffs_label('vnd0', bad, partitioned=True)
+
+    def test_plain_ntfs_writer_must_hold_the_original_vnode_and_mount(self):
+        block, mount = '/dev/vnd0c', '/private/backing'
+        options = 'rw,uid=1300,gid=1300,umask=077'
+        heading = 'USER CMD PID FD MOUNT INUM MODE R/W SZ|DV NAME\n'
+        writer = 'root ntfs-3g 8811 3 / 648102 brw-r----- rw vnd0c /dev/vnd0c\n'
+        command = f'0 /usr/local/bin/ntfs-3g -o {options} {block} {mount}\n'
+        native = Mock(side_effect=[heading + writer, command])
+        self.assertEqual(openbsd_plain_ntfs_daemon(block, mount, options, native), 8811)
+        native.assert_called_with(['/bin/ps', '-ww', '-p', '8811', '-o', 'uid=,args='])
+        for rows, argv in ((heading + writer + writer, command),
+                           (heading + writer.replace('rw', 'r'), command),
+                           (heading + writer, command.replace(mount, '/private/other'))):
+            with self.subTest(rows=rows, argv=argv), self.assertRaises(ValueError):
+                openbsd_plain_ntfs_daemon(block, mount, options, Mock(side_effect=[rows, argv]))
 
 
 class OpenBSDStorageFixtureTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""Own the plain OpenBSD FFS image used by the directory suite."""
+"""Own the plain OpenBSD backing image used by the directory suite."""
 
 import inspect
 
@@ -8,6 +8,7 @@ from .bsd_vnodes import bsd_active_references
 from .bundles import load_json
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, VNDIOCGET, ffs1_identity, ffs2_identity, node_identity,
@@ -20,6 +21,9 @@ from .openbsd_storage_fixture import openbsd_fixture_queries
 
 
 OPENBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/obsd-ffs'
+OPENBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ntfs')
+OPENBSD_NTFS_FORMAT = '/usr/local/sbin/mkntfs'
+OPENBSD_NTFS_MOUNT = '/usr/local/bin/ntfs-3g'
 PLAIN_FFS_BYTES = 64 * 1024**2
 PLAIN_FFS_SECTORS = PLAIN_FFS_BYTES // 512
 PLAIN_FFS_OFFSET = 64
@@ -37,6 +41,20 @@ def openbsd_plain_ffs_label(unit, output, *, partitioned):
     return output
 
 
+def openbsd_plain_ntfs_daemon(block, mountpoint, options, native):
+    heading, *rows = native(['/usr/bin/fstat', block]).splitlines()
+    fields = rows[0].split() if len(rows) == 1 else []
+    if (heading.split()[:4] != ['USER', 'CMD', 'PID', 'FD'] or len(fields) != 10
+            or fields[:2] != ['root', 'ntfs-3g'] or not fields[2].isascii()
+            or not fields[2].isdigit() or int(fields[2]) <= 0 or fields[-3] != 'rw' or fields[-1] != block):
+        raise ValueError('OpenBSD NTFS does not have one native writer for the original vnode')
+    pid = fields[2]
+    argv = native(['/bin/ps', '-ww', '-p', pid, '-o', 'uid=,args=']).split()
+    if argv != ['0', OPENBSD_NTFS_MOUNT, '-o', options, block, mountpoint]:
+        raise ValueError('OpenBSD NTFS writer does not serve the assigned mountpoint')
+    return int(pid)
+
+
 def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     import fcntl
     import os
@@ -47,7 +65,7 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     import stat
     import tempfile
 
-    if (filesystem not in ('ufs1', 'ufs2') or platform.system() != 'OpenBSD' or platform.machine() != 'amd64'
+    if (filesystem not in OPENBSD_PLAIN_BACKINGS or platform.system() != 'OpenBSD' or platform.machine() != 'amd64'
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
@@ -56,6 +74,10 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
     prefix = Path(OPENBSD_PLAIN_FFS_BASE) / transaction
+    ntfs = filesystem == 'ntfs'
+    expected_type = 'fuse' if ntfs else 'ffs'
+    gid = pwd.getpwuid(owner['uid']).pw_gid
+    options = f"rw,uid={owner['uid']},gid={gid},umask=077"
     if action == 'prepare':
         space = os.statvfs(prefix.parent.parent)
         free = space.f_bavail * space.f_frsize
@@ -110,8 +132,9 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             selected = [row for row in rows if row['target'] == str(backing) or row['source'] == block]
             if not selected:
                 return None
-            if (len(selected) != 1 or selected[0]['target'] != str(backing) or selected[0]['source'] != block
-                    or selected[0]['type'] != 'ffs' or 'read-only' in selected[0]['flags']):
+            if (len(selected) != 1 or selected[0]['target'] != str(backing)
+                    or selected[0]['source'] != ('fusefs' if ntfs else block)
+                    or selected[0]['type'] != expected_type or 'read-only' in selected[0]['flags']):
                 raise ValueError('OpenBSD backing mount differs from the assigned writable vnode')
             return selected[0]
 
@@ -122,16 +145,32 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             current = observe_openbsd_mount({'schema': 1, 'lock': owner, 'path': str(backing)})
             info = Path(block).lstat()
             if (not stat.S_ISBLK(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022
-                    or current['root']['device'] != info.st_rdev or current['root']['uid'] != 0
-                    or current['source'] != block or current['filesystem'] != 'ffs' or current['readonly']):
-                raise ValueError('OpenBSD plain FFS root differs from its writable native device')
-            read_superblock = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
-            superblock = read_superblock(unit, info.st_rdev, provider='vnd')
-            if superblock['filesystem_bytes'] > (PLAIN_FFS_SECTORS - PLAIN_FFS_OFFSET) * 512:
-                raise ValueError('OpenBSD FFS exceeds its assigned vnode partition')
+                    or current['source'] != mounted['source'] or current['filesystem'] != expected_type
+                    or current['readonly']):
+                raise ValueError('OpenBSD backing root differs from its writable native mount')
+            evidence = {}
+            if ntfs:
+                root = current['root']
+                if (root['uid'], root['gid'], root['mode']) != (owner['uid'], gid, 0o40700):
+                    raise ValueError('OpenBSD NTFS root is not private to the assigned login')
+                writer = openbsd_plain_ntfs_daemon(block, str(backing), options, native)
+                with raw_node('r' + unit + 'c') as (descriptor, raw):
+                    if os.minor(raw.st_rdev) != os.minor(info.st_rdev):
+                        raise ValueError('OpenBSD NTFS raw node differs from the mounted writer device')
+                    superblock = decode_ntfs_boot_sector(os.pread(descriptor, 512, 0), PLAIN_FFS_BYTES)
+                if superblock['sector_bytes'] != 512 or writer != openbsd_plain_ntfs_daemon(block, str(backing), options, native):
+                    raise ValueError('OpenBSD NTFS geometry or writer changed during observation')
+                evidence['writer_pid'] = writer
+            else:
+                if current['root']['device'] != info.st_rdev or current['root']['uid'] != 0:
+                    raise ValueError('OpenBSD plain FFS root differs from its writable native device')
+                read_superblock = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
+                superblock = read_superblock(unit, info.st_rdev, provider='vnd')
+                if superblock['filesystem_bytes'] > (PLAIN_FFS_SECTORS - PLAIN_FFS_OFFSET) * 512:
+                    raise ValueError('OpenBSD FFS exceeds its assigned vnode partition')
             if binding() != vnode or mounts() != mounted:
-                raise ValueError('OpenBSD plain FFS identity changed during observation')
-            return {'vnode': vnode, 'mount': current, 'superblock': superblock}
+                raise ValueError('OpenBSD backing identity changed during observation')
+            return {'vnode': vnode, 'mount': current, 'superblock': superblock, **evidence}
 
         claim_path, ready_path, retired_path = (journal / name for name in ('claim.json', 'ready.json', 'retired.json'))
         if action == 'prepare':
@@ -148,27 +187,36 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                 os.close(file)
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source, 'unit': unit,
                      'source_parent': str(journal), 'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat())}
-            if filesystem == 'ufs1':
+            if filesystem != 'ufs2':
                 claim['filesystem'] = filesystem
             save_record(claim_path, claim)
+            if ntfs:
+                # The raw character device rejects the formatter's unaligned writes.
+                root_path(OPENBSD_NTFS_FORMAT)
+                if query([OPENBSD_NTFS_FORMAT, '-F', '-Q', '-s', '512', str(image)])['exit'] != 0:
+                    raise ValueError('Format of the plain OpenBSD NTFS image failed')
             if storage_source_record(image.lstat()) != source or not idle(unit):
                 raise ValueError('OpenBSD image or free vnode changed before attach')
             native(['/sbin/vnconfig', unit, str(image)])
             binding()
-            label = openbsd_plain_ffs_label(unit, native(['/sbin/disklabel', unit]), partitioned=False)
-            label_path = journal / 'disklabel'
-            with label_path.open('x') as stream:
-                stream.write(label + f'  a: {PLAIN_FFS_SECTORS - PLAIN_FFS_OFFSET} {PLAIN_FFS_OFFSET} 4.2BSD 2048 16384 1\n')
-            binding()
-            native(['/sbin/disklabel', '-R', unit, str(label_path)])
-            openbsd_plain_ffs_label(unit, native(['/sbin/disklabel', unit]), partitioned=True)
-            binding()
-            with raw_node('r' + unit + 'a'):
-                version = '1' if filesystem == 'ufs1' else '2'
-                native(['/sbin/newfs', '-O', version, '-S', '512', '-b', '16384', '-f', '2048', '/dev/r' + unit + 'a'])
-            binding()
-            block = '/dev/' + unit + 'a'
-            native(['/sbin/mount', '-t', 'ffs', block, str(backing)])
+            if ntfs:
+                block = '/dev/' + unit + 'c'
+                native([OPENBSD_NTFS_MOUNT, '-o', options, block, str(backing)])
+            else:
+                label = openbsd_plain_ffs_label(unit, native(['/sbin/disklabel', unit]), partitioned=False)
+                label_path = journal / 'disklabel'
+                with label_path.open('x') as stream:
+                    stream.write(label + f'  a: {PLAIN_FFS_SECTORS - PLAIN_FFS_OFFSET} {PLAIN_FFS_OFFSET} 4.2BSD 2048 16384 1\n')
+                binding()
+                native(['/sbin/disklabel', '-R', unit, str(label_path)])
+                openbsd_plain_ffs_label(unit, native(['/sbin/disklabel', unit]), partitioned=True)
+                binding()
+                with raw_node('r' + unit + 'a'):
+                    version = '1' if filesystem == 'ufs1' else '2'
+                    native(['/sbin/newfs', '-O', version, '-S', '512', '-b', '16384', '-f', '2048', '/dev/r' + unit + 'a'])
+                binding()
+                block = '/dev/' + unit + 'a'
+                native(['/sbin/mount', '-t', 'ffs', block, str(backing)])
         else:
             claim = load_json(root_path(claim_path, single=True).read_bytes())
             unit = claim['unit']
@@ -177,7 +225,7 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                     or claim.get('filesystem', 'ufs2') != filesystem
                     or re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', unit) is None or retired_path.exists()):
                 raise ValueError('OpenBSD fixture differs from its original vnode transaction')
-            block = '/dev/' + unit + 'a'
+            block = '/dev/' + unit + ('c' if ntfs else 'a')
         mounted = mounts()
         previous = load_json(root_path(ready_path, single=True).read_bytes()) if ready_path.exists() else None
         if action == 'retire':
@@ -212,12 +260,12 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
         else:
             current = observe(mounted)
             directory = backing / 'data'
-            gid = pwd.getpwuid(owner['uid']).pw_gid
             if action == 'prepare':
                 for path in (directory, payload):
                     path.mkdir(mode=0o700)
-                    os.chown(path, owner['uid'], gid)
-                    path.chmod(0o700)
+                    if path == payload or not ntfs:
+                        os.chown(path, owner['uid'], gid)
+                        path.chmod(0o700)
             data, plain = (mount_root_metadata(path.lstat()) for path in (directory, payload))
             if (any((info['uid'], info['gid'], info['mode']) != (owner['uid'], gid, 0o40700) for info in (data, plain))
                     or data['device'] != current['mount']['root']['device']):
@@ -235,11 +283,12 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
 
 
 def administrator_openbsd_plain_ffs_source(filesystem='ufs2'):
-    if filesystem not in ('ufs1', 'ufs2'):
+    if filesystem not in OPENBSD_PLAIN_BACKINGS:
         raise ValueError('OpenBSD plain FFS requires its assigned native filesystem')
     source = ('import fcntl,json,os,platform,re,stat,struct,sys,time\nfrom pathlib import Path\n'
               'from contextlib import contextmanager\n_probe_children=[]\nVND_QUERY=struct.Struct("@1024siIQ")\n')
-    for name in ('OPENBSD_PLAIN_FFS_BASE', 'PLAIN_FFS_BYTES', 'PLAIN_FFS_SECTORS', 'PLAIN_FFS_OFFSET',
+    for name in ('OPENBSD_PLAIN_FFS_BASE', 'OPENBSD_PLAIN_BACKINGS', 'OPENBSD_NTFS_FORMAT', 'OPENBSD_NTFS_MOUNT',
+                 'PLAIN_FFS_BYTES', 'PLAIN_FFS_SECTORS', 'PLAIN_FFS_OFFSET',
                  'VNDIOCGET', 'FFS1_OFFSET', 'FFS2_OFFSET', 'SUPERBLOCK_SIZE'):
         source += f'{name}={globals()[name]!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
@@ -247,7 +296,7 @@ def administrator_openbsd_plain_ffs_source(filesystem='ufs2'):
                  parse_native_mounts, parse_disks, vnode_nodes, storage_source_record, mount_root_metadata,
                  open_mount_directory, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
                  raw_ffs1_identity, raw_ffs2_identity, observe_openbsd_mount, openbsd_crypto_released,
-                 openbsd_plain_ffs_label, openbsd_plain_ffs_operation)
+                 decode_ntfs_boot_sector, openbsd_plain_ffs_label, openbsd_plain_ntfs_daemon, openbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '\nOPENBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'
     source += '''
