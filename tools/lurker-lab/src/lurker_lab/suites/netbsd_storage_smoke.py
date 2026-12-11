@@ -3,12 +3,14 @@
 import re
 
 
-def netbsd_backend_matches(profile):
+def netbsd_backend_matches(profile, *, verification='ffs'):
+    if verification not in ('ffs', 'disklabel'):
+        return False
     try:
         sidecar = profile["sidecar"]
         facts = sidecar["profile"]
         expected = {"backend": "cgd", "cipher": "aes-xts", "key_bits": 512, "iv_method": "encblkno1",
-                    "verification": "ffs", "kdf": "argon2id", "kdf_version": 19, "iterations": 3,
+                    "verification": verification, "kdf": "argon2id", "kdf_version": 19, "iterations": 3,
                     "memory_kib": 262144, "parallelism": 2, "salt_bits": 128}
         return (set(profile) == {"sidecar"} and set(facts) == set(expected) | {"sha256"}
                 and re.fullmatch("[a-f0-9]{64}", facts["sha256"]) is not None
@@ -20,22 +22,33 @@ def netbsd_backend_matches(profile):
 
 def netbsd_chain_matches(chain, claim, boot):
     try:
-        source, profile, cgd, ffs, mounted = (chain[name] for name in ("source", "profile", "cgd", "ffs", "mount"))
+        source, profile, cgd, mounted = (chain[name] for name in ("source", "profile", "cgd", "mount"))
         backing = cgd["backing"]
-        filesystem, offset = {"ffs": ("ufs2", 65536), "ufs1": ("ufs1", 8192)}[claim.get("filesystem", "ffs")]
-        return (chain["system"] == "NetBSD" and chain["boot"] == boot and chain["image"] == claim["image"]
+        filesystem = claim.get('filesystem', 'ffs')
+        if not (chain["system"] == "NetBSD" and chain["boot"] == boot and chain["image"] == claim["image"]
                 and source == claim["source"] and profile == claim["profile"]
-                and netbsd_backend_matches(profile)
+                and netbsd_backend_matches(profile, verification='disklabel' if filesystem == 'ntfs' else 'ffs')
                 and profile["sidecar"]["uid"] == source["uid"] and profile["sidecar"]["gid"] == source["gid"]
                 and profile["sidecar"]["device"] == source["device"] and profile["sidecar"]["inode"] != source["inode"]
                 and cgd["path"] == "/dev/" + cgd["unit"] + "d" and cgd["cipher"] == "aes-xts"
                 and backing["authority"] == "VNDIOCGET"
                 and (backing["source_device"], backing["source_inode"]) == (source["device"], source["inode"])
-                and ffs["filesystem"] == filesystem and ffs["superblock_offset"] == offset
-                and re.fullmatch(r"[a-f0-9]{1,8}:[a-f0-9]{1,8}", ffs["filesystem_id"]) is not None
-                and mounted["source"] == cgd["path"] and mounted["filesystem"] == "ffs"
                 and mounted["mountpoint"] == claim["mountpoint"] and mounted["fsid_authority"] == "descriptor"
-                and mounted["readonly"] is False and chain["wapbl"] is True)
+                and mounted["readonly"] is False):
+            return False
+        if filesystem == 'ntfs':
+            ntfs = chain['ntfs']
+            return ('ffs' not in chain and ntfs['filesystem'] == ntfs['type'] == 'ntfs'
+                    and re.fullmatch('[a-f0-9]{16}', ntfs['filesystem_id']) is not None
+                    and int(ntfs['filesystem_id'], 16) != 0
+                    and ntfs['raw_partition'] == '/dev/r' + cgd['unit'] + 'a'
+                    and mounted['source'] == '/dev/' + cgd['unit'] + 'a'
+                    and mounted['filesystem'] == 'puffs|perfuse|fuseblk')
+        ffs = chain['ffs']
+        version, offset = {"ffs": ("ufs2", 65536), "ufs1": ("ufs1", 8192)}[filesystem]
+        return ('ntfs' not in chain and ffs["filesystem"] == version and ffs["superblock_offset"] == offset
+                and re.fullmatch(r"[a-f0-9]{1,8}:[a-f0-9]{1,8}", ffs["filesystem_id"]) is not None
+                and mounted["source"] == cgd["path"] and mounted["filesystem"] == "ffs" and chain["wapbl"] is True)
     except (KeyError, TypeError, ValueError):
         return False
 

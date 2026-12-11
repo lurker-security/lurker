@@ -117,11 +117,12 @@ def storage_payload_manifest(path):
     else:
         claim = {'source': request['expected_image'], 'profile': expected.get('profile'),
                  'image': request['image'], 'mountpoint': request['mountpoint']}
-        if value['profile'] == NETBSD_FFS1:
-            claim['filesystem'] = 'ufs1'
+        if policy['system'] == 'NetBSD' and 'inner_filesystem' in policy:
+            claim['filesystem'] = policy['inner_filesystem']
         elif policy['system'] == 'OpenBSD':
             claim['filesystem'] = policy.get('inner_filesystem', 'ufs2')
-        matches, native = {'NetBSD': (netbsd_chain_matches, 'NetBSD CGD/FFS'),
+        netbsd_route = 'NetBSD CGD/NTFS' if claim.get('filesystem') == 'ntfs' else 'NetBSD CGD/FFS'
+        matches, native = {'NetBSD': (netbsd_chain_matches, netbsd_route),
                            'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFS'),
                            'DragonFly': (dragonfly_chain_matches, 'DragonFly LUKS1/UFS1')}[policy['system']]
         if request['transaction'] != value['transaction'] or not matches(expected, claim, request['lock'].get('boot')):
@@ -169,8 +170,8 @@ def run_storage_payload(manifest,result):
     if system in {'NetBSD', 'OpenBSD', 'DragonFly'}:
         request = {name: request[name] for name in ('schema', 'lock', 'transaction', 'expected_mount')}
         request['action'] = 'observe-payload'
-        if manifest['profile'] == NETBSD_FFS1:
-            request['filesystem'] = 'ufs1'
+        if system == 'NetBSD' and 'inner_filesystem' in policy:
+            request['filesystem'] = policy['inner_filesystem']
 
     def observe(label, authority, data):
         nonlocal sequence

@@ -638,7 +638,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 12)
+        self.assertEqual(len(routes), len(hosts) + 13)
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
@@ -646,6 +646,12 @@ class QualificationCandidateTests(unittest.TestCase):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
                 self.assertEqual(parameters['filesystem_option'], 'ufs1')
                 self.assertEqual(parameters['profile']['native_filesystem'], 'ffs')
+            if row['key'].startswith('netbsd/V01/cgd/ntfs/'):
+                parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
+                self.assertEqual(parameters['filesystem_option'], 'ntfs')
+                self.assertEqual(parameters['profile']['native_filesystem'], 'puffs|perfuse|fuseblk')
+                self.assertLess(steps.index('ntfs-prerequisites-ready'), steps.index('create-completed'))
+                self.assertIn('namespace-move-file-between-parents', steps)
             if '/raid1c/' in row['key']:
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(required_tools(recipe), {'python', 'cc'})

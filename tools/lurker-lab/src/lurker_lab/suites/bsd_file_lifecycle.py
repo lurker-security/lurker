@@ -18,20 +18,25 @@ BSD_FILE_HOSTS = frozenset(('freebsd', 'netbsd', 'openbsd', 'dragonflybsd'))
 def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')
-    if filesystem is not None and (filesystem != 'ufs1' or host not in {'freebsd', 'netbsd', 'openbsd'}):
+    eligible = {('freebsd', 'ufs1'), ('netbsd', 'ufs1'), ('netbsd', 'ntfs'), ('openbsd', 'ufs1')}
+    if filesystem is not None and (host, filesystem) not in eligible:
         raise ValueError('BSD V01 requires its assigned native filesystem')
     recipe = storage_smoke_recipe(host, 'S03')
     parameters = recipe['parameters']
     if backend is not None and parameters['profile']['backend'] != backend:
         raise ValueError('V01 requires the assigned BSD file backend')
     key = recipe['key'].replace('/S03/', '/V01/').replace('/container/', '/inner/')
-    if filesystem == 'ufs1':
-        key = key.replace('/ufs2/', '/ufs1/')
+    if filesystem is not None:
+        key = key.replace('/ufs2/', '/' + filesystem + '/')
         parameters.update(filesystem_option=filesystem, create_selection='explicit-native-cli')
         parameters['profile']['filesystem'] = filesystem
+        if filesystem == 'ntfs':
+            parameters['profile']['native_filesystem'] = 'puffs|perfuse|fuseblk'
     case_key(key)
     recipe.update(id='V01', key=key, suite='storage')
     checks = recipe['assertions']
+    if filesystem == 'ntfs':
+        checks.insert(1, assertion('ntfs-prerequisites-ready'))
     offset = next(i + 1 for i, check in enumerate(checks) if check['id'] == 'payload-verify-source-chain-stable')
     checks[offset:offset] = [assertion(name) for name in BSD_FILE_ASSERTIONS]
     return recipe
@@ -71,7 +76,8 @@ def observe_bsd_file_lifecycle(case, fixture, input_directory):
         owner = os.getuid() == os.geteuid() == identity.uid == root['uid'] and os.getgid() == root['gid']
         private_directory = all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode'))
         files = snapshot['files'].values()
-        private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == 0o100600
+        file_mode = 0o100700 if case.recipe['parameters']['filesystem_option'] == 'ntfs' else 0o100600
+        private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == file_mode
                             for item in files)
         case.add_evidence('bsd-owner-payload', snapshot)
         case.check('bsd-owner-access', owner and root['mode'] == 0o40700 and private_directory

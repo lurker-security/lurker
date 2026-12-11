@@ -355,6 +355,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(bsd_file_lifecycle_recipe(host))
             if host in {'freebsd', 'netbsd', 'openbsd'}:
                 additions.append(bsd_file_lifecycle_recipe(host, filesystem='ufs1'))
+            if host == 'netbsd':
+                additions.append(bsd_file_lifecycle_recipe(host, filesystem='ntfs'))
             if host in BSD_VERACRYPT_PROFILE_HOSTS:
                 additions.append(bsd_veracrypt_lifecycle_recipe(host))
             if host in {'freebsd', 'openbsd'}:

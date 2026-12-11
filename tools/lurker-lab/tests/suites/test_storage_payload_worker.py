@@ -92,6 +92,24 @@ class StoragePayloadManifestControls(unittest.TestCase):
         self.value['profile'] = 'installed-netbsd-storage-v1'
         self.assertEqual(self.load(), self.value)
 
+        self.value['profile'] = 'installed-netbsd-ntfs-v1'
+        native['verification'] = 'disklabel'
+        mount.update(source='/dev/cgd0a', filesystem='puffs|perfuse|fuseblk')
+        chain.pop('ffs')
+        chain.pop('wapbl')
+        chain['ntfs'] = {'filesystem': 'ntfs', 'type': 'ntfs', 'filesystem_id': '1234567890abcdef',
+                         'raw_partition': '/dev/rcgd0a'}
+        self.assertEqual(self.load(), self.value)
+        for key, invalid in (('raw_partition', '/dev/rcgd1a'), ('filesystem_id', '0' * 16)):
+            original = chain['ntfs'][key]
+            chain['ntfs'][key] = invalid
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'original NetBSD CGD/NTFS'):
+                self.load()
+            chain['ntfs'][key] = original
+        native['verification'] = 'ffs'
+        with self.assertRaisesRegex(ValueError, 'original NetBSD CGD/NTFS'):
+            self.load()
+
     def test_luks1_mounted_payload_refuses_the_other_header_format(self):
         self.value['profile'] = 'installed-linux-luks1-v1'
         with self.assertRaises(ValueError):
