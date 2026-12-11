@@ -2,11 +2,14 @@
 
 import unittest
 from pathlib import Path
+import stat
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from lurker_lab.suites.dragonfly_partition import dragonfly_disk_geometry, dragonfly_disk_unit, dragonfly_gpt_partition
 from lurker_lab.suites.dragonfly_partition_case import DragonFlyVeraCryptPartition
-from lurker_lab.suites.dragonfly_partition_guard import administrator_dragonfly_partition_source, dragonfly_open_device
+from lurker_lab.suites.dragonfly_partition_guard import (administrator_dragonfly_partition_source, dragonfly_open_device,
+                                                        dragonfly_partition_use)
 
 
 DISK = '/dev/ad2'
@@ -64,6 +67,31 @@ class DragonFlyPartitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dragonfly_open_device(header + native.replace(':0', '-0'), whole)
         compile(administrator_dragonfly_partition_source(), 'DragonFly partition guard', 'exec')
+
+    def test_plain_partition_admits_only_its_exact_writable_mount(self):
+        target = '/var/db/lurker-lab/case/backing'
+        partition = {'source': DATA, 'disk_node': {'rdev': 0x1e111917}}
+        original = f'{DATA}@DATA {target} hammer2 rw 0 0\n'
+        root = '/dev/ad0 / ufs rw 0 0\n'
+        output = {('/sbin/mount', '-p'): root + original,
+                  ('/usr/sbin/swapinfo', '-k'): 'Device 1K-blocks Used Avail Capacity Type\n',
+                  ('/sbin/sysctl', '-n', 'kern.dumpdev'): '', ('/sbin/dmsetup', 'ls'): 'No devices found',
+                  ('/usr/bin/fstat', '-n'): 'USER CMD PID FD DEV INUM MODE SZ|DV R/W\n'}
+        def stat_device(path):
+            return SimpleNamespace(st_mode=stat.S_IFCHR, st_rdev=0x1e121917 if str(path) == DATA else 0x1e121927)
+
+        with (patch('lurker_lab.suites.dragonfly_partition_guard.dragonfly_disk_output', side_effect=lambda *argv: output[argv]),
+              patch.object(Path, 'stat', autospec=True, side_effect=stat_device)):
+            self.assertIsNone(dragonfly_partition_use(partition, mounted_at=target))
+            with self.assertRaisesRegex(ValueError, 'mounted or used'):
+                dragonfly_partition_use(partition)
+            for changed in ('', original.replace(' rw ', ' ro '), original.replace('@DATA', '@BOOT')):
+                output['/sbin/mount', '-p'] = root + changed
+                with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, 'original writable'):
+                    dragonfly_partition_use(partition, mounted_at=target)
+            output['/sbin/mount', '-p'] = root + original + f'{DATA}@BOOT /other hammer2 rw 0 0\n'
+            with self.assertRaisesRegex(ValueError, 'mounted or used'):
+                dragonfly_partition_use(partition, mounted_at=target)
 
     def test_create_uses_the_admitted_partition_and_default_hammer2(self):
         lifecycle = object.__new__(DragonFlyVeraCryptPartition)

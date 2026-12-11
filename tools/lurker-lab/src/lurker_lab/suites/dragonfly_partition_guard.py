@@ -36,7 +36,9 @@ def dragonfly_open_device(output, disk_unit):
     return False
 
 
-def dragonfly_partition_use(partition, *, mapper=None):
+def dragonfly_partition_use(partition, *, mapper=None, mounted_at=None):
+    if mounted_at is not None and (mapper is not None or not Path(mounted_at).is_absolute()):
+        raise ValueError('the assigned DragonFly disk requires one exact native consumer')
     expected_unit = dragonfly_disk_unit(partition['disk_node']['rdev'])
 
     def refers_to_disk(source):
@@ -53,6 +55,12 @@ def dragonfly_partition_use(partition, *, mapper=None):
         return stat.S_ISCHR(node.st_mode) and dragonfly_disk_unit(node.st_rdev) == expected_unit
 
     mounts = parse_mounts(dragonfly_disk_output('/sbin/mount', '-p'))
+    if mounted_at is not None:
+        owned = [row for row in mounts if mount_unescape(row['target']) == mounted_at]
+        if (len(owned) != 1 or mount_unescape(owned[0]['source']) != partition['source'] + '@DATA'
+                or owned[0]['type'] != 'hammer2' or set(owned[0]['flags']) & {'ro', 'rw'} != {'rw'}):
+            raise ValueError('the assigned DragonFly disk requires its original writable HAMMER2 DATA mount')
+        mounts = [row for row in mounts if row is not owned[0]]
     swaps = dragonfly_disk_output('/usr/sbin/swapinfo', '-k').splitlines()
     if not swaps or swaps[0].split() != ['Device', '1K-blocks', 'Used', 'Avail', 'Capacity', 'Type']:
         raise ValueError('DragonFly native swap inventory is unavailable')
