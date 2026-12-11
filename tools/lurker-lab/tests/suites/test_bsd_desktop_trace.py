@@ -1,7 +1,19 @@
 import unittest
 
-from lurker_lab.suites.bsd_desktop_trace import (bsd_storage_interval, freebsd_mismatch_interval, openbsd_text_matches,
-                                                 root_source, separate_trace_interval, trace_interval)
+from lurker_lab.suites.bsd_desktop_trace import (bsd_exec_paths, bsd_storage_interval, freebsd_mismatch_interval,
+                                                 openbsd_text_matches, root_source, separate_trace_interval, trace_interval)
+
+
+class OpenBSDPathTraceTests(unittest.TestCase):
+    def test_native_wrapping_preserves_the_exact_exec_path(self):
+        start = '81/531 lurker-desktop CALL execve(0x1,0x2,0x3)\n'
+        path = '81/531 lurker-desktop NAMI "/usr/local/\\\n\tbin/\\\n\tlurker-helper"\n'
+        end = '81/531 lurker-helper RET execve JUSTRETURN\n'
+        self.assertEqual(bsd_exec_paths(start + path + end, 'OpenBSD'),
+                         ((start + end).rstrip(), [(1, 81, 'lurker-helper', '"/usr/local/bin/lurker-helper"')]))
+        for malformed in (path.rstrip('"\n'), path.replace('\tlurker', ' lurker'), path.replace('NAMI', 'CALL')):
+            with self.subTest(malformed=malformed), self.assertRaisesRegex(ValueError, 'invalid wrapped native trace'):
+                bsd_exec_paths(start + malformed + end, 'OpenBSD')
 
 
 def control(shell, helper):

@@ -41,11 +41,30 @@ def trace_records(decoded, system='FreeBSD'):
     return records
 
 
+def openbsd_trace_lines(decoded):
+    """Join OpenBSD kdump's tab-indented pathname continuations."""
+    lines = iter(decoded.splitlines())
+    for line in lines:
+        if line.endswith('\\'):
+            _, _, _, action, value = trace_fields(line, 'OpenBSD')
+            if action != 'NAMI' or not value.startswith('"'):
+                raise ValueError('invalid wrapped native trace record')
+            while line.endswith('\\'):
+                continuation = next(lines, '')
+                if not continuation.startswith('\t'):
+                    raise ValueError('invalid wrapped native trace record')
+                line = line[:-1] + continuation[1:]
+            if not line.endswith('"'):
+                raise ValueError('invalid wrapped native trace record')
+        yield line
+
+
 def bsd_exec_paths(decoded, system):
     """Match pathname and return records to the original exec syscall thread."""
     system_calls, completed, pending = [], [], {}
     success = '0' if system == 'DragonFly' else 'JUSTRETURN'
-    for line in decoded.splitlines():
+    lines = openbsd_trace_lines(decoded) if system == 'OpenBSD' else decoded.splitlines()
+    for line in lines:
         pid, thread, process, action, value = trace_fields(line, system)
         if action not in {'CALL', 'RET', 'NAMI'}:
             raise ValueError('invalid native trace record or dropped events')
@@ -389,7 +408,8 @@ def root_source(system):
     else:
         raise ValueError('desktop tracing requires a supported native BSD')
     functions = (unique_object, reject_constant, load_json, sha256_file, *guards,
-                 trace_fields, trace_records, bsd_exec_paths, freebsd_mismatch_interval, bsd_storage_interval, trace_interval, separate_trace_interval,
+                 trace_fields, trace_records, openbsd_trace_lines, bsd_exec_paths, freebsd_mismatch_interval,
+                 bsd_storage_interval, trace_interval, separate_trace_interval,
                  sysctl_process_executable, openbsd_text_matches, root_trace)
     activities = {'': (), 'storage': DesktopExecActivity.PHASES, 'handoff': DesktopAppendExecActivity.PHASES}
     return (f'import hashlib,json,sys\nfrom pathlib import Path\nTRACE_SYSTEM={system!r}\nTRACE_ACTIVITIES={activities!r}\n'
