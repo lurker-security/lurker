@@ -98,6 +98,10 @@ CRYPTO uses the first disk. RAID1C requires two distinct disks and uses the site
 Use the serial from each disk's SCSI unit serial page and the exact capacity in bytes. Use 512-byte sectors for RAID1C and for NTFS and exFAT.
 Confirm that the guest can read the serial before you start the suite. The suite stops if the guest cannot verify the disk.
 
+For OpenBSD VeraCrypt, supply a separate disposable SCSI disk with 512-byte sectors. Set `partition_uuid` to the UUID of a GPT Microsoft basic data partition.
+Use a native MSDOS disklabel partition with the same start and length. Put the disklabel outside that data partition.
+Use separate disk serials for the whole-disk and partition assignments when you run the whole-disk and partition cases together.
+
 ## Target profiles
 
 | Host ID | Native identity | Setup tool | Candidate format |
