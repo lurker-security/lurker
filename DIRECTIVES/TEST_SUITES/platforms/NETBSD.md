@@ -12,6 +12,8 @@ Use each installed-product receipt as the evidence for its case.
 Select `--host netbsd --suite netbsd` to run N02, N03, N04, N05, CGD V01 on a GPT wedge, and the CGD V09 case with the installed pkgsrc candidate.
 Verify [the NTFS prerequisites](../../ENVIRONMENT_SETUP/native/netbsd/README.md#cgd-with-ntfs) before you create an NTFS fixture in N03 or N04.
 
+The `bsd-file-storage` selection also runs V01 with CGD and NTFS. The script checks the socket buffer limit before it creates the image. It checks the disklabel recovery sidecar, the original vnode, the NTFS volume serial, and the native perfuse mount at each open. It verifies the namespace changes and the final file hashes. It checks the fixed owner modes and access from a separate account before the final close.
+
 V09 creates a fresh default CGD file with a password. It reads the sidecar of the original closed image. It checks AES-XTS, the 512-bit key length, the FFS verifier, and the fixed Argon2id parameters. It verifies that the image has no native references before it removes the image and sidecar.
 For N03, verify the original CGD image, its disklabel recovery sidecar and the mounted NTFS partition.
 Try to change the mode of a new file and add a named ACL. Record each result, the file owner and its mode.
