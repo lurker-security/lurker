@@ -78,6 +78,8 @@ Pilot `pilot-20261211T020356Z-830993fc` used the same product and suite `5744293
 
 The lab verified the original VeraCrypt session, filesystem UUID, and device. It closed the vault normally, matched the original disk inventory, restored the package, and released the lock. Offline replay reproduced all seven original report files. Suite `dc028475` reads the empty partition scheme for an unpartitioned disk. The parser passed against the original native inventory. Automatic cleanup still needs a native repeat.
 
+Pilot `pilot-20261211T024149Z-221b6bf9` used the same product and suite `9eb4c4ec`. The unrelated account could open the test page for reading and writing on both Apple and VeraCrypt FAT32. Both exFAT routes repeated the same failure. The suite closed all four volumes and continued through the planned cases. Eleven cases passed and fifteen failed. B06 restored the package and the host released its lock. Offline replay reproduced all seven report files.
+
 ## V02 directory storage pilot
 
 The `--suite macos-storage` selection also runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, and exFAT. For each case, the suite creates a separate plain backing image. It verifies the original APFS volume through native tools or the exact ext4 or exFAT image through macFUSE. Use local FUSE-T FSKit for the plaintext mount.
