@@ -43,6 +43,8 @@ Run `lurker-test pilot --config "$site" --repo "$repo" --commit "$commit" --host
 
 Stock pilot `pilot-20261211T004258Z-fcc6463d` used product `223bfa40` and suite `35fb445d`. B04 measured 9,968,877,568 available bytes on the build filesystem and needed 12,616,466,432 bytes. Three source cases passed and seven cases stayed blocked, including both assigned partition cases. The worker released the host lock. Offline replay reproduced all seven report files. The lab reclaimed free blocks on its private HAMMER2 work volume before the repeat.
 
+Stock repeat `pilot-20261211T011043Z-518b6bbf` used the same product and suite `dc8f1346`. All ten cases passed. V01 and Y02 each verified the original assigned partition, the writable HAMMER2 DATA filesystem, the namespace changes and the five final hashes. Both cases released their fixture. B06 restored the package and the host released its lock. Offline replay reproduced all seven report files.
+
 ### Other controls
 
 For the Y08 development control, set `control` to the absolute path of an administrator-controlled copy of `scripts/test-backends.py`. Set `binary` and `python` to the absolute paths of the installed CLI and selected Python executable. Set `fixtures` to the directory assigned for disposable files. Run `sudo -n -- "$python" -I "$control" --binary "$binary" --root "$fixtures" --backend veracrypt --filesystem fat32`. The script uses a 260 MiB image by default. It records the FAT32 geometry and caller ownership after reopen.
@@ -52,7 +54,11 @@ The `--suite bsd-file-storage` selection includes Y08 on DragonFly BSD. It build
 The same selection runs V01 on a separate 512 MiB VeraCrypt FAT32 file. Verify the FAT32 volume serial and geometry through the original writable mapper on each open. Run the namespace changes and check all five final hashes, the login user's access, and denial for an unrelated account. Verify the two original VeraCrypt header regions and the native inventory after normal close.
 For the development CLI and helper component tests in `product.py`, use `--fixture-root` to select the assigned plain filesystem for the ciphertext. Use `--mount-root` to select a separate parent directory for the plaintext mountpoints. Use `--payload` to select the directory of fixed payload files for both frontends.
 For the source and target replacement controls in `recovery.py`, use `--fixture-root` to select the assigned directory for disposable files.
-The `--suite bsd-directory-storage` selection includes Y05 on DragonFly BSD. The worker uses the installed gocryptfs engine and helper with a private fixture. It verifies the same native FSID after each replacement attempt. It checks the replacement sentinel, the refused startup, and the original storage inventory after the last close.
+The `--suite bsd-directory-storage` selection runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2 and UFS1 images. For UFS1, verify the original superblock before attach and match its filesystem ID against the live mount. Keep the plain backing mounted for all three vault opens. Release it after the last close.
+
+Standing host control `dragonfly-plain-ufs1-native.0veuHl` used the UFS1 backing code committed in `0274c763`. It matched the 512 MiB image and the writable native mount. The login account wrote and read the fixed test file. Normal unmount and detach restored the native inventory and released the host lock. The three installed directory cases still need native results.
+
+The same selection includes Y05. The worker uses the installed gocryptfs engine and helper with a private fixture. It verifies the same native FSID after each replacement attempt. It checks the replacement sentinel, the refused startup, and the original storage inventory after the last close.
 Use the [CryFS component recipe](../recipes/dragonfly-retained-fixes.json) for the block publication and workspace controls.
 Verify the private Java runtime and stock libfuse2 route for Cryptomator.
 Exclude full-storage workloads and kernel-panic reproduction.
