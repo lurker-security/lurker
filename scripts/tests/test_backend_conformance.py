@@ -210,6 +210,12 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(evidence["cluster_bytes"], 4096)
         self.assertEqual(evidence["data_offset_bytes"], 548864)
         self.assertGreaterEqual(evidence["table_entries"], evidence["clusters"] + 2)
+        with self.assertRaisesRegex(AssertionError, "volume serial"):
+            harness.fat32_geometry(packet, 531968, include_serial=True)
+        packet[66] = 0x29
+        struct.pack_into("<I", packet, 67, 0x125a4083)
+        self.assertEqual(harness.fat32_geometry(packet, 531968, include_serial=True),
+                         evidence | {"volume_serial": "125a4083"})
         with self.assertRaisesRegex(AssertionError, "capacity"):
             harness.fat32_geometry(packet, 531967)
         for offset, value, error in (

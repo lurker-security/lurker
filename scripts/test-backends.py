@@ -108,7 +108,7 @@ def file_hash(path):
     return digest.hexdigest()
 
 
-def fat32_geometry(sector, mapper_sectors):
+def fat32_geometry(sector, mapper_sectors, *, include_serial=False):
     if len(sector) != 512 or sector[-2:] != b"\x55\xaa":
         raise AssertionError("FAT32 mapper lacks its complete boot sector")
     sector_size, cluster_sectors, reserved, tables, fixed_root_entries, short_total = struct.unpack_from(
@@ -126,8 +126,14 @@ def fat32_geometry(sector, mapper_sectors):
     table_entries = table_sectors * sector_size // 4
     if not 65525 <= clusters <= 0x0FFFFFF5 or table_entries < clusters + 2 or not 2 <= root_cluster <= clusters + 1:
         raise AssertionError("FAT32 table cannot address its full data region")
-    return {"total_bytes": total * sector_size, "data_offset_bytes": data_sector * sector_size,
-            "cluster_bytes": cluster_sectors * sector_size, "clusters": clusters, "table_entries": table_entries}
+    result = {"total_bytes": total * sector_size, "data_offset_bytes": data_sector * sector_size,
+              "cluster_bytes": cluster_sectors * sector_size, "clusters": clusters, "table_entries": table_entries}
+    if include_serial:
+        serial = struct.unpack_from("<I", sector, 67)[0]
+        if sector[66] not in {0x28, 0x29} or serial == 0:
+            raise AssertionError("FAT32 boot sector lacks its extended volume serial")
+        result["volume_serial"] = f"{serial:08x}"
+    return result
 
 
 def owned_dragonfly_veracrypt_mapper(source, target, filesystem):
@@ -180,7 +186,7 @@ def owned_dragonfly_veracrypt_mapper(source, target, filesystem):
     return mapped, sectors
 
 
-def owned_dragonfly_fat32_mapper(source, target):
+def owned_dragonfly_fat32_mapper(source, target, *, include_serial=False):
     mapped, sectors = owned_dragonfly_veracrypt_mapper(source, target, "fat32")
     descriptor = os.open(mapped, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
     try:
@@ -188,7 +194,7 @@ def owned_dragonfly_fat32_mapper(source, target):
         if (not (stat.S_ISCHR(node.st_mode) or stat.S_ISBLK(node.st_mode)) or node.st_uid != 0
                 or node.st_mode & 0o022 or not node.st_rdev):
             raise AssertionError("FAT32 exchange mapper is not an administrator-owned device")
-        result = fat32_geometry(os.pread(descriptor, 512, 0), sectors)
+        result = fat32_geometry(os.pread(descriptor, 512, 0), sectors, include_serial=include_serial)
         current = Path(mapped).lstat()
         if (current.st_dev, current.st_ino, current.st_rdev) != (node.st_dev, node.st_ino, node.st_rdev):
             raise AssertionError("The native FAT32 device changed during observation")
