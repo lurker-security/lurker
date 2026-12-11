@@ -10,7 +10,7 @@ class NativeProbeTimeout(RuntimeError):
 _probe_children = []
 
 
-def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3, *, on_start=None):
+def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3, *, on_start=None, pass_fds=()):
     # Keep this function self-contained for the fixed OS-Python administrator
     # program. The caller validates its owner, tool paths and fixed arguments.
     import hashlib
@@ -26,7 +26,8 @@ def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3, *, on_sta
             or not isinstance(argv, list) or not argv or not all(isinstance(value, str) and '\x00' not in value for value in argv)
             or not Path(argv[0]).is_absolute() or type(timeout) is not int or not 1 <= timeout <= 7200
             or type(limit) is not int or not 1 <= limit <= 8 * 1024**3
-            or (on_start is not None and not callable(on_start))):
+            or (on_start is not None and not callable(on_start))
+            or not isinstance(pass_fds, tuple) or any(type(fd) is not int or fd < 3 for fd in pass_fds)):
         raise ValueError('native inspection has an invalid label, command or observation limit')
     root = Path(journal) / label
     root.mkdir(mode=0o700)
@@ -49,7 +50,7 @@ def native_query(journal, label, argv, timeout=600, limit=8 * 1024**3, *, on_sta
                          'started': started.isoformat(), 'deadline': (started + timedelta(seconds=timeout)).isoformat()})
     with (root / 'stdout').open('xb') as stdout, (root / 'stderr').open('xb') as stderr:
         process = subprocess.Popen(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
-                                   env=environment, start_new_session=True, close_fds=True)
+                                   env=environment, start_new_session=True, close_fds=True, pass_fds=pass_fds)
         activity = {'pid': process.pid, 'signature': None, 'signature_tz': 'UTC', 'argv': argv}
         notified=False
         def notify():

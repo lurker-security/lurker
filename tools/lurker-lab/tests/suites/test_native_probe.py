@@ -44,6 +44,16 @@ class NativeInspectionControls(unittest.TestCase):
         self.assertEqual((self.root/'deadline/stdout').read_bytes(), b'natural completion\n')
         self.assertFalse((self.root/'deadline/result.json').exists())
 
+    def test_an_explicit_descriptor_is_passed_to_the_original_child(self):
+        path = self.root / 'supplied-device'
+        path.write_bytes(b'fixed native input')
+        with path.open('rb') as device:
+            argv = [sys.executable, '-I', '-B', '-c',
+                    "import os,sys;sys.stdout.buffer.write(os.read(int(sys.argv[1]), 32))", str(device.fileno())]
+            value = native_query(self.root, 'inherited-descriptor', argv, pass_fds=(device.fileno(),))
+        self.assertEqual(value['exit'], 0)
+        self.assertEqual(Path(value['stdout']['path']).read_bytes(), b'fixed native input')
+
     def test_size_limit_failure_preserves_the_completed_native_outputs(self):
         argv = [sys.executable, '-I', '-B', '-c', "print('native output exceeds the inert limit')"]
         with self.assertRaisesRegex(ValueError, 'size limit'):
