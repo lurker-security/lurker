@@ -4,6 +4,8 @@ import unittest
 
 from lurker_lab.suites.openbsd_assigned_disk import (administrator_openbsd_whole_disk_source, openbsd_whole_disklabel,
                                                     scsi_capacity, scsi_serial)
+from lurker_lab.suites.openbsd_crypto_disk import administrator_openbsd_crypto_disk_source, physical_crypto_disk
+from lurker_lab.suites.openbsd_crypto_disk_case import openbsd_disk_preserved
 
 
 class OpenBSDAssignedDiskTests(unittest.TestCase):
@@ -32,3 +34,23 @@ class OpenBSDAssignedDiskTests(unittest.TestCase):
                                 capture_output=True, check=False, timeout=5)
         self.assertEqual((result.returncode, result.stderr), (1, b''))
         self.assertIn(b'whole-disk observation request is invalid', result.stdout)
+
+    def test_physical_crypto_mount_requires_exactly_the_assigned_online_member(self):
+        header = 'Volume Status Size Device\n'
+        assigned = 'softraid0 1 Online 1073471488 sd4 CRYPTO\n 0 Online 1073471488 0:0.0 noencl <sd2a>\n'
+        foreign = 'softraid0 0 Online 1073471488 sd3 CRYPTO\n 0 Online 1073471488 0:0.0 noencl <vnd1a>\n'
+        self.assertEqual(physical_crypto_disk(header + foreign + assigned, 'sd2'),
+                         {'disk': 'sd4', 'member': 'sd2', 'volume_bytes': 1073471488, 'member_bytes': 1073471488})
+        for bad in (foreign, assigned.replace('Online', 'Offline'), assigned + assigned.replace('sd4', 'sd5')):
+            with self.subTest(listing=bad), self.assertRaises(ValueError):
+                physical_crypto_disk(header + bad, 'sd2')
+        for kind in ('ufs1', 'ufs2', 'ntfs', 'exfat'):
+            compile(administrator_openbsd_crypto_disk_source(kind), f'OpenBSD physical CRYPTO {kind}', 'exec')
+
+    def test_only_initialization_can_establish_a_new_disklabel_duid(self):
+        disk = {'source': '/dev/sd2c', 'duid': None, 'serial': 'assigned'}
+        created = disk | {'duid': '123456789abcdef0'}
+        self.assertTrue(openbsd_disk_preserved(disk, created, initialize=True))
+        self.assertFalse(openbsd_disk_preserved(disk, created))
+        self.assertFalse(openbsd_disk_preserved(created, disk, initialize=True))
+        self.assertFalse(openbsd_disk_preserved(disk, created | {'source': '/dev/sd3c'}, initialize=True))

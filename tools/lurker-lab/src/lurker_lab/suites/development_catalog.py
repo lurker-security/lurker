@@ -91,6 +91,8 @@ from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_directory_li
 from .netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
+from .openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS
+from .openbsd_crypto_disk_case import openbsd_crypto_disk_recipe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe, openbsd_preferences_recipe
 from .openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS
@@ -121,7 +123,7 @@ DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "li
                       "policy", "regression", "implemented",
                       "freebsd-profile", "freebsd-device-storage", "linux-keyslots", "linux-cross-mode", "linux-force",
                       "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
-                      "distribution", "openbsd", "netbsd", "netbsd-wedge", "dragonfly-abi", "dragonfly-platform", "dragonfly-device",
+                      "distribution", "openbsd", "openbsd-device-storage", "netbsd", "netbsd-wedge", "dragonfly-abi", "dragonfly-platform", "dragonfly-device",
                       "macos-images", "macos-reopen", "macos-platform", "macos-storage",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
                       "linux-veracrypt-metadata", "linux-userspace-veracrypt", "directory-metadata", "storage-options", "bsd-file-refusals",
@@ -136,6 +138,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
                   "freebsd-device-storage-pilot": "freebsd-device-storage",
+                  "openbsd-device-storage-pilot": "openbsd-device-storage",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "force-pilot": "linux-force", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
@@ -224,7 +227,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError("Wayland development selection requires Linux hosts")
     if suite == "distribution" and not set(hosts) <= DISTRIBUTION_CASES.keys():
         raise ValueError("distribution development requires an implemented native distribution case for every selected host")
-    if suite == "openbsd" and set(hosts) != {"openbsd"}:
+    if suite in {"openbsd", "openbsd-device-storage"} and set(hosts) != {"openbsd"}:
         raise ValueError("OpenBSD development selection requires the OpenBSD host")
     if suite in {"netbsd", "netbsd-wedge"} and set(hosts) != {"netbsd"}:
         raise ValueError("NetBSD development selection requires the NetBSD host")
@@ -328,6 +331,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(netbsd_partition_recipe())
             additions.extend(netbsd_partition_recipe('V01', filesystem=filesystem)
                              for filesystem in ('ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS))
+        if suite == 'openbsd-device-storage':
+            additions.extend(openbsd_crypto_disk_recipe(filesystem) for filesystem in OPENBSD_CRYPTO_DISK_FILESYSTEMS)
         if suite == 'netbsd-wedge':
             additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in CGD_DISKLABEL_MOUNTS)
         if suite in {"macos-images", "macos-reopen"}:

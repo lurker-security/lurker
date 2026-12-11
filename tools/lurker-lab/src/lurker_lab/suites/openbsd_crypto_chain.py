@@ -15,7 +15,7 @@ from .openbsd_guard import guard_owner, root_path
 from .openbsd_mount import observe_openbsd_mount
 
 
-def crypto_volume(output, disk):
+def crypto_volume(output, disk, *, member_type='vnd'):
     rows = [line.split() for line in output.splitlines() if line.strip()]
     if len(rows) != 3 or rows[0] != ["Volume", "Status", "Size", "Device"]:
         raise ValueError("Native bioctl did not report one CRYPTO volume and one member")
@@ -24,9 +24,11 @@ def crypto_volume(output, disk):
             or volume[2] != "Online" or volume[4:] != [disk, "CRYPTO"]
             or len(member) != 6 or member[:2] != ["0", "Online"]):
         raise ValueError("Native bioctl did not report one online CRYPTO volume and one online member")
-    match = re.fullmatch(r"<(vnd(?:0|[1-9][0-9]{0,4}))a>", member[-1])
+    if member_type not in {'vnd', 'sd'}:
+        raise ValueError("Native CRYPTO member type is unknown")
+    match = re.fullmatch(rf"<({member_type}(?:0|[1-9][0-9]{{0,4}}))a>", member[-1])
     if match is None or any(re.fullmatch(r"[1-9][0-9]{0,19}", row) is None for row in (volume[3], member[2])):
-        raise ValueError("Native CRYPTO member is not a sized file-backed vnode partition")
+        raise ValueError("Native CRYPTO member is not a sized partition of the assigned type")
     return {"disk": disk, "member": match[1], "volume_bytes": int(volume[3]), "member_bytes": int(member[2])}
 
 

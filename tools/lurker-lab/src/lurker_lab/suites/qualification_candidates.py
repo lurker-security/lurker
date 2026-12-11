@@ -37,6 +37,7 @@ SELECTION_HOSTS = {
     "linux-wayland": LINUX,
     "distribution": DISTRIBUTION_CASES.keys(),
     "openbsd": {"openbsd"},
+    "openbsd-device-storage": {"openbsd"},
     "openbsd-softraid-metadata": {"openbsd"},
     "netbsd": {"netbsd"},
     "netbsd-wedge": {"netbsd"},

@@ -731,6 +731,21 @@ class QualificationCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires the NetBSD host'):
             development_catalog(['freebsd'], '1' * 64, self.registered, suite='netbsd-wedge')
 
+    def test_openbsd_crypto_on_assigned_disks_uses_the_full_storage_workload(self):
+        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd-device-storage')
+        routes = [row for row in rows if row['id'] == 'V01']
+        self.assertEqual({row['key'] for row in routes}, {
+            key for key in storage_scope_keys('openbsd') if '/V01/softraid/' in key and '/inner/device/' in key})
+        for row in routes:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['fixture'], 'assigned-openbsd-whole-disk')
+            self.assertEqual(required_tools(recipe), {'python', 'cc'})
+            checks = row['assertions']
+            self.assertLess(checks.index('assigned-whole-disk-ready'), checks.index('create-exit'))
+            self.assertLess(checks.index('namespace-move-file-between-parents'), checks.index('write-native-mapping-released'))
+            self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-identity-before-close'))
+            self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
+
     def test_bsd_default_file_lifecycle_checks_access_and_native_features_before_close(self):
         hosts = ['dragonflybsd', 'freebsd', 'netbsd', 'openbsd']
         catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='bsd-file-storage')
