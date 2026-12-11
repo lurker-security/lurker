@@ -385,7 +385,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'bsd-directory-storage':
             if host == 'freebsd':
                 additions.extend(freebsd_directory_lifecycle_recipe(backend, filesystem)
-                                 for filesystem in ('ufs1', 'ufs2', 'ext4') for backend in FREEBSD_PREFERENCES_BACKENDS)
+                                 for filesystem in ('ufs1', 'ufs2', 'ext4', 'hammer2') for backend in FREEBSD_PREFERENCES_BACKENDS)
                 additions.extend(freebsd_directory_lifecycle_recipe(backend, filesystem)
                                  for filesystem in FREEBSD_FUSE_BACKINGS for backend in DIRECTORY_ENGINES)
             elif host == 'dragonflybsd':

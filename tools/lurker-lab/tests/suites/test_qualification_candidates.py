@@ -734,9 +734,10 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V02']
         self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
-                         {'dragonflybsd': 15, 'freebsd': 18, 'netbsd': 3, 'openbsd': 3})
+                         {'dragonflybsd': 15, 'freebsd': 22, 'netbsd': 3, 'openbsd': 3})
         self.assertEqual({row['key'] for row in routes if row['host'] == 'freebsd'}, {
-            key for key in storage_scope_keys('freebsd') if '/V02/' in key and key.split('/')[3] in {'ufs1', 'ufs2', 'ext4', 'exfat', 'ntfs'}
+            key for key in storage_scope_keys('freebsd') if '/V02/' in key
+            and key.split('/')[3] in {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs'}
         })
         self.assertEqual({row['key'] for row in routes if row['host'] == 'dragonflybsd'}, {
             key for key in storage_scope_keys('dragonflybsd') if '/V02/' in key and '/file-backed-dir/' in key
@@ -773,13 +774,13 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(required_capabilities(recipe), {'fuse.device-access'})
                 self.assertIn(f'plain-{filesystem}-backing', steps)
                 self.assertIn(f'plain-{filesystem}-retired', steps)
-            if row['host'] == 'freebsd' and row['key'].split('/')[3] == 'ext4':
+            if row['host'] == 'freebsd' and (filesystem := row['key'].split('/')[3]) in {'ext4', 'hammer2'}:
                 recipe = catalog['recipes'][row['recipe_sha256']]
-                self.assertEqual(recipe['parameters']['filesystem'], 'ext4')
+                self.assertEqual(recipe['parameters']['filesystem'], filesystem)
                 capabilities = set() if recipe['parameters']['backend'] == 'pefs' else {'fuse.device-access'}
                 self.assertEqual(required_capabilities(recipe), capabilities)
-                self.assertIn('plain-ext4-backing', steps)
-                self.assertIn('plain-ext4-retired', steps)
+                self.assertIn(f'plain-{filesystem}-backing', steps)
+                self.assertIn(f'plain-{filesystem}-retired', steps)
             self.assertLess(steps.index('write-payload-phase-complete'), steps.index('namespace-payload-protected-before'))
             self.assertLess(steps.index('verify-payload-phase-complete'), steps.index('directory-unrelated-access-denied'))
             self.assertLess(steps.index('directory-feature-observations-recorded'), steps.index('verify-close-exit'))
