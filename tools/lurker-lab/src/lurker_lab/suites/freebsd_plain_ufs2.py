@@ -19,6 +19,7 @@ from .freebsd_md_identity import freebsd_md_identity, freebsd_md_units
 from .freebsd_state import parse_mounts
 from .freebsd_storage_release import freebsd_storage_unreferenced, require_released_native_sessions
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
+from .hammer2_data import HAMMER2_UUID, plain_hammer2_data
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import save_record
@@ -34,7 +35,6 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, r
 PLAIN_BASE = Path('/var/db/lurker-lab/plain-ufs2')
 IMAGE_BYTES = 512 * 1024**2
 HAMMER2_IMAGE_BYTES = 1024**3
-HAMMER2_UUID = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
 FREEBSD_FUSE_BACKINGS = {
     'exfat': (('/usr/local/sbin/mkfs.exfat',), '/usr/local/sbin/mount.exfat'),
     'ntfs': (('/usr/local/sbin/mkntfs', '-Q'), '/usr/local/bin/ntfs-3g'),
@@ -115,15 +115,6 @@ def plain_ext4_observation(claim, row, output):
         return {'device': device, 'row': row, 'root': root, 'superblock': superblock}
     finally:
         os.close(mounted)
-
-
-def plain_hammer2_data(formatted):
-    identifiers = re.findall(r'^PFS "DATA"\n[ \t]+clid (' + HAMMER2_UUID + r')\n[ \t]+fsid (' + HAMMER2_UUID + r')$',
-                             formatted, re.M)
-    if len(identifiers) != 1 or not all(int(value.replace('-', ''), 16) for value in identifiers[0]):
-        raise ValueError('FreeBSD HAMMER2 format lacks one identifiable DATA filesystem')
-    cluster, filesystem = identifiers[0]
-    return {'filesystem': 'hammer2', 'pfs_fsid': filesystem, 'cluster_uuid': cluster}
 
 
 def plain_hammer2_observation(claim, row, output):
