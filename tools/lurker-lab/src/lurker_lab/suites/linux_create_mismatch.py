@@ -12,12 +12,12 @@ from lurker_lab.common.source import private_directory
 from .x11_input_owner import DesktopInputUnavailable
 
 
-def _wait(owner, confirmation, enabled, timeout):
+def _wait(owner, confirmation, enabled, timeout, *, freebsd=False):
     expected = {'light_palette': True, 'create_enabled': enabled, 'create_disabled': not enabled,
                 'confirmation': confirmation}
     deadline, consecutive = time.monotonic() + timeout, 0
     while time.monotonic() < deadline:
-        state = owner.linux_create_state()
+        state = owner.freebsd_create_state() if freebsd else owner.linux_create_state()
         consecutive = consecutive + 1 if state == expected else 0
         if consecutive == 2:
             return expected
@@ -31,7 +31,7 @@ def _field(owner, x, y, value):
     owner.dispatch({'action': 'text', 'text': value})
 
 
-def linux_create_mismatch(owner, directory, *, step_timeout=3):
+def linux_create_mismatch(owner, directory, *, step_timeout=3, freebsd=False):
     """Calibrate both states, restore mismatch, and click only a disabled Create."""
     if type(step_timeout) not in (int, float) or not 0.1 <= step_timeout <= 5:
         raise ValueError('desktop create-state deadline is outside its bound')
@@ -53,20 +53,25 @@ def linux_create_mismatch(owner, directory, *, step_timeout=3):
              'cancellation': 'normal-window-close-required', 'helper_action_absence': 'unverified'}
 
     def observe(phase, confirmation, enabled):
-        state = _wait(owner, confirmation, enabled, step_timeout)
+        state = _wait(owner, confirmation, enabled, step_timeout, freebsd=freebsd)
         facts['phases'].append({'phase': phase, 'controls': state})
 
+    if freebsd:
+        owner.dispatch({'action': 'scroll', 'direction': 'down', 'count': 10, 'x': 1000, 'y': 610})
+        location_y, filename_y, password_y, confirmation_y, filename = 366, 436, 660, 726, b'refused.geli'
+    else:
+        location_y, filename_y, password_y, confirmation_y, filename = 344, 416, 658, 725, b'refused.luks'
     observe('initial-empty', 'empty', False)
-    _field(owner, 600, 344, location)
-    _field(owner, 550, 416, b'refused.luks')
-    _field(owner, 600, 658, password)
-    _field(owner, 600, 725, different)
+    _field(owner, 600, location_y, location)
+    _field(owner, 550, filename_y, filename)
+    _field(owner, 600, password_y, password)
+    _field(owner, 600, confirmation_y, different)
     observe('unequal-confirmation', 'mismatch', False)
-    _field(owner, 600, 725, password)
+    _field(owner, 600, confirmation_y, password)
     observe('equal-confirmation-control', 'matches', True)
     # Do not submit the positive calibration. Restore an independently generated
     # unequal confirmation and require its disabled state before the only click.
-    _field(owner, 600, 725, different)
+    _field(owner, 600, confirmation_y, different)
     observe('unequal-restored', 'mismatch', False)
     owner.dispatch({'action': 'click', 'x': 1090, 'y': 788})
     observe('create-refused', 'mismatch', False)

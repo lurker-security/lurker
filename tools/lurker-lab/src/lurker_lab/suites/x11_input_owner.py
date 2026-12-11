@@ -100,6 +100,12 @@ class X11InputOwner:
         return terminal
 
     def linux_create_state(self):
+        return self._create_state('linux-create-light-1340x860-100')
+
+    def freebsd_create_state(self):
+        return self._create_state('freebsd-create-scrolled-light-1340x860-100')
+
+    def _create_state(self, profile):
         """Read only the fixed button and confirmation-indicator projection."""
         if self._failed or not self.pump():
             raise DesktopInputUnavailable('desktop-input-prior-command-unresolved')
@@ -126,7 +132,7 @@ class X11InputOwner:
         except (ValueError, TypeError, KeyError):
             self._failed = True
             raise DesktopInputUnavailable('desktop-create-state-unavailable') from None
-        self.states.append({'profile': 'linux-create-light-1340x860-100', 'window': deepcopy(window), 'controls': deepcopy(controls)})
+        self.states.append({'profile': profile, 'window': deepcopy(window), 'controls': deepcopy(controls)})
         return deepcopy(controls)
 
     @property

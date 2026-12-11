@@ -32,7 +32,7 @@ GOOD = {'schema': 1, 'scope': 'linux-desktop-mismatch', 'status': 'passed', 'rea
 
 
 class MismatchRecipeControls(unittest.TestCase):
-    def test_linux_only_recipe_binds_installed_product_and_fixed_profile(self):
+    def test_native_recipe_binds_installed_product_and_fixed_profile(self):
         from lurker_lab.suites.catalog import LINUX
         for host in LINUX:
             recipe = desktop_mismatch_recipe(host)
@@ -40,7 +40,11 @@ class MismatchRecipeControls(unittest.TestCase):
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
             self.assertEqual(len(recipe['assertions']), 18)
             self.assertEqual(recipe['parameters']['helper_observation'], 'exact-inode-fanotify-two-controls')
-        for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'):
+        freebsd = desktop_mismatch_recipe('freebsd')
+        self.assertEqual(freebsd['parameters']['system'], 'FreeBSD')
+        self.assertEqual(freebsd['parameters']['helper_observation'], 'inherited-desktop-ktrace-two-controls')
+        self.assertEqual(freebsd['requires'][0].split('/')[:2], ['freebsd', 'B05'])
+        for host in ('netbsd', 'openbsd', 'dragonflybsd', 'macos'):
             with self.assertRaises(ValueError):
                 desktop_mismatch_recipe(host)
 

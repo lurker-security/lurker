@@ -161,7 +161,7 @@ def supported_operations(host_id):
     else:
         result.add(GUEST_REBOOT_POLICY)
     if host_id == 'freebsd':
-        result.update({'cli-storage', 'helper-storage', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
+        result.update({'cli-storage', 'helper-storage', 'desktop-mismatch', 'sqlite-profile', FREEBSD_GELI_PROFILE, FREEBSD_READER_IMPORT,
                        FREEBSD_PEFS, FREEBSD_CRYFS, FREEBSD_CRYPTOMATOR, FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE,
                        FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
                        FREEBSD_PREFERENCES})

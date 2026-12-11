@@ -1,4 +1,4 @@
-"""S07 installed Linux desktop refusal with native helper execution observation."""
+"""S07 installed desktop refusal with native helper execution observation."""
 
 import os
 from pathlib import Path
@@ -26,14 +26,14 @@ def macos_desktop_mismatch_policy(case, identity):
     case.block('setup', {'capability': 'intentional-negative-desktop-tests', 'policy': 'physical-mac-happy-only'})
 
 
-def mismatch_result(path):
+def mismatch_result(path, system='Linux'):
     try:
         if path.stat().st_size > 2 * 1024**2:
             return None
         value = read_json(path)
         if (not isinstance(value, dict) or set(value) != {'schema', 'scope', 'status', 'reason', 'desktop', 'mismatch',
                 'helper_execution', 'private_home_unchanged', 'target_directory_unchanged', 'helper_processes_closed', 'cleanup', 'retained'}
-                or type(value['schema']) is not int or value['schema'] != 1 or value['scope'] != 'linux-desktop-mismatch'
+                or type(value['schema']) is not int or value['schema'] != 1 or value['scope'] != system.lower() + '-desktop-mismatch'
                 or value['status'] not in {'passed', 'failed', 'blocked'} or value['cleanup'] not in {'clean', 'retained'}
                 or not isinstance(value['retained'], list)
                 or any(type(value[name]) is not bool for name in ('private_home_unchanged', 'target_directory_unchanged', 'helper_processes_closed'))
@@ -46,14 +46,15 @@ def mismatch_result(path):
 
 def desktop_mismatch(case, inputs, identity, state, owner):
     expected = desktop_mismatch_recipe(identity.host_id)
-    if (identity.system != platform.system() or identity.system != 'Linux' or identity.uid != os.getuid()
+    freebsd = identity.system == 'FreeBSD'
+    if (identity.system != platform.system() or identity.system != expected['parameters']['system'] or identity.uid != os.getuid()
             or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
             or not installed_under_lock(state, owner)):
-        raise ValueError('desktop mismatch requires its frozen Linux recipe and original package lock')
+        raise ValueError('desktop mismatch requires its frozen native recipe and original package lock')
     desktop = installed_desktop(case, state)
-    helper = state['installed']['files'].get('usr/lib/lurker/bin/lurker-helper')
+    helper = state['installed']['files'].get('usr/local/bin/lurker-helper' if freebsd else 'usr/lib/lurker/bin/lurker-helper')
     try:
-        valid_helper = (state['installed'].get('layout', 'linux') == 'linux' and helper.get('executable') is True
+        valid_helper = (state['installed'].get('layout', 'linux') == ('pkg' if freebsd else 'linux') and helper.get('executable') is True
                         and digest(helper['sha256']) == helper['sha256'])
     except (AttributeError, ValueError, KeyError, TypeError):
         valid_helper = False
@@ -68,7 +69,8 @@ def desktop_mismatch(case, inputs, identity, state, owner):
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError('desktop mismatch driver differs from the frozen suite archive')
     environment = private_environment(case, inputs)
-    prepare_linux_inventory(case, inputs, environment)
+    if not freebsd:
+        prepare_linux_inventory(case, inputs, environment)
     _, before = capture_storage(case, inputs, identity, environment, 'storage-before')
     if case.retained:
         case.check('storage-inventory-readable', False, failure_reason='timeout')
@@ -101,13 +103,13 @@ def desktop_mismatch(case, inputs, identity, state, owner):
                                    str(inputs.tools_archive), '--request', str(request_path)], case.work, environment, timeout_seconds=360)
         case.check('display-run-completed', operation['status'] == 'completed' and not case.retained,
                    exit_value=operation['exit'], argv=operation['argv'], duration_ms=operation['duration_ms'], log=operation['published_log'])
-        value = mismatch_result(root / 'result.json')
+        value = mismatch_result(root / 'result.json', identity.system)
         case.add_evidence('desktop-mismatch', value if value is not None else {'valid': False})
         case.check('display-result-valid', value is not None)
         if value['status'] == 'blocked':
             case.block('display', {'capability': 'native-desktop-session', 'reason': value['reason']})
         display = value['desktop']
-        case.check('private-input-completed', len(display.get('inputs', [])) == 19
+        case.check('private-input-completed', len(display.get('inputs', [])) == (20 if freebsd else 19)
                    and all(item.get('status') == 'passed' for item in display['inputs']))
         flow = value.get('mismatch')
         phases = flow.get('phases', []) if isinstance(flow, dict) else []
@@ -121,8 +123,15 @@ def desktop_mismatch(case, inputs, identity, state, owner):
         case.check('original-desktop-closed', observed.get('normal_close_sent') is True and observed.get('desktop_exit') == 0
                    and display.get('cleanup') == 'clean' and not display.get('retained'))
         proof = value['helper_execution']
+        retirement = proof.get('retirement') if isinstance(proof, dict) else None
+        if freebsd:
+            verified = (isinstance(retirement, dict) and set(retirement) == {'application_records', 'application_exit_traced', 'control_executions'}
+                        and type(retirement['application_records']) is int and retirement['application_records'] > 0
+                        and retirement['application_exit_traced'] is True and retirement['control_executions'] == 2)
+        else:
+            verified = retirement == RETIREMENT
         case.check('helper-execution-absence', isinstance(proof, dict) and proof.get('state') == 'completed'
-                   and proof.get('unexpected_executions') == 0 and proof.get('retirement') == RETIREMENT and proof.get('resources_closed') is True)
+                   and proof.get('unexpected_executions') == 0 and verified and proof.get('resources_closed') is True)
         case.check('helper-processes-closed', value['helper_processes_closed'] is True)
         case.check('desktop-mismatch-passed', value['status'] == 'passed' and operation['exit'] == 0)
         installed = installed_package_unchanged(state)

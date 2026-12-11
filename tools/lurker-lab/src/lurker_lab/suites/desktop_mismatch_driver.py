@@ -1,13 +1,15 @@
-"""Fixed Linux S07 desktop input and helper observation in one owned process."""
+"""Fixed S07 desktop input and helper observation in one owned process."""
 
 import argparse
 import os
 from pathlib import Path
 import platform
 import stat
+import subprocess
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from lurker_lab.common.source import private_directory
+from .freebsd_desktop_trace import FreeBSDDesktopTrace
 from .helper_exec_client import HelperExecClient
 from .linux_create_mismatch import linux_create_mismatch
 from .schema import digest, timestamp
@@ -58,18 +60,20 @@ def helper_processes_closed(client):
 
 
 def run_mismatch(request):
+    system = platform.system()
+    freebsd = system == 'FreeBSD'
     if (not isinstance(request, dict) or set(request) != {'schema', 'root', 'desktop', 'lock', 'helper_sha256', 'deadline'}
             or type(request['schema']) is not int or request['schema'] != 1
-            or platform.system() != 'Linux' or os.getuid() == 0
+            or system not in {'Linux', 'FreeBSD'} or os.getuid() == 0
             or not isinstance(request['lock'], dict) or request['lock'].get('uid') != os.getuid()):
-        raise ValueError('desktop mismatch requires its assigned Linux login owner')
+        raise ValueError('desktop mismatch requires its assigned native login owner')
     digest(request['helper_sha256'])
     timestamp(request['deadline'])
     root = private_directory(request['root'])
     if Path(request['desktop']['root']) != root / 'display' or (root / 'result.json').exists():
         raise ValueError('desktop mismatch cannot replace its original private display or result')
     client = desktop = home_before = None
-    result = {'schema': 1, 'scope': 'linux-desktop-mismatch', 'status': 'failed', 'reason': 'desktop-mismatch-unverified',
+    result = {'schema': 1, 'scope': system.lower() + '-desktop-mismatch', 'status': 'failed', 'reason': 'desktop-mismatch-unverified',
               'desktop': None, 'mismatch': None, 'helper_execution': None, 'private_home_unchanged': False,
               'target_directory_unchanged': False, 'helper_processes_closed': False, 'cleanup': 'retained', 'retained': []}
     home = root / 'display/home'
@@ -77,42 +81,56 @@ def run_mismatch(request):
 
     def workflow(input_owner):
         nonlocal client, home_before
-        client = HelperExecClient(request['lock'], input_owner.application, request['helper_sha256'],
-                                  root / 'helper-execution', request['deadline'])
-        client.start()
-        client.control('before')
-        client.begin()
+        if freebsd:
+            client = FreeBSDDesktopTrace(request['lock'], input_owner.application, request['desktop']['binary_sha256'],
+                                         request['helper_sha256'])
+            client.start()
+        else:
+            client = HelperExecClient(request['lock'], input_owner.application, request['helper_sha256'],
+                                      root / 'helper-execution', request['deadline'])
+            client.start()
+            client.control('before')
+            client.begin()
         home_before = private_home_state(home)
-        result['mismatch'] = linux_create_mismatch(input_owner, target)
+        result['mismatch'] = (linux_create_mismatch(input_owner, target, freebsd=True) if freebsd
+                              else linux_create_mismatch(input_owner, target))
         return True
+
+    def client_closed():
+        return client is not None and (client.closed if freebsd else helper_processes_closed(client))
 
     try:
         desktop = run_desktop(request['desktop'], workflow=workflow)
         result['desktop'] = desktop
         result['retained'] = desktop['retained'][:]
+        normal_close = (desktop['cleanup'] == 'clean' and not desktop['retained']
+                        and desktop['observations'].get('normal_close_sent') is True
+                        and desktop['observations'].get('desktop_exit') == 0)
+        if freebsd and client is not None:
+            result['helper_execution'] = client.finish(normal_close)
         result['private_home_unchanged'] = home_before is not None and private_home_state(home) == home_before
         result['target_directory_unchanged'] = target.is_dir() and not target.is_symlink() and not list(target.iterdir())
-        if (desktop['status'] == 'passed' and desktop['cleanup'] == 'clean' and not desktop['retained']
-                and desktop['observations'].get('normal_close_sent') is True
-                and desktop['observations'].get('desktop_exit') == 0 and client is not None):
-            client.control('after')
-            result['helper_execution'] = client.finish()
-            if result['private_home_unchanged'] and result['target_directory_unchanged']:
+        if desktop['status'] == 'passed' and normal_close and client is not None:
+            if not freebsd:
+                client.control('after')
+                result['helper_execution'] = client.finish()
+            if (result['private_home_unchanged'] and result['target_directory_unchanged']
+                    and (not freebsd or (result['helper_execution'] or {}).get('state') == 'completed')):
                 result.update(status='passed', reason='ok')
         elif desktop['status'] == 'blocked':
             result.update(status='blocked', reason='native-desktop-unavailable')
-    except (OSError, ValueError):
+    except (OSError, ValueError, subprocess.SubprocessError):
         result.update(status='failed', reason='desktop-mismatch-observation-invalid')
     finally:
-        result['helper_processes_closed'] = helper_processes_closed(client)
+        result['helper_processes_closed'] = client_closed()
         if desktop is not None and desktop['cleanup'] == 'clean' and not desktop['retained'] and (client is None or result['helper_processes_closed']):
             result['cleanup'] = 'clean'
-        if client is not None and not result['helper_processes_closed']:
+        if client is not None and not result['helper_processes_closed'] and client.process is not None:
             result['retained'].append({'role': 'helper-execution-observer', **(client.identity or {'pid': client.process.pid})})
         atomic_json(root / 'result.json', result)
-        if client is not None:
+        if client is not None and not freebsd:
             client.wait()
-        closed = client is None or helper_processes_closed(client)
+        closed = client is None or client_closed()
         display_closed = desktop is not None and desktop['cleanup'] == 'clean' and not desktop['retained']
         if desktop is not None and not display_closed and (root / 'display/eventual.json').is_file():
             eventual = read_json(root / 'display/eventual.json')
@@ -123,7 +141,7 @@ def run_mismatch(request):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Run the fixed Linux desktop mismatch flow')
+    parser = argparse.ArgumentParser(description='Run the fixed native desktop mismatch flow')
     parser.add_argument('--request', required=True)
     args = parser.parse_args(argv)
     path = Path(args.request)
