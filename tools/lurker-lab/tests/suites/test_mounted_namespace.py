@@ -91,10 +91,10 @@ class MountedNamespaceControls(unittest.TestCase):
     def test_read_failure_after_rename_reports_the_completed_change(self):
         original = NamespaceDirectory.read
 
-        def read(directory, name):
+        def read(directory, name, *, after_rename=False):
             if name == 'moved.bin':
                 raise FileNotFoundError(errno.ENOENT, 'native message', '/private/path')
-            return original(directory, name)
+            return original(directory, name, after_rename=after_rename)
 
         with patch.object(NamespaceDirectory, 'read', read), self.assertRaises(NamespaceFailure) as caught:
             self.run_phase()

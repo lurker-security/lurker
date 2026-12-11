@@ -52,7 +52,7 @@ class NamespaceDirectory(PayloadDirectory):
         raise ValueError('namespace destination or removed entry is still present')
 
     def verified_file(self, name, expected, *, after_rename=False):
-        data,observed=self.read(name)
+        data,observed=self.read(name, after_rename=after_rename)
         original = {key: expected[key] for key in observed}
         if json_bytes(observed) != json_bytes(original):
             mount = self.guard.expected
@@ -88,7 +88,7 @@ class NamespaceDirectory(PayloadDirectory):
             if target is not self:os.fsync(target.descriptor)
             self.absent(name)
             try:
-                received,after=target.read(destination)
+                received,after=target.read(destination, after_rename=True)
             except OSError as error:
                 raise PayloadMismatch({'rename_completed': True, 'old_name_absent': True,
                                        'operation': 'read-renamed-file', 'native_errno': error.errno},

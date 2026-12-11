@@ -68,6 +68,31 @@ class PayloadFileControls(unittest.TestCase):
             self.assertEqual(observation['descriptor_after'], observation['path_after'])
             self.assertNotEqual(observation['before']['mtime_ns'], observation['path_after']['mtime_ns'])
 
+    def test_freebsd_ufs_change_time_can_settle_only_after_a_verified_rename(self):
+        self.guard.expected.update(system='FreeBSD', filesystem='ufs')
+        native_read = os.pread
+        with PayloadDirectory(self.guard, True) as payload:
+            written = payload.create('file', b'fixed bytes')
+            native_open = payload._open_regular
+
+            def open_with_older_ctime(name, flags):
+                descriptor, record = native_open(name, flags)
+                return descriptor, record | {'ctime_ns': record['ctime_ns'] - 1_000_000}
+
+            with patch.object(payload, '_open_regular', side_effect=open_with_older_ctime):
+                with self.assertRaises(PayloadMismatch):
+                    payload.read('file')
+                data, observed = payload.read('file', after_rename=True)
+                self.assertEqual((data, observed['ctime_ns']), (b'fixed bytes', written['ctime_ns']))
+
+                replies = iter((b'other bytes', b'fixed bytes'))
+                def read_with_different_bytes(descriptor, count, offset):
+                    return next(replies) if offset == 0 else native_read(descriptor, count, offset)
+
+                with patch('os.pread', side_effect=read_with_different_bytes), self.assertRaises(PayloadMismatch) as caught:
+                    payload.read('file', after_rename=True)
+                self.assertFalse(caught.exception.observation['repeated_bytes_match'])
+
     @unittest.skipUnless(platform.system() == 'Linux', 'requires the Linux Cryptomator mount type')
     def test_cryptomator_time_refresh_requires_identical_bytes_on_a_second_read(self):
         self.guard.expected['filesystem'] = 'fuse.fuse-nio-adapter'

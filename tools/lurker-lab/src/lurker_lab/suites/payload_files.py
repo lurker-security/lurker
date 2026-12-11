@@ -138,7 +138,7 @@ class PayloadDirectory:
             os.close(descriptor)
             raise
 
-    def read(self, name):
+    def read(self, name, *, after_rename=False):
         self.check()
         descriptor,before=self._open_regular(name,os.O_RDONLY)
         try:
@@ -162,10 +162,15 @@ class PayloadDirectory:
                 # The Linux Cryptomator mount can replace a cached modification
                 # time with the backing filesystem's coarser value on the first read.
                 mount = self.guard.expected
-                refreshed = (mount['system'] == 'Linux' and mount.get('filesystem') == 'fuse.fuse-nio-adapter'
-                             and len(data) == before['bytes'] and held == named
-                             and held['mtime_ns'] < before['mtime_ns']
-                             and held == before | {'mtime_ns': held['mtime_ns']})
+                filesystem = (mount['system'], mount.get('filesystem'))
+                cryptomator_refresh = (filesystem == ('Linux', 'fuse.fuse-nio-adapter')
+                                       and held['mtime_ns'] < before['mtime_ns']
+                                       and held == before | {'mtime_ns': held['mtime_ns']})
+                # UFS can publish the rename's change time during the first read.
+                ufs_refresh = (after_rename and filesystem == ('FreeBSD', 'ufs')
+                               and held['ctime_ns'] > before['ctime_ns']
+                               and held == before | {'ctime_ns': held['ctime_ns']})
+                refreshed = len(data) == before['bytes'] and held == named and (cryptomator_refresh or ufs_refresh)
                 if attempt or not refreshed:
                     observation = {'before': before, 'descriptor_after': held, 'path_after': named,
                                    'observed_bytes': len(data)}
