@@ -8,7 +8,7 @@ from .bsd_processes import active_references
 from .bundles import load_json
 from .dragonfly_luks1_chain import dragonfly_storage_read
 from .dragonfly_mount import read_dragonfly_mount
-from .dragonfly_plain_fuse import (DRAGONFLY_PLAIN_FUSE, dragonfly_plain_fuse_identity, mount_dragonfly_plain_fuse,
+from .dragonfly_plain_fuse import (DRAGONFLY_PLAIN_FUSE, dragonfly_fuse_volume_identity, mount_dragonfly_plain_fuse,
                                   verify_dragonfly_plain_fuse_label)
 from .dragonfly_state import parse_disks
 from .dragonfly_storage_fixture import dragonfly_fixture_queries
@@ -137,7 +137,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
                 superblock = {'filesystem': filesystem, 'pfs_fsid': fsid.strip()}
             elif fuse:
                 verify_dragonfly_plain_fuse_label(label)
-                superblock = dragonfly_plain_fuse_identity(Path(device), filesystem, image_bytes)
+                superblock = dragonfly_fuse_volume_identity(Path(device), filesystem, image_bytes)
                 live = read_dragonfly_mount(str(backing))
                 if (superblock != claim['superblock'] or live['source'] != str(label)
                         or live['filesystem'] != mount_type or live['readonly']):
@@ -191,7 +191,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
                      'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat())}
             if fuse:
                 claim['filesystem'] = filesystem
-                claim['superblock'] = dragonfly_plain_fuse_identity(image, filesystem, image_bytes)
+                claim['superblock'] = dragonfly_fuse_volume_identity(image, filesystem, image_bytes)
             elif not hammer2:
                 claim['filesystem'] = filesystem
                 claim['superblock'] = dragonfly_ufs1_identity(native(['/sbin/dumpfs', str(image)]), image_bytes)
@@ -309,7 +309,7 @@ def administrator_dragonfly_plain_backing_source(filesystem='hammer2'):
                  parse_mounts, parse_disks, mount_unescape, storage_source_record, mount_root_metadata, open_mount_directory,
                  dragonfly_storage_read, read_dragonfly_vnode, decode_dragonfly_vnode, dragonfly_vnode_identity,
                  dragonfly_data_fsid, dragonfly_ufs1_identity, read_dragonfly_mount, decode_exfat_boot_sector,
-                 decode_ext4_superblock, decode_ntfs_boot_sector, dragonfly_plain_fuse_identity, verify_dragonfly_plain_fuse_label,
+                 decode_ext4_superblock, decode_ntfs_boot_sector, dragonfly_fuse_volume_identity, verify_dragonfly_plain_fuse_label,
                  mount_dragonfly_plain_fuse, dragonfly_plain_backing_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''

@@ -52,6 +52,14 @@ class DragonFlyLuks1SessionTests(unittest.TestCase):
         self.assertEqual(dragonfly_luks1_session(hammer2, mount | {'source': crypt + '@DATA'}, name, native), (crypt, linear))
         with self.assertRaises(ValueError):
             dragonfly_luks1_session(hammer2, mount, name, native)
+        fuse_source = '/var/run/lurker-bsd/fuse-' + crypt.rsplit('/', 1)[-1]
+        fuse = session | {'mounted': session['mounted'] | {'source': fuse_source, 'filesystem': 'fuse'}}
+        for filesystem in ('ext4', 'exfat', 'ntfs'):
+            case = claim | {'filesystem': filesystem}
+            with self.subTest(filesystem=filesystem):
+                self.assertEqual(dragonfly_luks1_session(case, mount | {'source': fuse_source}, name, fuse), (crypt, linear))
+                with self.assertRaises(ValueError):
+                    dragonfly_luks1_session(case, mount | {'source': '/dev/fuse'}, name, fuse)
         for changed in ({'identity': {'dev': 65280, 'ino': 515567}}, {'mapped': linear}, {'source': '/elsewhere'},
                         {'mounted': session['mounted'] | {'fsid': [1] * 8}},
                         {'mounted': session['mounted'] | {'target': '/elsewhere'}},

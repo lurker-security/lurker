@@ -77,6 +77,22 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
         compile(source, 'LUKS1 HAMMER2 statfs', 'exec')
         self.assertIn("load_json(raw), filesystem='hammer2'", source)
 
+    def test_luks1_fuse_mount_requires_a_label_for_the_encrypted_mapper(self):
+        transaction = 'e' * 32
+        request = {'schema': 1, 'lock': {'uid': 1300}, 'transaction': transaction,
+                   'path': f'{dragonfly_mount.DRAGONFLY_FIXTURE_BASE}/{transaction}/mnt'}
+        mount = {'root': {'uid': 1300}, 'source': '/var/run/lurker-bsd/fuse-lurker_luks1_80_111_1',
+                 'filesystem': 'fuse', 'readonly': False}
+        with (patch.object(dragonfly_mount, 'guard_owner', return_value=request['lock']),
+              patch.object(dragonfly_mount, 'read_dragonfly_mount', return_value=mount) as native):
+            for filesystem in ('ext4', 'ntfs', 'exfat'):
+                with self.subTest(filesystem=filesystem):
+                    native.return_value = mount
+                    self.assertEqual(dragonfly_mount.observe_dragonfly_mount(request, filesystem=filesystem), mount)
+                    native.return_value = mount | {'source': '/dev/fuse'}
+                    with self.assertRaisesRegex(ValueError, 'original writable LUKS1 mount'):
+                        dragonfly_mount.observe_dragonfly_mount(request, filesystem=filesystem)
+
     def test_configured_close_payload_rechecks_its_exact_mount_and_original_source_chain(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         transaction = 'e' * 32

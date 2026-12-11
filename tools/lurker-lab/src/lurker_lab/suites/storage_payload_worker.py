@@ -129,9 +129,10 @@ def storage_payload_manifest(path):
             claim['filesystem'] = policy.get('inner_filesystem', 'ufs2')
         filesystem = claim.get('filesystem')
         netbsd_route = 'NetBSD CGD/' + (filesystem.upper() if filesystem in CGD_DISKLABEL_MOUNTS else 'FFS')
+        dragonfly_route = 'DragonFly LUKS1/' + (filesystem or 'ufs1').upper()
         matches, native = {'NetBSD': (netbsd_chain_matches, netbsd_route),
                            'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFS'),
-                           'DragonFly': (dragonfly_chain_matches, 'DragonFly LUKS1/UFS1')}[policy['system']]
+                           'DragonFly': (dragonfly_chain_matches, dragonfly_route)}[policy['system']]
         if request['transaction'] != value['transaction'] or not matches(expected, claim, request['lock'].get('boot')):
             raise ValueError(f'encrypted mounted payload lacks its original {native} source chain')
     if policy['system'] != 'Linux' and (not isinstance(value['compiler'], str) or not Path(value['compiler']).is_absolute()):

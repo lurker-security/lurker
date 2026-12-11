@@ -1,10 +1,13 @@
 """Mount and identify a plain DragonFly FUSE backing image."""
 
+from pathlib import Path
+
 from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_ext4_identity import decode_ext4_superblock
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .native_probe import native_query
 from .pkg_guard import root_path
+from .pkg_inputs import administrator_file
 
 
 DRAGONFLY_PLAIN_FUSE = {
@@ -14,7 +17,23 @@ DRAGONFLY_PLAIN_FUSE = {
 }
 
 
-def dragonfly_plain_fuse_identity(path, filesystem, image_bytes):
+def require_dragonfly_fuse_tools(case, filesystem):
+    formatter, driver = DRAGONFLY_PLAIN_FUSE[filesystem]
+    if filesystem == 'exfat':
+        formatter = ('/usr/local/sbin/mkfs.exfat',)
+    verified = {}
+    try:
+        for command in (formatter[0], driver):
+            path, digest = administrator_file(command)
+            if not Path(path).stat().st_mode & 0o111:
+                raise ValueError(f'{command} is not executable')
+            verified[command] = {'path': path, 'sha256': digest}
+    except (OSError, ValueError) as error:
+        case.block('setup', {'capability': 'native-dragonfly-' + filesystem + '-tools', 'problem': str(error)})
+    case.add_evidence('native-dragonfly-fuse-tools', verified)
+
+
+def dragonfly_fuse_volume_identity(path, filesystem, image_bytes, *, round_ext4=False):
     import os
     import stat
 
@@ -26,7 +45,8 @@ def dragonfly_plain_fuse_identity(path, filesystem, image_bytes):
             raise ValueError('DragonFly FUSE backing requires its private image or native vnode')
         if filesystem == 'ext4':
             identity = decode_ext4_superblock(os.pread(descriptor, 1024, 1024), image_bytes)
-            if (identity['block_bytes'], identity['filesystem_bytes'], identity['has_journal']) != (4096, image_bytes, True):
+            extent = image_bytes // 4096 * 4096 if round_ext4 else image_bytes
+            if (identity['block_bytes'], identity['filesystem_bytes'], identity['has_journal']) != (4096, extent, True):
                 raise ValueError('DragonFly ext4 does not occupy the original image with a journal')
         else:
             decoder = {'exfat': decode_exfat_boot_sector, 'ntfs': decode_ntfs_boot_sector}[filesystem]

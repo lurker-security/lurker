@@ -8,7 +8,8 @@ import stat
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .dragonfly_mapper_identity import dragonfly_luks1_mappers
-from .dragonfly_mount import DRAGONFLY_LUKS1_MOUNTS
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_FUSE_LABEL_PREFIX, DRAGONFLY_LUKS1_MOUNTS
+from .dragonfly_plain_fuse import dragonfly_fuse_volume_identity, verify_dragonfly_plain_fuse_label
 from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .dragonfly_vnode_identity import dragonfly_vnode_identity
 from .freebsd_state import parse_mounts
@@ -46,17 +47,25 @@ def dragonfly_luks1_session(claim, mount, name, session):
     linear = '/dev/mapper/lurker_linear_' + suffix
     filesystem = session.get('mounted') or {}
     fsid = filesystem.get('fsid')
-    native_type, suffix = DRAGONFLY_LUKS1_MOUNTS[claim.get('filesystem', 'ufs1')]
+    inner = claim.get('filesystem', 'ufs1')
+    native_type, _ = DRAGONFLY_LUKS1_MOUNTS[inner]
+    source_path = dragonfly_luks1_mount_source(crypt, inner)
     if (session.get('version') != 1 or session.get('backend') != 'luks1' or session.get('physical') is not None
             or session.get('source') != claim['image'] or session.get('readonly') is not False
             or session.get('identity') != {'dev': source['device'], 'ino': source['inode']}
             or session.get('mapped') != crypt or not isinstance(fsid, list) or len(fsid) != 8
             or any(type(byte) is not int or not 0 <= byte <= 255 for byte in fsid)
-            or filesystem != {'source': crypt + suffix, 'target': claim['mountpoint'], 'filesystem': native_type,
+            or filesystem != {'source': source_path, 'target': claim['mountpoint'], 'filesystem': native_type,
                               'readonly': False, 'fsid': fsid}
-            or mount['source'] != crypt + suffix or mount['mount_id'] != 'fsid:' + bytes(fsid).hex()):
+            or mount['source'] != source_path or mount['mount_id'] != 'fsid:' + bytes(fsid).hex()):
         raise ValueError('DragonFly original LUKS1 session differs from the caller mount')
     return crypt, linear
+
+
+def dragonfly_luks1_mount_source(mapped, filesystem):
+    if filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+        return DRAGONFLY_FUSE_LABEL_PREFIX + Path(mapped).name
+    return mapped + DRAGONFLY_LUKS1_MOUNTS[filesystem][1]
 
 
 def dragonfly_storage_read(query, argv):
@@ -112,6 +121,18 @@ def dragonfly_hammer2_luks1_identity(target, size, query):
     return facts
 
 
+def dragonfly_fuse_luks1_identity(mapped, filesystem, size):
+    label = Path(dragonfly_luks1_mount_source(mapped, filesystem))
+    root_path(label.parent, True)
+    verify_dragonfly_plain_fuse_label(label)
+    device = Path(mapped).resolve(strict=True)
+    if not device.is_relative_to('/dev'):
+        raise ValueError('DragonFly FUSE mapper resolves outside the native device directory')
+    volume = dragonfly_fuse_volume_identity(device, filesystem, size, round_ext4=True)
+    verify_dragonfly_plain_fuse_label(label)
+    return volume | {'system': 'DragonFly', 'filesystem': filesystem, 'bytes': size}
+
+
 def observe_dragonfly_luks1(claim, mount, query):
     [(name, session)] = dragonfly_owned_sessions(claim)
     crypt, linear = dragonfly_luks1_session(claim, mount, name, session)
@@ -133,8 +154,11 @@ def observe_dragonfly_luks1(claim, mount, query):
     mappings = dragonfly_luks1_mappers(mapper_readings(linear), mapper_readings(crypt), original_device=original_vnode['rdev'],
                                      metadata_vnode=metadata_vnode['rdev'], linear_device=linear_node['rdev'],
                                      payload_offset=profile['payload_offset'], payload_bytes=profile['payload_bytes'])
-    if claim.get('filesystem', 'ufs1') == 'hammer2':
+    inner = claim.get('filesystem', 'ufs1')
+    if inner == 'hammer2':
         filesystem = dragonfly_hammer2_luks1_identity(claim['mountpoint'], profile['payload_bytes'], query)
+    elif inner in DRAGONFLY_ENCRYPTED_FUSE:
+        filesystem = dragonfly_fuse_luks1_identity(crypt, inner, profile['payload_bytes'])
     else:
         filesystem = dragonfly_ufs1_identity(dragonfly_storage_read(query, ['/sbin/dumpfs', crypt]), profile['payload_bytes'])
         if filesystem['mount_id'] != mount['mount_id']:
@@ -143,7 +167,7 @@ def observe_dragonfly_luks1(claim, mount, query):
             or layer['total_sectors'] * 512 != claim['source']['bytes']
             or dragonfly_live_mount(claim, mount, query) != live or dragonfly_owned_sessions(claim) != [(name, session)]
             or dragonfly_mapper_node(linear) != linear_node or dragonfly_mapper_node(crypt) != crypt_node):
-        raise ValueError('DragonFly source chain or UFS1 filesystem changed during observation')
+        raise ValueError('DragonFly source chain or filesystem changed during observation')
     return {'system': 'DragonFly', 'boot': claim['lock']['boot'], 'image': claim['image'], 'source': claim['source'],
             'profile': profile, 'mount': mount, 'filesystem': filesystem, 'session': name, 'mappings': mappings,
             'linear': linear_node, 'crypt': crypt_node, 'vnode': original_vnode, 'metadata_vnode': metadata_vnode}
@@ -156,15 +180,23 @@ def dragonfly_chain_matches(chain, claim, boot):
         mappings = chain['mappings']
         cipher = claim.get('profile_cipher', 'aes')
         inner = claim.get('filesystem', 'ufs1')
-        native_type, suffix = DRAGONFLY_LUKS1_MOUNTS[inner]
-        matches_volume = (filesystem['mount_id'] == mount['mount_id'] if inner == 'ufs1' else
-                          all(re.fullmatch(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}', filesystem[key])
-                              and int(filesystem[key].replace('-', ''), 16) for key in ('pfs_fsid', 'cluster_uuid')))
+        native_type, _ = DRAGONFLY_LUKS1_MOUNTS[inner]
+        if inner == 'ufs1':
+            matches_volume = filesystem['mount_id'] == mount['mount_id']
+        elif inner == 'hammer2':
+            matches_volume = all(re.fullmatch(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}', filesystem[key])
+                                 and int(filesystem[key].replace('-', ''), 16) for key in ('pfs_fsid', 'cluster_uuid'))
+        else:
+            pattern = {'ext4': r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}',
+                       'exfat': r'[a-f0-9]{8}', 'ntfs': r'[a-f0-9]{16}'}[inner]
+            matches_volume = (re.fullmatch(pattern, filesystem['filesystem_id']) is not None
+                              and int(filesystem['filesystem_id'].replace('-', ''), 16) != 0
+                              and 0 < filesystem['filesystem_bytes'] <= profile['payload_bytes'])
         return (chain['system'] == mount['system'] == filesystem['system'] == 'DragonFly' and chain['boot'] == boot
                 and chain['image'] == vnode['source'] == claim['image'] and source == claim['source'] and profile == claim['profile']
                 and profile['format'] == 'luks1' and profile['kdf_hash'] == 'sha256'
                 and cipher in ('aes', 'serpent', 'twofish') and profile['cipher'] == f'{cipher}-xts-plain64'
-                and mount['mountpoint'] == claim['mountpoint'] and mount['source'] == crypt['path'] + suffix
+                and mount['mountpoint'] == claim['mountpoint'] and mount['source'] == dragonfly_luks1_mount_source(crypt['path'], inner)
                 and mount['filesystem'] == native_type and mount['readonly'] is False and filesystem['filesystem'] == inner
                 and matches_volume
                 and (vnode['device'], vnode['inode']) == (source['device'], source['inode'])

@@ -41,6 +41,12 @@ def dragonfly_storage_released(claim, chain, query):
         if os.path.lexists(metadata):
             raise ValueError('DragonFly original private LUKS1 metadata file remains in the registry')
         paths.append(metadata)
+        if chain['mount']['filesystem'] == 'fuse':
+            label = chain['mount']['source']
+            if os.path.lexists(label):
+                raise ValueError('DragonFly original encrypted FUSE label remains live')
+            original_maps.add(label)
+            paths.append(label)
     if dragonfly_owned_sessions(claim):
         raise ValueError('DragonFly original fixture still has a product session')
 

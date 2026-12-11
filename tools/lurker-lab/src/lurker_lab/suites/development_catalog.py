@@ -23,6 +23,7 @@ from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe)
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .dragonfly_preferences import dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
@@ -378,6 +379,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'openbsd':
                 additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
             if host == 'dragonflybsd':
+                additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)
                 additions.extend((bsd_file_lifecycle_recipe(host, filesystem='hammer2'),
                                   dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                                   dragonfly_veracrypt_lifecycle_recipe('Y02'),
@@ -406,7 +408,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if suite == 'dragonfly-device':
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=True) for identifier in ('V01', 'Y02'))
             additions.extend(dragonfly_luks1_partition_recipe(filesystem) for filesystem in ('ufs1', 'hammer2'))
-            additions.append(bsd_file_lifecycle_recipe(host, filesystem='hammer2'))
+            additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem)
+                             for filesystem in ('hammer2', *DRAGONFLY_ENCRYPTED_FUSE))
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1', assigned=assigned)
                              for assigned in (False, True))
             additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)

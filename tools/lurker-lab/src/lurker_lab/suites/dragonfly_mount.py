@@ -9,7 +9,10 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 
 
 DRAGONFLY_FIXTURE_BASE = '/var/db/lurker-lab/dfly-storage'
-DRAGONFLY_LUKS1_MOUNTS = {'ufs1': ('ufs', ''), 'hammer2': ('hammer2', '@DATA')}
+DRAGONFLY_ENCRYPTED_FUSE = ('ext4', 'exfat', 'ntfs')
+DRAGONFLY_FUSE_LABEL_PREFIX = '/var/run/lurker-bsd/fuse-'
+DRAGONFLY_LUKS1_MOUNTS = {'ufs1': ('ufs', ''), 'hammer2': ('hammer2', '@DATA'),
+                        **{filesystem: ('fuse', '') for filesystem in DRAGONFLY_ENCRYPTED_FUSE}}
 DRAGONFLY_VERACRYPT_MOUNTS = {None: 'hammer2', 'ufs1': 'ufs', 'fat32': 'msdos'}
 DRAGONFLY_VERACRYPT_PROVIDER = r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+'
 
@@ -70,7 +73,8 @@ def observe_dragonfly_mount(request, *, filesystem='ufs1'):
     owner = guard_owner(request['lock'])
     current = read_dragonfly_mount(request['path'])
     native_type, suffix = DRAGONFLY_LUKS1_MOUNTS[filesystem]
-    provider = r'/dev/mapper/lurker_luks1_[0-9]+_[0-9]+_[0-9]+' + suffix
+    prefix = DRAGONFLY_FUSE_LABEL_PREFIX if filesystem in DRAGONFLY_ENCRYPTED_FUSE else '/dev/mapper/'
+    provider = re.escape(prefix) + r'lurker_luks1_[0-9]+_[0-9]+_[0-9]+' + suffix
     if (current['filesystem'] != native_type or current['readonly'] or current['root']['uid'] != owner['uid']
             or re.fullmatch(provider, current['source']) is None):
         raise ValueError('DragonFly administrator statfs does not identify the original writable LUKS1 mount')
@@ -117,6 +121,8 @@ def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', file
                  open_mount_directory, mount_root_metadata, read_dragonfly_mount, observer)
     source = '\n'.join(inspect.getsource(function) for function in functions)
     constants = (f'DRAGONFLY_FIXTURE_BASE={DRAGONFLY_FIXTURE_BASE!r}\n'
+                 f'DRAGONFLY_ENCRYPTED_FUSE={DRAGONFLY_ENCRYPTED_FUSE!r}\n'
+                 f'DRAGONFLY_FUSE_LABEL_PREFIX={DRAGONFLY_FUSE_LABEL_PREFIX!r}\n'
                  f'DRAGONFLY_LUKS1_MOUNTS={DRAGONFLY_LUKS1_MOUNTS!r}\n'
                  f'DRAGONFLY_VERACRYPT_MOUNTS={DRAGONFLY_VERACRYPT_MOUNTS!r}\n'
                  f'DRAGONFLY_VERACRYPT_PROVIDER={DRAGONFLY_VERACRYPT_PROVIDER!r}\n')

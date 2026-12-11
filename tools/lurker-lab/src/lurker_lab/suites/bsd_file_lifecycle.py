@@ -5,6 +5,7 @@ import os
 
 from .bsd_storage_access import observe_unrelated_bsd_access
 from .catalog import assertion
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .mounted_identity import mounted_mode_matches
 from .mounted_namespace import protected_payload_snapshot
@@ -23,7 +24,7 @@ def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
     if host not in BSD_FILE_HOSTS:
         raise ValueError('V01 requires one of the default BSD encrypted files')
     eligible = {'freebsd': {'ufs1', *FREEBSD_FUSE_FILESYSTEMS}, 'openbsd': {'ufs1'},
-                'netbsd': {'ufs1', *CGD_DISKLABEL_MOUNTS}, 'dragonflybsd': {'hammer2'}}
+                'netbsd': {'ufs1', *CGD_DISKLABEL_MOUNTS}, 'dragonflybsd': {'hammer2', *DRAGONFLY_ENCRYPTED_FUSE}}
     if filesystem is not None and filesystem not in eligible.get(host, ()):
         raise ValueError('BSD V01 requires its assigned native filesystem')
     recipe = storage_smoke_recipe(host, 'S03')
@@ -41,12 +42,14 @@ def bsd_file_lifecycle_recipe(host, backend=None, *, filesystem=None):
                 parameters['profile'].update(netbsd_cgd_hammer2_size())
         elif host == 'freebsd' and filesystem in FREEBSD_FUSE_FILESYSTEMS:
             parameters['profile']['native_filesystem'] = 'fusefs'
+        elif host == 'dragonflybsd' and filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+            parameters['profile']['native_filesystem'] = 'fuse'
         elif filesystem == 'hammer2':
             parameters['profile']['native_filesystem'] = 'hammer2'
     case_key(key)
     recipe.update(id='V01', key=key, suite='storage')
     checks = recipe['assertions']
-    if filesystem == 'ntfs':
+    if host == 'netbsd' and filesystem == 'ntfs':
         checks.insert(1, assertion('ntfs-prerequisites-ready'))
     offset = next(i + 1 for i, check in enumerate(checks) if check['id'] == 'payload-verify-source-chain-stable')
     checks[offset:offset] = [assertion(name) for name in BSD_FILE_ASSERTIONS]
@@ -93,7 +96,8 @@ def observe_bsd_file_lifecycle(case, fixture, input_directory):
         if identity.host_id == 'netbsd' and kind in {'ntfs', 'fat32'}:
             file_modes = (0o100700,)
         elif ((identity.host_id == 'freebsd' and kind in FREEBSD_FUSE_FILESYSTEMS)
-              or (identity.host_id == 'netbsd' and kind == 'exfat')):
+              or (identity.host_id == 'netbsd' and kind == 'exfat')
+              or (identity.host_id == 'dragonflybsd' and kind in {'exfat', 'ntfs'})):
             file_modes = (0o100600, 0o100700)
         private_files = all(item['uid'] == root['uid'] and item['gid'] == root['gid']
                             and any(mounted_mode_matches(mount, item['mode'], mode) for mode in file_modes) for item in files)

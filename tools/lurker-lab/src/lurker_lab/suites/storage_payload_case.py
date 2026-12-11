@@ -7,6 +7,7 @@ from pathlib import Path
 from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .dragonfly_fixture_case import DragonFlyStorageFixture
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
 from .storage_fixture_case import LinuxStorageFixture
@@ -78,6 +79,8 @@ def storage_payload_case(case,inputs,fixture,input_directory,phase,*,expected_pr
             profile = DRAGONFLY_CONFIGURED_CLOSE
         elif fixture.filesystem == 'hammer2':
             profile = DRAGONFLY_HAMMER2
+        elif fixture.filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+            profile = f'installed-dragonfly-{fixture.filesystem}-v1'
         native = {'transaction': fixture.transaction}
     elif isinstance(fixture, FreeBSDStorageFixture):
         profile = 'installed-freebsd-sqlite-v1' if sqlite else 'installed-freebsd-storage-v1'

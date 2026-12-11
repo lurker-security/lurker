@@ -13,17 +13,23 @@ from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_processes import active_references
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
-from .dragonfly_luks1_chain import (dragonfly_hammer2_luks1_identity, dragonfly_live_mount, dragonfly_luks1_session, dragonfly_mapper_node,
+from .dragonfly_luks1_chain import (dragonfly_fuse_luks1_identity, dragonfly_hammer2_luks1_identity, dragonfly_live_mount,
+                                   dragonfly_luks1_mount_source, dragonfly_luks1_session, dragonfly_mapper_node,
                                    dragonfly_owned_sessions, dragonfly_storage_read, observe_dragonfly_luks1)
 from .dragonfly_mapper_identity import dragonfly_luks1_mappers, dragonfly_mapper_dependencies, parse_dragonfly_mapper_dependencies
-from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE, DRAGONFLY_LUKS1_MOUNTS
+from .dragonfly_mount import (DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_FIXTURE_BASE, DRAGONFLY_FUSE_LABEL_PREFIX,
+                              DRAGONFLY_LUKS1_MOUNTS)
+from .dragonfly_plain_fuse import dragonfly_fuse_volume_identity, verify_dragonfly_plain_fuse_label
 from .dragonfly_state import parse_disks
 from .dragonfly_storage_release import dragonfly_mapper_names, dragonfly_storage_released
 from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity, read_dragonfly_vnode
 from .freebsd_state import parse_mounts
+from .linux_exfat_identity import decode_exfat_boot_sector
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .linux_luks1_profile import decode_luks1_profile, read_luks1_profile
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
@@ -225,7 +231,8 @@ def administrator_dragonfly_fixture_source(*, configured_close=False, profile_ci
     constants = {'DRAGONFLY_FIXTURE_BASE': DRAGONFLY_FIXTURE_BASE, 'DRAGONFLY_FIXTURE_SCOPE': DRAGONFLY_FIXTURE_SCOPE,
                  'DRAGONFLY_PHASES': DRAGONFLY_PHASES, 'CONFIGURED_CLOSE': configured_close,
                  'DRAGONFLY_LUKS1_CIPHERS': DRAGONFLY_LUKS1_CIPHERS, 'PROFILE_CIPHER': profile_cipher,
-                 'DRAGONFLY_LUKS1_MOUNTS': DRAGONFLY_LUKS1_MOUNTS, 'FILESYSTEM': filesystem}
+                 'DRAGONFLY_LUKS1_MOUNTS': DRAGONFLY_LUKS1_MOUNTS, 'DRAGONFLY_ENCRYPTED_FUSE': DRAGONFLY_ENCRYPTED_FUSE,
+                 'DRAGONFLY_FUSE_LABEL_PREFIX': DRAGONFLY_FUSE_LABEL_PREFIX, 'FILESYSTEM': filesystem}
     source += ''.join(f'{name}={value!r}\n' for name, value in constants.items())
     functions = (unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory,
                  boot_fields, boot_matches, guard_owner, save_record, NativeProbeTimeout, native_query,
@@ -233,6 +240,8 @@ def administrator_dragonfly_fixture_source(*, configured_close=False, profile_ci
                  decode_luks1_profile, read_luks1_profile, read_dragonfly_vnode, decode_dragonfly_vnode,
                  dragonfly_vnode_identity, parse_dragonfly_mapper_dependencies, dragonfly_mapper_dependencies,
                  dragonfly_luks1_mappers, dragonfly_ufs1_identity, dragonfly_hammer2_luks1_identity,
+                 decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, dragonfly_fuse_volume_identity,
+                 verify_dragonfly_plain_fuse_label, dragonfly_fuse_luks1_identity, dragonfly_luks1_mount_source,
                  dragonfly_owned_sessions, dragonfly_luks1_session, dragonfly_storage_read, dragonfly_live_mount,
                  dragonfly_mapper_node, observe_dragonfly_luks1, parse_disks, active_references, dragonfly_mapper_names,
                  dragonfly_storage_released, dragonfly_fixture_directories, dragonfly_fixture_source,
@@ -249,6 +258,7 @@ except Exception as error:
 finally:
  while any(child.poll() is None for child in _probe_children):time.sleep(0.05)
 '''
-    if len(source.encode()) >= 64 * 1024:
+    # Leave room for the environment within DragonFly's 256 KiB argument limit.
+    if len(source.encode()) >= 80 * 1024:
         raise ValueError('DragonFly fixture authority source exceeds its bound')
     return source

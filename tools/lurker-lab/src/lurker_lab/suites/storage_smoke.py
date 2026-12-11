@@ -11,6 +11,8 @@ from .credential_smoke import keyfile_snapshot
 from .debian_ufs2_admission import admit_debian_ufs2
 from .dragonfly_fixture_case import DragonFlyStorageFixture
 from .dragonfly_luks1_chain import dragonfly_chain_matches
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
+from .dragonfly_plain_fuse import require_dragonfly_fuse_tools
 from .fedora_ufs2_admission import admit_fedora_ufs2
 from .installed import private_environment
 from .installed_helper import installed_package_unchanged
@@ -191,6 +193,8 @@ def installed_storage_smoke(case,inputs,identity,state,archive,owner):
         admit_ntfs(case, environment)
     if netbsd_disklabel and filesystem in {'hammer2', 'zfs', *CGD_REFUSE_FILESYSTEMS}:
         require_netbsd_cgd_tools(case, filesystem)
+    if identity.system == 'DragonFly' and filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+        require_dragonfly_fuse_tools(case, filesystem)
     if v01 and linux and filesystem == 'exfat':
         require_exfat_formatter(case)
     if v01 and linux and filesystem == 'hammer2':

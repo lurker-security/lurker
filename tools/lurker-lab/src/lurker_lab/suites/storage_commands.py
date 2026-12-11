@@ -3,6 +3,7 @@
 from pathlib import PurePosixPath
 
 from .catalog import LINUX
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .helper_recipe import helper_system
 from .netbsd_cgd_chain import CGD_HAMMER2_FILE_MIB
 
@@ -77,7 +78,7 @@ def storage_cli_command(host, binary, action, image, mountpoint, *, filesystem=N
         raise ValueError('unknown installed storage command or executable')
     filesystems = LINUX_STORAGE_FILESYSTEMS if host in LINUX else {
         "freebsd": ("ufs1", "exfat", "ntfs"), "netbsd": ("fat32", "ntfs", "ufs1", "hammer2", "ext4", "exfat", "zfs"),
-        "openbsd": ("ufs1",), "dragonflybsd": ("hammer2",),
+        "openbsd": ("ufs1",), "dragonflybsd": ("hammer2", *DRAGONFLY_ENCRYPTED_FUSE),
     }.get(host, ())
     if filesystem is not None and filesystem not in filesystems:
         raise ValueError("unknown installed storage filesystem")

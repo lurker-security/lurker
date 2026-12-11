@@ -665,7 +665,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 23)
+        self.assertEqual(len(routes), len(hosts) + 26)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
                          {'ufs1', 'ufs2', 'exfat', 'ntfs'})
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},
@@ -678,6 +678,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 filesystem = row['key'].split('/')[3]
                 self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'fusefs')
                 self.assertEqual(required_capabilities(recipe), {'fuse.device-access'})
+                self.assertNotIn('ntfs-prerequisites-ready', steps)
                 create = storage_cli_command('freebsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
                                              filesystem=filesystem)
                 self.assertEqual(create[1:6], ['create', '--type', 'geli', '--filesystem', filesystem])
@@ -725,6 +726,17 @@ class QualificationCandidateTests(unittest.TestCase):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
                 self.assertEqual(parameters['filesystem_option'], 'hammer2')
                 self.assertEqual(parameters['profile']['native_filesystem'], 'hammer2')
+            if row['key'].startswith(('dragonflybsd/V01/luks1/ext4/', 'dragonflybsd/V01/luks1/exfat/',
+                                      'dragonflybsd/V01/luks1/ntfs/')):
+                filesystem = row['key'].split('/')[3]
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'fuse')
+                self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse',
+                                                                  'setting.dragonfly.device-mapper'})
+                create = storage_cli_command('dragonflybsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
+                                             filesystem=filesystem)
+                self.assertEqual(create[1:], ['create', '--type', 'luks1', '--filesystem', filesystem, '/tmp/image', '0.5'])
+                self.assertNotIn('ntfs-prerequisites-ready', steps)
                 create = storage_cli_command('dragonflybsd', '/usr/local/bin/lurker', 'create', '/tmp/image', '/tmp/mnt',
                                              filesystem='hammer2')
                 self.assertEqual(create[1:6], ['create', '--type', 'luks1', '--filesystem', 'hammer2'])

@@ -12,6 +12,13 @@ class StoragePayloadProfileControls(unittest.TestCase):
         self.assertNotIn('native_filesystem', dragonfly)
         self.assertEqual(storage_payload_profile('installed-linux-hammer2-v1')['native_filesystem'], 'hammer2')
 
+    def test_dragonfly_fuse_profiles_keep_the_inner_filesystem(self):
+        for filesystem in ('ext4', 'exfat', 'ntfs'):
+            policy = storage_payload_profile(f'installed-dragonfly-{filesystem}-v1')
+            self.assertEqual((policy['system'], policy['filesystem'], policy['inner_filesystem']),
+                             ('DragonFly', 'fuse', filesystem))
+            self.assertNotIn('native_filesystem', policy)
+
     def test_freebsd_and_linux_paths_sudo_and_filesystems_are_not_interchangeable(self):
         self.assertEqual(storage_payload_profile('installed-freebsd-storage-v1'),
                          {'system': 'FreeBSD', 'directory': 'freebsd-storage-fixtures', 'sudo': '/usr/local/bin/sudo',
