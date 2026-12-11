@@ -88,6 +88,16 @@ def ffs2_identity(superblock):
             "block_bytes": block, "fragment_bytes": fragment, "filesystem_bytes": fragment * fragments}
 
 
+def raw_ffs1_identity(disk, block_device, *, provider="sd"):
+    if (provider not in {"sd", "vnd"} or not isinstance(disk, str)
+            or not re.fullmatch(rf"{provider}(?:0|[1-9][0-9]{{0,4}})", disk)):
+        raise ValueError("FFSv1 observation requires its assigned OpenBSD disk unit")
+    with raw_node("r" + disk + "a") as (descriptor, info):
+        if os.minor(info.st_rdev) != os.minor(block_device):
+            raise ValueError("OpenBSD raw and block device nodes select different partitions")
+        return ffs1_identity(os.pread(descriptor, SUPERBLOCK_SIZE, FFS1_OFFSET))
+
+
 def raw_ffs2_identity(disk, block_device, *, provider="sd"):
     if (provider not in {"sd", "vnd"} or not isinstance(disk, str)
             or not re.fullmatch(rf"{provider}(?:0|[1-9][0-9]{{0,4}})", disk)):

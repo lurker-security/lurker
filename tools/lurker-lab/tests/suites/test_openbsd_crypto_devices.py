@@ -1,5 +1,7 @@
 import contextlib
+import os
 import struct
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -40,6 +42,17 @@ class DeviceObservationTests(unittest.TestCase):
         struct.pack_into("<q", data, 1072, 987654321)
         self.assertEqual(devices.ffs2_identity(data), identity)
 
+    def test_raw_ffs1_requires_the_same_partition_and_reads_its_primary_superblock(self):
+        node = SimpleNamespace(st_rdev=os.makedev(5, 16))
+        with (mock.patch.object(devices, "raw_node", return_value=contextlib.nullcontext((7, node))) as raw,
+              mock.patch.object(devices.os, "pread", return_value=b"native") as read,
+              mock.patch.object(devices, "ffs1_identity", return_value={"filesystem": "ufs1"})):
+            with self.assertRaisesRegex(ValueError, "different partitions"):
+                devices.raw_ffs1_identity("sd2", os.makedev(4, 17))
+            read.assert_not_called()
+            self.assertEqual(devices.raw_ffs1_identity("sd2", os.makedev(4, 16)), {"filesystem": "ufs1"})
+            read.assert_called_once_with(7, 8192, 8192)
+            self.assertEqual(raw.call_args.args, ("rsd2a",))
     def test_rejects_ffs1_missing_id_and_invalid_geometry(self):
         for offset, fmt, value in ((1372, "<I", 0x011954), (1000, "<q", 8192), (144, "<Q", 0),
                                    (52, "<i", 1023), (1080, "<q", -1)):

@@ -11,7 +11,7 @@ from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, VNDIOCGET, ffs1_identity, ffs2_identity, node_identity,
-                                     raw_ffs2_identity, raw_node, vnode_backing_identity)
+                                     raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_crypto_release import openbsd_crypto_released
 from .openbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .openbsd_mount import observe_openbsd_mount
@@ -125,13 +125,8 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                     or current['root']['device'] != info.st_rdev or current['root']['uid'] != 0
                     or current['source'] != block or current['filesystem'] != 'ffs' or current['readonly']):
                 raise ValueError('OpenBSD plain FFS root differs from its writable native device')
-            if filesystem == 'ufs1':
-                with raw_node('r' + unit + 'a') as (raw, raw_info):
-                    if os.minor(raw_info.st_rdev) != os.minor(info.st_rdev):
-                        raise ValueError('OpenBSD raw and block device nodes select different partitions')
-                    superblock = ffs1_identity(os.pread(raw, SUPERBLOCK_SIZE, FFS1_OFFSET))
-            else:
-                superblock = raw_ffs2_identity(unit, info.st_rdev, provider='vnd')
+            read_superblock = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
+            superblock = read_superblock(unit, info.st_rdev, provider='vnd')
             if superblock['filesystem_bytes'] > (PLAIN_FFS_SECTORS - PLAIN_FFS_OFFSET) * 512:
                 raise ValueError('OpenBSD FFS exceeds its assigned vnode partition')
             if binding() != vnode or mounts() != mounted:
@@ -251,7 +246,7 @@ def administrator_openbsd_plain_ffs_source(filesystem='ufs2'):
                  save_record, NativeProbeTimeout, native_query, openbsd_fixture_queries, bsd_active_references,
                  parse_native_mounts, parse_disks, vnode_nodes, storage_source_record, mount_root_metadata,
                  open_mount_directory, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
-                 raw_ffs2_identity, observe_openbsd_mount, openbsd_crypto_released,
+                 raw_ffs1_identity, raw_ffs2_identity, observe_openbsd_mount, openbsd_crypto_released,
                  openbsd_plain_ffs_label, openbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '\nOPENBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'
