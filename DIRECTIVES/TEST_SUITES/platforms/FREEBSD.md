@@ -27,15 +27,17 @@ Stock FreeBSD repeat `pilot-20261211T010024Z-75b20ac4` used the same product and
 
 Stock FreeBSD repeat `pilot-20261211T014014Z-b2af1bee` used product `ff6bfb9f` and suite `40706b2a`. All twelve cases passed. GELI and VeraCrypt passed the complete file sequence on UFS1 and UFS2, including the rename checks and final hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
 
-## V01 exFAT and NTFS in VeraCrypt files
+## V01 exFAT and NTFS file vaults
 
-Use `--suite bsd-file-storage` for both file cases. The test checks the installed VeraCrypt session and its exact native provider before each boot sector read. It holds the writable FUSE mount and records the volume serial and sector geometry on each open. It runs the fixed file and namespace sequence, checks both accounts, and confirms the original VeraCrypt header digests after the final close. These two cases require native installed-package results.
+Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. These cases require native installed-package results.
 
 ## V02 exFAT and NTFS backing
 
 Use `--suite bsd-directory-storage` for CryFS, gocryptfs, and Cryptomator on exFAT and NTFS. Provide the native formatter and FUSE mount tool for each filesystem. Each case creates a private 512 MiB memory-disk image. The script compares the GEOM backing identity, native mount and original volume serial on each open. It runs the fixed file and namespace sequence inside the directory vault. It checks access for both accounts and tests normal close before it releases the backing memory disk.
 
 The stock FreeBSD backing control verified both volume serials, the login ownership and mode of the mounted directories, and the repeated native observations. Both memory disks retired normally. The installed directory vault cases require a native package run.
+
+Stock pilot `pilot-20261211T033055Z-d8d2f369` measured 13,739,507,712 available bytes for the package build. It required 14,763,950,080 bytes. B04 stopped before package creation. The worker closed all 22 receipts, but native report publication failed during a frozen input read. The lab verified the original evidence, replayed the first report unchanged, published the second report, and released the lock. The second report has three passes and nineteen blocks. The administrator assigned a separate build volume through the private site file.
 
 ## Platform cases
 
