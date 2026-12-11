@@ -223,6 +223,16 @@ class SourceProvenance(unittest.TestCase):
             (build / "lib/libwx.a").write_bytes(b"tampered library")
             self.assertIsNone(builder.compatible_wx_build(stamp, new_source, wx))
 
+    def test_openbsd_wx_recipe_disables_the_desktop_secret_service(self):
+        pins = {"veracrypt": {"revision": "verified-veracrypt"}, "wxwidgets": {"revision": "verified-wx"}}
+        with (patch.dict(builder.PINS, pins),
+              patch.object(builder.subprocess, "check_output", return_value="same compiler"),
+              patch.object(builder.platform, "system", return_value="OpenBSD")):
+            specification = builder.wx_specification(self.cache / "vc", self.cache / "wx")
+        self.assertEqual(specification["configure"],
+                         ["NOGUI=1", "WXSTATIC=1", "--disable-tests", "--disable-secretstore"])
+        self.assertEqual(builder.wx_configure_flags("FreeBSD"), ["--disable-tests"])
+
 
 if __name__ == "__main__":
     unittest.main()

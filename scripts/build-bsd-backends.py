@@ -202,10 +202,20 @@ def linked_libraries(binary):
     return sorted(libraries)
 
 
+def wx_configure_flags(target):
+    flags = ["--disable-tests"]
+    if target == "OpenBSD":
+        # Headless VeraCrypt needs no desktop secret service. OpenBSD's
+        # package permits the native FUSE provider and base runtime.
+        flags.append("--disable-secretstore")
+    return flags
+
+
 def wx_specification(source, wx):
+    target = platform.system()
     return {"source": str(source), "wx_source": str(wx), "wx_pin": PINS["wxwidgets"],
-            "vc_pin": PINS["veracrypt"], "configure": ["NOGUI=1", "WXSTATIC=1", "--disable-tests"],
-            "system": platform.system(), "release": platform.release(),
+            "vc_pin": PINS["veracrypt"], "configure": ["NOGUI=1", "WXSTATIC=1", *wx_configure_flags(target)],
+            "system": target, "release": platform.release(),
             "compiler": subprocess.check_output(["c++", "--version"], text=True)}
 
 
@@ -415,7 +425,9 @@ def main():
         if compatible is not None:
             flags.append(f"WX_BUILD_DIR={compatible}")
         else:
-            command(["gmake", f"-j{options.jobs}", *flags, f"WX_ROOT={wx}", "WX_CONFIGURE_EXTRA_FLAGS=--disable-tests", "wxbuild"], logs, "wxwidgets", cwd=source / "src")
+            configure = " ".join(wx_configure_flags(target))
+            command(["gmake", f"-j{options.jobs}", *flags, f"WX_ROOT={wx}",
+                     f"WX_CONFIGURE_EXTRA_FLAGS={configure}", "wxbuild"], logs, "wxwidgets", cwd=source / "src")
             record_wx(wx_stamp, wx_spec, source)
     # Changed link flags must not reuse an executable linked by a prior recipe.
     (source / "src/Main/veracrypt").unlink(missing_ok=True)
