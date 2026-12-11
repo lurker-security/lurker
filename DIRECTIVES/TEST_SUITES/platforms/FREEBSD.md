@@ -59,6 +59,8 @@ The stock FreeBSD backing control verified both volume serials, the login owners
 
 Stock pilot `pilot-20261211T033055Z-d8d2f369` measured 13,739,507,712 available bytes for the package build. It required 14,763,950,080 bytes. B04 stopped before package creation. The worker closed all 22 receipts, but native report publication failed during a frozen input read. The lab verified the original evidence, replayed the first report unchanged, published the second report, and released the lock. The second report has three passes and nineteen blocks. The administrator assigned a separate build volume through the private site file.
 
+Stock pilot `pilot-20261211T050225Z-dc21d78f` used product `ff6bfb9f` and suite `0058ecd1`. It built and installed the package. CryFS opened on exFAT. The script could traverse the fixture parent but could not open it for the mount descriptor check. The script kept the mounted fixture. Seven cases passed, two failed, and twenty-one were blocked. The lab verified the original CryFS mount and exFAT image, closed the vault normally, retired the backing, restored the package, and released the host lock. Offline replay reproduced all seven report files. Suite `a9f3b32d` lets the login open the backing mount's parents. Control `bsd-directory-parent-control.R2Ugt8kB` verified access to the mount and confirmed that the administrator journal stayed private. The installed cases require a repeat.
+
 ## Platform cases
 
 | ID | Procedure | Required result |
