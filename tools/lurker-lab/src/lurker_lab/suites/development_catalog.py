@@ -407,7 +407,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                               dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
         if suite == 'dragonfly-device':
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=True) for identifier in ('V01', 'Y02'))
-            additions.extend(dragonfly_luks1_partition_recipe(filesystem) for filesystem in ('ufs1', 'hammer2'))
+            additions.extend(dragonfly_luks1_partition_recipe(filesystem)
+                             for filesystem in ('ufs1', 'hammer2', *DRAGONFLY_ENCRYPTED_FUSE))
             additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem)
                              for filesystem in ('hammer2', *DRAGONFLY_ENCRYPTED_FUSE))
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1', assigned=assigned)

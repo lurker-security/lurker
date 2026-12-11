@@ -402,15 +402,19 @@ class QualificationCandidateTests(unittest.TestCase):
         prefix = 'dragonflybsd/V01/luks1/'
         suffix = '/inner/device/mixed/cli/passphrase/aes/default'
         routes = {row['key']: row for row in rows if row['key'].startswith(prefix) and '/inner/device/' in row['key']}
-        self.assertEqual(set(routes), {prefix + filesystem + suffix for filesystem in ('ufs1', 'hammer2')})
-        self.assertTrue(set(routes) <= set(storage_scope_keys('dragonflybsd')))
+        expected_routes = {key for key in storage_scope_keys('dragonflybsd') if key.startswith(prefix)}
+        self.assertEqual(set(routes), {key for key in expected_routes if key.endswith(suffix)})
         _, file_rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         self.assertFalse(set(routes) & {row['key'] for row in file_rows})
+        self.assertEqual(set(routes) | {row['key'] for row in file_rows if row['key'].startswith(prefix)}, expected_routes)
         for row in routes.values():
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
             self.assertEqual(recipe['operation'], 'dragonfly-luks1-partition')
-            self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
+            capabilities = {'setting.dragonfly.device-mapper'}
+            if recipe['parameters']['filesystem'] in {'ext4', 'exfat', 'ntfs'}:
+                capabilities.update({'fuse.device-access', 'setting.dragonfly.stock-fuse'})
+            self.assertEqual(required_capabilities(recipe), capabilities)
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             expected = ('assigned-partition-admitted', 'create-exit', 'original-luks1-metadata-bound',
                         'write-original-partition-mounted', 'namespace-create-file', 'write-partition-released',

@@ -13,7 +13,8 @@ from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namesp
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .dragonfly_luks1_partition import administrator_dragonfly_luks1_partition_source
-from .dragonfly_mount import DRAGONFLY_LUKS1_MOUNTS
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_LUKS1_MOUNTS
+from .dragonfly_plain_fuse import require_dragonfly_fuse_tools
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .mount_paths import mount_root_metadata
@@ -71,6 +72,9 @@ class DragonFlyLuks1Partition:
     def observe(self, action, label, *, cleanup=False):
         request = {'schema': 1, 'action': action, 'lock': self.owner, 'assignment': self.assignment,
                    'partition': self.partition, 'target': self.mountpoint if action == 'mounted' else None}
+        if self.filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+            request['closed_crypt'] = (self.current['mounted']['crypt']['path']
+                                       if action in {'idle', 'header'} and self.current else None)
         argv = [self.sudo, '-n', '--', self.admin, '-I', '-S', '-B', '-c', self.program]
         operation = self.case.cleanup_operation if cleanup else self.case.operation
         result = operation(label, argv, self.case.work, self.environment, timeout_seconds=120, control_input=json_bytes(request))
@@ -128,7 +132,8 @@ class DragonFlyLuks1Partition:
                 verify_bsd_vault_namespace(self, mount, payloads, 'dragonfly-luks1-partition-namespace')
             if phase == 'verify':
                 self.point = Path(self.mountpoint)
-                verify_bsd_vault_access(self, mount, payloads)
+                file_modes = (0o100600, 0o100700) if self.filesystem in {'exfat', 'ntfs'} else (0o100600,)
+                verify_bsd_vault_access(self, mount, payloads, file_modes=file_modes)
             case.check(phase + '-original-identity-before-close', self.observe('mounted', phase + '-before-close') == self.current
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.command(phase + '-close-exit', self.close_argv, case.work, self.environment)
@@ -218,4 +223,7 @@ def dragonfly_luks1_partition_case(case, inputs, identity, state, archive, owner
         admin = administrator_python()
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-administrator-python'})
+    filesystem = case.recipe['parameters']['filesystem']
+    if filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+        require_dragonfly_fuse_tools(case, filesystem)
     DragonFlyLuks1Partition(case, inputs, identity, state, owner, devices[0], admin).run(archive)

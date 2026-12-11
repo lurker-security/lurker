@@ -106,6 +106,8 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}:
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
+    if recipe['operation'] == DRAGONFLY_LUKS1_PARTITION and recipe['parameters']['filesystem'] in DRAGONFLY_ENCRYPTED_FUSE:
+        return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
     if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION}:
         return {'setting.dragonfly.device-mapper'}
     if recipe['operation'] == DRAGONFLY_GO_REPLACEMENT:

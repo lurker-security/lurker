@@ -5,6 +5,7 @@ import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import call, patch
+from uuid import UUID
 
 from lurker_lab.suites import dragonfly_luks1_partition as observer
 from test_linux_luks1_profile import header
@@ -43,13 +44,72 @@ class DragonFlyLuks1PartitionControls(unittest.TestCase):
         close.assert_called_once_with(101)
 
     def test_generated_observer_refuses_unpinned_requests_without_native_access(self):
-        for filesystem in ('ufs1', 'hammer2'):
+        for filesystem in ('ufs1', 'hammer2', 'ext4', 'exfat', 'ntfs'):
             source = observer.administrator_dragonfly_luks1_partition_source(filesystem)
             result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', source], input=b'{}',
                                     capture_output=True, check=False, timeout=5)
             self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn(b'requires the assigned request and private mountpoint', result.stdout)
             self.assertFalse(result.stderr)
+
+    def test_fuse_partition_binds_the_label_and_inner_volume_to_the_original_mappers(self):
+        name = '123-456-0'
+        target = '/tmp/lurker-v01-abcdefgh/mnt'
+        crypt = '/dev/mapper/lurker_luks1_123_456_0'
+        linear = '/dev/mapper/lurker_linear_123_456_0'
+        label = '/var/run/lurker-bsd/fuse-lurker_luks1_123_456_0'
+        partition_uuid = UUID('12345678-1234-4321-9876-012345678901')
+        partition = self.partition | {'partition_uuid': str(partition_uuid), 'offset_bytes': 1048576}
+        source = partition['source']
+        header = b'fixed closed metadata'
+        profile = {'payload_offset': 2097152, 'payload_bytes': partition['length_bytes'] - 2097152}
+        metadata = {'profile': profile, 'metadata_sha256': hashlib.sha256(header).hexdigest()}
+        mount = {'source': label, 'filesystem': 'fuse', 'fsid': '0102030405060708', 'readonly': False, 'root': {'uid': 1300}}
+        session = {'id': name, 'version': 1, 'backend': 'luks1', 'source': source, 'backing': source, 'readonly': False,
+                   'identity': {'dev': self.node['device'], 'ino': self.node['inode']},
+                   'physical': {'rdev': self.node['rdev'], 'bytes': partition['length_bytes'],
+                                'metadata_id': f"dragonfly-gpt:{partition_uuid.hex}:1048576:{partition['length_bytes']}"},
+                   'mapped': crypt, 'mounted': {'source': label, 'target': target, 'filesystem': 'fuse',
+                                                'fsid': list(range(1, 9)), 'readonly': False},
+                   'dragonfly_layer': {'backing': '/dev/vn3', 'identity': {'dev': 20, 'ino': 30}, 'metadata_sectors': 4096,
+                                       'total_sectors': partition['length_bytes'] // 512}}
+        volume = {'system': 'DragonFly', 'filesystem': 'exfat', 'filesystem_id': '1234abcd'}
+        with (patch.object(observer, 'dragonfly_owned_sessions', return_value=[(name, session)]),
+              patch.object(observer, 'read_dragonfly_mount', return_value=mount) as read_mount,
+              patch.object(observer, 'dragonfly_live_mount', return_value={}),
+              patch.object(observer, 'root_path', side_effect=lambda path, **kwargs: path),
+              patch.object(observer, 'dragonfly_vnode_identity', return_value={'device': 20, 'inode': 30, 'rdev': 400}),
+              patch.object(observer, 'bounded_regular_file', return_value=header),
+              patch.object(observer, 'dragonfly_partition_use') as use,
+              patch.object(observer, 'dragonfly_mapper_node', side_effect=lambda path: {'path': path, 'rdev': 500}),
+              patch.object(observer, 'dragonfly_disk_output', return_value=''),
+              patch.object(observer, 'dragonfly_luks1_mappers', return_value={}),
+              patch.object(observer, 'dragonfly_luks1_partition_profile', return_value=metadata),
+              patch.object(observer, 'dragonfly_fuse_luks1_identity', return_value=volume) as identify):
+            report = observer.dragonfly_luks1_partition_mount(partition, target, {'uid': 1300}, metadata, 'exfat')
+            self.assertEqual(report['filesystem'], volume)
+            self.assertEqual(report['mount']['source'], label)
+            use.assert_called_once_with(partition, mapper=linear.rsplit('/', 1)[-1], metadata_device=400)
+            identify.assert_called_once_with(crypt, 'exfat', profile['payload_bytes'])
+            read_mount.return_value = mount | {'source': '/dev/fuse'}
+            with self.assertRaisesRegex(ValueError, 'original writable native session'):
+                observer.dragonfly_luks1_partition_mount(partition, target, {'uid': 1300}, metadata, 'exfat')
+
+    def test_fuse_partition_is_not_released_while_its_mount_label_exists(self):
+        crypt = '/dev/mapper/lurker_luks1_123_456_0'
+        label = '/var/run/lurker-bsd/fuse-lurker_luks1_123_456_0'
+        request = {'schema': 1, 'lock': {}, 'action': 'idle', 'target': None, 'assignment': {},
+                   'partition': self.partition, 'closed_crypt': crypt}
+        with (patch.object(observer, 'guard_owner', return_value={'host_id': 'dragonflybsd'}),
+              patch.object(observer, 'dragonfly_assigned_partition', return_value=self.partition),
+              patch.object(observer, 'dragonfly_partition_use'),
+              patch.object(observer.os.path, 'lexists', side_effect=lambda path: path == label) as exists):
+            with self.assertRaisesRegex(ValueError, 'FUSE mount label'):
+                observer.observe_dragonfly_luks1_partition(request, 'ntfs')
+            self.assertEqual(exists.call_args_list, [call(crypt), call(label)])
+            exists.side_effect = None
+            exists.return_value = False
+            self.assertEqual(observer.observe_dragonfly_luks1_partition(request, 'ntfs')['partition'], self.partition)
 
 
 if __name__ == '__main__':

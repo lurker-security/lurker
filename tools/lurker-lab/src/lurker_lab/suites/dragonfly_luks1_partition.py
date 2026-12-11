@@ -9,15 +9,21 @@ import stat
 from uuid import UUID
 
 from .bsd_reader_admin import bounded_regular_file
-from .dragonfly_luks1_chain import (dragonfly_hammer2_luks1_identity, dragonfly_live_mount, dragonfly_mapper_node,
-                                   dragonfly_owned_sessions, dragonfly_storage_read)
+from .dragonfly_luks1_chain import (dragonfly_fuse_luks1_identity, dragonfly_hammer2_luks1_identity, dragonfly_live_mount,
+                                   dragonfly_luks1_mount_source, dragonfly_mapper_node, dragonfly_owned_sessions,
+                                   dragonfly_storage_read)
 from .dragonfly_mapper_identity import dragonfly_luks1_mappers
-from .dragonfly_mount import DRAGONFLY_LUKS1_MOUNTS, read_dragonfly_mount
+from .dragonfly_mount import (DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_FUSE_LABEL_PREFIX, DRAGONFLY_LUKS1_MOUNTS,
+                              read_dragonfly_mount)
 from .dragonfly_partition import dragonfly_assigned_partition, dragonfly_device_node, dragonfly_disk_output
 from .dragonfly_partition_guard import administrator_dragonfly_partition_source, dragonfly_partition_use
+from .dragonfly_plain_fuse import dragonfly_fuse_volume_identity, verify_dragonfly_plain_fuse_label
 from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity, read_dragonfly_vnode
+from .linux_exfat_identity import decode_exfat_boot_sector
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_luks1_profile import decode_luks1_profile
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .pkg_guard import guard_owner, root_path
 
@@ -68,10 +74,11 @@ def dragonfly_luks1_partition_mount(partition, target, owner, metadata, filesyst
     crypt = '/dev/mapper/lurker_luks1_' + suffix
     linear = '/dev/mapper/lurker_linear_' + suffix
     mount = read_dragonfly_mount(target)
-    native_type, label = DRAGONFLY_LUKS1_MOUNTS[filesystem]
-    if (session.get('mapped') != crypt or mount['source'] != crypt + label or mount['filesystem'] != native_type
+    native_type, _ = DRAGONFLY_LUKS1_MOUNTS[filesystem]
+    mount_source = dragonfly_luks1_mount_source(crypt, filesystem)
+    if (session.get('mapped') != crypt or mount['source'] != mount_source or mount['filesystem'] != native_type
             or mount['readonly'] or mount['root']['uid'] != owner['uid']
-            or session.get('mounted') != {'source': crypt + label, 'target': target, 'filesystem': native_type,
+            or session.get('mounted') != {'source': mount_source, 'target': target, 'filesystem': native_type,
                                          'readonly': False, 'fsid': list(bytes.fromhex(mount['fsid']))}):
         raise ValueError('DragonFly LUKS1 mount differs from the original writable native session')
 
@@ -103,6 +110,8 @@ def dragonfly_luks1_partition_mount(partition, target, owner, metadata, filesyst
                                      source_bytes=partition['length_bytes'])
     if filesystem == 'hammer2':
         volume = dragonfly_hammer2_luks1_identity(target, profile['payload_bytes'], query)
+    elif filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+        volume = dragonfly_fuse_luks1_identity(crypt, filesystem, profile['payload_bytes'])
     else:
         volume = dragonfly_ufs1_identity(dragonfly_disk_output('/sbin/dumpfs', crypt), profile['payload_bytes'])
         if volume['mount_id'] != 'fsid:' + mount['fsid']:
@@ -115,14 +124,21 @@ def dragonfly_luks1_partition_mount(partition, target, owner, metadata, filesyst
 
 
 def observe_dragonfly_luks1_partition(request, filesystem):
+    fields = {'schema', 'lock', 'assignment', 'partition', 'action', 'target'}
+    if filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+        fields.add('closed_crypt')
     if (filesystem not in DRAGONFLY_LUKS1_MOUNTS or not isinstance(request, dict)
-            or set(request) != {'schema', 'lock', 'assignment', 'partition', 'action', 'target'}
+            or set(request) != fields
             or type(request['schema']) is not int or request['schema'] != 1
             or request['action'] not in {'admit', 'idle', 'header', 'mounted'}
             or (request['partition'] is None) != (request['action'] == 'admit')
             or (request['target'] is not None) != (request['action'] == 'mounted')
             or request['target'] is not None and re.fullmatch(r'/tmp/lurker-v01-[a-z0-9_]{8}/mnt', request['target']) is None):
         raise ValueError('DragonFly LUKS1 partition requires the assigned request and private mountpoint')
+    closed_crypt = request.get('closed_crypt')
+    if closed_crypt is not None and (request['action'] not in {'idle', 'header'} or not isinstance(closed_crypt, str)
+            or re.fullmatch(r'/dev/mapper/lurker_luks1_[0-9]{1,24}_[0-9]{1,24}_[0-9]{1,24}', closed_crypt) is None):
+        raise ValueError('DragonFly LUKS1 close check requires the original mapper name')
     owner = guard_owner(request['lock'])
     if owner['host_id'] != 'dragonflybsd':
         raise ValueError('DragonFly LUKS1 partition requires the original DragonFly lock')
@@ -139,6 +155,9 @@ def observe_dragonfly_luks1_partition(request, filesystem):
         if action == 'header':
             metadata = dragonfly_luks1_partition_profile(partition)
             dragonfly_partition_use(partition)
+        if closed_crypt is not None and (os.path.lexists(closed_crypt)
+                or os.path.lexists(dragonfly_luks1_mount_source(closed_crypt, filesystem))):
+            raise ValueError('DragonFly LUKS1 partition still has its encrypted mapper or FUSE mount label')
     if dragonfly_assigned_partition(request['assignment']) != partition:
         raise ValueError('DragonFly LUKS1 partition identity changed during observation')
     guard_owner(owner)
@@ -150,9 +169,12 @@ def administrator_dragonfly_luks1_partition_source(filesystem):
         raise ValueError('DragonFly LUKS1 partition requires its assigned filesystem')
     source = administrator_dragonfly_partition_source().rsplit('\ntry:\n', 1)[0] + '\n'
     source += f'DRAGONFLY_LUKS1_MOUNTS={DRAGONFLY_LUKS1_MOUNTS!r}\nFILESYSTEM={filesystem!r}\n'
+    source += f'DRAGONFLY_ENCRYPTED_FUSE={DRAGONFLY_ENCRYPTED_FUSE!r}\nDRAGONFLY_FUSE_LABEL_PREFIX={DRAGONFLY_FUSE_LABEL_PREFIX!r}\n'
     functions = (bounded_regular_file, mount_root_metadata, open_mount_directory, read_dragonfly_mount,
                  dragonfly_owned_sessions, dragonfly_storage_read, dragonfly_mapper_node, dragonfly_live_mount,
                  dragonfly_hammer2_luks1_identity, dragonfly_ufs1_identity, dragonfly_luks1_mappers,
+                 dragonfly_luks1_mount_source, dragonfly_fuse_luks1_identity, verify_dragonfly_plain_fuse_label,
+                 dragonfly_fuse_volume_identity, decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector,
                  read_dragonfly_vnode, decode_dragonfly_vnode, dragonfly_vnode_identity, decode_luks1_profile,
                  dragonfly_luks1_partition_profile, dragonfly_luks1_partition_mount, observe_dragonfly_luks1_partition)
     source += '\n'.join(inspect.getsource(function) for function in functions)
