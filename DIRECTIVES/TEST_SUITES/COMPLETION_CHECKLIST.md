@@ -79,6 +79,8 @@ Stock DragonFly pilot `pilot-20261211T020113Z-93f19311` passed fourteen of fifte
 
 ### Build, install, and restore
 
+- [ ] Implement the [saved-candidate workflow](IMPLEMENTATION_PLAN.md#implement-reuse-of-an-existing-candidate). Keep the native package after restoration. Accept it in a later run with its original product identity and a separately selected suite revision.
+- [ ] Pass the [native reuse checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse). Record one fresh build per candidate and target, then zero product builds for additional selections, fault cases and retries. Verify that all executed cases identify the same package, each new attempt has its own report, and the host returns to its initial installation state. Record per-host blockers.
 - [x] Complete B01–B06 on stock Debian. Pilot `pilot-20261209T185605Z-42ee8e5d` passed all nine cases, including the Rust workspace and source-script checks, the full DEB build and install, S01, E01, D02, and package restoration. It used product `782f51a6` and suite `6bdb63d1`.
 - [x] Complete B01–B06, S01, and E01 on stock FreeBSD. Pilot `pilot-20261209T200317Z-a789c455` passed all twelve cases, including the three F01 profiles and the sealed APFS V03 reader. It restored the initial package state. It used product `ff6bfb9f` and suite `247db819`.
 - [x] Complete B01–B06, S01, and E01 on the standing arm64 Mac. Pilot `pilot-20261209T173440Z-bdbb9edc` passed all eight cases. It detached the DMG, checked the installed copy, and restored the initial package state. It used product `ff6bfb9f` and suite `d32aa923`.
