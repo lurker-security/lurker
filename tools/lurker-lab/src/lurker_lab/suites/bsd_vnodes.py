@@ -51,9 +51,9 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
             if number in observed or (pid is not None and number != pid):
                 raise ValueError(f'{system} native process inventory repeats or changes its requested PID')
             state = row[1]
-            if (system == 'NetBSD' and state.startswith('Z') and len(row) >= 4 and row[2] == '-'
+            if (system == 'NetBSD' and (state.startswith('Z') or 'E' in state[1:]) and len(row) >= 4 and row[2] == '-'
                     and row[3].startswith('(') and row[-1].endswith(')')):
-                # NetBSD omits the start time after exit, even before the parent reaps the process.
+                # NetBSD can omit the start time while a process exits or is a zombie.
                 observed[number] = {'signature': None, 'state': state, 'command': ' '.join(row[3:])}
             elif len(row) == 8:
                 observed[number] = {'signature': ' '.join(row[2:7]), 'state': state, 'command': row[7]}
@@ -72,12 +72,14 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
         if product_wide and (Path(process['command']).name in products
                              or process['command'].startswith(prefix+'/libexec/lurker/')):
             busy.add(pid)
-        result = query([map_tool, '-l', '-v', str(pid)])
+        result = query([map_tool, '-l', '-v', str(pid)]) if process['signature'] is not None else None
         current = snapshot(pid).get(pid)
+        if current is not None and current['signature'] is None and not current['state'].startswith('Z'):
+            current = snapshot(pid).get(pid)
         if current is None or current['state'].startswith('Z'):
             retired += 1
             continue
-        if current['signature'] != process['signature']:
+        if result is None or current['signature'] != process['signature']:
             raise ValueError(f'{system} native process identity changed during mapped-file observation')
         if result['exit'] != 0 or result['stderr'] or not result['stdout'].strip():
             raise ValueError(f'{system} mapped-file inventory is unavailable for a live process')

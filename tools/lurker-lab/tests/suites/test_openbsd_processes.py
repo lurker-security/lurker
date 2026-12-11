@@ -120,6 +120,26 @@ class OpenbsdProcessControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'unknown format'):
                 bsd_active_references([str(self.path)], query, 'NetBSD', product_wide=False)
 
+    def test_netbsd_rechecks_a_process_that_is_still_exiting(self):
+        self.header = 'USER CMD PID FD MOUNT INUM MODE SZ|DV R/W NAME\n'
+        exited = {'exit': 1, 'stdout': '', 'stderr': ''}
+        exiting = {'exit': 0, 'stdout': '123 DE - (independent-process)\n', 'stderr': ''}
+
+        def query(argv):
+            if argv[0] == '/usr/bin/pmap':
+                return exited
+            if argv[:2] == ['/bin/ps', '-p']:
+                return next(snapshots)
+            return self.query(argv)
+
+        with patch('platform.system', return_value='NetBSD'):
+            snapshots = iter((exiting, exited))
+            result = bsd_active_references([str(self.path)], query, 'NetBSD', product_wide=False)
+            self.assertEqual((result['retired_processes'], result['processes']), (1, []))
+            snapshots = iter((exiting, exiting))
+            with self.assertRaisesRegex(ValueError, 'identity changed'):
+                bsd_active_references([str(self.path)], query, 'NetBSD', product_wide=False)
+
     def test_unsafe_paths_or_wrong_platform_fail_before_native_inspection(self):
         for path in ('relative', '/tmp/../unbound', '/tmp/ambiguous name'):
             with self.subTest(path=path), patch('platform.system', return_value='OpenBSD'), self.assertRaises(ValueError):
