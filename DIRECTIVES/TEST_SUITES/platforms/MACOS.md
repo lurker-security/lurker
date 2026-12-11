@@ -87,6 +87,14 @@ Pilot `pilot-20261211T024149Z-221b6bf9` used the same product and suite `9eb4c4e
 
 Pilot `pilot-20261211T083022Z-656b47b6` used the same product and suite `e90c165c`. The Apple and VeraCrypt ext4 cases created their fixtures. The installed CLI returned exit 1 at the first mount for each case. Both fixtures closed and left the original disk inventory in place. The pilot recorded a separate OpenZFS cleanup failure in V02.
 
+## V01 virtual GPT partitions
+
+The `macos-storage` selection has an encrypted APFS case and a VeraCrypt exFAT case. Each case creates a private 768 MiB disk image. The case attaches the image without mounting it. It checks the original image, the virtual GPT disk, and the unmounted data partition before it runs the installed CLI. It checks the GPT identity, byte offset, and partition size. The VeraCrypt case requires native macFUSE.
+
+Run the write, append, and verify phases on the same partition. Use the specified backend for the first open and Auto for both reopens. Check the encrypted APFS volume UUID or the authenticated VeraCrypt session and exFAT UUID. Check both VeraCrypt header digests after the final close. Detach the original image only after the native checks confirm closure. Check that the disk inventory returns to its initial state.
+
+Both cases still require a native installed-package run. Record the optional physical USB sample separately.
+
 ## V02 directory storage pilot
 
 The `--suite macos-storage` selection runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, exFAT, UFS2, NTFS, and ZFS. The suite creates a separate plain backing image for each case. It uses the native APFS tools, macFUSE for ext4, exFAT, and UFS2, TT NTFS FSKit for NTFS, and native OpenZFS for ZFS. Use local FUSE-T FSKit for the plaintext mount.
