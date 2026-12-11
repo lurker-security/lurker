@@ -5,11 +5,14 @@ Give each case its own receipt. Use the installed release for all subsequent pro
 
 ## What needs a build
 
-For a fresh build qualification, run the source checks B01–B03. These check compilation, workspace tests, and source scripts. B04 makes one release build per target. B05 makes one native package from that build and verifies its installation. The host shares that installation across all selected product cases. B06 tests removal and reinstallation with the same package bytes after the product cases.
+Use the test objective to select the work.
 
-For an existing release, use the original verified native package. A complete installation includes the CLI, desktop, helper, and private backends required by the package profile. Verify these files before the first product case. A product-only run executes zero source checks, release builds, or package creation commands. It can install the original package once if the host needs it.
+| Objective | Required work per target |
+| --- | --- |
+| Qualify source, build, packaging, and installation, or produce a new candidate | Run source checks B01–B03. Run one B04 release build and one B05 package and installation procedure. B04 also makes the DMG on macOS. Use the verified installation for all selected product cases. Run B06 once after those cases to test removal and reinstallation with the same package bytes. |
+| Test an installed release, add a product case, repeat a failure, or verify a test script change | Select the original verified native package. Verify the installed CLI, desktop, helper, and private backends required by the package profile. Install the saved package once if necessary. Run zero Lurker source checks, release builds, and package creation commands. |
 
-For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases.
+For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases. Prepare a new vault or mount for the next independent case. If a fault damaged a fixture, recover or retire that fixture. If a fault damaged the installation, use the same verified package to restore it before a later run. Stop affected cases when safe recovery or the installed file check fails.
 
 ## Candidate reuse across runs
 
@@ -93,7 +96,7 @@ be verified. This procedure does not apply to the macOS release adapter.
 | B02 | Run `cargo test --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
 | B03 | Run `python -m unittest discover -s scripts/tests` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 | B04 | Build the full release with all applicable private backends. | Record the CLI, helper, desktop, private engines, native dependencies, notices and source digests. Match each file against the build manifest. |
-| B05 | Make the native distribution artifact from B04. Install it through the target profile. | Record the package identity, digest, installation prefix and file owners. Match the installed executable bytes to the candidate. |
+| B05 | Make the native distribution artifact from B04, or use the DMG that B04 made on macOS. Install it through the target profile. | Record the package identity, digest, installation prefix and file owners. Match the installed executable bytes to the candidate. |
 | B06 | Remove the candidate after product tests. Install the same artifact again. | Verify that owned package files disappear on removal. Verify the reinstalled digests. Restore the initial installation state after the check. |
 
 For B03, record each test affected by a `setUpClass` or `setUpModule` error or skip.
