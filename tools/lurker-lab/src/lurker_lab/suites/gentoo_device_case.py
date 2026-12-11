@@ -12,6 +12,7 @@ from lurker_lab.environment.linux_kernel import ufs_boot_configuration
 from .bundles import load_json
 from .capacity import allocation_capacity
 from .gentoo_device_recipe import gentoo_device_recipe
+from .gentoo_package import inspect_gentoo
 from .gentoo_ufs_module import gentoo_ufs_write_support
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
@@ -32,7 +33,10 @@ def verify_portage_installation(case, inputs, identity, state):
     candidate = state['candidate']
     result, installed, code = native_action(case, inputs, identity, state, 'probe')
     facts = installed.get('portage') or {}
-    audit = candidate['observation']
+    audit = candidate.get('observation')
+    if audit is None:
+        audit = inspect_gentoo(candidate['path'], candidate['sha256'], candidate['files'], candidate['version'],
+                               inputs.product['commit'], candidate['architecture'], candidate['glibc_floor'])
     expected = {'name': audit['metadata']['payload'], **audit['distfile']}
     atom = '=app-crypt/lurker-' + candidate['version'] + '::lurker-local'
     case.check('portage-distfile-match', code == 0 and not case.retained and result['exit'] == 0
@@ -121,9 +125,11 @@ def exercise_payload(case, phase, fixture, chain, payload):
 def gentoo_ufs1_device(case, inputs, identity, state, archive, owner):
     if (identity.host_id != 'gentoo' or identity.system != 'Linux' or os.getuid() != identity.uid
             or os.geteuid() != identity.uid or identity.uid <= 0 or case.recipe != gentoo_device_recipe()
-            or state.get('package_transaction', {}).get('kind') != 'gentoo'
             or any(owner.get(name) != getattr(identity, name) for name in ('host_id', 'uid', 'boot', 'machine'))):
         raise ValueError('D06 requires the original Gentoo worker, recipe, package transaction and machine lock')
+    if state.get('package_transaction', {}).get('kind') != 'gentoo':
+        case.block('setup', {'capability': 'portage-installation-provenance',
+                            'problem': 'D06 requires the native Portage record for the installed distfile and USE flags'})
     binary = installed_candidate(case, state)
     verify_portage_installation(case, inputs, identity, state)
     driver = read_ufs_module(identity)
