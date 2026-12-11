@@ -215,8 +215,10 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_dragonfly_r03_uses_the_installed_cli_and_original_payload_for_each_worker(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='regression')
+        _, platform_rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
         r03 = [row for row in rows if row['id'] == 'R03']
         self.assertEqual(len(r03), 3)
+        self.assertEqual(r03, [row for row in platform_rows if row['id'] == 'R03'])
         self.assertEqual({row['key'] for row in r03}, set(bsd_macos_worker_loss_keys('dragonflybsd')))
         for row in r03:
             recipe = catalog['recipes'][row['recipe_sha256']]
