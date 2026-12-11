@@ -91,6 +91,10 @@ Stock Ubuntu built one DEB in pilot `pilot-20261211T183922Z-f8fce6fc` with produ
 
 Stock DragonFly BSD file pilot `pilot-20261211T190052Z-5a54f0d9` stopped both E11 cases at a test script error in the terminal observer. Suite `c5d9b7ce` corrected the observer. Both cases passed in `pilot-20261211T190550Z-c637a3d0` using the original native package for product `223bfa40`. The new run used the same package digest and recorded zero build cases. The earlier report keeps its failures and blocks.
 
+Stock Arch Linux passed L07 and S01 in `pilot-20261211T192057Z-942a7a21` with suite `c4a4f993`. The verified package for product `37e41152` came from kernel `7.3.7-arch1-1`. The pilot used kernel `7.3.8-arch1-1` and verified the saved package through the native install procedure. It ran zero build cases and restored the initial package state.
+
+Stock NetBSD passed S03, S04, and the window-only S05 in `pilot-20261211T191734Z-7c5701cd` with suite `ad0c7b11`. The pilot used the original TGZ for product `29af1edf`, ran zero build cases, and restored the initial package state. Offline replay verified its report. Full S05 remains open.
+
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
 
 | Host | Pilot | Product | Suite |
