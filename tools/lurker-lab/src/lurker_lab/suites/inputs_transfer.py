@@ -19,7 +19,7 @@ def pack_inputs(root, destination):
     destination = Path(destination)
     private_directory(destination.parent)
     with destination.open("xb") as output, gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as compressed:
-        with tarfile.open(fileobj=compressed, mode="w|") as archive:
+        with tarfile.open(fileobj=compressed, mode="w|", format=tarfile.USTAR_FORMAT) as archive:
             for name, data in sorted(contents.items()):
                 member = tarfile.TarInfo(name)
                 member.uid = member.gid = member.mtime = 0

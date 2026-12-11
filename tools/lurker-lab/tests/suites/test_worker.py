@@ -427,10 +427,11 @@ class NativeWorkerControlTests(unittest.TestCase):
                 (target / "checked").touch()
             case.artifact_sha256 = context["inputs"].product["sha256"]
             if case.planned["id"] == "B05":
-                package = case.result_root / "evidence/scheduling-control.deb"
+                name = case.prefix + "-scheduling-control.deb"
+                package = case.result_root / "evidence" / name
                 package.write_bytes(b"test package")
                 case.artifact_sha256 = sha256_file(package)
-                case.evidence.append("evidence/scheduling-control.deb")
+                case.evidence.append("evidence/" + name)
                 inventory = {"usr/bin/lurker": {"sha256": "0" * 64, "executable": True}}
                 context["state"]["candidate"] = {
                     "path": package, "sha256": case.artifact_sha256, "bytes": package.stat().st_size,
@@ -472,7 +473,8 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.assertEqual(later_plan["plan"]["schema"], 2)
         self.assertEqual([row["id"] for row in later_plan["plan"]["plan"]], ["S01"])
         self.assertEqual(later_plan["plan"]["plan"][0]["requires"], [])
-        self.assertEqual(later_plan["files"]["candidates/debian/scheduling-control.deb"], b"test package")
+        saved_name = Path(entry["package"]["path"]).name
+        self.assertEqual(later_plan["files"]["candidates/debian/" + saved_name], b"test package")
         later_job = self.root / "later-job"
         later_job.mkdir(mode=0o700)
 
