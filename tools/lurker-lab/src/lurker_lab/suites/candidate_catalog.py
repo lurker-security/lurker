@@ -1,8 +1,5 @@
 """Select product cases against one verified installation per target."""
 
-import hashlib
-
-from lurker_lab.common.records import json_bytes
 from .development_catalog import development_catalog
 from .qualification_candidates import qualification_candidates
 from .reboot_policy import apply_reboot_assignments
@@ -44,10 +41,9 @@ def candidate_catalog(hosts, lockfile_sha256, registered, *, suites, cases, rebo
     for key in sorted(chosen):
         row = rows[key]
         requires = [dependency for dependency in row["requires"] if dependency not in install_keys]
-        recipe = recipes[row["recipe_sha256"]] | {"requires": requires}
-        stamp = hashlib.sha256(json_bytes(recipe)).hexdigest()
-        resolved[stamp] = recipe
-        selected.append(row | {"requires": requires, "recipe_sha256": stamp})
+        stamp = row["recipe_sha256"]
+        resolved[stamp] = recipes[stamp]
+        selected.append(row | {"requires": requires})
     if {row["host"] for row in selected} != set(hosts):
         raise ValueError("product selection must include at least one case for each requested host")
     return {"schema": 1, "kind": "candidate", "recipes": resolved}, selected
