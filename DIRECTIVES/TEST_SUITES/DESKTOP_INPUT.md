@@ -85,9 +85,9 @@ They compare typed bytes in memory and record a Boolean match.
 They verify native event flags, pointer coordinates, normal close, and rejection before input.
 They do not execute installed Lurker or provide S06 or S07 acceptance credit.
 
-The frontend and implemented selections register Linux S06 and S07, and FreeBSD S07.
-On the shared Mac, record S07 as blocked by policy before the application starts. S07 on NetBSD, OpenBSD and DragonFly BSD remains open. S06 outside Linux remains open.
-The Linux and FreeBSD S07 adapters use the fixed mismatch flow and native helper execution observation in DESKTOP_CREATE_MISMATCH.md.
+The frontend and implemented selections register Linux S06 and S07, and FreeBSD and NetBSD S07.
+On the shared Mac, record S07 as blocked by policy before the application starts. S07 on OpenBSD and DragonFly BSD remains open. S06 outside Linux remains open.
+The Linux, FreeBSD, and NetBSD S07 adapters use the fixed mismatch flow and native helper execution observation in DESKTOP_CREATE_MISMATCH.md.
 For S06, verify the actual control states, refreshed volume list, installed helper, mounted bytes, and final release.
 For S07, verify the unequal confirmation state, cancellation, absent target, and unchanged native storage inventory.
 Use fixed scripts. Do not require OCR, a model service, or an AI agent during execution.
