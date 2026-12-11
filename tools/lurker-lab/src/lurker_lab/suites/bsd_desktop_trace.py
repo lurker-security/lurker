@@ -209,7 +209,6 @@ def root_trace():
     import tempfile
     import time
 
-    limit = 16 * 1024**2
     prefix = '/var/db/lurker-lab'
     environment = {'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'LC_ALL': 'C', 'TZ': 'UTC'}
     data = load_json(sys.stdin.buffer.readline(4097))
@@ -219,6 +218,7 @@ def root_trace():
     if not isinstance(activity, str) or activity not in TRACE_ACTIVITIES or activity and TRACE_SYSTEM != 'FreeBSD':
         raise ValueError('invalid native desktop trace activity')
     phases = TRACE_ACTIVITIES[activity]
+    limit = (64 if phases else 16) * 1024**2
     owner = guard_owner(data['lock'])
     if os.environ.get('SUDO_UID') != str(owner['uid']) or any(
             type(data[field]) is not int or not 1 < data[field] < 2**31 for field in ('application', 'parent')):
@@ -306,6 +306,7 @@ def root_trace():
     before, after = (directory / 'before', directory / 'after') if split_files else (trace, trace)
     paths = (before, trace, after) if split_files else (trace,)
     markers = []
+    trace_bytes = 0
     try:
         for path in paths:
             path.touch(mode=0o600, exist_ok=False)
@@ -347,18 +348,26 @@ def root_trace():
                 phase = phases[len(markers)]
                 markers.append((phase, phase_marker(trace)))
                 print(json.dumps({'state': 'phase', 'phase': phase}), flush=True)
+        else:
+            reason = ('native desktop trace reached its file size limit' if trace.stat().st_size >= limit
+                      else 'native desktop trace exceeded its deadline')
     except ValueError as error:
         reason = str(error)
     except (OSError, subprocess.SubprocessError):
         reason = 'native desktop trace input or execution failed'
     finally:
+        if trace.exists():
+            trace_bytes = trace.stat().st_size
         for path in paths:
             if path.exists():
                 command(ktrace, '-c', '-t', trace_points, '-f', path)
                 root_path(path, single=True).unlink()
         directory.rmdir()
-    return {'state': 'completed' if complete else 'failed', 'resources_closed': proof is not None, 'retirement': proof,
-            'unexpected_executions': 0 if proof else None, 'trace_retired': True, 'reason': 'ok' if complete else reason}
+    result = {'state': 'completed' if complete else 'failed', 'resources_closed': proof is not None, 'retirement': proof,
+              'unexpected_executions': 0 if proof else None, 'trace_retired': True, 'reason': 'ok' if complete else reason}
+    if phases:
+        result.update(trace_bytes=trace_bytes, trace_limit_bytes=limit)
+    return result
 
 
 def root_source(system):
