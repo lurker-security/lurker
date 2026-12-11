@@ -117,6 +117,9 @@ class X11DesktopStorageInput:
         self._start(action)
         if not self.source_activated:
             self.owner.dispatch({'action': 'key', 'key': 'manage-view'})
+            if self.freebsd and self.next_action > 0:
+                # The two FreeBSD views share the scroll offset after a create.
+                self.owner.dispatch({'action': 'scroll', 'direction': 'up', 'count': 10, 'x': 1000, 'y': 610})
             self._manage({'empty'}, 'unavailable')
             self.owner.dispatch({'action': 'click', 'x': 600, 'y': 530})
             self._manage({'empty'}, 'disabled')

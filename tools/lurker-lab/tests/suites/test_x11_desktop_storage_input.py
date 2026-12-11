@@ -43,6 +43,9 @@ class InputOwner:
     def linux_create_state(self):
         return self.create.pop(0).copy()
 
+    def freebsd_create_state(self):
+        return self.create.pop(0).copy()
+
     def linux_manage_state(self):
         return self.manage.pop(0).copy()
 
@@ -102,6 +105,16 @@ class DesktopStorageInputControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.flow()
         self.assertEqual(self.owner.requests, [])
+
+    def test_freebsd_resets_the_scroll_offset_when_create_switches_to_manage(self):
+        self.claim['scope'] = 'installed-freebsd-storage-fixture'
+        with patch('lurker_lab.suites.x11_desktop_storage_input.FREEBSD_STORAGE_FIXTURE_BASE', str(self.base)):
+            flow = self.flow(system='FreeBSD')
+        flow.create()
+        flow.open('write')
+        scrolls = [request['direction'] for request in self.owner.requests if request['action'] == 'scroll']
+        self.assertEqual(scrolls, ['down', 'up'])
+        self.assertEqual(self.executions, ['create', 'open-write'])
 
     def test_append_opens_the_bound_cli_file_without_a_create_action(self):
         source = Path(self.claim['image'])
