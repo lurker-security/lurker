@@ -1,9 +1,8 @@
 # Lurker test suites
 
-A full build qualification round builds one committed product revision on eleven SSH hosts. Each host builds one native package and runs its applicable cases against that installation.
-The coordinator collects verified host results and publishes one HTML report with summary and detail views.
+To test an existing release, pass its verified package manifest to `lurker-test pilot --candidate-manifest`. Use the same package for ordinary vault use, fault and recovery tests, and later retries. Use fresh fixtures for independent cases. Each run gives new case results and does zero Lurker builds. See the [operator procedure](ROUND.md#test-an-existing-candidate) and [native acceptance plan](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
 
-For routine product tests, supply the verified package manifest to `lurker-test pilot --candidate-manifest`. Run ordinary vault use, fault and recovery tests against the same release. Use fresh fixtures for independent cases. Later selections, retries, and changed test scripts produce new reports with zero Lurker builds. See the [operator procedure](ROUND.md#test-an-existing-candidate) and [native acceptance plan](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
+For full build qualification, each of the eleven SSH hosts makes one native package from the selected commit and runs its applicable cases against that installation. The coordinator collects verified host results and publishes one HTML report with summary and detail views.
 
 This directory specifies the full test runner. The case definitions, expected results and report rules are fixed.
 The runner uses no LLM or AI agent for setup, execution, analysis or reporting.
@@ -13,8 +12,8 @@ Random test credentials and native encryption randomness are permitted. Compare 
 
 Use [existing SSH jobs](REMOTE.md) for workspace and reviewed native recipes. The [round procedure](ROUND.md) defines the full qualification coordinator interface. Each submitted build targets all eleven hosts. A full passing qualification requires verified installed-product results for every applicable case. The two report views summarize the round and its individual assertions.
 
-The standalone `lurker-test pilot` command implements B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
-openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. These are development pilots. The Mac integration recipes use happy paths only.
+The basic fresh-build pilot selects B01–B06, S01, and E01 for Arch Linux, Debian, Ubuntu, Fedora,
+openSUSE, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD, and macOS. The case counts below include those build and package checks. For product-only runs, use the same suite names with `--candidate-manifest`. The Mac integration recipes use happy paths only.
 See [native build and installation cases](BUILD.md) for the package and lifecycle controls.
 
 Select `lurker-test pilot --suite file` to add E02–E11 to the same build, install, cleanup, and report sequence.
@@ -44,8 +43,8 @@ Select `lurker-test pilot --suite policy` on a Linux host for the original eight
 Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced login-user device request on a fresh owned loop.
 This selection gives no physical-device qualification credit.
 
-Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 31 on NetBSD, 30 on each other BSD host, and 29 on macOS.
+To build fresh packages and run the combined selection on all eleven hosts, use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options.
+The fresh plan has 35 cases per Linux host, 31 on NetBSD, 30 on each other BSD host, and 29 on macOS. These totals include B01–B06.
 The coordinator writes one development round report and eleven host reports for the 360 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
@@ -60,7 +59,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Completion checklist](COMPLETION_CHECKLIST.md) | Track the remaining setup, packaging, test, and acceptance work for both tools. |
 | [Host inventory](../ENVIRONMENT_SETUP/INVENTORY.md) | Configure SSH aliases, remote paths, tool locations, fixtures and assigned devices. |
 | [Existing SSH jobs](REMOTE.md) | Run a committed workspace check or a selected native job. |
-| [Round procedure](ROUND.md) | Clone the exact commit, build, resume observation and collect a round. |
+| [Round procedure](ROUND.md) | Test a saved package, request a fresh build, or resume collection. |
 | [Test recipes](RECIPES.md) | Define setup locks, commands, comparisons and native package dispatch. |
 | [OS test scripts](ADAPTERS.md) | Select the worker adapter and native observers for each OS. |
 | [Case plan](PLAN.md) | Expand case keys, dependencies, scope and deadlines before dispatch. |
