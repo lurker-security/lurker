@@ -18,6 +18,27 @@ from .openbsd_mount import observe_openbsd_mount
 OPENBSD_CRYPTO_DISK_FILESYSTEMS = ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS)
 
 
+def observe_physical_disk_filesystem(mount, filesystem, chain, uid):
+    exchange = filesystem in OPENBSD_EXCHANGE_TOOLS
+    provider = '/dev/' + chain['disk'] + 'a'
+    node = openbsd_disk_node(provider, raw=False)
+    if (mount['source'] != ('fusefs' if exchange else provider) or mount['filesystem'] != ('fuse' if exchange else 'ffs')
+            or mount['readonly'] is not False or mount['root']['uid'] != uid
+            or not exchange and mount['root']['device'] != node[4]):
+        raise ValueError('OpenBSD mount does not match the original writable physical softraid mapping')
+    facts = {}
+    if exchange:
+        facts = openbsd_exchange_filesystem(filesystem, provider, mount['mountpoint'], uid,
+                                            mount['root']['gid'], chain['volume_bytes'], openbsd_disk_query)
+        filesystem_facts = facts.pop('filesystem')
+    else:
+        read = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
+        filesystem_facts = read(chain['disk'], node[4])
+    if not 0 < filesystem_facts['filesystem_bytes'] <= chain['volume_bytes']:
+        raise ValueError('OpenBSD physical softraid filesystem exceeds its original mapped disk')
+    return {'filesystem': filesystem_facts, 'exchange': facts, 'mapped_node': node}
+
+
 def physical_crypto_disk(output, member):
     rows = [line.split() for line in output.splitlines() if line.strip()]
     if (not rows or rows[0] != ['Volume', 'Status', 'Size', 'Device']
@@ -44,8 +65,6 @@ def observe_openbsd_crypto_disk(request, filesystem):
     mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
     mount = observe_openbsd_mount(mount_request)
     assigned = inspect_openbsd_whole_disk(request['assignment'], idle=False)
-    exchange = filesystem in OPENBSD_EXCHANGE_TOOLS
-
     def mapping():
         view = physical_crypto_disk(openbsd_disk_query(['/sbin/bioctl', '-i', 'softraid0']), assigned['disk'])
         detail = openbsd_disk_query(['/sbin/bioctl', '-i', view['disk']])
@@ -54,25 +73,13 @@ def observe_openbsd_crypto_disk(request, filesystem):
         return view
 
     chain = mapping()
-    provider = '/dev/' + chain['disk'] + 'a'
-    node = openbsd_disk_node(provider, raw=False)
-    if (mount['source'] != ('fusefs' if exchange else provider) or mount['filesystem'] != ('fuse' if exchange else 'ffs')
-            or mount['readonly'] is not False or mount['root']['uid'] != request['lock']['uid']
-            or not exchange and mount['root']['device'] != node[4]):
-        raise ValueError('OpenBSD mount does not match the original writable physical CRYPTO mapping')
-    facts = {}
-    if exchange:
-        facts = openbsd_exchange_filesystem(filesystem, provider, mount['mountpoint'], mount['root']['uid'],
-                                            mount['root']['gid'], chain['volume_bytes'], openbsd_disk_query)
-        filesystem_facts = facts.pop('filesystem')
-    else:
-        read = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
-        filesystem_facts = read(chain['disk'], node[4])
-    if (not 0 < filesystem_facts['filesystem_bytes'] <= chain['volume_bytes'] <= chain['member_bytes'] <= assigned['bytes']
+    facts = observe_physical_disk_filesystem(mount, filesystem, chain, request['lock']['uid'])
+    if (not chain['volume_bytes'] <= chain['member_bytes'] <= assigned['bytes']
             or inspect_openbsd_whole_disk(request['assignment'], idle=False) != assigned or mapping() != chain
-            or observe_openbsd_mount(mount_request) != mount or openbsd_disk_node(provider, raw=False) != node):
+            or observe_openbsd_mount(mount_request) != mount
+            or openbsd_disk_node('/dev/' + chain['disk'] + 'a', raw=False) != facts['mapped_node']):
         raise ValueError('OpenBSD physical CRYPTO identity changed during its mounted observation')
-    return {'assigned': assigned, 'mount': mount, 'crypto': chain, 'filesystem': filesystem_facts, 'exchange': facts}
+    return {'assigned': assigned, 'mount': mount, 'crypto': chain, **facts}
 
 
 def administrator_openbsd_crypto_disk_source(filesystem):
@@ -85,7 +92,7 @@ def administrator_openbsd_crypto_disk_source(filesystem):
                f'OPENBSD_CRYPTO_DISK_FILESYSTEMS={OPENBSD_CRYPTO_DISK_FILESYSTEMS!r}\n')
     functions = (crypto_volume, raw_node, ffs1_identity, ffs2_identity, raw_ffs1_identity, raw_ffs2_identity,
                  decode_exfat_boot_sector, decode_ntfs_boot_sector, openbsd_exchange_extent, openbsd_exchange_writer,
-                 openbsd_exchange_filesystem, physical_crypto_disk, observe_openbsd_crypto_disk)
+                 openbsd_exchange_filesystem, observe_physical_disk_filesystem, physical_crypto_disk, observe_openbsd_crypto_disk)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + f'''
 try:

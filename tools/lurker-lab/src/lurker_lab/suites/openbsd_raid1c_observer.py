@@ -19,7 +19,7 @@ from .openbsd_guard import root_path
 from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
 
 
-def raid1c_status(output, disk, *, degraded=False):
+def raid1c_status(output, disk, *, degraded=False, member_type='vnd'):
     rows = [line.split() for line in output.splitlines() if line.strip()]
     if (len(rows) != 4 or rows[0] != ['Volume', 'Status', 'Size', 'Device']
             or re.fullmatch(r'sd(?:0|[1-9][0-9]{0,4})', disk) is None):
@@ -35,15 +35,17 @@ def raid1c_status(output, disk, *, degraded=False):
         # Bind that slot to the original file identity when observing the chain.
         if members.pop() != ['1', 'Offline', 'key', 'disk', '0:1.0', 'noencl', '<>']:
             raise ValueError('Native RAID1C degradation requires an offline member without a vnode')
+    if member_type not in {'vnd', 'sd'}:
+        raise ValueError('Native RAID1C member type is unknown')
     volume_bytes = int(volume[3])
     result = {}
     for index, row in enumerate(members):
         if (len(row) != 6 or row[:2] != [str(index), 'Online']
                 or re.fullmatch(r'[1-9][0-9]{0,19}', row[2]) is None or not volume_bytes <= int(row[2])):
             raise ValueError('Native bioctl did not report both online and sized RAID1C members')
-        slot = re.fullmatch(r'<(vnd(?:0|[1-9][0-9]{0,4}))a>', row[-1])
+        slot = re.fullmatch(rf'<({member_type}(?:0|[1-9][0-9]{{0,4}}))a>', row[-1])
         if slot is None or slot[1] in (member['unit'] for member in result.values()):
-            raise ValueError('Native RAID1C members need two distinct file-backed vnode partitions')
+            raise ValueError('Native RAID1C members need distinct partitions of the assigned type')
         result[str(index)] = {'unit': slot[1], 'bytes': int(row[2])}
     return {'disk': disk, 'volume_bytes': volume_bytes, 'members': result}
 
