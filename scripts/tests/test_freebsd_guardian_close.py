@@ -7,7 +7,8 @@ import stat
 import struct
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
+from uuid import UUID
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "test-freebsd-guardian-close.py"
@@ -86,6 +87,30 @@ class GuardianCloseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "backing passed"):
                 CLOSE(source, target, "geli", "btrfs", 1001)
             resolve.assert_called_once_with(strict=True)
+
+    def test_superblock_requires_the_original_read_only_provider_and_uuid(self):
+        provider = Path("/dev/md7.eli")
+        identity = UUID("5ceb98e6-d86b-49d9-ad44-12fb3df69d6b")
+        node = SimpleNamespace(st_mode=stat.S_IFCHR | 0o600, st_uid=0, st_dev=8, st_ino=9, st_rdev=10)
+        read = OBSERVE["guardian_superblock"]
+        for kind, offset, magic_at, magic in (("xfs", 0, 0, b"XFSB"), ("btrfs", 65536, 64, b"_BHRfS_M")):
+            with self.subTest(kind=kind):
+                packet = bytearray(4096)
+                packet[magic_at:magic_at + len(magic)] = magic
+                packet[32:48] = identity.bytes
+                with (patch("os.open", return_value=31) as opened, patch("os.close") as closed,
+                      patch("os.fstat", return_value=node), patch.object(Path, "lstat", return_value=node) as current,
+                      patch("os.pread", return_value=bytes(packet)) as pread):
+                    self.assertEqual(read(provider, kind, [8, 9, 536870400, 10]), str(identity))
+                    self.assertEqual(pread.call_args_list, [call(31, 4096, offset), call(31, 4096, offset)])
+                    self.assertEqual(opened.call_args.args[1] & 3, 0)
+                    closed.assert_called_once_with(31)
+                    current.return_value = SimpleNamespace(**(vars(node) | {"st_rdev": 11}))
+                    with self.assertRaisesRegex(ValueError, "changed during"):
+                        read(provider, kind, [8, 9, 536870400, 10])
+                    pread.return_value = bytes(4096)
+                    with self.assertRaisesRegex(ValueError, "assigned filesystem"):
+                        read(provider, kind, [8, 9, 536870400, 10])
 
     def test_partition_create_requires_a_fresh_original_identity_and_device_flush(self):
         identity = {"partition_uuid": "test-uuid", "serial": "test-disk", "offset_bytes": 512,

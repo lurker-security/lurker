@@ -13,6 +13,7 @@ import runpy
 import stat
 import struct
 import subprocess
+from uuid import UUID
 
 
 CLI = Path("/usr/local/bin/lurker")
@@ -229,13 +230,61 @@ def close_volume(source, target, backend, filesystem, uid, partition=None):
             "provider_released": True, "session_retired": True}
 
 
+def guardian_superblock(provider, filesystem, expected):
+    if filesystem == "xfs":
+        offset, magic_at, magic, identifier_at = 0, 0, b"XFSB", 32
+    elif filesystem == "btrfs":
+        offset, magic_at, magic, identifier_at = 65536, 64, b"_BHRfS_M", 32
+    else:
+        raise ValueError("guardian test requires its assigned filesystem")
+    if expected[2] < offset + 4096:
+        raise ValueError("guardian provider does not contain the primary superblock")
+
+    def original(info):
+        return (stat.S_ISCHR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022
+                and [info.st_dev, info.st_ino, info.st_rdev] == [expected[0], expected[1], expected[3]])
+
+    def read(descriptor):
+        packet = os.pread(descriptor, 4096, offset)
+        if len(packet) != 4096 or packet[magic_at:magic_at + len(magic)] != magic:
+            raise ValueError("guardian provider does not contain the assigned filesystem")
+        identifier = UUID(bytes=packet[identifier_at:identifier_at + 16])
+        if not identifier.int:
+            raise ValueError("guardian filesystem has no UUID")
+        return str(identifier)
+
+    descriptor = os.open(provider, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        if not original(os.fstat(descriptor)):
+            raise ValueError("guardian provider differs from the live binding")
+        identifier = read(descriptor)
+        if read(descriptor) != identifier or not original(provider.lstat()):
+            raise ValueError("guardian provider or filesystem changed during observation")
+        return identifier
+    finally:
+        os.close(descriptor)
+
+
+def observe_volume(source, target, backend, filesystem, uid, partition=None):
+    with bound_guardian(source, target, backend, filesystem, uid, partition) as binding:
+        _, session, provider, status, frame, running = binding
+        identifier = guardian_superblock(provider, filesystem, running["provider"])
+        if os.pread(status.fileno(), FRAME + 1, 0) != frame:
+            raise ValueError("guardian changed during filesystem observation")
+        mounted = session["mounted"]
+        return {"session": session["id"], "provider": mounted["source"], "mountpoint": mounted["target"],
+                "native_filesystem": mounted["filesystem"], "readonly": mounted["readonly"],
+                "native_fsid": bytes(mounted["fsid"]).hex(), "filesystem": filesystem, "filesystem_uuid": identifier,
+                "component_sha256": running["component_sha256"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--target", required=True, type=Path)
     parser.add_argument("--backend", required=True, choices=("geli", "veracrypt"))
     parser.add_argument("--filesystem", required=True, choices=("xfs", "btrfs"))
-    parser.add_argument("--action", choices=("create", "mount", "unmount"), default="unmount")
+    parser.add_argument("--action", choices=("create", "mount", "observe", "unmount"), default="unmount")
     parser.add_argument("--partition-claim", type=Path)
     args = parser.parse_args()
     try:
@@ -248,20 +297,24 @@ def main():
             raise ValueError("guardian target is outside the administrator's test fixture")
         if args.partition_claim:
             claim, observe = partition_claim(args.partition_claim, parent, args.source, args.backend, args.filesystem, uid)
-            if args.action != "unmount":
+            if args.action in ("create", "mount"):
                 run_partition_cli(args.action, protected(CLI), args.source, args.target, args.backend,
                                   args.filesystem, uid, claim, observe)
+            if args.action == "observe":
+                print(json.dumps(observe_volume(args.source, args.target, args.backend, args.filesystem, uid, claim["identity"])))
+                return
             flush = veracrypt_device_flush() if args.backend == "veracrypt" else None
             proof = close_volume(args.source, args.target, args.backend, args.filesystem, uid, claim["identity"])
             print(json.dumps(proof | {"partition": checked_partition(claim, observe), "device_flush_protocol": flush}))
             return
-        if args.action != "unmount" or args.source.resolve(strict=True) != args.source or not args.source.is_relative_to(root):
+        if args.action not in ("observe", "unmount") or args.source.resolve(strict=True) != args.source or not args.source.is_relative_to(root):
             raise ValueError("guardian file close is outside the administrator's test fixture")
         source = args.source.lstat()
         if (args.source.name != "vault.img" or not stat.S_ISREG(source.st_mode) or source.st_nlink != 1
                 or source.st_uid != uid or stat.S_IMODE(source.st_mode) != 0o600):
             raise ValueError("guardian test requires the caller's private regular file")
-        print(json.dumps(close_volume(args.source, args.target, args.backend, args.filesystem, uid)))
+        action = observe_volume if args.action == "observe" else close_volume
+        print(json.dumps(action(args.source, args.target, args.backend, args.filesystem, uid)))
     except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, str(error) + "\n")
 
