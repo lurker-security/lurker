@@ -43,7 +43,7 @@ In the external site file, add one `[[hosts.dragonflybsd.devices]]` entry. Set `
 
 Run `lurker-test pilot --config "$site" --repo "$repo" --commit "$commit" --host dragonflybsd --suite dragonfly-device`. V01 runs LUKS1 and VeraCrypt on the assigned partition with HAMMER2 and UFS1. Y02 runs VeraCrypt with HAMMER2. The suite checks the disk serial, GPT extent, kernel device number, and active use before it runs `create --force`. For LUKS1, it checks the metadata digest on the original partition and against the private native metadata copy. It also checks the two native mappings for that partition. For VeraCrypt, it checks both original header digests and the native encryption mapping. On each open it checks the DATA and cluster IDs for HAMMER2 and the live filesystem ID against the superblock for UFS1. After normal close it checks the original metadata and storage inventory. The package cycle also runs the V01 LUKS1 HAMMER2 and VeraCrypt UFS1 file cases.
 
-The same package cycle runs fifteen V02 directory cases. It runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2, UFS1, exFAT, and NTFS images and on the assigned HAMMER2 partition. For each partition case, the script verifies the idle assignment and creates a plain DATA filesystem. It checks both accounts and the final hashes. It then closes the vault, unmounts DATA, and verifies that the partition is idle.
+The same package cycle runs eighteen V02 directory cases. It runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2, UFS1, exFAT, ext4, and NTFS images and on the assigned HAMMER2 partition. For each partition case, the script verifies the idle assignment and creates a plain DATA filesystem. It checks both accounts and the final hashes. It then closes the vault, unmounts DATA, and verifies that the partition is idle.
 
 Stock pilot `pilot-20261211T004258Z-fcc6463d` used product `223bfa40` and suite `35fb445d`. B04 measured 9,968,877,568 available bytes on the build filesystem and needed 12,616,466,432 bytes. Three source cases passed and seven cases stayed blocked, including both assigned partition cases. The worker released the host lock. Offline replay reproduced all seven report files. The lab reclaimed free blocks on its private HAMMER2 work volume before the repeat.
 
@@ -64,9 +64,15 @@ The same selection runs V01 on a separate 512 MiB VeraCrypt FAT32 file. Verify t
 Stock pilot `pilot-20261211T020113Z-93f19311` used product `223bfa40` and suite `d6855fb7`. Fourteen cases passed, including Y08. The full V01 FAT32 case verified the original writable mount and wrote its initial files. The native filesystem returned `EINVAL` when the suite synchronized the mount root. The case stopped at that check. B06 restored the initial package state. The host released all test storage and its lock. Offline replay reproduced all seven report files.
 For the development CLI and helper component tests in `product.py`, use `--fixture-root` to select the assigned plain filesystem for the ciphertext. Use `--mount-root` to select a separate parent directory for the plaintext mountpoints. Use `--payload` to select the directory of fixed payload files for both frontends.
 For the source and target replacement controls in `recovery.py`, use `--fixture-root` to select the assigned directory for disposable files.
-The `--suite bsd-directory-storage` selection runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2, UFS1, exFAT, and NTFS images. For UFS1, verify the original superblock before attach and match its filesystem ID against the live mount. Keep the plain backing mounted for all three vault opens. Release it after the last close.
+The `--suite bsd-directory-storage` selection runs gocryptfs, CryFS, and Cryptomator on separate HAMMER2, UFS1, exFAT, ext4, and NTFS images. For UFS1, verify the original superblock before attach and match its filesystem ID against the live mount. Keep the plain backing mounted for all three vault opens. Release it after the last close.
 
 Standing host control `dragonfly-plain-ufs1-native.0veuHl` used the UFS1 backing code committed in `0274c763`. It matched the 512 MiB image and the writable native mount. The login account wrote and read the fixed test file. Normal unmount and detach restored the native inventory and released the host lock. The three installed directory cases still need native results.
+
+### V02 on plain ext4
+
+The ext4 cases use a new 512 MiB image. The suite verifies the volume UUID, the 4096-byte block size, and the journal. The login owns the private ciphertext directory. The suite uses a separate directory for the plaintext mount.
+
+Standing control `dragonfly-ext4-backing-fixture.mqem8PDN` used suite `56f5354f`. The login wrote and read fixed bytes. The original volume, vnode, and native mount stayed the same. The control released the backing image and host lock. The exFAT and NTFS controls passed again. The three installed ext4 vault cases still require a native package run.
 
 ### V02 on plain exFAT and NTFS
 
