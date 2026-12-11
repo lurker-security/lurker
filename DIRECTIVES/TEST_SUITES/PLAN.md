@@ -5,7 +5,7 @@ Never derive an expectation from the candidate, a tool probe, a previous pass or
 
 ## Selection rules
 
-1. For each host, add B01–B06, S01–S08 and E01–E11.
+1. For full build qualification, add B01–B06, S01–S08 and E01–E11 for each host.
 2. Add V01 and V02 from every row in that host's storage table.
 3. Expand each listed backend, source kind and filesystem. Keep one case per resulting tuple.
 4. Add V03 only for the four reader tuples in the FreeBSD and OpenBSD profiles.
@@ -50,10 +50,14 @@ Use the [published capability scores](CAPABILITIES.md) when reporting capability
 
 ## Dependencies and limits
 
-B04 requires a verified checkout and native setup. B05 requires B04. Installed cases require B05.
+For a fresh build, B04 requires a verified checkout and native setup. B05 requires B04. One successful B05 supplies the verified installation for every installed case on that host.
+
+For the planned [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the selected product cases and their product-case dependencies. Verify the installation against the operator's candidate manifest before the first dependent case. Use this verification to satisfy the installed-package prerequisite wherever a recipe names B05. Keep the case key, assertions, fixtures and required observations. A test that specifically exercises the build, packaging or installation procedure belongs in build qualification.
+
+Exclude B01–B06 from the existing-candidate case count. An install needed to prepare the host and a restore needed for cleanup do not earn build-case credit. A product-only selection cannot satisfy the full build qualification gate.
 Run file containers before the corresponding devices. Require a successful file lifecycle before its device case.
 For RAID1C, require both assigned members before create. For V02, require proof of a live backing mount.
-Use a fresh fixture for each independent failure test. Run B06 after all live test resources have closed.
+Use a fresh fixture for each independent failure test. In build qualification, run B06 after all live test resources have closed. In a product-only run, verify fixture cleanup and restore any installation changes made by that run.
 An earlier failure blocks only a case that needs its result or the same retained resource.
 A workspace test failure still permits an independent release build and installed checks.
 
