@@ -116,7 +116,8 @@ from .wayland_recipe import wayland_recipe
 
 DEVELOPMENT_SUITES = ("smoke", "file", "frontend", "storage", "linux-btrfs", "linux-luks1", "linux-ext4", "linux-xfs", "linux-ntfs", "linux-exfat", "linux-hammer2", "linux-zfs", "linux-apfs", "linux-create-refusal",
                       "policy", "regression", "implemented",
-                      "freebsd-profile", "linux-keyslots", "linux-cross-mode", "linux-force", "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
+                      "freebsd-profile", "freebsd-device-storage", "linux-keyslots", "linux-cross-mode", "linux-force",
+                      "linux-ufs2-namespace", "linux-tagged-mount", "linux-wayland",
                       "distribution", "openbsd", "netbsd", "netbsd-wedge", "dragonfly-abi", "dragonfly-platform", "dragonfly-device",
                       "macos-images", "macos-reopen", "macos-platform", "macos-storage",
                       "macos-directory", "macos-preferences", "linux-preferences", "linux-directory", "linux-luks-metadata",
@@ -131,6 +132,7 @@ CATALOG_SUITES = {"pilot": "smoke", "file-pilot": "file", "frontend-pilot": "fro
                   "create-refusal-pilot": "linux-create-refusal",
                   "policy-pilot": "policy", "regression-pilot": "regression",
                   "implemented-pilot": "implemented", "freebsd-profile-pilot": "freebsd-profile",
+                  "freebsd-device-storage-pilot": "freebsd-device-storage",
                   "keyslots-pilot": "linux-keyslots", "distribution-pilot": "distribution", "openbsd-pilot": "openbsd",
                   "cross-mode-pilot": "linux-cross-mode", "force-pilot": "linux-force", "ufs2-namespace-pilot": "linux-ufs2-namespace",
                   "tagged-mount-pilot": "linux-tagged-mount", "wayland-pilot": "linux-wayland", "netbsd-pilot": "netbsd",
@@ -187,7 +189,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         raise ValueError('policy development selection currently requires Linux hosts')
     if suite == 'regression' and 'macos' in hosts:
         raise ValueError('regression development selection currently requires Linux or BSD hosts')
-    if suite == 'freebsd-profile' and set(hosts) != {'freebsd'}:
+    if suite in {'freebsd-profile', 'freebsd-device-storage'} and set(hosts) != {'freebsd'}:
         raise ValueError('FreeBSD platform development requires the FreeBSD host')
     if suite == "linux-keyslots" and not set(hosts) <= LINUX:
         raise ValueError("keyslot development selection requires Linux hosts")
@@ -305,6 +307,10 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(freebsd_cryfs_recipe(filesystem) for filesystem in ('ntfs', 'exfat'))
             additions.extend(freebsd_pefs_recipe(credential) for credential in ('passphrase', 'keyfile'))
             additions.append(freebsd_cryptomator_recipe())
+        if suite == 'freebsd-device-storage':
+            additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, source)
+                             for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS
+                             for source in ('file', 'device'))
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
             additions.extend((openbsd_raid1c_lifecycle_recipe(), openbsd_raid1c_input_refusal_recipe()))

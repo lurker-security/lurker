@@ -1,10 +1,11 @@
-"""Exercise the full V01 workload on a FreeBSD file vault with a native guardian."""
+"""Exercise V01 on a FreeBSD vault with a native guardian."""
 
 import hashlib
 import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import struct
 from uuid import UUID
 
@@ -21,8 +22,9 @@ from .catalog import assertion, key_for
 from .freebsd_guardian_file import close_proven, guardian_case_key
 from .freebsd_guardian_file_admin import (CLI, FILE_SIZES, FIXTURE_ROOT, GUARDIAN, OBSERVER,
                                           administrator_guardian_file_source)
+from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_geli_profile import read_geli_smoke_profile
-from .freebsd_state import storage_restored
+from .freebsd_state import assigned_partition_restored, storage_restored
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_loop_identity import storage_source_record
@@ -35,18 +37,20 @@ from .pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_inventory import capture_storage
+from .storage_source_digest import VERACRYPT_HEADER_REGION
 from .veracrypt_listing import expected_veracrypt_profile, veracrypt_listing
 
 
 OPERATION = 'freebsd-guardian-storage'
 
 
-def freebsd_guardian_storage_recipe(backend, filesystem):
-    key = guardian_case_key(backend, filesystem, 'file').replace('/F02/', '/V01/')
+def freebsd_guardian_storage_recipe(backend, filesystem, source='file'):
+    key = guardian_case_key(backend, filesystem, source).replace('/F02/', '/V01/')
+    device = source == 'device'
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable',
                                            'session-baseline-readable', 'pinned-inputs-match', 'fixture-prepared',
                                            'create-terminal-protocol')]
-    checks.extend((assertion('create-exit', 0), assertion('created-source-owned'),
+    checks.extend((assertion('create-exit', 0), assertion('created-original-partition' if device else 'created-source-owned'),
                    assertion('create-left-no-attachment')))
     for phase in ('write', 'append', 'verify'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
@@ -62,12 +66,14 @@ def freebsd_guardian_storage_recipe(backend, filesystem):
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'cleanup-complete'))
     return {'schema': 1, 'key': key, 'id': 'V01', 'host': 'freebsd', 'suite': 'storage', 'operation': OPERATION,
             'artifact_kind': 'installed', 'timeout_seconds': 2700, 'requires': [key_for('freebsd', 'B05')],
-            'fixture': 'private-files', 'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
-            'parameters': {'backend': backend, 'filesystem': filesystem, 'inputs': storage_sources()}, 'assertions': checks}
+            'fixture': 'assigned-gpt-partition' if device else 'private-files',
+            'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
+            'parameters': {'backend': backend, 'filesystem': filesystem, 'inputs': storage_sources(),
+                           **({'assigned_partition': True} if device else {})}, 'assertions': checks}
 
 
 class FreeBSDGuardianStorage:
-    def __init__(self, case, inputs, identity, state, archive, owner):
+    def __init__(self, case, inputs, identity, state, archive, owner, assignments):
         self.case, self.inputs, self.identity, self.state, self.owner = case, inputs, identity, state, owner
         self.archive = Path(archive)
         self.backend = case.recipe['parameters']['backend']
@@ -87,11 +93,15 @@ class FreeBSDGuardianStorage:
         self.mountpoint = str(self.point)
         self.source = root / 'scratch/work/vault.img'
         self.observer = root / Path(OBSERVER).name
+        self.partition_claim = root / 'partition-claim.json'
         self.request = {'owner': owner, 'transaction': transaction, 'backend': self.backend, 'filesystem': self.filesystem,
                         'product_commit': inputs.product['commit'], 'tools': str(inputs.tools_archive), 'tools_sha256': inputs.tools_sha256,
                         'cli_sha256': state['installed']['files'][CLI.lstrip('/')]['sha256'], 'guardian_sha256': digest,
                         'pdf': str(self.archive / 'fixtures' / storage_sources()['bitcoin.pdf']['sha256'])}
-        self.original = self.binding = None
+        if assignments is not None:
+            self.request['assignments'] = assignments
+        self.original = self.binding = self.partition = None
+        self.no_fixture = False
 
     def operation(self, label, argv, *, data=None, cleanup=False):
         call = self.case.cleanup_operation if cleanup else self.case.operation
@@ -104,14 +114,24 @@ class FreeBSDGuardianStorage:
         argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', administrator_guardian_file_source()]
         return load_json(self.operation(action, argv, data=json_bytes(self.request | {'action': action}), cleanup=cleanup))
 
-    def observe(self, label, action='observe', *, cleanup=False):
+    def observer_argv(self, action, *, auto_mount=False):
         observer, _ = administrator_file(self.observer)
         argv = [*self.sudo, self.admin, '-I', '-S', '-B', observer, '--action', action, '--source', str(self.source),
                 '--target', self.mountpoint, '--backend', self.backend, '--filesystem', self.filesystem]
-        return load_json(self.operation(label, argv, cleanup=cleanup))
+        if self.partition is not None:
+            argv.extend(['--partition-claim', str(self.partition_claim)])
+        if auto_mount:
+            argv.append('--auto-mount')
+        return argv
+
+    def observe(self, label, action='observe', *, cleanup=False):
+        return load_json(self.operation(label, self.observer_argv(action), cleanup=cleanup))
 
     def terminal(self, label, action, backend, args, secret):
-        argv = [*self.sudo, CLI, action, '--type', backend, *map(str, args)]
+        if self.partition is None:
+            argv = [*self.sudo, CLI, action, '--type', backend, *map(str, args)]
+        else:
+            argv = self.observer_argv(action, auto_mount=backend == 'auto')
         prompts = ['Passphrase: ', 'Confirm passphrase: '] if action == 'create' else ['Passphrase: ']
         result = self.case.private_terminal_operation(label, argv, self.case.work, self.environment, self.inputs,
                                                       prompts, [secret] * len(prompts), timeout_seconds=300)
@@ -125,11 +145,26 @@ class FreeBSDGuardianStorage:
         return native_session_listing(self.operation(label, [*self.sudo, CLI, 'list', '--color=never'], cleanup=cleanup))
 
     def released(self, label, *, cleanup=False):
-        return (storage_restored(self.before, self.inventory(label + '-inventory', cleanup=cleanup))
-                and self.sessions(label + '-sessions', cleanup=cleanup) == self.baseline)
+        current = self.inventory(label + '-inventory', cleanup=cleanup)
+        restored = storage_restored(self.before, current) or (
+            self.partition is not None and assigned_partition_restored(self.before, current, self.partition))
+        return restored and self.sessions(label + '-sessions', cleanup=cleanup) == self.baseline
+
+    def original_source_matches(self):
+        info = self.source.lstat()
+        if self.partition is None:
+            return storage_source_record(info) == self.original
+        return (stat.S_ISCHR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022
+                and {'device': info.st_dev, 'inode': info.st_ino, 'rdev': info.st_rdev} == self.partition['source_identity'])
 
     def encryption_profile_matches(self, provider):
-        if self.backend == 'geli':
+        if self.backend == 'geli' and self.partition is not None:
+            geom, _ = administrator_file('/sbin/geom')
+            packet = self.operation('guardian-encryption-profile', [*self.sudo, geom, 'eli', 'list', self.source.name + '.eli'])
+            profile = freebsd_geli_identity(packet.decode('utf-8', 'strict'), self.source.name,
+                                            self.partition['length_bytes'], partition=True)
+            matches = profile['path'] == provider
+        elif self.backend == 'geli':
             descriptor = os.open(self.source, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
             try:
                 if storage_source_record(os.fstat(descriptor)) != self.original:
@@ -154,8 +189,12 @@ class FreeBSDGuardianStorage:
         binding, self.binding = self.binding, None
         proof = self.observe(label, 'unmount', cleanup=cleanup)
         self.case.add_evidence(label, proof)
+        flush = 1 if self.backend == 'veracrypt' else None
         return (close_proven(proof, self.request, self.identity.uid) and proof['session'] == binding['session']
-                and struct.pack('=II', *(word & 0xFFFFFFFF for word in proof['terminal']['native_fsid'])).hex() == binding['native_fsid'])
+                and proof['terminal']['provider'][2] == binding['provider_bytes']
+                and struct.pack('=II', *(word & 0xFFFFFFFF for word in proof['terminal']['native_fsid'])).hex() == binding['native_fsid']
+                and (self.partition is None or proof.get('partition') == self.partition
+                     and json_bytes(proof.get('device_flush_protocol')) == json_bytes(flush)))
 
     def cleanup(self):
         if self.case.retained:
@@ -165,7 +204,7 @@ class FreeBSDGuardianStorage:
                     or not self.close('guardian-storage-recover-close', cleanup=True)
                     or not self.released('guardian-storage-recovered', cleanup=True)):
                 return False
-        return self.fixture('retire-storage', cleanup=True) == {'status': 'removed', 'removed': True}
+        return self.no_fixture or self.fixture('retire-storage', cleanup=True) == {'status': 'removed', 'removed': True}
 
     def run(self):
         case = self.case
@@ -195,31 +234,52 @@ class FreeBSDGuardianStorage:
     def exercise(self, payloads):
         case, size = self.case, FILE_SIZES[self.filesystem]
         fixture = self.fixture('prepare-storage')
-        case.check('fixture-prepared', fixture == {'status': 'prepared', 'source': str(self.source), 'mountpoint': self.mountpoint})
+        created_assertion = 'created-source-owned'
+        source_bytes = int(float(size) * 1024**3)
+        expected = {'status': 'prepared', 'source': str(self.source), 'mountpoint': self.mountpoint}
+        if 'assignments' in self.request:
+            if fixture == {'status': 'blocked', 'probe': 'no-matching-idle-gpt-partition'}:
+                self.no_fixture = True
+                case.block('device', {'capability': 'assigned-idle-gpt-partition'})
+            partition = fixture['partition']
+            source = Path(partition['source'])
+            self.partition, self.source = partition, source
+            expected.update(source=str(source), partition=partition)
+            source_bytes = partition['length_bytes']
+            created_assertion = 'created-original-partition'
+        case.check('fixture-prepared', fixture == expected and (self.partition is None or self.original_source_matches()))
         secret = secrets.token_urlsafe(24).encode('ascii')
         self.terminal('create', 'create', self.backend, ['--cipher', 'aes', '--filesystem', self.filesystem, self.source, size], secret)
-        self.original = storage_source_record(self.source.lstat())
-        case.check('created-source-owned', self.original['uid'] == self.identity.uid and self.original['gid'] == os.getgid()
-                   and self.original['mode'] == 0o100600 and self.original['links'] == 1
-                   and self.original['bytes'] == int(float(size) * 1024**3))
+        if self.partition is None:
+            self.original = storage_source_record(self.source.lstat())
+            created = (self.original['uid'] == self.identity.uid and self.original['gid'] == os.getgid()
+                       and self.original['mode'] == 0o100600 and self.original['links'] == 1 and self.original['bytes'] == source_bytes)
+        else:
+            checked = self.fixture('verify-storage-partition')
+            created = checked == {'status': 'verified', 'partition': self.partition} and self.original_source_matches()
+        case.check(created_assertion, created)
         case.check('create-left-no-attachment', self.released('created'))
         filesystem_id = None
+        provider_pattern = r'/dev/md[0-9]+'
+        if self.backend == 'geli':
+            provider_pattern = provider_pattern + r'\.eli' if self.partition is None else re.escape(str(self.source) + '.eli')
+        provider_bytes = source_bytes - (512 if self.backend == 'geli' else 2 * VERACRYPT_HEADER_REGION)
         for phase in ('write', 'append', 'verify'):
             self.terminal(phase, 'mount', self.backend if phase == 'write' else 'auto', [self.source, self.point], secret)
             binding, mount = self.observe(phase + '-guardian'), self.probe.read_mount(self.mountpoint)
             identifier = UUID(binding['filesystem_uuid'])
             case.add_evidence(phase + '-guardian-mount', {'binding': binding, 'mount': mount})
-            provider_pattern = r'/dev/md[0-9]+' + (r'\.eli' if self.backend == 'geli' else '')
             admitted = (str(identifier) == binding['filesystem_uuid'] and identifier.int > 0
                         and filesystem_id in (None, identifier) and binding['filesystem'] == self.filesystem
                         and binding['component_sha256'] == self.request['guardian_sha256']
                         and re.fullmatch(provider_pattern, binding['provider']) is not None
+                        and binding['provider_bytes'] == provider_bytes
                         and mount['source'] == binding['provider'] and mount['mount_id'] == 'fsid:' + binding['native_fsid']
                         and mount['mountpoint'] == binding['mountpoint'] == self.mountpoint
                         and mount['filesystem'] == binding['native_filesystem'] == 'fusefs'
                         and mount['readonly'] is binding['readonly'] is False
                         and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
-                        and mount['root']['mode'] == 0o40700 and storage_source_record(self.source.lstat()) == self.original)
+                        and mount['root']['mode'] == 0o40700 and self.original_source_matches())
             if admitted:
                 self.binding = binding
             case.check(phase + '-original-guardian-mount', admitted and owned_native_session(
@@ -235,16 +295,20 @@ class FreeBSDGuardianStorage:
             case.check(phase + '-volume-before-close', self.observe(phase + '-preclose') == binding
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.check(phase + '-guardian-close-proven', self.close(phase + '-close'))
-            case.check(phase + '-released', self.released(phase + '-closed')
-                       and storage_source_record(self.source.lstat()) == self.original)
+            case.check(phase + '-released', self.released(phase + '-closed') and self.original_source_matches())
         package = installed_package_unchanged(self.state)
         case.add_evidence('guardian-installed-final', package)
         case.check('installed-source-unchanged', package.get('bytes_match') is True and package.get('admin_owned') is True)
 
 
-def freebsd_guardian_storage_case(case, inputs, identity, state, archive, owner):
-    expected = freebsd_guardian_storage_recipe(case.recipe['parameters']['backend'], case.recipe['parameters']['filesystem'])
+def freebsd_guardian_storage_case(case, inputs, identity, state, archive, owner, assignments=None):
+    settings = case.recipe['parameters']
+    device = settings.get('assigned_partition') is True
+    expected = freebsd_guardian_storage_recipe(settings['backend'], settings['filesystem'], 'device' if device else 'file')
     if identity.host_id != 'freebsd' or inputs.tools_archive is None:
         raise ValueError('FreeBSD guardian storage requires its frozen tools and assigned host')
     admit_bsd_veracrypt_case(case, identity, owner, expected)
-    FreeBSDGuardianStorage(case, inputs, identity, state, archive, owner).run()
+    devices = [item for item in assignments or () if 'partition_uuid' in item] if device else None
+    if device and not devices:
+        case.block('device', {'capability': 'assigned-freebsd-gpt-partition'})
+    FreeBSDGuardianStorage(case, inputs, identity, state, archive, owner, devices).run()

@@ -223,7 +223,8 @@ def execute_case(case, context):
         fixture = Path(context["archive"]) / "fixtures" / case.recipe["parameters"]["input"]["sha256"]
         return freebsd_guardian_file_case(case, inputs, identity, state, fixture, context["lock"], context["assigned_devices"])
     if operation == FREEBSD_GUARDIAN_STORAGE:
-        return freebsd_guardian_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
+        return freebsd_guardian_storage_case(case, inputs, identity, state, context['archive'], context['lock'],
+                                              context.get('assigned_devices', ()))
     if operation == OPENBSD_CRYFS_AUTHORIZATION:
         return openbsd_cryfs_case(case, inputs, identity, state)
     if operation == OPENBSD_PREFERENCES:

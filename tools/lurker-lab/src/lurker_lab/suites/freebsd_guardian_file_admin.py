@@ -37,10 +37,10 @@ def guardian_file_request(request):
     if (not isinstance(request, dict) or set(request) not in (fields, fields | {"assignments"})
             or request["backend"] not in ("geli", "veracrypt")
             or request["filesystem"] not in FILE_SIZES
-            or request["action"] not in ("run", "retire", "prepare-storage", "retire-storage")):
+            or request["action"] not in ("run", "retire", "prepare-storage", "retire-storage", "verify-storage-partition")):
         raise ValueError("guardian test requires its original case and action")
-    if request["action"] in ("prepare-storage", "retire-storage") and "assignments" in request:
-        raise ValueError("guardian file storage requires its private regular-file fixture")
+    if request["action"] == "verify-storage-partition" and "assignments" not in request:
+        raise ValueError("guardian storage partition verification requires site assignments")
     for name, length in (("transaction", 32), ("product_commit", 40),
                          ("tools_sha256", 64), ("cli_sha256", 64), ("guardian_sha256", 64)):
         if not isinstance(request[name], str) or re.fullmatch(rf"[a-f0-9]{{{length}}}", request[name]) is None:
@@ -138,6 +138,8 @@ def administer_guardian_storage(directory, request, claim):
     work, plain = scratch / "work", scratch / "plain"
     source, target = work / "vault.img", plain / "mount"
     record_path = directory / "storage-layout.json"
+    partition_path = directory / "partition-claim.json"
+    uses_device = "assignments" in request
 
     def layout():
         return [[info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid]
@@ -148,7 +150,20 @@ def administer_guardian_storage(directory, request, claim):
             raise ValueError("installed guardian differs from its admitted digest")
         directory.mkdir(mode=0o755)
         directory.chmod(0o755)
-        stage_backing_inputs(directory, request, (OBSERVER,))
+        scripts = (OBSERVER, PARTITION_OBSERVER) if uses_device else (OBSERVER,)
+        stage_backing_inputs(directory, request, scripts)
+        partition = choose_partition(directory, request, owner["uid"]) if uses_device else None
+        if uses_device and partition is None:
+            if not shutil.rmtree.avoids_symlink_attacks:
+                raise ValueError("guardian fixture retirement requires descriptor-relative removal")
+            shutil.rmtree(root_path(directory, directory=True))
+            guard_owner(owner)
+            return {"status": "blocked", "probe": "no-matching-idle-gpt-partition"}
+        if partition is not None:
+            with partition_path.open("x") as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                json.dump(partition, stream, sort_keys=True)
+            source = Path(partition["identity"]["source"])
         account = pwd.getpwuid(owner["uid"])
         for path in (work, plain, target):
             path.mkdir(mode=0o700)
@@ -157,11 +172,25 @@ def administer_guardian_storage(directory, request, claim):
             os.fchmod(stream.fileno(), 0o600)
             json.dump({"claim": claim, "layout": layout()}, stream, sort_keys=True)
         guard_owner(owner)
-        return {"status": "prepared", "source": str(source), "mountpoint": str(target)}
+        return {"status": "prepared", "source": str(source), "mountpoint": str(target),
+                **({"partition": partition["identity"]} if partition else {})}
 
     record = load_json(bounded_regular_file(root_path(record_path, single=True), 16384))
-    if (record != {"claim": claim, "layout": layout()} or not shutil.rmtree.avoids_symlink_attacks
-            or not guardian_refs_absent(directory, target, source)):
+    if record != {"claim": claim, "layout": layout()}:
+        raise ValueError("guardian storage verification requires its original fixture")
+    partition = load_json(bounded_regular_file(root_path(partition_path, single=True), 16384)) if uses_device else None
+    if partition is not None:
+        if (partition["assignment"] not in request["assignments"] or partition["uid"] != owner["uid"]
+                or partition["backend"] != request["backend"] or partition["filesystem"] != request["filesystem"]):
+            raise ValueError("guardian storage changed its assigned partition")
+        source = Path(partition["identity"]["source"])
+    if request["action"] == "verify-storage-partition":
+        identity = original_partition(directory, partition)
+        if identity != partition["identity"]:
+            raise ValueError("guardian storage partition changed after native release")
+        guard_owner(owner)
+        return {"status": "verified", "partition": identity}
+    if not shutil.rmtree.avoids_symlink_attacks or not guardian_refs_absent(directory, target, source, partition):
         raise ValueError("guardian storage retirement requires its original released fixture")
     shutil.rmtree(root_path(directory, directory=True))
     guard_owner(owner)
@@ -173,7 +202,7 @@ def administer_guardian_file(request):
     root = root_directory(FIXTURE_ROOT, mode=0o755)
     directory = root / request["transaction"]
     claim = {key: value for key, value in request.items() if key != "action"}
-    if request["action"] in ("prepare-storage", "retire-storage"):
+    if request["action"] in ("prepare-storage", "retire-storage", "verify-storage-partition"):
         return administer_guardian_storage(directory, request, claim)
     target = directory / "scratch" / "mount"
     partition_path = directory / "partition-claim.json"

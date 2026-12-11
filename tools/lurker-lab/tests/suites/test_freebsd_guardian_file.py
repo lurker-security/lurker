@@ -13,6 +13,7 @@ from lurker_lab.suites.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FIL
 from lurker_lab.suites.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
 from lurker_lab.suites.freebsd_guardian_file import guardian_case_key, guardian_file_checks
 from lurker_lab.suites.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
+from lurker_lab.suites.freebsd_guardian_storage import freebsd_guardian_storage_case, freebsd_guardian_storage_recipe
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps
 from lurker_lab.suites.worker import required_capabilities
@@ -58,6 +59,34 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                 freebsd_guardian_file_case(case, inputs, identity, {}, None, {"uid": 1001}, ())
             case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition", "available": False})
             install.assert_not_called()
+
+    def test_guardian_storage_selects_files_and_partitions_in_one_package_cycle(self):
+        registered = supported_operations("freebsd")
+        catalog, rows = development_catalog(["freebsd"], "1" * 64, registered, suite="freebsd-device-storage")
+        planned = [row for row in rows if row["id"] == "V01"]
+        self.assertEqual(len(rows), 16)
+        self.assertEqual(len(planned), 8)
+        self.assertEqual({row["key"] for row in planned},
+                         {freebsd_guardian_storage_recipe(backend, filesystem, source)["key"]
+                          for backend in ("geli", "veracrypt") for filesystem in ("xfs", "btrfs")
+                          for source in ("file", "device")})
+        for row in (item for item in planned if "/device/" in item["key"]):
+            recipe = catalog["recipes"][row["recipe_sha256"]]
+            self.assertEqual(recipe["fixture"], "assigned-gpt-partition")
+            self.assertIn("created-original-partition", row["assertions"])
+            self.assertIn("verify-guardian-close-proven", row["assertions"])
+
+    def test_guardian_storage_does_not_stage_a_device_without_a_partition_assignment(self):
+        recipe = freebsd_guardian_storage_recipe("geli", "btrfs", "device")
+        case = SimpleNamespace(recipe=recipe, block=Mock(side_effect=RuntimeError))
+        identity = SimpleNamespace(host_id="freebsd")
+        inputs = SimpleNamespace(tools_archive=Path("/private/tools.zip"))
+        with (patch("lurker_lab.suites.freebsd_guardian_storage.admit_bsd_veracrypt_case"),
+              patch("lurker_lab.suites.freebsd_guardian_storage.FreeBSDGuardianStorage") as lifecycle):
+            with self.assertRaises(RuntimeError):
+                freebsd_guardian_storage_case(case, inputs, identity, {}, None, {}, ({"kind": "guest-disk"},))
+            case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition"})
+            lifecycle.assert_not_called()
 
     def test_each_original_marker5_session_must_supply_terminal_proof(self):
         request = {"backend": "geli", "filesystem": "btrfs", "product_commit": "1" * 40, "cli_sha256": "2" * 64,
@@ -119,8 +148,10 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                 guardian_file_request(request | {"device": "/dev/da1p1"})
             for action in ("prepare-storage", "retire-storage"):
                 self.assertEqual(guardian_file_request(request | {"action": action}), {})
-                with self.assertRaisesRegex(ValueError, "private regular-file"):
+                with self.assertRaisesRegex(ValueError, "bounded, distinct site assignments"):
                     guardian_file_request(request | {"action": action, "assignments": [{}]})
+            with self.assertRaisesRegex(ValueError, "requires site assignments"):
+                guardian_file_request(request | {"action": "verify-storage-partition"})
 
     def test_administrator_uses_only_observed_site_partitions(self):
         fields = {"kind": "guest-disk", "bytes": 8589934592, "transport": "virtio",
