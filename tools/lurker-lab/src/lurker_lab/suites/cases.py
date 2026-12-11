@@ -149,10 +149,14 @@ class Case:
         """Run only a declared credential-free ordinary CLI storage close after failure."""
         from pathlib import PurePosixPath
         self.guard()
+        storage_case = (self.recipe.get('operation') in {'cli-storage', 'sqlite-profile', 'linux-ufs1-file',
+                                                         'fedora-ufs2-namespace', 'linux-ufs2-namespace'}
+                        and self.recipe.get('cleanup') == 'release-owned-storage')
+        cli_handoff = (self.recipe.get('id') == 'R06' and self.recipe.get('operation') == 'desktop-storage'
+                       and self.recipe.get('parameters', {}).get('frontend') == 'cli-desktop-cli'
+                       and self.recipe.get('cleanup') == 'release-desktop-and-owned-storage')
         if (self.status not in {'PASS','FAIL'} or self.retained
-                or self.recipe.get('operation') not in {'cli-storage','sqlite-profile','linux-ufs1-file',
-                                                        'fedora-ufs2-namespace','linux-ufs2-namespace'}
-                or self.recipe.get('cleanup')!='release-owned-storage'
+                or not (storage_case or cli_handoff)
                 or not isinstance(argv,list) or any(not isinstance(value,str) for value in argv)):
             raise ValueError('private terminal cleanup requires its declared ordinary CLI storage close')
         host = self.recipe.get('host')

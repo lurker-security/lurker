@@ -86,7 +86,7 @@ class StorageFixture:
         if self.uncertain or self.case.retained or self.state is None or self.state['status']!='open':
             raise ValueError('mounted product payload requires its admitted original open fixture')
         chain=self.state['current_chain']
-        if chain['source']!=self.claim['source'] or chain['profile']!=self.claim['profile']:
+        if chain['source']!=self.claim['source'] or chain.get('profile')!=self.claim['profile']:
             raise ValueError('mounted product payload source binding changed')
         if getattr(self,'probe',None) is not None:
             return MountGuard(self.claim['mountpoint'],chain['mount'],self.identity.uid,probe=self.probe)

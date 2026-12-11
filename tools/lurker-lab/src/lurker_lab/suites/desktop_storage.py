@@ -298,6 +298,8 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
                         fixture.call('observe-close-' + phase, cleanup=True)
                 except (OSError, ValueError, KeyError, TypeError) as cleanup_error:
                     case.add_evidence('failure-cli-close-refused', {'error_type': type(cleanup_error).__name__})
+                if fixture.state['status'] == 'open':
+                    closed = False
         if fixture.state is None:
             cleanup = {'clean': fixture.sequence == 0 and not fixture.uncertain and not case.retained, 'inventory_restored': False}
             case.cleanup = 'clean' if cleanup['clean'] else 'retained'

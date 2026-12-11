@@ -25,10 +25,10 @@ class CaseStorageCleanupControls(unittest.TestCase):
             return self.result|{'argv':argv,'log':str(path)}
         self.native=self.enterContext(patch('lurker_lab.suites.cases.execute_terminal',side_effect=execute))
 
-    def set_case(self, host, *, identifier='S03', operation='cli-storage'):
-        recipe = {'key': key_for(host, identifier), 'host': host, 'operation': operation,
+    def set_case(self, host, *, identifier='S03', operation='cli-storage', **parameters):
+        recipe = {'key': key_for(host, identifier), 'id': identifier, 'host': host, 'operation': operation,
                   'assertions': [assertion('inert-control')], 'timeout_seconds': 600,
-                  'cleanup': 'release-owned-storage'}
+                  'cleanup': 'release-owned-storage'} | parameters
         planned = {'key': recipe['key'], 'recipe_sha256': hashlib.sha256(json_bytes(recipe)).hexdigest(),
                    'assertions': ['inert-control']}
         self.case = Case({'deadline': utc_text(utc_now() + timedelta(seconds=600))}, planned, recipe, '2'*64,
@@ -90,6 +90,17 @@ class CaseStorageCleanupControls(unittest.TestCase):
         self.case.status = 'FAIL'
         self.assertEqual(self.close()['argv'], self.argv)
         self.assertEqual(self.native.call_args.kwargs['credentials'], [])
+
+    def test_only_the_cli_handoff_admits_an_ordinary_cli_cleanup(self):
+        self.set_case('debian', identifier='R06', operation='desktop-storage',
+                      cleanup='release-desktop-and-owned-storage', parameters={'frontend': 'cli-desktop-cli'})
+        self.case.status = 'FAIL'
+        self.assertEqual(self.close()['argv'], self.argv)
+        self.set_case('debian', identifier='S06', operation='desktop-storage',
+                      cleanup='release-desktop-and-owned-storage', parameters={'frontend': 'desktop'})
+        with self.assertRaises(ValueError):
+            self.close()
+        self.assertEqual(self.native.call_count, 1)
 
     def test_create_unlock_force_root_device_and_noncanonical_targets_cannot_enter_cleanup(self):
         for argv in ([self.argv[0],'create','/image','0.5'],[self.argv[0],'mount','--type','auto','/mnt'],
