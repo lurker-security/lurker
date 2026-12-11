@@ -3,6 +3,7 @@
 import unittest
 
 from lurker_lab.suites.dragonfly_partition import dragonfly_disk_geometry, dragonfly_disk_unit, dragonfly_gpt_partition
+from lurker_lab.suites.dragonfly_partition_guard import administrator_dragonfly_partition_source, dragonfly_open_device
 
 
 DISK = '/dev/ad2'
@@ -49,3 +50,14 @@ class DragonFlyPartitionTests(unittest.TestCase):
         self.assertEqual(dragonfly_disk_unit(0x1e121917), whole)
         self.assertNotEqual(dragonfly_disk_unit(0x1e121a17), whole)
         self.assertNotEqual(dragonfly_disk_unit(0x1e12191f), whole)
+
+    def test_open_descriptor_is_matched_by_native_cookie(self):
+        header = 'USER     CMD          PID   FD DEV                   INUM MODE   SZ|DV R/W\n'
+        native = 'root     python3.12   884    3  25,504496151          321 020640  25,504496151:0  r\n'
+        whole = dragonfly_disk_unit(0x1e111917)
+        self.assertTrue(dragonfly_open_device(header + native, whole))
+        self.assertTrue(dragonfly_open_device(header + native.replace('151:0', '151   :0'), whole))
+        self.assertFalse(dragonfly_open_device(header + native.replace('25,', '26,'), whole))
+        with self.assertRaises(ValueError):
+            dragonfly_open_device(header + native.replace(':0', '-0'), whole)
+        compile(administrator_dragonfly_partition_source(), 'DragonFly partition guard', 'exec')
