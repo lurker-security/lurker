@@ -132,7 +132,7 @@ def required_capabilities(recipe):
         return {'fuse.device-access', 'kernel.module.fuse'}
     if (recipe['operation'] in {'linux-luks-metadata', 'linux-veracrypt-metadata'}
             or recipe['operation'] == 'storage-option-refusal' and recipe['host'] in LINUX
-            or recipe['host'] in LINUX and recipe.get('id') in {'L03', 'R04', 'R06', 'R08', 'V01', 'V04', 'V05', 'V06'}
+            or recipe.get('id') in {'L03', 'R04', 'R06', 'R08', 'V01', 'V04', 'V05', 'V06'} and recipe.get('host') in LINUX
             and recipe['parameters']['profile']['native_filesystem'] == 'btrfs'):
         return {'kernel.module.dm_crypt', 'kernel.module.btrfs'}
     if recipe['operation'] == 'linux-ufs1-file':
