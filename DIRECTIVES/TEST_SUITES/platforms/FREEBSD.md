@@ -61,6 +61,8 @@ Stock pilot `pilot-20261211T033055Z-d8d2f369` measured 13,739,507,712 available 
 
 Stock pilot `pilot-20261211T050225Z-dc21d78f` used product `ff6bfb9f` and suite `0058ecd1`. It built and installed the package. CryFS opened on exFAT. The script could traverse the fixture parent but could not open it for the mount descriptor check. The script kept the mounted fixture. Seven cases passed, two failed, and twenty-one were blocked. The lab verified the original CryFS mount and exFAT image, closed the vault normally, retired the backing, restored the package, and released the host lock. Offline replay reproduced all seven report files. Suite `a9f3b32d` lets the login open the backing mount's parents. Control `bsd-directory-parent-control.R2Ugt8kB` verified access to the mount and confirmed that the administrator journal stayed private. The installed cases require a repeat.
 
+Stock repeat `pilot-20261211T054907Z-e4e49b87` used product `ff6bfb9f` and suite `b7705253`. Twenty-one cases passed. The thirteen failures were in the CryFS and gocryptfs namespace checks. Their recorded file bytes, inode, owner, mode, and link count matched. The comparisons failed on timestamps. All Cryptomator and PEFS cases passed. B06 restored the package. Offline replay reproduced all seven report files. Suite `e3650e51` records the timestamps and compares file identity and bytes separately on these two FreeBSD mounts. The revised comparison matched all thirteen old observations. The native repeat remains open.
+
 ## Platform cases
 
 | ID | Procedure | Required result |
