@@ -96,7 +96,7 @@ def storage_payload_profile(name):
         policy['inner_filesystem'] = 'ufs1' if name == NETBSD_FFS1 else NETBSD_DISKLABEL_PROFILES[name]
     if name == DRAGONFLY_HAMMER2:
         policy['inner_filesystem'] = 'hammer2'
-    if policy['filesystem'] in TCRYPT_BLOCK_FILESYSTEMS:
+    if policy['system'] == 'Linux' and policy['filesystem'] in TCRYPT_BLOCK_FILESYSTEMS:
         policy['native_filesystem'] = policy['filesystem']
     if name in (LINUX_TCRYPT_UFS1, LINUX_TCRYPT_UFS2):
         policy['native_filesystem'] = policy['ufs']

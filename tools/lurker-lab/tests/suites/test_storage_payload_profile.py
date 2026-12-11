@@ -2,10 +2,16 @@
 
 import unittest
 
-from lurker_lab.suites.storage_payload_profile import stable_storage_chain, storage_payload_profile
+from lurker_lab.suites.storage_payload_profile import DRAGONFLY_HAMMER2, stable_storage_chain, storage_payload_profile
 
 
 class StoragePayloadProfileControls(unittest.TestCase):
+    def test_hammer2_native_route_applies_only_to_linux(self):
+        dragonfly = storage_payload_profile(DRAGONFLY_HAMMER2)
+        self.assertEqual(dragonfly['inner_filesystem'], 'hammer2')
+        self.assertNotIn('native_filesystem', dragonfly)
+        self.assertEqual(storage_payload_profile('installed-linux-hammer2-v1')['native_filesystem'], 'hammer2')
+
     def test_freebsd_and_linux_paths_sudo_and_filesystems_are_not_interchangeable(self):
         self.assertEqual(storage_payload_profile('installed-freebsd-storage-v1'),
                          {'system': 'FreeBSD', 'directory': 'freebsd-storage-fixtures', 'sudo': '/usr/local/bin/sudo',
