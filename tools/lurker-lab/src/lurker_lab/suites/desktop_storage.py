@@ -12,7 +12,7 @@ from .desktop_mismatch_driver import helper_processes_closed, private_home_state
 from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory, software_build
 from .desktop_storage_cleanup import cleanup_desktop_storage
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
-from .installed import private_environment
+from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_desktop_storage_input import LinuxDesktopStorageInput
 from .storage_case_inputs import prepare_storage_case_inputs
@@ -31,7 +31,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
     expected = (desktop_handoff_recipe if handoff else desktop_storage_recipe)(identity.host_id)
     if (identity.system != platform.system() or identity.system != 'Linux' or identity.uid != os.getuid()
             or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
-            or state.get('package_transaction', {}).get('lock') != owner):
+            or not installed_under_lock(state, owner)):
         raise ValueError('desktop storage requires its original frozen Linux recipe and package lock')
     environment = private_environment(case, inputs)
     cli = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner) if handoff else None

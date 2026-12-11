@@ -13,7 +13,7 @@ import time
 from lurker_lab.common.records import sha256_file
 from .bundles import load_json
 from .desktop_smoke import installed_desktop, software_build
-from .installed import private_environment
+from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_guard import root_path
 from .wayland_recipe import wayland_recipe
@@ -157,7 +157,7 @@ def run_wayland_desktop(case, inputs, identity, state, owner):
     expected = wayland_recipe(identity.host_id)
     if (case.recipe != expected or case.planned['key'] != expected['key'] or platform.system() != 'Linux'
             or identity.system != 'Linux' or not 0 < identity.uid == os.getuid() == os.geteuid()
-            or state.get('package_transaction', {}).get('lock') != owner):
+            or not installed_under_lock(state, owner)):
         raise ValueError('Wayland case requires its original assigned Linux package and login')
     case.guard()
     desktop = installed_desktop(case, state)

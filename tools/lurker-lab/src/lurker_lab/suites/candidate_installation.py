@@ -129,6 +129,7 @@ def admit_candidate(entry, plan, plan_sha, facts, job, context, observed, measur
         case.add_evidence("existing-installation", files)
         if files["bytes_match"] and files["admin_owned"]:
             state["installed"] = installed
+            state["verified_installation_lock"] = context["lock"]
             mode = "verified-in-place"
         else:
             capacity = measure_install(case.recipe)

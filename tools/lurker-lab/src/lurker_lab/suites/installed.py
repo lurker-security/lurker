@@ -6,6 +6,11 @@ from .macos_tree import observe_app_files
 import re
 
 
+def installed_under_lock(state, owner):
+    return (isinstance(owner, dict) and state.get("package_transaction", {}).get(
+        "lock", state.get("verified_installation_lock")) == owner)
+
+
 def macos_candidate(installed, state):
     transaction = installed.get("transaction")
     if transaction is None and installed.get("existing") is True:

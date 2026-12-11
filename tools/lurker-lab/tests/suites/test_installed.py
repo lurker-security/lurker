@@ -3,11 +3,18 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
-from lurker_lab.suites.installed import installed_candidate, private_environment
+from lurker_lab.suites.installed import installed_candidate, installed_under_lock, private_environment
 import test_workspace as fixtures
 
 
 class InstalledRuntimeTests(unittest.TestCase):
+    def test_verified_existing_installation_keeps_the_original_host_lock(self):
+        owner = {"token": "picked"}
+        self.assertTrue(installed_under_lock({"verified_installation_lock": owner}, owner))
+        self.assertFalse(installed_under_lock({"verified_installation_lock": owner}, {"token": "different"}))
+        self.assertFalse(installed_under_lock({"package_transaction": {"lock": {}},
+                                              "verified_installation_lock": owner}, owner))
+
     def setUp(self):
         self.fixture = fixtures.WorkspaceAdapterTests()
         self.fixture.setUp()

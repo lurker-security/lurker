@@ -8,7 +8,7 @@ import shutil
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
 from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mismatch_recipe
 from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory, software_build
-from .installed import private_environment
+from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
 from .schema import digest
 from .storage_inventory import capture_storage
@@ -48,7 +48,7 @@ def desktop_mismatch(case, inputs, identity, state, owner):
     expected = desktop_mismatch_recipe(identity.host_id)
     if (identity.system != platform.system() or identity.system != 'Linux' or identity.uid != os.getuid()
             or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
-            or state.get('package_transaction', {}).get('lock') != owner):
+            or not installed_under_lock(state, owner)):
         raise ValueError('desktop mismatch requires its frozen Linux recipe and original package lock')
     desktop = installed_desktop(case, state)
     helper = state['installed']['files'].get('usr/lib/lurker/bin/lurker-helper')
