@@ -27,6 +27,12 @@ Stock FreeBSD repeat `pilot-20261211T010024Z-75b20ac4` used the same product and
 
 Stock FreeBSD repeat `pilot-20261211T014014Z-b2af1bee` used product `ff6bfb9f` and suite `40706b2a`. All twelve cases passed. GELI and VeraCrypt passed the complete file sequence on UFS1 and UFS2, including the rename checks and final hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
 
+## V01 ext4 file vaults
+
+Use `--suite bsd-file-storage` for separate GELI and VeraCrypt files with ext4. Provide the native `mkfs.ext4` formatter and the FreeBSD `ext2fs` driver. The script reads the ext4 superblock at offset 1024 in an aligned 4096-byte read. It checks the original MD provider, the filesystem UUID and extent, and the writable mount. On each reopen it checks the original UUID before it permits a payload write. The test also checks both accounts, the namespace operations, and normal release.
+
+Standing control `freebsd-geli-ext4-aligned.A7fqOZuI` used the product's native formatter command on a private GELI provider with 4096-byte sectors. The observer read a 536,866,816-byte filesystem inside the original provider. The native `ext2fs` mount opened read/write and used that provider. Normal close restored the native inventory and released the host lock. The installed GELI and VeraCrypt cases remain open.
+
 ## V01 exFAT and NTFS file vaults
 
 Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. These cases require native installed-package results.
