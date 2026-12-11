@@ -62,9 +62,15 @@ This selection covers the two file cases. The shared Mac policy excludes physica
 
 ## V01 file storage pilot
 
-Use `--suite macos-storage` for the Apple encrypted image and the native encrypted APFS data volume in an image. Use the installed CLI as the login user. Each case uses a separate file and checks whether the encryption is on the image or on its APFS volume.
+Use `--suite macos-storage` for the Apple encrypted image, the native encrypted APFS volume in an image, and the VeraCrypt files. Use the installed CLI as the login user. Use a separate file for each case.
 
-Open the first time with the explicit backend. Write and sync the four initial files. Run the full namespace workload. Close normally, then use Auto to reopen for the append and final verification phases. Check the same APFS volume UUID on each open. Check all five final hashes, the login user's ownership, and the protection of the payload directory from an unrelated account. The test records access to the mounted root and to the payload separately. Confirm the original disk inventory after each close. Restore the package state.
+- For the Apple and native APFS cases, check the layer that holds the encryption. Check the same APFS volume UUID on each open.
+- For VeraCrypt Btrfs and XFS, verify the original filesystem through the provider file and the native guardian mount. For UFS2, use the native UFS2 driver and check the original superblock.
+- For VeraCrypt exFAT, verify the native mount source, volume UUID, and mount ownership policy. Check both original VeraCrypt header regions after the final close.
+
+Open the first time with the explicit backend. Write and sync the four initial files. Run the namespace operations. Close normally, then use Auto to reopen for the append and final verification phases. Check all five final hashes, the login user's ownership, and denial of payload access for an unrelated account. The test records the observed exFAT modes and checks access with the two accounts. Confirm the original disk inventory after each close. Restore the package state.
+
+Pilot `pilot-20261211T005649Z-78c800e8` used product `ff6bfb9f` and suite `e9a8ca92`. Eight cases passed, including package restore. Both image cases stopped before fixture creation when the suite applied a Linux prerequisite. The host released its lock. Offline replay reproduced all seven report files. Suite `1a3ac6d5` limits that prerequisite to Linux. The corrected V01 cases still need native results.
 
 ## V02 directory storage pilot
 
