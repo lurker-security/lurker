@@ -45,12 +45,20 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
         observed = {}
         for line in result['stdout'].splitlines():
             row = line.split(maxsplit=7)
-            if len(row) != 8 or not row[0].isdigit() or not re.fullmatch(r'[A-Z][A-Za-z+<>0-9/-]*', row[1]):
+            if len(row) < 2 or not row[0].isdigit() or not re.fullmatch(r'[A-Z][A-Za-z+<>0-9/-]*', row[1]):
                 raise ValueError(f'{system} native process identity has an unknown format')
             number = int(row[0])
             if number in observed or (pid is not None and number != pid):
                 raise ValueError(f'{system} native process inventory repeats or changes its requested PID')
-            observed[number] = {'signature': ' '.join(row[2:7]), 'state': row[1], 'command': row[7]}
+            state = row[1]
+            if (system == 'NetBSD' and state.startswith('Z') and len(row) >= 4 and row[2] == '-'
+                    and row[3].startswith('(') and row[-1].endswith(')')):
+                # NetBSD omits the start time after exit, even before the parent reaps the process.
+                observed[number] = {'signature': None, 'state': state, 'command': ' '.join(row[3:])}
+            elif len(row) == 8:
+                observed[number] = {'signature': ' '.join(row[2:7]), 'state': state, 'command': row[7]}
+            else:
+                raise ValueError(f'{system} native process identity has an unknown format')
         return observed
 
     observed = snapshot()

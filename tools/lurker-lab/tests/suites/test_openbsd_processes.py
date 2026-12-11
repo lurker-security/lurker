@@ -102,6 +102,24 @@ class OpenbsdProcessControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'payload identity changed'):
             self.observe(replaced)
 
+    def test_netbsd_only_accepts_the_short_process_row_after_exit(self):
+        self.header = 'USER CMD PID FD MOUNT INUM MODE SZ|DV R/W NAME\n'
+        self.lines += '9149 Z - (ps)\n'
+
+        def query(argv):
+            if argv[0] == '/usr/bin/pmap':
+                self.assertEqual(argv[-1], '123')
+                return {'exit': 0, 'stdout': f'000030e000-000030f000 r--p 0000000000 {self.device} {self.inode}\n',
+                        'stderr': ''}
+            return self.query(argv)
+
+        with patch('platform.system', return_value='NetBSD'):
+            result = bsd_active_references([str(self.path)], query, 'NetBSD', product_wide=False)
+            self.assertEqual((result['observed_processes'], result['processes']), (3, [123]))
+            self.lines = self.lines.replace('9149 Z', '9149 S')
+            with self.assertRaisesRegex(ValueError, 'unknown format'):
+                bsd_active_references([str(self.path)], query, 'NetBSD', product_wide=False)
+
     def test_unsafe_paths_or_wrong_platform_fail_before_native_inspection(self):
         for path in ('relative', '/tmp/../unbound', '/tmp/ambiguous name'):
             with self.subTest(path=path), patch('platform.system', return_value='OpenBSD'), self.assertRaises(ValueError):
