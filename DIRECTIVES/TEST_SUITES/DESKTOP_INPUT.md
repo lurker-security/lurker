@@ -85,8 +85,8 @@ They compare typed bytes in memory and record a Boolean match.
 They verify native event flags, pointer coordinates, normal close, and rejection before input.
 They do not execute installed Lurker or provide S06 or S07 acceptance credit.
 
-The frontend and implemented selections register Linux and FreeBSD S06, and Linux and BSD S07.
-On the shared Mac, record S07 as blocked by policy before the application starts. NetBSD, OpenBSD, DragonFly BSD, and macOS still need S06.
+The frontend and implemented selections register Linux and BSD S06 and S07.
+On the shared Mac, record S07 as blocked by policy before the application starts. macOS still needs S06.
 The Linux and BSD S07 adapters use the fixed mismatch flow and native helper execution observation in DESKTOP_CREATE_MISMATCH.md.
 For S06, verify the actual control states, refreshed volume list, installed helper, mounted bytes, and final release.
 For S07, verify the unequal confirmation state, cancellation, absent target, and unchanged native storage inventory.
@@ -126,7 +126,7 @@ Its private OS executable checks a complete sequence, an execution from another 
 These controls do not provide S06 product acceptance.
 Use [the installed S06 contract](DESKTOP_STORAGE.md) for the complete scripted lifecycle and native acceptance checks.
 
-On FreeBSD, keep a private inherited `ktrace` for the original desktop. Check the installed helper path and its package digest. Add one native marker before each UI action. Match the helper execution and exit to the marked phase. R06 uses the two `open-append` and `close-append` phases. Keep raw trace records private. A complete case requires helper activity in every required phase. If input stops early, a valid trace can still prove that the original desktop and the observed helpers exited.
+On BSD, keep a private inherited `ktrace` for the original desktop. Check the installed helper path and its package digest. Add one native marker before each UI action. Match the helper execution and exit to the marked phase. R06 uses the two `open-append` and `close-append` phases. Keep raw trace records private. A complete case requires helper activity in every required phase. If input stops early, a valid trace can still prove that the original desktop and the observed helpers exited.
 
 Upstream input implementation:
 https://github.com/jordansissel/xdotool/blob/master/cmd_type.c
