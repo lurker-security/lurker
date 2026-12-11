@@ -34,7 +34,7 @@ A failed action keeps its measured steps, even if later steps cannot start.
 
 ### Evidence for a saved candidate
 
-For the planned [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the candidate manifest as a plan input. Bind its digest to the plan before dispatch. For each target, identify the producing host and run, product commit and tree, target profile, package digest, and verified build and installation records. Keep the original manifest and the evidence needed to verify it in the new round archive so offline replay works without the producing host.
+For an [existing-candidate run](ROUND.md#test-an-existing-candidate), use schema 2 for `round.json`. Include `candidate_sha256`, the digest of the frozen `candidate-inputs.json` before dispatch. For each target, identify the producing host and run, product commit and tree, target profile, package digest, and verified producing manifest and installation receipt digests. Keep the selected records and package bytes in the new round archive so offline replay works without the producing host. A target with unavailable evidence has a recorded problem in place of its package.
 
 Record whether this run verified an existing installation or installed the saved package. Bind each executed product case to the package SHA-256. Keep the exact executable and private component digests in the verified installed file inventory. Preserve the distinction between a package digest and an executable digest. Use the current host, setup, suite revision, case observations and cleanup for the new result. Use the producing run only to establish where the package came from.
 

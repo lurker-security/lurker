@@ -52,7 +52,7 @@ Use the [published capability scores](CAPABILITIES.md) when reporting capability
 
 For a fresh build, B04 requires a verified checkout and native setup. B05 requires B04. One successful B05 supplies the verified installation for every installed case on that host.
 
-For the planned [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the selected product cases and their product-case dependencies. Verify the installation against the operator's candidate manifest before the first dependent case. Use this verification to satisfy the installed-package prerequisite wherever a recipe names B05. Keep the case key, assertions, fixtures and required observations. A test that specifically exercises the build, packaging or installation procedure belongs in build qualification.
+For an [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the selected product cases and their product-case dependencies. Verify the installation against the operator's candidate manifest before the first dependent case. Use this verification to satisfy the installed-package prerequisite wherever a recipe names B05. Resolve this dependency in the execution plan. Preserve the canonical recipe bytes, case key, assertions, fixtures and required observations. A test that specifically exercises the build, packaging or installation procedure belongs in build qualification.
 
 Allow one case, several groups or the complete applicable product-case list against the same candidate on each selected host. Merge shared prerequisites by case key. Reject an explicitly requested build case in this mode and identify the build qualification procedure. Keep separately selected fault campaigns in their own reports.
 
