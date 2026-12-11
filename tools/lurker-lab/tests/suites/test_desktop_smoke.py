@@ -33,9 +33,9 @@ class DesktopRecipeTests(unittest.TestCase):
             self.assertEqual(case_key(recipe["key"])[7], "desktop")
             self.assertEqual(recipe["requires"][0].split("/")[:2], [host, "B05"])
             self.assertEqual(recipe["parameters"]["application_signals"], "forbidden")
-            self.assertEqual(len(recipe["assertions"]), 16)
-            self.assertTrue(recipe["key"].endswith("/x11-window-only"))
-            self.assertEqual(recipe["parameters"]["font_readability"], "unverified")
+            self.assertEqual(len(recipe["assertions"]), 17)
+            self.assertTrue(recipe["key"].endswith("/x11-startup-text"))
+            self.assertEqual(recipe["parameters"]["font_readability"], "fixed-x11-text")
         mac = desktop_smoke_recipe("macos")
         self.assertEqual(mac["operation"], "macos-desktop-smoke")
         self.assertTrue(mac["key"].endswith("/macos-window-only"))
@@ -69,7 +69,7 @@ class DesktopSmokeTests(unittest.TestCase):
         root = self.root / uuid.uuid4().hex
         return Case(frozen, row, recipe, "1" * 64, root / "results", root / "work")
 
-    def execute(self, value=None, *, after=None, missing=False, omit=False):
+    def execute(self, value=None, *, after=None, missing=False, omit=False, readable=True):
         case = self.case()
         value = deepcopy(GOOD if value is None else value)
         descriptor = {"path": "/inert/test-tool", "sha256": "1" * 64}
@@ -99,6 +99,7 @@ class DesktopSmokeTests(unittest.TestCase):
              patch("lurker_lab.suites.desktop_smoke.prepare_linux_inventory"), \
              patch("lurker_lab.suites.desktop_smoke.capture_storage", side_effect=inventory) as capture, \
              patch("lurker_lab.suites.desktop_smoke.compile_x11_probe", return_value=descriptor), \
+             patch("lurker_lab.suites.desktop_smoke.observe_start_text", return_value={"readable": readable}), \
              patch("lurker_lab.suites.desktop_smoke.installed_package_unchanged", return_value={"bytes_match": True, "admin_owned": True}), \
              patch.object(case, "operation", side_effect=operation) as dispatched:
             result = case.run(lambda current: desktop_smoke(current, self.inputs, self.identity, {}))
@@ -106,7 +107,7 @@ class DesktopSmokeTests(unittest.TestCase):
 
     def test_scripted_observations_produce_every_ordered_assertion_and_final_inventory(self):
         result, case, capture, dispatched = self.execute()
-        self.assertEqual((result["status"], result["cleanup"], len(result["steps"])), ("PASS", "clean", 16))
+        self.assertEqual((result["status"], result["cleanup"], len(result["steps"])), ("PASS", "clean", 17))
         self.assertEqual(capture.call_count, 2)
         self.assertEqual(case.retained, [])
         dispatched.assert_called_once()
@@ -117,6 +118,13 @@ class DesktopSmokeTests(unittest.TestCase):
         value["observations"]["window"]["visible"] = False
         result, _, capture, _ = self.execute(value)
         self.assertEqual((result["status"], result["steps"][-1]["id"], result["cleanup"]), ("FAIL", "owned-window-visible", "clean"))
+        self.assertEqual(capture.call_count, 2)
+
+    def test_unreadable_startup_text_fails_after_normal_close_and_keeps_cleanup(self):
+        result, case, capture, _ = self.execute(readable=False)
+        self.assertEqual((result["status"], result["steps"][-1]["id"], result["cleanup"]),
+                         ("FAIL", "startup-text-readable", "clean"))
+        self.assertEqual(case.retained, [])
         self.assertEqual(capture.call_count, 2)
 
     def test_refused_close_retains_native_children_without_a_second_inventory_command(self):

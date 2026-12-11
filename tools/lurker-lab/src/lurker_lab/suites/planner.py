@@ -197,7 +197,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
             presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. Non-Linux S06 remains unimplemented. The shared Mac policy blocks S07.")
             presentation["limits"].append("Linux S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release.")
             presentation["limits"].append("Linux and BSD S07 use the installed create form, normal cancellation, and native helper execution observation with two controls.")
-            presentation["limits"].append("S05 covers window lifecycle only. Font readability remains unverified.")
+            presentation["limits"].append("X11 S05 verifies two readable startup lines. Mac S05 covers window lifecycle and leaves font readability unverified.")
         if not qualification and any(row["id"] == "S03" for row in rows):
             presentation["limits"].append("S03 and S04 exercise the installed CLI and helper on Linux, FreeBSD and NetBSD.")
         if any(row["id"] == "N01" for row in rows):

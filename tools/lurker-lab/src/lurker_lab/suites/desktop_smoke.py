@@ -13,6 +13,7 @@ from .installed_helper import installed_package_unchanged
 from .schema import digest
 from .storage_inventory import capture_storage
 from .x11_probe import compile_x11_probe
+from .x11_start_text import observe_start_text
 from .bundles import load_json
 
 
@@ -151,6 +152,12 @@ def desktop_smoke(case, inputs, identity, state):
                   ("desktop-run-passed", value["status"] == "passed" and result["exit"] == 0))
         for identifier, observation in checks:
             case.check(identifier, observation)
+        try:
+            text = observe_start_text(case.work / "display/rendered-frame.ppm", observed.get("frame_sha256"))
+        except (OSError, ValueError):
+            text = {"readable": False, "reason": "rendered-frame-unavailable-or-changed"}
+        case.add_evidence("startup-text", text)
+        case.check("startup-text-readable", text["readable"] is True)
         try:
             installed = installed_package_unchanged(state)
         except (OSError, ValueError, KeyError, TypeError):

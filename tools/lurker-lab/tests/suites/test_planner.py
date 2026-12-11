@@ -333,7 +333,7 @@ class FrozenPilotPlannerTests(unittest.TestCase):
         self.assertEqual(frozen["presentation"]["kind"], "pilot")
         self.assertEqual({row["host"] for row in frozen["plan"]["plan"] if row["id"] == "S05"}, set(HOST_IDS))
         self.assertTrue(any("Mac S05" in item for item in frozen["presentation"]["limits"]))
-        self.assertTrue(any("Font readability remains unverified" in item for item in frozen["presentation"]["limits"]))
+        self.assertTrue(any("Mac S05 covers window lifecycle and leaves font readability unverified" in item for item in frozen["presentation"]["limits"]))
 
     def test_one_missing_host_adapter_rejects_the_entire_plan_before_source_or_ssh(self):
         def registry(host):
