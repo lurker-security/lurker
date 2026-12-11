@@ -74,7 +74,7 @@ def required_capabilities(recipe):
         return {'host.netbsd-fuse'}
     if recipe['operation'] == NETBSD_CGD_PARTITION:
         return {'host.netbsd-fuse'} if recipe['parameters'].get('filesystem') in CGD_REFUSE_FILESYSTEMS else set()
-    if (recipe['host'] == 'netbsd' and recipe['operation'] == 'cli-storage'
+    if (recipe['operation'] == 'cli-storage' and recipe['host'] == 'netbsd'
             and recipe['parameters'].get('filesystem_option') in CGD_REFUSE_FILESYSTEMS):
         return {'host.netbsd-fuse'}
     if recipe['operation'] == 'storage-option-refusal' and recipe['host'] == 'openbsd':
