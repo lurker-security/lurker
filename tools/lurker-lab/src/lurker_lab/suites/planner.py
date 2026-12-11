@@ -19,6 +19,8 @@ from lurker_lab.common.source import bundle_source, package_tools, private_direc
 from lurker_lab.common.version import tools_identity
 from lurker_lab.environment.profiles import load_profile
 from .baseline import freeze_baseline
+from .candidate_catalog import candidate_catalog
+from .candidates import candidate_bytes, candidate_input_path, load_candidates
 from .catalog import qualification_catalog
 from .commands import utc_now, utc_text
 from .deb_build import ASSETS
@@ -42,7 +44,8 @@ def source_bytes(repo, commit, name):
     return subprocess.check_output(["git", "--no-optional-locks", "-C", str(repo), "show", commit + ":" + name])
 
 
-def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=None, suite="smoke"):
+def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=None, suite="smoke",
+                  candidate_manifest=None, case_keys=()):
     if host_id == "all":
         if set(site.hosts) != set(HOST_IDS):
             raise ValueError("all-host development requires all eleven configured host IDs")
@@ -51,9 +54,18 @@ def prepare_pilot(site, repo, revision, host_id, *, version=None, identifier=Non
         hosts = [host_id]
     else:
         raise ValueError("pilot requires a configured host ID or all")
-    registered = {host: supported_operations(host) for host in hosts}
-    select = partial(development_catalog, hosts, registered=registered, suite=suite)
-    return prepare_round(site, repo, revision, hosts, select, version=version, identifier=identifier, suite=suite)
+    if candidate_manifest is None:
+        registered = {host: supported_operations(host) for host in hosts}
+        select = partial(development_catalog, hosts, registered=registered, suite=suite)
+        return prepare_round(site, repo, revision, hosts, select, version=version, identifier=identifier, suite=suite)
+    suites = (suite,) if isinstance(suite, str) else tuple(suite)
+    registered = {host: supported_operations(host) for host in HOST_IDS}
+    reboot_hosts = {host.id for host in site.hosts.values() if host.reboot_guest}
+    select = partial(candidate_catalog, hosts, registered=registered, suites=suites, cases=case_keys,
+                     reboot_hosts=reboot_hosts)
+    candidate = (Path(candidate_manifest), suites, case_keys)
+    return prepare_round(site, repo, revision, hosts, select, version=version, identifier=identifier, suite="candidate",
+                         candidate=candidate)
 
 
 def prepare_qualification(site, repo, revision, *, version=None, identifier=None):
@@ -67,7 +79,7 @@ def prepare_qualification(site, repo, revision, *, version=None, identifier=None
 
 
 def prepare_round(site, repo, revision, hosts, select, *, version=None, identifier=None, suite=None,
-                  mac_usb_assigned=False):
+                  mac_usb_assigned=False, candidate=None):
     qualification = suite is None
     # Adapter coverage is checked before source transfers, downloads or SSH.
     select("0" * 64)
@@ -78,8 +90,8 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
     with tempfile.TemporaryDirectory(prefix=".round-inputs-", dir=root) as temporary:
         temporary = Path(temporary)
         source = bundle_source(repo, revision, temporary / "source.bundle")
-        lockfile = source_bytes(repo, source["commit"], "Cargo.lock")
-        catalog, rows = select(hashlib.sha256(lockfile).hexdigest())
+        lockfile = hashlib.sha256(source_bytes(repo, source["commit"], "Cargo.lock")).hexdigest()
+        catalog, rows = select(lockfile)
         for host in hosts:
             execution_order([row for row in rows if row["host"] == host], catalog["recipes"])
         selected_assets = sorted({name for host in hosts for name in (MACOS_ASSETS if host == "macos" else ASSETS)})
@@ -162,7 +174,10 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
                      "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, Linux S06/S07, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
-        if qualification:
+        if suite == "candidate":
+            matrix = {host: ["not selected"] * 10 for host in hosts}
+            limits = ["Product tests use an existing candidate. Build and package-cycle cases are outside this plan."]
+        elif qualification:
             matrix = {host: filesystem_scope(host, mac_usb_assigned=mac_usb_assigned and host == "macos")
                       for host in hosts}
             limits = ["FAT32 exchange cases are listed separately in the case results.",
@@ -198,6 +213,29 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                   **{"setup/" + host + ".json": json_bytes(handoffs[host]) for host in hosts},
                   "source-assets.json": json_bytes({"schema": 1, "commit": source["commit"], "files": assets}), **payloads}
         destination = root / ("rounds" if qualification else "pilots") / identifier
+        if candidate is not None:
+            path, suites, case_keys = candidate
+            origin = load_candidates(path)["packages"]
+            selected = {}
+            for host in hosts:
+                entry = origin.get(host)
+                if entry is None:
+                    selected[host] = {"problem": "candidate package is unavailable for this target"}
+                    continue
+                package = entry["package"]
+                if (package["product_commit"], package["product_tree"]) != (source["commit"], source["tree"]):
+                    selected[host] = {"problem": "candidate package differs from the requested product"}
+                    continue
+                try:
+                    data = candidate_bytes(path.parent, host, entry)
+                except (OSError, ValueError) as error:
+                    selected[host] = {"problem": str(error)}
+                    continue
+                selected[host] = entry
+                inputs[candidate_input_path(host, package)] = data
+            inputs["candidate-inputs.json"] = json_bytes({"schema": 1, "suites": list(suites), "cases": list(case_keys),
+                                                          "lockfile_sha256": lockfile, "hosts": selected})
+            plan.update(schema=2, candidate_sha256=hashlib.sha256(inputs["candidate-inputs.json"]).hexdigest())
         if site.baseline_snapshot is not None:
             baseline_bytes = json_bytes(freeze_baseline(site.baseline_snapshot))
             plan["baseline_sha256"] = hashlib.sha256(baseline_bytes).hexdigest()

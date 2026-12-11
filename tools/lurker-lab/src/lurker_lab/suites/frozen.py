@@ -13,6 +13,7 @@ from lurker_lab.common.source import SOURCE_REF, private_directory
 from .assertions import validate_expected
 from .baseline import baseline_record
 from .bundles import EvidenceTimestampChanged, file_record, load_json, regular_bytes
+from .candidates import candidate_inputs
 from .fixtures import validate_lock
 from .receipts import choice
 from .schema import digest, evidence_path, fields, integer, round_plan, schema, sequence, slug
@@ -74,6 +75,13 @@ def verify_archive(root):
         if hashlib.sha256(data["baseline.json"]).hexdigest() != plan["baseline_sha256"]:
             raise ValueError("frozen baseline digest differs from the round plan")
         baseline_record(load_json(data["baseline.json"]))
+    if ("candidate-inputs.json" in data) != ("candidate_sha256" in plan):
+        raise ValueError("candidate inputs differ from the round plan")
+    if "candidate_sha256" in plan:
+        payload = data["candidate-inputs.json"]
+        if hashlib.sha256(payload).hexdigest() != plan["candidate_sha256"]:
+            raise ValueError("candidate inputs digest differs from the round plan")
+        candidate_inputs(load_json(payload), plan, data)
     fixture_lock = validate_lock(load_json(data["fixtures.json"]), data)
     catalog = load_json(data["catalog.json"])
     fields(catalog, "schema kind recipes")

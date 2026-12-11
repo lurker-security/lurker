@@ -125,3 +125,41 @@ def candidate_bytes(root, host, entry):
     if len(data) != package["bytes"] or hashlib.sha256(data).hexdigest() != package["sha256"]:
         raise ValueError("candidate package bytes differ from the selected digest")
     return data
+
+
+def candidate_inputs(selection, plan, files):
+    """Validate the new round's candidate and its package inputs."""
+    fields(selection, "schema suites cases lockfile_sha256 hosts")
+    schema(selection["schema"])
+    for key in ("suites", "cases"):
+        if not isinstance(selection[key], list) or any(not isinstance(value, str) or not value for value in selection[key]):
+            raise ValueError("invalid candidate case selection")
+    if not selection["suites"]:
+        raise ValueError("candidate selection needs a test suite")
+    digest(selection["lockfile_sha256"])
+    if set(selection["hosts"]) != set(plan["hosts"]):
+        raise ValueError("candidate manifest differs from the round's selected hosts")
+    names = set()
+    for host, entry in selection["hosts"].items():
+        if set(entry) == {"problem"}:
+            text(entry["problem"])
+            continue
+        fields(entry, "package host_manifest_sha256 install_receipt_sha256")
+        for name in ("host_manifest_sha256", "install_receipt_sha256"):
+            digest(entry[name])
+        package = package_record(entry["package"])
+        if (host, plan["product_commit"], plan["product_tree"]) != (
+                package["host"], package["product_commit"], package["product_tree"]):
+            raise ValueError("candidate package differs from the planned product or target")
+        name = candidate_input_path(host, package)
+        data = files[name]
+        if len(data) != package["bytes"] or hashlib.sha256(data).hexdigest() != package["sha256"]:
+            raise ValueError("candidate package differs from the frozen digest")
+        names.add(name)
+    if names != {name for name in files if name.startswith("candidates/")}:
+        raise ValueError("unplanned native package in candidate inputs")
+    return selection
+
+
+def candidate_input_path(host, package):
+    return "candidates/" + slug(host) + "/" + Path(evidence_path(package["path"])).name

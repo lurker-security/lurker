@@ -103,8 +103,13 @@ def round_plan(value):
     if isinstance(value, dict) and "baseline_sha256" in value:
         names += " baseline_sha256"
         digest(value["baseline_sha256"])
-    fields(value, names)
-    schema(value["schema"])
+    if isinstance(value, dict) and type(value.get("schema")) is int and value["schema"] == 2:
+        names += " candidate_sha256"
+        digest(value["candidate_sha256"])
+        fields(value, names)
+    else:
+        fields(value, names)
+        schema(value["schema"])
     text(value["round"])
     if timestamp(value["deadline"]) <= timestamp(value["created"]):
         raise ValueError("round deadline must follow its creation")

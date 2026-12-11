@@ -20,7 +20,7 @@ from lurker_lab.suites.catalog import pilot_catalog
 from lurker_lab.suites.candidates import candidate_bytes, load_candidates, publish_candidates
 from lurker_lab.suites.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.operations import supported_operations
-from lurker_lab.suites.planner import prepare_qualification
+from lurker_lab.suites.planner import prepare_pilot, prepare_qualification
 from test_handoff import setup_receipt
 import test_planner as fixtures
 
@@ -465,6 +465,14 @@ class NativeWorkerControlTests(unittest.TestCase):
         entry = load_candidates(manifest)["packages"]["debian"]
         self.assertEqual(entry["package"]["product_commit"], self.frozen["plan"]["product_commit"])
         self.assertEqual(candidate_bytes(native, "debian", entry), b"test package")
+        later = prepare_pilot(self.fixture.site, self.fixture.source, "HEAD", "debian",
+                              version=fixtures.tool_identity(), suite=("file", "smoke"), case_keys=("S01",),
+                              candidate_manifest=manifest)
+        later_plan = verify_archive(later)
+        self.assertEqual(later_plan["plan"]["schema"], 2)
+        self.assertEqual([row["id"] for row in later_plan["plan"]["plan"]], ["S01"])
+        self.assertEqual(later_plan["plan"]["plan"][0]["requires"], [])
+        self.assertEqual(later_plan["files"]["candidates/debian/scheduling-control.deb"], b"test package")
 
     def test_uncertain_source_target_removal_blocks_release_without_retrying_removal(self):
         def script_failure(case, context):
