@@ -48,7 +48,7 @@ def apple_image_profile(header, file_size):
             'credential': 'passphrase', 'key_entries': key_count}
 
 
-def image_topology(inventory, before, source):
+def image_topology(inventory, before, source, *, allow_whole_store=False):
     matches = [image for image in inventory['images'] if image['image'] == source]
     if len(matches) != 1 or any(image['image'] == source for image in before['images']):
         raise ValueError('native inventory does not own one new attachment of the test image')
@@ -59,14 +59,16 @@ def image_topology(inventory, before, source):
         raise ValueError('test image does not own one single-store APFS container')
     container = containers[0]
     store = container['APFSPhysicalStores'][0]
-    carrier = next((disk for disk in inventory['disks']['disks']
-                    if any(part['DeviceIdentifier'] == store for part in disk.get('Partitions', []))), None)
+    carriers = [disk for disk in inventory['disks']['disks']
+                if any(part['DeviceIdentifier'] == store for part in disk.get('Partitions', []))
+                or (allow_whole_store and disk['DeviceIdentifier'] == store and not any(
+                    disk.get(name) for name in ('Partitions', 'APFSPhysicalStores', 'APFSVolumes')))]
     volumes = container.get('APFSVolumes', [])
-    if carrier is None or len(volumes) != 1:
-        raise ValueError('test image does not contain one APFS volume in a carrier partition')
-    root, container_id, volume_id = (item['DeviceIdentifier'] for item in (carrier, container, volumes[0]))
+    if len(carriers) != 1 or len(volumes) != 1:
+        raise ValueError('test image does not contain one APFS volume on its admitted carrier')
+    root, container_id, volume_id = (item['DeviceIdentifier'] for item in (carriers[0], container, volumes[0]))
     ids = {root, store, container_id, volume_id}
-    if (len(ids) != 4 or root not in devices or not WHOLE.fullmatch('/dev/' + root)
+    if (len(ids) != (3 if root == store else 4) or root not in devices or not WHOLE.fullmatch('/dev/' + root)
             or devices.intersection(before['disks']['all']) or ids.intersection(before['disks']['all'])):
         raise ValueError('test image topology overlaps a pre-existing or ambiguous disk')
     return {'carrier': '/dev/' + root, 'store': store, 'container': container_id,

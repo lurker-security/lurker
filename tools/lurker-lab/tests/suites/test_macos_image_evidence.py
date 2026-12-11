@@ -47,6 +47,20 @@ class MacImageEvidenceControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             image_topology(self.current, self.before, self.source)
 
+    def test_whole_image_apfs_store_is_explicit_and_must_be_new(self):
+        current = deepcopy(self.current)
+        current['images'][0]['devices'].pop()
+        current['disks']['disks'][1].pop('Partitions')
+        current['disks']['disks'][2]['APFSPhysicalStores'] = ['disk2']
+        self.assertEqual(image_topology(current, self.before, self.source, allow_whole_store=True),
+                         {'carrier': '/dev/disk2', 'store': 'disk2', 'container': 'disk3',
+                          'volume': 'disk3s1', 'mount': self.mount})
+        with self.assertRaises(ValueError):
+            image_topology(current, self.before, self.source)
+        self.before['disks']['all'].append('disk2')
+        with self.assertRaises(ValueError):
+            image_topology(current, self.before, self.source, allow_whole_store=True)
+
     def test_binds_exfat_to_the_new_image_and_its_native_partition(self):
         current = deepcopy(self.current)
         current['disks']['all'].extend(('disk2', 'disk2s1'))
