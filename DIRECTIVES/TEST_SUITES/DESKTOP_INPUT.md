@@ -128,6 +128,10 @@ Use [the installed S06 contract](DESKTOP_STORAGE.md) for the complete scripted l
 
 On BSD, keep a private inherited `ktrace` for the original desktop. Check the installed helper path and its package digest. Add one native marker before each UI action. Match the helper execution and exit to the marked phase. R06 uses the two `open-append` and `close-append` phases. Keep raw trace records private. A complete case requires helper activity in every required phase. If input stops early, a valid trace can still prove that the original desktop and the observed helpers exited.
 
+On OpenBSD, use numeric syscall arguments in `kdump` and request only syscall and pathname records. Join a wrapped pathname only when the trace marks its continuation. On DragonFly BSD, a successful exec can return on thread 1 after a call on another thread of the same process. Keep the pathname observation tied to the original thread.
+
+The stock DragonFly BSD kernel can end tracing when the helper's child executes setuid `sudo`. The native trace then lacks the exec return and later helper records. Keep this proof incomplete while the suite has no verified observation across that transition. Preserve the kernel tracing settings.
+
 Upstream input implementation:
 https://github.com/jordansissel/xdotool/blob/master/cmd_type.c
 
