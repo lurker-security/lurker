@@ -65,7 +65,17 @@ def mutate_pkg(data):
             return load_json(trusted(terminal).read_bytes())
         phase = action if action != "probe" else "probe-" + uuid.uuid4().hex
         intent = root / (phase + ".intent.json")
-        require(not intent.exists(), "native PKG action is uncertain; reconcile its original process")
+        if intent.exists() or intent.is_symlink():
+            require(action == "restore" and not any(root.glob("restore.native.*")),
+                    "native PKG action is uncertain; reconcile its original process")
+            previous = load_json(trusted(intent).read_bytes())
+            fields(previous, "schema action transaction worker_pid")
+            require(previous["schema"] == 1 and previous["action"] == action and previous["transaction"] == data["transaction"]
+                    and type(previous["worker_pid"]) is int and previous["worker_pid"] > 0,
+                    "native PKG restoration has a different original intent")
+            # The guarded restore never reached the separately journaled native mutation.
+            phase = "restore-preflight-" + uuid.uuid4().hex
+            intent = root / (phase + ".intent.json")
         if action in {"remove", "reinstall"}:
             previous = "install" if action == "remove" else "remove"
             path = root / (previous + ".result.json")
