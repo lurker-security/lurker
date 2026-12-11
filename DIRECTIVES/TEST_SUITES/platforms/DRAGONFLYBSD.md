@@ -49,6 +49,8 @@ Stock pilot `pilot-20261211T004258Z-fcc6463d` used product `223bfa40` and suite 
 
 Stock repeat `pilot-20261211T011043Z-518b6bbf` used the same product and suite `dc8f1346`. All ten cases passed. V01 and Y02 each verified the original assigned partition, the writable HAMMER2 DATA filesystem, the namespace changes and the five final hashes. Both cases released their fixture. B06 restored the package and the host released its lock. Offline replay reproduced all seven report files.
 
+Stock pilot `pilot-20261211T025516Z-5322ac61` used product `223bfa40` and suite `fcd66327`. Eighteen of its 21 cases passed. VeraCrypt UFS1 passed on the file and assigned partition. CryFS and Cryptomator passed on all three directory backings. The first gocryptfs directory listing returned zero entries after the four file writes on each backing. All three cases failed that inventory check. The suite released the fixtures, restored the package, and released the lock. Offline replay reproduced all seven report files.
+
 ### Other controls
 
 For the Y08 development control, set `control` to the absolute path of an administrator-controlled copy of `scripts/test-backends.py`. Set `binary` and `python` to the absolute paths of the installed CLI and selected Python executable. Set `fixtures` to the directory assigned for disposable files. Run `sudo -n -- "$python" -I "$control" --binary "$binary" --root "$fixtures" --backend veracrypt --filesystem fat32`. The script uses a 260 MiB image by default. It records the FAT32 geometry and caller ownership after reopen.
