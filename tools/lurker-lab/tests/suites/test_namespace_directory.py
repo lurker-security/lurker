@@ -96,22 +96,40 @@ class NamespaceDirectoryControls(unittest.TestCase):
         moved = parent.rename_file('before.bin', child, 'moved.bin', initial)
         old = moved | {'ctime_ns': moved['ctime_ns'] - 1}
         with self.assertRaises(PayloadMismatch):
-            child.remove_file('moved.bin', old, after_cross_parent_move=True)
+            child.remove_file('moved.bin', old, after_rename=True)
         expected = self.expected | {'system': 'FreeBSD', 'filesystem': 'ufs'}
         with patch.object(self.guard, 'expected', expected):
             with self.assertRaises(PayloadMismatch):
                 child.remove_file('moved.bin', old)
             with self.assertRaises(PayloadMismatch):
-                child.remove_file('moved.bin', old | {'mtime_ns': moved['mtime_ns'] - 1}, after_cross_parent_move=True)
+                child.remove_file('moved.bin', old | {'mtime_ns': moved['mtime_ns'] - 1}, after_rename=True)
             with self.assertRaises(PayloadMismatch):
-                child.remove_file('moved.bin', moved | {'ctime_ns': moved['ctime_ns'] + 1}, after_cross_parent_move=True)
+                child.remove_file('moved.bin', moved | {'ctime_ns': moved['ctime_ns'] + 1}, after_rename=True)
             data, current = child.read('moved.bin')
             with patch.object(child, 'read', side_effect=[(data, current), (data, current | {'ctime_ns': moved['ctime_ns'] + 1})]):
                 with self.assertRaises(PayloadMismatch):
-                    child.remove_file('moved.bin', old, after_cross_parent_move=True)
-            removed = child.remove_file('moved.bin', old, after_cross_parent_move=True)
+                    child.remove_file('moved.bin', old, after_rename=True)
+            removed = child.remove_file('moved.bin', old, after_rename=True)
         self.assertTrue(removed['absent'])
         self.assertEqual(removed['original']['ctime_ns'], moved['ctime_ns'])
+
+    def test_freebsd_ufs_rechecks_delayed_change_time_before_a_second_rename(self):
+        parent = self.directory()
+        child = self.directory(parent, 'child')
+        original = parent.create('before.bin', b'fixed original')
+        recorded = parent.rename_file('before.bin', parent, 'after.bin', original)
+        old = recorded | {'ctime_ns': recorded['ctime_ns'] - 1}
+        with self.assertRaises(PayloadMismatch):
+            parent.rename_file('after.bin', child, 'moved.bin', old, after_rename=True)
+        with patch.object(self.guard, 'expected', self.expected | {'system': 'FreeBSD', 'filesystem': 'ufs'}):
+            with self.assertRaises(PayloadMismatch):
+                parent.rename_file('after.bin', child, 'moved.bin', old)
+            with self.assertRaises(PayloadMismatch):
+                parent.rename_file('after.bin', child, 'moved.bin', old | {'mtime_ns': 1}, after_rename=True)
+            result = parent.rename_file('after.bin', child, 'moved.bin', old, after_rename=True)
+        self.assertEqual(result['sha256'], original['sha256'])
+        self.assertEqual(result['inode'], original['inode'])
+        self.assertTrue(result['old_name_absent'])
 
     def test_symlink_and_multiple_links_refuse_before_mutation(self):
         parent=self.directory();original=parent.create('before',b'fixed original')

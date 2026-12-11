@@ -43,14 +43,14 @@ class NamespaceDirectory(PayloadDirectory):
         except FileNotFoundError:return True
         raise ValueError('namespace destination or removed entry is still present')
 
-    def verified_file(self, name, expected, *, after_cross_parent_move=False):
+    def verified_file(self, name, expected, *, after_rename=False):
         data,observed=self.read(name)
         original = {key: expected[key] for key in observed}
         if json_bytes(observed) != json_bytes(original):
             mount = self.guard.expected
             # UFS soft updates can publish the rename's change time after
-            # both parent directories have returned from fsync.
-            refreshed = (after_cross_parent_move and mount['system'] == 'FreeBSD' and mount.get('filesystem') == 'ufs'
+            # the affected parent directories have returned from fsync.
+            refreshed = (after_rename and mount['system'] == 'FreeBSD' and mount.get('filesystem') == 'ufs'
                          and original['ctime_ns'] < observed['ctime_ns']
                          and json_bytes(original | {'ctime_ns': observed['ctime_ns']}) == json_bytes(observed))
             if not refreshed or self.read(name) != (data, observed):
@@ -66,11 +66,11 @@ class NamespaceDirectory(PayloadDirectory):
             os.close(descriptor)
             raise
 
-    def rename_file(self, name, target, destination, expected):
+    def rename_file(self, name, target, destination, expected, *, after_rename=False):
         if not isinstance(target,NamespaceDirectory) or target.guard is not self.guard:
             raise ValueError('namespace file move requires the same held native mount')
         self.check(True);target.check(True);target.absent(destination)
-        descriptor,data,before=self.verified_file(name,expected)
+        descriptor,data,before=self.verified_file(name,expected,after_rename=after_rename)
         try:
             self.guard.check_descriptor(descriptor,True)
             target.absent(destination)
@@ -110,9 +110,9 @@ class NamespaceDirectory(PayloadDirectory):
         self.check(True)
         return {'root':self.original,'old_name_absent':True,'parent_synced':True}
 
-    def remove_file(self, name, expected, *, after_cross_parent_move=False):
+    def remove_file(self, name, expected, *, after_rename=False):
         self.check(True)
-        descriptor,data,before=self.verified_file(name,expected,after_cross_parent_move=after_cross_parent_move)
+        descriptor,data,before=self.verified_file(name,expected,after_rename=after_rename)
         try:
             self.guard.check_descriptor(descriptor,True)
             if payload_file_record(os.stat(name,dir_fd=self.descriptor,follow_symlinks=False))!={key:value for key,value in before.items() if key!='sha256'}:
