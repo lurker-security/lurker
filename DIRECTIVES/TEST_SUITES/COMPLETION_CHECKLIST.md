@@ -538,6 +538,8 @@ Standing Mac image metadata pilot `pilot-20261210T133329Z-b5b03d19` used product
 
 Standing Mac repeat `pilot-20261210T140048Z-43b828b3` used the same host, product, and suite. All eighteen cases passed again. The two runs had the same case keys, verdicts, reasons, and first failure steps. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files from the repeat.
 
+Standing Mac storage pilot `pilot-20261211T020356Z-830993fc` verified that an unrelated account could open the payload on both exFAT routes. It also exposed a suite error in disk inventory. The lab closed the original vault, restored the package, and released the lock. The [Mac V01 results](platforms/MACOS.md#v01-file-storage-pilot) record the separate failures and the suite correction.
+
 ### Complete qualification and verify repeatability
 
 1. Complete the [qualification catalog](PLAN.md) before SSH dispatch. Expand the required case keys and dependencies. Check ten filesystem cells on each host. Show writable, reader-only, and out-of-scope combinations. Distinguish FAT32 exchange and optional hardware results.
