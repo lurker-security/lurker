@@ -9,6 +9,7 @@ from lurker_lab.common.records import json_bytes
 from .bundles import load_json
 from .mount_paths import open_mount_directory
 from .mount_probe import NativeMountProbe, compile_mount_probe
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_cgd_metadata_recipe import OPERATION as CGD_METADATA
 from .netbsd_guard import administrator_python
 from .netbsd_storage_fixture import NETBSD_FIXTURE_BASE, NETBSD_FIXTURE_SCOPE, administrator_netbsd_fixture_source
@@ -65,7 +66,7 @@ class NetBSDStorageFixture(StorageFixture):
     def request_extra(self, action):
         if self.closed_metadata and action not in {"prepare", "inspect", "bind-source", "verify-closed", "retire"}:
             raise ValueError("NetBSD CGD metadata only permits a closed fixture")
-        request = {"filesystem": self.filesystem} if self.filesystem in {"ntfs", "ufs1"} else {}
+        request = {'filesystem': self.filesystem} if self.filesystem in {'ufs1', *CGD_DISKLABEL_MOUNTS} else {}
         if not action.startswith("observe-open-"):
             return request
         if self.claim is None or self.state is None or self.state["status"] != "closed":
@@ -84,7 +85,9 @@ class NetBSDStorageFixture(StorageFixture):
     def validate_response(self, action, value):
         state = value["state"]
         required = {"schema", "status", "next_phase", "sequence", "pending_action", "ffs_id", "current_chain"}
-        optional = {"release", "ntfs_id"} if self.filesystem == "ntfs" else {"release"}
+        optional = {'release'}
+        if self.filesystem in CGD_DISKLABEL_MOUNTS:
+            optional.add(self.filesystem + '_id')
         if (value["claim"].get("filesystem", "ffs") != self.filesystem
                 or value["claim"].get("configured_close", False) is not self.configured_close
                 or not required <= set(state) <= required | optional or type(state["schema"]) is not int or state["schema"] != 1
@@ -97,5 +100,6 @@ class NetBSDStorageFixture(StorageFixture):
             chain = state["current_chain"]
             if not isinstance(chain, dict) or json_bytes(chain.get("mount")) != json_bytes(self.observed_mount):
                 raise ValueError("NetBSD mounted response differs from the held caller descriptor")
-            if self.filesystem == 'ntfs' and state.get('ntfs_id') != chain['ntfs']['filesystem_id']:
-                raise ValueError('NetBSD mounted response differs from the original NTFS identity')
+            if (self.filesystem in CGD_DISKLABEL_MOUNTS
+                    and state.get(self.filesystem + '_id') != chain[self.filesystem]['filesystem_id']):
+                raise ValueError('NetBSD mounted response differs from the original disklabel filesystem identity')

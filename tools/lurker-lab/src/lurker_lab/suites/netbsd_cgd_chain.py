@@ -9,9 +9,13 @@ import stat
 import struct
 
 from .bsd_mounts import parse_native_mounts
+from .fat32_identity import decode_fat32_boot_sector
 from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .netbsd_ffs_identity import ffs_mount_record, ffs_superblock_identity
 from .netbsd_guard import root_path
+
+
+CGD_DISKLABEL_MOUNTS = {'ntfs': 'puffs|perfuse|fuseblk', 'fat32': 'msdos'}
 
 
 def cgd_backing_unit(output, unit):
@@ -61,42 +65,46 @@ def cgd_source_chain(output, unit, source):
     return {"unit": unit, "path": "/dev/" + unit + "d", "cipher": "aes-xts", "backing": vnode}
 
 
-def ntfs_mount_record(rows, descriptor):
-    expected_type = "puffs|perfuse|fuseblk"
+def disklabel_mount_record(rows, descriptor, filesystem):
+    expected_type = CGD_DISKLABEL_MOUNTS[filesystem]
     matches = [row for row in rows if row["target"] == descriptor["mountpoint"]]
     if (descriptor["system"] != "NetBSD" or descriptor["filesystem"] != expected_type
             or descriptor["fsid_authority"] != "descriptor" or descriptor["readonly"] is not False
             or len(matches) != 1):
-        raise ValueError("The held NetBSD directory does not identify a writable NTFS mount")
+        raise ValueError(f'The held NetBSD directory does not identify a writable {filesystem.upper()} mount')
     mounted = matches[0]
     if (mounted["type"] != expected_type or mounted["source"] != descriptor["source"]
             or "read-only" in mounted["flags"] or sum(row["source"] == mounted["source"] for row in rows) != 1):
-        raise ValueError("Native mount does not identify one writable NTFS partition")
+        raise ValueError(f'Native mount does not identify one writable {filesystem.upper()} partition')
     return mounted
 
 
-def cgd_ntfs_identity(raw, raw_info, image_bytes):
-    if type(image_bytes) is not int or image_bytes != 512 * 1024**2:
-        raise ValueError('NetBSD CGD/NTFS requires the fixed private image extent')
+def cgd_partition_identity(raw, raw_info, image_bytes, filesystem):
+    if (filesystem not in CGD_DISKLABEL_MOUNTS or type(image_bytes) is not int or image_bytes != 512 * 1024**2
+            or re.fullmatch(r'/dev/rcgd(?:0|[1-9][0-9]{0,4})a', raw) is None):
+        raise ValueError('NetBSD CGD requires the original raw slice and fixed private image extent')
     descriptor = os.open(raw, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         held = os.fstat(descriptor)
         fields = ('st_dev', 'st_ino', 'st_mode', 'st_uid', 'st_rdev')
         expected = tuple(getattr(raw_info, name) for name in fields)
         if tuple(getattr(held, name) for name in fields) != expected:
-            raise ValueError('NetBSD CGD raw NTFS device changed before the boot sector read')
-        # The CGD disklabel reserves the first 2048 sectors outside the NTFS slice.
-        facts = decode_ntfs_boot_sector(os.pread(descriptor, 512, 0), image_bytes - 2048 * 512)
+            raise ValueError('NetBSD CGD raw device changed before the boot sector read')
+        # The CGD disklabel reserves the first 2048 sectors outside the data slice.
+        decode = decode_ntfs_boot_sector if filesystem == 'ntfs' else decode_fat32_boot_sector
+        facts = decode(os.pread(descriptor, 512, 0), image_bytes - 2048 * 512)
+        if not int(facts['filesystem_id'], 16):
+            raise ValueError('NetBSD CGD data slice has no filesystem serial')
         if tuple(getattr(Path(raw).lstat(), name) for name in fields) != expected:
-            raise ValueError('NetBSD CGD raw NTFS device changed during the boot sector read')
-        return facts | {'raw_partition': raw, 'type': 'ntfs'}
+            raise ValueError('NetBSD CGD raw device changed during the boot sector read')
+        return facts | {'raw_partition': raw, 'type': filesystem}
     finally:
         os.close(descriptor)
 
 
 def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     """Bind the caller descriptor and native mount to the original CGD vnode file."""
-    if filesystem not in {"ffs", "ufs1", "ntfs"}:
+    if filesystem not in {'ffs', 'ufs1', *CGD_DISKLABEL_MOUNTS}:
         raise ValueError("NetBSD fixture requires its planned inner filesystem")
     if descriptor["mountpoint"] != claim["mountpoint"]:
         raise ValueError("NetBSD caller descriptor changed the original fixture path")
@@ -118,7 +126,7 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
 
     def mount_row():
         rows = parse_native_mounts(observe([str(mount)]), "NetBSD")
-        return ffs_mount_record(rows, descriptor) if is_ffs else ntfs_mount_record(rows, descriptor)
+        return ffs_mount_record(rows, descriptor) if is_ffs else disklabel_mount_record(rows, descriptor, filesystem)
 
     def cgd_chain():
         return cgd_source_chain(observe([str(cgdconfig), "-lv", unit]), unit, claim["source"])
@@ -128,7 +136,7 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
     raw_info = Path(raw).lstat()
     if (not stat.S_ISBLK(block.st_mode) or not stat.S_ISCHR(raw_info.st_mode)
             or block.st_uid != 0 or raw_info.st_uid != 0
-            or (is_ffs and block.st_rdev != descriptor["root"]["device"])
+            or (filesystem != 'ntfs' and block.st_rdev != descriptor['root']['device'])
             or os.minor(block.st_rdev) != os.minor(raw_info.st_rdev)):
         raise ValueError("Native NetBSD CGD device nodes differ from the caller descriptor")
     if is_ffs:
@@ -138,9 +146,10 @@ def observe_mounted_cgd(claim, descriptor, query, *, filesystem="ffs"):
                     "wapbl": True}
     else:
         fstyp = root_path("/usr/sbin/fstyp")
-        if observe([str(fstyp), "-u", raw]) != "ntfs\n":
-            raise ValueError("Native CGD data partition is not NTFS")
-        identity = {"ntfs": cgd_ntfs_identity(raw, raw_info, claim['source']['bytes'])}
+        fstyp_name = 'msdosfs' if filesystem == 'fat32' else 'ntfs'
+        if observe([str(fstyp), '-u', raw]) != fstyp_name + '\n':
+            raise ValueError(f'Native CGD data partition is not {filesystem.upper()}')
+        identity = {filesystem: cgd_partition_identity(raw, raw_info, claim['source']['bytes'], filesystem)}
     if mount_row() != original_mount or cgd_chain() != original_cgd:
         raise ValueError("NetBSD CGD mount or its vnode backing changed during observation")
     return {"system": "NetBSD", "boot": claim["lock"]["boot"], "image": claim["image"],

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.netbsd_cgd_chain import cgd_backing_unit, cgd_ntfs_identity, cgd_source_chain, observe_mounted_cgd
+from lurker_lab.suites.netbsd_cgd_chain import cgd_backing_unit, cgd_partition_identity, cgd_source_chain, observe_mounted_cgd
 
 
 class NetBSDCgdChainTests(unittest.TestCase):
@@ -87,14 +87,14 @@ class NetBSDCgdChainTests(unittest.TestCase):
             return {"stdout": outputs[tuple(argv)], "exit": 0, "stderr": ""}
 
         facts = {"raw_partition": "/dev/rcgd0a", "type": "ntfs", "filesystem_id": "1234567890abcdef"}
-        with (patch("lurker_lab.suites.netbsd_cgd_chain.cgd_ntfs_identity", return_value=facts) as read,
+        with (patch("lurker_lab.suites.netbsd_cgd_chain.cgd_partition_identity", return_value=facts) as read,
               patch("lurker_lab.suites.netbsd_cgd_chain.root_path", side_effect=lambda path: path),
               patch("lurker_lab.suites.netbsd_cgd_chain.Path.lstat", autospec=True, side_effect=lambda path: devices[path.name]),
               patch("lurker_lab.suites.netbsd_cgd_chain.vnode_backing_identity",
                     return_value={"unit": "vnd1", "source_device": 25, "source_inode": 100})):
             value = observe_mounted_cgd(claim, descriptor, query, filesystem="ntfs")
             self.assertEqual(value["ntfs"], facts)
-            read.assert_called_once_with('/dev/rcgd0a', devices['rcgd0a'], 512 * 1024**2)
+            read.assert_called_once_with('/dev/rcgd0a', devices['rcgd0a'], 512 * 1024**2, 'ntfs')
             self.assertEqual(value["cgd"]["path"], "/dev/cgd0d")
             with self.assertRaisesRegex(ValueError, "native CGD"):
                 observe_mounted_cgd(claim, descriptor | {"source": "/dev/cgd0d"}, query, filesystem="ntfs")
@@ -103,6 +103,15 @@ class NetBSDCgdChainTests(unittest.TestCase):
             outputs[("/usr/sbin/fstyp", "-u", "/dev/rcgd0a")] = "ext2fs\n"
             with self.assertRaisesRegex(ValueError, "partition is not NTFS"):
                 observe_mounted_cgd(claim, descriptor, query, filesystem="ntfs")
+            outputs[('/sbin/mount',)] = outputs[('/sbin/mount',)].replace('puffs|perfuse|fuseblk', 'msdos')
+            outputs[('/usr/sbin/fstyp', '-u', '/dev/rcgd0a')] = 'msdosfs\n'
+            fat = descriptor | {'filesystem': 'msdos', 'root': {'device': devices['cgd0a'].st_rdev}}
+            read.return_value = {'filesystem_id': '12345678', 'type': 'fat32'}
+            observed = observe_mounted_cgd(claim, fat, query, filesystem='fat32')
+            self.assertEqual(observed['fat32'], read.return_value)
+            read.assert_called_with('/dev/rcgd0a', devices['rcgd0a'], 512 * 1024**2, 'fat32')
+            with self.assertRaisesRegex(ValueError, 'device nodes'):
+                observe_mounted_cgd(claim, fat | {'root': {'device': 0}}, query, filesystem='fat32')
 
     def test_ntfs_boot_sector_belongs_to_the_original_raw_slice(self):
         import struct
@@ -121,11 +130,11 @@ class NetBSDCgdChainTests(unittest.TestCase):
               patch('lurker_lab.suites.netbsd_cgd_chain.os.fstat', return_value=node),
               patch('lurker_lab.suites.netbsd_cgd_chain.os.pread', return_value=bytes(sector)) as read,
               patch('lurker_lab.suites.netbsd_cgd_chain.Path.lstat', return_value=node) as current):
-            result = cgd_ntfs_identity(raw, node, image_bytes)
+            result = cgd_partition_identity(raw, node, image_bytes, 'ntfs')
             self.assertEqual(result['filesystem_id'], '1234567890abcdef')
             self.assertEqual(result['raw_partition'], raw)
             read.assert_called_once_with(73, 512, 0)
             close.assert_called_once_with(73)
             current.return_value = SimpleNamespace(**(vars(node) | {'st_ino': 99}))
             with self.assertRaisesRegex(ValueError, 'changed during'):
-                cgd_ntfs_identity(raw, node, image_bytes)
+                cgd_partition_identity(raw, node, image_bytes, 'ntfs')
