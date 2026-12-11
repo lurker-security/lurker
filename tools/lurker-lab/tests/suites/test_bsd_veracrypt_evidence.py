@@ -1,5 +1,9 @@
+import stat
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
+from lurker_lab.suites import bsd_veracrypt_filesystem as filesystem
 from lurker_lab.suites.bsd_veracrypt_evidence import bsd_veracrypt_mount, native_session_listing, owned_native_session
 from lurker_lab.suites.bsd_veracrypt_filesystem import administrator_openbsd_veracrypt_source
 
@@ -11,6 +15,19 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
         self.assertIn('def observe_openbsd_veracrypt(', source)
         self.assertIn('os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW', source)
         self.assertNotIn('from lurker_lab', source)
+
+    def test_openbsd_ffs1_probe_reads_the_mounted_vnode_partition(self):
+        request = {'schema': 1, 'lock': {}, 'path': '/fixture/mount', 'source': '/dev/vnd12a'}
+        mount = {'source': request['source'], 'filesystem': 'ffs', 'readonly': False, 'root': {'device': 123}}
+        node = SimpleNamespace(st_mode=stat.S_IFBLK, st_uid=0, st_rdev=123)
+        record = {'filesystem': 'ufs1', 'id': '12345678:12345678', 'superblock_offset': 8192}
+        with (patch.object(filesystem, 'observe_openbsd_mount', return_value=mount) as observer,
+              patch.object(filesystem.os, 'lstat', return_value=node),
+              patch.object(filesystem, 'raw_ffs1_identity', return_value=record) as read):
+            self.assertEqual(filesystem.observe_openbsd_veracrypt(request, filesystem='ufs1'), record)
+            read.assert_called_once_with('vnd12', 123, provider='vnd')
+            self.assertEqual(observer.call_count, 2)
+        self.assertIn("OPENBSD_FILESYSTEM='ufs1'", administrator_openbsd_veracrypt_source('ufs1'))
 
     def test_the_installed_listing_must_add_the_original_source_and_target_only(self):
         old = native_session_listing(b'"/old image" mounted at "/old mount"\n')
