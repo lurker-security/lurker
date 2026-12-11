@@ -124,9 +124,11 @@ Before a round, verify the current state again. If it changed, run the affected 
 Give the suite worker the verified receipt and dependency lock. The suite worker records the receipt digest in `host.json`.
 A missing device or display blocks its dependent cases. Other capabilities can remain ready.
 
-For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), require a current Apply receipt for the host and boot. Check the private report runtime, Git and Python for checkout, and the tools and capabilities the selected cases need. Also check native installation prerequisites if the host must install the saved package. Verify that the package is compatible with the current target.
+For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), finish setup before the operator starts the test round. Require a current Apply receipt for the host and boot. Check the private report runtime, Git and Python for checkout, and the tools and capabilities the selected cases need. Also check native installation prerequisites if the host must install the saved package. Verify that the package is compatible with the current target.
 
 Keep the producing build record for the tool versions and input files used to create the package. Use the current setup receipt and live checks for runtime decisions. Judge a host change by its effect on the selected work. A change to an unrelated package or unused build tool does not block a runtime case. A missing required tool or driver blocks the affected case. A refreshed setup receipt, new test attempt, or suite change does not start a Lurker build.
+
+If the latest Apply receipt changes after planning, the worker blocks the cases on that host before they start. Keep the blocked report and start a new product-only run with the current receipt and the original candidate manifest. This refreshes the setup evidence and keeps the package digest. Finish any required setup under the shared host lock before starting that run.
 
 Measure the space for checkout, results, the selected fixtures and any necessary package installation. Use the release-build estimate only for a fresh build. If a check finds too little space, stop the affected work and give the administrator the required and available space. The administrator supplies any additional storage.
 
