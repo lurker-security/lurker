@@ -93,6 +93,10 @@ For a whole-disk test, use only an explicitly assigned guest disk or a new verif
 If the OS rejects a virtual provider, record the device case as blocked until an eligible device is assigned.
 A device assignment never authorizes use of a boot disk, system partition or unknown mount.
 
+For the OpenBSD CRYPTO whole-disk selection, provide one disposable SCSI disk. Use `transport = "scsi"` and omit `partition_uuid`.
+Use the serial from the disk's SCSI unit serial page and the exact capacity in bytes. Use a disk with 512-byte sectors for NTFS and exFAT.
+Confirm that the guest can read the serial before you start the suite. The suite stops if the guest cannot verify the disk.
+
 ## Target profiles
 
 | Host ID | Native identity | Setup tool | Candidate format |

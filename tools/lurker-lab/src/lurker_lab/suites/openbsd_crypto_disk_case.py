@@ -194,6 +194,10 @@ class OpenBSDCryptoDiskCase:
         except (OSError, ValueError):
             if not case.retained:
                 case.block('device', {'capability': 'verified-idle-openbsd-scsi-whole-disk'})
+        if (self.assigned is not None and self.filesystem in OPENBSD_EXCHANGE_TOOLS
+                and self.assigned['sector_bytes'] != 512):
+            case.block('device', {'capability': 'openbsd-exchange-512-byte-sectors',
+                                  'sector_bytes': self.assigned['sector_bytes']})
         case.check('assigned-whole-disk-ready', self.assigned is not None)
         case.add_evidence('assigned-disk-identity', self.assigned)
         _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
