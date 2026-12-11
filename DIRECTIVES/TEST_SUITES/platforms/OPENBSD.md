@@ -36,6 +36,12 @@ Prepare the [sealed reader bundle](../FIXTURES.md#reader-fixtures) in the site c
 The worker runs `scripts/test-openbsd-filesystem-imports.py` with the installed CLI and private VeraCrypt backend. It records the mapped extent, read-only flags, payload hashes, refused write and normal unmount for each of the three readers.
 O05 also tries creation on a fresh path. Each case uses its own fixture and verifies the native inventory before retirement.
 
+## V01 CRYPTO on NTFS and exFAT
+
+Use `--suite bsd-file-storage` for the two CRYPTO file cases. Use the [OpenBSD host setup](../../ENVIRONMENT_SETUP/HOSTS.md#host-customizations) to supply the native formatters and drivers. The suite matches the live CRYPTO member to the original file. It checks the data partition boundaries and confirms that the native writer has that partition open for the assigned mount. After each reopen, it checks the original filesystem serial. After the last close, it checks that the mount, CRYPTO disk, writer, and vnode are gone.
+
+Standing control `openbsd-exchange-partitions-repeat.LZBd4hSx` verified both formats on separate plain scratch partitions. On each mount, the login wrote, renamed, and read back the same bytes. The control unmounted both filesystems, detached both vnodes, and released the host lock. The installed CRYPTO cases require a successful native package installation.
+
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
