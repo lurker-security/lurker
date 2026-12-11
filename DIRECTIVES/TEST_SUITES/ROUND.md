@@ -19,7 +19,7 @@ Run the full required scope for that submission. A change to a test script can b
 
 ## Test an existing candidate
 
-To test an existing release, pass `--candidate-manifest` to `pilot`. Use the same manifest for later selections, a failed case retry, or a suite script change. The package digest identifies the release. Without the manifest option, a standard development pilot starts a fresh build round. Each new invocation in that mode schedules B04 and B05 once per target.
+For the first test of an existing release, and for every later selection or retry, pass `--candidate-manifest` to `pilot`. Use the same manifest after a change to the test script. The package digest identifies the release. Without the manifest option, a standard development pilot starts a fresh build round. Each new invocation in that mode schedules B04 and B05 once per target, even when the product commit and suite selection are the same as in an earlier run. Multiple `--suite` options, `--suite all`, and `--case` require a candidate manifest.
 
 1. If you need a new candidate, start a fresh build pilot. Build and verify the package once per target. Keep the package and its producing records under the [candidate reuse rules](BUILD.md#candidate-reuse-across-runs). Collection prints the manifest path as `qualification_candidates` when it can publish one. The `candidates` command exports a manifest offline from a verified producing report with sufficient package evidence. Keep the manifest beside the producing archive.
 2. Supply the original product commit, the manifest path, and the case selection. The installed test tool can use a later suite revision. Repeat `--candidate-manifest` for disjoint host groups. Use one or more `--suite` options, or use `--suite all` for the registered product cases. Repeat `--case` to select case IDs or full case keys from those selections. The worker includes their product prerequisites. It verifies a matching installation in place or installs the saved package and restores the initial installation at the end. The plan excludes B01–B06 and source-only tests such as R05.
@@ -69,7 +69,7 @@ Use `--suite storage` on any assigned host for the original eight cases plus S03
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 S04 runs the same sequence through private installed-helper JSON requests.
 On macOS, both cases use an encrypted Apple disk image with APFS. They use normal open and close operations on the assigned private files.
-In the current pilot, both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
+Both cases require a verified installation and all four frozen storage inputs. B05 supplies the installation in a fresh pilot. Candidate admission supplies it when you pass `--candidate-manifest`. An unavailable input blocks its dependent cases before fixture preparation.
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
 Use `--suite bsd-file-storage` for V01 on the default FreeBSD, NetBSD, OpenBSD, or DragonFly file vault. The script verifies the namespace actions and final hashes, checks access for the login user and an unrelated account, and records the optional filesystem features before the final close.
 On FreeBSD, use this selection for separate GELI and VeraCrypt files with UFS1, UFS2, ext4, HAMMER2, ZFS, exFAT, NTFS, XFS, or Btrfs. The test checks the original encryption provider and native filesystem identity on every open. The [ZFS cases](platforms/FREEBSD.md#v01-zfs-file-vaults) also check pool export after each close. The [XFS and Btrfs cases](platforms/FREEBSD.md#v01-xfs-and-btrfs-file-vaults) check release through the live guardian.
@@ -150,8 +150,8 @@ Use `--suite distribution` on one of the six Linux hosts for the original eight 
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 On all six Linux hosts, this selection also runs V01 on LUKS1, LUKS2, and VeraCrypt with native UFS1. V02 uses plain UFS1 backing for gocryptfs, CryFS, and Cryptomator. The suite checks the loaded UFS module, both accounts, and optional filesystem features. Provide the UFS module for the running kernel and `makefs-freebsd`. When the verified build configuration disables UFS write support, the suite blocks the writable cases before they create a vault. The test records unknown build configuration separately and checks writable access on the owned fixture.
 Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.
-This gives 35 cases per Linux host, 30 on NetBSD, and 29 on the remaining hosts.
-Build and install once. Run each case once. Restore the initial package state after the final case.
+The fresh build selection plans 35 cases per Linux host, 31 on NetBSD, 30 on each other BSD host, and 29 on macOS. Each total includes B01–B06.
+For a fresh pilot, build and install once per target. If you supply a candidate manifest, use the original package and run zero build cases. Run each selected case once. Restore any package changes after the final case.
 All selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
 On the physical Mac, the recipes permit happy paths only. E10 and E11 remain planned and blocked by that policy.
