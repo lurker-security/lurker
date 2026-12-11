@@ -4,6 +4,7 @@ import inspect
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bsd_preferences_observer import bsd_preferences_paths
+from .bsd_process_exit import observe_bsd_sigkill
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .dragonfly_folder_roles import NATIVE_PROGRAM, dragonfly_folder_roles_match, dragonfly_process_matches
@@ -40,14 +41,11 @@ def native_folder_ended(tool, process):
 
 
 def native_folder_fault(request):
-    from contextlib import closing
     import hashlib
     import os
     from pathlib import Path
     import platform
     import re
-    import select
-    import signal
     import stat
 
     required = {'schema', 'action', 'lock', 'transaction', 'backend', 'role', 'mount', 'native_sha256'}
@@ -110,24 +108,18 @@ def native_folder_fault(request):
             or private_folder_record(directory, 'backend-result.json', optional=True) is not None):
         raise ValueError('DragonFly fault requires the original active mount and live result writer')
     target = worker if request['role'] == 'worker' else monitor
-    with closing(select.kqueue()) as exits:
-        event = select.kevent(target['pid'], filter=select.KQ_FILTER_PROC,
-                              flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT, fflags=select.KQ_NOTE_EXIT)
-        exits.control([event], 0)
+
+    def still_owned():
         guard_owner(owner)
         native_worker = native_folder_query(tool, 'process', str(worker['pid']))
         native_monitor = native_folder_query(tool, 'process', str(monitor['pid']))
-        if (not dragonfly_folder_roles_match(session, native_worker, native_monitor, owner['uid'])
-                or os.getsid(worker['pid']) != monitor['pid'] or os.getsid(monitor['pid']) != monitor['pid']
-                or not os.path.samestat(directory_identity, directory.lstat())
-                or exits.control(None, 1, 0)):
-            raise ValueError('DragonFly fault could not revalidate the live worker and monitor')
-        os.kill(target['pid'], signal.SIGKILL)
-        [observed] = exits.control(None, 1, 8)
-        if (observed.ident != target['pid'] or not observed.fflags & select.KQ_NOTE_EXIT
-                or os.waitstatus_to_exitcode(observed.data) != -signal.SIGKILL
-                or not native_folder_ended(tool, target)):
-            raise ValueError('DragonFly fault did not observe SIGKILL for the original process')
+        return (dragonfly_folder_roles_match(session, native_worker, native_monitor, owner['uid'])
+                and os.getsid(worker['pid']) == os.getsid(monitor['pid']) == monitor['pid']
+                and os.path.samestat(directory_identity, directory.lstat()))
+
+    sent = observe_bsd_sigkill(target['pid'], still_owned)
+    if not native_folder_ended(tool, target):
+        raise ValueError('DragonFly original process remains after its exit event')
     if request['role'] == 'monitor':
         remaining = native_folder_query(tool, 'process', str(worker['pid']))
         if dragonfly_process_matches(worker, remaining, 0 if session['backend'] == 'cryfs' else owner['uid']):
@@ -137,13 +129,13 @@ def native_folder_fault(request):
         else:
             raise ValueError('DragonFly monitor loss could not identify the original worker state')
     guard_owner(owner)
-    return evidence | {'signal': int(signal.SIGKILL), 'exited': True}
+    return evidence | {'signal': sent, 'exited': True}
 
 
 def administrator_fault_source():
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, bsd_preferences_paths, private_folder_record, native_folder_query, native_folder_ended,
-                 dragonfly_process_matches, dragonfly_folder_roles_match, native_folder_fault)
+                 dragonfly_process_matches, dragonfly_folder_roles_match, observe_bsd_sigkill, native_folder_fault)
     source = ('import json,os,stat,sys\nfrom pathlib import Path\n'
               f'DRAGONFLY_PLAIN_HAMMER2_BASE={DRAGONFLY_PLAIN_HAMMER2_BASE!r}\nNATIVE_PROGRAM={NATIVE_PROGRAM!r}\n')
     source += '\n'.join(inspect.getsource(function) for function in functions)
