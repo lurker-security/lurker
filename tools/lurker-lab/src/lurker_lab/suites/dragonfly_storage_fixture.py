@@ -15,7 +15,7 @@ from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
 from .dragonfly_luks1_chain import (dragonfly_live_mount, dragonfly_luks1_session, dragonfly_mapper_node,
                                    dragonfly_owned_sessions, dragonfly_storage_read, observe_dragonfly_luks1)
-from .dragonfly_mapper_identity import dragonfly_luks1_mappers, dragonfly_mapper_dependencies
+from .dragonfly_mapper_identity import dragonfly_luks1_mappers, dragonfly_mapper_dependencies, parse_dragonfly_mapper_dependencies
 from .dragonfly_mount import DRAGONFLY_FIXTURE_BASE
 from .dragonfly_state import parse_disks
 from .dragonfly_storage_release import dragonfly_mapper_names, dragonfly_storage_released
@@ -226,7 +226,8 @@ def administrator_dragonfly_fixture_source(*, configured_close=False, profile_ci
                  boot_fields, boot_matches, guard_owner, save_record, NativeProbeTimeout, native_query,
                  parse_mounts, mount_unescape, mount_root_metadata, open_mount_directory, storage_source_record,
                  decode_luks1_profile, read_luks1_profile, read_dragonfly_vnode, decode_dragonfly_vnode,
-                 dragonfly_vnode_identity, dragonfly_mapper_dependencies, dragonfly_luks1_mappers, dragonfly_ufs1_identity,
+                 dragonfly_vnode_identity, parse_dragonfly_mapper_dependencies, dragonfly_mapper_dependencies,
+                 dragonfly_luks1_mappers, dragonfly_ufs1_identity,
                  dragonfly_owned_sessions, dragonfly_luks1_session, dragonfly_storage_read, dragonfly_live_mount,
                  dragonfly_mapper_node, observe_dragonfly_luks1, parse_disks, active_references, dragonfly_mapper_names,
                  dragonfly_storage_released, dragonfly_fixture_directories, dragonfly_fixture_source,

@@ -1,21 +1,29 @@
 """Verify the two native DragonFly LUKS1 mappings with key-free queries."""
 
 
-def dragonfly_mapper_dependencies(content, devices):
+def parse_dragonfly_mapper_dependencies(content):
     import re
 
     if not isinstance(content, str) or not 0 < len(content) <= 1024:
         raise ValueError('DragonFly mapper dependencies exceed their native observation bound')
     head, delimiter, tail = content.strip().partition(':')
     pair = r'\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,10})\s*\)'
-    expected_pairs = r'\s*'.join([pair] * len(devices))
-    if (not delimiter or head.split() != [str(len(devices)), 'dependencies']
-            or re.fullmatch(r'\s*' + expected_pairs, tail) is None):
+    count = re.fullmatch(r'(0|[1-9][0-9]?)\s+dependencies', head.rstrip())
+    if not delimiter or count is None or re.fullmatch(r'\s*(?:' + pair + r'\s*)*', tail) is None:
+        raise ValueError('DragonFly mapper dependencies have an invalid native format')
+    pairs = [(int(major), int(minor)) for major, minor in re.findall(pair, tail)]
+    if len(pairs) != int(count[1]) or any(major > 0xff or minor > 0xffffffff for major, minor in pairs):
+        raise ValueError('DragonFly mapper dependency count or native device number is invalid')
+    return pairs
+
+
+def dragonfly_mapper_dependencies(content, devices):
+    pairs = parse_dragonfly_mapper_dependencies(content)
+    if len(pairs) != len(devices):
         raise ValueError('DragonFly mapper dependencies do not identify the expected providers')
     observed = []
     remaining = list(devices)
-    for major, minor in re.findall(pair, tail):
-        major, minor = int(major), int(minor)
+    for major, minor in pairs:
         # Native libdm can report zero for the major number. The complete
         # DragonFly minor cookie still identifies the backing device.
         candidates = [device for device in remaining if minor == device & 0xffff00ff
