@@ -4,7 +4,7 @@ Use this contract for the file and device requests in L08 in platforms/LINUX.md.
 Passing these refusal cases gives no filesystem support or physical-device qualification credit.
 
 Use `linux_create_policy_recipe()` for APFS, UFS2, HAMMER2, and ZFS on each Linux host.
-Each variant requires B05 and the exact installed package.
+Each variant requires the exact installed package. Use B05 in a build pilot and the [installation verification](PLAN.md#dependencies-and-limits) in a run with a saved candidate.
 Require the ready `host.linux-filesystem` setup capability. Check the private case filesystem space before dispatch.
 Run as the login user. Use VeraCrypt, AES, the selected filesystem, and a new 0.5 GiB file target.
 Use a private random 32-byte keyfile. Keep its bytes and digest out of evidence.
