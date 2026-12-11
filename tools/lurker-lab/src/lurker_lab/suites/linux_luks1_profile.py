@@ -1,14 +1,21 @@
 """Read native LUKS1 fixture profiles without exporting private metadata."""
 
 
-def decode_luks1_profile(header, source_bytes, cipher, *, system='Linux'):
+def decode_luks1_profile(header, source_bytes, cipher, *, system='Linux', source_kind='file'):
     import struct
     import uuid
 
     digest = {'Linux': 'sha512', 'DragonFly': 'sha256'}.get(system)
     if (digest is None or cipher not in ('aes', 'serpent', 'twofish') or type(header) is not bytes or len(header) != 592
-            or type(source_bytes) is not int or source_bytes != 536870912 or header[:8] != b'LUKS\xba\xbe\x00\x01'):
-        raise ValueError('LUKS1 metadata requires its fixed fresh file profile')
+            or type(source_bytes) is not int or header[:8] != b'LUKS\xba\xbe\x00\x01'):
+        raise ValueError('LUKS1 metadata requires its fresh native profile')
+    if source_kind == 'file':
+        size_matches = source_bytes == 536870912
+    else:
+        size_matches = (source_kind == 'partition' and system == 'DragonFly'
+                        and 536870912 <= source_bytes < 1 << 63 and source_bytes % 512 == 0)
+    if not size_matches:
+        raise ValueError('LUKS1 metadata source extent differs from the case')
 
     def text(start, stop, *, allow_padding=False):
         name, terminator, padding = header[start:stop].partition(b'\0')
@@ -22,6 +29,8 @@ def decode_luks1_profile(header, source_bytes, cipher, *, system='Linux'):
     mode, digest_hash = text(40, 72), text(72, 104)
     payload_sector, key_bytes = struct.unpack_from('>II', header, 104)
     payload_offset = 512 * payload_sector
+    if source_kind == 'partition' and payload_offset > 16 * 1024**2:
+        raise ValueError('DragonFly LUKS1 metadata exceeds the native partition limit')
     digest_iterations = struct.unpack_from('>I', header, 164)[0]
     # DragonFly's installed cryptsetup leaves native bytes after the UUID NUL.
     identifier = text(168, 208, allow_padding=system == 'DragonFly')

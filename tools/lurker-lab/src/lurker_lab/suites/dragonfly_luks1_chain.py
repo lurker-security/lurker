@@ -130,7 +130,7 @@ def observe_dragonfly_luks1(claim, mount, query):
                 for action in ('deps', 'status')}
 
     profile = claim['profile']
-    mappings = dragonfly_luks1_mappers(mapper_readings(linear), mapper_readings(crypt), original_vnode=original_vnode['rdev'],
+    mappings = dragonfly_luks1_mappers(mapper_readings(linear), mapper_readings(crypt), original_device=original_vnode['rdev'],
                                      metadata_vnode=metadata_vnode['rdev'], linear_device=linear_node['rdev'],
                                      payload_offset=profile['payload_offset'], payload_bytes=profile['payload_bytes'])
     if claim.get('filesystem', 'ufs1') == 'hammer2':

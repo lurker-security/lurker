@@ -35,14 +35,16 @@ def dragonfly_mapper_dependencies(content, devices):
     return sorted(observed)
 
 
-def dragonfly_luks1_mappers(linear, crypt, *, original_vnode, metadata_vnode, linear_device, payload_offset, payload_bytes):
-    devices = (original_vnode, metadata_vnode, linear_device)
+def dragonfly_luks1_mappers(linear, crypt, *, original_device, metadata_vnode, linear_device, payload_offset, payload_bytes,
+                           source_bytes=536870912):
+    devices = (original_device, metadata_vnode, linear_device)
     if (any(type(device) is not int or not 0 < device <= 0xffffffff for device in devices)
             or len(set(devices)) != len(devices)
-            or any(type(size) is not int or not 0 < size < 536870912 or size % 512
+            or type(source_bytes) is not int or not 536870912 <= source_bytes < 1 << 63
+            or any(type(size) is not int or not 0 < size < source_bytes or size % 512
                    for size in (payload_offset, payload_bytes))
-            or payload_offset + payload_bytes != 536870912):
-        raise ValueError('DragonFly LUKS1 mapping requires two distinct vnodes and the fixed source extent')
+            or payload_offset > 16 * 1024**2 or payload_offset + payload_bytes != source_bytes):
+        raise ValueError('DragonFly LUKS1 mapping requires distinct devices and the original source extent')
     metadata_sectors, payload_sectors = payload_offset // 512, payload_bytes // 512
     linear_segments = [['0', str(metadata_sectors), 'linear'],
                        [str(metadata_sectors), str(payload_sectors), 'linear']]
@@ -52,7 +54,7 @@ def dragonfly_luks1_mappers(linear, crypt, *, original_vnode, metadata_vnode, li
                 or not isinstance(reading['status'], str) or len(reading['status']) > 1024
                 or [line.split() for line in reading['status'].splitlines()] != segments):
             raise ValueError('DragonFly LUKS1 mapping target or segment geometry changed')
-    return {'linear': {'devices': dragonfly_mapper_dependencies(linear['deps'], (original_vnode, metadata_vnode)),
+    return {'linear': {'devices': dragonfly_mapper_dependencies(linear['deps'], (original_device, metadata_vnode)),
                        'metadata_sectors': metadata_sectors},
             'crypt': {'devices': dragonfly_mapper_dependencies(crypt['deps'], (linear_device,)),
                       'payload_sectors': payload_sectors}}
