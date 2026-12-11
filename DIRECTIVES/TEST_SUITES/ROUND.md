@@ -164,7 +164,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 356 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes all 357 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
