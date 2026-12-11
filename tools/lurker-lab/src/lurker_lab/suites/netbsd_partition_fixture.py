@@ -11,7 +11,10 @@ from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_mounts import parse_native_mounts
 from .bsd_storage_access import ACTIONS, bsd_access_record
 from .bundles import load_json
+from .fat32_identity import decode_fat32_boot_sector
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS, cgd_partition_identity
 from .netbsd_cgd_parameters import CGD_PARAMETERS, cgd_parameters
 from .netbsd_ffs_identity import ffs_superblock_identity
 from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
@@ -24,7 +27,7 @@ from .payload_fixture import drop_control_user
 BASE = '/var/db/lurker-lab/netbsd-wedge-fixtures'
 
 
-def wedge_parameters(path):
+def wedge_parameters(path, *, verification='ffs'):
     if not os.path.lexists(path):
         return None
     target = root_path(path, single=True)
@@ -42,13 +45,13 @@ def wedge_parameters(path):
         if (len(data) != before.st_size or signature(os.fstat(stream.fileno())) != signature(before)
                 or signature(target.lstat()) != signature(before)):
             raise ValueError('CGD parameters changed during inspection')
-    facts = {'device': before.st_dev, 'inode': before.st_ino, 'profile': cgd_parameters(data)}
+    facts = {'device': before.st_dev, 'inode': before.st_ino, 'profile': cgd_parameters(data, verification=verification)}
     return facts, data
 
 
 def wedge_fixture(request, *, filesystem='ufs2'):
     required = {'schema', 'action', 'lock', 'transaction', 'assignment', 'partition', 'parameters'}
-    if (filesystem not in ('ufs1', 'ufs2') or set(request) != required or request['schema'] != 1
+    if (filesystem not in {'ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS} or set(request) != required or request['schema'] != 1
             or request['action'] not in {'admit', 'prepare', 'closed', 'open', 'access', 'retire'}
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None):
         raise ValueError('the CGD fixture requires its exact native request')
@@ -57,13 +60,15 @@ def wedge_fixture(request, *, filesystem='ufs2'):
     prefix = Path(BASE) / request['transaction']
     target = prefix / 'mount'
     mounted = action in {'open', 'access'}
-    partition = assigned_partition(assignment, mounted_on=str(target) if mounted else None)
+    disklabel = filesystem in CGD_DISKLABEL_MOUNTS
+    verification = 'disklabel' if disklabel else 'ffs'
+    partition = assigned_partition(assignment, mounted_on=str(target) if mounted else None, filesystem=filesystem)
     mapping = partition.pop('mapping', None)
     if (action == 'admit' and request['partition'] is not None
             or action != 'admit' and request['partition'] != partition):
         raise ValueError('the assigned CGD partition changed')
     path = Path('/var/db/lurker-cgd') / (partition['partition_uuid'] + '.cgdparams')
-    params = wedge_parameters(path)
+    params = wedge_parameters(path, verification=verification)
     if action in {'admit', 'prepare'}:
         if params is not None:
             raise ValueError('the assigned GPT UUID already has CGD recovery parameters')
@@ -98,12 +103,19 @@ def wedge_fixture(request, *, filesystem='ufs2'):
         if parameters is None or request['parameters'] is None:
             raise ValueError('the active CGD mount requires its original recovery record')
         unit = mapping['unit']
-        raw = '/dev/r' + unit + 'd'
+        raw = '/dev/r' + unit + ('a' if disklabel else 'd')
         device = node_identity(mapping['path'], block=True)
         raw_device = node_identity(raw)
-        if identity.st_dev != device['rdev'] or os.minor(device['rdev']) != os.minor(raw_device['rdev']):
-            raise ValueError('the mounted FFS device differs from its native CGD nodes')
-        mapping['ffs'] = ffs_superblock_identity(native_output('/usr/sbin/dumpfs', '-s', raw), raw, filesystem=filesystem)
+        if ((filesystem != 'ntfs' and identity.st_dev != device['rdev'])
+                or os.minor(device['rdev']) != os.minor(raw_device['rdev'])):
+            raise ValueError('the mounted device differs from its native CGD nodes')
+        if disklabel:
+            raw_info = Path(raw).lstat()
+            if (raw_info.st_dev, raw_info.st_ino, raw_info.st_rdev) != tuple(raw_device[name] for name in ('device', 'inode', 'rdev')):
+                raise ValueError('the mounted disklabel slice changed before observation')
+            mapping[filesystem] = cgd_partition_identity(raw, raw_info, partition['length_bytes'], filesystem)
+        else:
+            mapping['ffs'] = ffs_superblock_identity(native_output('/usr/sbin/dumpfs', '-s', raw), raw, filesystem=filesystem)
     if action == 'retire':
         if parameters is not None:
             if request['parameters'] != parameters:
@@ -119,7 +131,7 @@ def wedge_fixture(request, *, filesystem='ufs2'):
                 os.fsync(directory)
             finally:
                 os.close(directory)
-            if wedge_parameters(path) != params:
+            if wedge_parameters(path, verification=verification) != params:
                 raise ValueError('the CGD recovery record changed before retirement')
             path.unlink()
         target.rmdir()
@@ -143,16 +155,18 @@ def wedge_fixture(request, *, filesystem='ufs2'):
 
 
 def administrator_wedge_source(filesystem='ufs2'):
-    if filesystem not in ('ufs1', 'ufs2'):
-        raise ValueError('The NetBSD wedge requires its assigned FFS format')
-    source = ('import base64,grp,hashlib,json,os,platform,pwd,re,stat,subprocess,sys\nfrom pathlib import Path\n'
+    if filesystem not in {'ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS}:
+        raise ValueError('The NetBSD wedge requires its assigned filesystem')
+    source = ('import base64,grp,hashlib,json,os,platform,pwd,re,stat,struct,subprocess,sys\nfrom pathlib import Path\n'
               'from uuid import UUID\n'
               f'DISK={DISK!r}\nWEDGE={WEDGE!r}\nMAX_BYTES={MAX_BYTES!r}\nBASE={BASE!r}\n'
               f'ACTIONS={ACTIONS!r}\nPAYLOAD_DIRECTORY={PAYLOAD_DIRECTORY!r}\n'
+              f'CGD_DISKLABEL_MOUNTS={CGD_DISKLABEL_MOUNTS!r}\n'
               f'CGD_PARAMETERS=re.compile({CGD_PARAMETERS.pattern!r})\n')
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  parse_native_mounts, wedge_extent, wedge_geometry, ata_identity, gpt_data_partition,
                  native_output, node_identity, assigned_partition, cgd_parameters, ffs_superblock_identity,
+                 decode_fat32_boot_sector, decode_ntfs_boot_sector, cgd_partition_identity,
                  mount_root_metadata, open_mount_directory, drop_control_user, bsd_access_record,
                  wedge_parameters, wedge_fixture)
     source += '\n'.join(inspect.getsource(function) for function in functions)

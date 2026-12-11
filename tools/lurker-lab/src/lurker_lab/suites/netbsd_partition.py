@@ -12,6 +12,7 @@ import subprocess
 from uuid import UUID
 
 from .bsd_mounts import parse_native_mounts
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_guard import root_path
 
 
@@ -90,9 +91,12 @@ def node_identity(path, *, block=False):
     return {'device': info.st_dev, 'inode': info.st_ino, 'rdev': info.st_rdev}
 
 
-def assigned_partition(assignment, *, mounted_on=None):
+def assigned_partition(assignment, *, mounted_on=None, filesystem='ufs2'):
     if platform.system() != 'NetBSD' or os.geteuid() != 0:
         raise ValueError('the assigned wedge check requires a native NetBSD administrator')
+    if filesystem not in {'ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS}:
+        raise ValueError('the assigned wedge requires its original planned filesystem')
+    disklabel = filesystem in CGD_DISKLABEL_MOUNTS
     partition_uuid = UUID(assignment['partition_uuid'])
     if (partition_uuid.int == 0 or assignment['transport'] not in {'ata', 'sata'}
             or type(assignment['bytes']) is not int or not 0 < assignment['bytes'] <= MAX_BYTES
@@ -135,6 +139,8 @@ def assigned_partition(assignment, *, mounted_on=None):
             size, sector = wedge_geometry(native_output('/sbin/dkctl', raw, 'getgeometry'), wedge, blocks)
             if sector != disk_sector or size < 64 * 1024**2:
                 raise ValueError('the assigned FFS data wedge lacks usable CGD geometry')
+            if disklabel and (sector != 512 or blocks > 0xffffffff):
+                raise ValueError('the CGD disklabel requires a bounded wedge with 512-byte sectors')
             selected.append({'source': '/dev/' + wedge, 'raw': raw, 'partition_uuid': str(partition_uuid),
                              'index': index, 'offset_bytes': offset * sector, 'length_bytes': size, 'sector_bytes': sector})
         if len(selected) != 1:
@@ -158,12 +164,15 @@ def assigned_partition(assignment, *, mounted_on=None):
                 raise ValueError('the original GPT wedge lacks its one native AES-XTS mapping')
             row, unit = matches[0]
             mappings.remove(row)
-            mapped_path = '/dev/' + unit + 'd'
-            expected_mounts = [mount for mount in mounts if mount['target'] == mounted_on or mount['source'] == mapped_path]
+            mapped_path = '/dev/' + unit + ('a' if disklabel else 'd')
+            provider_paths = {'/dev/' + unit + suffix for suffix in 'abcdefghijklmnop'}
+            expected_mounts = [mount for mount in mounts if mount['target'] == mounted_on or mount['source'] in provider_paths]
+            expected_type = CGD_DISKLABEL_MOUNTS.get(filesystem, 'ffs')
             if (len(expected_mounts) != 1 or expected_mounts[0]['target'] != mounted_on
-                    or expected_mounts[0]['source'] != mapped_path or expected_mounts[0]['type'] != 'ffs'
-                    or 'log' not in expected_mounts[0]['flags'] or 'read-only' in expected_mounts[0]['flags']):
-                raise ValueError('the original CGD mapping has no writable WAPBL mount at the assigned target')
+                    or expected_mounts[0]['source'] != mapped_path or expected_mounts[0]['type'] != expected_type
+                    or 'read-only' in expected_mounts[0]['flags'] or (not disklabel and 'log' not in expected_mounts[0]['flags'])):
+                label = filesystem.upper() if disklabel else 'WAPBL'
+                raise ValueError(f'the original CGD mapping has no writable {label} mount at the assigned target')
             active_mapping = {'unit': unit, 'path': mapped_path, 'mount': expected_mounts[0]}
         mapped_sources = {field.rstrip(',').removeprefix('/dev/') for row in mappings for field in row.split()}
         if (not root or root in related or root in related_paths or sum(row['target'] == '/' for row in mounts) != 1

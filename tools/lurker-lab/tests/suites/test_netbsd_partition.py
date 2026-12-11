@@ -103,6 +103,21 @@ class NetBsdPartitionControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'active'):
             assigned_partition(ASSIGNMENT, mounted_on='/fixture')
 
+    def test_disklabel_wedges_admit_the_exact_cgd_slice_and_native_driver(self):
+        self.native['/sbin/cgdconfig', '-lv'] = 'cgd0: dk2 aes-xts \n'
+        before = self.native['/sbin/mount',]
+        for filesystem, driver in (('ntfs', 'puffs|perfuse|fuseblk'), ('fat32', 'msdos')):
+            line = f'/dev/cgd0a on /fixture type {driver} (local)\n'
+            with self.subTest(filesystem=filesystem):
+                self.native['/sbin/mount',] = before + line
+                mounted = assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem=filesystem)
+                self.assertEqual(mounted['mapping']['path'], '/dev/cgd0a')
+                for change in (line.replace('cgd0a', 'cgd0d'), line + line.replace('/fixture', '/also').replace('cgd0a', 'cgd0b'),
+                               line.replace('(local)', '(read-only, local)')):
+                    self.native['/sbin/mount',] = before + change
+                    with self.assertRaisesRegex(ValueError, 'no writable'):
+                        assigned_partition(ASSIGNMENT, mounted_on='/fixture', filesystem=filesystem)
+
     def test_administrator_fixture_rejects_an_unbound_native_request(self):
         program = administrator_wedge_source()
         result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{"source":"/dev/dk1"}',
@@ -128,5 +143,13 @@ class NetBsdPartitionControls(unittest.TestCase):
         self.assertIn(ffs1['key'], storage_scope_keys('netbsd'))
         self.assertEqual(ffs1['assertions'], lifecycle['assertions'])
         self.assertIn("filesystem='ufs1'", administrator_wedge_source('ufs1'))
+        for filesystem in ('ntfs', 'fat32'):
+            recipe = netbsd_partition_recipe('V01', filesystem=filesystem)
+            self.assertIn(recipe['key'], storage_scope_keys('netbsd'))
+            self.assertEqual(recipe['parameters']['filesystem'], filesystem)
+            steps = [step['id'] for step in recipe['assertions']]
+            self.assertEqual('ntfs-prerequisites-ready' in steps, filesystem == 'ntfs')
+            self.assertIn('verify-original-wedge-mounted', steps)
+            self.assertIn(f"filesystem={filesystem!r}", administrator_wedge_source(filesystem))
         with self.assertRaises(ValueError):
             netbsd_partition_recipe(filesystem='ufs1')

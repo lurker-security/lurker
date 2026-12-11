@@ -132,7 +132,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "freebsd-profile": "build, installed FreeBSD F01–F05 including assigned F02 partitions, R02, V03, GELI V09, S01 and age passphrase cases",
                      "openbsd": "build, installed OpenBSD O04 CryFS authorization, V03 and O05 reader imports, S01 and age passphrase cases",
                      "netbsd": "build, NetBSD N02 and V01 on the assigned CGD wedge, N03 NTFS access, N04 CryFS on NTFS, N05 CryFS mapping, V09 CGD metadata, S01 and age passphrase cases",
-                     "netbsd-wedge": "build, NetBSD N02 and V01 on the assigned CGD wedge with FFSv1 and FFSv2, S01 and age passphrase cases",
+                     "netbsd-wedge": "build, NetBSD N02 and V01 on the assigned CGD wedge with FFSv1, FFSv2, FAT32 and NTFS, V01 FAT32 and NTFS file cases, S01 and age passphrase cases",
                      "macos-images": "build, macOS M01 Apple and APFS file cases, Apple, native APFS and VeraCrypt V09 profiles, S01 and age passphrase cases",
                      "macos-storage": "build, V01 Apple, APFS and VeraCrypt files, and V02 directory engines on plain APFS, ext4 and exFAT",
                      "macos-reopen": "build, macOS M05 on six backends with M01, M03 and M04 prerequisites, S01 and age passphrase cases",

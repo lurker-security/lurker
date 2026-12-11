@@ -79,10 +79,12 @@ def disklabel_mount_record(rows, descriptor, filesystem):
     return mounted
 
 
-def cgd_partition_identity(raw, raw_info, image_bytes, filesystem):
-    if (filesystem not in CGD_DISKLABEL_MOUNTS or type(image_bytes) is not int or image_bytes != 512 * 1024**2
+def cgd_partition_identity(raw, raw_info, provider_bytes, filesystem):
+    if (filesystem not in CGD_DISKLABEL_MOUNTS or type(provider_bytes) is not int
+            or not 64 * 1024**2 <= provider_bytes <= 0xffffffff * 512 or provider_bytes % 512
+            or not stat.S_ISCHR(raw_info.st_mode) or raw_info.st_uid != 0 or raw_info.st_mode & 0o022
             or re.fullmatch(r'/dev/rcgd(?:0|[1-9][0-9]{0,4})a', raw) is None):
-        raise ValueError('NetBSD CGD requires the original raw slice and fixed private image extent')
+        raise ValueError('NetBSD CGD requires the original raw slice and a bounded 512-byte provider extent')
     descriptor = os.open(raw, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         held = os.fstat(descriptor)
@@ -92,7 +94,7 @@ def cgd_partition_identity(raw, raw_info, image_bytes, filesystem):
             raise ValueError('NetBSD CGD raw device changed before the boot sector read')
         # The CGD disklabel reserves the first 2048 sectors outside the data slice.
         decode = decode_ntfs_boot_sector if filesystem == 'ntfs' else decode_fat32_boot_sector
-        facts = decode(os.pread(descriptor, 512, 0), image_bytes - 2048 * 512)
+        facts = decode(os.pread(descriptor, 512, 0), provider_bytes - 2048 * 512)
         if not int(facts['filesystem_id'], 16):
             raise ValueError('NetBSD CGD data slice has no filesystem serial')
         if tuple(getattr(Path(raw).lstat(), name) for name in fields) != expected:

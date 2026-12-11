@@ -22,6 +22,7 @@ from .mounted_identity import MountGuard
 from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
 from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
 from .native_probe import NativeProbeTimeout
+from .netbsd_cgd_chain import CGD_DISKLABEL_MOUNTS
 from .netbsd_guard import administrator_python, root_path
 from .netbsd_partition_fixture import administrator_wedge_source
 from .payload_inputs import load_payload_inputs
@@ -36,10 +37,14 @@ PHASES = ('write', 'append', 'verify')
 
 
 def netbsd_partition_recipe(identifier='N02', *, filesystem='ufs2'):
-    if identifier not in {'N02', 'V01'} or filesystem not in ('ufs1', 'ufs2') or identifier == 'N02' and filesystem != 'ufs2':
+    if (identifier not in {'N02', 'V01'} or filesystem not in {'ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS}
+            or identifier == 'N02' and filesystem != 'ufs2'):
         raise ValueError('NetBSD CGD requires its assigned partition case')
-    checks = [assertion(name) for name in ('installed-artifact-match', 'pinned-inputs-match', 'storage-inventory-readable',
-                                         'assigned-gpt-wedge-ready', 'private-mountpoint-ready', 'create-terminal-protocol')]
+    checks = [assertion('installed-artifact-match')]
+    if filesystem == 'ntfs':
+        checks.append(assertion('ntfs-prerequisites-ready'))
+    checks.extend(assertion(name) for name in ('pinned-inputs-match', 'storage-inventory-readable', 'assigned-gpt-wedge-ready',
+                                               'private-mountpoint-ready', 'create-terminal-protocol'))
     checks.extend((assertion('create-exit', 0), assertion('uuid-recovery-record-bound')))
     for phase in PHASES:
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
@@ -54,7 +59,7 @@ def netbsd_partition_recipe(identifier='N02', *, filesystem='ufs2'):
                        assertion(phase + '-native-mapping-released')))
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'native-inventory-restored', 'cleanup-complete'))
     parameters = {'inputs': storage_sources()}
-    if filesystem == 'ufs1':
+    if filesystem != 'ufs2':
         parameters['filesystem'] = filesystem
     return {'schema': 1, 'key': f'netbsd/{identifier}/cgd/{filesystem}/inner/device/mixed/cli/passphrase/aes/default',
             'id': identifier, 'host': 'netbsd', 'suite': 'storage' if identifier == 'V01' else 'platform',
@@ -123,7 +128,9 @@ class NetBsdPartitionCase:
         with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
             snapshot = protected_payload_snapshot(guard, inputs, 'verify')
             root = mount['root']
-            private = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == 0o100600
+            disklabel = self.filesystem in CGD_DISKLABEL_MOUNTS
+            file_mode = 0o100700 if disklabel else 0o100600
+            private = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == file_mode
                           for item in snapshot['files'].values())
             case.add_evidence('bsd-owner-payload', snapshot)
             case.check('bsd-owner-access', snapshot['all_bytes_match'] and private
@@ -136,7 +143,7 @@ class NetBsdPartitionCase:
                        and unrelated_bsd_access_denied(access, parent, user.pw_uid, user.pw_gid)
                        and guard.check(writable=True) == mount)
             case.add_evidence('bsd-filesystem-features', {
-                'journal': {'status': 'supported', 'wapbl': True},
+                'journal': {'status': 'unknown' if disklabel else 'supported', 'wapbl': not disklabel},
                 'copy-on-write': observe_pathconf_feature(guard.descriptor, ('PC_CLONE', 'PC_REFLINK')),
                 'acl': observe_pathconf_feature(guard.descriptor, ('PC_ACL_EXTENDED', 'PC_ACL_NFS4')),
             })
@@ -151,17 +158,20 @@ class NetBsdPartitionCase:
         self.parameters = (closed or {}).get('parameters')
         case.check('uuid-recovery-record-bound', self.parameters is not None)
         original_fs = None
+        inner = self.filesystem if self.filesystem in CGD_DISKLABEL_MOUNTS else 'ffs'
+        native_filesystem = CGD_DISKLABEL_MOUNTS.get(self.filesystem, 'ffs')
         for phase in PHASES:
             backend = 'cgd' if phase == 'write' else 'auto'
             self.terminal(phase, ['mount', '--type', backend, self.partition['source'], self.mountpoint], ['Passphrase:'], secret)
             observed = self.observe('open', phase + '-mapped-wedge')
             self.mapping = (observed or {}).get('mapping')
             mount = self.probe.read_mount(self.mountpoint) if self.mapping else {}
+            filesystem = {name: value for name, value in (self.mapping or {}).get(inner, {}).items() if name != 'raw_partition'}
             case.check(phase + '-original-wedge-mounted', self.mapping is not None and mount['source'] == self.mapping['path']
-                       and mount['filesystem'] == 'ffs' and mount['readonly'] is False
+                       and mount['filesystem'] == native_filesystem and mount['readonly'] is False
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
-                       and mount['root']['mode'] == 0o40700 and original_fs in (None, self.mapping['ffs']))
-            original_fs = self.mapping['ffs']
+                       and mount['root']['mode'] == 0o40700 and bool(filesystem) and original_fs in (None, filesystem))
+            original_fs = filesystem
             self.exercise_payload(phase, mount, inputs)
             if case.recipe['id'] == 'V01' and phase == 'write':
                 self.exercise_payload('namespace', mount, inputs)
@@ -213,6 +223,9 @@ def netbsd_partition_case(case, inputs, identity, state, archive, owner, assignm
         fixture = NetBsdPartitionCase(case, inputs, identity, state, owner, selected[0])
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-netbsd-administrator-tools'})
+    if filesystem == 'ntfs':
+        from .netbsd_ntfs_case import admit_ntfs
+        admit_ntfs(case, fixture.environment)
     payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, archive)))
     _, before = capture_storage(case, inputs, identity, fixture.environment, 'storage-before')
     if before.get('valid') is not True:

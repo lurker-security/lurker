@@ -626,8 +626,10 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_netbsd_wedge_selection_keeps_the_native_device_recipes_and_base_cycle(self):
         _, platform = development_catalog(['netbsd'], '1' * 64, self.registered, suite='netbsd')
         _, wedge = development_catalog(['netbsd'], '1' * 64, self.registered, suite='netbsd-wedge')
-        self.assertEqual([row for row in wedge if row['id'] in {'N02', 'V01'}],
+        self.assertEqual([row for row in wedge if row['id'] in {'N02', 'V01'} and '/inner/device/' in row['key']],
                          [row for row in platform if row['id'] in {'N02', 'V01'}])
+        self.assertEqual({row['key'].split('/')[3] for row in wedge if '/V01/cgd/' in row['key'] and '/inner/file/' in row['key']},
+                         {'fat32', 'ntfs'})
         self.assertEqual({row['id'] for row in wedge}, {'B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'E01', 'S01', 'N02', 'V01'})
         with self.assertRaisesRegex(ValueError, 'requires the NetBSD host'):
             development_catalog(['freebsd'], '1' * 64, self.registered, suite='netbsd-wedge')
