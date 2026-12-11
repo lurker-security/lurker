@@ -9,13 +9,14 @@ from .directory_payload_case import execute_directory_payload
 PHASES = ('write', 'append', 'verify')
 
 
-def directory_lifecycle_assertions(filesystem, names):
+def directory_lifecycle_assertions(filesystem, names, *, mount_checks=()):
     checks = [assertion(name) for name in (*names, 'pinned-inputs-match', 'native-inventory-readable',
                                            f'plain-{filesystem}-backing', 'create-terminal-protocol')]
     checks.extend((assertion('create-exit', 0), assertion('ciphertext-directory-owned')))
     for phase in PHASES:
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(phase + '-mount-identified')))
+        checks.extend(assertion(phase + '-' + name) for name in mount_checks)
         checks.extend(assertion(phase + '-payload-' + action) for action in directory_payload_actions(phase))
         if phase == 'write':
             checks.extend(assertion('namespace-payload-' + action) for action in directory_payload_actions('namespace'))
@@ -28,7 +29,7 @@ def directory_lifecycle_assertions(filesystem, names):
     return checks
 
 
-def exercise_directory_lifecycle(lifecycle, secret, access_observations):
+def exercise_directory_lifecycle(lifecycle, secret, access_observations, *, mount_observations=None):
     case = lifecycle.case
     lifecycle.create_vault(secret)
     for phase in PHASES:
@@ -42,6 +43,8 @@ def exercise_directory_lifecycle(lifecycle, secret, access_observations):
             case.add_evidence(phase + '-mount-error', {'problem': str(error)})
             matches = False
         case.check(phase + '-mount-identified', matches)
+        if mount_observations is not None:
+            mount_observations(phase, native)
         execute_directory_payload(lifecycle, phase, native)
         if phase == 'write':
             execute_directory_payload(lifecycle, 'namespace', native)

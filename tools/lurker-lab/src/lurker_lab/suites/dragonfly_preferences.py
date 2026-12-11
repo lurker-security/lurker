@@ -4,14 +4,18 @@ import os
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .bsd_reader_admin import bounded_regular_file
+from .bundles import load_json
 from .cryfs_profile import inspect_offline_cryfs_create_profile, offline_cryfs_crypto, offline_cryfs_profile_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
 from .directory_duplicate import directory_duplicate_recipe
+from .directory_lifecycle import directory_lifecycle_assertions
 from .directory_profile import directory_profile_recipe
 
 from .directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
                                     directory_wrong_credential_recipe)
+from .dragonfly_go_evidence import gocryptfs_caller_process, gocryptfs_capacity, gocryptfs_capacity_matches
 from .dragonfly_plain_fuse import DRAGONFLY_PLAIN_FUSE
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS, administrator_dragonfly_plain_backing_source
 from .dragonfly_plain_partition import administrator_dragonfly_plain_partition_source
@@ -19,11 +23,14 @@ from .dragonfly_preferences_observer import dragonfly_preferences_observer, drag
 from .mount_paths import mount_root_metadata
 from .mount_probe import case_mount_probe
 from .pkg_guard import root_path
+from .pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .qualification_scope import DIRECTORY_ENGINES
 
 
 OPERATION = 'dragonfly-preferences'
+NATIVE_PROGRAM = '/usr/local/libexec/lurker/backends/lurker-dragonfly-native'
+GO_MOUNT_CHECKS = ('capacity-page-rounded', 'engine-caller-uid')
 
 
 def dragonfly_preferences_recipe(backend):
@@ -48,6 +55,12 @@ def dragonfly_directory_lifecycle_recipe(backend, filesystem='hammer2', *, assig
 def dragonfly_directory_profile_recipe(backend):
     preferences = dragonfly_preferences_recipe(backend)
     return offline_cryfs_profile_recipe(preferences) if backend == 'cryfs' else directory_profile_recipe(preferences)
+
+
+def dragonfly_go_backing_recipe(filesystem):
+    recipe = dragonfly_directory_lifecycle_recipe('gocryptfs', filesystem)
+    checks = directory_lifecycle_assertions(filesystem, ('installed-artifact-match',), mount_checks=GO_MOUNT_CHECKS)
+    return recipe | {'id': 'Y04', 'key': recipe['key'].replace('/V02/', '/Y04/'), 'suite': 'platform', 'assertions': checks}
 
 
 class DragonFlyPreferences(DirectoryPreferences):
@@ -78,6 +91,8 @@ class DragonFlyPreferences(DirectoryPreferences):
         _, self.point = dragonfly_preferences_paths(self.transaction)
         self.read = dragonfly_preferences_observer(owner, self.transaction)
         self.probe.dragonfly_authority = self.observe_native_mount
+        if case.recipe['id'] == 'Y04':
+            self.native_sha256 = state['installed']['files'][NATIVE_PROGRAM.lstrip('/')]['sha256']
 
     def backing_request(self, action):
         request = super().backing_request(action)
@@ -119,6 +134,36 @@ class DragonFlyPreferences(DirectoryPreferences):
         return {'schema': 1, 'phase': phase, 'mount': mount, 'work': str(self.case.work),
                 'compiled': self.compiled, 'transaction': self.transaction, 'lock': self.owner}
 
+    def observe_go_mount(self, phase, mount):
+        case = self.case
+        try:
+            capacity = gocryptfs_capacity(self.vault, self.cipher, mount, self.identity.uid, self.probe)
+            case.add_evidence(phase + '-capacity', capacity)
+            capacity_matches = gocryptfs_capacity_matches(capacity)
+        except (OSError, ValueError) as error:
+            case.add_evidence(phase + '-capacity-error', {'problem': str(error)})
+            capacity_matches = False
+        case.check(phase + '-capacity-page-rounded', capacity_matches)
+        try:
+            [session] = self.read('engine')['sessions']
+            process = session['process']
+            if (not self.native_session_matches(session, mount, 'dragonfly') or not isinstance(process, dict)
+                    or type(process.get('pid')) is not int or process['pid'] <= 0):
+                raise ValueError('The native gocryptfs process lacks the original session and mount')
+            tool, _ = administrator_file(NATIVE_PROGRAM, self.native_sha256)
+            result = case.operation(phase + '-native-process', [tool, 'process', str(process['pid'])],
+                                    case.work, self.environment, timeout_seconds=15)
+            if result['status'] != 'completed' or result['exit'] != 0 or case.retained:
+                raise ValueError('The native gocryptfs process query did not complete')
+            observed = load_json(bounded_regular_file(result['log'], 4096))
+            case.add_evidence(phase + '-engine', {'session': process, 'observed': observed})
+            caller_matches = (gocryptfs_caller_process(process, observed, self.identity.uid)
+                              and self.read('engine')['sessions'] == [session] and self.observe_mount() == mount)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            case.add_evidence(phase + '-engine-error', {'problem': str(error)})
+            caller_matches = False
+        case.check(phase + '-engine-caller-uid', caller_matches)
+
     @staticmethod
     def storage_restored(before, after):
         return before == after
@@ -130,6 +175,8 @@ def dragonfly_preferences_case(case, inputs, identity, state, owner, archive=Non
         expected = dragonfly_directory_lifecycle_recipe(case.recipe['parameters']['backend'],
                                                         case.recipe['parameters'].get('filesystem', 'hammer2'),
                                                         assigned=case.recipe['parameters'].get('assigned_partition', False))
+    elif case.recipe['id'] == 'Y04':
+        expected = dragonfly_go_backing_recipe(case.recipe['parameters'].get('filesystem', 'hammer2'))
     elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':

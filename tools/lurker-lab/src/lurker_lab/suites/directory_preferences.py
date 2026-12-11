@@ -480,7 +480,7 @@ class DirectoryPreferences:
             elif case.recipe['id'] == 'V06':
                 self.exercise(secrets.token_urlsafe(24).encode('ascii'),
                               after_first_payload=lambda _secret, native: exercise_busy_close(self, native))
-            elif case.recipe['id'] == 'V02' and self.identity.system != 'Linux':
+            elif case.recipe['id'] in {'V02', 'Y04'} and self.identity.system != 'Linux':
                 from .bsd_directory_lifecycle import exercise_bsd_directory_lifecycle
                 exercise_bsd_directory_lifecycle(self, secrets.token_urlsafe(24).encode('ascii'))
             else:

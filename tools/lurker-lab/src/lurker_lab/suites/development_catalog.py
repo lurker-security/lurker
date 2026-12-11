@@ -24,7 +24,8 @@ from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, free
                                   freebsd_preferences_recipe)
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .dragonfly_preferences import dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe, dragonfly_preferences_recipe
+from .dragonfly_preferences import (dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe,
+                                    dragonfly_go_backing_recipe, dragonfly_preferences_recipe)
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe, macos_credential_refusal_recipe
 from .directory_duplicate import directory_duplicate_recipe
@@ -431,6 +432,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                               dragonfly_veracrypt_lifecycle_recipe('Y02'),
                               dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
+            additions.extend(dragonfly_go_backing_recipe(filesystem) for filesystem in DRAGONFLY_PLAIN_BACKINGS)
         if suite == 'dragonfly-device':
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=True) for identifier in ('V01', 'Y02'))
             additions.extend(dragonfly_luks1_partition_recipe(filesystem)

@@ -57,10 +57,11 @@ def bounded_storage_input(root,name,limit):
 def prepare_storage_case_inputs(case,archive):
     case.guard();pins=storage_sources()
     operation = case.recipe.get('operation')
-    bsd_lifecycle = case.recipe.get('id') == 'V02' and operation in {
-        'freebsd-preferences', 'netbsd-preferences', 'openbsd-preferences', 'dragonfly-preferences',
-    }
     host, identifier = case.recipe.get('host'), case.recipe.get('id')
+    bsd_lifecycle = (identifier == 'Y04' and host == 'dragonflybsd' and operation == 'dragonfly-preferences'
+                     or identifier == 'V02' and operation in {
+                         'freebsd-preferences', 'netbsd-preferences', 'openbsd-preferences', 'dragonfly-preferences',
+                     })
     bsd_veracrypt = (operation == 'bsd-veracrypt-profile'
                     and (identifier == 'V01' and host in {'freebsd', 'openbsd', 'dragonflybsd'}
                          or host == 'dragonflybsd' and identifier in {'Y01', 'Y02'}))

@@ -167,6 +167,25 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('verify-detached'), checks.index(retired))
 
 
+    def test_dragonfly_y04_requires_capacity_and_caller_engine_on_all_five_backings(self):
+        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
+        y04 = [row for row in rows if row['id'] == 'Y04']
+        self.assertEqual(len(y04), 5)
+        self.assertEqual({row['key'].split('/')[3] for row in y04}, {'hammer2', 'ufs1', 'ext4', 'exfat', 'ntfs'})
+        for row in y04:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['parameters']['backend'], 'gocryptfs')
+            self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse'})
+            checks = row['assertions']
+            for phase in ('write', 'append', 'verify'):
+                offset = checks.index(phase + '-mount-identified') + 1
+                self.assertEqual(checks[offset:offset + 2], [phase + '-capacity-page-rounded', phase + '-engine-caller-uid'])
+            self.assertIn('verify-detached', checks)
+            self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
+        absent = y04[0]['key']
+        self.assertIn('1 DragonFly Y04 gocryptfs backing routes, starting with ' + absent,
+                      other_qualification_gaps([row for row in rows if row['key'] != absent]))
+
     def test_dragonfly_luks1_profiles_freeze_the_native_cipher_and_authenticate_ufs1(self):
         host = 'dragonflybsd'
         catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='dragonfly-luks1-metadata')
@@ -424,7 +443,8 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_dragonfly_platform_selection_uses_one_package_cycle_for_its_native_storage_cases(self):
         _, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-platform')
-        self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')], ['Y01', 'Y01', 'Y02', 'Y05', 'Y08'])
+        self.assertEqual([row['id'] for row in rows if row['id'].startswith('Y')],
+                         ['Y01', 'Y01', 'Y02', 'Y04', 'Y04', 'Y04', 'Y04', 'Y04', 'Y05', 'Y08'])
         self.assertEqual(sum(row['id'] == 'B04' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B05' for row in rows), 1)
         self.assertEqual(sum(row['id'] == 'B06' for row in rows), 1)
@@ -1171,7 +1191,7 @@ class QualificationCandidateTests(unittest.TestCase):
         alternate = [row | {"key": dragonfly_key.replace("/ufs1/", "/hammer2/")} if row["key"] == dragonfly_key else row
                      for row in rows]
         self.assertIn(f"1 R04 configured-close routes, starting with {dragonfly_key}", other_qualification_gaps(alternate))
-        self.assertIn("platform procedures, starting with dragonflybsd/Y04", gaps)
+        self.assertIn("platform procedures, starting with dragonflybsd/Y06", gaps)
         self.assertNotIn("DragonFly Y02 HAMMER2 routes", gaps)
         self.assertNotIn('DragonFly Y01 file routes', gaps)
         self.assertNotIn('Linux L05 UFS2 routes', gaps)
