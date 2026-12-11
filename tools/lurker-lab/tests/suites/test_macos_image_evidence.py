@@ -3,7 +3,8 @@ import plistlib
 import struct
 import unittest
 
-from lurker_lab.suites.macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology, mounted_volume
+from lurker_lab.suites.macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology
+from lurker_lab.suites.macos_image_evidence import mounted_exfat_image, mounted_volume
 
 
 class MacImageEvidenceControls(unittest.TestCase):
@@ -45,6 +46,28 @@ class MacImageEvidenceControls(unittest.TestCase):
         self.before['disks']['all'].append('disk3')
         with self.assertRaises(ValueError):
             image_topology(self.current, self.before, self.source)
+
+    def test_binds_exfat_to_the_new_image_and_its_native_partition(self):
+        current = deepcopy(self.current)
+        current['disks']['all'].extend(('disk2', 'disk2s1'))
+        current['disks']['disks'].pop()
+        current['images'][0]['devices'][1]['mount'] = self.mount
+        details = {'MountPoint': self.mount, 'DeviceNode': '/dev/disk2s1', 'ParentWholeDisk': 'disk2',
+                   'FilesystemType': 'exfat', 'WritableVolume': True, 'VolumeUUID': self.uuid.upper(),
+                   'GlobalPermissionsEnabled': False}
+
+        def observe(inventory, info):
+            return mounted_exfat_image(inventory, self.before, self.source, self.mount, plistlib.dumps(info))
+
+        self.assertEqual(observe(current, details), {'carrier': '/dev/disk2', 'volume': 'disk2s1',
+                         'mount': self.mount, 'uuid': self.uuid, 'permissions': False})
+        for alternate in ({'ParentWholeDisk': 'disk0'}, {'FilesystemType': 'msdos'}, {'WritableVolume': False},
+                          {'VolumeUUID': '0' * 32}, {'GlobalPermissionsEnabled': 0}):
+            with self.subTest(alternate=alternate), self.assertRaises(ValueError):
+                observe(current, details | alternate)
+        current['disks']['disks'][1]['Partitions'][0]['DeviceIdentifier'] = 'disk0s1'
+        with self.assertRaisesRegex(ValueError, 'outside the original image'):
+            observe(current, details)
 
     def test_distinguishes_disk_image_encryption_from_the_apfs_lock(self):
         self.assertTrue(disk_image_encryption(plistlib.dumps({'encrypted': True})))

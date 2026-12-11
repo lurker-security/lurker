@@ -56,6 +56,39 @@ def image_topology(inventory, before, source):
             'volume': volume_id, 'mount': volumes[0].get('MountPoint')}
 
 
+def mounted_exfat_image(inventory, before, source, target, details):
+    attached = [image for image in inventory['images'] if image['image'] == source]
+    if len(attached) != 1 or [image for image in inventory['images'] if image['image'] != source] != before['images']:
+        raise ValueError('native inventory does not contain just one new attachment of the test image')
+    devices = attached[0]['devices']
+    roots = [row['device'] for row in devices if WHOLE.fullmatch(row['device'])]
+    mounted = [row for row in devices if row['mount'] is not None]
+    if len(roots) != 1 or len(mounted) != 1 or mounted[0]['mount'] != target:
+        raise ValueError('the test image lacks an isolated native exFAT mount')
+    carrier, volume = roots[0], mounted[0]['device']
+    parent = carrier.removeprefix('/dev/')
+    ids = {row['device'].removeprefix('/dev/') for row in devices}
+    if ids & set(before['disks']['all']) or any(device != parent and not device.startswith(parent + 's') for device in ids):
+        raise ValueError('the test image contains a foreign native disk')
+    disks = inventory['disks']
+    owned = [row for row in disks['disks'] if row['DeviceIdentifier'] == parent]
+    others = [row for row in disks['disks'] if row['DeviceIdentifier'] != parent]
+    volume_id = volume.removeprefix('/dev/')
+    if (len(owned) != 1 or others != before['disks']['disks'] or set(disks['all']) != set(before['disks']['all']) | ids
+            or (volume != carrier and volume_id not in {row['DeviceIdentifier'] for row in owned[0].get('Partitions', [])})):
+        raise ValueError('native exFAT volume is outside the original image attachment')
+    info = native_plist(details)
+    if (info.get('MountPoint') != target or info.get('DeviceNode') != volume or info.get('FilesystemType') != 'exfat'
+            or info.get('WritableVolume') is not True or type(info.get('GlobalPermissionsEnabled')) is not bool
+            or (volume != carrier and info.get('ParentWholeDisk') != parent)):
+        raise ValueError('diskutil did not confirm the original writable exFAT image volume')
+    uuid = uuid_identity(info.get('VolumeUUID'))
+    if uuid == '00000000-0000-0000-0000-000000000000':
+        raise ValueError('the native exFAT image has a zero volume UUID')
+    return {'carrier': carrier, 'volume': volume_id, 'mount': target,
+            'uuid': uuid, 'permissions': info['GlobalPermissionsEnabled']}
+
+
 def apfs_volume(data, topology, *, encrypted, locked, include_profile=False):
     containers = native_plist(data).get('Containers')
     if not isinstance(containers, list) or len(containers) != 1 or not isinstance(containers[0], dict):
