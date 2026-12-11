@@ -9,7 +9,7 @@ The site administrator supplies the [coordinator requirements](COMMON.md#coordin
 
 Setup gives the developer an editable Lurker clone. It also records which build and test operations the host can perform.
 A capability is one such operation. Examples include the creation of a DEB package and access to FUSE.
-The qualification tool uses these records and makes its own clean checkout for each round.
+The qualification tool uses these records. It creates a clean checkout for a fresh build. A later run against the resulting package needs the candidate and the inputs for its selected cases.
 
 ## Host administration boundary
 
@@ -123,6 +123,8 @@ Use the setup receipt for the same host identity, boot identity, and profile dig
 Before a round, verify the current state again. If it changed, run the affected checks again.
 Give the suite worker the verified receipt and dependency lock. The suite worker records the receipt digest in `host.json`.
 A missing device or display blocks its dependent cases. Other capabilities can remain ready.
+
+For [tests on a saved candidate](../TEST_SUITES/BUILD.md#candidate-reuse-across-runs), give the worker the current target identity and runtime capabilities. The original build record describes the tools and inputs used to produce the package. A new test attempt, refreshed setup receipt or changed suite revision alone does not require a new Lurker build. The suite checks the candidate and the disk space needed by its selected operations. The administrator supplies any additional storage.
 
 ## Implementation and native acceptance
 
