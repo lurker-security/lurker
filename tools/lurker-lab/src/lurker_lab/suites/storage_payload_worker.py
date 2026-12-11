@@ -119,8 +119,10 @@ def storage_payload_manifest(path):
                  'image': request['image'], 'mountpoint': request['mountpoint']}
         if value['profile'] == NETBSD_FFS1:
             claim['filesystem'] = 'ufs1'
+        elif policy['system'] == 'OpenBSD':
+            claim['filesystem'] = policy.get('inner_filesystem', 'ufs2')
         matches, native = {'NetBSD': (netbsd_chain_matches, 'NetBSD CGD/FFS'),
-                           'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFSv2'),
+                           'OpenBSD': (openbsd_chain_matches, 'OpenBSD CRYPTO/FFS'),
                            'DragonFly': (dragonfly_chain_matches, 'DragonFly LUKS1/UFS1')}[policy['system']]
         if request['transaction'] != value['transaction'] or not matches(expected, claim, request['lock'].get('boot')):
             raise ValueError(f'encrypted mounted payload lacks its original {native} source chain')
@@ -161,7 +163,8 @@ def run_storage_payload(manifest,result):
         program = administrator_dragonfly_fixture_source(configured_close=manifest['profile'] == DRAGONFLY_CONFIGURED_CLOSE)
     else:
         python = openbsd_administrator_python()
-        program = administrator_openbsd_fixture_source(configured_close=manifest['profile'] == OPENBSD_CONFIGURED_CLOSE)
+        program = administrator_openbsd_fixture_source(configured_close=manifest['profile'] == OPENBSD_CONFIGURED_CLOSE,
+                                                       filesystem=policy.get('inner_filesystem', 'ufs2'))
     request = manifest['chain_request']
     if system in {'NetBSD', 'OpenBSD', 'DragonFly'}:
         request = {name: request[name] for name in ('schema', 'lock', 'transaction', 'expected_mount')}

@@ -38,7 +38,22 @@ class OpenBSDStoragePayloadTests(unittest.TestCase):
             self.assertEqual(worker.storage_payload_manifest(path), self.manifest)
             self.chain['vnode']['source_inode'] += 1
             path.write_text(json.dumps(self.manifest))
-            with self.assertRaisesRegex(ValueError, 'OpenBSD CRYPTO/FFSv2'):
+            with self.assertRaisesRegex(ValueError, 'OpenBSD CRYPTO/FFS'):
+                worker.storage_payload_manifest(path)
+
+    def test_ffs1_profile_requires_its_original_crypto_superblock(self):
+        self.manifest['profile'] = 'installed-openbsd-ufs1-v1'
+        path = self.directory / 'manifest.json'
+        with patch('platform.system', return_value='OpenBSD'):
+            path.write_text(json.dumps(self.manifest))
+            with self.assertRaisesRegex(ValueError, 'OpenBSD CRYPTO/FFS'):
+                worker.storage_payload_manifest(path)
+            self.chain['ffs'].update(filesystem='ufs1', superblock_offset=8192)
+            path.write_text(json.dumps(self.manifest))
+            self.assertEqual(worker.storage_payload_manifest(path), self.manifest)
+            self.chain['ffs']['superblock_offset'] = 65536
+            path.write_text(json.dumps(self.manifest))
+            with self.assertRaisesRegex(ValueError, 'OpenBSD CRYPTO/FFS'):
                 worker.storage_payload_manifest(path)
 
     def test_worker_uses_only_the_original_openbsd_fixture_and_mount_authorities(self):
@@ -70,7 +85,7 @@ class OpenBSDStoragePayloadTests(unittest.TestCase):
               patch.object(worker, 'run_payload_phase', return_value={})):
             result = {}
             worker.run_storage_payload(self.manifest, result)
-        source.assert_called_once_with(configured_close=True)
+        source.assert_called_once_with(configured_close=True, filesystem='ufs2')
         expected = {'schema': 1, 'action': 'observe-payload', 'lock': self.request['lock'],
                     'transaction': self.request['transaction'], 'expected_mount': self.chain['mount']}
         self.assertEqual(requests, [('mount-program', {'schema': 1, 'lock': self.request['lock'], 'path': mount}),
