@@ -67,7 +67,7 @@ Use `--suite macos-storage` for the Apple encrypted image, the native encrypted 
 - For the Apple and native APFS cases, check the layer that holds the encryption. Check the same volume UUID on each open. For Apple exFAT and FAT32, also match the mounted device to the original image attachment and record the native ownership policy.
 - For VeraCrypt Btrfs and XFS, verify the original filesystem through the provider file and the native guardian mount. For UFS2, use the native UFS2 driver and check the original superblock.
 - For VeraCrypt exFAT and FAT32, verify the native mount source, volume UUID, and mount ownership policy. Check both original VeraCrypt header regions after the final close.
-- For ext4, provide `mkfs.ext4`, `fuse-ext2`, and local FUSE-T FSKit. Verify the Apple virtual disk or the private VeraCrypt provider file. Read the ext4 UUID and size from the original provider before each payload phase. Verify the FSKit mount and the original driver process. The VeraCrypt case also uses native macFUSE. Compare both VeraCrypt header regions after the final close. The installed-package results for both ext4 cases are open.
+- For ext4, provide `mkfs.ext4`, `fuse-ext2`, and local FUSE-T FSKit. Verify the Apple virtual disk or the private VeraCrypt provider file. Read the ext4 UUID and size from the original provider before each payload phase. Verify the FSKit mount and the original driver process. The VeraCrypt case also uses native macFUSE. Compare both VeraCrypt header regions after the final close.
 
 Open the first time with the explicit backend. Write and sync the four initial files. Run the namespace operations. Close normally, then use Auto to reopen for the append and final verification phases. Check all five final hashes, the login user's ownership, and denial of payload access for an unrelated account. FAT32 requires the native FAT32 label on each open. The test records the observed FAT32 and exFAT modes and checks access with the two accounts. Confirm the original disk inventory after each close. Restore the package state.
 
@@ -80,6 +80,8 @@ Pilot `pilot-20261211T020356Z-830993fc` used the same product and suite `5744293
 The lab verified the original VeraCrypt session, filesystem UUID, and device. It closed the vault normally, matched the original disk inventory, restored the package, and released the lock. Offline replay reproduced all seven original report files. Suite `dc028475` reads the empty partition scheme for an unpartitioned disk. The parser passed against the original native inventory.
 
 Pilot `pilot-20261211T024149Z-221b6bf9` used the same product and suite `9eb4c4ec`. The unrelated account could open the test page for reading and writing on both Apple and VeraCrypt FAT32. Both exFAT routes repeated the same failure. The suite closed all four volumes and continued through the planned cases. Eleven cases passed and fifteen failed. B06 restored the package and the host released its lock. Offline replay reproduced all seven report files.
+
+Pilot `pilot-20261211T083022Z-656b47b6` used the same product and suite `e90c165c`. The Apple and VeraCrypt ext4 cases created their fixtures. The installed CLI returned exit 1 at the first mount for each case. Both fixtures closed and left the original disk inventory in place. The pilot recorded a separate OpenZFS cleanup failure in V02.
 
 ## V02 directory storage pilot
 
@@ -107,6 +109,10 @@ For ZFS, supply the [native OpenZFS utilities and driver](../../ENVIRONMENT_SETU
 Standing pilot `pilot-20261211T075154Z-832e100b` used product `ff6bfb9f` and suite `b5ec5afe`. Eleven cases passed and twenty-one failed. V01 passed on Apple APFS and VeraCrypt Btrfs and XFS. VeraCrypt UFS2 reached the unrelated-account access check and failed it. All three V02 UFS2 backings mounted and reached the namespace workload. CryFS and Cryptomator failed at file rename. gocryptfs failed at removal of the child directory.
 
 All three NTFS backing cases stopped when `hdiutil` added a deprecation warning after its property list. Suite `9d65b483` reads the original property list with that trailing warning. It recovered the expected raw disk identity from each of the three saved output files. The pilot closed its fixtures, B06 restored the package, the host released the lock, and offline replay reproduced the report files.
+
+In pilot `pilot-20261211T083022Z-656b47b6`, the CryFS case on NTFS admitted its original backing and stopped when the installed CLI returned a create error. The case released its NTFS disk. On ZFS, `zpool status` shortened the backing file path before the suite could verify it. The suite kept the pool and the host lock. The pilot recorded 10 passes, 15 failures, and 12 blocked cases.
+
+Suite `5d4a0e54` reads the full path and vdev GUID from the original file label. It matches that GUID to the single live device in the pool. The lab verified the original unmounted dataset and virtual disk, exported the pool, matched the original disk and image inventories, restored the package, and released the lock. Offline replay reproduced all 14 original round and host report files.
 
 ## M05 console pilot
 
