@@ -10,6 +10,12 @@ from lurker_lab.suites import freebsd_fuse_filesystem as fuse
 
 
 class FreeBSDFuseFilesystemControls(unittest.TestCase):
+    def test_exfat_can_use_512_byte_logical_sectors_on_a_4096_byte_provider(self):
+        self.assertTrue(fuse.freebsd_fuse_sector_matches('exfat', 512, 4096))
+        self.assertTrue(fuse.freebsd_fuse_sector_matches('exfat', 512, 512))
+        self.assertFalse(fuse.freebsd_fuse_sector_matches('exfat', 1024, 4096))
+        self.assertFalse(fuse.freebsd_fuse_sector_matches('ntfs', 512, 4096))
+
     def test_observer_runs_in_isolation_and_rejects_an_unbound_request(self):
         for filesystem in fuse.FREEBSD_FUSE_FILESYSTEMS:
             code = fuse.administrator_freebsd_veracrypt_fuse_source(filesystem)
@@ -22,7 +28,7 @@ class FreeBSDFuseFilesystemControls(unittest.TestCase):
     def test_held_provider_uses_its_native_sector_size_and_rejects_a_changed_node(self):
         provider = SimpleNamespace(st_mode=stat.S_IFCHR | 0o600, st_uid=0, st_dev=1, st_ino=2, st_rdev=3)
         sector = b'\x00' * 4096
-        expected = {'filesystem_id': '12345678', 'sector_bytes': 4096}
+        expected = {'filesystem_id': '12345678', 'sector_bytes': 512}
         with (patch.object(fuse.os, 'lstat', return_value=provider) as current,
               patch.object(fuse.os, 'fstat', return_value=provider),
               patch.object(fuse.os, 'open', return_value=11), patch.object(fuse.os, 'close') as close,

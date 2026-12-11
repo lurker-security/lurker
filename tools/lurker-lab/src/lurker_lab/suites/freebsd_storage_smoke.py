@@ -2,7 +2,7 @@
 
 import re
 
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, freebsd_fuse_sector_matches
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_storage_identity import FREEBSD_GELI_FILESYSTEMS
 from .pkg_inputs import administrator_file
@@ -26,7 +26,8 @@ def freebsd_fuse_mount_matches(chain, version):
         filesystem, mount, geli = chain[version], chain['mount'], chain['geli']
         digits = 8 if version == 'exfat' else 16
         return (mount['filesystem'] == 'fusefs' and mount['source'] == geli['path'] and mount['readonly'] is False
-                and filesystem['filesystem'] == version and filesystem['sector_bytes'] == geli['sector_bytes'] == 4096
+                and filesystem['filesystem'] == version and geli['sector_bytes'] == 4096
+                and freebsd_fuse_sector_matches(version, filesystem['sector_bytes'], geli['sector_bytes'])
                 and 0 < filesystem['filesystem_bytes'] <= geli['bytes']
                 and (version != 'ntfs' or geli['bytes'] - filesystem['filesystem_bytes'] in {0, 4096})
                 and re.fullmatch(rf'[a-f0-9]{{{digits}}}', filesystem['filesystem_id']) is not None
@@ -69,7 +70,7 @@ def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
     if filesystem in FREEBSD_FUSE_FILESYSTEMS:
         formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]
         try:
-            for tool in (formatter[0], mounter, '/usr/sbin/fstyp'):
+            for tool in (formatter[0], mounter):
                 administrator_file(tool)
         except (OSError, ValueError):
             case.block('setup', {'capability': 'native-freebsd-' + filesystem + '-tools'})

@@ -4,7 +4,7 @@ import inspect
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bundles import load_json
-from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, read_freebsd_fuse_filesystem
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, freebsd_fuse_sector_matches, read_freebsd_fuse_filesystem
 from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_geli_profile import decode_geli_smoke_profile, read_geli_smoke_profile
 from .freebsd_md_identity import freebsd_md_identity
@@ -64,7 +64,10 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
             or mounted['root']['uid'] != owner['uid'] or mounted['root']['gid'] != gid
             or mounted['root']['mode'] != stat.S_IFDIR | 0o700):
         raise ValueError('FreeBSD storage requires its held private writable caller mount')
-    for path in ('/sbin/geom', '/sbin/mount', '/usr/sbin/fstyp' if fuse else '/sbin/dumpfs'):
+    tools = ['/sbin/geom', '/sbin/mount']
+    if not fuse:
+        tools.append('/sbin/dumpfs')
+    for path in tools:
         root_path(Path(path).resolve(strict=True))
     def output(argv):
         value = query(argv)
@@ -98,8 +101,8 @@ def observe_freebsd_storage(request, query, *, credential='passphrase', filesyst
             geli = freebsd_geli_identity(output(['/sbin/geom', 'eli', 'list', unit + '.eli']), unit, expected['bytes'])
             md_node, geli_node = node('/dev/' + unit), node(mounted['source'])
             if fuse:
-                if output(['/usr/sbin/fstyp', geli['path']]) != filesystem + '\n':
-                    raise ValueError('FreeBSD GELI provider has a different native filesystem')
+                # fstyp makes short reads that 4096-byte GELI providers reject.
+                # The aligned reader checks the filesystem signature and geometry.
                 facts = read_freebsd_fuse_filesystem(geli['path'], filesystem, geli['bytes'], geli['sector_bytes'])
                 if node(geli['path']) != geli_node:
                     raise ValueError('FreeBSD GELI provider changed during its boot sector read')
@@ -157,7 +160,7 @@ def administrator_freebsd_storage_source(*, credential='passphrase', filesystem=
                  boot_fields, boot_matches, guard_owner, open_mount_directory, mount_root_metadata,
                  storage_source_record, parse_mounts, mount_unescape, freebsd_md_identity,
                  freebsd_geli_identity, freebsd_ufs2_identity, decode_geli_smoke_profile, read_geli_smoke_profile,
-                 decode_exfat_boot_sector, decode_ntfs_boot_sector, read_freebsd_fuse_filesystem,
+                 decode_exfat_boot_sector, decode_ntfs_boot_sector, freebsd_fuse_sector_matches, read_freebsd_fuse_filesystem,
                  NativeProbeTimeout, native_query, observe_freebsd_storage, freebsd_storage_observation)
     source = 'import json,os,re,stat,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nFREEBSD_GELI_FILESYSTEMS={FREEBSD_GELI_FILESYSTEMS!r}\n'

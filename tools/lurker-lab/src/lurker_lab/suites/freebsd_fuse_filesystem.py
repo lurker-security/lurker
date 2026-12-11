@@ -22,6 +22,11 @@ FREEBSD_FUSE_FILESYSTEMS = ('exfat', 'ntfs')
 VERACRYPT_PAYLOAD_BYTES = 536608768
 
 
+def freebsd_fuse_sector_matches(filesystem, logical_bytes, provider_bytes):
+    # mkexfatfs can use 512-byte logical sectors on a 4096-byte GELI mapping.
+    return logical_bytes == provider_bytes or (filesystem == 'exfat' and (logical_bytes, provider_bytes) == (512, 4096))
+
+
 def read_freebsd_fuse_filesystem(path, filesystem, size, sector_bytes):
     if (filesystem not in FREEBSD_FUSE_FILESYSTEMS
             or re.fullmatch(r'/dev/md(?:0|[1-9][0-9]{0,7})(?:\.eli)?', path) is None
@@ -42,7 +47,7 @@ def read_freebsd_fuse_filesystem(path, filesystem, size, sector_bytes):
             raise ValueError('FreeBSD FUSE filesystem changed during its boot sector read')
         decode = decode_exfat_boot_sector if filesystem == 'exfat' else decode_ntfs_boot_sector
         facts = decode(read[:512], size)
-        if not int(facts['filesystem_id'], 16) or facts['sector_bytes'] != sector_bytes:
+        if not int(facts['filesystem_id'], 16) or not freebsd_fuse_sector_matches(filesystem, facts['sector_bytes'], sector_bytes):
             raise ValueError('FreeBSD FUSE filesystem has a different sector size or lacks a serial')
         return facts
     finally:
@@ -104,7 +109,8 @@ def administrator_freebsd_veracrypt_fuse_source(filesystem):
               f'FREEBSD_FUSE_FILESYSTEMS={FREEBSD_FUSE_FILESYSTEMS!r}\nVERACRYPT_PAYLOAD_BYTES={VERACRYPT_PAYLOAD_BYTES}\n')
     functions = (unique_object, reject_constant, load_json, boot_fields, boot_matches, guard_owner, root_path,
                  parse_mounts, mount_unescape, open_mount_directory, mount_root_metadata, decode_exfat_boot_sector,
-                 decode_ntfs_boot_sector, read_freebsd_fuse_filesystem, observe_freebsd_veracrypt_fuse)
+                 decode_ntfs_boot_sector, freebsd_fuse_sector_matches, read_freebsd_fuse_filesystem,
+                 observe_freebsd_veracrypt_fuse)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     return source + f'''
 try:

@@ -70,7 +70,6 @@ class FreeBSDStorageChainControls(unittest.TestCase):
         elif argv == ['/sbin/geom', 'md', 'list', 'md7']: key = 'md'
         elif argv == ['/sbin/geom', 'eli', 'list', 'md7.eli']: key = 'eli'
         elif argv == ['/sbin/dumpfs', '-s', '/dev/md7.eli']: key = 'ufs2'
-        elif argv == ['/usr/sbin/fstyp', '/dev/md7.eli']: key = 'fstyp'
         else: raise AssertionError('unexpected native command')
         return {'exit': 0, 'stdout': self.text[key], 'stderr': b''}
 
@@ -102,7 +101,6 @@ class FreeBSDStorageChainControls(unittest.TestCase):
     def test_ntfs_is_read_from_the_exact_geli_provider_at_its_native_sector_size(self):
         self.mounted['filesystem'] = 'fusefs'
         self.text['mount'] = self.text['mount'].replace(b'ufs rw,nosuid', b'fusefs rw,nosuid')
-        self.text['fstyp'] = b'ntfs\n'
         facts = {'filesystem': 'ntfs', 'filesystem_id': '1234567890abcdef', 'sector_bytes': 4096}
         with patch.object(control, 'read_freebsd_fuse_filesystem', return_value=facts) as read:
             observed = control.observe_freebsd_storage(self.request, self.query, filesystem='ntfs')
@@ -110,10 +108,11 @@ class FreeBSDStorageChainControls(unittest.TestCase):
             self.assertEqual(observed['geli']['consumer'], 'md7')
             self.assertEqual(read.call_count, 2)
             read.assert_called_with('/dev/md7.eli', 'ntfs', 536866816, 4096)
-            self.text['fstyp'] = b'exfat\n'
-            with self.assertRaisesRegex(ValueError, 'different native filesystem'):
+            self.assertEqual(len(self.calls), 6)
+            read.side_effect = ValueError('invalid NTFS boot sector')
+            with self.assertRaisesRegex(ValueError, 'invalid NTFS boot sector'):
                 control.observe_freebsd_storage(self.request, self.query, filesystem='ntfs')
-            self.assertEqual(read.call_count, 2)
+            self.assertEqual(read.call_count, 3)
 
     def test_different_character_device_cannot_borrow_a_matching_mount_name_and_fsid(self):
         original = self.nodes.side_effect
