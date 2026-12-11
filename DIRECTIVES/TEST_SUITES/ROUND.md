@@ -12,10 +12,19 @@ lurker-test report --round ROUND_ID --output-root OUTPUT_ROOT/rounds
 `collect` resumes observation and evidence transfer for that round.
 `report` renders the verified local evidence without SSH.
 All three commands run without prompts, model services, or AI agents.
-Start a full round for every committed change and each build submitted for qualification.
+Start a full build qualification round for each product build submitted for qualification.
 A clean clone can use its local HEAD, including a commit absent from the remote repository.
 The CI entry point uses the same command, site file and exit codes as an operator.
-A path filter or a previous successful round cannot replace this round.
+Run the full required scope for that submission. A change to a test script can be checked against the same product package in a new test run.
+
+## Test an existing candidate
+
+The following interface is planned. Current storage pilots build once per host per run and share the installation across the cases in that run.
+
+1. Build and install the candidate once on each target platform. Keep the verified package, its manifest and its producing records as specified in [candidate reuse across runs](BUILD.md#candidate-reuse-across-runs). Publish the path to a candidate manifest that the operator can use in another run.
+2. For a product test, supply that manifest, the original product commit and the desired case selection. For example, the planned option `--candidate-manifest FILE` on `lurker-test pilot` selects a saved candidate for each requested host. The suite revision may change. Verify the installed release, or install the saved package if needed. Omit the source checks, release build and package-cycle tests.
+3. Run all selected cases on the same package. Use a fresh fixture for each independent case. Run full-storage, crash and power-loss procedures only on their assigned fixtures under the [campaign rules](CAMPAIGNS.md). Verify the same installation after recovery before continuing. Preserve the lock when cleanup is uncertain.
+4. To retry a failed case or run a different selection, start a new run with the same candidate manifest. Record new observations and keep the original report. Use `collect` only to recover results from the original run. A missing or mismatched candidate blocks the affected host's product tests. Other verified hosts can continue.
 
 ## Development runs
 
@@ -41,7 +50,7 @@ Use `--suite storage` on any assigned host for the original eight cases plus S03
 S03 runs the installed CLI create, write, close, append, reopen, and verify sequence.
 S04 runs the same sequence through private installed-helper JSON requests.
 On macOS, both cases use an encrypted Apple disk image with APFS. They use normal open and close operations on the assigned private files.
-Both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
+In the current pilot, both cases require B05 and all four frozen storage inputs. An unavailable input blocks its dependent cases before fixture preparation.
 On NetBSD this selection also includes N01. It verifies refusal with the sidecar absent, restores the original sidecar, and checks the reopened file hashes.
 Use `--suite bsd-file-storage` for V01 on the default FreeBSD, NetBSD, OpenBSD, or DragonFly file vault. The script verifies the namespace actions and final hashes, checks access for the login user and an unrelated account, and records the optional filesystem features before the final close.
 On FreeBSD, use this selection for separate GELI and VeraCrypt files with UFS1, UFS2, ext4, HAMMER2, ZFS, exFAT, NTFS, XFS, or Btrfs. The test checks the original encryption provider and native filesystem identity on every open. The [ZFS cases](platforms/FREEBSD.md#v01-zfs-file-vaults) also check pool export after each close. The [XFS and Btrfs cases](platforms/FREEBSD.md#v01-xfs-and-btrfs-file-vaults) check release through the live guardian.
@@ -172,6 +181,8 @@ The original report keeps its original failed verdict. Use a new round to build 
 
 ## Plan and dispatch
 
+The following sequence describes a fresh build. For an existing candidate, freeze its manifest with the case selection before SSH. Deploy the matching suite, case inputs and any required product scripts. Verify the supplied package and the current installation in place of the native build steps.
+
 1. Resolve the product and suite revisions to full Git object IDs.
 2. Freeze the merged inventory, recipe digests, fixture manifest, and expected case list.
 3. Write the round manifest locally before the first SSH connection.
@@ -197,15 +208,15 @@ A live or uncertain owner blocks a new job.
 | Phase | Required result |
 | --- | --- |
 | Preflight | Record OS, release, architecture, boot ID, UID, tools, mounts, devices, packages, and current sessions. Verify the host profile. |
-| Capacity | Measure free space for source, cache, fixtures, results, temporary files, and package installation. Record RAM and swap. Reserve the recipe peak plus its minimum free space on each filesystem. |
-| Build | Use the verified source and lockfiles. Compile on the target as the login user. Record compiler paths, versions, flags, native dependency digests, and output hashes. |
+| Capacity | Measure the paths used by the selected stages. Record RAM and swap. Reserve the recipe peak plus its minimum free space on each affected filesystem. |
+| Build | For a fresh build, use the verified source and lockfiles. Compile once on the target as the login user. Record compiler paths, versions, flags, native dependency digests, and output hashes. |
 | Test | Run the build, smoke, product, and regression cases in dependency order. Use one storage case at a time on each host. |
 | Cleanup | Close owned sessions normally. Compare the final inventory with preflight. Retain identified failed fixtures and any uncertain lease. |
 | Collect | Publish host evidence on the host. Copy it to the coordinator. Verify every listed file before report publication. |
 
 Use a fresh Cargo target directory for each product revision and build identity.
 A native build cache requires matching source, target, compiler, flags, upstream inputs, and patches.
-Repeat the required native build commands even when a dependency cache matches.
+In a fresh build qualification, execute the required native build commands even when a dependency cache matches. An existing-candidate test run verifies the saved package without invoking these commands.
 Keep results on a filesystem outside the mounted test fixture.
 Monitor free space during the job. Stop new allocations at the recipe limit.
 
