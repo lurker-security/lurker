@@ -24,6 +24,15 @@ class WaylandWindowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'more than one'):
             owned_wayland_window({'type': 'root', 'nodes': [view, view]}, 25)
 
+    def test_wayland_trace_counts_wall_clock_timestamps(self):
+        trace = (b'[18:39:15.862933] {Default Queue}  -> zwp_virtual_keyboard_v1#5.key(0, 1, 1)\n'
+                 b'[18:39:16.064745] {Default Queue}  -> zwp_virtual_keyboard_v1#5.key(0, 1, 0)\n'
+                 b'[18:39:15.863087] {Default Queue} wl_keyboard#32.key(36, 0, 1, 1)\n'
+                 b'[18:39:16.064928] {Default Queue} wl_keyboard#32.key(37, 0, 1, 0)\n'
+                 b'[18:39:16.065094] {Default Queue} xdg_toplevel#9.close()\n')
+        self.assertEqual(wayland_input_events(trace),
+                         {'keys': [[1, 1], [1, 0]], 'sent': [[1, 1], [1, 0]], 'closes': 1})
+
     def test_wayland_trace_counts_received_keys_and_close_events(self):
         trace = (b'[  91.532] wl_keyboard@8.key(51, 60, 15, 1)\n'
                  b'[  91.671] wl_keyboard#8.key(52, 61, 15, 0)\n'

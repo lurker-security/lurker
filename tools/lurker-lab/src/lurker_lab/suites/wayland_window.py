@@ -33,7 +33,7 @@ def owned_wayland_window(tree, pid):
     return {'id': window['id'], 'pid': pid, 'title': window['name'], 'shell': window['shell'], 'size': [rect['width'], rect['height']]}
 
 
-TRACE_PREFIX = rb'^\[[\d .]+\]\s+(?:\{[^{}\r\n]+\}\s+)?'
+TRACE_PREFIX = rb'^\[(?:[\d .]+|\d{2}:\d{2}:\d{2}\.\d{6})\]\s+(?:\{[^{}\r\n]+\}\s+)?'
 KEY_EVENT = re.compile(TRACE_PREFIX + rb'wl_keyboard[@#](\d+)\.key\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([01])\s*\)$')
 SENT_KEY_EVENT = re.compile(TRACE_PREFIX + rb'->\s+zwp_virtual_keyboard_v1[@#]\d+\.key\(\s*\d+,\s*(\d+),\s*([01])\s*\)$')
 CLOSE_EVENT = re.compile(TRACE_PREFIX + rb'xdg_toplevel[@#]\d+\.close\(\s*\)$')
