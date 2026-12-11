@@ -1,4 +1,4 @@
-"""Own the plain OpenBSD FFSv2 image used by the directory preferences case."""
+"""Own the plain OpenBSD FFS image used by the directory suite."""
 
 import inspect
 
@@ -10,7 +10,7 @@ from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
-from .openbsd_crypto_devices import (FFS2_OFFSET, SUPERBLOCK_SIZE, VNDIOCGET, ffs2_identity, node_identity,
+from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, VNDIOCGET, ffs1_identity, ffs2_identity, node_identity,
                                      raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_crypto_release import openbsd_crypto_released
 from .openbsd_guard import boot_identity, guard_owner, root_directory, root_path
@@ -37,7 +37,7 @@ def openbsd_plain_ffs_label(unit, output, *, partitioned):
     return output
 
 
-def openbsd_plain_ffs_operation(request):
+def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     import fcntl
     import os
     from pathlib import Path
@@ -47,7 +47,7 @@ def openbsd_plain_ffs_operation(request):
     import stat
     import tempfile
 
-    if (platform.system() != 'OpenBSD' or platform.machine() != 'amd64'
+    if (filesystem not in ('ufs1', 'ufs2') or platform.system() != 'OpenBSD' or platform.machine() != 'amd64'
             or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
@@ -125,12 +125,18 @@ def openbsd_plain_ffs_operation(request):
                     or current['root']['device'] != info.st_rdev or current['root']['uid'] != 0
                     or current['source'] != block or current['filesystem'] != 'ffs' or current['readonly']):
                 raise ValueError('OpenBSD plain FFS root differs from its writable native device')
-            filesystem = raw_ffs2_identity(unit, info.st_rdev, provider='vnd')
-            if filesystem['filesystem_bytes'] > (PLAIN_FFS_SECTORS - PLAIN_FFS_OFFSET) * 512:
-                raise ValueError('OpenBSD FFSv2 exceeds its assigned vnode partition')
+            if filesystem == 'ufs1':
+                with raw_node('r' + unit + 'a') as (raw, raw_info):
+                    if os.minor(raw_info.st_rdev) != os.minor(info.st_rdev):
+                        raise ValueError('OpenBSD raw and block device nodes select different partitions')
+                    superblock = ffs1_identity(os.pread(raw, SUPERBLOCK_SIZE, FFS1_OFFSET))
+            else:
+                superblock = raw_ffs2_identity(unit, info.st_rdev, provider='vnd')
+            if superblock['filesystem_bytes'] > (PLAIN_FFS_SECTORS - PLAIN_FFS_OFFSET) * 512:
+                raise ValueError('OpenBSD FFS exceeds its assigned vnode partition')
             if binding() != vnode or mounts() != mounted:
                 raise ValueError('OpenBSD plain FFS identity changed during observation')
-            return {'vnode': vnode, 'mount': current, 'superblock': filesystem}
+            return {'vnode': vnode, 'mount': current, 'superblock': superblock}
 
         claim_path, ready_path, retired_path = (journal / name for name in ('claim.json', 'ready.json', 'retired.json'))
         if action == 'prepare':
@@ -147,6 +153,8 @@ def openbsd_plain_ffs_operation(request):
                 os.close(file)
             claim = {'lock': owner, 'transaction': transaction, 'image': str(image), 'source': source, 'unit': unit,
                      'source_parent': str(journal), 'mountpoint': str(backing), 'underlay': mount_root_metadata(backing.lstat())}
+            if filesystem == 'ufs1':
+                claim['filesystem'] = filesystem
             save_record(claim_path, claim)
             if storage_source_record(image.lstat()) != source or not idle(unit):
                 raise ValueError('OpenBSD image or free vnode changed before attach')
@@ -161,7 +169,8 @@ def openbsd_plain_ffs_operation(request):
             openbsd_plain_ffs_label(unit, native(['/sbin/disklabel', unit]), partitioned=True)
             binding()
             with raw_node('r' + unit + 'a'):
-                native(['/sbin/newfs', '-O', '2', '-S', '512', '-b', '16384', '-f', '2048', '/dev/r' + unit + 'a'])
+                version = '1' if filesystem == 'ufs1' else '2'
+                native(['/sbin/newfs', '-O', version, '-S', '512', '-b', '16384', '-f', '2048', '/dev/r' + unit + 'a'])
             binding()
             block = '/dev/' + unit + 'a'
             native(['/sbin/mount', '-t', 'ffs', block, str(backing)])
@@ -170,6 +179,7 @@ def openbsd_plain_ffs_operation(request):
             unit = claim['unit']
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
                     or claim['source_parent'] != str(journal) or claim['mountpoint'] != str(backing)
+                    or claim.get('filesystem', 'ufs2') != filesystem
                     or re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', unit) is None or retired_path.exists()):
                 raise ValueError('OpenBSD fixture differs from its original vnode transaction')
             block = '/dev/' + unit + 'a'
@@ -229,24 +239,27 @@ def openbsd_plain_ffs_operation(request):
         os.close(descriptor)
 
 
-def administrator_openbsd_plain_ffs_source():
+def administrator_openbsd_plain_ffs_source(filesystem='ufs2'):
+    if filesystem not in ('ufs1', 'ufs2'):
+        raise ValueError('OpenBSD plain FFS requires its assigned native filesystem')
     source = ('import fcntl,json,os,platform,re,stat,struct,sys,time\nfrom pathlib import Path\n'
               'from contextlib import contextmanager\n_probe_children=[]\nVND_QUERY=struct.Struct("@1024siIQ")\n')
     for name in ('OPENBSD_PLAIN_FFS_BASE', 'PLAIN_FFS_BYTES', 'PLAIN_FFS_SECTORS', 'PLAIN_FFS_OFFSET',
-                 'VNDIOCGET', 'FFS2_OFFSET', 'SUPERBLOCK_SIZE'):
+                 'VNDIOCGET', 'FFS1_OFFSET', 'FFS2_OFFSET', 'SUPERBLOCK_SIZE'):
         source += f'{name}={globals()[name]!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_identity, guard_owner,
                  save_record, NativeProbeTimeout, native_query, openbsd_fixture_queries, bsd_active_references,
                  parse_native_mounts, parse_disks, vnode_nodes, storage_source_record, mount_root_metadata,
-                 open_mount_directory, node_identity, raw_node, vnode_backing_identity, ffs2_identity,
+                 open_mount_directory, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
                  raw_ffs2_identity, observe_openbsd_mount, openbsd_crypto_released,
                  openbsd_plain_ffs_label, openbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
+    source += '\nOPENBSD_INNER_FILESYSTEM=' + repr(filesystem) + '\n'
     source += '''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('OpenBSD plain FFS request exceeds its bound')
- print(json.dumps(openbsd_plain_ffs_operation(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(openbsd_plain_ffs_operation(load_json(raw),filesystem=OPENBSD_INNER_FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
 except Exception as error:
  print(json.dumps({'schema':1,'status':'refused','problem':str(error)},sort_keys=True),flush=True)
  raise SystemExit(1)
