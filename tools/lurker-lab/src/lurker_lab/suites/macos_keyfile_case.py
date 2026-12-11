@@ -65,6 +65,8 @@ def exfat_payload(mountpoint, device, *, write):
 
 
 class MacVeraCryptKeyfile(MacImageLifecycle):
+    include_volume_uuid = False
+
     def __init__(self, case, inputs, state):
         super().__init__(case, inputs, state, 'veracrypt')
         self.source = self.source.with_name('vault.hc')
@@ -96,7 +98,8 @@ class MacVeraCryptKeyfile(MacImageLifecycle):
             raise ValueError('VeraCrypt source changed its original private file identity')
         listing = self.listing(label + '-engine', cleanup=cleanup)
         details = self.native(label + '-diskutil', [DISKUTIL, 'info', '-plist', self.mountpoint], cleanup=cleanup)
-        volume = mounted_exfat_volume(listing, self.baseline, str(self.source), self.mountpoint, details)
+        volume = mounted_exfat_volume(listing, self.baseline, str(self.source), self.mountpoint, details,
+                                      include_uuid=self.include_volume_uuid)
         if {volume['device'], volume['parent']} & set(self.before['disks']['all']):
             raise ValueError('VeraCrypt test volume overlaps a pre-existing disk')
         with held_image_mount(self.mountpoint, volume['device']):

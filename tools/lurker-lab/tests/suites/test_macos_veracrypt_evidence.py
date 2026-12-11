@@ -13,15 +13,26 @@ class MacVeraCryptEvidenceTests(unittest.TestCase):
         self.details = {'MountPoint': self.target, 'DeviceNode': '/dev/disk4s1', 'ParentWholeDisk': 'disk4',
                         'FilesystemType': 'exfat', 'WritableVolume': True}
 
-    def observe(self, listing=None, before=None, details=None):
+    def observe(self, listing=None, before=None, details=None, *, include_uuid=False):
         return mounted_exfat_volume(veracrypt_listing(0, self.output) if listing is None else listing,
                                     [] if before is None else before, self.source, self.target,
-                                    plistlib.dumps(self.details if details is None else details))
+                                    plistlib.dumps(self.details if details is None else details), include_uuid=include_uuid)
 
     def test_original_path_and_native_partition_identity_match(self):
         self.assertEqual(self.observe(), {'device': 'disk4s1', 'parent': 'disk4', 'mountpoint': self.target})
         self.assertEqual(veracrypt_listing(1, b'Error: No volumes mounted.\n'), [])
         self.assertEqual(veracrypt_listing(0, b''), [])
+
+    def test_reopen_identity_requires_native_volume_uuid_and_ownership_policy(self):
+        uuid = '555E4CC2-C3B2-3D87-B241-C118591A6050'
+        details = self.details | {'VolumeUUID': uuid, 'GlobalPermissionsEnabled': False}
+        self.assertEqual(self.observe(details=details, include_uuid=True),
+                         self.observe() | {'uuid': uuid.lower(), 'permissions': False})
+        self.assertEqual(self.observe(details=details), self.observe())
+        for change in ({'VolumeUUID': ''}, {'VolumeUUID': '00000000-0000-0000-0000-000000000000'},
+                       {'GlobalPermissionsEnabled': 0}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.observe(details=details | change, include_uuid=True)
 
     def test_profile_keeps_only_public_fields_for_the_requested_source(self):
         observed = (self.output + b'Encryption Algorithm: AES\nKDF: HMAC-SHA-512\n'
