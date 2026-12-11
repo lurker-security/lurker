@@ -1,7 +1,21 @@
 # Native build and installation cases
 
-Run these cases on each of the eleven hosts. Use the frozen checkout and the selected host recipe.
+Run B01–B06 when qualifying a build on each of the eleven hosts. Use the frozen checkout and the selected host recipe.
 Give each case its own receipt. Use the installed release for all subsequent product cases.
+
+## Candidate reuse across runs
+
+Build one native release package per candidate and target profile. Install it once for the selected cases on that host. Use the same installed files for ordinary vault cases, failure tests and recovery tests. Give independent cases fresh fixtures. A crash or a full fixture requires recovery of that fixture. A new test attempt or a change to the test script alone does not require a new Lurker build.
+
+The current storage pilots share a package within one run. The following requirements extend that behavior to later runs. The general runner still needs this implementation.
+
+1. Keep the verified native package (or Mac DMG) and its build and installation records outside temporary build and test directories. Record the product commit and tree, target OS release and architecture, build profile and inputs, package SHA-256, and the installed file manifest. Identify the producing run and host. Retain the package when B06 restores the initial installation.
+2. For a later test run, select that package explicitly. Check its bytes against the trusted producing record and the requested product and target. Check the current host and the runtime prerequisites for the selected cases. Record the current suite revision independently. A version string, Git commit or matching CLI alone cannot identify the complete installed release.
+3. Under the host lock, verify an existing installation against the recorded package manifest. Include the CLI, helper, private backends and any other files required by the package profile. Apply the native ownership, permissions and signature checks that protect execution. If installation is needed, use the verified package and the existing native install and restore procedure. Preserve a matching pre-existing installation. Restore any package state changed by the run after the cases release their resources.
+4. If package identity, installed state or target compatibility cannot be verified, stop the affected cases and record the reason. Never substitute a local executable, select a different package, or silently rebuild. Reserve disk space for the operations actually selected. Apply the release-build space estimate only when a release build will run.
+5. Request a fresh build when qualifying a new product revision, target or build configuration, or when testing the build process itself. A test of an existing release continues to identify the exact original package even if a newer compiler is available. Record current runtime or fixture differences when comparing repeat runs.
+
+## Build stages and capacity
 
 Measure free space before checkout and before each case. Use the paths for that stage.
 Add the additional allocations for paths on the same filesystem. Add one 256 MiB reserve per filesystem.
@@ -197,7 +211,7 @@ Retain the machine lock when a preparation child or its intent remains unresolve
 Before removal, inspect Linux executable paths, process maps, and open descriptors for candidate references.
 Bind each process observation to its native start identity. Refuse an unreadable inventory.
 Use normal process close. Do not terminate an active process to make a package removal pass.
-Run installed cases only after B05 records the verified administrator-owned payload.
+Run installed cases only after the native checks verify the administrator-owned payload. B05 supplies this evidence for a fresh package. For a later run, follow [candidate reuse across runs](#candidate-reuse-across-runs).
 Inert package controls give no product or backend qualification credit.
 
 Use `rpm_install.py` for RPM installation and the B06 lifecycle.
