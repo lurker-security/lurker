@@ -737,7 +737,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 43)
+        self.assertEqual(len(routes), len(hosts) + 45)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
                          {'ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs', 'zfs', 'xfs', 'btrfs'})
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},

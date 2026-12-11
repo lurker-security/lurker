@@ -4,6 +4,7 @@ from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS
 from .catalog import assertion, key_for
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
+from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
 from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
 from .payload_spec import storage_sources
 
@@ -65,8 +66,8 @@ def openbsd_raid1c_lifecycle_recipe():
 
 
 def openbsd_raid1c_storage_recipe(filesystem):
-    if filesystem not in ('ufs1', 'ufs2'):
-        raise ValueError('RAID1C V01 requires an assigned FFS version')
+    if filesystem not in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS):
+        raise ValueError('RAID1C V01 requires an assigned native filesystem')
     recipe = openbsd_raid1c_metadata_recipe()
     recipe.update(id='V01', key=recipe['key'].replace('/V09/raid1c/ufs2/', f'/V01/raid1c/{filesystem}/'),
                   timeout_seconds=2400)

@@ -392,7 +392,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host == 'openbsd':
                 additions.extend(bsd_file_lifecycle_recipe(host, filesystem=kind) for kind in OPENBSD_EXCHANGE_TOOLS)
                 additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=kind) for kind in OPENBSD_EXCHANGE_TOOLS)
-                additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
+                additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS))
             if host == 'dragonflybsd':
                 additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)
                 additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)

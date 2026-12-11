@@ -1,7 +1,8 @@
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.suites.openbsd_raid1c_observer import administrator_raid1c_observer_source, observe_raid1c, raid1c_status
+from lurker_lab.suites.openbsd_raid1c_observer import (administrator_raid1c_observer_source, observe_raid1c,
+                                                      raid1c_exchange_disk, raid1c_status)
 
 
 LISTING = """Volume      Status               Size Device
@@ -55,6 +56,33 @@ class OpenBSDRaid1cObserverTests(unittest.TestCase):
                         LISTING.replace('1 Online           66838528', '1 Online           1000')):
             with self.subTest(listing=listing), self.assertRaises(ValueError):
                 raid1c_status(listing, 'sd1')
+
+    def test_exchange_disk_requires_both_original_vnodes_in_their_original_slots(self):
+        original = {'0': {'source': {'device': 4, 'inode': 111}}, '1': {'source': {'device': 4, 'inode': 222}}}
+        other = LISTING.split('\n', 1)[1].replace('sd1', 'sd2').replace('vnd0', 'vnd2').replace('vnd1', 'vnd3')
+        facts = {'vnd0': 111, 'vnd1': 222, 'vnd2': 333, 'vnd3': 444}
+        with patch('lurker_lab.suites.openbsd_raid1c_observer.vnode_backing_identity',
+                   side_effect=lambda unit: {'source_device': 4, 'source_inode': facts[unit]}):
+            self.assertEqual(raid1c_exchange_disk(LISTING + other, original), 'sd1')
+            with self.assertRaisesRegex(ValueError, 'both original FUSE members'):
+                raid1c_exchange_disk(LISTING, {'0': original['1'], '1': original['0']})
+            with self.assertRaisesRegex(ValueError, 'one RAID1C disk'):
+                raid1c_exchange_disk(LISTING + LISTING.split('\n', 1)[1].replace('sd1', 'sd2'), original)
+
+    def test_exchange_observer_is_admitted_only_for_a_complete_v01_pair(self):
+        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-v01-abcdefgh/mnt', 'members': {'0': {}, '1': {}}}
+        for filesystem in ('ntfs', 'exfat'):
+            source = administrator_raid1c_observer_source(filesystem)
+            compile(source, f'OpenBSD RAID1C {filesystem} authority', 'exec')
+            with patch('lurker_lab.suites.openbsd_raid1c_observer.observe_openbsd_mount',
+                       side_effect=RuntimeError('native mount check reached')) as mount:
+                with self.assertRaisesRegex(ValueError, 'private test mount'):
+                    observe_raid1c(request | {'path': '/tmp/lurker-o01-abcdefgh/mnt'}, filesystem=filesystem)
+                with self.assertRaisesRegex(ValueError, 'member identities'):
+                    observe_raid1c(request | {'members': {'0': {}}}, filesystem=filesystem)
+                mount.assert_not_called()
+                with self.assertRaisesRegex(RuntimeError, 'native mount check reached'):
+                    observe_raid1c(request, filesystem=filesystem)
 
     def test_degraded_array_has_one_online_vnode_and_one_empty_offline_slot(self):
         self.assertEqual(raid1c_status(DEGRADED, 'sd1', degraded=True),

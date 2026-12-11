@@ -1,4 +1,4 @@
-"""Bind the original RAID1C members to the mounted OpenBSD FFS device."""
+"""Bind the original RAID1C members to the mounted OpenBSD device."""
 
 import inspect
 import os
@@ -7,10 +7,14 @@ import re
 import stat
 import subprocess
 
+from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_loop_identity import storage_source_record
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import open_mount_directory
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity,
                                      node_identity, raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
+from .openbsd_exchange_filesystem import (OPENBSD_EXCHANGE_TOOLS, openbsd_exchange_extent, openbsd_exchange_filesystem,
+                                         openbsd_exchange_writer)
 from .openbsd_guard import root_path
 from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
 
@@ -44,14 +48,34 @@ def raid1c_status(output, disk, *, degraded=False):
     return {'disk': disk, 'volume_bytes': volume_bytes, 'members': result}
 
 
+def raid1c_exchange_disk(output, members):
+    rows = [line.split() for line in output.splitlines() if line.strip()]
+    if not rows or rows[0] != ['Volume', 'Status', 'Size', 'Device']:
+        raise ValueError('Native bioctl did not report the RAID1C controller inventory')
+    disks = []
+    for row, first, second in zip(rows[1:], rows[2:], rows[3:]):
+        if len(row) != 6 or row[0] != 'softraid0' or row[2] != 'Online' or row[5] != 'RAID1C':
+            continue
+        packet = '\n'.join(' '.join(line) for line in (rows[0], row, first, second))
+        chain = raid1c_status(packet, row[4])
+        observed = {slot: vnode_backing_identity(member['unit']) for slot, member in chain['members'].items()}
+        if all((vnode['source_device'], vnode['source_inode'])
+               == (members[slot]['source']['device'], members[slot]['source']['inode']) for slot, vnode in observed.items()):
+            disks.append(chain['disk'])
+    if len(disks) != 1:
+        raise ValueError('OpenBSD cannot bind one RAID1C disk to both original FUSE members')
+    return disks[0]
+
+
 def observe_raid1c(request, *, filesystem='ufs2'):
-    if (filesystem not in {'ufs1', 'ufs2'} or not isinstance(request, dict)
+    exchange = filesystem in OPENBSD_EXCHANGE_TOOLS
+    if (filesystem not in {'ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS} or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'path', 'members'}):
         raise ValueError('RAID1C observation requires an exact native fixture')
     members = request['members']
     path = request['path']
     scope = re.fullmatch(r'/tmp/lurker-(o0[12]|v0[14569])-[a-z0-9_]{8}/mnt', path) if isinstance(path, str) else None
-    if scope is None or (filesystem == 'ufs1' and scope[1] != 'v01') or not isinstance(members, dict):
+    if scope is None or (filesystem != 'ufs2' and scope[1] != 'v01') or not isinstance(members, dict):
         raise ValueError('RAID1C observation requires its private test mount and member pair')
     degraded = scope[1] == 'o02' and len(members) == 1
     if (degraded and set(members) not in ({'0'}, {'1'})) or (not degraded and set(members) != {'0', '1'}):
@@ -59,23 +83,34 @@ def observe_raid1c(request, *, filesystem='ufs2'):
     mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
     owner = request['lock']
     mount = observe_openbsd_mount(mount_request)
-    source = re.fullmatch(r'/dev/(sd(?:0|[1-9][0-9]{0,4}))a', mount['source'])
-    if (source is None or mount['filesystem'] != 'ffs' or mount['readonly'] is not False
+    if (mount['filesystem'] != ('fuse' if exchange else 'ffs') or mount['readonly'] is not False
             or mount['root']['uid'] != owner['uid']):
-        raise ValueError('RAID1C requires the original writable login-user FFS mount')
-    disk = source[1]
-    block = os.lstat(mount['source'])
-    if (not stat.S_ISBLK(block.st_mode) or block.st_uid != 0 or block.st_mode & 0o022
-            or block.st_rdev != mount['root']['device']):
-        raise ValueError('RAID1C mount differs from its native block provider')
-    bioctl = root_path('/sbin/bioctl')
+        raise ValueError('RAID1C requires the original writable login-user mount')
 
-    def native_chain():
-        packet = subprocess.run([str(bioctl), '-i', disk], stdin=subprocess.DEVNULL,
-                                capture_output=True, timeout=15, check=True)
+    def native(argv):
+        root_path(argv[0])
+        packet = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=True)
         if packet.stderr or len(packet.stdout) > 65536:
             raise ValueError('RAID1C native control output is unavailable')
-        chain = raid1c_status(packet.stdout.decode('ascii', 'strict'), disk, degraded=degraded)
+        return packet.stdout.decode('ascii', 'strict')
+
+    if exchange:
+        if mount['source'] != 'fusefs':
+            raise ValueError('RAID1C exchange mount lacks its native FUSE source')
+        disk = raid1c_exchange_disk(native(['/sbin/bioctl', '-i', 'softraid0']), members)
+    else:
+        source = re.fullmatch(r'/dev/(sd(?:0|[1-9][0-9]{0,4}))a', mount['source'])
+        if source is None:
+            raise ValueError('RAID1C FFS mount lacks its native softraid partition')
+        disk = source[1]
+    provider = '/dev/' + disk + 'a'
+    block = os.lstat(provider)
+    if (not stat.S_ISBLK(block.st_mode) or block.st_uid != 0 or block.st_mode & 0o022
+            or not exchange and block.st_rdev != mount['root']['device']):
+        raise ValueError('RAID1C mount differs from its native block provider')
+
+    def native_chain():
+        chain = raid1c_status(native(['/sbin/bioctl', '-i', disk]), disk, degraded=degraded)
         natives = {}
         for index, member in zip(sorted(members), chain['members'].values(), strict=True):
             record = members[index]
@@ -106,26 +141,34 @@ def observe_raid1c(request, *, filesystem='ufs2'):
         return chain | {'vnodes': natives, **({'degraded': True} if degraded else {})}
 
     chain = native_chain()
-    read_superblock = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
-    facts = read_superblock(disk, block.st_rdev)
+    details = {}
+    if exchange:
+        details = openbsd_exchange_filesystem(filesystem, provider, path, owner['uid'], mount['root']['gid'],
+                                              chain['volume_bytes'], native)
+        facts = details.pop('filesystem')
+    else:
+        read_superblock = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
+        facts = read_superblock(disk, block.st_rdev)
     if (not 0 < facts['filesystem_bytes'] <= chain['volume_bytes']
             or observe_openbsd_mount(mount_request) != mount or native_chain() != chain
-            or node_identity(os.lstat(mount['source'])) != node_identity(block)):
+            or node_identity(os.lstat(provider)) != node_identity(block)):
         raise ValueError('RAID1C native volume, filesystem or members changed during observation')
-    return {'mount': mount, 'filesystem': facts, 'array': chain}
+    return {'mount': mount, 'filesystem': facts, 'array': chain} | ({'exchange': details} if exchange else {})
 
 
 def administrator_raid1c_observer_source(filesystem='ufs2'):
-    if filesystem not in {'ufs1', 'ufs2'}:
-        raise ValueError('RAID1C observer requires an assigned native FFS version')
+    if filesystem not in {'ufs1', 'ufs2', *OPENBSD_EXCHANGE_TOOLS}:
+        raise ValueError('RAID1C observer requires an assigned native filesystem')
     source = administrator_mount_source().rsplit('\ntry:\n', 1)[0] + '\n'
     source += ('from contextlib import contextmanager\nfrom pathlib import Path\n'
                'import os,platform,re,stat,struct,subprocess,fcntl\n'
                f'FFS1_OFFSET={FFS1_OFFSET}\nFFS2_OFFSET={FFS2_OFFSET}\nSUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\nFILESYSTEM={filesystem!r}\n'
+               f'OPENBSD_EXCHANGE_TOOLS={OPENBSD_EXCHANGE_TOOLS!r}\n'
                'VND_QUERY=struct.Struct("@1024siIQ")\nVNDIOCGET=0xc0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3\n')
     functions = (storage_source_record, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
-                 raw_ffs1_identity, raw_ffs2_identity,
-                 raid1c_status, observe_raid1c)
+                 raw_ffs1_identity, raw_ffs2_identity, decode_exfat_boot_sector, decode_ntfs_boot_sector,
+                 openbsd_exchange_extent, openbsd_exchange_filesystem, openbsd_exchange_writer,
+                 raid1c_status, raid1c_exchange_disk, observe_raid1c)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
 try:

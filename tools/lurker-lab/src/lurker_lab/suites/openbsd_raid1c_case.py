@@ -17,6 +17,7 @@ from .installed_helper import installed_package_unchanged
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mount_probe import case_mount_probe
+from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS, require_openbsd_exchange_tools
 from .openbsd_guard import administrator_python, root_path
 from .openbsd_mount import administrator_mount_source
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
@@ -57,6 +58,8 @@ class OpenBSDRaid1c:
         self.case, self.inputs, self.identity, self.package, self.owner = case, inputs, identity, package, owner
         self.archive = archive
         self.filesystem = expected['parameters'].get('filesystem', 'ufs2')
+        if self.filesystem in OPENBSD_EXCHANGE_TOOLS:
+            require_openbsd_exchange_tools(case, self.filesystem)
         self.binary = installed_candidate(case, package)
         try:
             self.sudo = [str(root_path(identity.sudo, single=True)), '-n', '--']
@@ -333,9 +336,10 @@ class OpenBSDRaid1c:
             original_fs = facts
             verify_bsd_vault_payload(self, phase, mount, payloads)
             if phase == 'write':
-                verify_bsd_vault_namespace(self, mount, payloads, 'raid1c-namespace')
+                verify_bsd_vault_namespace(self, mount, payloads, 'raid1c-namespace', inner_filesystem=self.filesystem)
             if phase == 'verify':
-                verify_bsd_vault_access(self, mount, payloads)
+                modes = (0o100600, 0o100700) if self.filesystem in OPENBSD_EXCHANGE_TOOLS else (0o100600,)
+                verify_bsd_vault_access(self, mount, payloads, file_modes=modes)
             case.check(phase + '-volume-before-close', self.observe_open(phase + '-before-close') == snapshot
                        and self.probe.read_mount(self.mountpoint) == mount)
             self.close(phase + '-closed', phase + '-close-exit', phase + '-resources-released')
