@@ -14,12 +14,16 @@ from lurker_lab.suites.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FIL
 from lurker_lab.suites.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
 from lurker_lab.suites.freebsd_guardian_file import guardian_case_key, guardian_file_checks
 from lurker_lab.suites.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
-from lurker_lab.suites.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, freebsd_geli_partition_binding,
-                                                       freebsd_guardian_storage_case, freebsd_guardian_storage_recipe)
+from lurker_lab.suites.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION,
+                                                       freebsd_guardian_storage_case, freebsd_guardian_storage_recipe,
+                                                       freebsd_partition_storage_binding)
+from lurker_lab.suites.freebsd_ufs2_identity import freebsd_ufs2_identity
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps
 from lurker_lab.suites.worker import required_capabilities, required_tools
+from lurker_lab.suites.veracrypt_listing import PROFILE_FIELDS, expected_veracrypt_profile
 from test_freebsd_geli_identity import LISTING as GELI_LISTING
+from test_freebsd_ufs2_identity import LISTING as UFS_LISTING
 
 
 class FreeBSDGuardianFileTests(unittest.TestCase):
@@ -67,25 +71,31 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         registered = supported_operations("freebsd")
         catalog, rows = development_catalog(["freebsd"], "1" * 64, registered, suite="freebsd-device-storage")
         planned = [row for row in rows if row["id"] == "V01"]
-        self.assertEqual(len(rows), 23)
-        self.assertEqual(len(planned), 15)
+        self.assertEqual(len(rows), 30)
+        self.assertEqual(len(planned), 22)
         self.assertEqual({row["key"] for row in planned},
                          {freebsd_guardian_storage_recipe(backend, filesystem, source)["key"]
                           for backend in ("geli", "veracrypt") for filesystem in ("xfs", "btrfs")
                           for source in ("file", "device")}
-                         | {f"freebsd/V01/geli/{kind}/inner/device/mixed/cli/passphrase/aes/default"
+                         | {f"freebsd/V01/{backend}/{kind}/inner/device/mixed/cli/passphrase/aes/default"
+                            for backend in ("geli", "veracrypt")
                             for kind in ("ufs1", "ufs2", "ext4", "hammer2", "exfat", "ntfs", "zfs")})
         for row in (item for item in planned if "/device/" in item["key"]):
             recipe = catalog["recipes"][row["recipe_sha256"]]
             self.assertEqual(recipe["fixture"], "assigned-gpt-partition")
             self.assertIn("created-original-partition", row["assertions"])
-            native = recipe["operation"] == GELI_PARTITION_OPERATION
+            native = recipe["operation"] in {GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION}
             filesystem = recipe["parameters"]["filesystem"]
-            route = "geli-ufs" if filesystem in ("ufs1", "ufs2") else "geli-" + filesystem
+            backend = recipe["parameters"]["backend"]
+            route = backend + "-" + ("ufs" if filesystem in ("ufs1", "ufs2") else filesystem)
             self.assertIn(f"verify-{route}-close-proven" if native else "verify-guardian-close-proven", row["assertions"])
-            capabilities = {"fuse.device-access"} if filesystem in ("exfat", "ntfs") else set()
+            capabilities = {"fuse.device-access"} if filesystem in ("exfat", "ntfs") or backend == "veracrypt" else set()
             self.assertEqual(required_capabilities(recipe), capabilities if native else {"host.freebsd-guardian", "fuse.device-access"})
             self.assertEqual(required_tools(recipe), {"python", "cc"})
+            if recipe["operation"] == VERACRYPT_PARTITION_OPERATION:
+                checks = row["assertions"]
+                self.assertLess(checks.index("original-headers-captured"), checks.index("write-original-" + route + "-mount"))
+                self.assertLess(checks.index("verify-released"), checks.index("original-headers-preserved"))
 
     def test_guardian_storage_does_not_stage_a_device_without_a_partition_assignment(self):
         recipe = freebsd_guardian_storage_recipe("geli", "btrfs", "device")
@@ -99,7 +109,7 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
             case.block.assert_called_once_with("device", {"capability": "assigned-freebsd-gpt-partition"})
             lifecycle.assert_not_called()
 
-    def test_native_ufs_administrator_request_requires_its_geli_partition_and_storage_action(self):
+    def test_native_ufs_administrator_request_requires_its_original_partition_and_storage_action(self):
         device = {"kind": "guest-disk", "serial": "test-disk", "bytes": 3 << 30, "transport": "virtio",
                   "partition_uuid": "45821ceb-2be0-4e8c-816f-14f53baf9a40"}
         request = {"owner": {"uid": 1001}, "transaction": "a" * 32, "backend": "geli", "filesystem": "ufs1",
@@ -108,7 +118,8 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
                    "action": "prepare-storage", "assignments": [device]}
         with patch("lurker_lab.suites.freebsd_guardian_file_admin.guard_owner", return_value=request["owner"]):
             self.assertEqual(guardian_file_request(request), request["owner"])
-            for changed in ({"assignments": []}, {"backend": "veracrypt"}, {"action": "run"}, {"guardian_sha256": "e" * 64}):
+            self.assertEqual(guardian_file_request(request | {"backend": "veracrypt"}), request["owner"])
+            for changed in ({"assignments": []}, {"backend": "cgd"}, {"action": "run"}, {"guardian_sha256": "e" * 64}):
                 with self.subTest(changed=changed), self.assertRaises(ValueError):
                     guardian_file_request(request | changed)
 
@@ -127,17 +138,39 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         struct.pack_into('<II', header, 0x5c, 4, 0x40)
         packet = {'provider': provider, 'mount_source': provider, 'mountpoint': target, 'native_filesystem': 'ext2fs',
                   'native_fsid': 'aa' * 8, 'geom': listing, 'filesystem_facts': {'header': header.hex()}}
-        bound = freebsd_geli_partition_binding(packet, source, target, 'ext4', partition)
+        bound = freebsd_partition_storage_binding(packet, source, target, 'ext4', partition, backend='geli')
         self.assertEqual(bound['provider_bytes'], extent)
         self.assertEqual(bound['inner']['filesystem_bytes'], extent)
         for changed in ({'provider': '/dev/vtbd2p2.eli'}, {'mount_source': '/dev/vtbd2p2.eli'},
                         {'native_filesystem': 'fusefs'}, {'mountpoint': target + '-other'}):
-            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, 'original GELI session'):
-                freebsd_geli_partition_binding(packet | changed, source, target, 'ext4', partition)
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, 'original partition session'):
+                freebsd_partition_storage_binding(packet | changed, source, target, 'ext4', partition, backend='geli')
         struct.pack_into('<I', header, 0x04, extent // 4096 - 1)
         with self.assertRaisesRegex(ValueError, 'extent'):
-            freebsd_geli_partition_binding(packet | {'filesystem_facts': {'header': header.hex()}},
-                                           source, target, 'ext4', partition)
+            freebsd_partition_storage_binding(packet | {'filesystem_facts': {'header': header.hex()}},
+                                              source, target, 'ext4', partition, backend='geli')
+
+    def test_veracrypt_partition_ufs_checks_the_original_md_vnode_and_physical_extent(self):
+        source, provider, target = Path('/dev/vtbd2p1'), '/dev/md7', '/var/db/lurker-lab/test/plain/mount'
+        partition = {'length_bytes': (3 << 30) + 512}
+        extent = partition['length_bytes'] - (256 << 10)
+        backing = {'device': 41, 'inode': 44, 'mode': 0o100600, 'uid': 0, 'gid': 0, 'links': 1, 'bytes': extent}
+        geom = (f'Geom name: md7\nProviders:\n1. Name: md7\nMediasize: {extent}\nSectorsize: 512\n'
+                f'Mode: r1w1e1\ntype: vnode\naccess: read-write\nlength: {extent}\nident: MD-DEV41-INO44\nunit: 7\n')
+        profile = expected_veracrypt_profile('aes')
+        engine = f'Volume: {source}\nVirtual Device: {provider}\n' + '\n'.join(
+            f'{name}: {profile[key]}' for name, key in PROFILE_FIELDS.items())
+        listing = UFS_LISTING.replace('size\t131071', f'size\t{extent // 4096}')
+        fsid = freebsd_ufs2_identity(listing, extent, partition=True, veracrypt=True)['mount_id'].removeprefix('fsid:')
+        packet = {'provider': provider, 'mount_source': provider, 'mountpoint': target, 'native_filesystem': 'ufs',
+                  'native_fsid': fsid, 'geom': geom, 'engine': engine, 'md_backing': backing,
+                  'filesystem_facts': {'superblock': listing}}
+        bound = freebsd_partition_storage_binding(packet, source, target, 'ufs2', partition, backend='veracrypt')
+        self.assertEqual((bound['provider_bytes'], bound['veracrypt_profile']), (extent, profile))
+        for changed in ({'geom': geom.replace('INO44', 'INO43')}, {'md_backing': backing | {'bytes': extent + 512}},
+                        {'engine': engine.replace(str(source), '/dev/vtbd2p2')}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                freebsd_partition_storage_binding(packet | changed, source, target, 'ufs2', partition, backend='veracrypt')
 
     def test_each_original_marker5_session_must_supply_terminal_proof(self):
         request = {"backend": "geli", "filesystem": "btrfs", "product_commit": "1" * 40, "cli_sha256": "2" * 64,

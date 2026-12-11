@@ -47,6 +47,18 @@ class FreeBSDUfs2IdentityControls(unittest.TestCase):
             with self.subTest(size=size, partition=selected), self.assertRaises(ValueError):
                 freebsd_ufs2_identity(listing, size, partition=selected)
 
+    def test_veracrypt_partition_matches_the_last_complete_ufs_fragment(self):
+        extent = 3 * 1024**3 + 512 - 2 * 128 * 1024
+        count = extent // 4096
+        listing = LISTING.replace('size\t131071', f'size\t{count}')
+        observed = freebsd_ufs2_identity(listing, extent, partition=True, veracrypt=True)
+        self.assertEqual((observed['bytes'], observed['fragments']), (extent, count))
+        for size in (extent + 4096, extent - 1):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                freebsd_ufs2_identity(listing, size, partition=True, veracrypt=True)
+        with self.assertRaises(ValueError):
+            freebsd_ufs2_identity(listing, extent, partition=True)
+
     def test_plain_ufs2_requires_the_full_memory_disk_and_its_own_superblock_geometry(self):
         plain = LISTING.replace('size\t131071', 'size\t131072')
         observed = freebsd_ufs2_identity(plain, 536870912, plain=True)

@@ -313,7 +313,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, source)
                              for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_GUARDIAN_FILESYSTEMS
                              for source in ('file', 'device'))
-            additions.extend(freebsd_guardian_storage_recipe('geli', filesystem, 'device') for filesystem in FREEBSD_NATIVE_PARTITIONS)
+            additions.extend(freebsd_guardian_storage_recipe(backend, filesystem, 'device')
+                             for backend in FREEBSD_GUARDIAN_BACKENDS for filesystem in FREEBSD_NATIVE_PARTITIONS)
         if suite == "openbsd":
             additions.append(openbsd_cryfs_recipe())
             additions.extend((openbsd_raid1c_lifecycle_recipe(), openbsd_raid1c_input_refusal_recipe()))

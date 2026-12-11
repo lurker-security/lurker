@@ -43,9 +43,9 @@ def guardian_file_request(request):
             or request["action"] not in ("run", "retire", *STORAGE_ACTIONS)):
         raise ValueError("guardian test requires its original case and action")
     native_partition = request["filesystem"] in NATIVE_PARTITIONS
-    if native_partition and (request["action"] not in STORAGE_ACTIONS or request["backend"] != "geli"
+    if native_partition and (request["action"] not in STORAGE_ACTIONS
                              or "assignments" not in request or request["guardian_sha256"] is not None):
-        raise ValueError("native storage requires its original assigned GELI storage request")
+        raise ValueError("native storage requires its original assigned partition request")
     if request["action"] == "verify-storage-partition" and "assignments" not in request:
         raise ValueError("guardian storage partition verification requires site assignments")
     lengths = {"transaction": 32, "product_commit": 40, "tools_sha256": 64, "cli_sha256": 64}

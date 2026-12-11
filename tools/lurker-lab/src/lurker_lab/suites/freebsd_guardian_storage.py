@@ -1,4 +1,4 @@
-"""Exercise FreeBSD V01 on guardian mounts and native GELI partitions."""
+"""Exercise FreeBSD V01 on guardian mounts and native partition filesystems."""
 
 import hashlib
 import os
@@ -26,6 +26,7 @@ from .freebsd_guardian_file_admin import (CLI, FILE_SIZES, FIXTURE_ROOT, GUARDIA
                                           administrator_guardian_file_source)
 from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_geli_profile import read_geli_smoke_profile
+from .freebsd_md_identity import freebsd_md_identity
 from .freebsd_state import assigned_partition_restored, storage_restored
 from .freebsd_storage_smoke import require_freebsd_filesystem_tools
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
@@ -48,29 +49,35 @@ from .veracrypt_listing import expected_veracrypt_profile, veracrypt_listing
 
 OPERATION = 'freebsd-guardian-storage'
 GELI_PARTITION_OPERATION = 'freebsd-geli-partition-storage'
+VERACRYPT_PARTITION_OPERATION = 'freebsd-veracrypt-partition-storage'
 
 
-def freebsd_vault_route(filesystem):
+def freebsd_vault_route(backend, filesystem):
     if filesystem not in NATIVE_PARTITIONS:
         return 'guardian'
-    return 'geli-ufs' if NATIVE_PARTITIONS[filesystem] == 'ufs' else 'geli-' + filesystem
+    return backend + '-' + ('ufs' if NATIVE_PARTITIONS[filesystem] == 'ufs' else filesystem)
 
 
 def freebsd_guardian_storage_recipe(backend, filesystem, source='file'):
     native_partition = filesystem in NATIVE_PARTITIONS
+    veracrypt_partition = native_partition and backend == 'veracrypt'
     if native_partition:
-        if (backend, source) != ('geli', 'device'):
-            raise ValueError('native storage requires an assigned GELI partition')
-        key = f'freebsd/V01/geli/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
+        if backend not in {'geli', 'veracrypt'} or source != 'device':
+            raise ValueError('native storage requires an assigned partition')
+        key = f'freebsd/V01/{backend}/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
+        operation = VERACRYPT_PARTITION_OPERATION if veracrypt_partition else GELI_PARTITION_OPERATION
     else:
         key = guardian_case_key(backend, filesystem, source).replace('/F02/', '/V01/')
-    route = freebsd_vault_route(filesystem)
+        operation = OPERATION
+    route = freebsd_vault_route(backend, filesystem)
     device = source == 'device'
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable',
                                            'session-baseline-readable', 'pinned-inputs-match', 'fixture-prepared',
                                            'create-terminal-protocol')]
     checks.extend((assertion('create-exit', 0), assertion('created-original-partition' if device else 'created-source-owned'),
                    assertion('create-left-no-attachment')))
+    if veracrypt_partition:
+        checks.append(assertion('original-headers-captured'))
     for phase in ('write', 'append', 'verify'):
         checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
                        assertion(f'{phase}-original-{route}-mount')))
@@ -82,9 +89,11 @@ def freebsd_guardian_storage_recipe(backend, filesystem, source='file'):
         if phase == 'verify':
             checks.extend(assertion(name) for name in BSD_FILE_ASSERTIONS)
         checks.extend(assertion(phase + suffix) for suffix in ('-volume-before-close', f'-{route}-close-proven', '-released'))
+    if veracrypt_partition:
+        checks.append(assertion('original-headers-preserved'))
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'cleanup-complete'))
     return {'schema': 1, 'key': key, 'id': 'V01', 'host': 'freebsd', 'suite': 'storage',
-            'operation': GELI_PARTITION_OPERATION if native_partition else OPERATION,
+            'operation': operation,
             'artifact_kind': 'installed', 'timeout_seconds': 2700, 'requires': [key_for('freebsd', 'B05')],
             'fixture': 'assigned-gpt-partition' if device else 'private-files',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
@@ -92,17 +101,29 @@ def freebsd_guardian_storage_recipe(backend, filesystem, source='file'):
                            **({'assigned_partition': True} if device else {})}, 'assertions': checks}
 
 
-def freebsd_geli_partition_binding(packet, source, target, filesystem, partition):
+def freebsd_partition_storage_binding(packet, source, target, filesystem, partition, *, backend):
     value = dict(packet)
-    geom = freebsd_geli_identity(value.pop('geom'), source.name, partition['length_bytes'], partition=True,
-                                 encrypted_sector_bytes=4096)
+    veracrypt = backend == 'veracrypt'
+    if veracrypt:
+        provider = Path(value['provider'])
+        backing = value.pop('md_backing')
+        listing = veracrypt_listing(0, value.pop('engine').encode('utf-8'), profile_source=str(source), allow_empty_mount=True)
+        if (len(listing) != 1 or listing[0]['source'] != str(source) or listing[0].get('device') != str(provider)
+                or backing['uid'] != 0 or backing['bytes'] != partition['length_bytes'] - 2 * VERACRYPT_HEADER_REGION):
+            raise ValueError('native VeraCrypt mapping does not bind the original partition and extent')
+        geom = freebsd_md_identity(value.pop('geom'), provider.name, backing)
+        encryption = {'md': geom, 'veracrypt_profile': listing[0]['profile']}
+    else:
+        geom = freebsd_geli_identity(value.pop('geom'), source.name, partition['length_bytes'], partition=True,
+                                     encrypted_sector_bytes=4096)
+        encryption = {'geli': geom}
     facts = value.pop('filesystem_facts')
     mount_type, mount_source = NATIVE_PARTITIONS[filesystem], value['mount_source']
     if (value['provider'] != geom['path'] or value['mountpoint'] != target or value['native_filesystem'] != mount_type
             or (filesystem != 'zfs' and mount_source != geom['path'] + ('@DATA' if filesystem == 'hammer2' else ''))):
-        raise ValueError('native filesystem does not bind the original GELI session and mount')
+        raise ValueError('native filesystem does not bind the original partition session and mount')
     if mount_type == 'ufs':
-        inner = freebsd_ufs2_identity(facts['superblock'], geom['bytes'], filesystem=filesystem, partition=True)
+        inner = freebsd_ufs2_identity(facts['superblock'], geom['bytes'], filesystem=filesystem, partition=True, veracrypt=veracrypt)
         if inner['mount_id'] != 'fsid:' + value['native_fsid']:
             raise ValueError('native UFS superblock does not match the original mount ID')
     elif filesystem == 'ext4':
@@ -113,7 +134,7 @@ def freebsd_geli_partition_binding(packet, source, target, filesystem, partition
         inner = decode_freebsd_zfs_filesystem(mount_source, geom['bytes'], geom['path'], **facts)
     else:
         inner = decode_freebsd_fuse_filesystem(bytes.fromhex(facts['header']), filesystem, geom['bytes'], geom['sector_bytes'])
-    return value | {'geli': geom, 'inner': inner, 'provider_bytes': geom['bytes'], 'filesystem': filesystem, 'readonly': False}
+    return value | encryption | {'inner': inner, 'provider_bytes': geom['bytes'], 'filesystem': filesystem, 'readonly': False}
 
 
 class FreeBSDVaultStorage:
@@ -123,13 +144,16 @@ class FreeBSDVaultStorage:
         self.backend = case.recipe['parameters']['backend']
         self.filesystem = case.recipe['parameters']['filesystem']
         self.native_partition = self.filesystem in NATIVE_PARTITIONS
-        self.route = freebsd_vault_route(self.filesystem)
+        self.veracrypt_partition = self.native_partition and self.backend == 'veracrypt'
+        self.route = freebsd_vault_route(self.backend, self.filesystem)
         if installed_candidate(case, state) != CLI:
             raise ValueError('FreeBSD vault storage requires the installed CLI')
         try:
             self.sudo = [administrator_file(identity.sudo)[0], '-n', '--']
             self.admin = administrator_python()
             digest = None if self.native_partition else administrator_file(GUARDIAN)[1]
+            if self.veracrypt_partition:
+                administrator_file(ENGINE, state['installed']['files'][str(ENGINE).lstrip('/')]['sha256'])
         except (OSError, ValueError):
             case.block('setup', {'capability': 'native-freebsd-geli-tools' if self.native_partition else 'native-freebsd-guardian-tools'})
         if self.native_partition:
@@ -176,7 +200,15 @@ class FreeBSDVaultStorage:
         value = load_json(self.operation(label, self.observer_argv(action), cleanup=cleanup))
         if not self.native_partition:
             return value
-        return freebsd_geli_partition_binding(value, self.source, self.mountpoint, self.filesystem, self.partition)
+        return freebsd_partition_storage_binding(value, self.source, self.mountpoint, self.filesystem,
+                                                self.partition, backend=self.backend)
+
+    def headers(self, label):
+        digests = load_json(self.operation(label, self.observer_argv('headers')))
+        if (set(digests) != {'primary', 'backup'} or any(not re.fullmatch(r'[a-f0-9]{64}', value) for value in digests.values())
+                or digests['primary'] == digests['backup']):
+            raise ValueError('native VeraCrypt partition header digests are incomplete or ambiguous')
+        return digests
 
     def terminal(self, label, action, backend, args, secret):
         if self.partition is None:
@@ -209,7 +241,10 @@ class FreeBSDVaultStorage:
                 and {'device': info.st_dev, 'inode': info.st_ino, 'rdev': info.st_rdev} == self.partition['source_identity'])
 
     def encryption_profile_matches(self, provider):
-        if self.native_partition:
+        if self.veracrypt_partition:
+            profile = self.binding['veracrypt_profile']
+            matches = profile == expected_veracrypt_profile('aes')
+        elif self.native_partition:
             profile = self.binding['geli']
             matches = profile['path'] == provider
         elif self.backend == 'geli' and self.partition is not None:
@@ -244,7 +279,10 @@ class FreeBSDVaultStorage:
         proof = self.observe(label, 'unmount', cleanup=cleanup)
         self.case.add_evidence(label, proof)
         if self.native_partition:
-            return proof == binding | {'partition': self.partition}
+            released = {'partition': self.partition}
+            if self.veracrypt_partition:
+                released['device_flush_protocol'] = 1
+            return json_bytes(proof) == json_bytes(binding | released)
         flush = 1 if self.backend == 'veracrypt' else None
         return (close_proven(proof, self.request, self.identity.uid) and proof['session'] == binding['session']
                 and proof['terminal']['provider'][2] == binding['provider_bytes']
@@ -316,12 +354,16 @@ class FreeBSDVaultStorage:
             created = checked == {'status': 'verified', 'partition': self.partition} and self.original_source_matches()
         case.check(created_assertion, created)
         case.check('create-left-no-attachment', self.released('created'))
+        if self.veracrypt_partition:
+            headers = self.headers('created-veracrypt-headers')
+            case.add_evidence('created-header-digests', headers)
+            case.check('original-headers-captured', True)
         filesystem_id = None
         provider_pattern = r'/dev/md[0-9]+'
         if self.backend == 'geli':
             provider_pattern = provider_pattern + r'\.eli' if self.partition is None else re.escape(str(self.source) + '.eli')
         provider_bytes = source_bytes - (512 if self.backend == 'geli' else 2 * VERACRYPT_HEADER_REGION)
-        if self.native_partition:
+        if self.native_partition and self.backend == 'geli':
             provider_bytes = provider_bytes // 4096 * 4096
         for phase in ('write', 'append', 'verify'):
             self.terminal(phase, 'mount', self.backend if phase == 'write' else 'auto', [self.source, self.point], secret)
@@ -362,6 +404,10 @@ class FreeBSDVaultStorage:
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.check(f'{phase}-{self.route}-close-proven', self.close(phase + '-close'))
             case.check(phase + '-released', self.released(phase + '-closed') and self.original_source_matches())
+        if self.veracrypt_partition:
+            final_headers = self.headers('final-veracrypt-headers')
+            case.add_evidence('final-header-digests', final_headers)
+            case.check('original-headers-preserved', final_headers == headers)
         package = installed_package_unchanged(self.state)
         case.add_evidence('guardian-installed-final', package)
         case.check('installed-source-unchanged', package.get('bytes_match') is True and package.get('admin_owned') is True)

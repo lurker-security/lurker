@@ -5,9 +5,10 @@ def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=Fal
     import re
     import sys
     expected_bytes = 536870912 if plain else 536608768 if veracrypt else 536866816
+    partition_minimum, sector = (536608768, 512) if veracrypt else (536866816, 4096)
     if (filesystem not in ('ufs1', 'ufs2') or any(type(route) is not bool for route in (plain, veracrypt, partition))
-            or sum((plain, veracrypt, partition)) > 1 or type(provider_bytes) is not int
-            or (not 512 * 1024**2 - 4096 <= provider_bytes < 2**63 or provider_bytes % 4096
+            or plain and (veracrypt or partition) or type(provider_bytes) is not int
+            or (not partition_minimum <= provider_bytes < 2**63 or provider_bytes % sector
                 if partition else provider_bytes != expected_bytes)):
         raise ValueError('FreeBSD UFS2 identity requires the complete extent of the selected fixture')
     if not isinstance(content, str) or not 0 < len(content.encode('utf-8')) <= 65536:
@@ -41,8 +42,10 @@ def freebsd_ufs2_identity(content, provider_bytes, *, plain=False, veracrypt=Fal
             raise ValueError('FreeBSD UFS2 block geometry is inconsistent')
     ratio, shift, disk_shift = (int(matches['ratio'][index]) for index in (1, 2, 3))
     groups, fragments, data_fragments = (int(matches['groups'][index]) for index in (1, 2, 3))
+    # A 512-byte VeraCrypt partition can end between UFS fragments.
+    trailing = provider_bytes % 4096 if partition and veracrypt else 0
     if (fragment != 4096 or block != 32768 or ratio != block // fragment or ratio != 1 << shift
-            or fragment != 512 << disk_shift or fragments * fragment != provider_bytes
+            or fragment != 512 << disk_shift or fragments * fragment != provider_bytes - trailing
             or not 0 < data_fragments < fragments or not 0 < groups <= fragments):
         raise ValueError('FreeBSD UFS2 geometry differs from its fixed smoke filesystem')
     words = [int(matches['superblock'][index], 16) for index in (1, 2)]
