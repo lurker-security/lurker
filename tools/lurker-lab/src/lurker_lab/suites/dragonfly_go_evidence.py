@@ -2,7 +2,7 @@
 
 import os
 
-from .dragonfly_folder_roles import dragonfly_process_matches
+from .bsd_process_exit import bsd_process_matches
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import MountGuard
 
@@ -34,4 +34,4 @@ def gocryptfs_capacity_matches(value):
 
 def gocryptfs_caller_process(session, observed, uid):
     """Match the live native PID, birth and user IDs to the held session."""
-    return type(uid) is int and uid > 0 and dragonfly_process_matches(session, observed, uid)
+    return type(uid) is int and uid > 0 and bsd_process_matches(session, observed, uid)

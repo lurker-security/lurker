@@ -4,10 +4,10 @@ import inspect
 
 from lurker_lab.common.records import json_bytes, reject_constant, unique_object
 from .bsd_preferences_observer import bsd_preferences_paths
-from .bsd_process_exit import observe_bsd_sigkill
+from .bsd_process_exit import bsd_process_matches, observe_bsd_sigkill
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
-from .dragonfly_folder_roles import NATIVE_PROGRAM, dragonfly_folder_roles_match, dragonfly_process_matches
+from .dragonfly_folder_roles import NATIVE_PROGRAM, dragonfly_folder_roles_match
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_HAMMER2_BASE
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_path
 
@@ -122,7 +122,7 @@ def native_folder_fault(request):
         raise ValueError('DragonFly original process remains after its exit event')
     if request['role'] == 'monitor':
         remaining = native_folder_query(tool, 'process', str(worker['pid']))
-        if dragonfly_process_matches(worker, remaining, 0 if session['backend'] == 'cryfs' else owner['uid']):
+        if bsd_process_matches(worker, remaining, 0 if session['backend'] == 'cryfs' else owner['uid']):
             evidence['worker_after_monitor'] = 'alive'
         elif native_folder_ended(tool, worker):
             evidence['worker_after_monitor'] = 'exited'
@@ -135,7 +135,7 @@ def native_folder_fault(request):
 def administrator_fault_source():
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, bsd_preferences_paths, private_folder_record, native_folder_query, native_folder_ended,
-                 dragonfly_process_matches, dragonfly_folder_roles_match, observe_bsd_sigkill, native_folder_fault)
+                 bsd_process_matches, dragonfly_folder_roles_match, observe_bsd_sigkill, native_folder_fault)
     source = ('import json,os,stat,sys\nfrom pathlib import Path\n'
               f'DRAGONFLY_PLAIN_HAMMER2_BASE={DRAGONFLY_PLAIN_HAMMER2_BASE!r}\nNATIVE_PROGRAM={NATIVE_PROGRAM!r}\n')
     source += '\n'.join(inspect.getsource(function) for function in functions)
