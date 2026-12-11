@@ -63,6 +63,8 @@ The repeat `pilot-20261210T223538Z-c74c6c98` used the same product and suite `79
 
 Standing NetBSD file pilot `pilot-20261210T232247Z-cfd64098` used product `29af1edf` and suite `9acdb0b8`. All ten cases passed. The two V01 CGD file cases verified the original FFSv1 or FFSv2 filesystem, the active WAPBL journal, and the five final file hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
 
+Stock NetBSD wedge pilot `pilot-20261210T233304Z-074e3030` used product `29af1edf` and suite `793dfc4a`. All eleven cases passed. N02 checked FFSv2. Both V01 cases verified the assigned wedge and the original FFSv1 or FFSv2 filesystem through normal closes. Each verified the five final file hashes and retired its recovery record. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
+
 N03 passed after the lab supplied the required NetBSD socket buffer limit. In N04, CryFS reported a successful cross-parent move, but the new path returned `ENOENT`. The suite closed the CryFS layer. The first close of the NTFS backing failed and the suite kept its original fixture and lock. The lab verified the original CGD source and mounted NTFS identity. A later ordinary close through the installed CLI passed. The lab retired the fixture, verified the original device inventory, restored the package state and socket limit, and released the lock. Offline replay reproduced all seven original report files.
 
 Use `crates/lurker-core/src/bsd/netbsd/filesystems.rs` for the driver paths.
