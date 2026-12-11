@@ -24,9 +24,9 @@ See [development runs](ROUND.md#development-runs) for the complete console comma
 
 Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, Linux S06/S07, and BSD S07.
 This selection has thirteen cases per Linux host, twelve on each other host. The Mac count includes the S07 policy block.
-S05 checks window identity, the software renderer, and normal close.
+S05 checks window identity, the software renderer, and normal close. The X11 variant also checks the two readable startup lines.
 The Mac case requires an active graphical login and Accessibility approval.
-The development variants record font readability as unverified. See [the desktop window contract](DESKTOP_WINDOW.md).
+The Mac variant records font readability as unverified. See [the desktop window contract](DESKTOP_WINDOW.md).
 Linux and BSD S07 check unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
 The shared Mac policy blocks S07 before the desktop starts. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux S06 checks create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
@@ -78,7 +78,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Build and installation](BUILD.md) | B01–B06. Compile, test, package, install and reinstall. |
 | [Frontend smoke tests](FRONTENDS.md) | S01–S08. Check the installed CLI, helper, desktop and credential generators. |
 | [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory, and physical Mac policy. |
-| [Installed desktop window](DESKTOP_WINDOW.md) | S05 development window identity, software renderer, normal close, and cleanup. Font readability remains unverified. |
+| [Installed desktop window](DESKTOP_WINDOW.md) | S05 window identity, software renderer, readable X11 startup text, normal close, and cleanup. Mac font readability remains open. |
 | [Scripted desktop input](DESKTOP_INPUT.md) | Fixed native X11 input commands, private typed stdin, and S06/S07 acceptance boundaries. |
 | [Create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux and BSD S07 input, control states, helper execution observation, normal cancellation, and cleanup. |
 | [Linux Manage controls](DESKTOP_MANAGE.md) | Fixed volume-row and button states for S06 input. |
