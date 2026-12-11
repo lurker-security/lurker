@@ -64,11 +64,11 @@ This selection covers the two file cases. The shared Mac policy excludes physica
 
 Use `--suite macos-storage` for the Apple encrypted image, the native encrypted APFS volume in an image, and the VeraCrypt files. Use the installed CLI as the login user. Use a separate file for each case.
 
-- For the Apple and native APFS cases, check the layer that holds the encryption. Check the same volume UUID on each open. For Apple exFAT, also match the mounted device to the original image attachment and verify the native ownership policy.
+- For the Apple and native APFS cases, check the layer that holds the encryption. Check the same volume UUID on each open. For Apple exFAT and FAT32, also match the mounted device to the original image attachment and record the native ownership policy.
 - For VeraCrypt Btrfs and XFS, verify the original filesystem through the provider file and the native guardian mount. For UFS2, use the native UFS2 driver and check the original superblock.
-- For VeraCrypt exFAT, verify the native mount source, volume UUID, and mount ownership policy. Check both original VeraCrypt header regions after the final close.
+- For VeraCrypt exFAT and FAT32, verify the native mount source, volume UUID, and mount ownership policy. Check both original VeraCrypt header regions after the final close.
 
-Open the first time with the explicit backend. Write and sync the four initial files. Run the namespace operations. Close normally, then use Auto to reopen for the append and final verification phases. Check all five final hashes, the login user's ownership, and denial of payload access for an unrelated account. The test records the observed exFAT modes and checks access with the two accounts. Confirm the original disk inventory after each close. Restore the package state.
+Open the first time with the explicit backend. Write and sync the four initial files. Run the namespace operations. Close normally, then use Auto to reopen for the append and final verification phases. Check all five final hashes, the login user's ownership, and denial of payload access for an unrelated account. FAT32 requires the native FAT32 label on each open. The test records the observed FAT32 and exFAT modes and checks access with the two accounts. Confirm the original disk inventory after each close. Restore the package state.
 
 Pilot `pilot-20261211T005649Z-78c800e8` used product `ff6bfb9f` and suite `e9a8ca92`. Eight cases passed, including package restore. Both image cases stopped before fixture creation when the suite applied a Linux prerequisite. The host released its lock. Offline replay reproduced all seven report files. Suite `1a3ac6d5` limits that prerequisite to Linux. The corrected V01 cases still need native results.
 
