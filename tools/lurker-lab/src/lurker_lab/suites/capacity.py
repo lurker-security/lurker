@@ -145,7 +145,8 @@ def case_capacity(roots, job, environment, host_id, recipe):
         work = GIB
     elif operation == "desktop-storage":
         allocations["x11-temporary"] = ("/tmp", 64 * MIB)
-        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/storage-fixtures", GIB)
+        fixture = "freebsd-storage-fixtures" if host_id == "freebsd" else "storage-fixtures"
+        allocations["encrypted-fixture"] = ("/var/db/lurker-lab/" + fixture, GIB)
     elif operation == DRAGONFLY_LUKS1_PROFILE:
         allocations["encrypted-fixture"] = (DRAGONFLY_FIXTURE_BASE, GIB)
     elif operation == OPENBSD_SOFTRAID_METADATA:

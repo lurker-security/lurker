@@ -1,4 +1,4 @@
-"""S06 installed Linux desktop lifecycle with native payload and source checks."""
+"""S06 installed X11 desktop lifecycle with native payload and source checks."""
 
 from .catalog import DIMENSIONS, LINUX, assertion, key_for
 from .mounted_namespace import NAMESPACE_ACTIONS
@@ -10,10 +10,11 @@ from .storage_recipe import storage_smoke_recipe
 
 
 def desktop_storage_recipe(host):
-    if host not in LINUX:
-        raise ValueError('desktop storage currently requires an assigned Linux host')
+    if host not in LINUX and host != 'freebsd':
+        raise ValueError('desktop storage requires a supported native X11 host')
+    profile = default_storage_profile(host)
     values = dict.fromkeys(DIMENSIONS, 'none')
-    values.update(backend='luks', filesystem='btrfs', role='container', source='file', privilege='mixed',
+    values.update(backend=profile['backend'], filesystem=profile['filesystem'], role='container', source='file', privilege='mixed',
                   frontend='desktop', credential='passphrase', cipher='aes', variant='x11-default')
     key = '/'.join((host, 'S06', *(values[name] for name in DIMENSIONS)))
     names = ['installed-artifact-match', 'installed-desktop-admitted', 'installed-helper-admitted',
@@ -37,10 +38,11 @@ def desktop_storage_recipe(host):
             'artifact_kind': 'installed', 'timeout_seconds': 1800, 'requires': [key_for(host, 'B05')],
             'fixture': 'encrypted-file', 'privilege': 'mixed', 'phase': 'exercise',
             'cleanup': 'release-desktop-and-owned-storage', 'assertions': [assertion(name) for name in names],
-            'parameters': {'profile': default_storage_profile(host), 'inputs': storage_sources(), 'frontend': 'desktop',
+            'parameters': {'profile': profile, 'inputs': storage_sources(), 'frontend': 'desktop',
                 'display': 'private-authenticated-x11', 'backend': 'winit-software', 'ui_profile': 'light-1340x860-100',
                 'credential_storage': 'memory-only', 'input_channel': 'private-x11-stdin', 'output_policy': 'withhold',
-                'helper_observation': 'exact-inode-fanotify-seven-phases', 'namespace': True,
+                'helper_observation': ('exact-installed-path-ktrace-seven-phases' if host == 'freebsd'
+                                       else 'exact-inode-fanotify-seven-phases'), 'namespace': True,
                 'payload_phases': ['write', 'append', 'verify'], 'application_signals': 'forbidden'}}
 
 
@@ -57,12 +59,12 @@ def desktop_handoff_recipe(host):
     steps += desktop_steps[display['desktop-input-workflow-completed']:display['installed-source-unchanged']]
     steps.append(assertion('frontend-handoff-bound'))
     steps += cli_steps[installed['open-verify-installed-source-match']:]
-    key = '/'.join((host, 'R06', 'luks', 'btrfs', 'container', 'file', 'mixed', 'cli-desktop-cli',
-                    'passphrase', 'aes', 'x11-default'))
+    key = desktop['key'].replace('/S06/', '/R06/', 1).replace('/desktop/', '/cli-desktop-cli/', 1)
     case_key(key)
     parameters = cli['parameters'] | desktop['parameters'] | {
         'frontend': 'cli-desktop-cli', 'input_channel': 'private-hidden-terminal-and-x11-stdin',
-        'helper_observation': 'exact-inode-fanotify-desktop-open-close',
+        'helper_observation': ('exact-installed-path-ktrace-desktop-open-close' if host == 'freebsd'
+                               else 'exact-inode-fanotify-desktop-open-close'),
     }
     return desktop | {'id': 'R06', 'key': key, 'suite': 'regression', 'timeout_seconds': 3600,
                       'parameters': parameters, 'assertions': steps}

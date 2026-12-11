@@ -263,9 +263,10 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             if host in LINUX:
                 additions.extend(linux_folder_recovery_recipe(host, backend) for backend in DIRECTORY_ENGINES)
                 additions.append(linux_busy_recipe(host, identifier='R04'))
-                additions.append(desktop_handoff_recipe(host))
                 additions.append(directory_credential_recipe(linux_preferences_recipe(host, 'cryfs')))
                 additions.extend(linux_keyfile_regression_recipe(host, backend) for backend in ('luks', 'luks1', 'veracrypt'))
+            if host in LINUX or host == 'freebsd':
+                additions.append(desktop_handoff_recipe(host))
             if host in BSD_STORAGE_HOSTS:
                 additions.append(bsd_busy_recipe(host, identifier='R04'))
             if host in BSD_VERACRYPT_ROUTES:
@@ -556,7 +557,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(linux_directory_lifecycle_recipe(host, backend, 'ufs1') for backend in DIRECTORY_ENGINES)
         if suite in {"frontend", "implemented"}:
             additions.extend([helper_smoke_recipe(host), credential_smoke_recipe(host), desktop_smoke_recipe(host)])
-            if host in LINUX:
+            if host in LINUX or host == 'freebsd':
                 additions.append(desktop_storage_recipe(host))
             if host == 'macos':
                 additions.append(macos_desktop_mismatch_recipe())

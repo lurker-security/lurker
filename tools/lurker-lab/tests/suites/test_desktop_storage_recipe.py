@@ -13,7 +13,7 @@ import test_storage_fixture_case as fixture_controls
 
 class DesktopStorageRecipeControls(unittest.TestCase):
     def test_native_case_requires_install_and_each_payload_phase_between_gui_open_and_close(self):
-        for host in LINUX:
+        for host in {*LINUX, 'freebsd'}:
             recipe = desktop_storage_recipe(host)
             self.assertEqual(case_key(recipe['key'])[7], 'desktop')
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
@@ -28,7 +28,7 @@ class DesktopStorageRecipeControls(unittest.TestCase):
                     expected += ['namespace-' + action for action in NAMESPACE_ACTIONS] + ['namespace-source-chain-stable']
                 self.assertEqual(ids[start+1:end], expected)
             self.assertEqual(recipe['parameters']['profile']['logical_image_bytes'], 536870912)
-        for host in set(HOST_IDS) - LINUX:
+        for host in set(HOST_IDS) - {*LINUX, 'freebsd'}:
             with self.assertRaises(ValueError):
                 desktop_storage_recipe(host)
 
@@ -48,8 +48,8 @@ class DesktopStorageRecipeControls(unittest.TestCase):
         finally:
             control.doCleanups()
 
-    def test_handoff_checks_cli_and_desktop_in_order_on_each_linux_host(self):
-        for host in LINUX:
+    def test_handoff_checks_cli_and_desktop_in_order_on_each_supported_host(self):
+        for host in {*LINUX, 'freebsd'}:
             recipe = desktop_handoff_recipe(host)
             self.assertEqual(case_key(recipe['key'])[7], 'cli-desktop-cli')
             self.assertEqual(recipe['requires'][0].split('/')[:2], [host, 'B05'])
@@ -61,3 +61,6 @@ class DesktopStorageRecipeControls(unittest.TestCase):
                           'payload-verify-source-chain-stable', 'close-verify-native-resources-released', 'cleanup-complete')
             self.assertEqual([name for name in ids if name in boundaries], list(boundaries))
             self.assertNotIn('create-input-completed', ids)
+            if host == 'freebsd':
+                self.assertEqual(case_key(recipe['key'])[2:4], ['geli', 'ufs2'])
+                self.assertEqual(recipe['parameters']['helper_observation'], 'exact-installed-path-ktrace-desktop-open-close')

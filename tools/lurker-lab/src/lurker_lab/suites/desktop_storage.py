@@ -1,19 +1,23 @@
-"""Installed Linux desktop actions with native source and mounted payload checks."""
+"""Installed X11 desktop actions with native source and mounted payload checks."""
 
 import os
 import platform
 import secrets
 import shutil
+import subprocess
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
+from .bsd_desktop_trace import BSDDesktopTrace
 from .cases import CaseBlocked, CaseFailed
 from .desktop_exec import DesktopAppendExecClient, DesktopExecClient
 from .desktop_mismatch_driver import helper_processes_closed, private_home_state
 from .desktop_smoke import desktop_prerequisites, installed_desktop, prepare_linux_inventory, software_build
 from .desktop_storage_cleanup import cleanup_desktop_storage
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
+from .freebsd_fixture_case import FreeBSDStorageFixture
 from .installed import installed_under_lock, private_environment
 from .installed_helper import installed_package_unchanged
+from .mounted_identity import mounted_mode_matches
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_cli_frontend import CliStorageFrontend
 from .storage_fixture_case import LinuxStorageFixture, StorageFixtureFailure
@@ -27,19 +31,22 @@ from .x11_probe import compile_x11_probe
 
 
 def desktop_storage(case, inputs, identity, state, archive, owner):
+    freebsd = identity.system == 'FreeBSD'
     handoff = case.recipe['id'] == 'R06'
     expected = (desktop_handoff_recipe if handoff else desktop_storage_recipe)(identity.host_id)
-    if (identity.system != platform.system() or identity.system != 'Linux' or identity.uid != os.getuid()
+    if (identity.system != platform.system() or identity.system != expected['parameters']['profile']['system']
+            or identity.uid != os.getuid()
             or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
             or not installed_under_lock(state, owner)):
-        raise ValueError('desktop storage requires its original frozen Linux recipe and package lock')
+        raise ValueError('desktop storage requires its original frozen native recipe and package lock')
     environment = private_environment(case, inputs)
     cli = CliStorageFrontend(case, inputs, identity, state, environment, owner=owner) if handoff else None
     desktop = installed_desktop(case, state, cli=cli) if handoff else installed_desktop(case, state)
-    helper = state['installed']['files'].get('usr/lib/lurker/bin/lurker-helper')
+    helper_path = 'usr/local/bin/lurker-helper' if freebsd else 'usr/lib/lurker/bin/lurker-helper'
+    helper = state['installed']['files'].get(helper_path)
     try:
         helper_valid = (isinstance(helper, dict) and helper.get('executable') is True
-                        and sha256_file('/usr/lib/lurker/bin/lurker-helper') == helper.get('sha256'))
+                        and sha256_file('/' + helper_path) == helper.get('sha256'))
     except OSError:
         helper_valid = False
     case.check('installed-helper-admitted', helper_valid)
@@ -53,17 +60,20 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         case.block('display', {'capability': 'desktop-display-tools', 'missing': sorted(name for name, value in tools.items() if value is None)})
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError('desktop storage differs from the frozen suite archive')
-    prepare_linux_inventory(case, inputs, environment)
+    if not freebsd:
+        prepare_linux_inventory(case, inputs, environment)
     _, before = capture_storage(case, inputs, identity, environment, 'storage-before')
     if case.retained:
         case.check('storage-inventory-readable', False, failure_reason='timeout')
     if before.get('valid') is not True:
         case.block('setup', {'capability': 'native-storage-inventory', 'problem': 'native-storage-inventory-unavailable'})
     case.check('storage-inventory-readable', True)
-    fixture = LinuxStorageFixture(case, inputs, identity, environment, owner)
+    fixture_type = FreeBSDStorageFixture if freebsd else LinuxStorageFixture
+    fixture = fixture_type(case, inputs, identity, environment, owner)
     execution = flow = value = home_before = None
     workflow_done = ready = False
     display_started = False
+    trace_finished = False
     request_root = case.work / 'storage-display'
     secret = secrets.token_urlsafe(32).encode('ascii')
     bound = None
@@ -82,7 +92,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         source = claim['source']
         case.check('created-source-owned', source['uid'] == identity.uid and source['gid'] == os.getgid()
                    and source['mode'] == 0o100600 and source['links'] == 1 and source['bytes'] == 536870912)
-        case.check('created-backend-match', storage_default_backend_matches(claim['profile']))
+        case.check('created-backend-match', storage_default_backend_matches(claim['profile'], identity.system))
         return claim
 
     def observe_mounted(phase):
@@ -96,13 +106,14 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
             mounted = None
         case.check('open-' + phase + '-mount-identity-match', mounted is not None and json_bytes(mounted) == json_bytes(chain['mount']))
         case.check('open-' + phase + '-caller-match', mounted['root']['uid'] == identity.uid and mounted['root']['gid'] == os.getgid()
-                   and mounted['root']['mode'] == 0o40700)
+                   and mounted_mode_matches(mounted, mounted['root']['mode'], 0o40700))
         case.check('open-' + phase + '-writable', mounted['readonly'] is False)
 
     def observe_closed(phase):
         released = observe('observe-close-' + phase, 'close-' + phase + '-native-resources-released')
+        resource = 'kernel_mds' if freebsd else 'kernel_loops'
         case.check('close-' + phase + '-native-resources-released', released['state']['status'] == 'closed'
-                   and released['state']['release']['kernel_loops'] == 0 and released['state']['release']['process_references'] == 0)
+                   and released['state']['release'][resource] == 0 and released['state']['release']['process_references'] == 0)
 
     def check_final_source():
         final = observe('verify-closed', 'source-identity-stable')
@@ -111,7 +122,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
 
     def cli_phase(phase):
         image, mountpoint = bound['image'], bound['mountpoint']
-        cli.command('open-' + phase, image, mountpoint, secret, source=bound['source'])
+        cli.command('open-' + phase, image, mountpoint, secret, source=None if freebsd else bound['source'])
         observe_mounted(phase)
         storage_payload_case(case, inputs, fixture, payloads, phase)
         if phase == 'write':
@@ -119,6 +130,14 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         closed = cli.command('close-' + phase, image, mountpoint)
         case.check('close-' + phase + '-original-processes-terminal', storage_original_command_terminal(closed) and not case.retained)
         observe_closed(phase)
+
+    def finish_freebsd_trace(normal_close):
+        nonlocal trace_finished
+        trace_finished = True
+        try:
+            return execution.finish(normal_close)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
 
     try:
         prepared = observe('prepare', 'source-parent-admitted')['claim']
@@ -146,11 +165,18 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         def workflow(input_owner):
             nonlocal execution, flow, home_before, workflow_done, bound
             home_before = private_home_state(request_root / 'home')
-            observer_type = DesktopAppendExecClient if handoff else DesktopExecClient
-            execution = observer_type(owner, input_owner.application, helper['sha256'], case.work / 'helper-execution', case.plan['deadline'])
-            execution.start(); execution.control('before'); execution.begin()
+            if freebsd:
+                execution = BSDDesktopTrace(owner, input_owner.application, desktop['sha256'], helper['sha256'],
+                                            activity='handoff' if handoff else 'storage')
+                execution.start()
+            else:
+                observer_type = DesktopAppendExecClient if handoff else DesktopExecClient
+                execution = observer_type(owner, input_owner.application, helper['sha256'], case.work / 'helper-execution', case.plan['deadline'])
+                execution.start()
+                execution.control('before')
+                execution.begin()
             flow = X11DesktopStorageInput(input_owner, execution, bound if handoff else prepared,
-                                          secret, append_only=handoff)
+                                          secret, append_only=handoff, system=identity.system)
             try:
                 if not handoff:
                     created = flow.create()
@@ -197,19 +223,25 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         case.check('desktop-input-workflow-completed', value['status'] == 'passed')
         case.check('original-desktop-closed', value['observations'].get('normal_close_sent') is True
                    and value['observations'].get('desktop_exit') == 0 and value['cleanup'] == 'clean' and not value['retained'])
-        try:
-            execution.control('after')
-            proof = execution.finish()
-        except (OSError, ValueError):
-            proof = None
+        if freebsd:
+            proof = finish_freebsd_trace(True)
+            helper_closed = execution.closed
+        else:
+            try:
+                execution.control('after')
+                proof = execution.finish()
+            except (OSError, ValueError):
+                proof = None
+            helper_closed = helper_processes_closed(execution)
         case.add_evidence('helper-execution', proof or {'valid': False})
-        case.check('helper-executions-proven', proof is not None)
-        case.check('helper-processes-closed', helper_processes_closed(execution))
+        case.check('helper-executions-proven', proof is not None and (not freebsd or proof['state'] == 'completed'))
+        case.check('helper-processes-closed', helper_closed)
         case.check('private-home-unchanged', home_before is not None and private_home_state(request_root / 'home') == home_before)
         if handoff:
             closed = observe('verify-closed', 'frontend-handoff-bound')
             case.check('frontend-handoff-bound', closed['claim'] == bound and closed['state']['next_phase'] == 2
-                       and cli.binding == (bound['image'], bound['mountpoint']) and cli.source_binding == json_bytes(bound['source']))
+                       and cli.binding == (bound['image'], bound['mountpoint'])
+                       and (freebsd or cli.source_binding == json_bytes(bound['source'])))
             cli_phase('verify')
             check_final_source()
         installed = installed_package_unchanged(state)
@@ -225,7 +257,7 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
         secret = None
         if flow is not None:
             flow.release_secret()
-        if execution is not None:
+        if execution is not None and not freebsd:
             execution.wait()
         # run_desktop also writes this result when a CaseFailed unwinds its
         # callback, so a failure still has its original process cleanup proof.
@@ -238,7 +270,14 @@ def desktop_storage(case, inputs, identity, state, archive, owner):
             no_application = isinstance(display_processes, list) and all(row.get('role') != 'desktop' for row in display_processes)
             display_observed = value.get('observations', {})
             normal_close = display_observed.get('desktop_exit') == 0 and display_observed.get('normal_close_sent') is True
-            closed = (no_application or normal_close) and (execution is None or helper_processes_closed(execution))
+            closed = no_application or normal_close
+        else:
+            normal_close = False
+        if execution is not None:
+            if freebsd and not trace_finished:
+                trace = finish_freebsd_trace(normal_close)
+                case.add_evidence('failed-helper-execution', trace or {'valid': False})
+            closed = closed and (execution.closed if freebsd else helper_processes_closed(execution))
         if home_before is not None:
             try:
                 closed = closed and private_home_state(request_root / 'home') == home_before

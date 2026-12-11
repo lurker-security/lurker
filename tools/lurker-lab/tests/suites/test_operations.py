@@ -32,7 +32,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         self.assertEqual(supported_operations("ubuntu"), linux_common)
         freebsd_storage = {"freebsd-geli-partition-storage", "freebsd-guardian-storage", "freebsd-veracrypt-partition-storage"}
         self.assertEqual(supported_operations("freebsd"),
-                         (linux_common - {"linux-create-policy", "linux-device-policy", "desktop-storage",
+                         (linux_common - {"linux-create-policy", "linux-device-policy",
                                           "linux-keyslots", "linux-keyslot-payload", "linux-cross-mode",
                                           "linux-ufs1-file", "linux-ufs2-namespace", "linux-tagged-mount", "wayland-desktop", "linux-create-refusal",
                                           "linux-luks-device", "linux-luks-metadata", "linux-veracrypt-metadata",
@@ -44,7 +44,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                             "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device", "freebsd-preferences",
                             "bsd-veracrypt-keyfile", "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "bsd-file-destination-refusal"}
                          | freebsd_storage)
-        bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile", "desktop-mismatch",
+        bsd_base = supported_operations("freebsd") - {"cli-storage", "helper-storage", "sqlite-profile", "desktop-storage",
                                                        "freebsd-geli-profile", "freebsd-reader-import", "freebsd-pefs-ufs2", "freebsd-cryfs-backing",
                                                        "freebsd-cryptomator-busy", "freebsd-guardian-file", "freebsd-guardian-device",
                                                        "storage-option-refusal", "freebsd-preferences", "bsd-veracrypt-keyfile",
@@ -69,7 +69,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                      "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),
-                         (bsd_base - {"desktop-smoke", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
+                         (bsd_base - {"desktop-smoke", "desktop-mismatch", "bsd-file-destination-refusal", "guest-reboot-policy"}) | {"macos-desktop-smoke", "macos-native-image", "macos-image-storage", "macos-native-reopen",
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                         "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",
@@ -150,15 +150,14 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         from lurker_lab.suites.catalog import LINUX
         from lurker_lab.suites.desktop_mismatch_recipe import desktop_mismatch_recipe
         from lurker_lab.suites.worker import required_tools
-        for host in LINUX | {'freebsd'}:
+        for host in LINUX | {'freebsd', 'netbsd', 'openbsd', 'dragonflybsd'}:
             case = SimpleNamespace(recipe=desktop_mismatch_recipe(host))
             context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {}, 'lock': object()}
             with patch('lurker_lab.suites.operations.desktop_mismatch', return_value='fixed-flow') as native:
                 self.assertEqual(execute_case(case, context), 'fixed-flow')
                 native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'], context['lock'])
             self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-        for host in ('netbsd', 'openbsd', 'dragonflybsd', 'macos'):
-            self.assertNotIn('desktop-mismatch', supported_operations(host))
+        self.assertNotIn('desktop-mismatch', supported_operations('macos'))
 
     def test_shared_mac_s07_records_policy_without_launching_the_desktop(self):
         from lurker_lab.suites.cases import CaseBlocked
@@ -245,7 +244,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         from lurker_lab.suites.catalog import LINUX
         from lurker_lab.suites.desktop_storage_recipe import desktop_storage_recipe
         from lurker_lab.suites.worker import required_capabilities, required_tools
-        for host in LINUX:
+        for host in LINUX | {'freebsd'}:
             case = SimpleNamespace(recipe=desktop_storage_recipe(host))
             context = {'inputs': object(), 'identity': SimpleNamespace(host_id=host), 'state': {},
                        'archive': '/frozen/inputs', 'lock': object()}
@@ -254,8 +253,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                 native.assert_called_once_with(case, context['inputs'], context['identity'], context['state'],
                                                context['archive'], context['lock'])
             self.assertEqual(required_tools(case.recipe), {'python', 'cc'})
-            self.assertEqual(required_capabilities(case.recipe), {'kernel.module.dm_crypt'})
-        for host in ('freebsd', 'netbsd', 'openbsd', 'dragonflybsd', 'macos'):
+            self.assertEqual(required_capabilities(case.recipe), {'kernel.module.dm_crypt'} if host in LINUX else set())
+        for host in ('netbsd', 'openbsd', 'dragonflybsd', 'macos'):
             self.assertNotIn('desktop-storage', supported_operations(host))
 
     def test_helper_storage_requires_the_same_native_crypto_capability_as_cli_storage(self):

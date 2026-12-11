@@ -7,6 +7,7 @@ import stat
 import time
 
 from .desktop_exec import DesktopAppendExecActivity, DesktopExecActivity
+from .freebsd_storage_fixture import FREEBSD_STORAGE_FIXTURE_BASE
 from .linux_create_mismatch import _field, _wait
 from .linux_loop_identity import storage_source_record
 from .linux_storage_fixture import STORAGE_FIXTURE_BASE
@@ -15,10 +16,15 @@ from .x11_input_owner import DesktopInputUnavailable
 
 
 class X11DesktopStorageInput:
-    def __init__(self, owner, execution, claim, secret, *, timeout=60, append_only=False):
+    def __init__(self, owner, execution, claim, secret, *, timeout=60, append_only=False, system='Linux'):
+        if system not in {'Linux', 'FreeBSD'}:
+            raise ValueError('desktop storage input requires a verified native X11 form')
+        freebsd = system == 'FreeBSD'
+        base = FREEBSD_STORAGE_FIXTURE_BASE if freebsd else STORAGE_FIXTURE_BASE
+        scope = 'installed-freebsd-storage-fixture' if freebsd else 'installed-storage-fixture'
         if (type(timeout) not in (int, float) or not 1 <= timeout <= 60 or type(secret) is not bytes
                 or not 32 <= len(secret) <= 64 or any(value < 32 or value > 126 for value in secret)
-                or not isinstance(claim, dict) or claim.get('scope') != 'installed-storage-fixture'
+                or not isinstance(claim, dict) or claim.get('scope') != scope
                 or claim.get('lock', {}).get('uid') != os.getuid() or os.geteuid() != os.getuid() or os.getuid() == 0
                 or not isinstance(claim.get('transaction'), str) or not re.fullmatch('[a-f0-9]{32}', claim['transaction'])
                 or type(append_only) is not bool):
@@ -28,7 +34,7 @@ class X11DesktopStorageInput:
                 raise ValueError('desktop append requires the bound CLI source and native profile')
         elif claim.get('source') is not None or claim.get('profile') is not None:
             raise ValueError('desktop creation requires an empty caller fixture')
-        prefix = Path(STORAGE_FIXTURE_BASE) / claim['transaction']
+        prefix = Path(base) / claim['transaction']
         expected = {'source_parent': str(prefix / 'source'), 'mountpoint': str(prefix / 'mnt'), 'image': str(prefix / 'source/image')}
         if any(claim.get(name) != value for name, value in expected.items()):
             raise ValueError('desktop storage input changed its original fixture paths')
@@ -50,6 +56,7 @@ class X11DesktopStorageInput:
         if any(not 1 <= len(value) <= 4096 or any(char < 32 or char > 126 for char in value) for value in paths):
             raise ValueError('desktop storage input requires bounded printable fixture paths')
         self.owner, self.execution, self._secret = owner, execution, secret
+        self.freebsd = freebsd
         self._location, self._image, self._mount = paths
         self.timeout, self.next_action, self.failed = timeout, 0, False
         self.actions = DesktopAppendExecActivity.PHASES if append_only else DesktopExecActivity.PHASES
@@ -86,13 +93,19 @@ class X11DesktopStorageInput:
     def create(self):
         self._start('create')
         self.owner.dispatch({'action': 'key', 'key': 'create-view'})
-        observe_create = self.owner.linux_create_state
+        if self.freebsd:
+            self.owner.dispatch({'action': 'scroll', 'direction': 'down', 'count': 10, 'x': 1000, 'y': 610})
+            observe_create = self.owner.freebsd_create_state
+            location_y, size_y, password_y, confirm_y = 366, 436, 660, 726
+        else:
+            observe_create = self.owner.linux_create_state
+            location_y, size_y, password_y, confirm_y = 344, 416, 658, 725
         _wait(observe_create, 'empty', False, self.timeout)
-        _field(self.owner, 600, 344, self._location)
-        _field(self.owner, 550, 416, b'image')
-        _field(self.owner, 900, 416, b'0.5')
-        _field(self.owner, 600, 658, self._secret)
-        _field(self.owner, 600, 725, self._secret)
+        _field(self.owner, 600, location_y, self._location)
+        _field(self.owner, 550, size_y, b'image')
+        _field(self.owner, 900, size_y, b'0.5')
+        _field(self.owner, 600, password_y, self._secret)
+        _field(self.owner, 600, confirm_y, self._secret)
         before = _wait(observe_create, 'matches', True, self.timeout)
         self.execution.phase('create')
         self.owner.dispatch({'action': 'click', 'x': 1090, 'y': 788})
