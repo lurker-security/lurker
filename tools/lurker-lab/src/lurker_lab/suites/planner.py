@@ -154,7 +154,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-cross-mode": "build, Linux L02 VeraCrypt cross-mode case, S01 and age passphrase cases",
                      "linux-force": "build, Linux L03 closed and attached file replacement, S01 and age passphrase cases",
                      "bsd-file-storage": "build, BSD V01 default and VeraCrypt file vault lifecycles, S01 and age passphrase cases",
-                     "bsd-directory-storage": "build, BSD V02 directory vault lifecycle including FreeBSD UFS1 and UFS2, S01 and age passphrase cases",
+                     "bsd-directory-storage": "build, BSD V02 directory vault lifecycle including FreeBSD UFS1, UFS2, exFAT and NTFS, S01 and age passphrase cases",
                      "linux-ufs2-namespace": "build, Linux L05 UFS2 file and directory namespace and V01 LUKS1, LUKS2 and VeraCrypt UFS2 file cases, S01 and age passphrase cases",
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
                      "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",
