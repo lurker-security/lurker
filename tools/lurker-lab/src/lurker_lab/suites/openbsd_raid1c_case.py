@@ -9,19 +9,26 @@ import tempfile
 from lurker_lab.common.records import atomic_bytes, json_bytes
 from .age_passphrase import terminal_check
 from .bsd_reader_admin import bounded_regular_file
+from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from .bsd_veracrypt_evidence import native_session_listing, owned_native_session
 from .bundles import load_json
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_loop_identity import storage_source_record
 from .mount_paths import mount_root_metadata, open_mount_directory
+from .mount_probe import case_mount_probe
 from .openbsd_guard import administrator_python, root_path
+from .openbsd_mount import administrator_mount_source
 from .openbsd_raid1c_observer import administrator_raid1c_observer_source
-from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
-                                     openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
-                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_survivor_recipe)
+from .openbsd_raid1c_recipe import (MIRROR_DUPLICATES, STORAGE_PHASES, SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe,
+                                     openbsd_raid1c_duplicate_recipe, openbsd_raid1c_input_refusal_recipe,
+                                     openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
+                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_storage_recipe,
+                                     openbsd_raid1c_survivor_recipe)
 from .openbsd_softraid_profile import read_softraid_file_profile
+from .payload_inputs import load_payload_inputs
 from .private_cleanup import cleanup_private_trees
+from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_inventory import capture_storage
 from .storage_source_digest import storage_fixture_image_hash
 
@@ -30,13 +37,17 @@ PAYLOAD = b'Lurker OpenBSD RAID1C refusal proof.\n'
 
 
 class OpenBSDRaid1c:
-    def __init__(self, case, inputs, identity, package, owner):
+    def __init__(self, case, inputs, identity, package, owner, archive=None):
         recipes = {'O01': openbsd_raid1c_lifecycle_recipe, 'O03': openbsd_raid1c_input_refusal_recipe,
                    'V04': openbsd_raid1c_passphrase_recipe, 'V05': openbsd_raid1c_duplicate_recipe,
                    'V06': openbsd_raid1c_busy_recipe, 'V09': openbsd_raid1c_metadata_recipe}
         identifier = case.recipe['id']
-        expected = (openbsd_raid1c_survivor_recipe(case.recipe['parameters']['survivor']) if identifier == 'O02'
-                    else recipes[identifier]())
+        if identifier == 'V01':
+            expected = openbsd_raid1c_storage_recipe(case.recipe['parameters']['filesystem'])
+        elif identifier == 'O02':
+            expected = openbsd_raid1c_survivor_recipe(case.recipe['parameters']['survivor'])
+        else:
+            expected = recipes[identifier]()
         if (case.recipe != expected or case.planned['key'] != expected['key']
                 or case.retained or case.status != 'PASS' or identity.host_id != 'openbsd' or identity.system != 'OpenBSD'
                 or not 0 < os.getuid() == os.geteuid() == identity.uid
@@ -44,6 +55,8 @@ class OpenBSDRaid1c:
                 or owner.get('host_id') != 'openbsd' or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
             raise ValueError('RAID1C metadata requires its assigned recipe and host owner')
         self.case, self.inputs, self.identity, self.package, self.owner = case, inputs, identity, package, owner
+        self.archive = archive
+        self.filesystem = expected['parameters'].get('filesystem', 'ufs2')
         self.binary = installed_candidate(case, package)
         try:
             self.sudo = [str(root_path(identity.sudo, single=True)), '-n', '--']
@@ -104,7 +117,7 @@ class OpenBSDRaid1c:
         if not owned_native_session(self.original_sessions, self.sessions(label + '-sessions', cleanup=cleanup),
                                     source, str(self.target)):
             raise ValueError('Installed RAID1C session differs from the original fixture')
-        argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', administrator_raid1c_observer_source()]
+        argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', administrator_raid1c_observer_source(self.filesystem)]
         request = {'schema': 1, 'lock': self.owner, 'path': str(self.target), 'members': members}
         snapshot = self.native(label, argv, cleanup=cleanup, control_input=json_bytes(request))
         return load_json(snapshot)
@@ -116,11 +129,12 @@ class OpenBSDRaid1c:
         return ['mount', '--type', 'raid1c', '--member', str(peer or self.peer),
                 str(primary or self.image), str(target or self.target)]
 
-    def create(self, password):
+    def create(self, password, *, filesystem=None):
         case = self.case
         self.sources.parent.mkdir(mode=0o700, exist_ok=True)
         self.sources.mkdir(mode=0o700)
-        self.terminal('create', ['create', '--type', 'raid1c', '--member', str(self.peer), str(self.image), '0.5'],
+        arguments = ['--filesystem', filesystem] if filesystem is not None else []
+        self.terminal('create', ['create', '--type', 'raid1c', *arguments, '--member', str(self.peer), str(self.image), '0.5'],
                       ['Passphrase: ', 'Confirm passphrase: '], password)
         self.original = {path.name: self.private_record(path, image=True) for path in (self.image, self.peer)}
         self.descriptor_record = self.private_record(self.descriptor, image=False)
@@ -280,6 +294,58 @@ class OpenBSDRaid1c:
         case.check('reopened-payload-match', self.payload(snapshot, write=False) == payload_digest)
         self.close('reopened-and-closed', 'reopen-close-exit', 'reopen-resources-released')
 
+    def read_mount_as_administrator(self, path):
+        if path != self.mountpoint:
+            raise ValueError('RAID1C statfs requires the original mountpoint')
+        self.mount_observations += 1
+        argv = [*self.sudo, self.python, '-I', '-S', '-B', '-c', administrator_mount_source()]
+        request = {'schema': 1, 'lock': self.owner, 'path': path}
+        return load_json(self.native(f'raid1c-mount-statfs-{self.mount_observations}', argv,
+                                     control_input=json_bytes(request)))
+
+    def exercise_storage(self, password):
+        case = self.case
+        payloads = load_payload_inputs(str(prepare_storage_case_inputs(case, self.archive)))
+        _, self.probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
+        self.mountpoint, self.point = str(self.target), self.target
+        self.admin = self.python
+        self.mount_observations = 0
+        self.probe.openbsd_authority = self.read_mount_as_administrator
+        profiles = self.create(password, filesystem=self.filesystem)
+        original_fs = None
+        for phase in STORAGE_PHASES:
+            self.close_dispatched = False
+            command = (self.mount_command() if phase == 'write'
+                       else ['mount', '--type', 'auto', str(self.image), self.mountpoint])
+            self.terminal(phase, command, ['Passphrase: '], password)
+            snapshot = self.observe_open(phase + '-native-raid1c')
+            mount = self.probe.read_mount(self.mountpoint)
+            facts = snapshot['filesystem']
+            root = mount['root']
+            case.add_evidence(phase + '-raid1c-native-volume', snapshot | {'descriptor_mount': mount})
+            case.check(phase + '-original-filesystem-and-members', facts['filesystem'] == self.filesystem
+                       and original_fs in (None, facts) and set(snapshot['array']['vnodes']) == {'0', '1'}
+                       and mount['mount_id'] == 'fsid:' + snapshot['mount']['fsid']
+                       and all(mount[field] == snapshot['mount'][field]
+                               for field in ('root', 'source', 'filesystem', 'mountpoint', 'readonly'))
+                       and not mount['readonly'] and (root['uid'], root['gid'], root['mode'])
+                       == (self.identity.uid, os.getgid(), 0o40700))
+            original_fs = facts
+            verify_bsd_vault_payload(self, phase, mount, payloads)
+            if phase == 'write':
+                verify_bsd_vault_namespace(self, mount, payloads, 'raid1c-namespace')
+            if phase == 'verify':
+                verify_bsd_vault_access(self, mount, payloads)
+            case.check(phase + '-volume-before-close', self.observe_open(phase + '-before-close') == snapshot
+                       and self.probe.read_mount(self.mountpoint) == mount)
+            self.close(phase + '-closed', phase + '-close-exit', phase + '-resources-released')
+        observed = self.profiles()
+        case.add_evidence('raid1c-final-profiles', observed)
+        case.check('native-profiles-stable', observed == profiles)
+        installed = installed_package_unchanged(self.package)
+        case.add_evidence('installed-source-final', installed)
+        case.check('installed-source-unchanged', installed['bytes_match'] and installed['admin_owned'])
+
     def restore_held_member(self):
         held = self.held
         missing = self.sources / held.name
@@ -353,8 +419,11 @@ class OpenBSDRaid1c:
     def exercise(self):
         case = self.case
         password = secrets.token_urlsafe(32).encode('ascii')
-        original_profiles = self.create(password)
         identifier = case.recipe['id']
+        if identifier == 'V01':
+            self.exercise_storage(password)
+            return
+        original_profiles = self.create(password)
         if identifier == 'O03':
             self.refuse_member_and_keyfile()
             return
@@ -433,5 +502,5 @@ class OpenBSDRaid1c:
         case.check('cleanup-complete', clean)
 
 
-def openbsd_raid1c_case(case, inputs, identity, package, owner):
-    OpenBSDRaid1c(case, inputs, identity, package, owner).run()
+def openbsd_raid1c_case(case, inputs, identity, package, owner, archive=None):
+    OpenBSDRaid1c(case, inputs, identity, package, owner, archive).run()

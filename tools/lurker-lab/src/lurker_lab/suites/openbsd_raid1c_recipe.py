@@ -1,13 +1,18 @@
 """Freeze the OpenBSD RAID1C lifecycle, metadata, and refusal cases."""
 
+from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS
 from .catalog import assertion, key_for
+from .mounted_namespace import NAMESPACE_ACTIONS
+from .mounted_payload import payload_actions
 from .openbsd_softraid_recipe import PROFILE as CRYPTO_PROFILE
+from .payload_spec import storage_sources
 
 
 OPERATION = 'openbsd-raid1c-metadata'
 REFUSAL_OPERATION = 'openbsd-raid1c-refusal'
 MIRROR_DUPLICATES = ('duplicate-original', 'duplicate-primary-hardlink', 'duplicate-peer-hardlink')
 SURVIVOR_SLOTS = {'primary-survives': '0', 'secondary-survives': '1'}
+STORAGE_PHASES = ('write', 'append', 'verify')
 REOPEN_CHECKS = (assertion('reopen-terminal-protocol'), assertion('reopen-exit', 0),
                  assertion('reopened-original-ffs2-and-members'), assertion('reopened-payload-match'),
                  assertion('reopen-close-exit', 0), assertion('reopen-resources-released'))
@@ -57,6 +62,29 @@ def openbsd_raid1c_lifecycle_recipe():
     before_final = next(index for index, item in enumerate(checks) if item['id'] == 'native-profiles-stable')
     checks[before_final:before_final] = REOPEN_CHECKS
     return recipe
+
+
+def openbsd_raid1c_storage_recipe(filesystem):
+    if filesystem not in ('ufs1', 'ufs2'):
+        raise ValueError('RAID1C V01 requires an assigned FFS version')
+    recipe = openbsd_raid1c_metadata_recipe()
+    recipe.update(id='V01', key=recipe['key'].replace('/V09/raid1c/ufs2/', f'/V01/raid1c/{filesystem}/'),
+                  timeout_seconds=2400)
+    recipe['parameters'].update(filesystem=filesystem, inputs=storage_sources())
+    checks = recipe['assertions'][:8]
+    checks.insert(3, assertion('pinned-inputs-match'))
+    for phase in STORAGE_PHASES:
+        checks.extend((assertion(phase + '-terminal-protocol'), assertion(phase + '-exit', 0),
+                       assertion(phase + '-original-filesystem-and-members')))
+        checks.extend(assertion(f'payload-{phase}-{action}') for action in payload_actions(phase))
+        if phase == 'write':
+            checks.extend(assertion('namespace-' + action) for action in NAMESPACE_ACTIONS)
+        if phase == 'verify':
+            checks.extend(assertion(name) for name in BSD_FILE_ASSERTIONS)
+        checks.extend((assertion(phase + '-volume-before-close'), assertion(phase + '-close-exit', 0),
+                       assertion(phase + '-resources-released')))
+    checks.extend(assertion(name) for name in ('native-profiles-stable', 'installed-source-unchanged', 'cleanup-complete'))
+    return recipe | {'assertions': checks}
 
 
 def openbsd_raid1c_survivor_recipe(route):

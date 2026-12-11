@@ -85,7 +85,8 @@ from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe, openbsd_preferences_recipe
 from .openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
                                      openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
-                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_survivor_recipe)
+                                     openbsd_raid1c_passphrase_recipe, openbsd_raid1c_storage_recipe,
+                                     openbsd_raid1c_survivor_recipe)
 from .openbsd_softraid_recipe import openbsd_softraid_metadata_recipe
 from .bsd_reader_recipe import READER_TOOLS, freebsd_reader_recipe, openbsd_reader_recipe
 from .qualification_scope import DIRECTORY_ENGINES, refusal_scope_keys
@@ -359,6 +360,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(bsd_veracrypt_lifecycle_recipe(host))
             if host in {'freebsd', 'openbsd'}:
                 additions.append(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1'))
+            if host == 'openbsd':
+                additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
             if host == 'dragonflybsd':
                 additions.extend((dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                                   dragonfly_veracrypt_lifecycle_recipe('Y02'),

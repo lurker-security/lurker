@@ -194,7 +194,7 @@ def required_tools(recipe):
     if operation == 'macos-veracrypt-profile':
         return {'python'}
     if operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
-        return {'python'}
+        return {'python', 'cc'} if recipe['id'] == 'V01' else {'python'}
     if operation == 'bsd-veracrypt-profile' and recipe['id'] != 'V09':
         return {'python', 'cc'}
     if operation in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile', 'bsd-file-destination-refusal',

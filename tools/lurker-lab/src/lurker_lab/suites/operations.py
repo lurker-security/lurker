@@ -221,7 +221,7 @@ def execute_case(case, context):
     if operation == OPENBSD_SOFTRAID_METADATA:
         return openbsd_softraid_metadata_case(case, inputs, identity, state, context["lock"])
     if operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
-        return openbsd_raid1c_case(case, inputs, identity, state, context["lock"])
+        return openbsd_raid1c_case(case, inputs, identity, state, context['lock'], context.get('archive'))
     if operation in {OPENBSD_READER_IMPORT, FREEBSD_READER_IMPORT}:
         return bsd_reader_case(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == NETBSD_CRYFS_MAPPING:

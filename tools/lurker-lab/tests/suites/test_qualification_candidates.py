@@ -606,7 +606,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 9)
+        self.assertEqual(len(routes), len(hosts) + 11)
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
@@ -614,7 +614,17 @@ class QualificationCandidateTests(unittest.TestCase):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
                 self.assertEqual(parameters['filesystem_option'], 'ufs1')
                 self.assertEqual(parameters['profile']['native_filesystem'], 'ffs')
-            if '/veracrypt/' in row['key']:
+            if '/raid1c/' in row['key']:
+                recipe = catalog['recipes'][row['recipe_sha256']]
+                self.assertEqual(required_tools(recipe), {'python', 'cc'})
+                self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+                self.assertEqual(recipe['parameters']['filesystem'], row['key'].split('/')[3])
+                self.assertLess(steps.index('pinned-inputs-match'), steps.index('created-members-and-descriptor'))
+                self.assertLess(steps.index('write-original-filesystem-and-members'), steps.index('namespace-move-file-between-parents'))
+                self.assertLess(steps.index('payload-verify-phase-complete'), steps.index('bsd-owner-access'))
+                self.assertLess(steps.index('verify-resources-released'), steps.index('native-profiles-stable'))
+                close = 'verify-close-exit'
+            elif '/veracrypt/' in row['key']:
                 if row['key'].split('/')[3] == 'ufs1':
                     self.assertEqual(catalog['recipes'][row['recipe_sha256']]['parameters']['filesystem_option'], 'ufs1')
                     self.assertIn('verify-original-ufs1-mount', steps)
