@@ -56,12 +56,12 @@ lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host debian
 Replace `debian` with the assigned host ID. This selection plans 23 cases on each host:
 B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two variants for E11.
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
-Use `--suite frontend` for the original eight cases plus S02, S05, S08, Linux S06/S07, and FreeBSD and NetBSD S07.
-This gives thirteen cases per Linux host, twelve on FreeBSD, NetBSD, and the shared Mac, and eleven per other BSD host. The Mac count includes the S07 policy block.
+Use `--suite frontend` for the original eight cases plus S02, S05, S08, Linux S06/S07, and S07 on FreeBSD, NetBSD, and DragonFly BSD.
+This gives thirteen cases per Linux host, twelve on FreeBSD, NetBSD, DragonFly BSD, and the shared Mac, and eleven on OpenBSD. The Mac count includes the S07 policy block.
 S05 checks window lifecycle. Font readability remains unverified. The Mac variant requires a graphical login and Accessibility approval.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
-Linux, FreeBSD, and NetBSD S07 check the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
-The shared Mac policy blocks S07 before the desktop starts. S07 on OpenBSD and DragonFly BSD remains open. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
+Linux, FreeBSD, NetBSD, and DragonFly BSD S07 check the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
+The shared Mac policy blocks S07 before the desktop starts. S07 on OpenBSD remains open. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux S06 checks the installed desktop storage lifecycle, mounted payloads, helper executions, and native release.
 Non-Linux S06 remains unimplemented. See [the Linux desktop storage contract](DESKTOP_STORAGE.md).
 Use `--suite storage` on any assigned host for the original eight cases plus S03 and S04.
@@ -149,7 +149,7 @@ Use `--suite distribution` on one of the six Linux hosts for the original eight 
 The case uses the installed native package and checks the selected UFS driver before the workload. See the [Linux distribution cases](platforms/LINUX.md).
 On all six Linux hosts, this selection also runs V01 on LUKS1, LUKS2, and VeraCrypt with native UFS1. V02 uses plain UFS1 backing for gocryptfs, CryFS, and Cryptomator. The suite checks the loaded UFS module, both accounts, and optional filesystem features. Provide the UFS module for the running kernel and `makefs-freebsd`. When the verified build configuration disables UFS write support, the suite blocks the writable cases before they create a vault. The test records unknown build configuration separately and checks writable access on the owned fixture.
 Use `--suite implemented` to combine the file, frontend, and storage cases with all five Linux L08 cases.
-This gives 35 cases per Linux host, 30 on NetBSD, 29 on FreeBSD and macOS, and 28 on OpenBSD and DragonFly BSD.
+This gives 35 cases per Linux host, 30 on NetBSD, 29 on FreeBSD, DragonFly BSD, and macOS, and 28 on OpenBSD.
 Build and install once. Run each case once. Restore the initial package state after the final case.
 All selections use the same scripted worker, collection, cleanup, and report procedure.
 The command waits for the report. It requires no model service or AI agent.
@@ -163,7 +163,7 @@ To run the implemented selection on all eleven hosts, start one command:
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host all --suite implemented
 ```
 
-The planner freezes all 354 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
+The planner freezes all 355 keys, host profiles, setup receipts, storage inputs, and packaging inputs before SSH.
 The coordinator observes all host identities before dispatch. It uses `parallel_hosts` from the site file.
 Each worker executes only its host's planned keys and selects its native packaging inputs.
 The command waits for one round report with eleven individual host reports.
