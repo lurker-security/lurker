@@ -72,10 +72,11 @@ def observe_dragonfly_mount(request):
     return current
 
 
-def observe_dragonfly_veracrypt_mount(request, *, case_id='Y01'):
+def observe_dragonfly_veracrypt_mount(request, *, case_id='Y01', fat32=False):
     import re
 
-    if (case_id not in {'V01', 'Y01', 'Y02'} or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path'}
+    if (case_id not in {'V01', 'Y01', 'Y02'} or (fat32 and case_id != 'V01')
+            or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path'}
             or type(request['schema']) is not int or request['schema'] != 1 or not isinstance(request['path'], str)
             or re.fullmatch(rf'/tmp/lurker-{case_id.lower()}-[a-z0-9_]{{8}}/mnt', request['path']) is None):
         raise ValueError('The VeraCrypt mount observation requires its assigned native fixture')
@@ -83,18 +84,20 @@ def observe_dragonfly_veracrypt_mount(request, *, case_id='Y01'):
     if owner['host_id'] != 'dragonflybsd':
         raise ValueError('The VeraCrypt mount observation requires the original DragonFly lock')
     current = read_dragonfly_mount(request['path'])
-    if (current['filesystem'] != 'hammer2' or current['readonly'] or current['root']['uid'] != owner['uid']
-            or re.fullmatch(r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+(?:@DATA)?', current['source']) is None):
-        raise ValueError('Native statfs does not identify the original login-user VeraCrypt HAMMER2 mount')
+    filesystem = 'msdos' if fat32 else 'hammer2'
+    provider = r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+' + ('' if fat32 else r'(?:@DATA)?')
+    if (current['filesystem'] != filesystem or current['readonly'] or current['root']['uid'] != owner['uid']
+            or re.fullmatch(provider, current['source']) is None):
+        raise ValueError('Native statfs does not identify the original login-user VeraCrypt mount')
     guard_owner(owner)
     return current
 
 
-def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01'):
+def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', fat32=False):
     observer = observe_dragonfly_veracrypt_mount if veracrypt else observe_dragonfly_mount
-    if case_id not in {'V01', 'Y01', 'Y02'}:
+    if case_id not in {'V01', 'Y01', 'Y02'} or (fat32 and (not veracrypt or case_id != 'V01')):
         raise ValueError('DragonFly VeraCrypt requires an assigned native case')
-    options = f', case_id={case_id!r}' if veracrypt else ''
+    options = f', case_id={case_id!r}, fat32={fat32!r}' if veracrypt else ''
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
                  open_mount_directory, mount_root_metadata, read_dragonfly_mount, observer)
     source = '\n'.join(inspect.getsource(function) for function in functions)

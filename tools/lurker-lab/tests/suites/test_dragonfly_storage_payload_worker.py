@@ -36,6 +36,26 @@ class DragonFlyStoragePayloadWorkerTests(unittest.TestCase):
             compile(source, 'VeraCrypt statfs', 'exec')
             self.assertIn(f'load_json(raw), case_id={case_id!r}', source)
 
+    def test_veracrypt_fat32_statfs_requires_the_writable_v01_mapper(self):
+        owner = {'host_id': 'dragonflybsd', 'uid': 1300}
+        request = {'schema': 1, 'lock': owner, 'path': '/tmp/lurker-v01-abcdefgh/mnt'}
+        observed = {'root': {'uid': 1300}, 'source': '/dev/mapper/lurker_vc_80_111_1',
+                    'filesystem': 'msdos', 'readonly': False}
+        with (patch.object(dragonfly_mount, 'guard_owner', return_value=owner),
+              patch.object(dragonfly_mount, 'read_dragonfly_mount', return_value=observed) as native):
+            self.assertEqual(dragonfly_mount.observe_dragonfly_veracrypt_mount(request, case_id='V01', fat32=True), observed)
+            with self.assertRaises(ValueError):
+                dragonfly_mount.observe_dragonfly_veracrypt_mount(request, case_id='V01')
+            for change in ({'readonly': True}, {'source': observed['source'] + '@DATA'}, {'filesystem': 'hammer2'}):
+                native.return_value = observed | change
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    dragonfly_mount.observe_dragonfly_veracrypt_mount(request, case_id='V01', fat32=True)
+        with self.assertRaises(ValueError):
+            dragonfly_mount.administrator_dragonfly_mount_source(veracrypt=True, case_id='Y02', fat32=True)
+        source = dragonfly_mount.administrator_dragonfly_mount_source(veracrypt=True, case_id='V01', fat32=True)
+        compile(source, 'FAT32 statfs', 'exec')
+        self.assertIn("load_json(raw), case_id='V01', fat32=True", source)
+
     def test_configured_close_payload_rechecks_its_exact_mount_and_original_source_chain(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         transaction = 'e' * 32
