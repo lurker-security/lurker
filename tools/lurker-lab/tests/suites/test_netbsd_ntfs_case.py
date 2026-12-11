@@ -27,8 +27,8 @@ class NetBSDNtfsCaseTests(unittest.TestCase):
         binary, image, target = "/usr/pkg/bin/lurker", "/work/source/image", "/work/mnt"
         self.assertEqual(storage_cli_command("netbsd", binary, "create", image, target, filesystem="ntfs"),
                          [binary, "create", "--type", "cgd", "--filesystem", "ntfs", image, "0.5"])
-        with self.assertRaises(ValueError):
-            storage_cli_command("freebsd", binary, "create", image, target, filesystem="ntfs")
+        with self.assertRaisesRegex(ValueError, "unknown installed storage filesystem"):
+            storage_cli_command("netbsd", binary, "create", image, target, filesystem="xfs")
 
     def test_stock_socket_limit_blocks_before_ntfs_fixture_creation(self):
         with tempfile.TemporaryDirectory() as temporary:
