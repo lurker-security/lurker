@@ -1,7 +1,7 @@
 """Observe native BSD descriptors and mapped vnode identities before removal."""
 
 
-def bsd_active_references(paths, query, system):
+def bsd_active_references(paths, query, system, *, product_wide=True):
     # Keep this function self-contained for the isolated OS-Python program.
     # The caller validates its owner and journals the fixed native commands.
     import os
@@ -61,7 +61,8 @@ def bsd_active_references(paths, query, system):
     for pid, process in sorted(observed.items()):
         if pid == 0 or process['state'].startswith('Z'):
             continue
-        if Path(process['command']).name in products or process['command'].startswith(prefix+'/libexec/lurker/'):
+        if product_wide and (Path(process['command']).name in products
+                             or process['command'].startswith(prefix+'/libexec/lurker/')):
             busy.add(pid)
         result = query([map_tool, '-l', '-v', str(pid)])
         current = snapshot(pid).get(pid)

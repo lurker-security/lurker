@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.suites.bsd_vnodes import bsd_active_references
 from lurker_lab.suites.openbsd_processes import active_references
 
 
@@ -51,6 +52,16 @@ class OpenbsdProcessControls(unittest.TestCase):
         self.header += f'root independent 456 4 / {self.inode} -rw-r--r-- 17 r {self.path}\n'
         self.lines = self.lines.replace('independent-process', '/usr/local/bin/lurker')
         self.assertEqual(self.observe()['processes'], [123, 456])
+
+    def test_fixture_observation_allows_an_idle_desktop_but_still_checks_every_native_map(self):
+        self.lines = self.lines.replace('independent-process', '/usr/local/bin/lurker-desktop')
+        with patch('platform.system', return_value='OpenBSD'):
+            self.assertEqual(bsd_active_references([str(self.path)], self.query, 'OpenBSD',
+                                                   product_wide=False)['processes'], [123])
+            self.mapping = self.mapping.replace(str(self.inode)+' ', '0 ')
+            self.assertEqual(bsd_active_references([str(self.path)], self.query, 'OpenBSD',
+                                                   product_wide=False)['processes'], [])
+        self.assertEqual(self.observe()['processes'], [123])
 
     def test_failed_unknown_or_empty_live_mapping_fails_closed(self):
         for output in ('', 'unknown mapping format\n'):

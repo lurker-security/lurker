@@ -52,7 +52,7 @@ def netbsd_storage_released(claim, chain, query):
     paths = [claim["source_parent"], claim["mountpoint"]]
     if source is not None:
         paths.extend([claim["image"], claim["image"] + ".cgdparams"])
-    processes = bsd_active_references(paths, query, "NetBSD")
+    processes = bsd_active_references(paths, query, "NetBSD", product_wide=False)
     if processes["processes"]:
         raise ValueError("NetBSD native processes still reference the closed fixture")
     return {"kernel_vnodes": 0, "kernel_cgd": 0, "process_references": 0,
