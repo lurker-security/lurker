@@ -35,6 +35,8 @@ The `--suite bsd-file-storage` selection includes both Y01 file cases. It checks
 
 V01 also uses a separate LUKS1 file with HAMMER2. The script checks the original vnode and the native linear and encryption mappings. On each open it verifies the DATA filesystem and cluster IDs. It verifies the namespace changes, the five final file hashes, and access from both accounts. This case is also in `--suite dragonfly-device` and still needs a native result.
 
+Stock pilot `pilot-20261211T043618Z-20689daa` used product `223bfa40` and suite `46ea885f`. The LUKS1 file opened on writable HAMMER2. The payload script required a field that only the Linux case supplies and stopped before it wrote the test data. The worker kept the fixture. Eight cases passed, two failed, and twenty-three were blocked. The lab verified the original mount and its devices, closed the vault normally, retired the fixture, restored the package state, and released the host lock. Offline replay reproduced all seven report files. Suite `ff8f70f2` limits the Linux field to Linux. The corrected script accepted the original DragonFly request on the stock host. The full lifecycle still requires a repeat.
+
 ### Assigned data partition
 
 Supply one disposable ATA guest disk with 512-byte sectors. Give it one DragonFly HAMMER2 GPT data partition of at least 512 MiB. Use a GPT index from 1 to 127 as shown by DragonFly `gpt show`. The test overwrites the assigned partition.
