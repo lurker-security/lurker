@@ -45,6 +45,10 @@ Use `--suite bsd-file-storage` for separate GELI and VeraCrypt files with ZFS. P
 
 Standing control `freebsd-geli-zfs-native.vxpMM56K` used the native commands from the product with a 512 MiB GELI image. It wrote a file, exported the pool, then imported and mounted the original dataset again. The pool GUID, dataset GUID, decrypted provider, and file data matched. The control restored the original pool and mount inventories and released the host lock. Installed-package results for GELI and VeraCrypt remain open.
 
+## V01 XFS and Btrfs file vaults
+
+Use `--suite bsd-file-storage` for XFS and Btrfs on GELI and VeraCrypt files. Provide the [native guardian and formatters](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md). Each case checks the live guardian, decrypted provider, filesystem UUID, and the mount ID from the held directory before payload I/O. It checks both accounts and completes the namespace sequence. Each normal close must show the original guardian's successful terminal state and provider release. Use the assigned files for these cases. Use F02 for the separate close checks on the assigned data partition. The four V01 cases require installed-package results.
+
 ## V01 exFAT and NTFS file vaults
 
 Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. These cases require native installed-package results.
