@@ -240,8 +240,15 @@ class BSDDesktopTrace:
     def start(self):
         system = platform.system()
         netbsd = system == 'NetBSD'
-        sudo, _ = administrator_file('/usr/pkg/bin/sudo' if netbsd else '/usr/local/bin/sudo')
-        python = netbsd_guard.administrator_python() if netbsd else administrator_python()
+        if netbsd:
+            # The native sudo package grants execution without login-user read access.
+            sudo = str(netbsd_guard.root_path('/usr/pkg/bin/sudo', single=True))
+            if not os.access(sudo, os.X_OK):
+                raise ValueError('NetBSD administrator launcher is not executable')
+            python = netbsd_guard.administrator_python()
+        else:
+            sudo, _ = administrator_file('/usr/local/bin/sudo')
+            python = administrator_python()
         self.process = subprocess.Popen([sudo, '-n', '--', python, '-I', '-S', '-B', '-c', root_source(system)],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.identity = {'pid': self.process.pid, 'signature': process_identity(self.process.pid, 'UTC'), 'signature_tz': 'UTC'}
