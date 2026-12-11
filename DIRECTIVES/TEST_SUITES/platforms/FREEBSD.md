@@ -39,6 +39,12 @@ Use `--suite bsd-file-storage` for separate GELI and VeraCrypt files with HAMMER
 
 Standing controls `freebsd-geli-hammer2-native.DLpsj0H3` and `freebsd-hammer2-autoload.nx2j4oVH` used the native commands from the product with a 512 MiB GELI image. The formatter and writable mount passed. The filesystem and cluster UUIDs matched the formatter output. In the second control, the mount command loaded the driver. Normal close restored the original inventory, and the host released its lock. Installed-package results for GELI and VeraCrypt remain open.
 
+## V01 ZFS file vaults
+
+Use `--suite bsd-file-storage` for separate GELI and VeraCrypt files with ZFS. Provide the native ZFS utilities and driver. Each open must show one writable legacy dataset on the decrypted MD provider. The script checks the pool and dataset GUIDs before each payload phase. It checks both accounts and requires pool export as part of normal close.
+
+Standing control `freebsd-geli-zfs-native.vxpMM56K` used the native commands from the product with a 512 MiB GELI image. It wrote a file, exported the pool, then imported and mounted the original dataset again. The pool GUID, dataset GUID, decrypted provider, and file data matched. The control restored the original pool and mount inventories and released the host lock. Installed-package results for GELI and VeraCrypt remain open.
+
 ## V01 exFAT and NTFS file vaults
 
 Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts. These cases require native installed-package results.
