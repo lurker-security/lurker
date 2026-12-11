@@ -84,6 +84,12 @@ def mutate_pkg(data):
                 process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr, env=environment,
                                            close_fds=True, start_new_session=True)
                 save(prefix.with_suffix(".pid.json"), {"pid": process.pid})
+                if candidate["system"] == "FreeBSD" and argv[0] == "/usr/bin/fstat":
+                    # A concurrent short-lived ps can invalidate FreeBSD's fstat process scan.
+                    try:
+                        process.wait(timeout=0.25)
+                    except subprocess.TimeoutExpired:
+                        pass
                 signature = subprocess.run(["/bin/ps", "-p", str(process.pid), "-o", "lstart="], env=environment,
                                            capture_output=True, text=True).stdout.strip() if process.poll() is None else ""
                 activity = {"pid": process.pid, "signature": signature, "argv": argv, "operation": str(prefix)}
