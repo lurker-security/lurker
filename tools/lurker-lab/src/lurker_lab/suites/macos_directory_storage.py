@@ -10,6 +10,7 @@ from .macos_guardian_evidence import mount_record
 from .macos_image_case import admit_image_case
 from .macos_plain_apfs import MacPlainAPFSImage
 from .macos_plain_ntfs import MacPlainNTFSImage
+from .macos_plain_zfs import MacPlainZFSImage
 from .macos_preferences import MacPreferencesLifecycle
 from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
@@ -21,7 +22,7 @@ from .storage_case_inputs import prepare_storage_case_inputs
 
 
 OPERATION = 'macos-directory-storage'
-NATIVE_IMAGES = {'apfs': MacPlainAPFSImage, 'ntfs': MacPlainNTFSImage}
+NATIVE_IMAGES = {'apfs': MacPlainAPFSImage, 'ntfs': MacPlainNTFSImage, 'zfs': MacPlainZFSImage}
 FILESYSTEMS = (*NATIVE_IMAGES, *DRIVERS)
 
 

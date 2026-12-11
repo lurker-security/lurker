@@ -1,0 +1,47 @@
+import unittest
+
+from lurker_lab.suites.macos_plain_zfs import (
+    administrator_zfs_directory_source,
+    macos_zfs_backing_identity,
+    macos_zfs_inventory,
+)
+
+
+class MacPlainZFSTests(unittest.TestCase):
+    pool = 'lurker_qa_' + 'a' * 32
+    image = '/private/tmp/case/backing.zfs'
+
+    def output(self, *, leaf=None, mounted='yes', properties='cachefile\tnone\nreadonly\toff\n'):
+        name = self.pool
+        status = (f'  pool: {name}\n state: ONLINE\n  scan: none requested\nconfig:\n'
+                  f' NAME STATE READ WRITE CKSUM\n {name} ONLINE 0 0 0\n'
+                  f'   {leaf or self.image} ONLINE 0 0 0\nerrors: No known data errors\n')
+        commands = {
+            ('zpool', 'list', '-H', '-p', '-o', 'name,guid,size,health', name): f'{name}\t17\t267386880\tONLINE\n',
+            ('zpool', 'status', '-LP', name): status,
+            ('zfs', 'list', '-H', '-p', '-r', '-t', 'all', '-o', 'name,guid,mountpoint,mounted', name):
+                f'{name}\t35\tlegacy\t{mounted}\n',
+            ('zpool', 'get', '-H', '-o', 'property,value', 'cachefile,readonly', name): properties,
+        }
+        return lambda *argv: commands[argv]
+
+    def test_pool_and_dataset_bind_to_the_only_original_file_on_mount_and_export(self):
+        expected = {'filesystem': 'zfs', 'pool_guid': '17', 'dataset_guid': '35',
+                    'filesystem_bytes': 267386880, 'vdev': self.image}
+        self.assertEqual(macos_zfs_backing_identity(self.pool, self.image, self.output(), mounted=True), expected)
+        self.assertEqual(macos_zfs_backing_identity(self.pool, self.image, self.output(mounted='no'), mounted=False), expected)
+        for output in (self.output(leaf='/dev/disk22'), self.output(mounted='no'),
+                       self.output(properties='cachefile\t/tmp/cache\nreadonly\toff\n'),
+                       self.output(properties='cachefile\tnone\nreadonly\ton\n')):
+            with self.assertRaises(ValueError):
+                macos_zfs_backing_identity(self.pool, self.image, output, mounted=True)
+
+    def test_pool_inventory_and_generated_admin_program(self):
+        self.assertEqual(macos_zfs_inventory(''), {})
+        self.assertEqual(macos_zfs_inventory(f'existing\t10\n{self.pool}\t17\n'), {'existing': '10', self.pool: '17'})
+        for text in ('a\t10\nb\t10\n', 'a\t10\na\t20\n', 'a\t0\n', 'no pools available\n'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                macos_zfs_inventory(text)
+        program = administrator_zfs_directory_source()
+        compile(program, '<plain-mac-zfs-admin>', 'exec')
+        self.assertNotIn('from lurker_lab', program)

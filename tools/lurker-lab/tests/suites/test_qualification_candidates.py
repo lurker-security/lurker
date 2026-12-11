@@ -76,15 +76,14 @@ class QualificationCandidateTests(unittest.TestCase):
     def test_mac_directory_storage_freezes_separate_plain_native_backings(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         directories = [row for row in rows if row['id'] == 'V02']
-        backing_types = {'apfs', 'ext4', 'exfat', 'ufs2', 'ntfs'}
-        required = {key for key in storage_scope_keys('macos') if '/V02/' in key and key.split('/')[3] in backing_types}
-        self.assertEqual(len(directories), 15)
+        required = {key for key in storage_scope_keys('macos') if '/V02/' in key}
+        self.assertEqual(len(directories), 18)
         self.assertEqual({row['key'] for row in directories}, required)
         for row in directories:
             recipe = catalog['recipes'][row['recipe_sha256']]
             self.assertEqual(recipe['operation'], 'macos-directory-storage')
             filesystem = recipe['parameters']['filesystem']
-            native_image = filesystem in {'apfs', 'ntfs'}
+            native_image = filesystem in {'apfs', 'ntfs', 'zfs'}
             required_tools = {'macos.fuse-t-installation'} if native_image else {'macos.fuse-t-installation', 'macos.macfuse-installation'}
             self.assertEqual(required_capabilities(recipe), required_tools)
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
