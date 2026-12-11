@@ -75,7 +75,7 @@ def prepare_storage_case_inputs(case,archive):
                                                         'macos-ext4-storage','macos-directory-storage','macos-directory-backing',
                                                         'linux-userspace-veracrypt-file','freebsd-guardian-storage',
                                                         'freebsd-geli-partition-storage','freebsd-veracrypt-partition-storage',
-                                                        'openbsd-crypto-device'})
+                                                        'openbsd-crypto-device','openbsd-raid1c-device'})
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):
         raise ValueError('storage inputs require the original installed case and its next frozen assertion')

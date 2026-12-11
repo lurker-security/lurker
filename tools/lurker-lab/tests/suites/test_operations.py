@@ -65,7 +65,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                          bsd_base | {"openbsd-cryfs-authorization", "openbsd-reader-import", "cli-storage",
                                      "helper-storage", "sqlite-profile", "openbsd-preferences", "bsd-veracrypt-keyfile",
                                      "bsd-veracrypt-refusal", "bsd-veracrypt-profile", "openbsd-softraid-metadata",
-                                     "openbsd-raid1c-metadata", "openbsd-raid1c-refusal", "openbsd-crypto-device",
+                                     "openbsd-raid1c-metadata", "openbsd-raid1c-refusal", "openbsd-crypto-device", "openbsd-raid1c-device",
                                      "storage-option-refusal"})
         self.assertIn("release-build", supported_operations("macos"))
         self.assertEqual(supported_operations("macos"),

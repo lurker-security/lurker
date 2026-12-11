@@ -45,7 +45,7 @@ from .native_inputs import observe_setup
 from .native_report import publish_host_report
 from .netbsd_cgd_chain import CGD_REFUSE_FILESYSTEMS
 from .netbsd_partition_case import OPERATION as NETBSD_CGD_PARTITION
-from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE
+from .openbsd_crypto_disk_case import OPERATION as OPENBSD_CRYPTO_DEVICE, RAID1C_DEVICE as OPENBSD_RAID1C_DEVICE
 from .openbsd_raid1c_recipe import OPERATION as OPENBSD_RAID1C_METADATA, REFUSAL_OPERATION as OPENBSD_RAID1C_REFUSAL
 from .openbsd_softraid_recipe import OPERATION as OPENBSD_SOFTRAID_METADATA
 from .operations import execute_case, supported_operations
@@ -222,7 +222,7 @@ def required_tools(recipe):
         return {'python'}
     if operation in {OPENBSD_RAID1C_METADATA, OPENBSD_RAID1C_REFUSAL}:
         return {'python', 'cc'} if recipe['id'] == 'V01' else {'python'}
-    if operation == OPENBSD_CRYPTO_DEVICE:
+    if operation in {OPENBSD_CRYPTO_DEVICE, OPENBSD_RAID1C_DEVICE}:
         return {'python', 'cc'}
     if (operation in {FREEBSD_GUARDIAN_STORAGE, GELI_PARTITION_OPERATION, VERACRYPT_PARTITION_OPERATION}
             or operation == 'bsd-veracrypt-profile' and recipe['id'] != 'V09'):

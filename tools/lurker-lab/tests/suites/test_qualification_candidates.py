@@ -733,7 +733,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_openbsd_crypto_on_assigned_disks_uses_the_full_storage_workload(self):
         catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd-device-storage')
-        routes = [row for row in rows if row['id'] == 'V01']
+        routes = [row for row in rows if row['id'] == 'V01' and '/softraid/' in row['key']]
         self.assertEqual({row['key'] for row in routes}, {
             key for key in storage_scope_keys('openbsd') if '/V01/softraid/' in key and '/inner/device/' in key})
         for row in routes:
@@ -743,6 +743,21 @@ class QualificationCandidateTests(unittest.TestCase):
             checks = row['assertions']
             self.assertLess(checks.index('assigned-whole-disk-ready'), checks.index('create-exit'))
             self.assertLess(checks.index('namespace-move-file-between-parents'), checks.index('write-native-mapping-released'))
+            self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-identity-before-close'))
+            self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
+
+    def test_openbsd_raid1c_on_assigned_disks_verifies_the_descriptor_and_both_members(self):
+        catalog, rows = development_catalog(['openbsd'], '1' * 64, self.registered, suite='openbsd-device-storage')
+        routes = [row for row in rows if row['id'] == 'V01' and '/raid1c/' in row['key']]
+        self.assertEqual({row['key'] for row in routes}, {
+            key for key in storage_scope_keys('openbsd') if '/V01/raid1c/' in key and '/inner/device/' in key})
+        for row in routes:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['fixture'], 'assigned-openbsd-whole-disk-pair')
+            self.assertEqual(required_tools(recipe), {'python', 'cc'})
+            checks = row['assertions']
+            self.assertLess(checks.index('assigned-whole-disk-ready'), checks.index('create-exit'))
+            self.assertLess(checks.index('physical-mirror-descriptor-bound'), checks.index('write-original-disk-mounted'))
             self.assertLess(checks.index('bsd-unrelated-access-denied'), checks.index('verify-identity-before-close'))
             self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
 

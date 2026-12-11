@@ -1,11 +1,13 @@
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 from lurker_lab.suites.openbsd_assigned_disk import (administrator_openbsd_whole_disk_source, openbsd_whole_disklabel,
                                                     scsi_capacity, scsi_serial)
 from lurker_lab.suites.openbsd_crypto_disk import administrator_openbsd_crypto_disk_source, physical_crypto_disk
 from lurker_lab.suites.openbsd_crypto_disk_case import openbsd_disk_preserved
+from lurker_lab.suites import openbsd_raid1c_disk
 
 
 class OpenBSDAssignedDiskTests(unittest.TestCase):
@@ -54,3 +56,34 @@ class OpenBSDAssignedDiskTests(unittest.TestCase):
         self.assertFalse(openbsd_disk_preserved(disk, created))
         self.assertFalse(openbsd_disk_preserved(created, disk, initialize=True))
         self.assertFalse(openbsd_disk_preserved(disk, created | {'source': '/dev/sd3c'}, initialize=True))
+
+    def test_physical_raid1c_requires_both_assigned_members_in_order(self):
+        listing = ('Volume Status Size Device\nsoftraid0 0 Online 1073471488 sd4 RAID1C\n'
+                   '0 Online 1073471488 0:0.0 noencl <sd2a>\n1 Online 1073471488 0:1.0 noencl <sd3a>\n')
+        array = openbsd_raid1c_disk.physical_raid1c_disk(listing, ['sd2', 'sd3'])
+        self.assertEqual([slot['unit'] for slot in array['members'].values()], ['sd2', 'sd3'])
+        for members in (['sd3', 'sd2'], ['sd2', 'sd2'], ['sd2', 'sd7']):
+            with self.subTest(members=members), self.assertRaises(ValueError):
+                openbsd_raid1c_disk.physical_raid1c_disk(listing, members)
+        for kind in ('ufs1', 'ufs2', 'ntfs', 'exfat'):
+            compile(openbsd_raid1c_disk.administrator_openbsd_raid1c_disk_source(kind), f'physical RAID1C {kind}', 'exec')
+
+    def test_retirement_does_not_unlink_an_existing_or_changed_descriptor(self):
+        record = {'name': 'original.raid1c.json', 'identity': [4, 7]}
+        assigned = [{'disk': 'sd2'}, {'disk': 'sd3'}]
+        request = {'schema': 1, 'lock': {}, 'assignments': [{}, {}], 'action': 'retire', 'baseline': [],
+                   'record': record}
+        with (patch.object(openbsd_raid1c_disk, 'guard_owner'),
+              patch.object(openbsd_raid1c_disk, 'root_path'),
+              patch.object(openbsd_raid1c_disk, 'open_mount_directory', return_value=17),
+              patch.object(openbsd_raid1c_disk, 'inspect_openbsd_raid1c_pair', return_value=assigned),
+              patch.object(openbsd_raid1c_disk, 'raid1c_descriptor_inventory', return_value=[record['name']]),
+              patch.object(openbsd_raid1c_disk, 'physical_raid1c_descriptor', return_value=record),
+              patch.object(openbsd_raid1c_disk.os, 'unlink') as unlink,
+              patch.object(openbsd_raid1c_disk.os, 'close')):
+            with self.assertRaisesRegex(ValueError, 'one new test artifact'):
+                openbsd_raid1c_disk.observe_openbsd_physical_raid1c(request | {'baseline': [record['name']]}, 'ufs1')
+            changed = record | {'identity': [4, 8]}
+            with self.assertRaisesRegex(ValueError, 'changed before retirement'):
+                openbsd_raid1c_disk.observe_openbsd_physical_raid1c(request | {'record': changed}, 'ufs1')
+            unlink.assert_not_called()

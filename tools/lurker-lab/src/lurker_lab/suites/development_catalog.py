@@ -332,7 +332,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(netbsd_partition_recipe('V01', filesystem=filesystem)
                              for filesystem in ('ufs1', 'ufs2', *CGD_DISKLABEL_MOUNTS))
         if suite == 'openbsd-device-storage':
-            additions.extend(openbsd_crypto_disk_recipe(filesystem) for filesystem in OPENBSD_CRYPTO_DISK_FILESYSTEMS)
+            additions.extend(openbsd_crypto_disk_recipe(filesystem, backend=backend)
+                             for backend in ('softraid', 'raid1c') for filesystem in OPENBSD_CRYPTO_DISK_FILESYSTEMS)
         if suite == 'netbsd-wedge':
             additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in CGD_DISKLABEL_MOUNTS)
         if suite in {"macos-images", "macos-reopen"}:
