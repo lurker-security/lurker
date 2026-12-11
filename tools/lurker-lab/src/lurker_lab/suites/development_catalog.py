@@ -98,7 +98,8 @@ from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
 from .openbsd_crypto_disk import OPENBSD_CRYPTO_DISK_FILESYSTEMS
 from .openbsd_crypto_disk_case import openbsd_crypto_disk_recipe
 from .openbsd_exchange_filesystem import OPENBSD_EXCHANGE_TOOLS
-from .openbsd_preferences import openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe, openbsd_preferences_recipe
+from .openbsd_preferences import (openbsd_cryfs_profile_recipe, openbsd_directory_lifecycle_recipe,
+                                  openbsd_preferences_recipe, openbsd_worker_loss_recipe)
 from .openbsd_plain_ffs import OPENBSD_PLAIN_BACKINGS
 from .openbsd_raid1c_recipe import (SURVIVOR_SLOTS, openbsd_raid1c_busy_recipe, openbsd_raid1c_duplicate_recipe,
                                      openbsd_raid1c_input_refusal_recipe, openbsd_raid1c_lifecycle_recipe, openbsd_raid1c_metadata_recipe,
@@ -274,7 +275,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend((preferences, netbsd_worker_loss_recipe(), directory_credential_recipe(preferences)))
             if host == 'openbsd':
                 preferences = openbsd_preferences_recipe()
-                additions.extend((preferences, directory_credential_recipe(preferences)))
+                additions.extend((preferences, openbsd_worker_loss_recipe(), directory_credential_recipe(preferences)))
             if host == 'dragonflybsd':
                 additions.extend(dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
                 additions.extend(dragonfly_worker_loss_recipe(backend) for backend in DIRECTORY_ENGINES)

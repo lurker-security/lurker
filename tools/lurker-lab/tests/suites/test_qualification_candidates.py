@@ -1177,7 +1177,8 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn("11 full S05 procedures, starting with archlinux/S05", gaps)
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
         self.assertIn("R01–R08 procedures, starting with dragonflybsd/R06", gaps)
-        self.assertIn('1 BSD and macOS R03 worker-loss routes, starting with openbsd/R03/', gaps)
+        self.assertNotIn('BSD and macOS R03 worker-loss routes', gaps)
+        self.assertTrue(set(bsd_macos_worker_loss_keys('openbsd')) <= keys)
         self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, LINUX)
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})

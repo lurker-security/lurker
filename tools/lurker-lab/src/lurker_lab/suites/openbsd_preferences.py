@@ -4,6 +4,7 @@ import os
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .bsd_worker_loss import bsd_worker_loss_recipe
 from .cryfs_profile import inspect_offline_cryfs_create_profile, offline_cryfs_crypto, offline_cryfs_profile_recipe
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
@@ -17,6 +18,7 @@ from .openbsd_guard import administrator_python, root_path
 from .openbsd_plain_ffs import (OPENBSD_NTFS_FORMAT, OPENBSD_NTFS_MOUNT, OPENBSD_PLAIN_BACKINGS,
                                 administrator_openbsd_plain_ffs_source)
 from .openbsd_preferences_observer import openbsd_preferences_observer, openbsd_preferences_paths
+from .openbsd_worker_loss import OpenBSDWorkerLoss
 
 
 OPERATION = 'openbsd-preferences'
@@ -24,6 +26,10 @@ OPERATION = 'openbsd-preferences'
 
 def openbsd_preferences_recipe():
     return directory_preferences_recipe('openbsd', 'cryfs', 'ufs2', OPERATION)
+
+
+def openbsd_worker_loss_recipe():
+    return bsd_worker_loss_recipe(openbsd_preferences_recipe())
 
 
 def openbsd_directory_lifecycle_recipe(filesystem='ufs2'):
@@ -103,8 +109,12 @@ class OpenBSDPreferences(DirectoryPreferences):
 
 def openbsd_preferences_case(case, inputs, identity, state, owner, archive=None):
     expected = openbsd_preferences_recipe()
+    implementation = OpenBSDPreferences
     if case.recipe['id'] == 'V02':
         expected = openbsd_directory_lifecycle_recipe(case.recipe['parameters'].get('filesystem', 'ufs2'))
+    elif case.recipe['id'] == 'R03':
+        expected = openbsd_worker_loss_recipe()
+        implementation = OpenBSDPreferencesWorkerLoss
     elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
@@ -122,4 +132,8 @@ def openbsd_preferences_case(case, inputs, identity, state, owner, archive=None)
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('OpenBSD preferences require the original assigned login and recipe')
     crypto = offline_cryfs_crypto(case, inputs) if expected['id'] == 'V09' else None
-    return run_bsd_directory_case(OpenBSDPreferences(case, inputs, identity, state, owner, crypto), archive)
+    return run_bsd_directory_case(implementation(case, inputs, identity, state, owner, crypto), archive)
+
+
+class OpenBSDPreferencesWorkerLoss(OpenBSDWorkerLoss, OpenBSDPreferences):
+    """Run the BSD fault lifecycle with the OpenBSD administrator observer."""
