@@ -47,6 +47,17 @@ class FreeBSDGeliIdentityControls(unittest.TestCase):
                      LISTING.replace('accelerated software', 'hardware'), LISTING.replace('accelerated software', 'software')):
             self.assertEqual(self.observe(text), value)
 
+    def test_guardian_partition_binds_the_original_encrypted_sector_and_extent(self):
+        unit, length = 'vtbd1p1', 3221225472
+        listing = (LISTING.replace('md0', unit).replace('536870912', str(length))
+                   .replace('536866816', str(length - 512)).replace('Sectorsize: 4096', 'Sectorsize: 512'))
+        identity = freebsd_geli_identity(listing, unit, length, partition=True)
+        self.assertEqual((identity['consumer'], identity['bytes'], identity['sector_bytes']), (unit, length - 512, 512))
+        with self.assertRaises(ValueError):
+            freebsd_geli_identity(listing, 'vtbd1p2', length, partition=True)
+        with self.assertRaises(ValueError):
+            freebsd_geli_identity(listing, unit, length)
+
     def test_wrong_geom_provider_or_consumer_is_refused(self):
         for before, after in (('Geom name: md0.eli', 'Geom name: md1.eli'), ('1. Name: md0.eli', '1. Name: md1.eli'),
                               ('1. Name: md0\n', '1. Name: md1\n')):

@@ -1,11 +1,14 @@
-"""Bind the fixed FreeBSD smoke GELI provider to its admitted MD consumer."""
+"""Bind a FreeBSD GELI provider to its admitted storage consumer."""
 
 
-def freebsd_geli_identity(content, unit, source_bytes):
+def freebsd_geli_identity(content, unit, source_bytes, *, partition=False):
     import re
-    if (not isinstance(unit, str) or re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})', unit) is None
-            or type(source_bytes) is not int or source_bytes != 536870912):
-        raise ValueError('FreeBSD GELI identity requires the original fixed-size MD source')
+
+    name = r'[A-Za-z][A-Za-z0-9_.-]{0,63}' if partition else r'md(?:0|[1-9][0-9]{0,7})'
+    if (type(partition) is not bool or not isinstance(unit, str) or re.fullmatch(name, unit) is None
+            or type(source_bytes) is not int or not 1024 <= source_bytes < 2**63 or source_bytes % 512
+            or not partition and source_bytes != 536870912):
+        raise ValueError('FreeBSD GELI identity requires the original admitted source and extent')
     if not isinstance(content, str) or not 0 < len(content.encode('utf-8')) <= 65536:
         raise ValueError('FreeBSD GELI observation exceeds its bound')
     lines = [line.strip() for line in content.splitlines() if line.strip()]
@@ -34,8 +37,10 @@ def freebsd_geli_identity(content, unit, source_bytes):
     # The native eli_mediasize reserves the final backing sector, then rounds
     # down to a complete encrypted sector. No authenticated-sector overhead is used.
     # https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli.h
-    decrypted_bytes = (source_bytes - 512) // 4096 * 4096
-    for record, name, size, sector in ((exported, provider, decrypted_bytes, 4096), (backing, unit, source_bytes, 512)):
+    encrypted_sector_bytes = 512 if partition else 4096
+    decrypted_bytes = (source_bytes - 512) // encrypted_sector_bytes * encrypted_sector_bytes
+    for record, name, size, sector in ((exported, provider, decrypted_bytes, encrypted_sector_bytes),
+                                       (backing, unit, source_bytes, 512)):
         if set(record) != {'1. Name', 'Mediasize', 'Sectorsize', 'Mode'} or record['1. Name'] != name:
             raise ValueError('FreeBSD GELI topology does not bind one original provider and consumer')
         length = re.fullmatch(r'([1-9][0-9]{0,18})(?: \([^()\r\n]{1,64}\))?', record['Mediasize'])
@@ -45,6 +50,6 @@ def freebsd_geli_identity(content, unit, source_bytes):
         if record is backing and any(int(mode[index]) < 1 for index in (1, 2, 3)):
             raise ValueError('FreeBSD GELI consumer lacks native read/write/exclusive access')
     return {'schema': 1, 'system': 'FreeBSD', 'provider': provider, 'path': '/dev/' + provider,
-            'consumer': unit, 'bytes': decrypted_bytes, 'sector_bytes': 4096, 'source_bytes': source_bytes,
+            'consumer': unit, 'bytes': decrypted_bytes, 'sector_bytes': encrypted_sector_bytes, 'source_bytes': source_bytes,
             'source_sector_bytes': 512, 'cipher': 'aes-xts', 'key_bits': 256, 'version': 7, 'used_key': 0,
             'flags': ['AUTORESIZE'], 'readonly': False, 'identity_authority': 'geom-eli-provider-consumer'}
