@@ -1,4 +1,4 @@
-"""Script the installed Linux create form's mismatch control, without OCR.
+"""Script the installed X11 create form's mismatch control, without OCR.
 
 This flow does not prove helper-action absence or complete S07. The caller must
 verify native resources, private-home contents, normal cancellation and cleanup.
@@ -12,12 +12,12 @@ from lurker_lab.common.source import private_directory
 from .x11_input_owner import DesktopInputUnavailable
 
 
-def _wait(owner, confirmation, enabled, timeout, *, freebsd=False):
+def _wait(observe_state, confirmation, enabled, timeout):
     expected = {'light_palette': True, 'create_enabled': enabled, 'create_disabled': not enabled,
                 'confirmation': confirmation}
     deadline, consecutive = time.monotonic() + timeout, 0
     while time.monotonic() < deadline:
-        state = owner.freebsd_create_state() if freebsd else owner.linux_create_state()
+        state = observe_state()
         consecutive = consecutive + 1 if state == expected else 0
         if consecutive == 2:
             return expected
@@ -31,7 +31,7 @@ def _field(owner, x, y, value):
     owner.dispatch({'action': 'text', 'text': value})
 
 
-def linux_create_mismatch(owner, directory, *, step_timeout=3, freebsd=False):
+def linux_create_mismatch(owner, directory, *, step_timeout=3, system='Linux'):
     """Calibrate both states, restore mismatch, and click only a disabled Create."""
     if type(step_timeout) not in (int, float) or not 0.1 <= step_timeout <= 5:
         raise ValueError('desktop create-state deadline is outside its bound')
@@ -52,15 +52,22 @@ def linux_create_mismatch(owner, directory, *, step_timeout=3, freebsd=False):
     facts = {'schema': 1, 'phases': [], 'target_directory_unchanged': False,
              'cancellation': 'normal-window-close-required', 'helper_action_absence': 'unverified'}
 
+    layouts = {
+        'Linux': ('linux_create_state', 344, 416, 658, 725, b'refused.luks'),
+        'FreeBSD': ('freebsd_create_state', 366, 436, 660, 726, b'refused.geli'),
+        'NetBSD': ('netbsd_create_state', 357, 442, 644, 721, b'refused.cgd'),
+    }
+    if system not in layouts:
+        raise ValueError('desktop create form has no frozen native layout')
+    method, location_y, filename_y, password_y, confirmation_y, filename = layouts[system]
+    observe_state = getattr(owner, method)
+
     def observe(phase, confirmation, enabled):
-        state = _wait(owner, confirmation, enabled, step_timeout, freebsd=freebsd)
+        state = _wait(observe_state, confirmation, enabled, step_timeout)
         facts['phases'].append({'phase': phase, 'controls': state})
 
-    if freebsd:
+    if system == 'FreeBSD':
         owner.dispatch({'action': 'scroll', 'direction': 'down', 'count': 10, 'x': 1000, 'y': 610})
-        location_y, filename_y, password_y, confirmation_y, filename = 366, 436, 660, 726, b'refused.geli'
-    else:
-        location_y, filename_y, password_y, confirmation_y, filename = 344, 416, 658, 725, b'refused.luks'
     observe('initial-empty', 'empty', False)
     _field(owner, 600, location_y, location)
     _field(owner, 550, filename_y, filename)

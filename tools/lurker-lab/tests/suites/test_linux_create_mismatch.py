@@ -25,6 +25,8 @@ class InputControl:
         self.last = self.samples.pop(0)
         return self.last.copy()
 
+    netbsd_create_state = linux_create_state
+
     def dispatch(self, request):
         self.requests.append(request.copy())
         if request['action'] == 'click' and (request['x'], request['y']) == (1090, 788):
@@ -55,6 +57,17 @@ class LinuxCreateMismatchScriptTests(unittest.TestCase):
         texts = [value['text'] for value in owner.requests if value['action'] == 'text']
         self.assertFalse(any(value in published or value.hex().encode() in published for value in texts))
         self.assertEqual(list(self.target.iterdir()), [])
+
+    def test_netbsd_cgd_form_uses_its_native_fields_without_scrolling(self):
+        owner = InputControl()
+        result = linux_create_mismatch(owner, self.target, step_timeout=0.5, system='NetBSD')
+        self.assertTrue(result['target_directory_unchanged'])
+        actions = [value['action'] for value in owner.requests]
+        self.assertEqual(len(actions), 19)
+        self.assertNotIn('scroll', actions)
+        self.assertEqual([value['y'] for value in owner.requests if value['action'] == 'click'],
+                         [357, 442, 644, 721, 721, 721, 788])
+        self.assertIn(b'refused.cgd', [value['text'] for value in owner.requests if value['action'] == 'text'])
 
     def test_incorrect_initial_controls_prevent_any_typed_input_or_button_click(self):
         owner = InputControl(incorrect=True)

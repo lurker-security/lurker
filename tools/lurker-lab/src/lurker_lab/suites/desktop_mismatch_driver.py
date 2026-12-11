@@ -61,10 +61,10 @@ def helper_processes_closed(client):
 
 def run_mismatch(request):
     system = platform.system()
-    freebsd = system == 'FreeBSD'
+    bsd = system in {'FreeBSD', 'NetBSD'}
     if (not isinstance(request, dict) or set(request) != {'schema', 'root', 'desktop', 'lock', 'helper_sha256', 'deadline'}
             or type(request['schema']) is not int or request['schema'] != 1
-            or system not in {'Linux', 'FreeBSD'} or os.getuid() == 0
+            or system not in {'Linux', 'FreeBSD', 'NetBSD'} or os.getuid() == 0
             or not isinstance(request['lock'], dict) or request['lock'].get('uid') != os.getuid()):
         raise ValueError('desktop mismatch requires its assigned native login owner')
     digest(request['helper_sha256'])
@@ -81,7 +81,7 @@ def run_mismatch(request):
 
     def workflow(input_owner):
         nonlocal client, home_before
-        if freebsd:
+        if bsd:
             private_directory(target)
             home_before = private_home_state(home)
             client = BSDDesktopTrace(request['lock'], input_owner.application, request['desktop']['binary_sha256'],
@@ -94,12 +94,12 @@ def run_mismatch(request):
             client.control('before')
             client.begin()
             home_before = private_home_state(home)
-        result['mismatch'] = (linux_create_mismatch(input_owner, target, freebsd=True) if freebsd
+        result['mismatch'] = (linux_create_mismatch(input_owner, target, system=system) if bsd
                               else linux_create_mismatch(input_owner, target))
         return True
 
     def client_closed():
-        return client is not None and (client.closed if freebsd else helper_processes_closed(client))
+        return client is not None and (client.closed if bsd else helper_processes_closed(client))
 
     try:
         desktop = run_desktop(request['desktop'], workflow=workflow)
@@ -108,16 +108,16 @@ def run_mismatch(request):
         normal_close = (desktop['cleanup'] == 'clean' and not desktop['retained']
                         and desktop['observations'].get('normal_close_sent') is True
                         and desktop['observations'].get('desktop_exit') == 0)
-        if freebsd and client is not None:
+        if bsd and client is not None:
             result['helper_execution'] = client.finish(normal_close)
         result['private_home_unchanged'] = home_before is not None and private_home_state(home) == home_before
         result['target_directory_unchanged'] = target.is_dir() and not target.is_symlink() and not list(target.iterdir())
         if desktop['status'] == 'passed' and normal_close and client is not None:
-            if not freebsd:
+            if not bsd:
                 client.control('after')
                 result['helper_execution'] = client.finish()
             if (result['private_home_unchanged'] and result['target_directory_unchanged']
-                    and (not freebsd or (result['helper_execution'] or {}).get('state') == 'completed')):
+                    and (not bsd or (result['helper_execution'] or {}).get('state') == 'completed')):
                 result.update(status='passed', reason='ok')
         elif desktop['status'] == 'blocked':
             result.update(status='blocked', reason='native-desktop-unavailable')
@@ -130,7 +130,7 @@ def run_mismatch(request):
         if client is not None and not result['helper_processes_closed'] and client.process is not None:
             result['retained'].append({'role': 'helper-execution-observer', **(client.identity or {'pid': client.process.pid})})
         atomic_json(root / 'result.json', result)
-        if client is not None and not freebsd:
+        if client is not None and not bsd:
             client.wait()
         closed = client is None or client_closed()
         display_closed = desktop is not None and desktop['cleanup'] == 'clean' and not desktop['retained']

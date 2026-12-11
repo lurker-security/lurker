@@ -347,7 +347,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "implemented-pilot")
-        self.assertEqual(len(rows), 353)
+        self.assertEqual(len(rows), 354)
         selected = {row["key"] for row in rows}
         expected = set()
         for suite in ("file", "frontend"):
@@ -360,7 +360,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
         self.assertEqual(selected, expected)
         for host in HOST_IDS:
             self.assertEqual(len([row for row in rows if row["host"] == host]),
-                             35 if host in LINUX else 29 if host in {'macos', 'netbsd', 'freebsd'} else 28)
+                             35 if host in LINUX else 30 if host == 'netbsd' else 29 if host in {'macos', 'freebsd'} else 28)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B05"]), 1)
             self.assertEqual(len([row for row in rows if row["host"] == host and row["id"] == "B06"]), 1)
 
@@ -370,13 +370,13 @@ class DevelopmentCatalogTests(unittest.TestCase):
         value.update(hosts=sorted(HOST_IDS), plan=rows)
         round_plan(value)
         self.assertEqual(catalog["kind"], "frontend-pilot")
-        self.assertEqual(len(rows), 135)
+        self.assertEqual(len(rows), 136)
         for host in HOST_IDS:
             expected = ["B01", "B02", "B03", "B04", "B05", "B06", "E01", "S01", "S02", "S08"]
             expected.insert(-1, "S05")
             if host in LINUX:
                 expected.insert(-1, "S06")
-            if host in LINUX or host in {'freebsd', 'macos'}:
+            if host in LINUX or host in {'freebsd', 'netbsd', 'macos'}:
                 expected.insert(-1, "S07")
             self.assertEqual([row["id"] for row in rows if row["host"] == host], expected)
 
@@ -385,7 +385,7 @@ class DevelopmentCatalogTests(unittest.TestCase):
             development_catalog(["netbsd"], "1" * 64, supported_operations("netbsd") - {"desktop-smoke"}, suite="frontend")
 
     def test_s07_requires_the_real_adapter_and_package_dependency(self):
-        for host in LINUX | {'freebsd'}:
+        for host in LINUX | {'freebsd', 'netbsd'}:
             with self.assertRaisesRegex(ValueError, 'desktop-mismatch'):
                 development_catalog([host], '1' * 64, supported_operations(host) - {'desktop-mismatch'}, suite='frontend')
             catalog, rows = development_catalog([host], '1' * 64, supported_operations(host), suite='frontend')

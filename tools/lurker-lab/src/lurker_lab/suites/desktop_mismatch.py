@@ -46,15 +46,17 @@ def mismatch_result(path, system='Linux'):
 
 def desktop_mismatch(case, inputs, identity, state, owner):
     expected = desktop_mismatch_recipe(identity.host_id)
-    freebsd = identity.system == 'FreeBSD'
+    bsd = identity.system in {'FreeBSD', 'NetBSD'}
     if (identity.system != platform.system() or identity.system != expected['parameters']['system'] or identity.uid != os.getuid()
             or os.geteuid() == 0 or case.recipe != expected or case.planned['key'] != expected['key']
             or not installed_under_lock(state, owner)):
         raise ValueError('desktop mismatch requires its frozen native recipe and original package lock')
     desktop = installed_desktop(case, state)
-    helper = state['installed']['files'].get('usr/local/bin/lurker-helper' if freebsd else 'usr/lib/lurker/bin/lurker-helper')
+    bsd_install = {'FreeBSD': ('pkg', 'usr/local/bin/lurker-helper'), 'NetBSD': ('netbsd', 'usr/pkg/bin/lurker-helper')}
+    layout, helper_path = bsd_install.get(identity.system, ('linux', 'usr/lib/lurker/bin/lurker-helper'))
+    helper = state['installed']['files'].get(helper_path)
     try:
-        valid_helper = (state['installed'].get('layout', 'linux') == ('pkg' if freebsd else 'linux') and helper.get('executable') is True
+        valid_helper = (state['installed'].get('layout', 'linux') == layout and helper.get('executable') is True
                         and digest(helper['sha256']) == helper['sha256'])
     except (AttributeError, ValueError, KeyError, TypeError):
         valid_helper = False
@@ -69,7 +71,7 @@ def desktop_mismatch(case, inputs, identity, state, owner):
     if inputs.tools_archive is None or sha256_file(inputs.tools_archive) != inputs.tools_sha256:
         raise ValueError('desktop mismatch driver differs from the frozen suite archive')
     environment = private_environment(case, inputs)
-    if not freebsd:
+    if not bsd:
         prepare_linux_inventory(case, inputs, environment)
     _, before = capture_storage(case, inputs, identity, environment, 'storage-before')
     if case.retained:
@@ -109,7 +111,7 @@ def desktop_mismatch(case, inputs, identity, state, owner):
         if value['status'] == 'blocked':
             case.block('display', {'capability': 'native-desktop-session', 'reason': value['reason']})
         display = value['desktop']
-        case.check('private-input-completed', len(display.get('inputs', [])) == (20 if freebsd else 19)
+        case.check('private-input-completed', len(display.get('inputs', [])) == (20 if identity.system == 'FreeBSD' else 19)
                    and all(item.get('status') == 'passed' for item in display['inputs']))
         flow = value.get('mismatch')
         phases = flow.get('phases', []) if isinstance(flow, dict) else []
@@ -124,7 +126,7 @@ def desktop_mismatch(case, inputs, identity, state, owner):
                    and display.get('cleanup') == 'clean' and not display.get('retained'))
         proof = value['helper_execution']
         retirement = proof.get('retirement') if isinstance(proof, dict) else None
-        if freebsd:
+        if bsd:
             verified = (isinstance(retirement, dict) and set(retirement) == {'application_records', 'application_exit_traced', 'control_executions'}
                         and type(retirement['application_records']) is int and retirement['application_records'] > 0
                         and retirement['application_exit_traced'] is True and retirement['control_executions'] == 2)

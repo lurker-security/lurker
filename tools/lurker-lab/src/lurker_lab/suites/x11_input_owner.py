@@ -105,6 +105,9 @@ class X11InputOwner:
     def freebsd_create_state(self):
         return self._create_state('freebsd-create-scrolled-light-1340x860-100')
 
+    def netbsd_create_state(self):
+        return self._create_state('netbsd-cgd-create-light-1340x860-100')
+
     def _create_state(self, profile):
         """Read only the fixed button and confirmation-indicator projection."""
         if self._failed or not self.pump():

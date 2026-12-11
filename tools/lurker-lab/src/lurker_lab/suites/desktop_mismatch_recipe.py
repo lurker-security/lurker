@@ -4,9 +4,9 @@ from .catalog import LINUX, assertion, key_for
 
 
 def desktop_mismatch_recipe(host):
-    freebsd = host == 'freebsd'
-    if host not in LINUX and not freebsd:
-        raise ValueError('desktop mismatch requires an assigned Linux or FreeBSD host')
+    bsd = {'freebsd': 'FreeBSD', 'netbsd': 'NetBSD'}
+    if host not in LINUX and host not in bsd:
+        raise ValueError('desktop mismatch requires an assigned Linux, FreeBSD, or NetBSD host')
     parts = key_for(host, 'S07').split('/')
     parts[6], parts[7], parts[8], parts[-1] = 'mixed', 'desktop', 'unequal-confirmation', 'x11-create-mismatch'
     names = ('installed-artifact-match', 'installed-desktop-admitted', 'installed-helper-admitted',
@@ -19,10 +19,10 @@ def desktop_mismatch_recipe(host):
             'operation': 'desktop-mismatch', 'artifact_kind': 'installed', 'timeout_seconds': 600,
             'requires': [key_for(host, 'B05')], 'fixture': 'installed', 'privilege': 'mixed', 'phase': 'exercise',
             'cleanup': 'release-desktop-helper-observer-and-inventory', 'assertions': [assertion(name) for name in names],
-            'parameters': {'system': 'FreeBSD' if freebsd else 'Linux', 'display': 'private-authenticated-x11',
+            'parameters': {'system': bsd.get(host, 'Linux'), 'display': 'private-authenticated-x11',
                            'backend': 'winit-software', 'profile': 'light-1340x860-100-percent',
                            'close_protocol': 'WM_DELETE_WINDOW', 'application_signals': 'forbidden',
-                           'helper_observation': ('inherited-desktop-ktrace-two-controls' if freebsd
+                           'helper_observation': ('inherited-desktop-ktrace-two-controls' if host in bsd
                                                   else 'exact-inode-fanotify-two-controls')}}
 
 
