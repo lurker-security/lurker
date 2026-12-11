@@ -53,7 +53,7 @@ def cycle_pkg(case, inputs, identity, state):
     return cycle_package(case, inputs, identity, state, native_action)
 
 
-def install_pkg(case, inputs, identity, state, transaction_id, lock):
+def install_pkg(case, inputs, identity, state, transaction_id, lock, *, saved=False):
     if identity.system not in {"FreeBSD", "DragonFly"}:
         raise ValueError("native PKG installation requires its BSD platform")
     source_clean(case, inputs)
@@ -62,7 +62,7 @@ def install_pkg(case, inputs, identity, state, transaction_id, lock):
     except (OSError, ValueError) as error:
         case.block("setup", {"capability": "native-administrator-python", "error": str(error)})
     initial_installation(case, inputs)
-    candidate = build_pkg(case, inputs, identity, state)
+    candidate = state["candidate"] if saved else build_pkg(case, inputs, identity, state)
     packet = {name: candidate[name] for name in ("sha256", "bytes", "files", "version", "abi", "altabi", "system", "osreldate", "dependencies")}
     packet["package"] = str(candidate["path"])
     request = {"schema": 1, "action": "prepare", "transaction": transaction_id, "lock": lock, "candidate": packet}

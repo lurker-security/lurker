@@ -45,10 +45,10 @@ def native_action(case, inputs, identity, state, action, *, cleanup=False):
     return result, observation, code
 
 
-def install_deb(case, inputs, identity, state, assets, transaction_id, lock):
+def install_deb(case, inputs, identity, state, assets, transaction_id, lock, *, saved=False):
     source_clean(case, inputs)
     initial_installation(case, inputs)
-    candidate = build_deb(case, inputs, identity, state, assets)
+    candidate = state["candidate"] if saved else build_deb(case, inputs, identity, state, assets)
     request = {"schema": 1, "action": "prepare", "transaction": transaction_id, "lock": lock,
                "package": str(candidate["path"]), "sha256": candidate["sha256"], "bytes": candidate["bytes"]}
     result = case.operation("package-prepare", [identity.sudo, "-n", "/usr/bin/python3", "-I", "-S", "-c", ROOT_PREPARE],

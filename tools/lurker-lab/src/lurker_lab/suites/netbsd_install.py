@@ -75,7 +75,7 @@ def cycle_netbsd(case, inputs, identity, state):
     return cycle_package(case, inputs, identity, state, native_action)
 
 
-def install_netbsd(case, inputs, identity, state, transaction_id, lock):
+def install_netbsd(case, inputs, identity, state, transaction_id, lock, *, saved=False):
     if identity.system != 'NetBSD' or identity.host_id != 'netbsd':
         raise ValueError('NetBSD package installation requires its native host')
     frozen_tools(inputs)
@@ -85,7 +85,7 @@ def install_netbsd(case, inputs, identity, state, transaction_id, lock):
     except (OSError, ValueError) as error:
         case.block('setup', {'capability': 'native-administrator-python', 'error': str(error)})
     initial_installation(case, inputs)
-    candidate = build_netbsd(case, inputs, identity, state)
+    candidate = state['candidate'] if saved else build_netbsd(case, inputs, identity, state)
     packet = {name: candidate[name] for name in ('sha256', 'bytes', 'files', 'version', 'release', 'architecture',
                                                 'pkgtools_version', 'dependencies', 'source_commit', 'native')}
     packet['package'] = str(candidate['path'])

@@ -102,7 +102,7 @@ def cycle_linux(case, inputs, identity, state):
     return cycle_package(case, inputs, identity, state, native_action)
 
 
-def install_linux(case, inputs, identity, state, assets, transaction_id, lock, kind):
+def install_linux(case, inputs, identity, state, assets, transaction_id, lock, kind, *, saved=False):
     if identity.system != 'Linux' or identity.host_id not in HOSTS.get(kind, set()):
         raise ValueError('native Linux package installation differs from its admitted host format')
     preparation, _ = native_programs(kind)
@@ -114,7 +114,7 @@ def install_linux(case, inputs, identity, state, assets, transaction_id, lock, k
         case.block('setup', {'capability': 'native-administrator-python', 'error': str(error)})
     initial_installation(case, inputs, kind)
     builder = {'rpm': build_rpm, 'arch': build_arch, 'gentoo': build_gentoo}[kind]
-    candidate = builder(case, inputs, identity, state, assets)
+    candidate = state['candidate'] if saved else builder(case, inputs, identity, state, assets)
     packet = {name: candidate[name] for name in ('sha256', 'bytes', 'files', 'version', 'architecture', 'distribution', 'glibc_floor')}
     packet.update(package=str(candidate['path']), source_commit=inputs.product['commit'])
     request = {'schema': 1, 'action': 'prepare', 'transaction': transaction_id, 'lock': lock, 'candidate': packet}
