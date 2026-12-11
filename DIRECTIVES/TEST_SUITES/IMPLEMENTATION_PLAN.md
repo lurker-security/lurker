@@ -4,7 +4,7 @@
 
 Implement `lurker-test` to qualify one product revision on eleven native hosts.
 A round is one execution of a fixed test plan. A receipt records the result of one case on one host.
-The coordinator selects the cases before it contacts the hosts. Each host builds its package and tests the installed product.
+The coordinator selects the cases before it contacts the hosts. For a fresh build qualification, each host builds one native release package and uses it for all installed cases. Routine product tests and later retries must also be able to select that exact package across runs.
 The coordinator collects the receipts and publishes a report. An operator can reproduce the report without a network connection.
 
 Use the [host setup implementation plan](../ENVIRONMENT_SETUP/IMPLEMENTATION_PLAN.md) for the Python package, SSH transport, host lock, and setup receipt.
@@ -27,8 +27,8 @@ Keep product unit tests with the product. Put tests for the qualification tool i
 | Component | Input | Output |
 | --- | --- | --- |
 | Catalog and planner | Versioned case definitions, host profiles, fixture lock, and site inventory | Ordered case keys, assertions, dependencies, and deadlines |
-| Coordinator | Valid plan, verified tool package, and product Git bundle | Round manifest, host launch tokens, and collection state |
-| Worker | Verified host plan, setup receipt, and clean product checkout | Native package, installed file inventory, case receipts, and cleanup record |
+| Coordinator | Valid plan, verified suite, and either build inputs or a candidate manifest with the selected case inputs | Round manifest, host launch tokens, and collection state |
+| Worker | Verified host plan and setup receipt, plus build inputs or a verified candidate | Native package for a build, installation evidence, case receipts, and cleanup record |
 | OS adapters | A typed operation and an assigned resource | Native observations of process, mount, device, boot, or display identity |
 | Collector | Host manifests and case receipts | Verified host bundles and an immutable round snapshot |
 | Reporter | One verified snapshot and the frozen plan | `results.json`, summary HTML, and detail HTML |
@@ -48,6 +48,22 @@ Use `collect` to continue observation after an interruption. Use `report` to rea
 Preserve the command behavior in the [round procedure](ROUND.md).
 Implement its specified script path as a thin entry point to the installed package. Apply the same rule to the [worker interface](ADAPTERS.md).
 Keep the existing [SSH job runner](REMOTE.md) available for its current callers.
+
+## Implement reuse of an existing candidate
+
+Current storage pilots share B05 within one run. Implement cross-run reuse before launching further groups of product tests that use the same candidate. Keep the existing build qualification command available.
+
+1. **Save the build output.** After B04 and B05 succeed for a target, retain the package, installed file manifest and verified producing records outside the directories retired by cleanup. Publish a candidate manifest for the successful targets. An unrelated product-case failure does not change the package identity. Respect any active host or fixture lock.
+2. **Accept a candidate as input.** Add the planned `--candidate-manifest FILE` option described in the [round procedure](ROUND.md#test-an-existing-candidate). Bind each selected target to its original package and product commit. Accept a newer suite revision. Plan one case, a group, or a repeat against that package. Apply the [case dependencies](PLAN.md#dependencies-and-limits) and preserve full qualification coverage checks.
+3. **Verify on the host.** Reuse the native package and installed-file checks. Pass the verified installation to the same product-case executor used by a fresh build. On a matching pre-installed host, verify in place. When installing the saved package, record and restore the initial package state. Execute only the selected runtime and fixture prerequisites. A case can require a compiler for its own native probe. It must never invoke the Lurker release builder in this mode.
+4. **Keep results independent.** Archive the [candidate evidence](EVIDENCE.md#evidence-for-a-saved-candidate) with the current plan. Issue fresh case receipts under a new round ID. Recover interrupted collection by the existing launch token. Display the producing run, digest and current verdict under the [report contract](REPORT.md#summary-view).
+
+### Native acceptance for reuse
+
+- Start on stock Debian. Build one DEB. Run an installed vault through create, mount, write, close, reopen, byte verification and normal release. Run a second selection with a different suite revision and the original candidate manifest. Repeat a single case. Check the package and installed file digests in all three runs. In the later command traces, require zero product builds, package creation commands and source-test invocations.
+- Exercise both initial states. With the matching package installed, verify and leave it in place. With no candidate installed, install the saved bytes, run the cases and restore the prior state. Verify that a missing package, a changed digest, the wrong product or target, or an unsafe installation stops the dependent work before product execution. Preserve unrelated hosts and installations. Verify cleanup after failure and reconnect without repeating a case.
+- Run an applicable full-storage or crash campaign on a fresh disposable fixture with the same candidate. Verify the injected fault, the recovered committed data and cleanup. Confirm that loss of a fixture or a reboot does not trigger a product rebuild. Verify that the Linux fault scripts enforce required checks or stop before injection when Python optimization is enabled.
+- Repeat the installed-package handoff and reuse check on FreeBSD and arm64 macOS, then on each remaining target that produced a package. Record unavailable candidates and site restrictions. Verify both HTML views, machine-readable counts and offline replay, including a prior version 1 report. Keep build qualification separate from this product-only evidence.
 
 ## Prepare the catalog
 
@@ -75,7 +91,7 @@ Implement a reproducible native procedure for each reader seed. Record its forma
 Verify the inputs before dispatch. If an input is unavailable, block only its dependent cases.
 Test the V02 guard with synthetic topology records. The guard test requires no second encryption layer.
 
-## Execute a round
+## Execute a fresh build qualification round
 
 1. Resolve the product and suite commits. Save the inventory, recipe catalog, fixture lock, setup locks, and expected case list.
 2. Write the round manifest before SSH. Use its digest to identify the plan in every host receipt.
@@ -117,7 +133,7 @@ At the round deadline, publish a snapshot that includes every planned host. Publ
 
 Use the [harness map](HARNESS_MAP.md) to assign the remaining scripts.
 For each retained assertion, record its original entry point, expected value, installed artifact, and native privilege.
-Remove any dependency on a lab username, a fixed UID, a dated cache, or a previous run.
+Remove dependencies on lab usernames, fixed UIDs, dated caches and implicit previous runs. Accept a verified producing run only through the explicit candidate input.
 Test each adapter with a passing fixture and a deliberately failed assertion. A script exit alone cannot prove a case.
 
 ## Evidence and report acceptance
@@ -141,7 +157,7 @@ Package the specified report template with the tool. Keep report contracts and c
 | 2 | Run the Debian pilot on a stock disposable guest. | Build and install a full DEB. Pass S01 and E01 with its installed CLI. Restore the initial package state. |
 | 3 | Repeat the pilot on FreeBSD and arm64 macOS. | Verify the installed FreeBSD package and the copied Mac application. Record missing approvals or display access separately. |
 | 4 | Add the other eight host profiles from the setup plan. | Produce one native package and installed smoke result per host. Repeat with different SSH aliases and checkout paths. |
-| 5 | Add file, filesystem, device, desktop, regression, and native cases in small groups. | Compare catalog coverage with every applicable specification row. Record each native observation and cleanup result. |
+| 5 | Implement candidate reuse and add file, filesystem, device, desktop, regression, and native cases in small groups. | Pass the [reuse acceptance checks](#native-acceptance-for-reuse). Run the groups against the same candidate on each target. Compare catalog coverage with the applicable specifications. |
 | 6 | Complete the [coordinator acceptance tests](CONTROL_TESTS.md). | Pass T01–T19. Verify detection of corrupt evidence, timeout retention, report counts, offline replay, and operation without a model. |
 | 7 | Run the complete suite on the project build hosts. | Publish the eleven-host snapshot, both HTML views, and the verdict for the exact product and suite commits. |
 
