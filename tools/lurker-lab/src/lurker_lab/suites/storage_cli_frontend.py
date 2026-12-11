@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 import os
+from pathlib import Path
 import platform
 import re
 
@@ -80,7 +81,10 @@ class CliStorageFrontend:
             root_path = {'Linux': linux_root_path, 'FreeBSD': freebsd_root_path,
                          'NetBSD': netbsd_root_path, 'OpenBSD': openbsd_root_path,
                          'DragonFly': freebsd_root_path}[self.identity.system]
-            sudo = root_path(self.identity.sudo)
+            sudo_path = self.identity.sudo
+            if self.identity.system == 'Linux':
+                sudo_path = Path(sudo_path).resolve(strict=True)
+            sudo = root_path(sudo_path)
             if not os.access(sudo, os.X_OK):
                 raise ValueError('Configured close requires an executable administrator sudo')
             return [str(sudo), '-n', '--', self.binary, 'session-close', '--type', backend, '--', image]

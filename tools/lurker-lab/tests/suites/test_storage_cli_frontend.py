@@ -60,6 +60,22 @@ class StorageCliFrontendControls(unittest.TestCase):
     def source_identity(self):
         return {'device':2049,'inode':73,'mode':0o100600,'uid':os.getuid(),'gid':os.getgid(),'links':1,'bytes':536870912}
 
+    def test_linux_configured_close_checks_resolved_native_sudo(self):
+        frontend = SimpleNamespace(
+            identity=SimpleNamespace(host_id='ubuntu', system='Linux', sudo='/usr/bin/sudo'),
+            binary='/usr/lib/lurker/bin/lurker',
+            case=SimpleNamespace(recipe=storage_case_recipe('ubuntu', 'R04')),
+        )
+        resolved = Path('/usr/lib/cargo/bin/sudo')
+        with patch('lurker_lab.suites.storage_cli_frontend.Path.resolve', return_value=resolved) as resolve:
+            with patch('lurker_lab.suites.storage_cli_frontend.linux_root_path', return_value=resolved) as check:
+                with patch('lurker_lab.suites.storage_cli_frontend.os.access', return_value=True):
+                    command = CliStorageFrontend.command_argv(frontend, 'close-write', '/owned/image', '/owned/mount')
+        resolve.assert_called_once_with(strict=True)
+        check.assert_called_once_with(resolved)
+        self.assertEqual(command, [str(resolved), '-n', '--', frontend.binary, 'session-close',
+                                   '--type', 'luks', '--', '/owned/image'])
+
     def test_sqlite_uses_the_same_real_cli_protocol_and_helper_recipe_is_refused(self):
         for host,system in (('debian','Linux'),('freebsd','FreeBSD')):
             self.setup_host(host,system,'R01')
