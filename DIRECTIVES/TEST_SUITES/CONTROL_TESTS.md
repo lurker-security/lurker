@@ -33,6 +33,17 @@ Open the output with the network disabled. Check local links and fragment target
 Check a 375-pixel viewport and a desktop viewport. Keep wide tables inside their scroll area.
 A renderer check provides report evidence only. It supplies no native build or product result.
 
+## Planned controls for candidate reuse
+
+Use a recorded command trace and a distinct ID for each run. The first run builds and publishes a candidate. Later runs select that candidate, including after a change to the suite alone. Apply these checks in addition to T01–T19. See [native acceptance for reuse](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse).
+
+| Input or event | Required observation |
+| --- | --- |
+| Select two overlapping groups, then retry one case in a new run. | Each case key appears once per plan. Each executed case uses the original package digest and a fresh fixture. Subsequent runs execute zero Lurker source checks, product builds and package creation commands. |
+| Provide enough space for the installation and fixtures but less than the release-build estimate. | The product cases can run. A shortage on a path actually used stops its dependent work and reports required and available bytes. |
+| Remove the saved package file, alter its bytes, change an installed helper, or select the wrong target. | Test each condition separately. The affected host reports the cause and starts no product case or fallback build. A valid second host can continue. A malformed manifest is invalid input before dispatch. |
+| Interrupt collection after a product case finishes. Replay the closed report offline. | Collection recovers the original receipt. Offline replay identifies the candidate and reproduces the report bytes. The later report counts only its own planned cases. |
+
 ## Existing automated checks
 
 Find the modules in [suite tests](../../tools/lurker-lab/tests/suites/) and [setup tests](../../tools/lurker-lab/tests/environment/). Use the full observations above for acceptance.
