@@ -37,7 +37,7 @@ def expected_sdk_files(value):
     return result
 
 
-def observe_setup(handoff, host, profile, identity, roots):
+def observe_setup(handoff, host, profile, identity, roots, *, runtime_only=False):
     validate_handoff(handoff, host.id, profile["sha256"])
     if handoff["status"] != "available":
         raise ValueError("native execution requires a frozen apply receipt")
@@ -60,9 +60,9 @@ def observe_setup(handoff, host, profile, identity, roots):
     for name, expected in sorted(receipt["dependency_lock"]["packages"].items()):
         observed = adapter.installed(name)
         packages[name] = observed
-        if observed != expected:
+        if observed != expected and not runtime_only:
             issues.append({"id": "package." + name, "expected": expected, "observed": observed})
-    if "cohort" in receipt["dependency_lock"]:
+    if "cohort" in receipt["dependency_lock"] and not runtime_only:
         from lurker_lab.environment.arch_packages import inventory as installed_inventory
         cohort = installed_inventory()
         if cohort != receipt["dependency_lock"]["cohort"]["accepted"]:
@@ -85,8 +85,10 @@ def observe_setup(handoff, host, profile, identity, roots):
         if usable:
             tools.append({"name": name, "path": path, "version": observed["version"] or "version not reported", "sha256": observed["sha256"]})
             if path in locked and observed["sha256"] != locked[path]:
-                issues.append({"id": "sdk." + name, "problem": "selected executable bytes changed"})
-        elif path in locked:
+                ready[name] = False
+                if not runtime_only:
+                    issues.append({"id": "sdk." + name, "problem": "selected executable bytes changed"})
+        elif path in locked and not runtime_only:
             issues.append({"id": "sdk." + name, "problem": "selected executable is unavailable"})
     for name, path in EXTERNAL.get(identity.system, {}).items():
         if Path(path).is_file():
@@ -98,7 +100,7 @@ def observe_setup(handoff, host, profile, identity, roots):
     except (OSError, ValueError, KeyError):
         issues.append({"id": "report.runtime", "problem": "private report dependency files are unavailable or changed"})
     build_runtimes = {}
-    if identity.system == "Darwin":
+    if identity.system == "Darwin" and not runtime_only:
         packaging = receipt.get("prerequisites", {}).get("macos-dmg-runtime")
         if packaging is not None:
             try:
@@ -111,7 +113,7 @@ def observe_setup(handoff, host, profile, identity, roots):
             except (OSError, ValueError, KeyError, TypeError, StopIteration):
                 issues.append({"id": "build.macos-dmg-runtime", "problem": "private DMG dependency files or native Python are unavailable or changed"})
     capabilities = list(receipt["capabilities"])
-    if host.id == "fedora":
+    if host.id == "fedora" and not runtime_only:
         for index, record in enumerate(capabilities):
             if record["id"] == "sdk.go-runtime-license" and record["status"] == "ready":
                 previous = record["observed"]

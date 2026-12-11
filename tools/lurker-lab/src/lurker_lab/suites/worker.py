@@ -347,7 +347,10 @@ def execute(request, job):
         raise ValueError("native host facts already exist; observe the original worker instead of restarting")
     private_directory(facts)
     private_directory(facts / "evidence")
-    observed = observe_setup(handoff, host, profile, identity, roots)
+    if candidate is None:
+        observed = observe_setup(handoff, host, profile, identity, roots)
+    else:
+        observed = observe_setup(handoff, host, profile, identity, roots, runtime_only=True)
     capacity = checkout_capacity(roots)
     atomic_json(facts / "evidence/checkout-capacity.json", capacity)
     if not capacity["ready"]:

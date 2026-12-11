@@ -28,7 +28,7 @@ class NativeSetupRecheckTests(unittest.TestCase):
         self.package_version = "1.0"
         self.tool_sha = "e" * 64
 
-    def inspect(self, receipt_override=None):
+    def inspect(self, receipt_override=None, *, runtime_only=False):
         atomic_json(self.root / "latest-setup.json", receipt_override or self.receipt)
         handoff = {"schema": 1, "host": self.host.id, "status": "available", "receipt": self.receipt,
                    "sha256": hashlib.sha256(json_bytes(self.receipt)).hexdigest(), "problem": None}
@@ -38,7 +38,17 @@ class NativeSetupRecheckTests(unittest.TestCase):
         with patch("lurker_lab.suites.native_inputs.package_adapter", return_value=adapter), \
              patch("lurker_lab.suites.native_inputs.observe", side_effect=observed), \
              patch("lurker_lab.suites.native_inputs.runtime_inventory", return_value=self.runtime["files"]):
-            return observe_setup(handoff, self.host, self.profile, self.identity, self.roots)
+            return observe_setup(handoff, self.host, self.profile, self.identity, self.roots, runtime_only=runtime_only)
+
+    def test_saved_package_recheck_does_not_require_the_original_build_packages(self):
+        self.package_version = "2.0"
+        self.tool_sha = "0" * 64
+        self.assertFalse(self.inspect()["ready"])
+        result = self.inspect(runtime_only=True)
+        self.assertTrue(result["ready"])
+        self.assertFalse(result["tool_ready"]["python"])
+        self.assertEqual(result["packages"], {"native-tool": "2.0"})
+        self.assertFalse(self.inspect(self.receipt | {"operation": "another apply"}, runtime_only=True)["ready"])
 
     def test_optional_provider_blocks_leave_an_unchanged_native_setup_ready(self):
         before = os.environ.get("PATH")
