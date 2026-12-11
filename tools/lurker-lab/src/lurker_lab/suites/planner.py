@@ -131,7 +131,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "dragonfly-luks1-metadata": "build, DragonFly LUKS1 V09 create profiles and UFS1 authentication",
                      "dragonfly-disk-metadata": "one build, DragonFly LUKS1 and VeraCrypt V09, S01 and age passphrase cases",
                      "file": "build, installed CLI and E01 through E11 file cases",
-                     "frontend": "build, S01, S02, S08, S05, Linux S06/S07, BSD S07 and age passphrase cases",
+                     "frontend": "build, S01, S02, S08, S05, Linux and FreeBSD S06, Linux and BSD S07, and age passphrase cases",
                      "storage": "build, installed native S03/S04, S01 and age passphrase cases",
                      "linux-btrfs": "build, LUKS2 and kernel VeraCrypt Btrfs file and owned-device V01, V04–V06, LUKS2 V08, S01 and age passphrase cases",
                      "linux-userspace-veracrypt": "build, login-user VeraCrypt V01 on Btrfs, ext4, XFS, exFAT, NTFS and FAT32, Btrfs V04–V06, S01 and age passphrase cases",
@@ -159,7 +159,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-preferences": "build, Linux R02 preferences on three installed directory engines, S01 and age passphrase cases",
                      "linux-directory": "build, Linux V02 lifecycle on Btrfs, ext4, XFS, exFAT, NTFS, HAMMER2, OpenZFS, APFS, UFS1 and UFS2, V04–V06 directory refusals, V09 metadata for all three directory engines, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
-                     "regression": "build, Linux and BSD R01, R02, R04, R05, R07 and R08 routes, Linux, FreeBSD, NetBSD and DragonFly R03, Linux R06, S01 and age passphrase cases",
+                     "regression": "build, Linux and BSD R01, R02, R04, R05, R07 and R08 routes, Linux, FreeBSD, NetBSD and DragonFly R03, Linux and FreeBSD R06, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header and mounted payload checks, S01 and age passphrase cases",
                      "linux-luks-metadata": "build, Linux V09 LUKS1 and LUKS2 profiles, S01 and age passphrase cases",
                      "linux-veracrypt-metadata": "build, Linux V09 VeraCrypt kernel-backed and login-user profiles, S01 and age passphrase cases",
@@ -176,7 +176,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-tagged-mount": "build, Linux L06 tagged LUKS2 source close, S01 and age passphrase cases",
                      "linux-wayland": "build, installed Linux L07 private Wayland input and normal close, S01 and age passphrase cases",
                      "distribution": "build, selected native Linux distribution storage cases, S01 and age passphrase cases",
-                     "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, Linux S06/S07, BSD S07, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
+                     "implemented": "B01 through B06, S01, S02, Linux, FreeBSD and NetBSD S03/S04, S08, S05, Linux and FreeBSD S06, Linux and BSD S07, E01 through E11 and Linux L08 file and device refusals"}.get(suite)
         if suite == "candidate":
             matrix = {host: ["not selected"] * 10 for host in hosts}
             limits = ["Product tests use an existing candidate. Build and package-cycle cases are outside this plan."]
@@ -194,8 +194,8 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
         presentation["limits"].extend(host + ": setup is unavailable (" + handoffs[host]["problem"] + ")."
                                       for host in hosts if handoffs[host]["status"] != "available")
         if suite in {"frontend", "implemented"}:
-            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. Non-Linux S06 remains unimplemented. The shared Mac policy blocks S07.")
-            presentation["limits"].append("Linux S06 uses the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release.")
+            presentation["limits"].append("The Mac S05 window check requires its login session and Accessibility approval. The shared Mac policy blocks S07.")
+            presentation["limits"].append("Linux and FreeBSD S06 use the installed desktop for create, three unlock/use/lock cycles, mounted payloads, helper execution checks, and native release. The other targets still need S06.")
             presentation["limits"].append("Linux and BSD S07 use the installed create form, normal cancellation, and native helper execution observation with two controls.")
             presentation["limits"].append("X11 S05 verifies two readable startup lines. Mac S05 covers window lifecycle and leaves font readability unverified.")
         if not qualification and any(row["id"] == "S03" for row in rows):
