@@ -32,6 +32,48 @@ def trace_records(decoded, system='FreeBSD'):
         records.append((int(pid), process, action, name.split('(', 1)[0], fields[5:]))
     return records
 
+
+def freebsd_exec_paths(decoded):
+    """Match pathname and return records to the original exec syscall thread."""
+    system_calls, completed, pending = [], [], {}
+    for line in decoded.splitlines():
+        fields = line.split(maxsplit=4)
+        if (len(fields) != 5 or not all(value.isascii() and value.isdecimal() for value in fields[:2])
+                or fields[3] not in {'CALL', 'RET', 'NAMI'}):
+            raise ValueError('invalid FreeBSD trace record or dropped events')
+        pid, thread, process, action, value = fields
+        key = (int(pid), int(thread))
+        if action == 'NAMI':
+            if key in pending and pending[key] is None:
+                # The first pathname is the exec target. Further lookups may be for its interpreter.
+                pending[key] = value
+            continue
+        system_calls.append(line)
+        if action == 'CALL':
+            if key in pending:
+                raise ValueError('unfinished FreeBSD exec syscall')
+            if value.startswith('execve('):
+                pending[key] = None
+        elif value.startswith('execve '):
+            if key not in pending:
+                raise ValueError('unpaired FreeBSD exec return')
+            path = pending.pop(key)
+            if value == 'execve JUSTRETURN':
+                completed.append((key[0], process, path))
+    if pending:
+        raise ValueError('unfinished FreeBSD exec syscall')
+    return '\n'.join(system_calls), completed
+
+
+def freebsd_mismatch_interval(decoded, application, shell, helper):
+    syscalls, executions = freebsd_exec_paths(decoded)
+    proof = trace_interval(syscalls, application)
+    expected = [('sh', '"' + shell + '"'), ('lurker-helper', '"' + helper + '"')] * 2
+    if [(name, path) for _, name, path in executions] != expected:
+        raise ValueError('native helper control executed a different pathname')
+    return proof | {'installed_helper_paths_verified': True}
+
+
 def trace_interval(decoded, application):
     """Admit only two inherited helper controls around a closed FreeBSD desktop."""
     records = trace_records(decoded)
@@ -184,9 +226,11 @@ def root_trace():
                 or not executable_matches or not same_binary()):
             raise ValueError('protected application process or package bytes changed')
 
+    trace_points = 'c' if separate else 'cn'
+
     def control(target):
         # The nested shell proves that the native trace captures a descendant's exec.
-        value = command(ktrace, '-a', '-i', '-t', 'c', '-f', target, shell, '-c',
+        value = command(ktrace, '-a', '-i', '-t', trace_points, '-f', target, shell, '-c',
                         str(helper) + ' capabilities & wait $!')
         if not isinstance(load_json(value), dict):
             raise ValueError('installed helper control did not complete')
@@ -214,14 +258,14 @@ def root_trace():
             path.touch(mode=0o600, exist_ok=False)
         control(before)
         verify_application()
-        command(ktrace, '-a', '-i', '-d', '-t', 'c', '-f', trace, '-p', str(data['application']))
+        command(ktrace, '-a', '-i', '-d', '-t', trace_points, '-f', trace, '-p', str(data['application']))
         verify_application()
         print('{"state":"ready"}', flush=True)
         deadline = time.monotonic() + 150
         while trace.stat().st_size < limit and time.monotonic() < deadline:
             if select.select([sys.stdin.buffer], [], [], 0.1)[0]:
                 if sys.stdin.buffer.readline(16) == b'finish\n':
-                    command(ktrace, '-c', '-t', 'c', '-f', trace)
+                    command(ktrace, '-c', '-t', trace_points, '-f', trace)
                     guard_owner(owner)
                     control(after)
                     if not same_binary():
@@ -230,7 +274,7 @@ def root_trace():
                         proof = separate_trace_interval(decode(before), decode(trace), decode(after),
                                                         data['application'], TRACE_SYSTEM)
                     else:
-                        proof = trace_interval(decode(trace), data['application'])
+                        proof = freebsd_mismatch_interval(decode(trace), data['application'], str(shell), str(helper))
                 break
     except ValueError as error:
         reason = str(error)
@@ -239,7 +283,7 @@ def root_trace():
     finally:
         for path in paths:
             if path.exists():
-                command(ktrace, '-c', '-t', 'c', '-f', path)
+                command(ktrace, '-c', '-t', trace_points, '-f', path)
                 root_path(path, single=True).unlink()
         directory.rmdir()
     return {'state': 'completed' if proof else 'failed', 'resources_closed': proof is not None, 'retirement': proof,
@@ -256,7 +300,8 @@ def root_source(system):
     else:
         raise ValueError('desktop tracing requires a supported native BSD')
     functions = (unique_object, reject_constant, load_json, sha256_file, *guards,
-                 trace_records, trace_interval, separate_trace_interval, sysctl_process_executable, openbsd_text_matches, root_trace)
+                 trace_records, freebsd_exec_paths, freebsd_mismatch_interval, trace_interval, separate_trace_interval,
+                 sysctl_process_executable, openbsd_text_matches, root_trace)
     return (f'import hashlib,json,sys\nfrom pathlib import Path\nTRACE_SYSTEM={system!r}\n'
             + '\n'.join(inspect.getsource(function) for function in functions)
             + '\nprint(json.dumps(root_trace()), flush=True)\n')

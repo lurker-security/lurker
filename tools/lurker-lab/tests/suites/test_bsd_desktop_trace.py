@@ -1,6 +1,7 @@
 import unittest
 
-from lurker_lab.suites.bsd_desktop_trace import openbsd_text_matches, root_source, separate_trace_interval, trace_interval
+from lurker_lab.suites.bsd_desktop_trace import (freebsd_mismatch_interval, openbsd_text_matches, root_source,
+                                                 separate_trace_interval, trace_interval)
 
 
 def control(shell, helper):
@@ -45,6 +46,23 @@ class FreeBSDDesktopTraceTests(unittest.TestCase):
         source = root_source('FreeBSD').rsplit('\nprint(', maxsplit=1)[0]
         exec(compile(source, '<freebsd-desktop-trace>', 'exec'), namespace)
         self.assertEqual(namespace['trace_interval'](self.before + self.body + self.after, 413)['control_executions'], 2)
+
+    def test_native_control_requires_helper_path_from_the_exec_thread(self):
+        helper = '/usr/local/bin/lurker-helper'
+
+        def name_lookups(value, shell, child):
+            return value.replace(f'{shell} 300001 sh RET execve',
+                                 f'{shell} 300001 ktrace NAMI "/bin/sh"\n{shell} 300001 sh RET execve').replace(
+                f'{child} 300002 lurker-helper RET execve',
+                f'{child} 300002 sh NAMI "{helper}"\n{child} 300002 lurker-helper RET execve')
+
+        before, after = name_lookups(self.before, 411, 412), name_lookups(self.after, 414, 415)
+        proof = freebsd_mismatch_interval(before + self.body + after, 413, '/bin/sh', helper)
+        self.assertTrue(proof['installed_helper_paths_verified'])
+        for replacement in ('412 300002 sh NAMI "/tmp/lurker-helper"', f'412 300003 sh NAMI "{helper}"'):
+            changed = before.replace(f'412 300002 sh NAMI "{helper}"', replacement)
+            with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, 'different pathname'):
+                freebsd_mismatch_interval(changed + self.body + after, 413, '/bin/sh', helper)
 
 
 class NetBSDDesktopTraceTests(unittest.TestCase):
