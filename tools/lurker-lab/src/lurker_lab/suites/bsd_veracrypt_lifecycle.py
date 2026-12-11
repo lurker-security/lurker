@@ -2,14 +2,13 @@
 
 import os
 from pathlib import Path
-import pwd
 import re
 import secrets
 from uuid import UUID
 
 from lurker_lab.common.records import json_bytes
-from .bsd_directory_access import observe_unrelated_directory
-from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS, observe_pathconf_feature
+from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS
+from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
 from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
 from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_profile import BSDVeraCryptProfile, bsd_veracrypt_profile_recipe
@@ -19,11 +18,9 @@ from .dragonfly_fat32_case import read_fat32_geometry
 from .dragonfly_mount import administrator_dragonfly_mount_source
 from .dragonfly_veracrypt_header import native_header_profiles
 from .installed_helper import installed_package_unchanged
-from .mounted_identity import MountGuard
-from .mounted_namespace import NAMESPACE_ACTIONS, protected_payload_snapshot, run_namespace_phase
-from .mounted_payload import PayloadFailure, payload_actions, run_payload_phase
+from .mounted_namespace import NAMESPACE_ACTIONS
+from .mounted_payload import payload_actions
 from .mount_probe import case_mount_probe
-from .native_probe import NativeProbeTimeout
 from .openbsd_guard import administrator_python as openbsd_python
 from .openbsd_mount import administrator_mount_source as openbsd_mount_source
 from .payload_inputs import load_payload_inputs
@@ -119,38 +116,6 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             raise ValueError('Native FAT32 geometry differs from the original exchange image')
         return {'filesystem': 'fat32', 'geometry': geometry}
 
-    def verify_payload(self, phase, mount, payloads):
-        case = self.case
-        try:
-            with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
-                receipt = run_payload_phase(guard, payloads, phase, case.work / ('mounted-' + phase))
-        except PayloadFailure as error:
-            receipt = error.receipt
-        except NativeProbeTimeout as error:
-            case.retained.append({'kind': 'process', **error.activity, 'reason': 'timeout'})
-            case.check(f'payload-{phase}-pinned-inputs', False, failure_reason='timeout')
-        case.add_evidence('payload-' + phase, receipt)
-        for index, action in enumerate(payload_actions(phase)):
-            entries = receipt['actions']
-            case.check(f'payload-{phase}-{action}', index < len(entries)
-                       and entries[index]['id'] == action and entries[index]['status'] == 'PASS')
-
-    def verify_namespace(self, mount, payloads):
-        case = self.case
-        try:
-            with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
-                receipt = run_namespace_phase(guard, payloads, 'write', case.work / 'veracrypt-namespace')
-        except PayloadFailure as error:
-            receipt = error.receipt
-        except NativeProbeTimeout as error:
-            case.retained.append({'kind': 'process', **error.activity, 'reason': 'timeout'})
-            case.check('namespace-' + NAMESPACE_ACTIONS[0], False, failure_reason='timeout')
-        case.add_evidence('veracrypt-namespace', receipt)
-        entries = receipt['actions']
-        for index, action in enumerate(NAMESPACE_ACTIONS):
-            case.check('namespace-' + action, index < len(entries) and entries[index]['id'] == action
-                       and entries[index]['status'] == 'PASS')
-
     def hammer2_cluster(self, phase):
         raw = self.native(phase + '-hammer2-clid', [*self.sudo, '/sbin/hammer2', '-s', self.mountpoint, 'pfs-clid', 'DATA'])
         value = raw.decode('ascii').strip()
@@ -158,26 +123,6 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         if str(identifier) != value or identifier.int == 0:
             raise ValueError('HAMMER2 DATA requires a canonical cluster identity')
         return value
-
-    def verify_access(self, mount, payloads):
-        case = self.case
-        with MountGuard(self.mountpoint, mount, self.identity.uid, self.probe) as guard:
-            snapshot = protected_payload_snapshot(guard, payloads, 'verify')
-            root = mount['root']
-            private = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == 0o100600
-                          for item in snapshot['files'].values())
-            case.add_evidence('bsd-owner-payload', snapshot)
-            case.check('bsd-owner-access', snapshot['all_bytes_match'] and private
-                       and all(snapshot['root'][name] == root[name] for name in ('uid', 'gid', 'mode')))
-            denied = observe_unrelated_directory(self, pwd.getpwnam('nobody'))
-            case.check('bsd-unrelated-access-denied', denied and guard.check(writable=True) == mount,
-                       failure_reason='timeout' if case.retained else 'assertion')
-            case.add_evidence('bsd-filesystem-features', {
-                'journal': {'status': 'unknown', 'filesystem': mount['filesystem']},
-                'copy-on-write': observe_pathconf_feature(guard.descriptor, ('PC_CLONE', 'PC_REFLINK')),
-                'acl': observe_pathconf_feature(guard.descriptor, ('PC_ACL_EXTENDED', 'PC_ACL_NFS4')),
-            })
-            case.check('bsd-filesystem-features-recorded', guard.check(writable=True) == mount)
 
     def exercise(self):
         case = self.case
@@ -232,11 +177,11 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
                 case.check(phase + '-hammer2-data-cluster-stable', mount['source'].endswith('@DATA')
                            and original_cluster in (None, cluster) and self.probe.read_mount(self.mountpoint) == mount)
                 original_cluster = cluster
-            self.verify_payload(phase, mount, payloads)
+            verify_bsd_vault_payload(self, phase, mount, payloads)
             if identifier != 'Y01' and phase == 'write':
-                self.verify_namespace(mount, payloads)
+                verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace')
             if identifier == 'V01' and phase == 'verify':
-                self.verify_access(mount, payloads)
+                verify_bsd_vault_access(self, mount, payloads)
             case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
