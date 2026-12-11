@@ -114,6 +114,8 @@ def serve(root, credentials):
     if pid == 0:
         try:
             os.chdir(intent["cwd"])
+            if options:
+                os.umask(0o077)
             os.execve(intent["argv"][0], intent["argv"], intent["environment"])
         except BaseException:
             os.write(2, b"native terminal command could not execute\n")

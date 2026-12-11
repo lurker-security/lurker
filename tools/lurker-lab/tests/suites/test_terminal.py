@@ -104,6 +104,20 @@ assert len(tty.readline().strip()) >= 16
             if path.is_file():
                 self.assertNotIn(SECRET, path.read_bytes(), str(path))
 
+    def test_private_command_creates_owner_only_directories_under_group_writable_login_umask(self):
+        output = self.base / "private-command-directory"
+        code = HIDDEN + """tty.write(b'Passphrase: ');tty.readline()
+os.mkdir(sys.argv[1])
+"""
+        original = os.umask(0o002)
+        try:
+            result = self.execute(code, extra=[output], withhold_output=True)
+        finally:
+            os.umask(original)
+
+        self.assertEqual(result["exit"], 0, result)
+        self.assertEqual(output.stat().st_mode & 0o777, 0o700)
+
     def test_native_header_transcript_is_withheld_with_only_metadata_published(self):
         transcript = self.base / 'native-header-output'
         transcript.write_bytes(TCRYPT_TRANSCRIPT)
