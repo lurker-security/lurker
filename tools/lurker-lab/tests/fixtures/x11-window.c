@@ -68,8 +68,10 @@ int main(int argc, char **argv) {
                     XSetForeground(display, context, 0xd82038);
                     XFillRectangle(display, window, context, 412, 174, 12, 18);
                     XSetForeground(display, context, !strcmp(mode, "manage-readonly") ? 0xe0aa10 : 0x159950);
-                    XFillRectangle(display, window, context, 1094, 166, 8, 8);
-                    if (!strcmp(mode, "manage-expanded")) {
+                    int netbsd_expanded = !strcmp(mode, "manage-netbsd-expanded");
+                    if (netbsd_expanded) XFillRectangle(display, window, context, 1094, 172, 5, 5);
+                    else XFillRectangle(display, window, context, 1094, 166, 8, 8);
+                    if (netbsd_expanded || !strcmp(mode, "manage-expanded")) {
                         XSetForeground(display, context, 0xd82038);
                         XFillRectangle(display, window, context, 1008, 234, 6, 16);
                     }

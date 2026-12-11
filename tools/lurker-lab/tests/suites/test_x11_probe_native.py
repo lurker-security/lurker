@@ -232,19 +232,23 @@ class NativeX11ProbeTests(unittest.TestCase):
                 ('manage-empty-disabled', 'empty', 'disabled', False),
                 ('manage-empty-enabled', 'empty', 'enabled', False),
                 ('manage-collapsed', 'one-rw-collapsed', 'unavailable', False),
-                ('manage-expanded', 'one-rw-expanded', 'unavailable', True)):
+                ('manage-expanded', 'one-rw-expanded', 'unavailable', True),
+                ('manage-netbsd-expanded', 'one-rw-expanded', 'unavailable', True)):
             with self.subTest(mode=mode):
                 self.marker = self.directory / (mode + '-closed')
                 process = self.launch(mode)
                 expected = {'light_palette': True, 'manage_selected': True, 'volume_state': volume,
                             'unlock_state': unlock, 'lock_enabled': lock}
+                layout = 'netbsd' if mode == 'manage-netbsd-expanded' else 'linux'
                 deadline = time.monotonic() + 3
                 while True:
-                    code, value = self.observe(process, 'linux-manage-state')
+                    code, value = self.observe(process, layout + '-manage-state')
                     if value.get('controls') == expected or time.monotonic() >= deadline:
                         break
                     time.sleep(0.025)
                 self.assertEqual((code, value['completed'], value['controls']), (0, True, expected))
+                if layout == 'netbsd':
+                    self.assertEqual(self.observe(process, 'linux-manage-state')[0], 1)
                 self.assertEqual(set(self.directory.iterdir()), set())
                 self.assertEqual(self.observe(process, 'close')[0], 0)
                 self.assertEqual(process.wait(timeout=5), 0)

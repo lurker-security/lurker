@@ -127,6 +127,9 @@ static int manage_view_state(Display *display, Window window, XWindowAttributes 
             || !colors(display, window, 1008, 234 + offset, 6, 16, &lock)
             || !colors(display, window, 1000, 220 + offset, 6, 16, &background)) return 0;
     if (second.red != 0) return 0;
+    /* NetBSD's expanded writable row can put the badge six pixels lower. */
+    if (layout == MANAGE_NETBSD && rw.green < 20 && icon.red >= 32 && lock.red >= 90 && lock.neutral < 90
+            && !colors(display, window, 1094, 172, 8, 8, &rw)) return 0;
     if (icon.neutral == 216 && icon.white == 60 && rw.green == 0 && lock.red == 0) {
         state->volume = "empty";
         if (layout == MANAGE_OPENBSD && offset == 0) return 1;
