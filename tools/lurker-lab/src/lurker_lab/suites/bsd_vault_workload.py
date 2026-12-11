@@ -27,11 +27,11 @@ def verify_bsd_vault_payload(lifecycle, phase, mount, payloads):
                    and entries[index]['id'] == action and entries[index]['status'] == 'PASS')
 
 
-def verify_bsd_vault_namespace(lifecycle, mount, payloads, label):
+def verify_bsd_vault_namespace(lifecycle, mount, payloads, label, *, inner_filesystem=None):
     case = lifecycle.case
     try:
         with MountGuard(lifecycle.mountpoint, mount, lifecycle.identity.uid, lifecycle.probe) as guard:
-            receipt = run_namespace_phase(guard, payloads, 'write', case.work / label)
+            receipt = run_namespace_phase(guard, payloads, 'write', case.work / label, inner_filesystem=inner_filesystem)
     except PayloadFailure as error:
         receipt = error.receipt
     except NativeProbeTimeout as error:

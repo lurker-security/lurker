@@ -22,6 +22,7 @@ NAMESPACE_ACTIONS=('protected-before','create-test-directory','create-file','cre
                    'protected-after','phase-complete')
 NAMESPACE_SHA256='488c7a2f21be6c2d7bcf5ad4d2e685040f46c739ccec81f03606f295d541fe13'
 REVERSED_SHA256='687691b000de2c65f506367dc9e1fe7e7519e9dfe7ced39b0c49f5416786d477'
+FREEBSD_EXFAT_MTIME_NS = 1_700_000_000 * 10**9
 
 
 class NamespaceFailure(PayloadFailure):
@@ -49,13 +50,16 @@ def protected_payload_snapshot(guard, inputs, phase):
         return {'root':directory.original,'files':records,'appledouble':sidecars,'all_bytes_match':True}
 
 
-def run_namespace_phase(guard, inputs, payload_phase, journal):
+def run_namespace_phase(guard, inputs, payload_phase, journal, *, inner_filesystem=None):
     payload_expectations(payload_phase)
     if not isinstance(guard,MountGuard) or os.geteuid()==0:
         raise ValueError('mounted namespace requires its login-user native mount guard')
     journal=payload_journal_path(guard,journal)
     private_directory(journal.parent);journal.mkdir(mode=0o700)
     mount=guard.check(True)
+    # The native FreeBSD exFAT driver discards the fractional second on rename.
+    exfat = (mount['system'], mount.get('filesystem'), inner_filesystem) == ('FreeBSD', 'fusefs', 'exfat')
+    mtime_ns = FREEBSD_EXFAT_MTIME_NS if exfat else None
     name='lurker-namespace-'+secrets.token_hex(12)
     claim={'schema':1,'phase':'namespace','payload_phase':payload_phase,'mount':mount,
            'uid':os.getuid(),'gid':os.getgid(),'groups':os.getgroups(),'pid':os.getpid(),
@@ -106,7 +110,7 @@ def run_namespace_phase(guard, inputs, payload_phase, journal):
         return {'root':child.original,'requested_mode':0o700,'parent_synced':True}
 
     def create_file(directory,name,data):
-        record=directory.create(name,data);directory.sync()
+        record=directory.create(name,data,mtime_ns=mtime_ns);directory.sync()
         return record|{'parent_synced':True,'requested_mode':0o600}
 
     def rename_child():

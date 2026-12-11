@@ -185,7 +185,7 @@ class PayloadDirectory:
         os.fsync(descriptor)
         self.guard.check_descriptor(descriptor,True)
 
-    def create(self, name, data):
+    def create(self, name, data, *, mtime_ns=None):
         payload_name(name)
         if type(data) is not bytes or len(data)>MAX_PAYLOAD_FILE:
             raise ValueError('payload creation exceeds its fixed byte bound')
@@ -194,10 +194,16 @@ class PayloadDirectory:
         try:
             self.guard.check_descriptor(descriptor,True)
             self._write(descriptor,data)
+            if mtime_ns is not None:
+                os.utime(descriptor, ns=(os.fstat(descriptor).st_atime_ns, mtime_ns))
+                os.fsync(descriptor)
         finally:os.close(descriptor)
         observed,record=self.read(name)
         if observed != data:
             raise ValueError('created payload bytes differ from the fixed input')
+        if mtime_ns is not None and record['mtime_ns'] != mtime_ns:
+            raise PayloadMismatch({'requested_mtime_ns': mtime_ns, 'observed_mtime_ns': record['mtime_ns']},
+                                  'namespace fixture did not retain its fixed modification time')
         self.check(True)
         return record|{'file_synced':True}
 

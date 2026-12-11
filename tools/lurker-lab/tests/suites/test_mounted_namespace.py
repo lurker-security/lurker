@@ -12,7 +12,7 @@ from unittest.mock import Mock,patch
 
 from lurker_lab.suites.mount_paths import mount_root_metadata
 from lurker_lab.suites.mounted_identity import MountGuard
-from lurker_lab.suites.mounted_namespace import (NAMESPACE_ACTIONS, NAMESPACE_SHA256, REVERSED_SHA256,
+from lurker_lab.suites.mounted_namespace import (FREEBSD_EXFAT_MTIME_NS, NAMESPACE_ACTIONS, NAMESPACE_SHA256, REVERSED_SHA256,
                                                 NamespaceFailure, namespace_bytes, run_namespace_phase)
 from lurker_lab.suites.mounted_payload import payload_journal_path
 from lurker_lab.suites.namespace_directory import NamespaceDirectory
@@ -54,6 +54,24 @@ class MountedNamespaceControls(unittest.TestCase):
         self.assertFalse(value['namespace_directory_remaining'])
         self.assertEqual(set(p.name for p in self.mount.iterdir()),{PAYLOAD_DIRECTORY})
         self.assertEqual(json.loads((self.root/'namespace/result.json').read_bytes()),value)
+
+    def test_only_verified_freebsd_exfat_uses_fixed_namespace_modification_times(self):
+        for system, mount_type, filesystem, fixed in (('FreeBSD', 'fusefs', 'exfat', True),
+                                                     ('FreeBSD', 'fusefs', 'ntfs', False),
+                                                     ('Darwin', 'exfat', 'exfat', False)):
+            with self.subTest(system=system, filesystem=filesystem):
+                mount = self.guard.expected | {'system': system, 'filesystem': mount_type}
+                journal = self.root / f'namespace-{system}-{filesystem}'
+                with (patch('lurker_lab.suites.mounted_identity.platform.system', return_value=system),
+                      patch('lurker_lab.suites.mounted_identity.mounted_identity', return_value=mount)):
+                    with MountGuard(str(self.mount), mount, os.getuid()) as guard:
+                        guard.check_descriptor = self.guard.check_descriptor
+                        receipt = run_namespace_phase(guard, self.inputs, 'write', journal, inner_filesystem=filesystem)
+                self.assertEqual(receipt['status'], 'PASS')
+                self.assertTrue(receipt['protected_unchanged'])
+                records = {entry['id']: entry['observation'] for entry in receipt['actions']}
+                for action in ('create-file', 'create-child-file', 'rename-file', 'move-file-between-parents'):
+                    self.assertEqual(records[action]['mtime_ns'] == FREEBSD_EXFAT_MTIME_NS, fixed)
 
     def test_rename_failure_keeps_first_failed_prefix_and_unexpected_fixture(self):
         failure=OSError(errno.EIO,'private native error text','/private/error-path')

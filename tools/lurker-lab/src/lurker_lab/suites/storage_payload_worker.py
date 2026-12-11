@@ -248,7 +248,8 @@ def run_storage_payload(manifest,result):
                 from .mounted_sqlite import run_mounted_sqlite
                 result['receipt']=run_mounted_sqlite(guard,manifest['phase'],journal/manifest['phase'],manifest['expected_profile'])
             elif manifest['phase']=='namespace':
-                result['receipt']=run_namespace_phase(guard,inputs,'write',journal/'namespace')
+                result['receipt']=run_namespace_phase(guard,inputs,'write',journal/'namespace',
+                                                      inner_filesystem=policy.get('inner_filesystem'))
             else:result['receipt']=run_payload_phase(guard,inputs,manifest['phase'],journal/manifest['phase'])
         except BaseException as error:
             primary=error

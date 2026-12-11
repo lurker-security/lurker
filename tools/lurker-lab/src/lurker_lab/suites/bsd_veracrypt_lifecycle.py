@@ -224,7 +224,7 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
                 original_cluster = cluster
             verify_bsd_vault_payload(self, phase, mount, payloads)
             if identifier != 'Y01' and phase == 'write':
-                verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace')
+                verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace', inner_filesystem=filesystem['filesystem'])
             if identifier == 'V01' and phase == 'verify':
                 synthetic = self.freebsd_filesystem in FREEBSD_FUSE_FILESYSTEMS or self.dragonfly_filesystem in {'ntfs', 'exfat'}
                 file_modes = (0o100600, 0o100700) if synthetic else (0o100600,)
