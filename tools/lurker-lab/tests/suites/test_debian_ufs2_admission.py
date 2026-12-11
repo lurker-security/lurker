@@ -40,6 +40,18 @@ class DebianUfs2AdmissionTests(unittest.TestCase):
         self.assertEqual(self.case.check.call_args.args, ("installed-deb-match", False))
         self.driver.assert_not_called()
 
+    def test_installed_candidate_uses_read_only_deb_registration(self):
+        self.state.pop("package_transaction")
+        self.state["verified_installation_lock"] = {"token": "current"}
+        self.inputs = SimpleNamespace(source="/tmp/suite", environment={})
+        self.case.operation.return_value = self.command | {"log": "query.log"}
+        module = "lurker_lab.suites.debian_ufs2_admission."
+        with (patch(module + "installed_package_unchanged", return_value=self.observation["files"]),
+              patch(module + "Path", return_value=Mock(read_text=lambda: self.observation["registration"]["stdout"]))):
+            self.assertEqual(admit_debian_ufs2(self.case, self.inputs, self.identity, self.state), "b" * 64)
+        self.native.assert_not_called()
+        self.assertEqual(self.case.check.call_args.args, ("installed-deb-match", True))
+
     def test_probe_must_belong_to_the_current_package_transaction(self):
         self.observation["transaction"] = "e" * 32
         self.case.check.side_effect = ValueError("assertion failed")
