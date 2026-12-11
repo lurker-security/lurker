@@ -13,7 +13,8 @@ from .linux_zfs_identity import decode_zfs_pool
 from .macos_backing import exact_transport
 from .macos_guard import boot_fields, guard_owner, trusted_path
 from .macos_guardian_evidence import mount_record
-from .macos_image_case import image_identity
+from .macos_image_case import DISKUTIL, image_identity
+from .macos_images import native_plist
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .pkg_inputs import administrator_file
 
@@ -47,15 +48,32 @@ def macos_zfs_backing_identity(pool, image, output, *, mounted):
     return decode_zfs_pool(pool, IMAGE_BYTES, listing, status, datasets, file_vdev=image, mounted=mounted)
 
 
+def macos_zfs_mount_source(pool, path, row):
+    if not exact_transport(row, 'zfs'):
+        raise ValueError('plain Mac OpenZFS mount requires a writable ZFS dataset')
+    source, separator, _ = row.partition(' on ' + path + ' (')
+    if not separator or (source != pool and re.fullmatch(r'/dev/disk[0-9]+s[0-9]+', source) is None):
+        raise ValueError('plain Mac OpenZFS mount has an unexpected native source')
+    return source
+
+
+def verify_macos_zfs_dataset_device(pool, path, source, packet):
+    details = native_plist(packet)
+    expected = {'DeviceNode': source, 'DeviceIdentifier': Path(source).name, 'MountPoint': path,
+                'FilesystemType': 'zfs', 'IORegistryEntryName': pool, 'VolumeName': pool}
+    if any(details.get(key) != value for key, value in expected.items()) or details.get('WritableVolume') is not True:
+        raise ValueError('native OpenZFS dataset device differs from its original pool or mount')
+
+
 def prepare_zfs_data_directory(request):
     import subprocess
 
-    owner, mount = request['owner'], request['mount']
+    owner, mount, pool = request['owner'], request['mount'], request['pool']
     guard_owner(owner)
     uid, gid = int(os.environ['SUDO_UID']), int(os.environ['SUDO_GID'])
     target = Path(mount['mountpoint'])
     if (uid != owner['uid'] or target.name != 'backing' or target.parent.name != 'payload'
-            or re.fullmatch(POOL_NAME, mount['source']) is None or mount['filesystem'] != 'zfs'
+            or re.fullmatch(POOL_NAME, pool) is None or mount['filesystem'] != 'zfs'
             or mount['readonly'] is not False):
         raise ValueError('Mac OpenZFS initialization requires its original caller and mount')
     parent = open_mount_directory(str(target.parent))
@@ -68,9 +86,12 @@ def prepare_zfs_data_directory(request):
         try:
             rows = subprocess.check_output(['/sbin/mount'], text=True, timeout=10)
             row = mount_record(rows, str(target))
-            if (row is None or not row.startswith(mount['source'] + ' on ' + str(target) + ' (')
-                    or not exact_transport(row, 'zfs') or mount_root_metadata(os.fstat(descriptor)) != mount['root']):
+            source = macos_zfs_mount_source(pool, str(target), row)
+            if source != mount['source'] or mount_root_metadata(os.fstat(descriptor)) != mount['root']:
                 raise ValueError('Mac OpenZFS initialization requires the held original writable mount')
+            if source != pool:
+                packet = subprocess.check_output([DISKUTIL, 'info', '-plist', source], timeout=10)
+                verify_macos_zfs_dataset_device(pool, str(target), source, packet)
             os.mkdir('data', mode=0o700, dir_fd=descriptor)
             data = os.open('data', flags, dir_fd=descriptor)
             try:
@@ -89,8 +110,10 @@ def prepare_zfs_data_directory(request):
 
 def administrator_zfs_directory_source():
     functions = (unique_object, reject_constant, load_json, trusted_path, boot_fields, guard_owner,
-                 open_mount_directory, mount_root_metadata, mount_record, exact_transport, prepare_zfs_data_directory)
-    return ('import json,os,re,stat,sys\nfrom pathlib import Path\n' + f'POOL_NAME={POOL_NAME!r}\n'
+                 open_mount_directory, mount_root_metadata, mount_record, exact_transport, native_plist,
+                 macos_zfs_mount_source, verify_macos_zfs_dataset_device, prepare_zfs_data_directory)
+    return ('import json,os,plistlib,re,stat,sys\nfrom pathlib import Path\nfrom xml.parsers.expat import ExpatError\n'
+            + f'POOL_NAME={POOL_NAME!r}\nDISKUTIL={DISKUTIL!r}\n'
             + '\n'.join(inspect.getsource(fun) for fun in functions)
             + '\nraw=sys.stdin.buffer.read(16385)\nif len(raw)>16384: raise ValueError("oversized OpenZFS request")\n'
             + 'prepare_zfs_data_directory(load_json(raw))\n')
@@ -138,12 +161,14 @@ class MacPlainZFSImage:
         path = str(self.mountpoint)
         lifecycle = self.lifecycle
         row = mount_record(lifecycle.mounts(label + '-mounts', cleanup=cleanup), path)
-        if row is None or not row.startswith(self.pool + ' on ' + path + ' (') or not exact_transport(row, 'zfs'):
-            raise ValueError('plain Mac OpenZFS mount differs from the original writable dataset')
+        source = macos_zfs_mount_source(self.pool, path, row)
         mount = lifecycle.probe.read_mount(path)
-        if (mount['source'] != self.pool or mount['filesystem'] != 'zfs' or mount['readonly'] is not False
+        if (mount['source'] != source or mount['filesystem'] != 'zfs' or mount['readonly'] is not False
                 or mount['root']['device'] == self.source.stat().st_dev):
             raise ValueError('held descriptor does not identify the original writable OpenZFS dataset')
+        if source != self.pool:
+            packet = lifecycle.native(label + '-device', [DISKUTIL, 'info', '-plist', source], cleanup=cleanup)
+            verify_macos_zfs_dataset_device(self.pool, path, source, packet)
         return mount
 
     def attach(self):
@@ -176,7 +201,7 @@ class MacPlainZFSImage:
         mount = self.mounted('zfs-backing-ready')
         self.inspect_pool('zfs-backing-mounted', mounted=True)
         code = administrator_zfs_directory_source()
-        request = json_bytes({'owner': lifecycle.owner, 'mount': mount})
+        request = json_bytes({'owner': lifecycle.owner, 'mount': mount, 'pool': self.pool})
         argv = [lifecycle.sudo, '-n', '--', lifecycle.admin, '-I', '-S', '-B', '-c', code]
         operation = lifecycle.case.operation('zfs-backing-data-owner', argv, lifecycle.case.work, lifecycle.environment,
                                              timeout_seconds=30, control_input=request)

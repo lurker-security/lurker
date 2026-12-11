@@ -1,9 +1,12 @@
+import plistlib
 import unittest
 
 from lurker_lab.suites.macos_plain_zfs import (
     administrator_zfs_directory_source,
     macos_zfs_backing_identity,
     macos_zfs_inventory,
+    macos_zfs_mount_source,
+    verify_macos_zfs_dataset_device,
 )
 
 
@@ -45,3 +48,21 @@ class MacPlainZFSTests(unittest.TestCase):
         program = administrator_zfs_directory_source()
         compile(program, '<plain-mac-zfs-admin>', 'exec')
         self.assertNotIn('from lurker_lab', program)
+
+    def test_disk_arbitration_zfs_alias_requires_the_same_writable_pool_and_mount(self):
+        target = '/private/tmp/case/payload/backing'
+        source = '/dev/disk12s1'
+        row = f'{source} on {target} (zfs, local, journaled)'
+        self.assertEqual(macos_zfs_mount_source(self.pool, target, row), source)
+        self.assertEqual(macos_zfs_mount_source(self.pool, target, row.replace(source, self.pool)), self.pool)
+        for invalid in (row.replace(source, '/dev/disk12'), row.replace('local', 'read-only'),
+                        row.replace(target, target + '-other')):
+            with self.assertRaises(ValueError):
+                macos_zfs_mount_source(self.pool, target, invalid)
+        details = {'DeviceNode': source, 'DeviceIdentifier': 'disk12s1', 'MountPoint': target,
+                   'FilesystemType': 'zfs', 'IORegistryEntryName': self.pool, 'VolumeName': self.pool, 'WritableVolume': True}
+        verify_macos_zfs_dataset_device(self.pool, target, source, plistlib.dumps(details))
+        for key, value in (('DeviceNode', '/dev/disk13s1'), ('IORegistryEntryName', 'other'),
+                           ('MountPoint', target + '-other'), ('WritableVolume', False)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify_macos_zfs_dataset_device(self.pool, target, source, plistlib.dumps(details | {key: value}))
