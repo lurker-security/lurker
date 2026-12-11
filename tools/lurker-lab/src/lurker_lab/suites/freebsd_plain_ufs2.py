@@ -216,8 +216,9 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
             return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(base.parent),
                     'required_bytes': image_bytes, 'available_bytes': available}
         root_directory(base, 0o755)
-        prefix.mkdir(mode=0o711)
-        prefix.chmod(0o711)
+        # The login opens each parent directory when it verifies the native mount.
+        prefix.mkdir(mode=0o755)
+        prefix.chmod(0o755)
     root_path(prefix, True)
     journal = root_directory(prefix / 'journal')
     descriptor = os.open(journal / 'guard', os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
