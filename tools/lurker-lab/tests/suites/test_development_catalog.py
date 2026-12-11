@@ -6,6 +6,7 @@ from lurker_lab.common.records import json_bytes
 from lurker_lab.suites.catalog import LINUX, pilot_catalog
 from lurker_lab.suites.development_catalog import development_catalog
 from lurker_lab.suites.operations import supported_operations
+from lurker_lab.suites.qualification_scope import bsd_macos_worker_loss_keys, linux_worker_loss_key
 from lurker_lab.suites.worker import required_capabilities
 from lurker_lab.suites.schema import round_plan
 from test_schema import plan
@@ -126,11 +127,17 @@ class DevelopmentCatalogTests(unittest.TestCase):
             self.assertEqual((recipe['artifact_kind'], recipe['phase'], row['requires']), ('source', 'source', []))
             self.assertEqual(recipe['parameters']['exact_test'], 'session_close::tests::timeout_leaves_worker_alive_to_complete')
         recovery = [row for row in rows if row['id'] == 'R03']
-        self.assertEqual({(row['host'], row['key'].split('/')[2]) for row in recovery},
-                         {(host, backend) for host in LINUX for backend in ('gocryptfs', 'cryfs', 'cryptomator')})
+        bsd_operations = {'freebsd': 'freebsd-preferences', 'netbsd': 'netbsd-preferences',
+                          'openbsd': 'openbsd-preferences', 'dragonflybsd': 'dragonfly-folder-lifecycle'}
+        expected_linux = {linux_worker_loss_key(host, backend): 'linux-folder-recovery'
+                          for host in LINUX for backend in ('gocryptfs', 'cryfs', 'cryptomator')}
+        expected_bsd = {key: operation for host, operation in bsd_operations.items()
+                        for key in bsd_macos_worker_loss_keys(host)}
+        expected = expected_linux | expected_bsd
+        self.assertEqual({row['key'] for row in recovery}, set(expected))
         for row in recovery:
             recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['operation'], 'linux-folder-recovery')
+            self.assertEqual(recipe['operation'], expected[row['key']])
             self.assertEqual(row['requires'][0].split('/')[:2], [row['host'], 'B05'])
         closes = [row for row in rows if row['id'] == 'R04']
         self.assertEqual({row['key'] for row in closes},
