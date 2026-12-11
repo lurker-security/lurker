@@ -95,15 +95,16 @@ def control_process_absent(query, process):
     return result['stdout'].strip()!=process['signature']
 
 
-def drop_control_user(user):
+def drop_control_user(user, *, observe_groups=None):
     import os
     os.setgroups([])
     # A privileged native setuid/setgid sets the real, effective and saved
     # IDs. NetBSD does not expose the setresuid/getresuid Python interfaces.
     os.setgid(user.pw_gid)
     os.setuid(user.pw_uid)
+    groups = os.getgroups() if observe_groups is None else observe_groups()
     if ((os.getuid(),os.geteuid(),os.getgid(),os.getegid())!=(user.pw_uid,user.pw_uid,user.pw_gid,user.pw_gid)
-            or set(os.getgroups())-{user.pw_gid}):
+            or set(groups)-{user.pw_gid}):
         raise ValueError('payload control worker retained administrator credentials')
     for name,expected in (('getresuid',user.pw_uid),('getresgid',user.pw_gid)):
         function=getattr(os,name,None)

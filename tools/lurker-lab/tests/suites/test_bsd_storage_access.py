@@ -36,7 +36,7 @@ class BSDStorageAccessTests(unittest.TestCase):
                 source = administrator_bsd_access_source(system, directory=True)
                 compile(source, '<bsd-directory-access-probe>', 'exec')
                 self.assertIn("probe_bsd_directory_access(load_json(raw), mount_leaf='mount')", source)
-                self.assertIn('drop_control_user(foreign)', source)
+                self.assertIn('drop_control_user(foreign, observe_groups=process_groups)', source)
                 self.assertIn('Unrelated user did not read the assigned traversal control', source)
                 source = administrator_bsd_access_source(system, directory=True, mount_leaf='mnt')
                 self.assertIn("probe_bsd_directory_access(load_json(raw), mount_leaf='mnt')", source)
@@ -74,3 +74,20 @@ class BSDStorageAccessTests(unittest.TestCase):
                       result | {'observations': result['observations'] | {'open-root': errno.ENOENT}},
                       result | {'observations': result['observations'] | {'open-page-write': 0}}):
             self.assertFalse(unrelated_bsd_access_denied(value, parent, 123, 124))
+
+    def test_mac_access_can_allow_root_read_while_requiring_payload_denial(self):
+        source = administrator_bsd_access_source('Darwin', directory=True)
+        compile(source, '<mac-directory-access-probe>', 'exec')
+        self.assertIn('def trusted_path', source)
+        self.assertIn('def guard_owner', source)
+        with self.assertRaises(ValueError):
+            administrator_bsd_access_source('Darwin')
+
+        parent = {'device': 1, 'inode': 20}
+        observations = dict.fromkeys(ACTIONS, errno.EACCES) | {'open-root': 0}
+        result = {'parent': parent, 'uid': 123, 'euid': 123, 'gid': 124, 'egid': 124, 'groups': [],
+                  'observations': observations}
+        self.assertFalse(unrelated_bsd_access_denied(result, parent, 123, 124))
+        self.assertTrue(unrelated_bsd_access_denied(result, parent, 123, 124, allow_root_read=True))
+        exposed = result | {'observations': observations | {'open-page-read': 0}}
+        self.assertFalse(unrelated_bsd_access_denied(exposed, parent, 123, 124, allow_root_read=True))

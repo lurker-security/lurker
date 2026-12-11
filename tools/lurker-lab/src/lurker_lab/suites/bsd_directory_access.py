@@ -14,7 +14,7 @@ from .mounted_namespace import protected_payload_snapshot
 from .payload_inputs import load_payload_inputs
 
 
-def observe_unrelated_directory(lifecycle, user):
+def observe_unrelated_directory(lifecycle, user, *, allow_root_read=False):
     case = lifecycle.case
     parent = lifecycle.point.parent
     leaf = lifecycle.point.name
@@ -44,7 +44,7 @@ def observe_unrelated_directory(lifecycle, user):
         if result['status'] == 'completed' and result['exit'] == 0 and not case.retained:
             observed = load_json(bounded_regular_file(result['log'], 4096))
         case.add_evidence('directory-unrelated-observation', {'observed': observed})
-        return unrelated_bsd_access_denied(observed, expected, user.pw_uid, user.pw_gid)
+        return unrelated_bsd_access_denied(observed, expected, user.pw_uid, user.pw_gid, allow_root_read=allow_root_read)
     finally:
         try:
             if original_marker is not None:
