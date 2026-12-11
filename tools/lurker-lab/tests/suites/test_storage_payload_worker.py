@@ -98,9 +98,9 @@ class StoragePayloadManifestControls(unittest.TestCase):
         chain.pop('ffs')
         chain.pop('wapbl')
         chain['ntfs'] = {'filesystem': 'ntfs', 'type': 'ntfs', 'filesystem_id': '1234567890abcdef',
-                         'raw_partition': '/dev/rcgd0a'}
+                         'raw_partition': '/dev/rcgd0a', 'within_slice': True}
         self.assertEqual(self.load(), self.value)
-        for key, invalid in (('raw_partition', '/dev/rcgd1a'), ('filesystem_id', '0' * 16)):
+        for key, invalid in (('raw_partition', '/dev/rcgd1a'), ('filesystem_id', '0' * 16), ('within_slice', False)):
             original = chain['ntfs'][key]
             chain['ntfs'][key] = invalid
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'original NetBSD CGD/NTFS'):
