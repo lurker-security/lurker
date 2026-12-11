@@ -19,12 +19,18 @@ Run the full required scope for that submission. A change to a test script can b
 
 ## Test an existing candidate
 
-The following interface is planned. Current storage pilots build once per host per run and share the installation across the cases in that run.
+Pass a verified candidate manifest to `pilot` to use a saved native package. A pilot without a manifest builds once per host and shares that installation across its cases.
 
-1. Build and install the candidate once on each target platform. Keep the verified package, its manifest and its producing records as specified in [candidate reuse across runs](BUILD.md#candidate-reuse-across-runs). Publish the path to a candidate manifest that the operator can use in another run.
-2. For a product test, supply that manifest, the original product commit and the desired case selection. For example, the planned option `--candidate-manifest FILE` on `lurker-test pilot` selects a saved candidate for each requested host. The suite revision may change. Verify the installed release, or install the saved package if needed. Omit the source checks, release build and package-cycle tests.
+1. Build and install the candidate once per target. Keep the package and its producing records under the [candidate reuse rules](BUILD.md#candidate-reuse-across-runs). Collection prints the manifest path as `qualification_candidates`. The `candidates` command extracts a manifest offline. Keep the manifest beside the producing archive.
+2. Supply the manifest, the original product commit and the case selection. Repeat `--candidate-manifest` for disjoint host groups. Use one or more `--suite` options, or use `--suite all` for the registered product cases. Repeat `--case` to select case IDs or full case keys. The worker includes their prerequisites, verifies the installation or installs the saved package. This plan excludes the source checks, release build and package-cycle tests.
 3. Run all selected cases on the same package. Use a fresh fixture for each independent case. Run full-storage, crash and power-loss procedures only on their assigned fixtures under the [campaign rules](CAMPAIGNS.md). Verify the same installation after recovery before continuing. Preserve the lock when cleanup is uncertain.
 4. To retry a failed case or run a different selection, start a new run with the same candidate manifest. Record new observations and keep the original report. Use `collect` only to recover results from the original run. A missing or mismatched candidate blocks the affected host's product tests. Other verified hosts can continue.
+
+```sh
+lurker-test candidates --output-root OUTPUT_ROOT/pilots --round PRODUCING_ROUND
+lurker-test pilot --config site.toml --repo ./lurker --commit PRODUCT_COMMIT \
+  --host debian --candidate-manifest CANDIDATES_JSON --suite storage --case S03
+```
 
 ## Development runs
 
