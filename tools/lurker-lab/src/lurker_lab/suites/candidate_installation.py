@@ -2,9 +2,12 @@
 
 import hashlib
 from pathlib import Path
+import re
 from subprocess import SubprocessError
 
 from lurker_lab.common.records import atomic_json, json_bytes, sha256_file
+from .arch_metadata import DEPENDENCIES as ARCH_DEPENDENCIES
+from .arch_program import PACMAN
 from .candidates import candidate_input_path
 from .cases import Case, CaseBlocked, CaseFailed
 from .catalog import pilot_recipes
@@ -106,14 +109,39 @@ def installation_check(plan, plan_sha, facts, job, host, version):
     return Case(plan, row, recipe, plan_sha, facts, job / "candidate-lifecycle")
 
 
+def compatible_target(identity, package):
+    if (identity.host_id, identity.system, identity.arch) != (package['host'], package['os'], package['arch']):
+        return False
+    if identity.release == package['release']:
+        return True
+    # The native Arch package ships userspace files and declares its ABI floor.
+    # The current boot and case-specific kernel facilities have separate checks.
+    native = package['native']
+    floor = native.get('glibc_floor')
+    return (identity.host_id == 'archlinux' and identity.system == 'Linux'
+            and identity.distribution == native.get('distribution') == 'arch'
+            and identity.arch == native.get('architecture')
+            and isinstance(floor, str) and re.fullmatch(r'[0-9]+(?:\.[0-9]+)+', floor) is not None)
+
+
+def verify_arch_dependencies(case, inputs, package):
+    dependencies = sorted(ARCH_DEPENDENCIES | {'glibc>=' + package['native']['glibc_floor']})
+    result = case.operation('existing-arch-runtime-dependencies',
+                            [PACMAN, '--config', '/etc/pacman.conf', '--color', 'never', '-T', *dependencies],
+                            inputs.source, inputs.environment, timeout_seconds=120)
+    if result['exit'] != 0 or result['retained']:
+        case.block('setup', {'capability': 'saved-arch-runtime-dependencies'})
+
+
 def admit_candidate(entry, plan, plan_sha, facts, job, context, observed, measure_install):
     """Return admission evidence and the optional restoration action."""
     if "problem" in entry:
         return {"status": "blocked", **entry}, None
     identity, state = context["identity"], context["state"]
     package = entry["package"]
-    evidence = {"origin_round": package["round"], "sha256": package["sha256"]}
-    if (identity.system, identity.release, identity.arch) != (package["os"], package["release"], package["arch"]):
+    evidence = {"origin_round": package["round"], "sha256": package["sha256"],
+                "origin_release": package["release"], "current_release": identity.release}
+    if not compatible_target(identity, package):
         return evidence | {"status": "blocked", "problem": "candidate target differs from the current host"}, None
     if not observed["ready"]:
         return evidence | {"status": "blocked", "problem": "current setup verification failed"}, None
@@ -128,6 +156,8 @@ def admit_candidate(entry, plan, plan_sha, facts, job, context, observed, measur
         installed, files = existing_installation(case, context, layout, package)
         case.add_evidence("existing-installation", files)
         if files["bytes_match"] and files["admin_owned"]:
+            if identity.release != package['release']:
+                verify_arch_dependencies(case, context['inputs'], package)
             state["installed"] = installed
             state["verified_installation_lock"] = context["lock"]
             mode = "verified-in-place"

@@ -1,0 +1,45 @@
+import dataclasses
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from lurker_lab.common.ssh import Identity
+from lurker_lab.suites.candidate_installation import compatible_target, verify_arch_dependencies
+
+
+class CandidateTargetTests(unittest.TestCase):
+    def setUp(self):
+        self.identity = Identity('archlinux', 'Linux', 'x86_64', '7.3.8-arch1-1', 'arch', '',
+                                 1401, '/home/test', 'machine', 'boot', '/usr/bin/sudo')
+        self.package = {'host': 'archlinux', 'os': 'Linux', 'arch': 'x86_64', 'release': '7.3.7-arch1-1',
+                        'native': {'distribution': 'arch', 'architecture': 'x86_64', 'glibc_floor': '2.43'}}
+
+    def test_saved_arch_package_matches_after_kernel_update(self):
+        self.assertTrue(compatible_target(self.identity, self.package))
+
+    def test_kernel_update_requires_matching_audited_arch_target(self):
+        for change in ({'host_id': 'debian'}, {'system': 'FreeBSD'}, {'arch': 'aarch64'}, {'distribution': 'debian'}):
+            with self.subTest(change=change):
+                self.assertFalse(compatible_target(dataclasses.replace(self.identity, **change), self.package))
+        for change in ({'architecture': 'aarch64'}, {'distribution': 'fedora'}, {'glibc_floor': '--force'}):
+            with self.subTest(change=change):
+                native = self.package['native'] | change
+                self.assertFalse(compatible_target(self.identity, self.package | {'native': native}))
+
+    def test_other_targets_keep_their_recorded_release_requirement(self):
+        identity = dataclasses.replace(self.identity, host_id='debian', distribution='debian')
+        package = self.package | {'host': 'debian', 'native': {}}
+        self.assertFalse(compatible_target(identity, package))
+        self.assertTrue(compatible_target(identity, package | {'release': identity.release}))
+
+    def test_in_place_runtime_dependency_check_uses_read_only_native_query(self):
+        case = Mock()
+        case.operation.side_effect = ({'exit': 0, 'retained': False}, {'exit': 127, 'retained': False})
+        inputs = SimpleNamespace(source='/source', environment={'PATH': '/usr/bin'})
+        verify_arch_dependencies(case, inputs, self.package)
+        argv = case.operation.call_args.args[1]
+        self.assertEqual(argv[:6], ['/usr/bin/pacman', '--config', '/etc/pacman.conf', '--color', 'never', '-T'])
+        self.assertIn('glibc>=2.43', argv)
+        case.block.assert_not_called()
+        verify_arch_dependencies(case, inputs, self.package)
+        case.block.assert_called_once_with('setup', {'capability': 'saved-arch-runtime-dependencies'})
