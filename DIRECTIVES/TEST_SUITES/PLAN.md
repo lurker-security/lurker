@@ -54,7 +54,7 @@ For a fresh build, B04 requires a verified checkout and native setup. B05 requir
 
 For an [existing-candidate run](ROUND.md#test-an-existing-candidate), freeze the selected product cases and their product-case dependencies. Verify the installation against the operator's candidate manifest before the first dependent case. Use this verification to satisfy the installed-package prerequisite wherever a recipe names B05. Resolve this dependency in the execution plan. Preserve the canonical recipe bytes, case key, assertions, fixtures and required observations. A test that specifically exercises the build, packaging or installation procedure belongs in build qualification.
 
-Allow one case, several groups or the complete applicable product-case list against the same candidate on each selected host. Merge shared prerequisites by case key. Reject an explicitly requested build case in this mode and identify the build qualification procedure. Keep separately selected fault campaigns in their own reports.
+Allow one case, several groups or the complete applicable product-case list against the same candidate on each selected host. Merge shared prerequisites by case key. Reject an explicit request for a build or source-only case in this mode. Run source controls such as R05 in a source or build selection. Keep separately selected fault campaigns in their own reports.
 
 Exclude B01–B06 from the existing-candidate case count. An install needed to prepare the host and a restore needed for cleanup do not earn build-case credit. A product-only selection cannot satisfy the full build qualification gate.
 Run file containers before the corresponding devices. Require a successful file lifecycle before its device case.
