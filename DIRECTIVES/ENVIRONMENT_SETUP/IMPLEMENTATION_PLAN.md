@@ -9,7 +9,7 @@ The site administrator supplies the [coordinator requirements](COMMON.md#coordin
 
 Setup gives the developer an editable Lurker clone. It also records which build and test operations the host can perform.
 A capability is one such operation. Examples include the creation of a DEB package and access to FUSE.
-The setup tool prepares the host and writes a receipt. The qualification tool reads the receipt. A fresh build round makes one release from a clean checkout on each selected target. A saved-package run uses the original release. It can use a clean checkout for test scripts and other required input files without compiling the release. See the [test suite implementation plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#implement-reuse-of-an-existing-candidate).
+The setup tool prepares the host and writes a receipt. The qualification tool reads the receipt. When the operator requests a fresh build, the qualification tool makes one release from a clean checkout on each selected target. When the operator supplies a verified package, the qualification tool uses it for the whole selection. It can use a clean checkout for test scripts and other required input files without compiling the release. See the [test suite implementation plan](../TEST_SUITES/IMPLEMENTATION_PLAN.md#reuse-an-existing-candidate).
 
 ## Host administration boundary
 
@@ -130,7 +130,7 @@ Keep the producing build record for the tool versions and input files used to cr
 
 If the latest Apply receipt changes after planning, the worker blocks the cases on that host before they start. Keep the blocked report and start a new product-only run with the current receipt and the original candidate manifest. This refreshes the setup evidence and keeps the package digest. Finish any required setup under the shared host lock before starting that run.
 
-Measure the space for checkout, results, the selected fixtures and any necessary package installation. Use the release-build estimate only for a fresh build. If a check finds too little space, stop the affected work and give the administrator the required and available space. The administrator supplies any additional storage.
+Measure the space for checkout, results, the selected fixtures and any necessary package installation. Use the release-build estimate only for a fresh build. If a check finds too little space, stop the affected work and give the administrator the required and available space. The administrator supplies any additional storage. If the operator repeats a product case after the administrator frees space, use the original candidate manifest. A planned full-storage test fills its disposable fixture. The host still needs sufficient space for the worker and its evidence.
 
 ## Implementation and native acceptance
 
