@@ -4,7 +4,7 @@ import unittest
 
 from lurker_lab.suites.macos_backing import IMAGE_BYTES
 from lurker_lab.suites.macos_image_evidence import owned_whole_image_device
-from lurker_lab.suites.macos_plain_ntfs import ATTACH_DEPRECATION, ntfs_attachment
+from lurker_lab.suites.macos_plain_ntfs import ATTACH_DEPRECATION, mounted_ntfs_volume, ntfs_attachment
 
 
 class MacPlainNTFSTests(unittest.TestCase):
@@ -36,3 +36,21 @@ class MacPlainNTFSTests(unittest.TestCase):
             alter(changed)
             with self.subTest(name=name), self.assertRaises(ValueError):
                 owned_whole_image_device(changed, before, path, IMAGE_BYTES)
+
+    def test_native_ntfs_mount_matches_the_disk_uuid_and_held_filesystem(self):
+        device, path = '/dev/disk12', '/private/tmp/case/mount'
+        uuid = '74746E74-6673-4000-ABF8-16531DA71CA0'
+        row = f'{device} on {path} (ntfs, local, noowners, fskit, mounted by login)'
+        info = {'DeviceNode': device, 'MountPoint': path, 'WritableVolume': True, 'Size': IMAGE_BYTES,
+                'VolumeUUID': uuid, 'DeviceBlockSize': 512, 'GlobalPermissionsEnabled': False}
+        mount = {'source': device, 'mountpoint': path, 'filesystem': 'ntfs', 'readonly': False,
+                 'root': {'uid': 501, 'device': 16}}
+        observation = {'row': row, 'packet': plistlib.dumps(info), 'mount': mount, 'backing_device': 9, 'uid': 501}
+        self.assertEqual(mounted_ntfs_volume(device, path, IMAGE_BYTES, **observation),
+                         {'uuid': uuid.lower(), 'permissions': False, 'descriptor': mount})
+
+        for changed in ({'row': row.replace(', fskit', '')}, {'backing_device': 16},
+                        {'packet': plistlib.dumps(info | {'Size': IMAGE_BYTES * 2})},
+                        {'mount': mount | {'mountpoint': path + '-other'}}, {'mount': mount | {'readonly': True}}):
+            with self.subTest(changed=tuple(changed)), self.assertRaises(ValueError):
+                mounted_ntfs_volume(device, path, IMAGE_BYTES, **(observation | changed))

@@ -25,6 +25,22 @@ def ntfs_attachment(packet):
     return entities(native_plist(packet.removesuffix(ATTACH_DEPRECATION)).get('system-entities'))
 
 
+def mounted_ntfs_volume(device, path, extent_bytes, *, row, packet, mount, backing_device, uid):
+    details = native_plist(packet)
+    if (row is None or not row.startswith(device + ' on ' + path + ' (')
+            or not exact_transport(row, 'ntfs', 'local', 'fskit')
+            or details.get('DeviceNode') != device or details.get('MountPoint') != path
+            or details.get('WritableVolume') is not True or details.get('DeviceBlockSize') != 512
+            or details.get('Size') != extent_bytes or type(details.get('GlobalPermissionsEnabled')) is not bool):
+        raise ValueError('native NTFS mount is outside the verified writable FSKit image')
+    if (mount['source'] != device or mount['mountpoint'] != path or mount['filesystem'] != 'ntfs'
+            or mount['readonly'] is not False or mount['root']['uid'] != uid
+            or mount['root']['device'] == backing_device):
+        raise ValueError('held descriptor does not identify the original caller-owned NTFS mount')
+    return {'descriptor': mount, 'uuid': uuid_identity(details.get('VolumeUUID')),
+            'permissions': details['GlobalPermissionsEnabled']}
+
+
 class MacPlainNTFSImage:
     def __init__(self, lifecycle, parent):
         self.lifecycle = lifecycle
@@ -94,19 +110,9 @@ class MacPlainNTFSImage:
         lifecycle = self.lifecycle
         path = str(self.mountpoint)
         row = mount_record(lifecycle.mounts(label + '-mounts', cleanup=cleanup), path)
-        details = native_plist(lifecycle.native(label + '-info', [DISKUTIL, 'info', '-plist', device], cleanup=cleanup))
-        if (row is None or not row.startswith(device + ' on ' + path + ' (')
-                or not exact_transport(row, 'ntfs', 'local', 'fskit')
-                or details.get('DeviceNode') != device or details.get('MountPoint') != path
-                or details.get('WritableVolume') is not True or details.get('DeviceBlockSize') != 512
-                or details.get('Size') != IMAGE_BYTES or type(details.get('GlobalPermissionsEnabled')) is not bool):
-            raise ValueError('native NTFS mount is outside the verified writable FSKit image')
-        mount = lifecycle.probe.read_mount(path)
-        if (mount['source'] != device or mount['filesystem'] != 'ntfs' or mount['readonly'] is not False
-                or mount['root']['uid'] != os.getuid() or mount['root']['device'] == self.source.stat().st_dev):
-            raise ValueError('held descriptor does not identify the original caller-owned NTFS mount')
-        return {'descriptor': mount, 'uuid': uuid_identity(details.get('VolumeUUID')),
-                'permissions': details['GlobalPermissionsEnabled']}
+        packet = lifecycle.native(label + '-info', [DISKUTIL, 'info', '-plist', device], cleanup=cleanup)
+        return mounted_ntfs_volume(device, path, IMAGE_BYTES, row=row, packet=packet, mount=lifecycle.probe.read_mount(path),
+                                   backing_device=self.source.stat().st_dev, uid=os.getuid())
 
     def observe(self, label, *, cleanup=False):
         lifecycle = self.lifecycle
