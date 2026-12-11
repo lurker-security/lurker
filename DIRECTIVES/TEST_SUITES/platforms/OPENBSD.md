@@ -54,6 +54,14 @@ Use `--suite bsd-file-storage` for the two RAID1C file cases. Use a new pair of 
 
 Stock control `openbsd-raid1c-exchange-repeat.mYEeCOhw` used a staged CLI from product `829a66f6`. For each filesystem, the login wrote and renamed a file. Auto reopened the original pair, and the login read back the same bytes. Both members, the partition boundaries, and the filesystem serial matched. Normal close restored the native inventory. The control removed the scratch files and released the host lock. The installed RAID1C cases require a successful native package installation.
 
+## V01 CRYPTO on an assigned whole disk
+
+Use `--suite openbsd-device-storage` for CRYPTO on FFSv1, FFSv2, NTFS, and exFAT. Supply the [OpenBSD SCSI assignment](../../ENVIRONMENT_SETUP/INVENTORY.md#assigned-resources). The suite finds the disk by serial and capacity. It checks the whole-disk node and refuses a mounted disk, swap disk, RAID member, or disk with an open descriptor. The create subcommand overwrites data on the assigned disk.
+
+The suite checks the original disk before each payload phase. It checks the physical RAID member, the mapped partition, and the filesystem identity. Use an explicit CRYPTO open first and Auto for the append and verify phases. After each close, verify that the original disk is idle.
+
+Stock control `openbsd-crypto-disks.jaJPudXP` used a staged CLI from product `829a66f6`. All four formats passed create, write, two reopens, append, and verify on the assigned disk. The SCSI serial and disklabel identifier matched across the reopens. Normal close released the mapping after every phase. The control restored the native mount, vnode, and softraid inventories and released the host lock. The installed cases require a successful native package installation.
+
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
