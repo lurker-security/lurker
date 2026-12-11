@@ -67,11 +67,19 @@ On each open, verify the original decrypted provider, the UFS superblock, the fi
 
 Use `--suite freebsd-device-storage` for GELI and VeraCrypt on ext4, HAMMER2, exFAT, NTFS, and ZFS data partitions. Use the same partition requirements as for UFS1 and UFS2. Supply the native formatter and driver for each filesystem. The suite verifies the original decrypted provider before it reads the filesystem identity. For VeraCrypt, it checks the private auxiliary volume, the kernel MD identity, and the AES profile. It records both original header digests and compares them after the final close.
 
-For ext4, read the superblock and verify the UUID and filesystem size. For HAMMER2, verify the volume signature and both DATA UUIDs. For exFAT and NTFS, check the boot sector, volume serial, and size. For ZFS, verify one dataset, the pool and dataset GUIDs, and the sole decrypted device. Check that normal close exports the original pool. Each case runs the full payload, namespace, and access workload and checks the original partition again after close. The installed-package results for these cases are open.
+For ext4, read the superblock and verify the UUID and filesystem size. For HAMMER2, verify the volume signature and both DATA UUIDs. For exFAT and NTFS, check the boot sector, volume serial, and size. For ZFS, verify one dataset, the pool and dataset GUIDs, and the sole decrypted device. Check that normal close exports the original pool. Each case runs the full payload, namespace, and access workload and checks the original partition again after close.
 
 Stock pilot `pilot-20261211T085735Z-5f0b97bb` used product `ff6bfb9f` and suite `c98e4f9b`. It selected 44 cases, including all 36 V01 routes. Seven passed, four failed, and 33 stayed blocked. The GELI Btrfs file case failed at file rename. The GELI Btrfs and exFAT partition cases stopped at the native GELI profile check. The exFAT partition was still mounted when B06 started. Offline replay reproduced all 14 original report files.
 
 The GELI profile checks had required one data key for every partition size. Suite `bef3e65d` calculates the expected count from the encrypted extent and sector size. The lab used the revised check on the original exFAT partition and verified normal close and fixture removal. A simultaneous process probe interrupted FreeBSD `fstat` during package restoration. Suite `e7ff626a` gives the native scan time to finish before it starts the process probe. Suite `9e398184` resumed the original restoration before its package mutation step. The lab verified that the original package state returned and released the host lock.
+
+### Stock repeat after the GELI correction
+
+Pilot `pilot-20261211T094502Z-1aae63fe` used product `ff6bfb9f` and suite `9e120b54`. Of the 44 cases, 41 passed and three failed. All 18 assigned partition cases passed. Each failed file case released its fixture. B06 restored the initial package state, and the host released its lock. Offline replay matched all seven native report files and all seven coordinator report files.
+
+- GELI exFAT failed the protected metadata check after the namespace workload. The modification and change times of `page.txt` lost their fractional second. Its digest, length, inode, ownership, and mode matched.
+- GELI XFS failed after a child directory rename. The child file's reported modification time moved from the current test time to near the start of 1970. Its digest, length, inode, ownership, and mode matched.
+- VeraCrypt XFS failed after a file rename. The renamed path and the held file descriptor both reported a modification time near the start of 1970. The original digest, length, inode, ownership, and mode matched.
 
 ## V01 exFAT and NTFS file vaults
 
