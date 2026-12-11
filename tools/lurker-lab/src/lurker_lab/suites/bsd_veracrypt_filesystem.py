@@ -5,16 +5,25 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 import uuid
 
 from .bundles import load_json
-from .dragonfly_mount import DRAGONFLY_VERACRYPT_PROVIDER
+from .dragonfly_luks1_chain import dragonfly_encrypted_fuse_identity, dragonfly_mapper_node
+from .dragonfly_mount import (DRAGONFLY_ENCRYPTED_FUSE, DRAGONFLY_VERACRYPT_PROVIDER, administrator_dragonfly_mount_source,
+                              dragonfly_veracrypt_mapper, observe_dragonfly_veracrypt_mount)
+from .dragonfly_partition import dragonfly_disk_output
+from .dragonfly_plain_fuse import dragonfly_fuse_volume_identity, verify_dragonfly_plain_fuse_label
 from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
+from .linux_exfat_identity import decode_exfat_boot_sector
+from .linux_ext4_identity import decode_ext4_superblock
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity, node_identity,
                                      raw_ffs1_identity, raw_ffs2_identity, raw_node)
 from .openbsd_guard import administrator_python
 from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
+from .pkg_guard import guard_owner
 from .storage_source_digest import VERACRYPT_HEADER_REGION
 
 
@@ -56,6 +65,60 @@ except (OSError, ValueError, KeyError, TypeError):
  raise SystemExit(1)
 '''
     return source
+
+
+def observe_dragonfly_veracrypt_fuse(request, filesystem):
+    if (filesystem not in DRAGONFLY_ENCRYPTED_FUSE or not isinstance(request, dict)
+            or set(request) != {'schema', 'lock', 'path', 'source', 'source_bytes', 'action'}
+            or type(request['schema']) is not int or request['schema'] != 1
+            or request['action'] not in {'mounted', 'released'}
+            or not isinstance(request['path'], str) or re.fullmatch(r'/tmp/lurker-v01-[a-z0-9_]{8}/mnt', request['path']) is None
+            or not isinstance(request['source'], str) or type(request['source_bytes']) is not int
+            or not 64 * 1024**2 <= request['source_bytes'] < 2**63 or request['source_bytes'] % 512):
+        raise ValueError('DragonFly VeraCrypt FUSE requires the original mount and source extent')
+    owner = guard_owner(request['lock'])
+    if owner['host_id'] != 'dragonflybsd':
+        raise ValueError('DragonFly VeraCrypt FUSE requires the original host lock')
+    mapper = dragonfly_veracrypt_mapper(request['source'], filesystem)
+    if request['action'] == 'released':
+        result = {'released': not os.path.lexists(mapper) and not os.path.lexists(request['source'])}
+    else:
+        mount_request = {key: request[key] for key in ('schema', 'lock', 'path')}
+        mount = observe_dragonfly_veracrypt_mount(mount_request, case_id='V01', filesystem=filesystem)
+        if mount['source'] != request['source']:
+            raise ValueError('DragonFly VeraCrypt FUSE mount names a different mapper')
+        payload_bytes = request['source_bytes'] - 2 * VERACRYPT_HEADER_REGION
+        node = dragonfly_mapper_node(mapper)
+        status = dragonfly_disk_output('/sbin/dmsetup', 'status', Path(mapper).name).split()
+        if status != ['0', str(payload_bytes // 512), 'crypt']:
+            raise ValueError('DragonFly VeraCrypt FUSE mapper extent differs from the original source')
+        result = dragonfly_encrypted_fuse_identity(mapper, filesystem, payload_bytes)
+        if (dragonfly_mapper_node(mapper) != node
+                or observe_dragonfly_veracrypt_mount(mount_request, case_id='V01', filesystem=filesystem) != mount):
+            raise ValueError('DragonFly VeraCrypt FUSE mount or mapper changed during observation')
+    guard_owner(owner)
+    return result
+
+
+def administrator_dragonfly_veracrypt_fuse_source(filesystem):
+    if filesystem not in DRAGONFLY_ENCRYPTED_FUSE:
+        raise ValueError('DragonFly VeraCrypt requires the assigned FUSE filesystem')
+    source = administrator_dragonfly_mount_source(veracrypt=True, case_id='V01', filesystem=filesystem).rsplit('\ntry:\n', 1)[0]
+    source += '\nimport os,re,stat,subprocess\nfrom pathlib import Path\n'
+    source += f'VERACRYPT_HEADER_REGION={VERACRYPT_HEADER_REGION!r}\n'
+    functions = (dragonfly_veracrypt_mapper, dragonfly_mapper_node, dragonfly_disk_output, verify_dragonfly_plain_fuse_label,
+                 decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, dragonfly_fuse_volume_identity,
+                 dragonfly_encrypted_fuse_identity, observe_dragonfly_veracrypt_fuse)
+    source += '\n'.join(inspect.getsource(function) for function in functions)
+    return source + f'''
+try:
+ raw=sys.stdin.buffer.read(16385)
+ if len(raw)>16384:raise ValueError('DragonFly VeraCrypt FUSE request exceeds its bound')
+ print(json.dumps(observe_dragonfly_veracrypt_fuse(load_json(raw),{filesystem!r}),sort_keys=True,allow_nan=False),flush=True)
+except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as error:
+ print(json.dumps({{'state':'refused','problem':str(error)}},sort_keys=True),flush=True)
+ raise SystemExit(1)
+'''
 
 
 def native_veracrypt_filesystem(lifecycle, label, volume, *, filesystem=None):

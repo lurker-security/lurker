@@ -9,7 +9,7 @@ import stat
 from uuid import UUID
 
 from .bsd_reader_admin import bounded_regular_file
-from .dragonfly_luks1_chain import (dragonfly_fuse_luks1_identity, dragonfly_hammer2_luks1_identity, dragonfly_live_mount,
+from .dragonfly_luks1_chain import (dragonfly_encrypted_fuse_identity, dragonfly_hammer2_luks1_identity, dragonfly_live_mount,
                                    dragonfly_luks1_mount_source, dragonfly_mapper_node, dragonfly_owned_sessions,
                                    dragonfly_storage_read)
 from .dragonfly_mapper_identity import dragonfly_luks1_mappers
@@ -111,7 +111,7 @@ def dragonfly_luks1_partition_mount(partition, target, owner, metadata, filesyst
     if filesystem == 'hammer2':
         volume = dragonfly_hammer2_luks1_identity(target, profile['payload_bytes'], query)
     elif filesystem in DRAGONFLY_ENCRYPTED_FUSE:
-        volume = dragonfly_fuse_luks1_identity(crypt, filesystem, profile['payload_bytes'])
+        volume = dragonfly_encrypted_fuse_identity(crypt, filesystem, profile['payload_bytes'])
     else:
         volume = dragonfly_ufs1_identity(dragonfly_disk_output('/sbin/dumpfs', crypt), profile['payload_bytes'])
         if volume['mount_id'] != 'fsid:' + mount['fsid']:
@@ -173,7 +173,7 @@ def administrator_dragonfly_luks1_partition_source(filesystem):
     functions = (bounded_regular_file, mount_root_metadata, open_mount_directory, read_dragonfly_mount,
                  dragonfly_owned_sessions, dragonfly_storage_read, dragonfly_mapper_node, dragonfly_live_mount,
                  dragonfly_hammer2_luks1_identity, dragonfly_ufs1_identity, dragonfly_luks1_mappers,
-                 dragonfly_luks1_mount_source, dragonfly_fuse_luks1_identity, verify_dragonfly_plain_fuse_label,
+                 dragonfly_luks1_mount_source, dragonfly_encrypted_fuse_identity, verify_dragonfly_plain_fuse_label,
                  dragonfly_fuse_volume_identity, decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector,
                  read_dragonfly_vnode, decode_dragonfly_vnode, dragonfly_vnode_identity, decode_luks1_profile,
                  dragonfly_luks1_partition_profile, dragonfly_luks1_partition_mount, observe_dragonfly_luks1_partition)

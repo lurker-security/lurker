@@ -13,7 +13,7 @@ from lurker_lab.common.records import reject_constant, unique_object
 from .bsd_processes import active_references
 from .bsd_reader_admin import bounded_regular_file
 from .bundles import load_json
-from .dragonfly_luks1_chain import (dragonfly_fuse_luks1_identity, dragonfly_hammer2_luks1_identity, dragonfly_live_mount,
+from .dragonfly_luks1_chain import (dragonfly_encrypted_fuse_identity, dragonfly_hammer2_luks1_identity, dragonfly_live_mount,
                                    dragonfly_luks1_mount_source, dragonfly_luks1_session, dragonfly_mapper_node,
                                    dragonfly_owned_sessions, dragonfly_storage_read, observe_dragonfly_luks1)
 from .dragonfly_mapper_identity import dragonfly_luks1_mappers, dragonfly_mapper_dependencies, parse_dragonfly_mapper_dependencies
@@ -241,7 +241,7 @@ def administrator_dragonfly_fixture_source(*, configured_close=False, profile_ci
                  dragonfly_vnode_identity, parse_dragonfly_mapper_dependencies, dragonfly_mapper_dependencies,
                  dragonfly_luks1_mappers, dragonfly_ufs1_identity, dragonfly_hammer2_luks1_identity,
                  decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, dragonfly_fuse_volume_identity,
-                 verify_dragonfly_plain_fuse_label, dragonfly_fuse_luks1_identity, dragonfly_luks1_mount_source,
+                 verify_dragonfly_plain_fuse_label, dragonfly_encrypted_fuse_identity, dragonfly_luks1_mount_source,
                  dragonfly_owned_sessions, dragonfly_luks1_session, dragonfly_storage_read, dragonfly_live_mount,
                  dragonfly_mapper_node, observe_dragonfly_luks1, parse_disks, active_references, dragonfly_mapper_names,
                  dragonfly_storage_released, dragonfly_fixture_directories, dragonfly_fixture_source,

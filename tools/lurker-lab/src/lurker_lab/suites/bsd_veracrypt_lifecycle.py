@@ -9,13 +9,14 @@ from uuid import UUID
 from lurker_lab.common.records import json_bytes
 from .bsd_file_lifecycle import BSD_FILE_ASSERTIONS
 from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namespace, verify_bsd_vault_payload
-from .bsd_veracrypt_filesystem import native_veracrypt_filesystem
+from .bsd_veracrypt_filesystem import administrator_dragonfly_veracrypt_fuse_source, native_veracrypt_filesystem
 from .bsd_veracrypt_keyfile import ROUTES, admit_bsd_veracrypt_case
 from .bsd_veracrypt_profile import BSDVeraCryptProfile, bsd_veracrypt_profile_recipe
 from .bundles import load_json
 from .catalog import assertion
 from .dragonfly_fat32_case import read_fat32_geometry
-from .dragonfly_mount import administrator_dragonfly_mount_source
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, administrator_dragonfly_mount_source
+from .dragonfly_plain_fuse import require_dragonfly_fuse_tools
 from .dragonfly_veracrypt_header import native_header_profiles
 from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, administrator_freebsd_veracrypt_fuse_source
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
@@ -44,9 +45,11 @@ def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, a
         raise ValueError('VeraCrypt requires its assigned BSD file lifecycle')
     alternate_filesystems = {('freebsd', 'ufs1'), ('openbsd', 'ufs1'), ('dragonflybsd', 'ufs1'), ('dragonflybsd', 'fat32')}
     alternate_filesystems.update(('freebsd', name) for name in FREEBSD_FUSE_FILESYSTEMS)
+    alternate_filesystems.update(('dragonflybsd', name) for name in DRAGONFLY_ENCRYPTED_FUSE)
     if filesystem is not None and (identifier != 'V01' or (host, filesystem) not in alternate_filesystems):
         raise ValueError('VeraCrypt requires its assigned native BSD filesystem')
-    if assigned and (host != 'dragonflybsd' or identifier not in {'V01', 'Y02'} or filesystem not in {None, 'ufs1'}):
+    if assigned and (host != 'dragonflybsd' or identifier not in {'V01', 'Y02'}
+                     or filesystem not in {None, 'ufs1', *DRAGONFLY_ENCRYPTED_FUSE}):
         raise ValueError('VeraCrypt requires its assigned DragonFly partition case')
     recipe = bsd_veracrypt_profile_recipe(host, 'aes', 'passphrase')
     system, default_filesystem = ROUTES[host]
@@ -111,6 +114,8 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         return load_json(result)
 
     def observe_filesystem(self, label, filesystem, mount):
+        if self.dragonfly_filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+            return self.dragonfly_fuse(label, 'mounted')
         if self.freebsd_filesystem is not None:
             code = administrator_freebsd_veracrypt_fuse_source(filesystem)
             argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', code]
@@ -125,6 +130,20 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
                 or re.fullmatch(r'[0-9a-f]{8}', geometry['volume_serial']) is None):
             raise ValueError('Native FAT32 geometry differs from the original exchange image')
         return {'filesystem': 'fat32', 'geometry': geometry}
+
+    def dragonfly_fuse(self, label, action, *, cleanup=False):
+        program = administrator_dragonfly_veracrypt_fuse_source(self.dragonfly_filesystem)
+        argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', program]
+        request = {'schema': 1, 'lock': self.owner, 'path': self.mountpoint, 'source': self.volume['source'],
+                   'source_bytes': self.original.get('length_bytes', self.image_bytes), 'action': action}
+        return load_json(self.native(label, argv, cleanup=cleanup, control_input=json_bytes(request)))
+
+    def released(self, label, *, cleanup=False):
+        if not super().released(label, cleanup=cleanup):
+            return False
+        if self.dragonfly_filesystem in DRAGONFLY_ENCRYPTED_FUSE and self.volume is not None:
+            return self.dragonfly_fuse(label + '-mapper-release', 'released', cleanup=cleanup) == {'released': True}
+        return True
 
     def hammer2_cluster(self, phase):
         raw = self.native(phase + '-hammer2-clid', [*self.sudo, '/sbin/hammer2', '-s', self.mountpoint, 'pfs-clid', 'DATA'])
@@ -195,7 +214,8 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             if identifier != 'Y01' and phase == 'write':
                 verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace')
             if identifier == 'V01' and phase == 'verify':
-                file_modes = (0o100600, 0o100700) if self.freebsd_filesystem else (0o100600,)
+                synthetic = self.freebsd_filesystem or self.dragonfly_filesystem in {'ntfs', 'exfat'}
+                file_modes = (0o100600, 0o100700) if synthetic else (0o100600,)
                 verify_bsd_vault_access(self, mount, payloads, file_modes=file_modes)
             case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume
                        and self.probe.read_mount(self.mountpoint) == mount)
@@ -220,6 +240,8 @@ def bsd_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
     lifecycle.archive, lifecycle.package, lifecycle.admin = archive, state, python
     if identity.system == 'DragonFly':
         lifecycle.dragonfly_filesystem = filesystem
+        if filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+            require_dragonfly_fuse_tools(case, filesystem)
     if identity.system == 'FreeBSD' and filesystem in FREEBSD_FUSE_FILESYSTEMS:
         try:
             formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]

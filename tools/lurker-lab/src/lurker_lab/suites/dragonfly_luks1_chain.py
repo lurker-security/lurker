@@ -121,8 +121,8 @@ def dragonfly_hammer2_luks1_identity(target, size, query):
     return facts
 
 
-def dragonfly_fuse_luks1_identity(mapped, filesystem, size):
-    label = Path(dragonfly_luks1_mount_source(mapped, filesystem))
+def dragonfly_encrypted_fuse_identity(mapped, filesystem, size):
+    label = Path(DRAGONFLY_FUSE_LABEL_PREFIX + Path(mapped).name)
     root_path(label.parent, True)
     verify_dragonfly_plain_fuse_label(label)
     device = Path(mapped).resolve(strict=True)
@@ -158,7 +158,7 @@ def observe_dragonfly_luks1(claim, mount, query):
     if inner == 'hammer2':
         filesystem = dragonfly_hammer2_luks1_identity(claim['mountpoint'], profile['payload_bytes'], query)
     elif inner in DRAGONFLY_ENCRYPTED_FUSE:
-        filesystem = dragonfly_fuse_luks1_identity(crypt, inner, profile['payload_bytes'])
+        filesystem = dragonfly_encrypted_fuse_identity(crypt, inner, profile['payload_bytes'])
     else:
         filesystem = dragonfly_ufs1_identity(dragonfly_storage_read(query, ['/sbin/dumpfs', crypt]), profile['payload_bytes'])
         if filesystem['mount_id'] != mount['mount_id']:

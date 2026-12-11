@@ -6,8 +6,10 @@ from lurker_lab.common.records import json_bytes
 from .bsd_veracrypt_keyfile import admit_bsd_veracrypt_case
 from .bsd_veracrypt_lifecycle import BSDVeraCryptLifecycle, bsd_veracrypt_lifecycle_recipe
 from .bundles import load_json
+from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE, dragonfly_veracrypt_mapper
 from .dragonfly_partition import dragonfly_device_node
 from .dragonfly_partition_guard import administrator_dragonfly_partition_source
+from .dragonfly_plain_fuse import require_dragonfly_fuse_tools
 from .pkg_program import administrator_python
 
 
@@ -41,7 +43,7 @@ class DragonFlyVeraCryptPartition(BSDVeraCryptLifecycle):
 
     def observe(self, label, *, cleanup=False, alias=None):
         volume = super().observe(label, cleanup=cleanup, alias=alias)
-        mapper = Path(volume['source'].removesuffix('@DATA')).name
+        mapper = Path(dragonfly_veracrypt_mapper(volume['source'], self.dragonfly_filesystem)).name
         facts = self.observe_partition('mapped', label, cleanup=cleanup, mapper=mapper)['mapper']
         if facts['name'] != mapper or facts['device'] != self.partition['node']['rdev']:
             raise ValueError('the mounted DragonFly vault no longer uses the assigned partition')
@@ -69,6 +71,8 @@ def dragonfly_partition_case(case, inputs, identity, state, archive, owner, assi
         admin = administrator_python()
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-administrator-python'})
+    if filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+        require_dragonfly_fuse_tools(case, filesystem)
     lifecycle = DragonFlyVeraCryptPartition(case, inputs, identity, state, owner)
     lifecycle.archive, lifecycle.package, lifecycle.admin = archive, state, admin
     lifecycle.dragonfly_filesystem = filesystem

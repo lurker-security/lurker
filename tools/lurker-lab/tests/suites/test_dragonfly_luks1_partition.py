@@ -85,7 +85,7 @@ class DragonFlyLuks1PartitionControls(unittest.TestCase):
               patch.object(observer, 'dragonfly_disk_output', return_value=''),
               patch.object(observer, 'dragonfly_luks1_mappers', return_value={}),
               patch.object(observer, 'dragonfly_luks1_partition_profile', return_value=metadata),
-              patch.object(observer, 'dragonfly_fuse_luks1_identity', return_value=volume) as identify):
+              patch.object(observer, 'dragonfly_encrypted_fuse_identity', return_value=volume) as identify):
             report = observer.dragonfly_luks1_partition_mount(partition, target, {'uid': 1300}, metadata, 'exfat')
             self.assertEqual(report['filesystem'], volume)
             self.assertEqual(report['mount']['source'], label)

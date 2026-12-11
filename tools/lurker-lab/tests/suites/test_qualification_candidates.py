@@ -441,6 +441,23 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertNotIn('verify-hammer2-data-cluster-stable', steps)
             self.assertLess(steps.index('verify-original-ufs1-mount'), steps.index('original-headers-preserved'))
 
+    def test_dragonfly_veracrypt_file_and_partition_selections_cover_all_storage_profiles(self):
+        catalog, device = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
+        _, files = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
+        prefix = 'dragonflybsd/V01/veracrypt/'
+        self.assertEqual({row['key'] for row in device + files if row['key'].startswith(prefix)},
+                         {key for key in storage_scope_keys('dragonflybsd') if key.startswith(prefix)})
+        for row in device:
+            parts = row['key'].split('/')
+            if not row['key'].startswith(prefix) or parts[3] not in {'ext4', 'exfat', 'ntfs'}:
+                continue
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse',
+                                                              'setting.dragonfly.device-mapper'})
+            self.assertEqual(parts[5] == 'device', recipe['parameters'].get('assigned_partition', False))
+            self.assertIn('verify-original-' + parts[3] + '-mount', row['assertions'])
+            self.assertIn('verify-released', row['assertions'])
+
     def test_dragonfly_y01_veracrypt_requires_its_original_native_profile_and_payload(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
         [row] = [row for row in rows if row['id'] == 'Y01' and '/veracrypt/' in row['key']]
@@ -669,7 +686,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 26)
+        self.assertEqual(len(routes), len(hosts) + 29)
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
                          {'ufs1', 'ufs2', 'exfat', 'ntfs'})
         self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/geli/')},

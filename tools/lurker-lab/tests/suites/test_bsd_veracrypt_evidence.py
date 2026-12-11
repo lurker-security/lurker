@@ -1,4 +1,6 @@
 import stat
+import subprocess
+import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -71,6 +73,51 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                     bsd_veracrypt_mount('DragonFly', before, after, target)
                 with self.assertRaises(ValueError):
                     bsd_veracrypt_mount('FreeBSD', before, after, target, dragonfly_filesystem=option)
+
+    def test_dragonfly_fuse_volume_requires_the_pinned_label_and_extent(self):
+        target = '/tmp/lurker-v01-12345678/mnt'
+        mapper = '/dev/mapper/lurker_vc_12_3_4'
+        source = '/var/run/lurker-bsd/fuse-lurker_vc_12_3_4'
+        request = {'schema': 1, 'lock': {}, 'path': target, 'source': source, 'action': 'mounted',
+                   'source_bytes': 512 * 1024**2}
+        before = {'valid': True, 'mounts': []}
+        row = {'source': source, 'type': 'fuse', 'target': target, 'flags': ['rw']}
+        volume = {'filesystem': 'ext4', 'filesystem_id': 'extent-fixed'}
+        payload = request['source_bytes'] - 2 * filesystem.VERACRYPT_HEADER_REGION
+        with (patch.object(filesystem, 'guard_owner', return_value={'host_id': 'dragonflybsd'}),
+              patch.object(filesystem, 'observe_dragonfly_veracrypt_mount', return_value={'source': source}),
+              patch.object(filesystem, 'dragonfly_mapper_node', return_value={'rdev': 1}),
+              patch.object(filesystem, 'dragonfly_disk_output', return_value=f'0 {payload // 512} crypt\n') as status,
+              patch.object(filesystem, 'dragonfly_encrypted_fuse_identity', return_value=volume) as read):
+            self.assertEqual(filesystem.observe_dragonfly_veracrypt_fuse(request, 'ext4'), volume)
+            status.assert_called_once_with('/sbin/dmsetup', 'status', 'lurker_vc_12_3_4')
+            read.assert_called_once_with(mapper, 'ext4', payload)
+            status.return_value = '0 100 crypt\n'
+            with self.assertRaisesRegex(ValueError, 'mapper extent'):
+                filesystem.observe_dragonfly_veracrypt_fuse(request, 'ext4')
+        for kind in ('ext4', 'exfat', 'ntfs'):
+            mounted = bsd_veracrypt_mount('DragonFly', before, {'valid': True, 'mounts': [row]}, target,
+                                          dragonfly_filesystem=kind)
+            self.assertEqual(mounted, {'source': source, 'mountpoint': target, 'filesystem': 'fuse'})
+            with self.assertRaises(ValueError):
+                bsd_veracrypt_mount('DragonFly', before, {'valid': True, 'mounts': [row | {'source': '/dev/fuse'}]},
+                                    target, dragonfly_filesystem=kind)
+            program = filesystem.administrator_dragonfly_veracrypt_fuse_source(kind)
+            result = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', program], input=b'{}',
+                                    capture_output=True, timeout=5, check=False)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn(b'requires the original mount and source extent', result.stdout)
+
+    def test_dragonfly_fuse_release_requires_both_mapper_and_label_absent(self):
+        source = '/var/run/lurker-bsd/fuse-lurker_vc_12_3_4'
+        request = {'schema': 1, 'lock': {}, 'path': '/tmp/lurker-v01-12345678/mnt', 'source': source,
+                   'action': 'released', 'source_bytes': 512 * 1024**2}
+        with (patch.object(filesystem, 'guard_owner', return_value={'host_id': 'dragonflybsd'}),
+              patch.object(filesystem.os.path, 'lexists', side_effect=lambda path: path == source) as exists):
+            self.assertEqual(filesystem.observe_dragonfly_veracrypt_fuse(request, 'ntfs'), {'released': False})
+            exists.side_effect = None
+            exists.return_value = False
+            self.assertEqual(filesystem.observe_dragonfly_veracrypt_fuse(request, 'ntfs'), {'released': True})
 
     def test_freebsd_alternate_formats_require_their_original_native_fuse_provider(self):
         before = {'valid': True, 'mounts': []}

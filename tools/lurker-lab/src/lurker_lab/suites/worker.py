@@ -104,6 +104,8 @@ def required_capabilities(recipe):
             needed.add('macos.macfuse-installation')
         return needed
     if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}:
+        if recipe['host'] == 'dragonflybsd' and recipe['parameters'].get('filesystem_option') in DRAGONFLY_ENCRYPTED_FUSE:
+            return {'setting.dragonfly.device-mapper', 'fuse.device-access', 'setting.dragonfly.stock-fuse'}
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
     if recipe['operation'] == DRAGONFLY_LUKS1_PARTITION and recipe['parameters']['filesystem'] in DRAGONFLY_ENCRYPTED_FUSE:

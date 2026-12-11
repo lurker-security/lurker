@@ -13,7 +13,8 @@ DRAGONFLY_ENCRYPTED_FUSE = ('ext4', 'exfat', 'ntfs')
 DRAGONFLY_FUSE_LABEL_PREFIX = '/var/run/lurker-bsd/fuse-'
 DRAGONFLY_LUKS1_MOUNTS = {'ufs1': ('ufs', ''), 'hammer2': ('hammer2', '@DATA'),
                         **{filesystem: ('fuse', '') for filesystem in DRAGONFLY_ENCRYPTED_FUSE}}
-DRAGONFLY_VERACRYPT_MOUNTS = {None: 'hammer2', 'ufs1': 'ufs', 'fat32': 'msdos'}
+DRAGONFLY_VERACRYPT_MOUNTS = {None: 'hammer2', 'ufs1': 'ufs', 'fat32': 'msdos',
+                            **{filesystem: 'fuse' for filesystem in DRAGONFLY_ENCRYPTED_FUSE}}
 DRAGONFLY_VERACRYPT_PROVIDER = r'/dev/mapper/lurker_vc_[0-9]+_[0-9]+_[0-9]+'
 
 
@@ -96,12 +97,30 @@ def observe_dragonfly_veracrypt_mount(request, *, case_id='Y01', filesystem=None
         raise ValueError('The VeraCrypt mount observation requires the original DragonFly lock')
     current = read_dragonfly_mount(request['path'])
     native_type = DRAGONFLY_VERACRYPT_MOUNTS[filesystem]
-    provider = DRAGONFLY_VERACRYPT_PROVIDER + (r'(?:@DATA)?' if native_type == 'hammer2' else '')
+    provider = dragonfly_veracrypt_mount_pattern(filesystem)
     if (current['filesystem'] != native_type or current['readonly'] or current['root']['uid'] != owner['uid']
             or re.fullmatch(provider, current['source']) is None):
         raise ValueError('Native statfs does not identify the original login-user VeraCrypt mount')
     guard_owner(owner)
     return current
+
+
+def dragonfly_veracrypt_mount_pattern(filesystem):
+    import re
+
+    if filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+        return re.escape(DRAGONFLY_FUSE_LABEL_PREFIX) + DRAGONFLY_VERACRYPT_PROVIDER.removeprefix('/dev/mapper/')
+    return DRAGONFLY_VERACRYPT_PROVIDER + (r'(?:@DATA)?' if filesystem is None else '')
+
+
+def dragonfly_veracrypt_mapper(source, filesystem):
+    import re
+
+    if re.fullmatch(dragonfly_veracrypt_mount_pattern(filesystem), source) is None:
+        raise ValueError('DragonFly VeraCrypt mount does not name its mapped provider')
+    if filesystem in DRAGONFLY_ENCRYPTED_FUSE:
+        return '/dev/mapper/' + source.removeprefix(DRAGONFLY_FUSE_LABEL_PREFIX)
+    return source.removesuffix('@DATA')
 
 
 def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', filesystem=None):
@@ -118,7 +137,7 @@ def administrator_dragonfly_mount_source(*, veracrypt=False, case_id='Y01', file
             raise ValueError('DragonFly LUKS1 requires an assigned native filesystem')
         options = f', filesystem={filesystem!r}'
     functions = (unique_object, reject_constant, load_json, root_path, boot_fields, boot_matches, guard_owner,
-                 open_mount_directory, mount_root_metadata, read_dragonfly_mount, observer)
+                 open_mount_directory, mount_root_metadata, read_dragonfly_mount, dragonfly_veracrypt_mount_pattern, observer)
     source = '\n'.join(inspect.getsource(function) for function in functions)
     constants = (f'DRAGONFLY_FIXTURE_BASE={DRAGONFLY_FIXTURE_BASE!r}\n'
                  f'DRAGONFLY_ENCRYPTED_FUSE={DRAGONFLY_ENCRYPTED_FUSE!r}\n'

@@ -380,6 +380,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
             if host == 'dragonflybsd':
                 additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)
+                additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=filesystem) for filesystem in DRAGONFLY_ENCRYPTED_FUSE)
                 additions.extend((bsd_file_lifecycle_recipe(host, filesystem='hammer2'),
                                   dragonfly_luks1_lifecycle_recipe(), dragonfly_veracrypt_lifecycle_recipe(),
                                   dragonfly_veracrypt_lifecycle_recipe('Y02'),
@@ -411,8 +412,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for filesystem in ('ufs1', 'hammer2', *DRAGONFLY_ENCRYPTED_FUSE))
             additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem)
                              for filesystem in ('hammer2', *DRAGONFLY_ENCRYPTED_FUSE))
-            additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1', assigned=assigned)
-                             for assigned in (False, True))
+            additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=filesystem, assigned=assigned)
+                             for filesystem in ('ufs1', *DRAGONFLY_ENCRYPTED_FUSE) for assigned in (False, True))
             additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
                              for filesystem in DRAGONFLY_PLAIN_BACKINGS for backend in DIRECTORY_ENGINES)
             additions.extend(dragonfly_directory_lifecycle_recipe(backend, assigned=True) for backend in DIRECTORY_ENGINES)
