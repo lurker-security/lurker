@@ -4,12 +4,14 @@ import os
 
 from .catalog import assertion
 from .installed_helper import installed_package_unchanged
-from .macos_image_case import MacImageLifecycle, admit_image_case, mount_permissions
+from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, mount_permissions
+from .macos_image_evidence import mounted_exfat_image
 from .macos_image_recipe import macos_image_recipe
 from .macos_payload import MacImageMountProbe
 from .macos_program import administrator_python
 from .macos_storage_workload import PHASES, macos_storage_assertions, verify_macos_storage_access, verify_macos_storage_workload
 from .mount_paths import open_mount_directory
+from .mount_probe import case_mount_probe
 from .payload_spec import storage_sources
 from .storage_case_inputs import prepare_storage_case_inputs
 
@@ -17,14 +19,18 @@ from .storage_case_inputs import prepare_storage_case_inputs
 OPERATION = 'macos-image-storage'
 
 
-def macos_image_storage_recipe(backend):
+def macos_image_storage_recipe(backend, filesystem='apfs'):
     original = macos_image_recipe(backend)
+    if filesystem != 'apfs' and (backend, filesystem) != ('apple', 'exfat'):
+        raise ValueError('Mac image storage requires an assigned native filesystem and backend')
     prefix = original['assertions'][:8 if backend == 'apfs' else 7]
     prefix.insert(1, assertion('pinned-inputs-match'))
     parameters = {name: value for name, value in original['parameters'].items() if name != 'payload_sha256'}
-    checks = prefix + macos_storage_assertions()
+    parameters['filesystem'] = filesystem
+    checks = prefix + macos_storage_assertions(filesystem=filesystem)
     checks.extend((assertion('installed-source-unchanged'), assertion('cleanup-complete')))
-    return original | {'id': 'V01', 'key': original['key'].replace('/M01/', '/V01/'), 'operation': OPERATION,
+    key = f'macos/V01/{backend}/{filesystem}/inner/file/login-user/cli/passphrase/aes/default'
+    return original | {'id': 'V01', 'key': key, 'operation': OPERATION,
                        'timeout_seconds': 1200, 'assertions': checks, 'parameters': parameters | {'inputs': storage_sources()}}
 
 
@@ -41,29 +47,52 @@ class MacImageStorage(MacImageLifecycle):
             case.block('setup', {'capability': 'native-mac-administrator-python'})
         self.payload_inputs = prepare_storage_case_inputs(case, archive)
 
+    def observe(self, label, *, cleanup=False):
+        if self.case.recipe['parameters']['filesystem'] == 'apfs':
+            return super().observe(label, cleanup=cleanup)
+        if not self.source_unchanged():
+            raise ValueError('test image changed its original file identity')
+        current = self.inventory(label + '-topology', cleanup=cleanup)
+        details = self.native(label + '-info', [DISKUTIL, 'info', '-plist', self.mountpoint], cleanup=cleanup)
+        volume = mounted_exfat_image(current, self.before, str(self.source), self.mountpoint, details)
+        self.case.add_evidence(label + '-identity', volume)
+        return volume
+
     def exercise(self, passphrase):
         case = self.case
         self.mount_parent.mkdir(mode=0o700)
-        original_uuid = self.create_image(passphrase)
+        locked_uuid = self.create_image(passphrase)
+        compiled = probe = None
+        if case.recipe['parameters']['filesystem'] == 'exfat':
+            compiled, probe = case_mount_probe(case, self.inputs.tools['cc'], self.environment)
+        original = None
         for phase in PHASES:
             backend = self.backend if phase == 'write' else 'auto'
             self.terminal(phase, 'mount', [str(self.source), self.mountpoint], passphrase, backend=backend)
             self.volume = self.observe(phase + '-mounted')
-            original_uuid = original_uuid or self.volume['uuid']
-            mount = {'mountpoint': self.mountpoint, 'volume': self.volume['volume'], 'uuid': self.volume['uuid']}
-            case.add_evidence(phase + '-root-permissions', mount_permissions(self.mountpoint, mount['volume']))
-            case.check(phase + '-original-native-mount', self.volume['uuid'] == original_uuid)
-            verify_macos_storage_workload(self, phase, mount)
+            volume_id = self.volume['volume']
+            identity = (self.volume['uuid'], self.volume.get('permissions'))
+            original = original or identity
+            if compiled is None:
+                mount = {'mountpoint': self.mountpoint, 'volume': volume_id, 'uuid': self.volume['uuid']}
+            else:
+                mount = probe.read_mount(self.mountpoint)
+                if (mount['source'] != '/dev/' + volume_id or mount['filesystem'] != 'exfat' or mount['readonly'] is not False):
+                    raise ValueError('the payload descriptor does not hold the verified exFAT image volume')
+            case.add_evidence(phase + '-root-permissions', mount_permissions(self.mountpoint, volume_id))
+            case.check(phase + '-original-native-mount', identity == original and locked_uuid in {None, identity[0]})
+            verify_macos_storage_workload(self, phase, mount, compiled=compiled)
             if phase == 'write':
-                verify_macos_storage_workload(self, 'namespace', mount)
+                verify_macos_storage_workload(self, 'namespace', mount, compiled=compiled)
             if phase == 'verify':
-                probe = MacImageMountProbe(self.mountpoint, mount['volume'], mount['uuid'])
-                descriptor = open_mount_directory(self.mountpoint)
-                try:
-                    bound = probe.identity(self.mountpoint, descriptor)
-                    verify_macos_storage_access(self, bound, probe)
-                finally:
-                    os.close(descriptor)
+                if compiled is None:
+                    probe = MacImageMountProbe(self.mountpoint, mount['volume'], mount['uuid'])
+                    descriptor = open_mount_directory(self.mountpoint)
+                    try:
+                        mount = probe.identity(self.mountpoint, descriptor)
+                    finally:
+                        os.close(descriptor)
+                verify_macos_storage_access(self, mount, probe)
             self.close(phase + '-close', phase + '-volume-before-close')
             case.check(phase + '-detached', self.detached(phase + '-after-close'))
             self.volume = None
@@ -73,7 +102,8 @@ class MacImageStorage(MacImageLifecycle):
 
 
 def macos_image_storage_case(case, inputs, identity, state, archive, owner):
-    admit_image_case(case, identity, macos_image_storage_recipe(case.recipe['parameters']['backend']))
+    parameters = case.recipe['parameters']
+    admit_image_case(case, identity, macos_image_storage_recipe(parameters['backend'], parameters['filesystem']))
     if (not isinstance(owner, dict) or owner.get('host_id') != identity.host_id or owner.get('uid') != identity.uid
             or owner.get('machine') != identity.machine or owner.get('boot') != identity.boot):
         raise ValueError('Mac storage requires the active case host lock')

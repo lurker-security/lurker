@@ -217,7 +217,7 @@ class MacImageLifecycle:
 
     def create_image(self, passphrase):
         case, expected = self.case, self.case.recipe['parameters']
-        self.terminal('create', 'create', ['--filesystem', 'apfs', str(self.source), expected['size_gb']], passphrase)
+        self.terminal('create', 'create', ['--filesystem', expected['filesystem'], str(self.source), expected['size_gb']], passphrase)
         try:
             self.source_identity = image_identity(self.source, os.getuid())
         except (OSError, ValueError):
