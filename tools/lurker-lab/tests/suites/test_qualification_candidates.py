@@ -718,6 +718,8 @@ class QualificationCandidateTests(unittest.TestCase):
             if row['key'].startswith('netbsd/V01/cgd/zfs/'):
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['profile']['native_filesystem'], 'zfs')
+                create = storage_cli_command('netbsd', '/usr/pkg/bin/lurker', 'create', '/tmp/image', '/tmp/mnt', filesystem='zfs')
+                self.assertEqual(create[1:], ['create', '--type', 'cgd', '--filesystem', 'zfs', '/tmp/image', '0.5'])
                 self.assertIn('open-verify-source-chain-match', steps)
             if row['key'].startswith('dragonflybsd/V01/luks1/hammer2/'):
                 parameters = catalog['recipes'][row['recipe_sha256']]['parameters']
