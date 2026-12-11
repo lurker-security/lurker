@@ -129,9 +129,14 @@ def desktop_mismatch(case, inputs, identity, state, owner):
         proof = value['helper_execution']
         retirement = proof.get('retirement') if isinstance(proof, dict) else None
         if bsd:
-            verified = (isinstance(retirement, dict) and set(retirement) == {'application_records', 'application_exit_traced', 'control_executions'}
+            fields = {'application_records', 'application_exit_traced', 'control_executions'}
+            freebsd = identity.system == 'FreeBSD'
+            if freebsd:
+                fields.add('installed_helper_paths_verified')
+            verified = (isinstance(retirement, dict) and set(retirement) == fields
                         and type(retirement['application_records']) is int and retirement['application_records'] > 0
-                        and retirement['application_exit_traced'] is True and retirement['control_executions'] == 2)
+                        and retirement['application_exit_traced'] is True and retirement['control_executions'] == 2
+                        and (not freebsd or retirement['installed_helper_paths_verified'] is True))
         else:
             verified = retirement == RETIREMENT
         case.check('helper-execution-absence', isinstance(proof, dict) and proof.get('state') == 'completed'
