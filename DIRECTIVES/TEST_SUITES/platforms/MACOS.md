@@ -78,6 +78,17 @@ The `--suite macos-storage` selection also runs gocryptfs, CryFS, and Cryptomato
 
 Run the write, namespace, append, final hash, and access checks in the installed vault. Close the plaintext vault between opens. Keep the plain backing mounted and verify its identity through every open and close. After the final close, detach the backing image or release its driver. Verify the original disk and mount inventories and restore the package state.
 
+Pilot `pilot-20261211T011556Z-0f3ac910` used product `ff6bfb9f` and suite `b3cbf4d8`. All nine V02 cases opened the vault and wrote the initial payload. The table records each first failed check.
+
+| Cases | Observation |
+| --- | --- |
+| CryFS on all three backings, Cryptomator on APFS, and gocryptfs on APFS | File rename changed the modification time. The file bytes and inode stayed the same. |
+| gocryptfs on exFAT | Native removal of the child directory returned `ENOTEMPTY` after the directory listing was empty. |
+| Cryptomator on ext4 | All five final hashes matched. The payload directory had mode `0755`. The test requires mode `0700`. |
+| Cryptomator on exFAT and gocryptfs on ext4 | All five final hashes matched. The unrelated account could open the test page for reading and writing. |
+
+The older suite also reproduced both V01 prerequisite errors described above. Eight cases passed, including package restore. All nine V02 cases released their storage and the host released its lock. Offline replay reproduced all seven report files.
+
 ## M05 console pilot
 
 Use `--suite macos-reopen` to run the six M05 cases. Run M01 for Apple and APFS, M03 for gocryptfs and CryFS, and the positive M04 case for VeraCrypt UFS2 first. After package installation, use a separate exFAT backing file for Cryptomator.
