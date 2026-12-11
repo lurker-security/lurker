@@ -1,7 +1,7 @@
 import plistlib
 import unittest
 
-from lurker_lab.suites.macos_veracrypt_evidence import mounted_exfat_volume, veracrypt_listing
+from lurker_lab.suites.macos_veracrypt_evidence import mounted_dos_volume, veracrypt_listing
 
 
 class MacVeraCryptEvidenceTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class MacVeraCryptEvidenceTests(unittest.TestCase):
                         'FilesystemType': 'exfat', 'WritableVolume': True}
 
     def observe(self, listing=None, before=None, details=None, *, include_uuid=False):
-        return mounted_exfat_volume(veracrypt_listing(0, self.output) if listing is None else listing,
+        return mounted_dos_volume(veracrypt_listing(0, self.output) if listing is None else listing,
                                     [] if before is None else before, self.source, self.target,
                                     plistlib.dumps(self.details if details is None else details), include_uuid=include_uuid)
 

@@ -5,7 +5,7 @@ import os
 from .catalog import assertion
 from .installed_helper import installed_package_unchanged
 from .macos_image_case import DISKUTIL, MacImageLifecycle, admit_image_case, mount_permissions
-from .macos_image_evidence import mounted_exfat_image
+from .macos_image_evidence import mounted_dos_image
 from .macos_image_recipe import macos_image_recipe
 from .macos_payload import MacImageMountProbe
 from .macos_program import administrator_python
@@ -56,7 +56,7 @@ class MacImageStorage(MacImageLifecycle):
             raise ValueError('test image changed its original file identity')
         current = self.inventory(label + '-topology', cleanup=cleanup)
         details = self.native(label + '-info', [DISKUTIL, 'info', '-plist', self.mountpoint], cleanup=cleanup)
-        volume = mounted_exfat_image(current, self.before, str(self.source), self.mountpoint, details)
+        volume = mounted_dos_image(current, self.before, str(self.source), self.mountpoint, details)
         self.case.add_evidence(label + '-identity', volume)
         return volume
 

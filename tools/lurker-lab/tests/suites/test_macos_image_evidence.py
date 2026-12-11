@@ -4,7 +4,7 @@ import struct
 import unittest
 
 from lurker_lab.suites.macos_image_evidence import apfs_volume, apple_image_profile, disk_image_encryption, image_topology
-from lurker_lab.suites.macos_image_evidence import mounted_exfat_image, mounted_volume
+from lurker_lab.suites.macos_image_evidence import mounted_dos_image, mounted_volume
 
 
 class MacImageEvidenceControls(unittest.TestCase):
@@ -56,8 +56,8 @@ class MacImageEvidenceControls(unittest.TestCase):
                    'FilesystemType': 'exfat', 'WritableVolume': True, 'VolumeUUID': self.uuid.upper(),
                    'GlobalPermissionsEnabled': False}
 
-        def observe(inventory, info):
-            return mounted_exfat_image(inventory, self.before, self.source, self.mount, plistlib.dumps(info))
+        def observe(inventory, info, filesystem='exfat'):
+            return mounted_dos_image(inventory, self.before, self.source, self.mount, plistlib.dumps(info), filesystem=filesystem)
 
         self.assertEqual(observe(current, details), {'carrier': '/dev/disk2', 'volume': 'disk2s1',
                          'mount': self.mount, 'uuid': self.uuid, 'permissions': False})
@@ -65,6 +65,10 @@ class MacImageEvidenceControls(unittest.TestCase):
                           {'VolumeUUID': '0' * 32}, {'GlobalPermissionsEnabled': 0}):
             with self.subTest(alternate=alternate), self.assertRaises(ValueError):
                 observe(current, details | alternate)
+        fat = details | {'FilesystemType': 'msdos', 'FilesystemName': 'MS-DOS FAT32'}
+        self.assertEqual(observe(current, fat, 'fat32'), observe(current, details))
+        with self.assertRaises(ValueError):
+            observe(current, fat | {'FilesystemName': 'MS-DOS FAT16'}, 'fat32')
         current['disks']['disks'][1]['Partitions'][0]['DeviceIdentifier'] = 'disk0s1'
         with self.assertRaisesRegex(ValueError, 'outside the original image'):
             observe(current, details)

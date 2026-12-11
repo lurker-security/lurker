@@ -6,6 +6,23 @@ from .macos_images import WHOLE, native_plist
 from .macos_state import disk_identity, uuid_identity
 
 
+NATIVE_DOS_MOUNTS = {'exfat': 'exfat', 'fat32': 'msdos'}
+
+
+def native_dos_type_matches(info, filesystem):
+    if filesystem not in NATIVE_DOS_MOUNTS:
+        raise ValueError('Mac native disk observation requires its assigned filesystem')
+    return (info.get('FilesystemType') == NATIVE_DOS_MOUNTS[filesystem]
+            and (filesystem != 'fat32' or info.get('FilesystemName') == 'MS-DOS FAT32'))
+
+
+def native_dos_volume_attributes(info):
+    uuid = uuid_identity(info.get('VolumeUUID'))
+    if not int(uuid.replace('-', ''), 16) or type(info.get('GlobalPermissionsEnabled')) is not bool:
+        raise ValueError('diskutil omitted the test volume identity or permissions policy')
+    return {'uuid': uuid, 'permissions': info['GlobalPermissionsEnabled']}
+
+
 def disk_image_encryption(data):
     encrypted = native_plist(data).get('encrypted')
     if type(encrypted) is not bool:
@@ -56,7 +73,7 @@ def image_topology(inventory, before, source):
             'volume': volume_id, 'mount': volumes[0].get('MountPoint')}
 
 
-def mounted_exfat_image(inventory, before, source, target, details):
+def mounted_dos_image(inventory, before, source, target, details, *, filesystem='exfat'):
     attached = [image for image in inventory['images'] if image['image'] == source]
     if len(attached) != 1 or [image for image in inventory['images'] if image['image'] != source] != before['images']:
         raise ValueError('native inventory does not contain just one new attachment of the test image')
@@ -64,7 +81,7 @@ def mounted_exfat_image(inventory, before, source, target, details):
     roots = [row['device'] for row in devices if WHOLE.fullmatch(row['device'])]
     mounted = [row for row in devices if row['mount'] is not None]
     if len(roots) != 1 or len(mounted) != 1 or mounted[0]['mount'] != target:
-        raise ValueError('the test image lacks an isolated native exFAT mount')
+        raise ValueError('the test image lacks an isolated native mount')
     carrier, volume = roots[0], mounted[0]['device']
     parent = carrier.removeprefix('/dev/')
     ids = {row['device'].removeprefix('/dev/') for row in devices}
@@ -76,17 +93,13 @@ def mounted_exfat_image(inventory, before, source, target, details):
     volume_id = volume.removeprefix('/dev/')
     if (len(owned) != 1 or others != before['disks']['disks'] or set(disks['all']) != set(before['disks']['all']) | ids
             or (volume != carrier and volume_id not in {row['DeviceIdentifier'] for row in owned[0].get('Partitions', [])})):
-        raise ValueError('native exFAT volume is outside the original image attachment')
+        raise ValueError('native volume is outside the original image attachment')
     info = native_plist(details)
-    if (info.get('MountPoint') != target or info.get('DeviceNode') != volume or info.get('FilesystemType') != 'exfat'
-            or info.get('WritableVolume') is not True or type(info.get('GlobalPermissionsEnabled')) is not bool
+    if (info.get('MountPoint') != target or info.get('DeviceNode') != volume or not native_dos_type_matches(info, filesystem)
+            or info.get('WritableVolume') is not True
             or (volume != carrier and info.get('ParentWholeDisk') != parent)):
-        raise ValueError('diskutil did not confirm the original writable exFAT image volume')
-    uuid = uuid_identity(info.get('VolumeUUID'))
-    if uuid == '00000000-0000-0000-0000-000000000000':
-        raise ValueError('the native exFAT image has a zero volume UUID')
-    return {'carrier': carrier, 'volume': volume_id, 'mount': target,
-            'uuid': uuid, 'permissions': info['GlobalPermissionsEnabled']}
+        raise ValueError('diskutil did not confirm the original writable image volume')
+    return {'carrier': carrier, 'volume': volume_id, 'mount': target} | native_dos_volume_attributes(info)
 
 
 def apfs_volume(data, topology, *, encrypted, locked, include_profile=False):
