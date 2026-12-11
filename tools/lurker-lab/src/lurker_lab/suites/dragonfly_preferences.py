@@ -15,6 +15,7 @@ from .directory_profile import directory_profile_recipe
 
 from .directory_preferences import (DirectoryPreferences, directory_destination_recipe, directory_preferences_recipe,
                                     directory_wrong_credential_recipe)
+from .dragonfly_folder_roles import NATIVE_PROGRAM
 from .dragonfly_go_evidence import gocryptfs_caller_process, gocryptfs_capacity, gocryptfs_capacity_matches
 from .dragonfly_plain_fuse import DRAGONFLY_PLAIN_FUSE
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS, administrator_dragonfly_plain_backing_source
@@ -29,7 +30,6 @@ from .qualification_scope import DIRECTORY_ENGINES
 
 
 OPERATION = 'dragonfly-preferences'
-NATIVE_PROGRAM = '/usr/local/libexec/lurker/backends/lurker-dragonfly-native'
 GO_MOUNT_CHECKS = ('capacity-page-rounded', 'engine-caller-uid')
 
 
