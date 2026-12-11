@@ -204,8 +204,9 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(prefix.parent.parent),
                     'required_bytes': image_bytes, 'available_bytes': free}
         root_directory(prefix.parent, 0o755)
-        prefix.mkdir(mode=0o711)
-        prefix.chmod(0o711)
+        # The login opens each parent directory when it verifies the native mount.
+        prefix.mkdir(mode=0o755)
+        prefix.chmod(0o755)
     root_path(prefix, True)
     journal = root_directory(prefix / 'journal')
     image, backing = journal / 'plain.img', prefix / 'backing'
