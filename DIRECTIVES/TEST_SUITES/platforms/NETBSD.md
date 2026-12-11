@@ -85,19 +85,30 @@ Standing control `netbsd-cgd-hammer2-native-control.fZQYmf0U` used a private 103
 
 Suite `0151015e` adds the installed HAMMER2 file case. Standing control `netbsd-cgd-hammer2-file-observer.h2wWBBEp` ran its mount observer before and after reopen. The observer matched the vnode inode, AES-XTS mapping, bounded slice, held mount, and both UUIDs. The installed file case still needs a package run.
 
-Suite `a88eeb14` adds the ext4 file and wedge cases. Stock control `netbsd-cgd-ext4-file-observer.OvfyeEto` used the format command from product `29af1edf` on a 512 MiB CGD image. The ext4 superblock reported 536,870,912 bytes for a 535,822,336-byte data slice. The suite observer identified the correct writable PUFFS mount and recorded the extent failure. Normal cleanup released the mount and both devices. Control `netbsd-cgd-ext4-bounded-control.YI5g7tiF` supplied an explicit block count to the native formatter. The filesystem then fit the slice. The observer matched its UUID after reopen, the login read the original data, and cleanup released both devices and the host lock. The installed ext4 cases still need a package run.
+Suite `a88eeb14` adds the ext4 file and wedge cases. Stock control `netbsd-cgd-ext4-file-observer.OvfyeEto` used the format command from product `29af1edf` on a 512 MiB CGD image. The ext4 superblock reported 536,870,912 bytes for a 535,822,336-byte data slice. The suite observer identified the correct writable PUFFS mount and recorded the extent failure. Normal cleanup released the mount and both devices. Control `netbsd-cgd-ext4-bounded-control.YI5g7tiF` supplied an explicit block count to the native formatter. The filesystem then fit the slice. The observer matched its UUID after reopen, the login read the original data, and cleanup released both devices and the host lock.
 
-Suite `8d37e924` adds the exFAT file and wedge cases. The standing NetBSD prerequisite check accepted the pkgsrc formatter and the protected `mount.exfat` link. A local header control distinguished a volume that fits the slice from one that exceeds it. The installed exFAT cases remain open.
+Suite `8d37e924` adds the exFAT file and wedge cases. The standing NetBSD prerequisite check accepted the pkgsrc formatter and the protected `mount.exfat` link. A local header control distinguished a volume that fits the slice from one that exceeds it.
 
-Stock control `netbsd-cgd-exfat-queued-control.3r8blpKr` ran the formatter command from product `29af1edf`. NetBSD mounted the original CGD slice with PUFFS. The filesystem declared 536,870,912 bytes for a 535,822,336-byte slice. The script stopped before it wrote the payload. Normal close released the mount, CGD device, vnode, and host lock. The installed exFAT cases still require results.
+Stock control `netbsd-cgd-exfat-queued-control.3r8blpKr` ran the formatter command from product `29af1edf`. NetBSD mounted the original CGD slice with PUFFS. The filesystem declared 536,870,912 bytes for a 535,822,336-byte slice. The script stopped before it wrote the payload. Normal close released the mount, CGD device, vnode, and host lock.
 
-Suite `c67941ca` adds the ZFS file and wedge cases. The prerequisite check found the native tools and the active ZFS module on the standing NetBSD host. Both administrator programs ran there and rejected invalid requests. Local tests checked the original pool and dataset identities and rejected a pool that exceeds the assigned slice. Installed-package results remain open.
+Suite `c67941ca` adds the ZFS file and wedge cases. The prerequisite check found the native tools and the active ZFS module on the standing NetBSD host. Both administrator programs ran there and rejected invalid requests. Local tests checked the original pool and dataset identities and rejected a pool that exceeds the assigned slice.
 
 Standing pilot `pilot-20261211T055751Z-39842ecb` used product `29af1edf` and suite `e718c5cc`. Fifteen cases passed, including the FAT32 and HAMMER2 file and wedge tests. Both NTFS cases failed the extent check before the payload write. The file declared 536,870,400 bytes for a 535,822,336-byte slice. The wedge declared 3,221,190,656 bytes for a 3,220,142,592-byte slice. The suite closed both fixtures. B06 restored the package. Offline replay reproduced all seven report files.
 
 Stock pilot `pilot-20261211T060729Z-04788f01` used the same product and suite `a50996e0`. Thirteen cases passed, including both FAT32 cases. Both NTFS cases failed before the payload write at the slice check. The suite closed the fixtures and restored the package. Offline replay reproduced all seven report files.
 
-Standing control `netbsd-cgd-zfs-control.4RW1UzLE` used a private CGD file and the native format and import commands. The pool used `cgd0a` when created. After reopen, the native pool status identified the scoped import link. The pool and dataset GUIDs stayed the same. The writable mount used the original pool, which fit inside the CGD slice. The control released the pool, CGD mapping, vnode, image, and host lock. The installed-package cases still require results.
+Standing control `netbsd-cgd-zfs-control.4RW1UzLE` used a private CGD file and the native format and import commands. The pool used `cgd0a` when created. After reopen, the native pool status identified the scoped import link. The pool and dataset GUIDs stayed the same. The writable mount used the original pool, which fit inside the CGD slice. The control released the pool, CGD mapping, vnode, image, and host lock.
+
+Installed pilot `pilot-20261211T064449Z-5a8dee8d` used product `29af1edf` and suite `181cd3cb`. Seventeen of 23 cases passed. FAT32, HAMMER2, and ZFS passed on both files and the assigned wedge. FFSv1 and FFSv2 passed on the wedge. Both ext4, both exFAT, and both NTFS cases failed before the workload wrote to the mount. Their filesystem extent exceeded the original CGD slice.
+
+| Filesystem | File extent in bytes | Wedge extent in bytes |
+| --- | ---: | ---: |
+| CGD slice | 535,822,336 | 3,220,142,592 |
+| ext4 | 536,870,912 | 3,221,188,608 |
+| exFAT | 536,870,912 | 3,221,191,168 |
+| NTFS | 536,870,400 | 3,221,190,656 |
+
+All six failed cases closed normally. B06 restored the package. The host released its lock, and offline replay reproduced all seven report files.
 
 Standing NetBSD directory pilot `pilot-20261211T000902Z-e2e2c7e7` used product `29af1edf` and suite `b7272bfa`. Eight cases passed. Both CryFS V02 cases failed on the cross-parent file move. CryFS reported a successful rename, then returned `ENOENT` when the script opened the new name. This occurred on both FFSv1 and FFSv2. The suite closed both fixtures, restored the package state, and released the lock. Offline replay reproduced all seven report files.
 
