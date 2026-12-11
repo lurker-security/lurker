@@ -1,0 +1,51 @@
+"""Verify stock DragonFly GPT identifiers and their independent kernel geometry."""
+
+import unittest
+
+from lurker_lab.suites.dragonfly_partition import dragonfly_disk_geometry, dragonfly_disk_unit, dragonfly_gpt_partition
+
+
+DISK = '/dev/ad2'
+DATA = '/dev/ad2s1'
+IDENTITY = '0e3b9d94-1b91-4014-97e8-36ea76950ec4'
+LENGTH = 1071627776
+LAYOUT = f'''Disk {DISK}: 1024MB (2097152 512-byte sectors)
+    Start  Sectors    Size  Index  Contents
+        0        1    512B      -  PMBR
+        1        1    512B      -  Primary GPT header
+        2       32  16.0KB      -  Primary GPT table
+       34     2014  1007KB      -  Unused
+     2048  2093023  1022MB      1  GPT part - {IDENTITY}
+  2095071     2048  1024KB      -  Unused
+  2097119       32  16.0KB      -  Secondary GPT table
+  2097151        1    512B      -  Secondary GPT header
+'''
+GEOMETRY = (f"{DATA}       blksize=512  offset=0x000000100000 size=0x00003fdfbe00 1021.98 MB "
+            f"fstype='DragonFly HAMMER2' storage_uuid='{IDENTITY}'\n")
+
+
+class DragonFlyPartitionTests(unittest.TestCase):
+    def test_gpt_requires_one_assigned_extent_and_both_headers(self):
+        self.assertEqual(dragonfly_gpt_partition(LAYOUT, DISK, 2097152, IDENTITY), (1048576, LENGTH, 1))
+        for invalid in (LAYOUT.replace('Primary GPT header', 'Unused'),
+                        LAYOUT.replace('Secondary GPT header', 'Unused'),
+                        LAYOUT.replace('2093023', '2093024'),
+                        LAYOUT.replace('1  GPT part', '0  GPT part'),
+                        LAYOUT.replace('2048  1024KB      -  Unused', f'2048  1024KB      2  GPT part - {IDENTITY}')):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                dragonfly_gpt_partition(invalid, DISK, 2097152, IDENTITY)
+
+    def test_kernel_geometry_requires_a_granted_uuid_and_normal_sector_size(self):
+        whole = f'{DISK} blksize=512 offset=0x000000000000 size=0x000040000000 1024.00 MB\n'
+        self.assertEqual(dragonfly_disk_geometry(whole, DISK), (0, 1073741824, None))
+        self.assertEqual(dragonfly_disk_geometry(GEOMETRY, DATA, partition=True), (1048576, LENGTH, IDENTITY))
+        for invalid in (GEOMETRY.replace('512', '4096', 1), GEOMETRY.replace('100000', '100001'),
+                        GEOMETRY.replace('storage_uuid=', 'fstype='), GEOMETRY.rstrip() + ' reserved=8\n'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                dragonfly_disk_geometry(invalid, DATA, partition=True)
+
+    def test_slice_and_whole_disk_share_a_unit_and_driver(self):
+        whole = dragonfly_disk_unit(0x1e111917)
+        self.assertEqual(dragonfly_disk_unit(0x1e121917), whole)
+        self.assertNotEqual(dragonfly_disk_unit(0x1e121a17), whole)
+        self.assertNotEqual(dragonfly_disk_unit(0x1e12191f), whole)
