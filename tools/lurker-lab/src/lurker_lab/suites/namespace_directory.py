@@ -85,9 +85,13 @@ class NamespaceDirectory(PayloadDirectory):
                                        'operation': 'read-renamed-file', 'native_errno': error.errno},
                                       'namespace target could not be read after rename') from error
             held=payload_file_record(os.fstat(descriptor))
-            # Native rename may update ctime. Preserve the original inode,
-            # ownership, mode, link count, length, mtime and all file bytes.
-            stable=[key for key in before if key not in {'sha256','ctime_ns'}]
+            # NetBSD MSDOSFS derives regular file inode numbers from directory
+            # entries. After a rename, the held file must match the new entry.
+            changed_by_rename = {'sha256', 'ctime_ns'}
+            mount = self.guard.expected
+            if (mount['system'], mount.get('filesystem')) == ('NetBSD', 'msdos'):
+                changed_by_rename.add('inode')
+            stable = before.keys() - changed_by_rename
             if (received!=data or any(after[key]!=before[key] for key in stable)
                     or held!={key:value for key,value in after.items() if key!='sha256'}):
                 raise PayloadMismatch({'before_rename': before, 'after_rename': after, 'held_file': held,

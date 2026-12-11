@@ -52,6 +52,29 @@ class NamespaceDirectoryControls(unittest.TestCase):
         self.assertEqual(parent.read('before')[1]['sha256'],original['sha256'])
         self.assertEqual(parent.read('sentinel')[1]['sha256'],sentinel['sha256'])
 
+    def test_only_netbsd_msdos_accepts_a_relocated_inode_on_the_original_descriptor(self):
+        attempts = [('NetBSD', 'msdos', True, True), ('NetBSD', 'ffs', True, False),
+                    ('NetBSD', 'msdos', False, False)]
+        for index, (system, filesystem, held_matches, accepted) in enumerate(attempts):
+            with self.subTest(system=system, filesystem=filesystem, held_matches=held_matches):
+                parent = self.directory(name=f'rename-{index}')
+                data = b'fixed rename payload'
+                original = parent.create('before', data)
+                descriptor, _, _ = parent.verified_file('before', original)
+                renamed = original | {'inode': original['inode'] + 1}
+                held = renamed if held_matches else original
+                held = {key: value for key, value in held.items() if key != 'sha256'}
+                with (patch.object(self.guard, 'expected', self.expected | {'system': system, 'filesystem': filesystem}),
+                      patch.object(parent, 'verified_file', return_value=(descriptor, data, original)),
+                      patch.object(parent, 'read', return_value=(data, renamed)),
+                      patch('lurker_lab.suites.namespace_directory.payload_file_record', return_value=held)):
+                    if accepted:
+                        result = parent.rename_file('before', parent, 'after', original)
+                        self.assertEqual((result['inode'], result['sha256']), (renamed['inode'], original['sha256']))
+                    else:
+                        with self.assertRaisesRegex(PayloadMismatch, 'changed its original file identity'):
+                            parent.rename_file('before', parent, 'after', original)
+
     def test_changed_bytes_and_replaced_inode_refuse_before_rename_or_delete(self):
         parent=self.directory();original=parent.create('before',b'fixed original')
         path=self.root/'owned/before';path.write_bytes(b'changed original')
