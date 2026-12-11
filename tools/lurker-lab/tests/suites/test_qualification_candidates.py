@@ -662,7 +662,9 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-file-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V01']
         self.assertEqual({row['host'] for row in routes}, set(hosts))
-        self.assertEqual(len(routes), len(hosts) + 15)
+        self.assertEqual(len(routes), len(hosts) + 17)
+        self.assertEqual({row['key'].split('/')[3] for row in routes if row['key'].startswith('freebsd/V01/veracrypt/')},
+                         {'ufs1', 'ufs2', 'exfat', 'ntfs'})
         for row in routes:
             self.assertIn(row['key'], storage_scope_keys(row['host']))
             steps = row['assertions']
@@ -702,9 +704,10 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertLess(steps.index('verify-resources-released'), steps.index('native-profiles-stable'))
                 close = 'verify-close-exit'
             elif '/veracrypt/' in row['key']:
-                if row['key'].split('/')[3] == 'ufs1':
-                    self.assertEqual(catalog['recipes'][row['recipe_sha256']]['parameters']['filesystem_option'], 'ufs1')
-                    self.assertIn('verify-original-ufs1-mount', steps)
+                filesystem = row['key'].split('/')[3]
+                if filesystem in {'ufs1', 'exfat', 'ntfs'}:
+                    self.assertEqual(catalog['recipes'][row['recipe_sha256']]['parameters']['filesystem_option'], filesystem)
+                    self.assertIn(f'verify-original-{filesystem}-mount', steps)
                 self.assertIn('native-encryption-profile-match', steps)
                 self.assertIn('namespace-protected-before', steps)
                 self.assertLess(steps.index('payload-verify-phase-complete'), steps.index('bsd-owner-access'))

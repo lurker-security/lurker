@@ -72,6 +72,20 @@ class BSDVeraCryptEvidenceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bsd_veracrypt_mount('FreeBSD', before, after, target, dragonfly_filesystem=option)
 
+    def test_freebsd_alternate_formats_require_their_original_native_fuse_provider(self):
+        before = {'valid': True, 'mounts': []}
+        target, source = '/tmp/lurker-v01-12345678/mnt', '/dev/md2'
+        row = {'source': source, 'target': target, 'type': 'fusefs', 'flags': ['rw']}
+        after = {'valid': True, 'mounts': [row]}
+        for option in ('exfat', 'ntfs'):
+            with self.subTest(option=option):
+                self.assertEqual(bsd_veracrypt_mount('FreeBSD', before, after, target, freebsd_filesystem=option),
+                                 {'source': source, 'mountpoint': target, 'filesystem': 'fusefs'})
+                with self.assertRaises(ValueError):
+                    bsd_veracrypt_mount('FreeBSD', before, after, target)
+                with self.assertRaises(ValueError):
+                    bsd_veracrypt_mount('DragonFly', before, after, target, freebsd_filesystem=option)
+
     def test_dragonfly_ufs1_reads_the_verified_provider_extent(self):
         mapper = '/dev/mapper/lurker_vc_12_3_4'
         for size in (512 * 1024**2, 1071627776):

@@ -18,6 +18,7 @@ from .linux_directory_duplicate import linux_directory_duplicate_recipe
 from .linux_directory_refusal import linux_directory_refusal_recipe
 from .linux_directory_wrong_credential import linux_directory_wrong_credential_recipe
 from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
                                   freebsd_preferences_recipe)
@@ -367,6 +368,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(bsd_veracrypt_lifecycle_recipe(host))
             if host in {'freebsd', 'openbsd'}:
                 additions.append(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1'))
+            if host == 'freebsd':
+                additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem=kind) for kind in FREEBSD_FUSE_FILESYSTEMS)
             if host == 'openbsd':
                 additions.extend(openbsd_raid1c_storage_recipe(filesystem) for filesystem in ('ufs1', 'ufs2'))
             if host == 'dragonflybsd':

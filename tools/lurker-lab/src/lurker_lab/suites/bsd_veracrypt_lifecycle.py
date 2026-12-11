@@ -17,6 +17,8 @@ from .catalog import assertion
 from .dragonfly_fat32_case import read_fat32_geometry
 from .dragonfly_mount import administrator_dragonfly_mount_source
 from .dragonfly_veracrypt_header import native_header_profiles
+from .freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS, administrator_freebsd_veracrypt_fuse_source
+from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .installed_helper import installed_package_unchanged
 from .mounted_namespace import NAMESPACE_ACTIONS
 from .mounted_payload import payload_actions
@@ -25,6 +27,7 @@ from .openbsd_guard import administrator_python as openbsd_python
 from .openbsd_mount import administrator_mount_source as openbsd_mount_source
 from .payload_inputs import load_payload_inputs
 from .payload_spec import storage_sources
+from .pkg_inputs import administrator_file
 from .pkg_program import administrator_python
 from .storage_case_inputs import prepare_storage_case_inputs
 from .storage_source_digest import read_veracrypt_header_regions
@@ -40,6 +43,7 @@ def bsd_veracrypt_lifecycle_recipe(host, identifier='V01', *, filesystem=None, a
     if identifier != 'V01' and (host != 'dragonflybsd' or identifier not in {'Y01', 'Y02'}):
         raise ValueError('VeraCrypt requires its assigned BSD file lifecycle')
     alternate_filesystems = {('freebsd', 'ufs1'), ('openbsd', 'ufs1'), ('dragonflybsd', 'ufs1'), ('dragonflybsd', 'fat32')}
+    alternate_filesystems.update(('freebsd', name) for name in FREEBSD_FUSE_FILESYSTEMS)
     if filesystem is not None and (identifier != 'V01' or (host, filesystem) not in alternate_filesystems):
         raise ValueError('VeraCrypt requires its assigned native BSD filesystem')
     if assigned and (host != 'dragonflybsd' or identifier not in {'V01', 'Y02'} or filesystem not in {None, 'ufs1'}):
@@ -106,7 +110,12 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
         result = self.native(f'veracrypt-mount-statfs-{self.mount_observations}', argv, control_input=json_bytes(request))
         return load_json(result)
 
-    def observe_filesystem(self, label, filesystem):
+    def observe_filesystem(self, label, filesystem, mount):
+        if self.freebsd_filesystem is not None:
+            code = administrator_freebsd_veracrypt_fuse_source(filesystem)
+            argv = [*self.sudo, self.admin, '-I', '-S', '-B', '-c', code]
+            request = {'schema': 1, 'lock': self.owner, 'mount': mount, 'source': self.volume['source']}
+            return load_json(self.native(label, argv, control_input=json_bytes(request)))
         if filesystem != 'fat32':
             return native_veracrypt_filesystem(self, label, self.volume, filesystem=filesystem)
         geometry = read_fat32_geometry(self, label, self.admin)
@@ -159,18 +168,21 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             opened = self.terminal(phase, 'mount', [self.source, self.mountpoint], secret, backend=backend)
             case.check(phase + '-exit', opened['exit'])
             self.volume = self.observe(phase + '-mounted')
-            filesystem = self.observe_filesystem(phase + '-filesystem', filesystem_option)
             mount = self.probe.read_mount(self.mountpoint)
+            profile = self.native_profile(phase + '-engine-profile') if self.freebsd_filesystem else None
+            filesystem = self.observe_filesystem(phase + '-filesystem', filesystem_option, mount)
             case.add_evidence(phase + '-native-filesystem', {'filesystem': filesystem, 'mount': mount, 'selection': backend})
             case.check(phase + '-original-' + inner + '-mount', filesystem['filesystem'] == inner
                        and ('mount_id' not in filesystem or filesystem['mount_id'] == mount['mount_id'])
                        and mount['filesystem'] == self.volume['filesystem']
                        and mount['source'].removesuffix('@DATA') == self.volume['source'].removesuffix('@DATA')
                        and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
-                       and mount['root']['mode'] == 0o40700 and mount['readonly'] is False and original_fs in (None, filesystem))
+                       and mount['root']['mode'] == 0o40700 and mount['readonly'] is False and original_fs in (None, filesystem)
+                       and (not self.freebsd_filesystem or profile == expected))
             original_fs = filesystem
             if system != 'DragonFly' and phase == 'write':
-                profile = self.native_profile()
+                if not self.freebsd_filesystem:
+                    profile = self.native_profile()
                 case.add_evidence('native-encryption-profile', profile)
                 case.check('native-encryption-profile-match', profile == expected)
             if identifier == 'Y02' or (assigned and inner == 'hammer2'):
@@ -183,7 +195,8 @@ class BSDVeraCryptLifecycle(BSDVeraCryptProfile):
             if identifier != 'Y01' and phase == 'write':
                 verify_bsd_vault_namespace(self, mount, payloads, 'veracrypt-namespace')
             if identifier == 'V01' and phase == 'verify':
-                verify_bsd_vault_access(self, mount, payloads)
+                file_modes = (0o100600, 0o100700) if self.freebsd_filesystem else (0o100600,)
+                verify_bsd_vault_access(self, mount, payloads, file_modes=file_modes)
             case.check(phase + '-volume-before-close', self.observe(phase + '-before-close') == self.volume
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.command(phase + '-close-exit', self.close_argv(), case.work, self.environment)
@@ -207,4 +220,12 @@ def bsd_veracrypt_lifecycle_case(case, inputs, identity, state, archive, owner):
     lifecycle.archive, lifecycle.package, lifecycle.admin = archive, state, python
     if identity.system == 'DragonFly':
         lifecycle.dragonfly_filesystem = filesystem
+    if identity.system == 'FreeBSD' and filesystem in FREEBSD_FUSE_FILESYSTEMS:
+        try:
+            formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]
+            for tool in (formatter[0], mounter, '/usr/sbin/diskinfo'):
+                administrator_file(tool)
+        except (OSError, ValueError):
+            case.block('setup', {'capability': 'native-freebsd-' + filesystem + '-tools'})
+        lifecycle.freebsd_filesystem = filesystem
     lifecycle.run()

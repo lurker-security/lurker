@@ -44,12 +44,12 @@ def verify_bsd_vault_namespace(lifecycle, mount, payloads, label):
                    and entries[index]['id'] == action and entries[index]['status'] == 'PASS')
 
 
-def verify_bsd_vault_access(lifecycle, mount, payloads):
+def verify_bsd_vault_access(lifecycle, mount, payloads, *, file_modes=(0o100600,)):
     case = lifecycle.case
     with MountGuard(lifecycle.mountpoint, mount, lifecycle.identity.uid, lifecycle.probe) as guard:
         snapshot = protected_payload_snapshot(guard, payloads, 'verify')
         root = mount['root']
-        private = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] == 0o100600
+        private = all(item['uid'] == root['uid'] and item['gid'] == root['gid'] and item['mode'] in file_modes
                       for item in snapshot['files'].values())
         case.add_evidence('bsd-owner-payload', snapshot)
         case.check('bsd-owner-access', snapshot['all_bytes_match'] and private

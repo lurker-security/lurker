@@ -68,9 +68,9 @@ class BSDVeraCryptProfile(BSDVeraCryptRefusal):
     def header_digests(self):
         return veracrypt_header_digests(self.source, self.header_identity())
 
-    def native_profile(self):
+    def native_profile(self, label='open-native-profile'):
         engine, _ = administrator_file(ENGINE, self.engine_sha256)
-        packet = self.native('open-native-profile', [*self.sudo, engine, '--text', '--list', '--verbose', '--non-interactive'])
+        packet = self.native(label, [*self.sudo, engine, '--text', '--list', '--verbose', '--non-interactive'])
         rows = veracrypt_listing(0, packet, profile_source=str(self.source), allow_empty_mount=True)
         [row] = [item for item in rows if item['source'] == str(self.source)]
         source = self.volume['source']
