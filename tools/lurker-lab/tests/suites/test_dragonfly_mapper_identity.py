@@ -5,7 +5,7 @@ from lurker_lab.suites.dragonfly_mapper_identity import dragonfly_luks1_mappers
 
 LINEAR = {'deps': '2 dependencies\t: (8, 504430639) (8, 504430631)', 'status': '0 4040 linear\n4040 1044536 linear'}
 CRYPT = {'deps': '1 dependencies\t: (37, 504430599)', 'status': '0 1044536 crypt'}
-FIXTURE = {'original_vnode': 504432679, 'metadata_vnode': 504432687, 'linear_device': 504440071,
+FIXTURE = {'original_device': 504432679, 'metadata_vnode': 504432687, 'linear_device': 504440071,
            'payload_offset': 2068480, 'payload_bytes': 534802432}
 
 
