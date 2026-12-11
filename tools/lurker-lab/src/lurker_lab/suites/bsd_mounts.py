@@ -7,9 +7,13 @@ def parse_native_mounts(content, system):
     if system not in {'NetBSD', 'OpenBSD'}:
         raise ValueError('unknown BSD mount inventory format')
     filesystem = r'[A-Za-z0-9_.+-]+'
+    options = r' \(([^\r\n()]*)\)'
     if system == 'NetBSD':
         filesystem = r'(?:puffs\|[A-Za-z0-9_.+@/|-]{0,25}|' + filesystem + ')'
-    pattern = re.compile(r'(\S+) on (/\S*) type (' + filesystem + r') \(([^\r\n()]*)\)')
+    else:
+        # OpenBSD omits the parenthesized list when it has no flags to print.
+        options = r'(?:' + options + r')?'
+    pattern = re.compile(r'(\S+) on (/\S*) type (' + filesystem + r')' + options)
     result, targets = [], set()
     for line in content.splitlines():
         match = pattern.fullmatch(line)

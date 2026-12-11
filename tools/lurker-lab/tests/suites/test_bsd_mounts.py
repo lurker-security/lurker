@@ -18,6 +18,14 @@ class BsdMountInventoryControls(unittest.TestCase):
             with self.subTest(content=content), self.assertRaises(ValueError):
                 parse_native_mounts(content, 'OpenBSD')
 
+    def test_openbsd_inventory_keeps_a_fuse_mount_without_printed_flags(self):
+        content = '/dev/sd0a on / type ffs (local, wxallowed)\n'
+        content += 'fusefs on /private/backing type fuse\n'
+        volume = parse_native_mounts(content, 'OpenBSD')[1]
+        self.assertEqual(volume, {'source': 'fusefs', 'target': '/private/backing', 'type': 'fuse', 'flags': []})
+        with self.assertRaises(ValueError):
+            parse_native_mounts(content, 'NetBSD')
+
     def test_netbsd_inventory_keeps_native_puffs_subtypes(self):
         root = '/dev/dk1 on / type ffs (local)\n'
         content = root + '/dev/puffs on /private/cry type puffs|cryfs@/private/vault (nosuid)\n'
