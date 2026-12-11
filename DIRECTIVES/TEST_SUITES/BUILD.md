@@ -5,12 +5,14 @@ Give each case its own receipt. Use the installed release for all subsequent pro
 
 ## What needs a build
 
-Use the test objective to select the work.
+Use the test objective to select the work. If you already have the verified native package for the release under test, start with that package. If you need to make the release, build it once per target profile, then use it for all applicable product tests and retries.
 
 | Objective | Required work per target |
 | --- | --- |
 | Qualify source, build, packaging, and installation, or produce a new candidate | Run source checks B01–B03. Run one B04 release build and one B05 package and installation procedure. B04 also makes the DMG on macOS. Use the verified installation for all selected product cases. Run B06 once after those cases to test removal and reinstallation with the same package bytes. |
-| Test an installed release, add a product case, repeat a failure, or verify a test script change | Select the original verified native package. Verify the installed CLI, desktop, helper, and private backends required by the package profile. Install the saved package once if necessary. Run zero Lurker source checks, release builds, and package creation commands. |
+| Test an installed release, add a product case, repeat a failure, or verify a test script change | Supply the manifest for the original verified native package. Verify the installed CLI, desktop, helper, and private backends required by the package profile. Install the saved package once if necessary. Run zero Lurker source checks, release builds, and package creation commands. |
+
+The B04 count measures release builds. B01 and B02 can also compile source for checks and tests. B05 verifies the native package and installed files. B06 checks removal and reinstallation with the original artifact. These stages provide evidence about producing and installing a release. A product case uses the resulting installation.
 
 For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases. Prepare a new vault or mount for the next independent case. If a fault damaged a fixture, recover or retire that fixture. If a fault damaged the installation, use the same verified package to restore it before a later run. Stop affected cases when safe recovery or the installed file check fails.
 
