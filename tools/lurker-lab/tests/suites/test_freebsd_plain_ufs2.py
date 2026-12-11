@@ -12,7 +12,7 @@ from lurker_lab.suites import freebsd_plain_ufs2 as backing
 
 class FreeBSDPlainUfs2Tests(unittest.TestCase):
     def test_fixed_program_refuses_malformed_request_without_project_imports(self):
-        for filesystem in ('ufs1', 'ufs2', 'ext4', 'exfat', 'ntfs'):
+        for filesystem in ('ufs1', 'ufs2', 'ext4', 'hammer2', 'exfat', 'ntfs'):
             source = backing.administrator_plain_ufs2_source(filesystem)
             compile(source, '<native-plain-ufs>', 'exec')
             self.assertNotIn('lurker_lab.', source)
@@ -116,3 +116,24 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
             read.return_value = bytes(superblock), 91
             with self.assertRaisesRegex(ValueError, 'journal profile'):
                 backing.plain_ext4_observation(claim, row, lambda argv: '')
+
+    def test_hammer2_needs_one_data_pair_and_reserves_its_full_image(self):
+        cluster = '3d299f61-f51e-11f1-b23c-3709647ad8bf'
+        filesystem = '3d299f63-f51e-11f1-b23c-3709647ad8bf'
+        record = f'PFS "DATA"\n    clid {cluster}\n    fsid {filesystem}\n'
+        self.assertEqual(backing.plain_hammer2_data(record), {
+            'filesystem': 'hammer2', 'pfs_fsid': filesystem, 'cluster_uuid': cluster,
+        })
+        for malformed in (record + record, record.replace('DATA', 'LOCAL'),
+                          record.replace(cluster, '00000000-0000-0000-0000-000000000000')):
+            with self.subTest(malformed=malformed), self.assertRaises(ValueError):
+                backing.plain_hammer2_data(malformed)
+        request = {'schema': 1, 'lock': {'uid': 501}, 'transaction': '4' * 32, 'action': 'prepare'}
+        limits = SimpleNamespace(f_bavail=512 * 1024**2, f_frsize=1)
+        with (patch.object(backing.platform, 'system', return_value='FreeBSD'),
+              patch.object(backing, 'guard_owner', return_value=request['lock']),
+              patch.object(backing.os, 'statvfs', return_value=limits),
+              patch.object(backing, 'root_directory') as allocate):
+            observed = backing.plain_ufs2_operation(request, filesystem='hammer2')
+        allocate.assert_not_called()
+        self.assertEqual((observed['status'], observed['required_bytes']), ('blocked', 1024**3))

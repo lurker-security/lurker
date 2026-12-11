@@ -32,12 +32,14 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, r
 
 PLAIN_BASE = Path('/var/db/lurker-lab/plain-ufs2')
 IMAGE_BYTES = 512 * 1024**2
+HAMMER2_IMAGE_BYTES = 1024**3
+HAMMER2_UUID = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
 FREEBSD_FUSE_BACKINGS = {
     'exfat': (('/usr/local/sbin/mkfs.exfat',), '/usr/local/sbin/mount.exfat'),
     'ntfs': (('/usr/local/sbin/mkntfs', '-Q'), '/usr/local/bin/ntfs-3g'),
 }
 FREEBSD_EXT4_FORMAT = ('/usr/local/sbin/mkfs.ext4', '-F', '-b', '4096', '-O', '^has_journal')
-FREEBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', *FREEBSD_FUSE_BACKINGS)
+FREEBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'hammer2', *FREEBSD_FUSE_BACKINGS)
 
 
 def plain_md(claim, output):
@@ -114,6 +116,37 @@ def plain_ext4_observation(claim, row, output):
         os.close(mounted)
 
 
+def plain_hammer2_data(formatted):
+    identifiers = re.findall(r'^PFS "DATA"\n[ \t]+clid (' + HAMMER2_UUID + r')\n[ \t]+fsid (' + HAMMER2_UUID + r')$',
+                             formatted, re.M)
+    if len(identifiers) != 1 or not all(int(value.replace('-', ''), 16) for value in identifiers[0]):
+        raise ValueError('FreeBSD HAMMER2 format lacks one identifiable DATA filesystem')
+    cluster, filesystem = identifiers[0]
+    return {'filesystem': 'hammer2', 'pfs_fsid': filesystem, 'cluster_uuid': cluster}
+
+
+def plain_hammer2_observation(claim, row, output):
+    device = plain_md(claim, output)
+    if (row['source'] != device['path'] + '@DATA' or row['type'] != 'hammer2'
+            or set(row['flags']) & {'rw', 'ro'} != {'rw'} or device['bytes'] != HAMMER2_IMAGE_BYTES):
+        raise ValueError('Plain HAMMER2 mount differs from the original writable DATA provider')
+    target = claim['mountpoint']
+    mounted = open_mount_directory(target)
+    try:
+        root = mount_root_metadata(os.fstat(mounted))
+        tool = ['/usr/local/sbin/hammer2', '-s', target]
+        facts = {'filesystem': 'hammer2', 'pfs_fsid': output([*tool, 'pfs-fsid', 'DATA']),
+                 'cluster_uuid': output([*tool, 'pfs-clid', 'DATA'])}
+        if facts != claim['data'] or (root['uid'], root['mode']) != (0, 0o40755):
+            raise ValueError('FreeBSD HAMMER2 DATA differs from its original formatted identity')
+        if (root != mount_root_metadata(os.lstat(target)) or plain_md(claim, output) != device
+                or plain_mount_row(target, output) != row):
+            raise ValueError('Plain HAMMER2 backing changed during native observation')
+        return {'device': device, 'row': row, 'root': root, 'superblock': facts}
+    finally:
+        os.close(mounted)
+
+
 def plain_fuse_observation(claim, row, output, filesystem):
     device = plain_md(claim, output)
     path = device['path']
@@ -152,12 +185,13 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
     base = PLAIN_BASE.with_name('plain-' + filesystem)
     prefix = base / transaction
     fuse = filesystem in FREEBSD_FUSE_BACKINGS
+    image_bytes = HAMMER2_IMAGE_BYTES if filesystem == 'hammer2' else IMAGE_BYTES
     if action == 'prepare':
         capacity = os.statvfs(base.parent)
         available = capacity.f_bavail * capacity.f_frsize
-        if available < IMAGE_BYTES:
+        if available < image_bytes:
             return {'schema': 1, 'transaction': transaction, 'status': 'blocked', 'path': str(base.parent),
-                    'required_bytes': IMAGE_BYTES, 'available_bytes': available}
+                    'required_bytes': image_bytes, 'available_bytes': available}
         root_directory(base, 0o755)
         prefix.mkdir(mode=0o711)
         prefix.chmod(0o711)
@@ -189,6 +223,8 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
                 return plain_fuse_observation(claim, row, output, filesystem)
             if filesystem == 'ext4':
                 return plain_ext4_observation(claim, row, output)
+            if filesystem == 'hammer2':
+                return plain_hammer2_observation(claim, row, output)
             return plain_ufs2_observation(claim, row, output, filesystem=filesystem)
 
         claim_path, opened_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
@@ -198,7 +234,7 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
             gid = pwd.getpwuid(owner['uid']).pw_gid
             source = os.open(image, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
             try:
-                os.ftruncate(source, IMAGE_BYTES)
+                os.ftruncate(source, image_bytes)
                 os.fchown(source, owner['uid'], gid)
                 os.fsync(source)
                 identity = storage_source_record(os.fstat(source))
@@ -230,6 +266,13 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
                     raise ValueError('Format of the plain FreeBSD ext4 backing failed')
                 plain_md(claim, output)
                 output(['/sbin/mount', '-t', 'ext2fs', '-o', 'rw', device, str(target)])
+            elif filesystem == 'hammer2':
+                output(['/sbin/kldload', '-n', '/boot/modules/hammer2.ko'])
+                formatted = output(['/usr/local/sbin/newfs_hammer2', '-L', 'DATA', '-s', '1g', device])
+                claim['data'] = plain_hammer2_data(formatted)
+                plain_md(claim, output)
+                save_record(claim_path, claim)
+                output(['/usr/local/sbin/mount_hammer2', '-o', 'rw', device + '@DATA', str(target)])
             else:
                 output(['/sbin/newfs', '-O', filesystem[-1], '-b', '32768', '-f', '4096', device])
                 plain_md(claim, output)
@@ -260,7 +303,7 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
             if claim['unit'] is not None and claim['unit'] in freebsd_md_units(output(['/sbin/mdconfig', '-l'])):
                 plain_md(claim, output)
                 output(['/sbin/mdconfig', '-d', '-u', claim['unit']])
-            release = freebsd_storage_unreferenced(claim, query)
+            release = freebsd_storage_unreferenced(claim, query, image_bytes=image_bytes)
             image.unlink()
             target.rmdir()
             receipt = {'schema': 1, 'transaction': transaction, 'status': 'retired', 'release': release}
@@ -295,6 +338,7 @@ def administrator_plain_ufs2_source(filesystem='ufs2'):
         raise ValueError('Plain FreeBSD backing requires an admitted filesystem')
     source = 'import os,platform,pwd,re,stat,sys,json,uuid,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\n'
+    source += f'HAMMER2_IMAGE_BYTES={HAMMER2_IMAGE_BYTES}\nHAMMER2_UUID={HAMMER2_UUID!r}\n'
     source += f'FREEBSD_FUSE_BACKINGS={FREEBSD_FUSE_BACKINGS!r}\nFREEBSD_PLAIN_BACKINGS={FREEBSD_PLAIN_BACKINGS!r}\n'
     source += f'FREEBSD_EXT4_FORMAT={FREEBSD_EXT4_FORMAT!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
@@ -303,7 +347,8 @@ def administrator_plain_ufs2_source(filesystem='ufs2'):
         freebsd_md_units, freebsd_storage_unreferenced, freebsd_ufs2_identity, open_mount_directory, storage_source_record,
         mount_root_metadata, mount_unescape, parse_mounts, plain_md, plain_mount_row, require_released_native_sessions,
         decode_exfat_boot_sector, decode_ext4_superblock, decode_ntfs_boot_sector, plain_ufs2_observation,
-        read_plain_md_bytes, plain_ext4_observation, plain_fuse_observation, plain_ufs2_operation))
+        read_plain_md_bytes, plain_ext4_observation, plain_hammer2_data, plain_hammer2_observation,
+        plain_fuse_observation, plain_ufs2_operation))
     source += f'''
 try:
  os.umask(0o077)
