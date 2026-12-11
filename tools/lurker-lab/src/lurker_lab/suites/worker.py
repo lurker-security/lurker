@@ -91,6 +91,8 @@ def required_capabilities(recipe):
         return {'fuse.device-access'}
     if recipe['operation'] in {FREEBSD_GUARDIAN_FILE, FREEBSD_GUARDIAN_DEVICE, FREEBSD_GUARDIAN_STORAGE}:
         return {'host.freebsd-guardian', 'fuse.device-access'}
+    if recipe['operation'] == GELI_PARTITION_OPERATION:
+        return {'fuse.device-access'} if recipe['parameters']['filesystem'] in FREEBSD_FUSE_FILESYSTEMS else set()
     if recipe['operation'] == 'macos-preferences':
         if (recipe['id'] == 'V09' and recipe['parameters']['backend'] != 'cryfs'
                 or recipe['parameters'].get('negative_policy') == 'physical-mac-happy-only'):

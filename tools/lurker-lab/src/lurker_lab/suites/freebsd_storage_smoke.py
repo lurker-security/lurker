@@ -148,11 +148,7 @@ def require_freebsd_hammer2_tools(case):
     case.add_evidence('native-freebsd-hammer2-tools', tools)
 
 
-def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
-    from .storage_smoke import installed_storage_smoke
-    if identity.system != 'FreeBSD':
-        raise ValueError('FreeBSD installed storage requires its assigned native host')
-    filesystem = case.recipe['parameters'].get('filesystem_option')
+def require_freebsd_filesystem_tools(case, filesystem):
     if filesystem == 'ext4':
         require_freebsd_ext4_tools(case)
     elif filesystem == 'hammer2':
@@ -161,9 +157,17 @@ def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
         require_freebsd_zfs_tools(case)
     elif filesystem in FREEBSD_FUSE_FILESYSTEMS:
         formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]
+        formatter = '/usr/local/sbin/mkexfatfs' if filesystem == 'exfat' else formatter[0]
         try:
-            for tool in (formatter[0], mounter):
+            for tool in (formatter, mounter):
                 administrator_file(tool)
         except (OSError, ValueError):
             case.block('setup', {'capability': 'native-freebsd-' + filesystem + '-tools'})
+
+
+def freebsd_storage_smoke(case, inputs, identity, state, archive, owner):
+    from .storage_smoke import installed_storage_smoke
+    if identity.system != 'FreeBSD':
+        raise ValueError('FreeBSD installed storage requires its assigned native host')
+    require_freebsd_filesystem_tools(case, case.recipe['parameters'].get('filesystem_option'))
     return installed_storage_smoke(case, inputs, identity, state, archive, owner)

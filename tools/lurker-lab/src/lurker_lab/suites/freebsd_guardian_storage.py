@@ -1,4 +1,4 @@
-"""Exercise FreeBSD V01 on guardian mounts and native GELI UFS partitions."""
+"""Exercise FreeBSD V01 on guardian mounts and native GELI partitions."""
 
 import hashlib
 import os
@@ -20,12 +20,16 @@ from .bsd_vault_workload import verify_bsd_vault_access, verify_bsd_vault_namesp
 from .bundles import load_json
 from .catalog import assertion, key_for
 from .freebsd_guardian_file import close_proven, guardian_case_key
-from .freebsd_guardian_file_admin import (CLI, FILE_SIZES, FIXTURE_ROOT, GUARDIAN, NATIVE_UFS, OBSERVER,
+from .freebsd_fuse_filesystem import (FREEBSD_FUSE_FILESYSTEMS, decode_freebsd_ext4_filesystem,
+                                      decode_freebsd_fuse_filesystem, decode_freebsd_hammer2_filesystem)
+from .freebsd_guardian_file_admin import (CLI, FILE_SIZES, FIXTURE_ROOT, GUARDIAN, NATIVE_PARTITIONS, OBSERVER,
                                           administrator_guardian_file_source)
 from .freebsd_geli_identity import freebsd_geli_identity
 from .freebsd_geli_profile import read_geli_smoke_profile
 from .freebsd_state import assigned_partition_restored, storage_restored
+from .freebsd_storage_smoke import require_freebsd_filesystem_tools
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
+from .freebsd_zfs_identity import decode_freebsd_zfs_filesystem
 from .installed import installed_candidate, private_environment
 from .installed_helper import installed_package_unchanged
 from .linux_loop_identity import storage_source_record
@@ -46,15 +50,21 @@ OPERATION = 'freebsd-guardian-storage'
 GELI_PARTITION_OPERATION = 'freebsd-geli-partition-storage'
 
 
+def freebsd_vault_route(filesystem):
+    if filesystem not in NATIVE_PARTITIONS:
+        return 'guardian'
+    return 'geli-ufs' if NATIVE_PARTITIONS[filesystem] == 'ufs' else 'geli-' + filesystem
+
+
 def freebsd_guardian_storage_recipe(backend, filesystem, source='file'):
-    native_ufs = filesystem in NATIVE_UFS
-    if native_ufs:
+    native_partition = filesystem in NATIVE_PARTITIONS
+    if native_partition:
         if (backend, source) != ('geli', 'device'):
-            raise ValueError('native UFS storage requires an assigned GELI partition')
+            raise ValueError('native storage requires an assigned GELI partition')
         key = f'freebsd/V01/geli/{filesystem}/inner/device/mixed/cli/passphrase/aes/default'
     else:
         key = guardian_case_key(backend, filesystem, source).replace('/F02/', '/V01/')
-    route = 'geli-ufs' if native_ufs else 'guardian'
+    route = freebsd_vault_route(filesystem)
     device = source == 'device'
     checks = [assertion(name) for name in ('installed-artifact-match', 'native-inventory-readable',
                                            'session-baseline-readable', 'pinned-inputs-match', 'fixture-prepared',
@@ -74,12 +84,36 @@ def freebsd_guardian_storage_recipe(backend, filesystem, source='file'):
         checks.extend(assertion(phase + suffix) for suffix in ('-volume-before-close', f'-{route}-close-proven', '-released'))
     checks.extend(assertion(name) for name in ('installed-source-unchanged', 'cleanup-complete'))
     return {'schema': 1, 'key': key, 'id': 'V01', 'host': 'freebsd', 'suite': 'storage',
-            'operation': GELI_PARTITION_OPERATION if native_ufs else OPERATION,
+            'operation': GELI_PARTITION_OPERATION if native_partition else OPERATION,
             'artifact_kind': 'installed', 'timeout_seconds': 2700, 'requires': [key_for('freebsd', 'B05')],
             'fixture': 'assigned-gpt-partition' if device else 'private-files',
             'privilege': 'mixed', 'phase': 'exercise', 'cleanup': 'release-owned-storage',
             'parameters': {'backend': backend, 'filesystem': filesystem, 'inputs': storage_sources(),
                            **({'assigned_partition': True} if device else {})}, 'assertions': checks}
+
+
+def freebsd_geli_partition_binding(packet, source, target, filesystem, partition):
+    value = dict(packet)
+    geom = freebsd_geli_identity(value.pop('geom'), source.name, partition['length_bytes'], partition=True,
+                                 encrypted_sector_bytes=4096)
+    facts = value.pop('filesystem_facts')
+    mount_type, mount_source = NATIVE_PARTITIONS[filesystem], value['mount_source']
+    if (value['provider'] != geom['path'] or value['mountpoint'] != target or value['native_filesystem'] != mount_type
+            or (filesystem != 'zfs' and mount_source != geom['path'] + ('@DATA' if filesystem == 'hammer2' else ''))):
+        raise ValueError('native filesystem does not bind the original GELI session and mount')
+    if mount_type == 'ufs':
+        inner = freebsd_ufs2_identity(facts['superblock'], geom['bytes'], filesystem=filesystem, partition=True)
+        if inner['mount_id'] != 'fsid:' + value['native_fsid']:
+            raise ValueError('native UFS superblock does not match the original mount ID')
+    elif filesystem == 'ext4':
+        inner = decode_freebsd_ext4_filesystem(bytes.fromhex(facts['header']), geom['bytes'], geom['sector_bytes'])
+    elif filesystem == 'hammer2':
+        inner = decode_freebsd_hammer2_filesystem(bytes.fromhex(facts['header']), geom['bytes'], facts.__getitem__)
+    elif filesystem == 'zfs':
+        inner = decode_freebsd_zfs_filesystem(mount_source, geom['bytes'], geom['path'], **facts)
+    else:
+        inner = decode_freebsd_fuse_filesystem(bytes.fromhex(facts['header']), filesystem, geom['bytes'], geom['sector_bytes'])
+    return value | {'geli': geom, 'inner': inner, 'provider_bytes': geom['bytes'], 'filesystem': filesystem, 'readonly': False}
 
 
 class FreeBSDVaultStorage:
@@ -88,16 +122,18 @@ class FreeBSDVaultStorage:
         self.archive = Path(archive)
         self.backend = case.recipe['parameters']['backend']
         self.filesystem = case.recipe['parameters']['filesystem']
-        self.native_ufs = self.filesystem in NATIVE_UFS
-        self.route = 'geli-ufs' if self.native_ufs else 'guardian'
+        self.native_partition = self.filesystem in NATIVE_PARTITIONS
+        self.route = freebsd_vault_route(self.filesystem)
         if installed_candidate(case, state) != CLI:
             raise ValueError('FreeBSD vault storage requires the installed CLI')
         try:
             self.sudo = [administrator_file(identity.sudo)[0], '-n', '--']
             self.admin = administrator_python()
-            digest = None if self.native_ufs else administrator_file(GUARDIAN)[1]
+            digest = None if self.native_partition else administrator_file(GUARDIAN)[1]
         except (OSError, ValueError):
-            case.block('setup', {'capability': 'native-freebsd-geli-tools' if self.native_ufs else 'native-freebsd-guardian-tools'})
+            case.block('setup', {'capability': 'native-freebsd-geli-tools' if self.native_partition else 'native-freebsd-guardian-tools'})
+        if self.native_partition:
+            require_freebsd_filesystem_tools(case, self.filesystem)
         self.environment = private_environment(case, inputs)
         transaction = hashlib.sha256((case.plan_sha256 + '/' + case.planned['key']).encode()).hexdigest()[:32]
         root = Path(FIXTURE_ROOT) / transaction
@@ -138,16 +174,9 @@ class FreeBSDVaultStorage:
 
     def observe(self, label, action='observe', *, cleanup=False):
         value = load_json(self.operation(label, self.observer_argv(action), cleanup=cleanup))
-        if not self.native_ufs:
+        if not self.native_partition:
             return value
-        geom = freebsd_geli_identity(value.pop('geom'), self.source.name, self.partition['length_bytes'],
-                                     partition=True, encrypted_sector_bytes=4096)
-        filesystem = freebsd_ufs2_identity(value.pop('superblock'), geom['bytes'], filesystem=self.filesystem, partition=True)
-        if (value['provider'] != geom['path'] or value['mountpoint'] != self.mountpoint
-                or filesystem['mount_id'] != 'fsid:' + value['native_fsid']):
-            raise ValueError('native UFS superblock does not bind the original GELI session and mount')
-        return value | {'geli': geom, 'ufs': filesystem, 'provider_bytes': geom['bytes'],
-                        'native_filesystem': 'ufs', 'filesystem': self.filesystem, 'readonly': False}
+        return freebsd_geli_partition_binding(value, self.source, self.mountpoint, self.filesystem, self.partition)
 
     def terminal(self, label, action, backend, args, secret):
         if self.partition is None:
@@ -180,7 +209,7 @@ class FreeBSDVaultStorage:
                 and {'device': info.st_dev, 'inode': info.st_ino, 'rdev': info.st_rdev} == self.partition['source_identity'])
 
     def encryption_profile_matches(self, provider):
-        if self.native_ufs:
+        if self.native_partition:
             profile = self.binding['geli']
             matches = profile['path'] == provider
         elif self.backend == 'geli' and self.partition is not None:
@@ -214,7 +243,7 @@ class FreeBSDVaultStorage:
         binding, self.binding = self.binding, None
         proof = self.observe(label, 'unmount', cleanup=cleanup)
         self.case.add_evidence(label, proof)
-        if self.native_ufs:
+        if self.native_partition:
             return proof == binding | {'partition': self.partition}
         flush = 1 if self.backend == 'veracrypt' else None
         return (close_proven(proof, self.request, self.identity.uid) and proof['session'] == binding['session']
@@ -292,25 +321,27 @@ class FreeBSDVaultStorage:
         if self.backend == 'geli':
             provider_pattern = provider_pattern + r'\.eli' if self.partition is None else re.escape(str(self.source) + '.eli')
         provider_bytes = source_bytes - (512 if self.backend == 'geli' else 2 * VERACRYPT_HEADER_REGION)
-        if self.native_ufs:
+        if self.native_partition:
             provider_bytes = provider_bytes // 4096 * 4096
         for phase in ('write', 'append', 'verify'):
             self.terminal(phase, 'mount', self.backend if phase == 'write' else 'auto', [self.source, self.point], secret)
             binding, mount = self.observe(phase + '-guardian'), self.probe.read_mount(self.mountpoint)
-            if self.native_ufs:
-                identifier = binding['ufs']['filesystem_id']
+            if self.native_partition:
+                identifier = binding['inner']
                 original_binding = mount['root']['device'] == binding['mount_device']
+                mount_source, mount_type = binding['mount_source'], NATIVE_PARTITIONS[self.filesystem]
             else:
                 identifier = UUID(binding['filesystem_uuid'])
                 original_binding = (str(identifier) == binding['filesystem_uuid'] and identifier.int > 0
                                     and binding['component_sha256'] == self.request['guardian_sha256'])
+                mount_source, mount_type = binding['provider'], 'fusefs'
             case.add_evidence(phase + '-guardian-mount', {'binding': binding, 'mount': mount})
             admitted = (original_binding and filesystem_id in (None, identifier) and binding['filesystem'] == self.filesystem
                         and re.fullmatch(provider_pattern, binding['provider']) is not None
                         and binding['provider_bytes'] == provider_bytes
-                        and mount['source'] == binding['provider'] and mount['mount_id'] == 'fsid:' + binding['native_fsid']
+                        and mount['source'] == mount_source and mount['mount_id'] == 'fsid:' + binding['native_fsid']
                         and mount['mountpoint'] == binding['mountpoint'] == self.mountpoint
-                        and mount['filesystem'] == binding['native_filesystem'] == ('ufs' if self.native_ufs else 'fusefs')
+                        and mount['filesystem'] == binding['native_filesystem'] == mount_type
                         and mount['readonly'] is binding['readonly'] is False
                         and mount['root']['uid'] == self.identity.uid and mount['root']['gid'] == os.getgid()
                         and mount['root']['mode'] == 0o40700 and self.original_source_matches())
@@ -323,9 +354,10 @@ class FreeBSDVaultStorage:
                 case.check('native-encryption-profile-match', self.encryption_profile_matches(binding['provider']))
             verify_bsd_vault_payload(self, phase, mount, payloads)
             if phase == 'write':
-                verify_bsd_vault_namespace(self, mount, payloads, 'guardian-namespace')
+                verify_bsd_vault_namespace(self, mount, payloads, f'{self.route}-namespace', inner_filesystem=self.filesystem)
             elif phase == 'verify':
-                verify_bsd_vault_access(self, mount, payloads)
+                modes = (0o100600, 0o100700) if self.filesystem in FREEBSD_FUSE_FILESYSTEMS else (0o100600,)
+                verify_bsd_vault_access(self, mount, payloads, file_modes=modes)
             case.check(phase + '-volume-before-close', self.observe(phase + '-preclose') == binding
                        and self.probe.read_mount(self.mountpoint) == mount)
             case.check(f'{phase}-{self.route}-close-proven', self.close(phase + '-close'))

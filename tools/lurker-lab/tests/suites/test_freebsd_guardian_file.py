@@ -3,6 +3,7 @@
 from copy import deepcopy
 import hashlib
 from pathlib import Path
+import struct
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -13,10 +14,12 @@ from lurker_lab.suites.freebsd_backing_case import PAGE, PAGE_APPEND, SECOND_FIL
 from lurker_lab.suites.freebsd_guardian_file import freebsd_guardian_file_case, freebsd_guardian_file_recipe
 from lurker_lab.suites.freebsd_guardian_file import guardian_case_key, guardian_file_checks
 from lurker_lab.suites.freebsd_guardian_file_admin import administrator_guardian_file_source, choose_partition, guardian_file_request
-from lurker_lab.suites.freebsd_guardian_storage import GELI_PARTITION_OPERATION, freebsd_guardian_storage_case, freebsd_guardian_storage_recipe
+from lurker_lab.suites.freebsd_guardian_storage import (GELI_PARTITION_OPERATION, freebsd_geli_partition_binding,
+                                                       freebsd_guardian_storage_case, freebsd_guardian_storage_recipe)
 from lurker_lab.suites.operations import execute_case, supported_operations
 from lurker_lab.suites.qualification_requirements import other_qualification_gaps
 from lurker_lab.suites.worker import required_capabilities, required_tools
+from test_freebsd_geli_identity import LISTING as GELI_LISTING
 
 
 class FreeBSDGuardianFileTests(unittest.TestCase):
@@ -64,20 +67,24 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
         registered = supported_operations("freebsd")
         catalog, rows = development_catalog(["freebsd"], "1" * 64, registered, suite="freebsd-device-storage")
         planned = [row for row in rows if row["id"] == "V01"]
-        self.assertEqual(len(rows), 18)
-        self.assertEqual(len(planned), 10)
+        self.assertEqual(len(rows), 23)
+        self.assertEqual(len(planned), 15)
         self.assertEqual({row["key"] for row in planned},
                          {freebsd_guardian_storage_recipe(backend, filesystem, source)["key"]
                           for backend in ("geli", "veracrypt") for filesystem in ("xfs", "btrfs")
                           for source in ("file", "device")}
-                         | {f"freebsd/V01/geli/{kind}/inner/device/mixed/cli/passphrase/aes/default" for kind in ("ufs1", "ufs2")})
+                         | {f"freebsd/V01/geli/{kind}/inner/device/mixed/cli/passphrase/aes/default"
+                            for kind in ("ufs1", "ufs2", "ext4", "hammer2", "exfat", "ntfs", "zfs")})
         for row in (item for item in planned if "/device/" in item["key"]):
             recipe = catalog["recipes"][row["recipe_sha256"]]
             self.assertEqual(recipe["fixture"], "assigned-gpt-partition")
             self.assertIn("created-original-partition", row["assertions"])
             native = recipe["operation"] == GELI_PARTITION_OPERATION
-            self.assertIn("verify-geli-ufs-close-proven" if native else "verify-guardian-close-proven", row["assertions"])
-            self.assertEqual(required_capabilities(recipe), set() if native else {"host.freebsd-guardian", "fuse.device-access"})
+            filesystem = recipe["parameters"]["filesystem"]
+            route = "geli-ufs" if filesystem in ("ufs1", "ufs2") else "geli-" + filesystem
+            self.assertIn(f"verify-{route}-close-proven" if native else "verify-guardian-close-proven", row["assertions"])
+            capabilities = {"fuse.device-access"} if filesystem in ("exfat", "ntfs") else set()
+            self.assertEqual(required_capabilities(recipe), capabilities if native else {"host.freebsd-guardian", "fuse.device-access"})
             self.assertEqual(required_tools(recipe), {"python", "cc"})
 
     def test_guardian_storage_does_not_stage_a_device_without_a_partition_assignment(self):
@@ -104,6 +111,33 @@ class FreeBSDGuardianFileTests(unittest.TestCase):
             for changed in ({"assignments": []}, {"backend": "veracrypt"}, {"action": "run"}, {"guardian_sha256": "e" * 64}):
                 with self.subTest(changed=changed), self.assertRaises(ValueError):
                     guardian_file_request(request | changed)
+
+    def test_ext4_partition_mount_binds_the_decrypted_extent_and_exact_geli_provider(self):
+        source = Path('/dev/vtbd2p1')
+        provider, target = str(source) + '.eli', '/var/db/lurker-lab/freebsd-guardian-fixtures/case/scratch/plain/mount'
+        extent = 3 << 30
+        partition = {'length_bytes': extent + 512}
+        listing = (GELI_LISTING.replace('md0', source.name).replace('536870912', str(partition['length_bytes']))
+                   .replace('536866816', str(extent)))
+        header = bytearray(1024)
+        header[0x38:0x3a] = b'\x53\xef'
+        header[0x68:0x78] = b'\x12' * 16
+        struct.pack_into('<I', header, 0x04, extent // 4096)
+        struct.pack_into('<I', header, 0x18, 2)
+        struct.pack_into('<II', header, 0x5c, 4, 0x40)
+        packet = {'provider': provider, 'mount_source': provider, 'mountpoint': target, 'native_filesystem': 'ext2fs',
+                  'native_fsid': 'aa' * 8, 'geom': listing, 'filesystem_facts': {'header': header.hex()}}
+        bound = freebsd_geli_partition_binding(packet, source, target, 'ext4', partition)
+        self.assertEqual(bound['provider_bytes'], extent)
+        self.assertEqual(bound['inner']['filesystem_bytes'], extent)
+        for changed in ({'provider': '/dev/vtbd2p2.eli'}, {'mount_source': '/dev/vtbd2p2.eli'},
+                        {'native_filesystem': 'fusefs'}, {'mountpoint': target + '-other'}):
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, 'original GELI session'):
+                freebsd_geli_partition_binding(packet | changed, source, target, 'ext4', partition)
+        struct.pack_into('<I', header, 0x04, extent // 4096 - 1)
+        with self.assertRaisesRegex(ValueError, 'extent'):
+            freebsd_geli_partition_binding(packet | {'filesystem_facts': {'header': header.hex()}},
+                                           source, target, 'ext4', partition)
 
     def test_each_original_marker5_session_must_supply_terminal_proof(self):
         request = {"backend": "geli", "filesystem": "btrfs", "product_commit": "1" * 40, "cli_sha256": "2" * 64,

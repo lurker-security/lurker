@@ -17,6 +17,7 @@ from .bsd_reader_admin import bounded_regular_file, hash_file
 from .bundles import load_json
 from .freebsd_backing_admin import CLI, ENVIRONMENT, PDF_BYTES, PDF_SHA256, stage_backing_inputs
 from .freebsd_fstat import freebsd_fstat_empty
+from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, root_path
 
 
@@ -26,7 +27,7 @@ SCRIPTS = (OBSERVER, "bsd-readers/test-filesystem-cli.py", "bsd-readers/native_m
 FIXTURE_ROOT = "/var/db/lurker-lab/freebsd-guardian-fixtures"
 GUARDIAN = "/usr/local/sbin/lklfuse-host-guardian"
 FILE_SIZES = {"xfs": "0.5", "btrfs": "4"}
-NATIVE_UFS = ("ufs1", "ufs2")
+NATIVE_PARTITIONS = {"ufs1": "ufs", "ufs2": "ufs", **FREEBSD_MD_FILESYSTEM_MOUNTS}
 STORAGE_ACTIONS = ("prepare-storage", "retire-storage", "verify-storage-partition")
 READ_RECEIPT = """import os,sys
 fd=os.open(sys.argv[1],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -38,17 +39,17 @@ def guardian_file_request(request):
               "cli_sha256", "guardian_sha256", "pdf", "action"}
     if (not isinstance(request, dict) or set(request) not in (fields, fields | {"assignments"})
             or request["backend"] not in ("geli", "veracrypt")
-            or request["filesystem"] not in (*FILE_SIZES, *NATIVE_UFS)
+            or request["filesystem"] not in (*FILE_SIZES, *NATIVE_PARTITIONS)
             or request["action"] not in ("run", "retire", *STORAGE_ACTIONS)):
         raise ValueError("guardian test requires its original case and action")
-    native_ufs = request["filesystem"] in NATIVE_UFS
-    if native_ufs and (request["action"] not in STORAGE_ACTIONS or request["backend"] != "geli"
-                       or "assignments" not in request or request["guardian_sha256"] is not None):
-        raise ValueError("native UFS requires its original assigned GELI storage request")
+    native_partition = request["filesystem"] in NATIVE_PARTITIONS
+    if native_partition and (request["action"] not in STORAGE_ACTIONS or request["backend"] != "geli"
+                             or "assignments" not in request or request["guardian_sha256"] is not None):
+        raise ValueError("native storage requires its original assigned GELI storage request")
     if request["action"] == "verify-storage-partition" and "assignments" not in request:
         raise ValueError("guardian storage partition verification requires site assignments")
     lengths = {"transaction": 32, "product_commit": 40, "tools_sha256": 64, "cli_sha256": 64}
-    if not native_ufs:
+    if not native_partition:
         lengths["guardian_sha256"] = 64
     for name, length in lengths.items():
         if not isinstance(request[name], str) or re.fullmatch(rf"[a-f0-9]{{{length}}}", request[name]) is None:
@@ -278,7 +279,7 @@ def administer_guardian_file(request):
 
 def administrator_guardian_file_source():
     constants = {key: globals()[key] for key in ("CLI", "ENVIRONMENT", "PDF_BYTES", "PDF_SHA256", "OBSERVER", "PARTITION_OBSERVER", "SCRIPTS",
-                                                    "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "NATIVE_UFS", "STORAGE_ACTIONS", "READ_RECEIPT")}
+                                                    "FIXTURE_ROOT", "GUARDIAN", "FILE_SIZES", "NATIVE_PARTITIONS", "STORAGE_ACTIONS", "READ_RECEIPT")}
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
                  bounded_regular_file, hash_file, stage_backing_inputs, freebsd_fstat_empty, guardian_file_request,
                  guardian_native, original_partition, choose_partition, guardian_refs_absent, guardian_receipt,
