@@ -21,6 +21,7 @@ from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
+from .linux_zfs_identity import decode_zfs_pool
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .native_probe import NativeProbeTimeout, native_query
 from .netbsd_cgd_chain import vnode_backing_identity
@@ -29,17 +30,19 @@ from .netbsd_guard import boot_identity, guard_owner, root_directory, root_path
 from .netbsd_storage import device_units
 from .netbsd_storage_fixture import netbsd_fixture_query
 from .netbsd_storage_release import netbsd_storage_released
+from .netbsd_zfs_backing import netbsd_zfs_pool, netbsd_zfs_pool_names
 
 
 NETBSD_PLAIN_FFS_BASE = '/var/db/lurker-lab/netbsd-plain-ffs'
 NETBSD_PLAIN_FFS_BYTES = 512 * 1024**2
 NETBSD_PLAIN_HAMMER2_BYTES = 1024**3
-NETBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'ntfs', 'hammer2')
+NETBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', 'ext4', 'ntfs', 'hammer2', 'zfs')
 NETBSD_PLAIN_NTFS = 'puffs|perfuse|fuseblk'
 NETBSD_PLAIN_EXT4_FORMAT = ('/usr/pkg/sbin/mke2fs', '-t', 'ext4', '-F', '-b', '4096', '-O', '^64bit,^metadata_csum,^orphan_file')
 NETBSD_PLAIN_EXT4_MOUNT = '/usr/pkg/bin/fuse-ext2'
 NETBSD_PLAIN_HAMMER2_TOOLS = ('/usr/local/sbin/newfs_hammer2', '/usr/local/sbin/mount_hammer2',
                              '/usr/local/sbin/hammer2')
+NETBSD_PLAIN_ZFS_TOOLS = ('/sbin/zpool', '/sbin/zfs', '/sbin/mount_zfs')
 
 
 def plain_ffs_vnode_idle(unit, output):
@@ -56,9 +59,13 @@ def plain_ffs_mount(claim, output):
     ext4 = filesystem == 'ext4'
     hammer2 = filesystem == 'hammer2'
     source = {'ext4': '/dev/puffs', 'hammer2': device + '@DATA'}.get(filesystem, device)
-    native_type = {'ntfs': NETBSD_PLAIN_NTFS, 'ext4': 'puffs|' + device, 'hammer2': 'hammer2'}.get(filesystem, 'ffs')
+    native_type = {'ntfs': NETBSD_PLAIN_NTFS, 'ext4': 'puffs|' + device, 'hammer2': 'hammer2',
+                   'zfs': 'zfs'}.get(filesystem, 'ffs')
+    if filesystem == 'zfs':
+        source = 'lurker_qa_' + claim['transaction']
     rows = parse_native_mounts(output, 'NetBSD')
     selected = [row for row in rows if row['target'] == target or row['source'] == device
+                or filesystem == 'zfs' and row['source'] == source
                 or ext4 and row['type'] == native_type or hammer2 and row['source'].startswith(device + '@')]
     if any(row['target'].startswith(target + '/') for row in rows):
         raise ValueError('NetBSD plain FFS fixture has an unexpected nested mount')
@@ -143,22 +150,25 @@ def plain_fuse_observation(claim, mount, output):
         os.close(descriptor)
 
 
-def plain_hammer2_observation(claim, mount, output):
+def plain_native_observation(claim, mount, output):
     if mount is None:
-        raise ValueError('NetBSD plain HAMMER2 fixture has no mounted backing')
+        raise ValueError('NetBSD fixture has no mounted native backing')
     vnode = plain_ffs_vnode(claim)
     target = claim['mountpoint']
     descriptor = open_mount_directory(target)
     try:
         root = mount_root_metadata(os.fstat(descriptor))
-        tool = [NETBSD_PLAIN_HAMMER2_TOOLS[2], '-s', target]
-        facts = {'filesystem': 'hammer2', 'pfs_fsid': output([*tool, 'pfs-fsid', 'DATA']).strip(),
-                 'cluster_uuid': output([*tool, 'pfs-clid', 'DATA']).strip()}
+        if claim['filesystem'] == 'zfs':
+            facts = netbsd_zfs_pool(claim, output, mounted=True)
+        else:
+            tool = [NETBSD_PLAIN_HAMMER2_TOOLS[2], '-s', target]
+            facts = {'filesystem': 'hammer2', 'pfs_fsid': output([*tool, 'pfs-fsid', 'DATA']).strip(),
+                     'cluster_uuid': output([*tool, 'pfs-clid', 'DATA']).strip()}
         if facts != claim['data'] or (root['uid'], root['mode']) != (0, 0o40755):
-            raise ValueError('NetBSD HAMMER2 DATA differs from its original formatted identity')
+            raise ValueError('NetBSD native backing differs from its original formatted identity')
         if (root != mount_root_metadata(Path(target).lstat())
                 or plain_ffs_vnode(claim) != vnode or plain_ffs_mount(claim, output(['/sbin/mount'])) != mount):
-            raise ValueError('NetBSD plain HAMMER2 backing changed during observation')
+            raise ValueError('NetBSD native backing changed during observation')
         return {'vnode': vnode, 'mount': mount, 'root': root, 'superblock': facts}
     finally:
         os.close(descriptor)
@@ -176,9 +186,11 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     ntfs = filesystem == 'ntfs'
     fuse = filesystem in {'ext4', 'ntfs'}
     hammer2 = filesystem == 'hammer2'
+    zfs = filesystem == 'zfs'
+    pool = 'lurker_qa_' + transaction
     image_bytes = NETBSD_PLAIN_HAMMER2_BYTES if hammer2 else NETBSD_PLAIN_FFS_BYTES
     base = Path(NETBSD_PLAIN_FFS_BASE)
-    prefix = (base.with_name('netbsd-plain-' + filesystem) if fuse or hammer2 else base) / transaction
+    prefix = (base if filesystem in {'ufs1', 'ufs2'} else base.with_name('netbsd-plain-' + filesystem)) / transaction
     if action == 'prepare':
         if ntfs:
             tool = str(root_path('/sbin/sysctl'))
@@ -220,14 +232,16 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             return plain_ffs_vnode_idle(unit, output(['/usr/sbin/vndconfig', '-l', unit]))
 
         observe = {'ext4': plain_fuse_observation, 'ntfs': plain_fuse_observation,
-                   'hammer2': plain_hammer2_observation}.get(filesystem, plain_ffs_observation)
+                   'hammer2': plain_native_observation, 'zfs': plain_native_observation}.get(filesystem, plain_ffs_observation)
         claim_path, mounted_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
         if action == 'prepare':
             unit = next((name for name in device_units('vnd') if idle(name)), None)
             if unit is None:
                 raise ValueError('NetBSD has no available native vnode unit')
-            if hammer2 and not re.search(r'^hammer2\s', output(['/sbin/modstat']), re.M):
-                output(['/sbin/modload', 'hammer2'])
+            if (hammer2 or zfs) and not re.search(rf'^{filesystem}\s', output(['/sbin/modstat']), re.M):
+                output(['/sbin/modload', filesystem])
+            if zfs and pool in netbsd_zfs_pool_names(output):
+                raise ValueError('NetBSD ZFS pool already exists before fixture creation')
             backing.mkdir(mode=0o700)
             file = os.open(image, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
             try:
@@ -250,7 +264,7 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                 root_path(NETBSD_PLAIN_EXT4_FORMAT[0])
                 if query([*NETBSD_PLAIN_EXT4_FORMAT, str(image)])['exit'] != 0:
                     raise ValueError('NetBSD plain ext4 format failed')
-            elif not hammer2:
+            elif not (hammer2 or zfs):
                 output(['/sbin/newfs', '-F', '-O', filesystem[-1], '-S', '512', '-s', str(image_bytes // 512),
                         '-b', '32768', '-f', '4096', str(image)])
             if storage_source_record(image.lstat()) != source or not idle(unit):
@@ -277,6 +291,13 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                     raise ValueError('NetBSD HAMMER2 vnode changed during format')
                 save_record(claim_path, claim)
                 output([mounter, '-o', 'rw', device + '@DATA', str(backing)])
+            elif zfs:
+                output(['/sbin/zpool', 'create', '-m', 'legacy', '-o', 'cachefile=none', pool, device])
+                claim['data'] = netbsd_zfs_pool(claim, output, mounted=False)
+                if plain_ffs_vnode(claim) != vnode:
+                    raise ValueError('NetBSD ZFS vnode changed during pool creation')
+                save_record(claim_path, claim)
+                output(['/sbin/mount', '-t', 'zfs', '-o', 'rw', pool, str(backing)])
             else:
                 options = ['-o', 'log'] if filesystem == 'ufs1' else []
                 output(['/sbin/mount', '-t', 'ffs', *options, device, str(backing)])
@@ -301,6 +322,14 @@ def netbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
                     or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir())):
                 raise ValueError('NetBSD plain FFS mountpoint did not return to its original underlay')
             unit = claim['unit']
+            if zfs and pool in netbsd_zfs_pool_names(output):
+                vnode = plain_ffs_vnode(claim)
+                facts = netbsd_zfs_pool(claim, output, mounted=False)
+                if ('data' in claim and facts != claim['data']) or plain_ffs_vnode(claim) != vnode:
+                    raise ValueError('NetBSD ZFS pool changed before export')
+                output(['/sbin/zpool', 'export', pool])
+                if pool in netbsd_zfs_pool_names(output):
+                    raise ValueError('NetBSD ZFS pool remains active after export')
             if not idle(unit):
                 plain_ffs_vnode(claim)
                 output(['/usr/sbin/vndconfig', '-u', unit])
@@ -349,7 +378,8 @@ def administrator_netbsd_plain_ffs_source(filesystem='ufs2'):
                  parse_native_mounts, storage_source_record, mount_root_metadata, open_mount_directory, vnode_backing_identity, device_units,
                  ffs_superblock_identity, netbsd_storage_released, plain_ffs_vnode_idle, plain_ffs_mount,
                  plain_ffs_vnode, plain_ffs_observation, decode_ext4_superblock, decode_ntfs_boot_sector,
-                 plain_fuse_observation, plain_hammer2_data, plain_hammer2_observation, netbsd_plain_ffs_operation)
+                 plain_fuse_observation, plain_hammer2_data, decode_zfs_pool, netbsd_zfs_pool,
+                 netbsd_zfs_pool_names, plain_native_observation, netbsd_plain_ffs_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += f'''
 try:

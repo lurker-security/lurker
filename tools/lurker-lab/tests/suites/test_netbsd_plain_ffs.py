@@ -87,3 +87,23 @@ class PlainNetBSDBackingControls(unittest.TestCase):
         self.assertEqual(result['required_bytes'], 1024**3)
         self.assertEqual(result['available_bytes'], capacity.f_bavail * capacity.f_frsize)
         allocate.assert_not_called()
+
+    def test_zfs_requires_the_original_pool_and_writable_mount(self):
+        claim = {'unit': 'vnd0', 'mountpoint': '/work/backing', 'filesystem': 'zfs', 'transaction': '4' * 32}
+        pool = 'lurker_qa_' + claim['transaction']
+        root = '/dev/dk1 on / type ffs (local)\n'
+        native = f'{pool} on /work/backing type zfs (local)\n'
+        self.assertEqual(backing.plain_ffs_mount(claim, root + native), {
+            'source': pool, 'target': '/work/backing', 'type': 'zfs', 'flags': ['local'],
+        })
+        for wrong in (native.replace(pool, 'other'), native.replace('(local)', '(local, read-only)'),
+                      native + native.replace('/work/backing', '/alternate')):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, 'assigned writable vnode'):
+                backing.plain_ffs_mount(claim, root + wrong)
+
+    def test_zfs_inventory_accepts_only_native_empty_or_named_results(self):
+        self.assertEqual(backing.netbsd_zfs_pool_names(lambda argv: 'no pools available\n'), set())
+        self.assertEqual(backing.netbsd_zfs_pool_names(lambda argv: 'NAME\nrpool\n'), {'rpool'})
+        for wrong in ('', 'NAME\n', 'NAME\nrpool\nrpool\n', 'NAME\n/other\n'):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                backing.netbsd_zfs_pool_names(lambda argv: wrong)
