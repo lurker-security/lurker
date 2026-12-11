@@ -73,6 +73,28 @@ def image_topology(inventory, before, source):
             'volume': volume_id, 'mount': volumes[0].get('MountPoint')}
 
 
+def owned_whole_image_device(current, before, source, image_bytes):
+    images = current['images']
+    matches = [image for image in images if image['image'] == source]
+    if len(matches) != 1 or [image for image in images if image['image'] != source] != before['images']:
+        raise ValueError('native inventory does not contain one new attachment of the case image')
+    devices = matches[0]['devices']
+    if len(devices) != 1 or WHOLE.fullmatch(devices[0]['device']) is None:
+        raise ValueError('the case image requires one unpartitioned virtual disk')
+    device = devices[0]['device']
+    identifier = device.removeprefix('/dev/')
+    disks = current['disks']
+    original = before['disks']
+    found = [row for row in disks['disks'] if row['DeviceIdentifier'] == identifier]
+    others = [row for row in disks['disks'] if row['DeviceIdentifier'] != identifier]
+    if (identifier in original['all'] or len(found) != 1 or others != original['disks']
+            or any(set(disks[name]) != set(original[name]) | {identifier} for name in ('all', 'whole'))
+            or any(found[0].get(name) for name in ('Partitions', 'APFSVolumes', 'APFSPhysicalStores'))
+            or type(image_bytes) is not int or image_bytes <= 0 or found[0].get('Size') != image_bytes):
+        raise ValueError('native device is outside the original unpartitioned image attachment')
+    return device
+
+
 def mounted_dos_image(inventory, before, source, target, details, *, filesystem='exfat'):
     attached = [image for image in inventory['images'] if image['image'] == source]
     if len(attached) != 1 or [image for image in inventory['images'] if image['image'] != source] != before['images']:

@@ -10,31 +10,10 @@ from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .macos_backing import IMAGE_BYTES, exact_transport
 from .macos_guardian_evidence import mount_record
 from .macos_image_case import DISKUTIL, HDIUTIL, image_identity
-from .macos_images import WHOLE, entities, native_plist
+from .macos_image_evidence import owned_whole_image_device
+from .macos_images import entities, native_plist
 from .macos_state import uuid_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
-
-
-def owned_ntfs_device(current, before, source):
-    images = current['images']
-    matches = [image for image in images if image['image'] == source]
-    if len(matches) != 1 or [image for image in images if image['image'] != source] != before['images']:
-        raise ValueError('native inventory does not contain one new NTFS backing image')
-    devices = matches[0]['devices']
-    if len(devices) != 1 or WHOLE.fullmatch(devices[0]['device']) is None:
-        raise ValueError('plain NTFS requires one unpartitioned virtual disk')
-    device = devices[0]['device']
-    identifier = device.removeprefix('/dev/')
-    disks = current['disks']
-    original = before['disks']
-    found = [row for row in disks['disks'] if row['DeviceIdentifier'] == identifier]
-    others = [row for row in disks['disks'] if row['DeviceIdentifier'] != identifier]
-    if (identifier in original['all'] or len(found) != 1 or others != original['disks']
-            or any(set(disks[name]) != set(original[name]) | {identifier} for name in ('all', 'whole'))
-            or any(found[0].get(name) for name in ('Partitions', 'APFSVolumes', 'APFSPhysicalStores'))
-            or found[0].get('Size') != IMAGE_BYTES):
-        raise ValueError('native NTFS device is outside the original raw image attachment')
-    return device
 
 
 class MacPlainNTFSImage:
@@ -64,7 +43,7 @@ class MacPlainNTFSImage:
 
     def owned_device(self, current):
         self.verify_source()
-        device = owned_ntfs_device(current, self.lifecycle.before, str(self.source))
+        device = owned_whole_image_device(current, self.lifecycle.before, str(self.source), IMAGE_BYTES)
         if self.device is not None and device != self.device:
             raise ValueError('plain NTFS backing changed its original device')
         return device

@@ -2,7 +2,7 @@ from copy import deepcopy
 import unittest
 
 from lurker_lab.suites.macos_backing import IMAGE_BYTES
-from lurker_lab.suites.macos_plain_ntfs import owned_ntfs_device
+from lurker_lab.suites.macos_image_evidence import owned_whole_image_device
 
 
 class MacPlainNTFSTests(unittest.TestCase):
@@ -13,7 +13,7 @@ class MacPlainNTFSTests(unittest.TestCase):
         current = {'images': [{'image': path, 'devices': [{'device': '/dev/disk2', 'mount': None}]}],
                    'disks': {'all': ['disk0', 'disk2'], 'whole': ['disk0', 'disk2'],
                              'disks': [existing, {'DeviceIdentifier': 'disk2', 'Size': IMAGE_BYTES}]}}
-        self.assertEqual(owned_ntfs_device(current, before, path), '/dev/disk2')
+        self.assertEqual(owned_whole_image_device(current, before, path, IMAGE_BYTES), '/dev/disk2')
         for name, alter in (
             ('foreign attachment', lambda item: item['images'][0].update(image='/private/tmp/foreign.img')),
             ('pre-existing disk', lambda item: item['images'][0]['devices'][0].update(device='/dev/disk0')),
@@ -24,4 +24,4 @@ class MacPlainNTFSTests(unittest.TestCase):
             changed = deepcopy(current)
             alter(changed)
             with self.subTest(name=name), self.assertRaises(ValueError):
-                owned_ntfs_device(changed, before, path)
+                owned_whole_image_device(changed, before, path, IMAGE_BYTES)
