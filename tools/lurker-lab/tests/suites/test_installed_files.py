@@ -1,6 +1,7 @@
 import hashlib
 import os
 from pathlib import Path
+import resource
 import tempfile
 import unittest
 
@@ -47,6 +48,24 @@ class InstalledInventoryTests(unittest.TestCase):
         result = observe_files(self.expected, self.root)
         self.assertFalse(result["bytes_match"])
         self.assertEqual(result["unexpected"], ["usr/lib/lurker/bin/foreign-directory", "usr/lib/lurker/bin/foreign-file"])
+
+    def test_many_sibling_directories_fit_a_small_descriptor_limit(self):
+        for index in range(96):
+            name = f"usr/lib/lurker/licenses/dependency-{index}/LICENSE"
+            path = self.root / name
+            path.parent.mkdir(parents=True)
+            data = b"license fixture"
+            path.write_bytes(data)
+            path.chmod(0o644)
+            self.expected[name] = {"sha256": hashlib.sha256(data).hexdigest(), "executable": False}
+        before = resource.getrlimit(resource.RLIMIT_NOFILE)
+        soft = 32 if before[0] == resource.RLIM_INFINITY else min(32, before[0])
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, before[1]))
+        try:
+            result = observe_files(self.expected, self.root)
+        finally:
+            resource.setrlimit(resource.RLIMIT_NOFILE, before)
+        self.assertTrue(result["bytes_match"], result)
 
     def test_hardlinked_bytes_and_writable_mode_do_not_satisfy_installation(self):
         self.binary.chmod(0o777)
