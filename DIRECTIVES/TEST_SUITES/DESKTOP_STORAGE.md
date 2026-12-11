@@ -1,8 +1,8 @@
-# Linux desktop storage lifecycle
+# X11 desktop storage lifecycle
 
 Use this contract for S06 in the `frontend` and `implemented` selections.
-The adapter is available for the six assigned Linux hosts. Qualify each host on that host.
-The other five hosts require separate native adapters. Do not give them Linux results.
+The adapter is available for the six assigned Linux hosts and FreeBSD. Qualify each host on that host.
+NetBSD, OpenBSD, DragonFly BSD, and macOS still need native cases.
 
 Run the installed Lurker desktop as the login user. Use its shipping UI for every storage action.
 Do not replace an action with a CLI command, helper request, callback, or inert application.
@@ -16,22 +16,23 @@ Run this command from a console. The command waits for the result and report.
 lurker-test pilot --config site.toml --repo ./lurker --commit HEAD --host archlinux --suite frontend
 ```
 
-Replace `archlinux` with the assigned Linux host ID.
-The selection contains thirteen cases on Linux. B05 installs the native candidate before S06.
+Replace `archlinux` with the assigned host ID. The selection contains thirteen cases on Linux and FreeBSD.
+For an existing release, use `--candidate-manifest` and `--case S06`. Use the saved package for the whole case.
+For a fresh pilot, B05 installs the native candidate before S06.
 The worker restores the initial package state after the last case if resource release is proven.
-The `implemented` selection contains thirty-five cases on Linux.
+The `implemented` selection contains thirty-five cases on Linux and thirty on FreeBSD.
 
 ## Admission
 
 Require the original host identity, login UID, host lock, recipe, and installed package transaction.
 Verify the installed desktop and helper against the admitted package bytes and administrator-owned paths.
 Require the Slint software renderer, C compiler, Xvfb, xauth, and xdotool.
-Require the native dm-crypt capability and capacity for both the private display and encrypted fixture.
+Require native dm-crypt on Linux or GELI and UFS2 on FreeBSD. Check capacity for the private display and encrypted fixture.
 Use the original frozen suite archive and all four pinned storage inputs.
 If an input is unavailable, block the case before fixture preparation.
 Use FIXTURES.md and STORAGE_FRONTENDS.md for the input and source checks.
 
-Use a private authenticated X11 display with the fixed Linux light profile at 1340 by 860 pixels and 100% scale.
+Use a private authenticated X11 display with the light profile at 1340 by 860 pixels and 100% scale.
 Use DESKTOP_INPUT.md and DESKTOP_MANAGE.md for the input events and control observations.
 Read fixed control regions in memory. Publish state facts only.
 After private input starts, do not capture window images or application output.
@@ -40,16 +41,16 @@ Do not publish password bytes or a password digest.
 
 ## Ordered actions
 
-Use the original owned fixture below `/var/db/lurker-lab/storage-fixtures/`.
+Use the original owned fixture below `/var/db/lurker-lab/storage-fixtures/` on Linux or `/var/db/lurker-lab/freebsd-storage-fixtures/` on FreeBSD.
 Require empty caller-owned source and mount leaves with mode 0700 before input.
-Create `source/image` with the desktop defaults: 0.5 GiB, LUKS2, AES, and Btrfs.
+Create `source/image` with a size of 0.5 GiB. Use LUKS2 with AES and Btrfs on Linux, or GELI with AES and UFS2 on FreeBSD.
 Verify the exact source inode, caller ownership, mode 0600, single link, and 536870912-byte size.
-Verify the native LUKS2 cipher and KDF profile. A successful button click is insufficient.
+Verify the native encryption profile before the first unlock.
 
 Run these seven actions in this order:
 
 1. Create the image in the Create view. Require matching confirmation and an enabled Create button before submission.
-2. Unlock in the Manage view. Require one writable volume row. Verify the original source, native loop, mapper, mount, caller, and writable root. Write the pinned payloads. Run the namespace checks.
+2. Unlock in the Manage view. Require one writable volume row. Verify the original source, native loop or memory disk, encryption device, mount, caller, and writable root. Write the pinned payloads. Run the namespace checks.
 3. Unmount through the expanded volume row. Require an empty list and native resource release.
 4. Unlock the same image. Verify the source and mount again. Read the original payloads and append the fixed data.
 5. Unmount through the original UI. Verify the empty list and native resource release again.
@@ -62,14 +63,14 @@ Do not substitute a plain directory for the encrypted mount.
 
 ## Helper and final release
 
-Use the exact-inode helper execution observer from DESKTOP_INPUT.md.
+Use the exact-inode helper execution observer from DESKTOP_INPUT.md on Linux. On FreeBSD, trace system calls and pathname lookups for the original desktop and its descendants. Check the protected helper path and package digest. Use one native trace marker for each phase. Verify the helper execution and exit in that phase. Retire the private trace and publish only the observed counts and result.
 Acknowledge each of the seven phases before its UI action.
 Require helper executions from the original desktop ancestry in every phase.
 Use the two fixed capability controls before input and after desktop exit.
 Do not use a capability control as a storage action.
 
 Close the original desktop normally. Require exit zero and private display release.
-Require all original helper processes to be absent and the execution mark and queue to be closed.
+Require all original helper processes to exit. On Linux, verify that the execution mark and queue are closed.
 Require the private home contents and installed package bytes to remain unchanged.
 Retire only the original closed fixture. Compare the final native inventory with the initial inventory.
 All 107 ordered assertions must pass for S06 to pass.
