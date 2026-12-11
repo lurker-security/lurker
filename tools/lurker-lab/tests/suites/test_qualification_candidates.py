@@ -48,7 +48,8 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_mac_native_image_storage_freezes_the_full_workload(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
-        images = [row for row in rows if row['id'] == 'V01' and row['key'].split('/')[2] in {'apple', 'apfs'}]
+        images = [row for row in rows if row['id'] == 'V01' and '/inner/file/' in row['key']
+                  and row['key'].split('/')[2] in {'apple', 'apfs'}]
         required = {key for key in storage_scope_keys('macos') if '/inner/file/' in key
                     and tuple(key.split('/')[2:4]) in {('apple', 'apfs'), ('apple', 'exfat'), ('apple', 'ext4'),
                                                         ('apple', 'fat32'), ('apple', 'ntfs'), ('apple', 'zfs'), ('apfs', 'apfs')}}
@@ -80,7 +81,7 @@ class QualificationCandidateTests(unittest.TestCase):
 
     def test_mac_veracrypt_storage_binds_native_filesystems_and_package_checks(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
-        cases = [row for row in rows if row['key'].startswith('macos/V01/veracrypt/')]
+        cases = [row for row in rows if row['key'].startswith('macos/V01/veracrypt/') and '/inner/file/' in row['key']]
         required = {key for key in storage_scope_keys('macos') if key.startswith('macos/V01/veracrypt/')
                     and '/inner/file/' in key and key.split('/')[3] in {'apfs', 'btrfs', 'xfs', 'ufs2', 'exfat', 'ext4', 'fat32', 'ntfs', 'zfs'}}
         self.assertEqual({row['key'] for row in cases}, required)
@@ -122,6 +123,27 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertIn('macos-owner-payload-private', checks)
             self.assertLess(checks.index('write-original-native-mount'), checks.index('namespace-move-file-between-parents'))
             self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-detached'))
+
+    def test_mac_partition_storage_freezes_both_device_routes_and_their_cleanup(self):
+        catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
+        cases = [row for row in rows if row['id'] == 'V01' and '/inner/device/' in row['key']]
+        required = {key for key in storage_scope_keys('macos') if '/V01/' in key and '/inner/device/' in key}
+        self.assertEqual(len(cases), 2)
+        self.assertEqual({row['key'] for row in cases}, required)
+        for row in cases:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            veracrypt = recipe['parameters']['backend'] == 'veracrypt'
+            self.assertEqual(recipe['operation'], 'macos-partition-storage')
+            self.assertEqual(recipe['fixture'], 'private-virtual-gpt-partition')
+            self.assertEqual(required_capabilities(recipe), {'macos.macfuse-installation'} if veracrypt else set())
+            self.assertEqual(required_tools(recipe), {'python', 'cc'})
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            checks = row['assertions']
+            self.assertLess(checks.index('virtual-data-partition-admitted'), checks.index('create-exit'))
+            self.assertLess(checks.index('write-partition-closed'), checks.index('append-original-native-mount'))
+            self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-partition-closed'))
+            self.assertEqual('original-headers-preserved' in checks, veracrypt)
+            self.assertEqual(checks[-2:], ['installed-source-unchanged', 'cleanup-complete'])
 
     def test_mac_directory_storage_freezes_separate_plain_native_backings(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')

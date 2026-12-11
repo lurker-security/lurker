@@ -76,6 +76,7 @@ from .macos_reopen import OPERATION as MACOS_NATIVE_REOPEN, macos_reopen_case
 from .macos_image_storage import OPERATION as MACOS_IMAGE_STORAGE, macos_image_storage_case
 from .macos_ext4_storage import OPERATION as MACOS_EXT4_STORAGE, macos_ext4_storage_case
 from .macos_veracrypt_storage import OPERATION as MACOS_VERACRYPT_STORAGE, macos_veracrypt_storage_case
+from .macos_partition_storage import OPERATION as MACOS_PARTITION_STORAGE, macos_partition_storage_case
 from .macos_ufs_rename import OPERATION as MACOS_UFS_RENAME, macos_ufs_rename_case
 from .netbsd_install import cycle_netbsd, install_netbsd
 from .netbsd_cgd_metadata_case import netbsd_cgd_metadata_case
@@ -152,7 +153,7 @@ def supported_operations(host_id):
         result.add(BSD_DESTINATION_REFUSAL)
     if host_id == "macos":
         result.update({MACOS_NATIVE_IMAGE, MACOS_IMAGE_STORAGE, MACOS_EXT4_STORAGE, MACOS_VERACRYPT_STORAGE,
-                       MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
+                       MACOS_PARTITION_STORAGE, MACOS_NATIVE_REOPEN, MACOS_NATIVE_GUARDIAN, MACOS_UFS_RENAME,
                        MACOS_DIRECTORY_BACKING, MACOS_DIRECTORY_STORAGE, MACOS_PREFERENCES, MACOS_KEYFILE,
                        MACOS_VERACRYPT_PROFILE, 'macos-device-policy',
                        'cli-storage', 'helper-storage', 'sqlite-profile', 'macos-desktop-mismatch-policy'})
@@ -322,6 +323,8 @@ def execute_case(case, context):
         return macos_ext4_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == MACOS_VERACRYPT_STORAGE:
         return macos_veracrypt_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
+    if operation == MACOS_PARTITION_STORAGE:
+        return macos_partition_storage_case(case, inputs, identity, state, context['archive'], context['lock'])
     if operation == MACOS_KEYFILE:
         return macos_keyfile_case(case, inputs, identity, state)
     if operation == MACOS_VERACRYPT_PROFILE:

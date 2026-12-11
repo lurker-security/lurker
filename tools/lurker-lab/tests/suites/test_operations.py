@@ -73,6 +73,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
                                                             "storage-option-refusal", "macos-native-guardian",
                                                             "macos-ufs2-rename", "macos-device-policy", "macos-directory-backing",
                                                         "macos-preferences", "macos-directory-storage", "macos-veracrypt-storage", "macos-ext4-storage",
+                                                        "macos-partition-storage",
                                                         "macos-veracrypt-keyfile", "macos-veracrypt-profile", "cli-storage",
                                                             "helper-storage", "sqlite-profile", "macos-desktop-mismatch-policy"})
         with self.assertRaisesRegex(ValueError, "unknown native"):
@@ -84,6 +85,15 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         with patch("lurker_lab.suites.operations.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
+
+    def test_macos_partition_storage_dispatches_with_its_archive_and_lock(self):
+        case = SimpleNamespace(recipe={"operation": "macos-partition-storage"})
+        context = {"inputs": Mock(), "identity": SimpleNamespace(host_id="macos"), "state": {},
+                   "archive": Mock(), "lock": Mock()}
+        with patch("lurker_lab.suites.operations.macos_partition_storage_case") as execute:
+            execute_case(case, context)
+        execute.assert_called_once_with(case, context["inputs"], context["identity"], context["state"],
+                                        context["archive"], context["lock"])
 
     def test_linux_directory_lifecycle_dispatches_with_the_original_lock_and_fixtures(self):
         from lurker_lab.suites.linux_directory_lifecycle import linux_directory_lifecycle_recipe
