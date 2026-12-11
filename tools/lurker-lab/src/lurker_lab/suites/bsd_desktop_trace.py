@@ -9,7 +9,7 @@ import subprocess
 
 from lurker_lab.common.jobs import process_identity
 from lurker_lab.common.records import reject_constant, sha256_file, unique_object
-from . import netbsd_guard, pkg_guard
+from . import netbsd_guard, openbsd_guard, pkg_guard
 from .bundles import load_json
 from .pkg_inputs import administrator_file
 from .pkg_program import administrator_python
@@ -18,9 +18,10 @@ from .pkg_program import administrator_python
 def trace_records(decoded, system='FreeBSD'):
     records = []
     for line in decoded.splitlines():
-        if system == 'DragonFly':
+        if system in {'DragonFly', 'OpenBSD'}:
+            delimiter = ':' if system == 'DragonFly' else '/'
             combined = line.split(maxsplit=4)
-            identity = combined[0].split(':') if combined else []
+            identity = combined[0].split(delimiter) if combined else []
             fields = identity + combined[1:] if len(identity) == 2 else []
         else:
             fields = line.split(maxsplit=5)
@@ -112,6 +113,16 @@ def sysctl_process_executable(pid, system):
     return value.value.decode('ascii')
 
 
+def openbsd_text_matches(decoded, pid, path, inode):
+    lines = decoded.splitlines()
+    if not lines or lines[0].split() != ['USER', 'CMD', 'PID', 'FD', 'MOUNT', 'INUM', 'MODE', 'R/W', 'SZ|DV', 'NAME']:
+        return False
+    entries = [row.split() for row in lines[1:]]
+    matches = [entry for entry in entries if len(entry) == 10 and entry[2:4] == [pid, 'text']
+               and entry[5] == str(inode) and entry[-1] == path]
+    return len(matches) == 1
+
+
 def root_trace():
     """Run through the protected interpreter with a pipe back to the desktop owner."""
     import json
@@ -136,13 +147,15 @@ def root_trace():
         raise ValueError('native desktop owner differs from the machine lock')
     separate = TRACE_SYSTEM != 'FreeBSD'
     netbsd = TRACE_SYSTEM == 'NetBSD'
+    openbsd = TRACE_SYSTEM == 'OpenBSD'
+    base_single = not (netbsd or openbsd)
     bin_root = '/usr/pkg/bin' if netbsd else '/usr/local/bin'
     app = root_path(bin_root + '/lurker-desktop', single=True)
     helper = root_path(bin_root + '/lurker-helper', single=True)
-    ktrace = root_path('/usr/bin/ktrace', single=not netbsd)
-    kdump = root_path('/usr/bin/kdump', single=not netbsd)
-    ps = root_path('/bin/ps', single=not netbsd)
-    shell = root_path('/bin/sh', single=not netbsd)
+    ktrace = root_path('/usr/bin/ktrace', single=base_single)
+    kdump = root_path('/usr/bin/kdump', single=base_single)
+    ps = root_path('/bin/ps', single=base_single)
+    shell = root_path('/bin/sh', single=base_single)
 
     def command(*argv):
         value = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, env=environment, timeout=15)
@@ -156,7 +169,11 @@ def root_trace():
     def verify_application():
         pid = str(data['application'])
         line = command(ps, '-p', pid, '-o', 'ppid=', '-o', 'uid=', '-o', 'lstart=').decode('ascii').strip().split(maxsplit=2)
-        if separate:
+        if openbsd:
+            fstat = root_path('/usr/bin/fstat')
+            files = command(fstat, '-p', pid, app).decode('ascii')
+            executable_matches = openbsd_text_matches(files, pid, str(app), app.stat().st_ino)
+        elif separate:
             executable_matches = sysctl_process_executable(data['application'], TRACE_SYSTEM) == str(app)
         else:
             procstat = root_path('/usr/bin/procstat')
@@ -177,7 +194,7 @@ def root_trace():
     def decode(path):
         if not 0 < path.stat().st_size < limit:
             raise ValueError('native trace exceeds its allowed size')
-        options = () if separate else ('-H',)
+        options = ('-H',) if not separate or openbsd else ()
         return command(kdump, *options, '-f', path).decode('ascii')
 
     try:
@@ -232,12 +249,14 @@ def root_trace():
 def root_source(system):
     if system == 'NetBSD':
         guards = (netbsd_guard.root_path, netbsd_guard.boot_identity, netbsd_guard.guard_owner)
+    elif system == 'OpenBSD':
+        guards = (openbsd_guard.root_path, openbsd_guard.boot_identity, openbsd_guard.guard_owner)
     elif system in {'FreeBSD', 'DragonFly'}:
         guards = (pkg_guard.root_path, pkg_guard.boot_fields, pkg_guard.boot_matches, pkg_guard.guard_owner)
     else:
         raise ValueError('desktop tracing requires a supported native BSD')
     functions = (unique_object, reject_constant, load_json, sha256_file, *guards,
-                 trace_records, trace_interval, separate_trace_interval, sysctl_process_executable, root_trace)
+                 trace_records, trace_interval, separate_trace_interval, sysctl_process_executable, openbsd_text_matches, root_trace)
     return (f'import hashlib,json,sys\nfrom pathlib import Path\nTRACE_SYSTEM={system!r}\n'
             + '\n'.join(inspect.getsource(function) for function in functions)
             + '\nprint(json.dumps(root_trace()), flush=True)\n')
@@ -264,7 +283,7 @@ class BSDDesktopTrace:
             python = netbsd_guard.administrator_python()
         else:
             sudo, _ = administrator_file('/usr/local/bin/sudo')
-            python = administrator_python()
+            python = openbsd_guard.administrator_python() if system == 'OpenBSD' else administrator_python()
         self.process = subprocess.Popen([sudo, '-n', '--', python, '-I', '-S', '-B', '-c', root_source(system)],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.identity = {'pid': self.process.pid, 'signature': process_identity(self.process.pid, 'UTC'), 'signature_tz': 'UTC'}

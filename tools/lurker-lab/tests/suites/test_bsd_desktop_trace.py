@@ -1,6 +1,6 @@
 import unittest
 
-from lurker_lab.suites.bsd_desktop_trace import separate_trace_interval, root_source, trace_interval
+from lurker_lab.suites.bsd_desktop_trace import openbsd_text_matches, root_source, separate_trace_interval, trace_interval
 
 
 def control(shell, helper):
@@ -93,3 +93,24 @@ class DragonFlyDesktopTraceTests(unittest.TestCase):
             separate_trace_interval(before.replace('RET execve 0', 'RET execve -1'), body, after, 413, 'DragonFly')
         with self.assertRaisesRegex(ValueError, 'invalid native trace'):
             separate_trace_interval(before, body.replace('413:2', '413.2'), after, 413, 'DragonFly')
+
+
+class OpenBSDDesktopTraceTests(unittest.TestCase):
+    def test_pid_thread_prefix_and_native_justreturn(self):
+        before = control(411, 412).replace(' 300001 ', '/301 ').replace(' 300002 ', '/302 ').replace('_exit', 'exit')
+        after = control(414, 415).replace(' 300001 ', '/303 ').replace(' 300002 ', '/304 ').replace('_exit', 'exit')
+        body = '413/305 lurker-desktop CALL poll(3)\n413/306 lurker-desktop CALL exit(0)\n'
+        proof = separate_trace_interval(before, body, after, 413, 'OpenBSD')
+        self.assertEqual(proof, {'application_records': 2, 'application_exit_traced': True, 'control_executions': 2})
+        with self.assertRaisesRegex(ValueError, 'original desktop'):
+            separate_trace_interval(before, body + '413/306 lurker-desktop CALL execve(0x1)\n', after, 413, 'OpenBSD')
+
+    def test_fstat_requires_the_exact_text_vnode(self):
+        header = 'USER CMD PID FD MOUNT INUM MODE R/W SZ|DV NAME\n'
+        app = '/usr/local/bin/lurker-desktop'
+        row = f'labqa lurker-desktop 413 text / 121 -r-xr-xr-x r 12768688 {app}\n'
+        self.assertTrue(openbsd_text_matches(header + row, '413', app, 121))
+        for output in (header, header + row.replace('text', '3'), header + row.replace('413', '415'),
+                       header + row.replace('121', '123'), header + row + row):
+            with self.subTest(output=output):
+                self.assertFalse(openbsd_text_matches(output, '413', app, 121))
