@@ -3,11 +3,17 @@
 Run B01–B06 when qualifying a build on each of the eleven hosts. Use the frozen checkout and the selected host recipe.
 Give each case its own receipt. Use the installed release for all subsequent product cases.
 
+## What needs a build
+
+Use the source stages B01–B03 to verify that the committed source compiles and its tests pass. B04 builds the release. B05 makes and verifies the native package from that release. Run B04 and B05 once per target in a build round. B06 tests removal and reinstallation with the same package bytes.
+
+The native package fixes the exact CLI, desktop, helper, and private backends delivered together. Identify those files before a product test starts. For a vault test, create, mount, write, close, reopen, and verify the data. For a fault case, use a separate fixture and verify the committed data after recovery. Both tests use the same release files.
+
 ## Candidate reuse across runs
 
-Build one native release package per candidate and target profile. Install it once for the selected cases on that host. Use the same installed files for ordinary vault cases, failure tests and recovery tests. Give independent cases fresh fixtures. A crash or a full fixture requires recovery of that fixture. A new test attempt or a change to the test script alone does not require a new Lurker build.
+Use one verified native package per candidate and target profile. Share its installation among all selected cases on that host. For later runs, keep the same package and use fresh fixtures for independent cases. A crash or a full fixture can require recovery of that fixture. A new case, a retry, or a change to a test script alone requires zero new Lurker builds.
 
-Storage pilots share a package within one run. The saved-candidate console workflow extends this to later runs. Use the [native reuse acceptance checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) to qualify the workflow on each target.
+Fresh build pilots share a package within one run. The [saved-candidate command](ROUND.md#test-an-existing-candidate) uses the same package in later runs. Use the [native reuse acceptance checks](IMPLEMENTATION_PLAN.md#native-acceptance-for-reuse) to qualify the workflow on each target.
 
 1. Keep the verified native package (or Mac DMG) and its build and installation records outside temporary build and test directories. Record the product commit and tree, target OS release and architecture, build profile and inputs, package SHA-256, and the installed file manifest. Identify the producing run and host. Retain the package when B06 restores the initial installation.
 2. For a later test run, select that package explicitly. Check its bytes against the trusted producing record and the requested product and target. Check the current host and the runtime prerequisites for the selected cases. Record the current suite revision independently. A version string, Git commit or matching CLI alone cannot identify the complete installed release.
