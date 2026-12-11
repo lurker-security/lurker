@@ -58,7 +58,7 @@ B01–B06, S01, E01–E08, three backend variants each for E09 and E10, and two 
 Use `--suite smoke`, or omit `--suite`, for the original eight-case development selection.
 Use `--suite frontend` for the original eight cases plus S02, S05, S08, Linux S06/S07, and BSD S07.
 This gives thirteen cases per Linux host, twelve on each other host. The Mac count includes the S07 policy block.
-S05 checks window lifecycle. Font readability remains unverified. The Mac variant requires a graphical login and Accessibility approval.
+S05 checks window lifecycle and verifies two readable X11 startup lines. The Mac variant requires a graphical login and Accessibility approval. Mac font readability remains open.
 S02 checks the installed helper protocol. S08 checks keyfile and passphrase generation through private capture.
 Linux and BSD S07 check the shipping create form, disabled submission, normal cancellation, and native helper execution absence.
 The shared Mac policy blocks S07 before the desktop starts. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
