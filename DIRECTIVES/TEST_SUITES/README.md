@@ -22,15 +22,15 @@ The selection contains 23 cases per host, including separate backend variants fo
 The physical Mac permits happy paths only; E10 and E11 remain planned and blocked by that policy.
 See [development runs](ROUND.md#development-runs) for the complete console command and exit codes.
 
-Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, Linux and FreeBSD S06, and Linux and BSD S07.
-This selection has thirteen cases on Linux and FreeBSD, and twelve on each other host. The Mac count includes the S07 policy block.
+Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, and Linux and BSD S06 and S07.
+This selection has thirteen cases on Linux and BSD, and twelve on macOS. The Mac count includes the S07 policy block.
 S05 checks window identity, the software renderer, and normal close. The X11 variant also checks the two readable startup lines.
 The Mac case requires an active graphical login and Accessibility approval.
 The Mac variant records font readability as unverified. See [the desktop window contract](DESKTOP_WINDOW.md).
 Linux and BSD S07 check unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
 The shared Mac policy blocks S07 before the desktop starts. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
-Linux and FreeBSD S06 check create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
-See [the desktop storage contract](DESKTOP_STORAGE.md). NetBSD, OpenBSD, DragonFly BSD, and macOS still need S06.
+Linux and BSD S06 check create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
+See [the desktop storage contract](DESKTOP_STORAGE.md). macOS still needs S06.
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
 The capture keeps generated secret values out of logs and reports. The Mac recipe uses happy paths only.
 
@@ -45,8 +45,8 @@ Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced lo
 This selection gives no physical-device qualification credit.
 
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 30 on FreeBSD and NetBSD, and 29 on the remaining hosts.
-The coordinator writes one development round report and eleven host reports for the 357 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 31 on NetBSD, 30 on each other BSD host, and 29 on macOS.
+The coordinator writes one development round report and eleven host reports for the 360 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
