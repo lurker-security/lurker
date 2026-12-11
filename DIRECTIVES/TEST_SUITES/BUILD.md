@@ -5,9 +5,11 @@ Give each case its own receipt. Use the installed release for all subsequent pro
 
 ## What needs a build
 
-Use the source stages B01–B03 to verify that the committed source compiles and its tests pass. B04 builds the release. B05 makes and verifies the native package from that release. Run B04 and B05 once per target in a build round. B06 tests removal and reinstallation with the same package bytes.
+For a fresh build qualification, run the source checks B01–B03. These check compilation, workspace tests, and source scripts. B04 makes one release build per target. B05 makes one native package from that build and verifies its installation. The host shares that installation across all selected product cases. B06 tests removal and reinstallation with the same package bytes after the product cases.
 
-The native package fixes the exact CLI, desktop, helper, and private backends delivered together. Identify those files before a product test starts. For a vault test, create, mount, write, close, reopen, and verify the data. For a fault case, use a separate fixture and verify the committed data after recovery. Both tests use the same release files.
+For an existing release, use the original verified native package. A complete installation includes the CLI, desktop, helper, and private backends required by the package profile. Verify these files before the first product case. A product-only run executes zero source checks, release builds, or package creation commands. It can install the original package once if the host needs it.
+
+For a normal vault case, create a vault, mount it, write data, close it, reopen it, and verify the data. For a full-storage or worker-crash case, start with a separate disposable fixture. Commit known data, apply the fault to that fixture, and verify the committed data after recovery. Keep the release fixed across these cases.
 
 ## Candidate reuse across runs
 
@@ -19,7 +21,7 @@ Fresh build pilots share a package within one run. The [saved-candidate command]
 2. For a later test run, select that package explicitly. Check its bytes against the trusted producing record and the requested product and target. Check the current host and the runtime prerequisites for the selected cases. Record the current suite revision independently. A version string, Git commit or matching CLI alone cannot identify the complete installed release.
 3. Under the host lock, verify an existing installation against the recorded package manifest. Include the CLI, helper, private backends and any other files required by the package profile. Apply the native ownership, permissions and signature checks that protect execution. If installation is needed, use the verified package and the existing native install and restore procedure. Preserve a matching pre-existing installation. Restore any package state changed by the run after the cases release their resources.
 4. If package identity, installed state or target compatibility cannot be verified, stop the affected cases and record the reason. The saved-package worker requires the recorded native OS, release and architecture. On Linux this release is the running kernel release. A verified Arch Linux package can use a different running kernel on the same native Arch architecture. Require its recorded Arch package metadata and check its native runtime dependencies. Record both kernel releases and check the current boot and the kernel capabilities needed by each case. Never substitute a local executable, select a different package, or silently rebuild. Reserve disk space for the operations actually selected. Apply the release-build space estimate only when a release build will run.
-5. Request a fresh build when qualifying a new product revision, target or build configuration, or when testing the build process itself. A test of an existing release continues to identify the exact original package even if a newer compiler is available. Record current runtime or fixture differences when comparing repeat runs.
+5. Request a fresh build when you need a candidate for a new product revision, target or build configuration, or when you need to test the build process itself. If the original package is unavailable, stop the test of that release and recover the verified package. If you choose to build a replacement, record it as a new candidate. A rebuild of the same source can produce different files.
 
 ## Build stages and capacity
 
