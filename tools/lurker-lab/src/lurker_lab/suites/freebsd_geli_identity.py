@@ -32,19 +32,26 @@ def freebsd_geli_identity(content, unit, source_bytes, *, partition=False, encry
             raise ValueError('FreeBSD GELI topology has ambiguous metadata')
         sections[section][name] = value.strip()
     geom, exported, backing = (sections[name] for name in ('geom', 'provider', 'consumer'))
+    # GELI reserves the last backing sector and selects a data key every 2^20 encrypted sectors.
+    # https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli_key_cache.c
+    decrypted_bytes = (source_bytes - 512) // encrypted_sector_bytes * encrypted_sector_bytes
+    data_keys = (decrypted_bytes - 1) // (encrypted_sector_bytes << 20) + 1
     expected = {'State': 'ACTIVE', 'EncryptionAlgorithm': 'AES-XTS', 'KeyLength': '256', 'Version': '7',
-                'UsedKey': '0', 'Flags': 'AUTORESIZE', 'KeysAllocated': '1', 'KeysTotal': '1'}
-    if (set(geom) != set(expected) | {'Crypto'} or any(geom[name] != value for name, value in expected.items())
+                'UsedKey': '0', 'Flags': 'AUTORESIZE', 'KeysTotal': str(data_keys)}
+    cached = geom.get('KeysAllocated', '')
+    if (set(geom) != set(expected) | {'Crypto', 'KeysAllocated'} or any(geom[name] != value for name, value in expected.items())
+            or re.fullmatch(r'0|[1-9][0-9]{0,18}', cached) is None or int(cached) > data_keys
             or geom['Crypto'] not in ('hardware', 'software', 'accelerated software')):
         raise ValueError('FreeBSD GELI provider has a different active encryption profile')
-    # The native eli_mediasize reserves the final backing sector, then rounds
-    # down to a complete encrypted sector. No authenticated-sector overhead is used.
-    # https://github.com/freebsd/freebsd-src/blob/releng/15.1/sys/geom/eli/g_eli.h
-    decrypted_bytes = (source_bytes - 512) // encrypted_sector_bytes * encrypted_sector_bytes
     for record, name, size, sector in ((exported, provider, decrypted_bytes, encrypted_sector_bytes),
                                        (backing, unit, source_bytes, 512)):
-        if set(record) != {'1. Name', 'Mediasize', 'Sectorsize', 'Mode'} or record['1. Name'] != name:
+        required = {'1. Name', 'Mediasize', 'Sectorsize', 'Mode'}
+        stripes = {'Stripesize', 'Stripeoffset'}
+        if set(record) not in (required, required | stripes) or record['1. Name'] != name:
             raise ValueError('FreeBSD GELI topology does not bind one original provider and consumer')
+        if stripes <= record.keys() and any(re.fullmatch(r'0|[1-9][0-9]{0,18}', record[field]) is None
+                                            or int(record[field]) % sector for field in stripes):
+            raise ValueError('FreeBSD GELI stripe values are outside native sector geometry')
         length = re.fullmatch(r'([1-9][0-9]{0,18})(?: \([^()\r\n]{1,64}\))?', record['Mediasize'])
         mode = re.fullmatch(r'r([0-9]{1,9})w([0-9]{1,9})e([0-9]{1,9})', record['Mode'])
         if length is None or int(length[1]) != size or record['Sectorsize'] != str(sector) or mode is None:

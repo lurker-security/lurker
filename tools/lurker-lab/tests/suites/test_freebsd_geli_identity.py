@@ -44,13 +44,15 @@ class FreeBSDGeliIdentityControls(unittest.TestCase):
     def test_open_counts_and_crypto_accelerator_do_not_change_stable_identity(self):
         value = self.observe()
         for text in (LISTING.replace('r0w0e0', 'r1w1e1').replace('Mode: r1w1e1\n', 'Mode: r2w2e2\n'),
-                     LISTING.replace('accelerated software', 'hardware'), LISTING.replace('accelerated software', 'software')):
+                     LISTING.replace('accelerated software', 'hardware'), LISTING.replace('accelerated software', 'software'),
+                     LISTING.replace('KeysAllocated: 1', 'KeysAllocated: 0')):
             self.assertEqual(self.observe(text), value)
 
     def test_guardian_partition_binds_the_original_encrypted_sector_and_extent(self):
         unit, length = 'vtbd1p1', 3221225472
         listing = (LISTING.replace('md0', unit).replace('536870912', str(length))
-                   .replace('536866816', str(length - 512)).replace('Sectorsize: 4096', 'Sectorsize: 512'))
+                   .replace('536866816', str(length - 512)).replace('Sectorsize: 4096', 'Sectorsize: 512')
+                   .replace('KeysTotal: 1', 'KeysTotal: 6'))
         identity = freebsd_geli_identity(listing, unit, length, partition=True)
         self.assertEqual((identity['consumer'], identity['bytes'], identity['sector_bytes']), (unit, length - 512, 512))
         with self.assertRaises(ValueError):
@@ -69,6 +71,19 @@ class FreeBSDGeliIdentityControls(unittest.TestCase):
         with self.assertRaises(ValueError):
             freebsd_geli_identity(listing, unit, length, partition=True, encrypted_sector_bytes=1024)
 
+    def test_large_partition_matches_the_native_derived_keys_and_stripe_fields(self):
+        unit, length = 'vtbd2p1', 6441385472
+        listing = (LISTING.replace('md0', unit).replace('536870912', str(length))
+                   .replace('536866816', '6441381888').replace('KeysTotal: 1', 'KeysTotal: 2')
+                   .replace('KeysAllocated: 1', 'KeysAllocated: 2')
+                   .replace('Sectorsize: 512\n', 'Sectorsize: 512\n   Stripesize: 0\n   Stripeoffset: 1048576\n'))
+        self.assertEqual(freebsd_geli_identity(listing, unit, length, partition=True,
+                                               encrypted_sector_bytes=4096)['bytes'], 6441381888)
+        for old, new in (('KeysTotal: 2', 'KeysTotal: 1'), ('KeysAllocated: 2', 'KeysAllocated: 3'),
+                         ('Stripeoffset: 1048576', 'Stripeoffset: 1048577'), ('Stripesize: 0\n', '')):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                freebsd_geli_identity(listing.replace(old, new), unit, length, partition=True, encrypted_sector_bytes=4096)
+
     def test_wrong_geom_provider_or_consumer_is_refused(self):
         for before, after in (('Geom name: md0.eli', 'Geom name: md1.eli'), ('1. Name: md0.eli', '1. Name: md1.eli'),
                               ('1. Name: md0\n', '1. Name: md1\n')):
@@ -78,7 +93,7 @@ class FreeBSDGeliIdentityControls(unittest.TestCase):
     def test_readonly_inactive_or_changed_encryption_profile_is_refused(self):
         changes = [('State: ACTIVE', 'State: SUSPENDED'), ('AES-XTS', 'AES-CBC'), ('KeyLength: 256', 'KeyLength: 128'),
                    ('Version: 7', 'Version: 6'), ('UsedKey: 0', 'UsedKey: 1'), ('Flags: AUTORESIZE', 'Flags: NONE'),
-                   ('Flags: AUTORESIZE', 'Flags: READ-ONLY, AUTORESIZE'), ('KeysAllocated: 1', 'KeysAllocated: 0'),
+                   ('Flags: AUTORESIZE', 'Flags: READ-ONLY, AUTORESIZE'), ('KeysAllocated: 1', 'KeysAllocated: 2'),
                    ('KeysTotal: 1', 'KeysTotal: 2'), ('accelerated software', 'UNKNOWN'), ('r1w1e1', 'r1w0e1'),
                    ('r1w1e1', 'r0w1e1'), ('r1w1e1', 'r1w1e0')]
         for before, after in changes:
