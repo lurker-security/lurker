@@ -5,15 +5,22 @@ from .macos_images import DEVICE, native_plist
 from .veracrypt_listing import veracrypt_listing
 
 
-def mounted_dos_volume(listing, before, source, target, details, *, filesystem='exfat', include_uuid=False):
+def veracrypt_case_session(listing, before, source, target):
     selected = [row for row in listing if row['source'] == source or row.get('mount') == target]
     if len(selected) != 1 or len(listing) != len(before) + 1 or [row for row in listing if row not in selected] != before:
         raise ValueError('VeraCrypt inventory does not contain just one new test session')
     row = selected[0]
-    parent = row.get('device', '')
-    if (row['source'] != source or row.get('mount') != target or DEVICE.fullmatch(parent) is None
+    if (row['source'] != source or DEVICE.fullmatch(row.get('device', '')) is None
             or row.get('read_only', 'No').lower() != 'no'):
-        raise ValueError('VeraCrypt session does not identify this writable test source and mount')
+        raise ValueError('VeraCrypt session does not identify this writable test source')
+    return row
+
+
+def mounted_dos_volume(listing, before, source, target, details, *, filesystem='exfat', include_uuid=False):
+    row = veracrypt_case_session(listing, before, source, target)
+    if row.get('mount') != target:
+        raise ValueError('VeraCrypt session does not identify this writable test mount')
+    parent = row['device']
     native = native_plist(details)
     device = native.get('DeviceNode', '')
     root = parent.removeprefix('/dev/')
