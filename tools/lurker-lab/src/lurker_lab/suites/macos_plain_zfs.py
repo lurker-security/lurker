@@ -13,7 +13,7 @@ from .linux_zfs_identity import decode_zfs_pool
 from .macos_backing import exact_transport
 from .macos_guard import boot_fields, guard_owner, trusted_path
 from .macos_guardian_evidence import mount_record
-from .macos_image_case import DISKUTIL, image_identity
+from .macos_image_case import image_identity
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .pkg_inputs import administrator_file
 
@@ -214,7 +214,7 @@ class MacPlainZFSImage:
             if row is not None:
                 self.inspect_pool(label + '-mounted', mounted=True, cleanup=cleanup)
                 self.mounted(label + '-owned', cleanup=cleanup)
-                lifecycle.native(label + '-unmount', [lifecycle.sudo, '-n', '--', DISKUTIL, 'unmount', path], cleanup=cleanup)
+                lifecycle.native(label + '-unmount', [lifecycle.sudo, '-n', '--', '/sbin/umount', path], cleanup=cleanup)
             if mount_record(lifecycle.mounts(label + '-table-unmounted', cleanup=cleanup), path) is not None:
                 raise ValueError('plain Mac OpenZFS mount remains active before pool export')
             self.inspect_pool(label + '-unmounted', mounted=False, cleanup=cleanup)
