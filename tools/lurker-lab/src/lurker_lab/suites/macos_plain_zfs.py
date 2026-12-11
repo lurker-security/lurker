@@ -153,13 +153,13 @@ class MacPlainZFSImage:
                                             '/Library/Filesystems/zfs.fs/Contents/Resources/mount_zfs') if Path(path).is_file())
             self.tools = {name: administrator_file(path) for name, path in {
                 'zfs': '/usr/local/zfs/bin/zfs', 'zpool': '/usr/local/zfs/bin/zpool', 'mount_zfs': mount}.items()}
-            sudo, _ = administrator_file(lifecycle.sudo)
-            lifecycle.sudo = sudo
+            # macOS allows the login user to execute system sudo without reading it.
+            lifecycle.sudo = str(trusted_path(lifecycle.sudo))
             self.pools_before = self.pool_inventory('zfs-backing-baseline')
-        except (OSError, StopIteration, ValueError):
+        except (OSError, StopIteration, ValueError) as error:
             if lifecycle.case.retained:
                 raise ValueError('plain Mac OpenZFS prerequisite command did not release')
-            lifecycle.case.block('setup', {'capability': 'native-mac-openzfs'})
+            lifecycle.case.block('setup', {'capability': 'native-mac-openzfs', 'problem': str(error)})
         if self.pool in self.pools_before:
             raise ValueError('plain Mac OpenZFS case pool already exists')
         lifecycle.case.add_evidence('zfs-backing-tools', self.tools)
