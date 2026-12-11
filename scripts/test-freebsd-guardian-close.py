@@ -21,6 +21,7 @@ COMPONENT = Path("/usr/local/sbin/lklfuse-host-guardian")
 REGISTRY = Path("/var/run/lurker-bsd")
 MARKER = b"freebsd-lkl-guardian-5"
 FRAME = 512
+NATIVE_UFS = ("ufs1", "ufs2")
 VERACRYPT_MANIFEST = Path("/usr/local/share/lurker/provenance/veracrypt-bsd/bsd-veracrypt-source.json")
 
 
@@ -280,12 +281,49 @@ def observe_volume(source, target, backend, filesystem, uid, partition=None):
                 "component_sha256": running["component_sha256"], "provider_bytes": running["provider"][2]}
 
 
+def observe_geli_partition(source, target, partition):
+    registry = protected(REGISTRY, directory=True)
+    physical = physical_binding(partition)
+    journal, session = active_session(registry, source, target, "geli", physical)
+    provider = Path(str(source) + ".eli")
+    source_info, device = source.lstat(), provider.lstat()
+    mounted = session["mounted"]
+    fsid = mounted.get("fsid")
+    if (session.get("freebsd_guardian") is not None or session.get("backing") != str(source)
+            or session.get("mapped") != str(provider) or session.get("readonly") is not False
+            or session.get("identity") != {"dev": source_info.st_dev, "ino": source_info.st_ino}
+            or partition["source_identity"] != {"device": source_info.st_dev, "inode": source_info.st_ino, "rdev": source_info.st_rdev}
+            or not all(stat.S_ISCHR(node.st_mode) and node.st_uid == 0 and not node.st_mode & 0o022 for node in (source_info, device))
+            or not isinstance(fsid, list) or len(fsid) != 8 or not all(type(value) is int and 0 <= value <= 255 for value in fsid)
+            or mounted != {"source": str(provider), "target": str(target), "fsid": fsid,
+                           "filesystem": "ufs", "readonly": False}):
+        raise ValueError("GELI session does not own the original UFS partition mount")
+
+    def verify_mount():
+        rows = [line.split() for line in native(["/sbin/mount", "-p"]).decode("utf-8").splitlines()]
+        selected = [row for row in rows if len(row) >= 2 and (row[0] == str(provider) or row[1] == str(target))]
+        if (len(selected) != 1 or len(selected[0]) != 6 or selected[0][:3] != [str(provider), str(target), "ufs"]
+                or set(selected[0][3].split(",")) & {"ro", "rw"} != {"rw"}
+                or target.stat().st_dev != device.st_rdev):
+            raise ValueError("native UFS mount is not the original writable GELI provider")
+
+    verify_mount()
+    geli = native(["/sbin/geom", "eli", "list", provider.name]).decode("utf-8")
+    superblock = native(["/sbin/dumpfs", "-s", str(provider)]).decode("utf-8")
+    verify_mount()
+    if (active_session(registry, source, target, "geli", physical) != (journal, session)
+            or not os.path.samestat(source_info, source.lstat()) or not os.path.samestat(device, provider.lstat())):
+        raise ValueError("native GELI partition changed during filesystem observation")
+    return {"session": session["id"], "provider": str(provider), "mountpoint": str(target), "native_fsid": bytes(fsid).hex(),
+            "mount_device": device.st_rdev, "geom": geli, "superblock": superblock}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--target", required=True, type=Path)
     parser.add_argument("--backend", required=True, choices=("geli", "veracrypt"))
-    parser.add_argument("--filesystem", required=True, choices=("xfs", "btrfs"))
+    parser.add_argument("--filesystem", required=True, choices=("xfs", "btrfs", *NATIVE_UFS))
     parser.add_argument("--action", choices=("create", "mount", "observe", "unmount"), default="unmount")
     parser.add_argument("--partition-claim", type=Path)
     parser.add_argument("--auto-mount", action="store_true")
@@ -300,11 +338,21 @@ def main():
             raise ValueError("guardian target is outside the administrator's test fixture")
         if args.auto_mount and (not args.partition_claim or args.action != "mount"):
             raise ValueError("automatic discovery needs the original partition mount request")
+        native_ufs = args.filesystem in NATIVE_UFS
+        if native_ufs and (not args.partition_claim or args.backend != "geli"):
+            raise ValueError("native UFS requires the original GELI partition claim")
         if args.partition_claim:
             claim, observe = partition_claim(args.partition_claim, parent, args.source, args.backend, args.filesystem, uid)
             if args.action in ("create", "mount"):
                 run_partition_cli(args.action, protected(CLI), args.source, args.target, args.backend,
                                   args.filesystem, uid, claim, observe, auto_mount=args.auto_mount)
+            if native_ufs:
+                proof = observe_geli_partition(args.source, args.target, claim["identity"])
+                if args.action == "unmount":
+                    native([protected(CLI), "unmount", "--type", "geli", "--color=never", args.target], timeout=90)
+                    proof["partition"] = checked_partition(claim, observe)
+                print(json.dumps(proof))
+                return
             if args.action == "observe":
                 print(json.dumps(observe_volume(args.source, args.target, args.backend, args.filesystem, uid, claim["identity"])))
                 return

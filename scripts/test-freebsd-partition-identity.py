@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 UUID = re.compile(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 DATA_TYPES = {"freebsd", "freebsd-ufs", "freebsd-zfs", "linux-data", "ms-basic-data"}
-MIN_BYTES = {"xfs": 512 * 1024**2, "btrfs": 4 * 1024**3}
+MIN_BYTES = {"xfs": 512 * 1024**2, "btrfs": 4 * 1024**3, "ufs1": 512 * 1024**2, "ufs2": 512 * 1024**2}
 
 
 def match_one(items, problem):
