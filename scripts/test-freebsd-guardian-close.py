@@ -147,7 +147,9 @@ def checked_partition(record, observe):
     return actual
 
 
-def run_partition_cli(action, binary, source, target, backend, filesystem, uid, record, observe):
+def run_partition_cli(action, binary, source, target, backend, filesystem, uid, record, observe, *, auto_mount=False):
+    if auto_mount and action != "mount":
+        raise ValueError("automatic discovery is valid only for a checked partition mount")
     if backend == "veracrypt":
         veracrypt_device_flush()
     if action == "create":
@@ -160,7 +162,7 @@ def run_partition_cli(action, binary, source, target, backend, filesystem, uid, 
         options = [str(source), str(target)]
     else:
         raise ValueError("guardian partition wrapper requires create or mount")
-    arguments = [str(binary), action, "--type", backend, "--color=never", *options]
+    arguments = [str(binary), action, "--type", "auto" if auto_mount else backend, "--color=never", *options]
     checked_partition(record, observe)
     os.execv(binary, arguments)
 
@@ -275,7 +277,7 @@ def observe_volume(source, target, backend, filesystem, uid, partition=None):
         return {"session": session["id"], "provider": mounted["source"], "mountpoint": mounted["target"],
                 "native_filesystem": mounted["filesystem"], "readonly": mounted["readonly"],
                 "native_fsid": bytes(mounted["fsid"]).hex(), "filesystem": filesystem, "filesystem_uuid": identifier,
-                "component_sha256": running["component_sha256"]}
+                "component_sha256": running["component_sha256"], "provider_bytes": running["provider"][2]}
 
 
 def main():
@@ -286,6 +288,7 @@ def main():
     parser.add_argument("--filesystem", required=True, choices=("xfs", "btrfs"))
     parser.add_argument("--action", choices=("create", "mount", "observe", "unmount"), default="unmount")
     parser.add_argument("--partition-claim", type=Path)
+    parser.add_argument("--auto-mount", action="store_true")
     args = parser.parse_args()
     try:
         uid = int(os.environ["SUDO_UID"])
@@ -295,11 +298,13 @@ def main():
         root = protected(parent / "scratch", directory=True)
         if args.target.resolve(strict=True) != args.target or not args.target.is_relative_to(root):
             raise ValueError("guardian target is outside the administrator's test fixture")
+        if args.auto_mount and (not args.partition_claim or args.action != "mount"):
+            raise ValueError("automatic discovery needs the original partition mount request")
         if args.partition_claim:
             claim, observe = partition_claim(args.partition_claim, parent, args.source, args.backend, args.filesystem, uid)
             if args.action in ("create", "mount"):
                 run_partition_cli(args.action, protected(CLI), args.source, args.target, args.backend,
-                                  args.filesystem, uid, claim, observe)
+                                  args.filesystem, uid, claim, observe, auto_mount=args.auto_mount)
             if args.action == "observe":
                 print(json.dumps(observe_volume(args.source, args.target, args.backend, args.filesystem, uid, claim["identity"])))
                 return

@@ -136,3 +136,19 @@ class GuardianCloseTests(unittest.TestCase):
             RUN_PARTITION("create", binary, source, target, "veracrypt", "xfs", 501, claim, observe)
             execv.assert_called_once_with(binary, [str(binary), "create", "--type", "veracrypt", "--color=never",
                                                    "--filesystem", "xfs", "--force", str(source)])
+
+    def test_partition_auto_mount_keeps_the_original_guarded_assignment(self):
+        identity = {"source": "/dev/vtbd1p1", "offset_bytes": 2048}
+        claim = {"identity": identity, "assignment": {"serial": "test-disk"}, "filesystem": "xfs"}
+        binary, source, target = map(Path, ("/usr/local/bin/lurker", identity["source"], "/owned/scratch/mount"))
+        directory = SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=501)
+        observe = Mock(return_value=identity | {"offset_bytes": 4096})
+        with (patch.object(Path, "lstat", return_value=directory), patch.object(Path, "iterdir", return_value=iter(())),
+              patch("os.path.ismount", return_value=False), patch("os.execv") as execv):
+            with self.assertRaisesRegex(ValueError, "partition changed"):
+                RUN_PARTITION("mount", binary, source, target, "geli", "xfs", 501, claim, observe, auto_mount=True)
+            execv.assert_not_called()
+            observe.return_value = identity
+            RUN_PARTITION("mount", binary, source, target, "geli", "xfs", 501, claim, observe, auto_mount=True)
+            execv.assert_called_once_with(binary, [str(binary), "mount", "--type", "auto", "--color=never",
+                                                   str(source), str(target)])
