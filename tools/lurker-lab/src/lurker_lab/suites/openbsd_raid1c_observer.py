@@ -1,4 +1,4 @@
-"""Bind the two original RAID1C members to the mounted OpenBSD FFSv2 device."""
+"""Bind the original RAID1C members to the mounted OpenBSD FFS device."""
 
 import inspect
 import os
@@ -9,8 +9,8 @@ import subprocess
 
 from .linux_loop_identity import storage_source_record
 from .mount_paths import open_mount_directory
-from .openbsd_crypto_devices import (FFS2_OFFSET, SUPERBLOCK_SIZE, ffs2_identity, node_identity, raw_ffs2_identity,
-                                     raw_node, vnode_backing_identity)
+from .openbsd_crypto_devices import (FFS1_OFFSET, FFS2_OFFSET, SUPERBLOCK_SIZE, ffs1_identity, ffs2_identity,
+                                     node_identity, raw_ffs1_identity, raw_ffs2_identity, raw_node, vnode_backing_identity)
 from .openbsd_guard import root_path
 from .openbsd_mount import administrator_mount_source, observe_openbsd_mount
 
@@ -44,13 +44,14 @@ def raid1c_status(output, disk, *, degraded=False):
     return {'disk': disk, 'volume_bytes': volume_bytes, 'members': result}
 
 
-def observe_raid1c(request):
-    if not isinstance(request, dict) or set(request) != {'schema', 'lock', 'path', 'members'}:
+def observe_raid1c(request, *, filesystem='ufs2'):
+    if (filesystem not in {'ufs1', 'ufs2'} or not isinstance(request, dict)
+            or set(request) != {'schema', 'lock', 'path', 'members'}):
         raise ValueError('RAID1C observation requires an exact native fixture')
     members = request['members']
     path = request['path']
-    scope = re.fullmatch(r'/tmp/lurker-(o0[12]|v0[4569])-[a-z0-9_]{8}/mnt', path) if isinstance(path, str) else None
-    if scope is None or not isinstance(members, dict):
+    scope = re.fullmatch(r'/tmp/lurker-(o0[12]|v0[14569])-[a-z0-9_]{8}/mnt', path) if isinstance(path, str) else None
+    if scope is None or (filesystem == 'ufs1' and scope[1] != 'v01') or not isinstance(members, dict):
         raise ValueError('RAID1C observation requires its private test mount and member pair')
     degraded = scope[1] == 'o02' and len(members) == 1
     if (degraded and set(members) not in ({'0'}, {'1'})) or (not degraded and set(members) != {'0', '1'}):
@@ -61,7 +62,7 @@ def observe_raid1c(request):
     source = re.fullmatch(r'/dev/(sd(?:0|[1-9][0-9]{0,4}))a', mount['source'])
     if (source is None or mount['filesystem'] != 'ffs' or mount['readonly'] is not False
             or mount['root']['uid'] != owner['uid']):
-        raise ValueError('RAID1C requires the original writable login-user FFSv2 mount')
+        raise ValueError('RAID1C requires the original writable login-user FFS mount')
     disk = source[1]
     block = os.lstat(mount['source'])
     if (not stat.S_ISBLK(block.st_mode) or block.st_uid != 0 or block.st_mode & 0o022
@@ -105,28 +106,32 @@ def observe_raid1c(request):
         return chain | {'vnodes': natives, **({'degraded': True} if degraded else {})}
 
     chain = native_chain()
-    filesystem = raw_ffs2_identity(disk, block.st_rdev)
-    if (not 0 < filesystem['filesystem_bytes'] <= chain['volume_bytes']
+    read_superblock = raw_ffs1_identity if filesystem == 'ufs1' else raw_ffs2_identity
+    facts = read_superblock(disk, block.st_rdev)
+    if (not 0 < facts['filesystem_bytes'] <= chain['volume_bytes']
             or observe_openbsd_mount(mount_request) != mount or native_chain() != chain
             or node_identity(os.lstat(mount['source'])) != node_identity(block)):
         raise ValueError('RAID1C native volume, filesystem or members changed during observation')
-    return {'mount': mount, 'filesystem': filesystem, 'array': chain}
+    return {'mount': mount, 'filesystem': facts, 'array': chain}
 
 
-def administrator_raid1c_observer_source():
+def administrator_raid1c_observer_source(filesystem='ufs2'):
+    if filesystem not in {'ufs1', 'ufs2'}:
+        raise ValueError('RAID1C observer requires an assigned native FFS version')
     source = administrator_mount_source().rsplit('\ntry:\n', 1)[0] + '\n'
     source += ('from contextlib import contextmanager\nfrom pathlib import Path\n'
                'import os,platform,re,stat,struct,subprocess,fcntl\n'
-               f'FFS2_OFFSET={FFS2_OFFSET}\nSUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\n'
+               f'FFS1_OFFSET={FFS1_OFFSET}\nFFS2_OFFSET={FFS2_OFFSET}\nSUPERBLOCK_SIZE={SUPERBLOCK_SIZE}\nFILESYSTEM={filesystem!r}\n'
                'VND_QUERY=struct.Struct("@1024siIQ")\nVNDIOCGET=0xc0000000 | (VND_QUERY.size << 16) | (ord("F") << 8) | 3\n')
-    functions = (storage_source_record, node_identity, raw_node, vnode_backing_identity, ffs2_identity, raw_ffs2_identity,
+    functions = (storage_source_record, node_identity, raw_node, vnode_backing_identity, ffs1_identity, ffs2_identity,
+                 raw_ffs1_identity, raw_ffs2_identity,
                  raid1c_status, observe_raid1c)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
 try:
  raw=sys.stdin.buffer.read(16385)
  if len(raw)>16384:raise ValueError('RAID1C observation request exceeds its bound')
- print(json.dumps(observe_raid1c(load_json(raw)),sort_keys=True,allow_nan=False),flush=True)
+ print(json.dumps(observe_raid1c(load_json(raw),filesystem=FILESYSTEM),sort_keys=True,allow_nan=False),flush=True)
 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
  raise SystemExit(1)
 '''
