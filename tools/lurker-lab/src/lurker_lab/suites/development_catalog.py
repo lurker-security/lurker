@@ -31,6 +31,7 @@ from .desktop_mismatch_recipe import desktop_mismatch_recipe, macos_desktop_mism
 from .desktop_storage_recipe import desktop_handoff_recipe, desktop_storage_recipe
 from .dragonfly_abi import dragonfly_abi_recipe
 from .dragonfly_fat32_case import dragonfly_fat32_recipe
+from .dragonfly_luks1_partition_case import dragonfly_luks1_partition_recipe
 from .dragonfly_go_replacement import dragonfly_go_replacement_recipe
 from .bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_recipe, dragonfly_veracrypt_lifecycle_recipe
 from .dragonfly_luks1_recipe import CREDENTIALS as DRAGONFLY_LUKS1_CREDENTIALS, dragonfly_luks1_profile_recipe
@@ -391,6 +392,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                               dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
         if suite == 'dragonfly-device':
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=True) for identifier in ('V01', 'Y02'))
+            additions.extend(dragonfly_luks1_partition_recipe(filesystem) for filesystem in ('ufs1', 'hammer2'))
             additions.append(bsd_file_lifecycle_recipe(host, filesystem='hammer2'))
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, filesystem='ufs1', assigned=assigned)
                              for assigned in (False, True))

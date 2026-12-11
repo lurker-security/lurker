@@ -40,6 +40,7 @@ from .dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT, dra
 from .bsd_veracrypt_lifecycle import bsd_veracrypt_lifecycle_case
 from .dragonfly_partition_case import dragonfly_partition_case
 from .dragonfly_luks1_case import dragonfly_luks1_profile_case
+from .dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION, dragonfly_luks1_partition_case
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .linux_smoke import cli_smoke
 from .macos_release import build_macos
@@ -135,7 +136,8 @@ def supported_operations(host_id):
     if host_id in BSD_VERACRYPT_PROFILE_HOSTS:
         result.add(BSD_VERACRYPT_PROFILE)
     if host_id == "dragonflybsd":
-        result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_GO_REPLACEMENT, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_PREFERENCES,
+        result.update({DRAGONFLY_GO_ABI, DRAGONFLY_FAT32, DRAGONFLY_GO_REPLACEMENT, DRAGONFLY_LUKS1_PROFILE,
+                       DRAGONFLY_LUKS1_PARTITION, DRAGONFLY_PREFERENCES,
                        'cli-storage', 'helper-storage', 'sqlite-profile'})
     result.update({"package-install", "package-cycle", "cli-smoke", "helper-smoke", "credential-smoke"})
     result.add("macos-desktop-smoke" if host_id == "macos" else "desktop-smoke")
@@ -194,6 +196,9 @@ def execute_case(case, context):
         return dragonfly_go_replacement_case(case, inputs, identity, state, context['lock'])
     if operation == DRAGONFLY_LUKS1_PROFILE:
         return dragonfly_luks1_profile_case(case, inputs, identity, state, context["lock"])
+    if operation == DRAGONFLY_LUKS1_PARTITION:
+        return dragonfly_luks1_partition_case(case, inputs, identity, state, context['archive'], context['lock'],
+                                              context.get('assigned_devices', ()))
     if operation == DRAGONFLY_PREFERENCES:
         return dragonfly_preferences_case(case, inputs, identity, state, context['lock'], context.get('archive'),
                                           assignments=context.get('assigned_devices', ()))

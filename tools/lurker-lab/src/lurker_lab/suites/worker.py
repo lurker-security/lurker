@@ -26,6 +26,7 @@ from .catalog import LINUX, qualification_catalog
 from .development_catalog import CATALOG_SUITES, development_catalog
 from .dragonfly_abi import OPERATION as DRAGONFLY_GO_ABI
 from .dragonfly_fat32_case import OPERATION as DRAGONFLY_FAT32
+from .dragonfly_luks1_partition_case import OPERATION as DRAGONFLY_LUKS1_PARTITION
 from .dragonfly_go_replacement import OPERATION as DRAGONFLY_GO_REPLACEMENT
 from .dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from .freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
@@ -99,7 +100,7 @@ def required_capabilities(recipe):
     if recipe['operation'] in {'bsd-veracrypt-keyfile', 'bsd-veracrypt-refusal', 'bsd-veracrypt-profile'}:
         return {'freebsd': {'fuse.device-access'}, 'openbsd': {'setting.openbsd.memory-maps'},
                 'dragonflybsd': {'setting.dragonfly.device-mapper'}}[recipe['host']]
-    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE}:
+    if recipe['operation'] in {DRAGONFLY_FAT32, DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION}:
         return {'setting.dragonfly.device-mapper'}
     if recipe['operation'] == DRAGONFLY_GO_REPLACEMENT:
         return {'fuse.device-access', 'setting.dragonfly.stock-fuse'}
@@ -209,7 +210,7 @@ def required_tools(recipe):
                      "macos-directory-storage", "macos-veracrypt-storage", "macos-preferences",
                      "sqlite-profile", "freebsd-preferences", "linux-ufs1-file", "debian-ufs2-helper", "fedora-ufs2-namespace",
                      "linux-ufs2-namespace", "netbsd-cryfs-mapping", "netbsd-preferences", "netbsd-cgd-partition", "openbsd-preferences",
-                     "dragonfly-preferences", DRAGONFLY_LUKS1_PROFILE, OPENBSD_SOFTRAID_METADATA}:
+                     "dragonfly-preferences", DRAGONFLY_LUKS1_PROFILE, DRAGONFLY_LUKS1_PARTITION, OPENBSD_SOFTRAID_METADATA}:
         return {"python", "cc"}
     if operation == 'file-truncated' and recipe['host'] == 'macos':
         return {'python'}

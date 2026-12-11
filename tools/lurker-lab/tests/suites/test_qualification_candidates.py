@@ -371,7 +371,7 @@ class QualificationCandidateTests(unittest.TestCase):
         device = file['key'].replace('/inner/file/', '/inner/device/')
         self.assertIn('1 DragonFly Y02 HAMMER2 routes, starting with ' + device, other_qualification_gaps(rows))
         catalog, partitions = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
-        assigned = [row for row in partitions if row['id'] in {'V01', 'Y02'} and '/hammer2/inner/device/' in row['key']]
+        assigned = [row for row in partitions if row['id'] in {'V01', 'Y02'} and '/veracrypt/hammer2/inner/device/' in row['key']]
         self.assertEqual([row['key'] for row in assigned], [device.replace('/Y02/', '/V01/'), device])
         for row in assigned:
             recipe = catalog['recipes'][row['recipe_sha256']]
@@ -396,6 +396,28 @@ class QualificationCandidateTests(unittest.TestCase):
             checks = row['assertions']
             self.assertLess(checks.index('plain-hammer2-backing'), checks.index('create-exit'))
             self.assertLess(checks.index('verify-detached'), checks.index('plain-hammer2-retired'))
+
+    def test_dragonfly_luks1_partition_requires_the_assignment_and_original_mappings(self):
+        catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
+        prefix = 'dragonflybsd/V01/luks1/'
+        suffix = '/inner/device/mixed/cli/passphrase/aes/default'
+        routes = {row['key']: row for row in rows if row['key'].startswith(prefix) and '/inner/device/' in row['key']}
+        self.assertEqual(set(routes), {prefix + filesystem + suffix for filesystem in ('ufs1', 'hammer2')})
+        self.assertTrue(set(routes) <= set(storage_scope_keys('dragonflybsd')))
+        _, file_rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')
+        self.assertFalse(set(routes) & {row['key'] for row in file_rows})
+        for row in routes.values():
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
+            self.assertEqual(recipe['operation'], 'dragonfly-luks1-partition')
+            self.assertEqual(required_capabilities(recipe), {'setting.dragonfly.device-mapper'})
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            expected = ('assigned-partition-admitted', 'create-exit', 'original-luks1-metadata-bound',
+                        'write-original-partition-mounted', 'namespace-create-file', 'write-partition-released',
+                        'verify-original-partition-mounted', 'bsd-unrelated-access-denied',
+                        'verify-partition-released', 'native-inventory-restored', 'cleanup-complete')
+            positions = [row['assertions'].index(check) for check in expected]
+            self.assertEqual(sorted(positions), positions)
 
     def test_dragonfly_veracrypt_ufs1_runs_on_both_sources_in_one_package_cycle(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='dragonfly-device')
