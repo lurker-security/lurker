@@ -22,13 +22,13 @@ The selection contains 23 cases per host, including separate backend variants fo
 The physical Mac permits happy paths only; E10 and E11 remain planned and blocked by that policy.
 See [development runs](ROUND.md#development-runs) for the complete console command and exit codes.
 
-Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, Linux S06/S07, and S07 on FreeBSD, NetBSD, and DragonFly BSD.
-This selection has thirteen cases per Linux host, twelve on FreeBSD, NetBSD, DragonFly BSD, and the shared Mac, and eleven on OpenBSD. The Mac count includes the S07 policy block.
+Select `lurker-test pilot --suite frontend` for the original eight cases plus S02, S05, S08, Linux S06/S07, and BSD S07.
+This selection has thirteen cases per Linux host, twelve on each other host. The Mac count includes the S07 policy block.
 S05 checks window identity, the software renderer, and normal close.
 The Mac case requires an active graphical login and Accessibility approval.
 The development variants record font readability as unverified. See [the desktop window contract](DESKTOP_WINDOW.md).
-Linux, FreeBSD, NetBSD, and DragonFly BSD S07 check unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
-The shared Mac policy blocks S07 before the desktop starts. S07 on OpenBSD remains open. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
+Linux and BSD S07 check unequal password confirmation, disabled submission, normal cancellation, and absence of another helper execution.
+The shared Mac policy blocks S07 before the desktop starts. See [the mismatch contract](DESKTOP_CREATE_MISMATCH.md).
 Linux S06 checks create, three desktop unlock/use/lock cycles, mounted payloads, helper executions, and native release.
 See [the Linux desktop storage contract](DESKTOP_STORAGE.md). Non-Linux S06 remains unavailable.
 S08 checks a private 32-byte keyfile, passphrase format, and preservation of an existing keyfile on VMs.
@@ -45,8 +45,8 @@ Verify APFS, UFS2, HAMMER2, and ZFS file requests separately. Verify a forced lo
 This selection gives no physical-device qualification credit.
 
 Use `lurker-test pilot --host all --suite implemented` with the site, repository, and commit options
-to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 30 on NetBSD, 29 on FreeBSD, DragonFly BSD, and macOS, and 28 on OpenBSD.
-The coordinator writes one development round report and eleven host reports for the 355 planned keys.
+to run the combined selection on all eleven hosts. One build and install serves 35 cases per Linux host, 30 on NetBSD, and 29 on the remaining hosts.
+The coordinator writes one development round report and eleven host reports for the 356 planned keys.
 See [development runs](ROUND.md#development-runs) for the complete command.
 
 The full qualification catalog is incomplete. The `run` command refuses dispatch until that catalog is complete.
@@ -80,7 +80,7 @@ Complete filesystem, device, desktop, recovery, and native platform cases remain
 | [Installed helper contract](HELPER_SMOKE.md) | S02 native protocol fields, invalid-request refusal, inventory, and physical Mac policy. |
 | [Installed desktop window](DESKTOP_WINDOW.md) | S05 development window identity, software renderer, normal close, and cleanup. Font readability remains unverified. |
 | [Scripted desktop input](DESKTOP_INPUT.md) | Fixed native X11 input commands, private typed stdin, and S06/S07 acceptance boundaries. |
-| [Create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux, FreeBSD, NetBSD, and DragonFly BSD S07 input, control states, helper execution observation, normal cancellation, and cleanup. |
+| [Create-form mismatch control](DESKTOP_CREATE_MISMATCH.md) | Linux and BSD S07 input, control states, helper execution observation, normal cancellation, and cleanup. |
 | [Linux Manage controls](DESKTOP_MANAGE.md) | Fixed volume-row and button states for S06 input. |
 | [Linux desktop storage](DESKTOP_STORAGE.md) | Installed S06 create, unlock, mounted payload, lock, helper, and final release checks. |
 | [Individual file encryption](FILE_CRYPTO.md) | E01–E11. Check age, GnuPG and OpenSSL CMS. |
