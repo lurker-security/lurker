@@ -15,13 +15,15 @@ Test each with password and binary keyfile. The other directory engines use pass
 PEFS on HAMMER2 requires a compatible plaintext mountpoint. Exclude ZFS as its plaintext mountpoint.
 Use the external HAMMER2 port and a private single-device disk-leaf ZFS pool for their respective cases.
 
-The native GELI UFS1 control formatted a private memory disk with the FreeBSD `newfs` command. It verified the original 536,866,816-byte decrypted provider, 4,096-byte fragments, and one persistent filesystem ID. Normal detach removed the GELI and memory disk providers. This control verifies the observer. The installed V01 file cases still require native results for UFS1.
+The native GELI UFS1 control formatted a private memory disk with the FreeBSD `newfs` command. It verified the original 536,866,816-byte decrypted provider, 4,096-byte fragments, and one persistent filesystem ID. Normal detach removed the GELI and memory disk providers. This control verifies the observer.
 
 Stock FreeBSD file pilot `pilot-20261210T233556Z-42d09929` used product `ff6bfb9f` and suite `f740de24`. All ten cases passed. The two V01 cases verified the original UFS2 filesystem in separate GELI and VeraCrypt files. Both completed the namespace actions and verified the five final file hashes. B06 restored the package state and the host released its lock. Offline replay reproduced all seven report files.
 
 Stock FreeBSD file pilot `pilot-20261211T001706Z-70f87e6c` used the same product and suite `cdb02d67`. Nine cases passed, including GELI UFS1. The other three storage cases moved the file successfully, then failed before removal because the stored change time had advanced. The inode, modification time, ownership, mode and bytes matched. B06 restored the package state. The host released its lock, and offline replay reproduced all seven report files.
 
-A stock host control reproduced the delay on plain UFS1 and UFS2 with soft updates. Each filesystem showed one delayed change in 100 moves. Suite `9f7d7ddc` checks the moved file again before removal if only its change time advances. It still requires a stable inode, modification time, permissions, link count and contents. The installed repeat remains open.
+A stock host control reproduced the delay on plain UFS1 and UFS2 with soft updates. Each filesystem showed one delayed change in 100 moves. Suite `9f7d7ddc` checks the moved file again before removal if only its change time advances. It still requires a stable inode, modification time, permissions, link count and contents.
+
+Stock FreeBSD repeat `pilot-20261211T010024Z-75b20ac4` used the same product and suite `9f7d7ddc`. Both UFS1 cases passed. Both UFS2 cases stopped before the cross-parent move. The change time from the preceding rename advanced after the suite recorded it. The other file fields and digest matched. B06 restored the package. All four fixtures closed, the host released its lock, and offline replay reproduced all seven report files. Suite `40706b2a` also checks for this advance before a second rename of the same file. The updated suite still needs native results.
 
 | ID | Procedure | Required result |
 | --- | --- | --- |
