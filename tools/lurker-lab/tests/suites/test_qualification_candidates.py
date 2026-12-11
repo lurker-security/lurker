@@ -734,13 +734,13 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertEqual(catalog['kind'], 'bsd-directory-storage-pilot')
         routes = [row for row in rows if row['id'] == 'V02']
         self.assertEqual({host: sum(row['host'] == host for row in routes) for host in hosts},
-                         {'dragonflybsd': 12, 'freebsd': 14, 'netbsd': 3, 'openbsd': 3})
+                         {'dragonflybsd': 15, 'freebsd': 14, 'netbsd': 3, 'openbsd': 3})
         self.assertEqual({row['key'] for row in routes if row['host'] == 'freebsd'}, {
             key for key in storage_scope_keys('freebsd') if '/V02/' in key and key.split('/')[3] in {'ufs1', 'ufs2', 'exfat', 'ntfs'}
         })
         self.assertEqual({row['key'] for row in routes if row['host'] == 'dragonflybsd'}, {
             key for key in storage_scope_keys('dragonflybsd') if '/V02/' in key and '/file-backed-dir/' in key
-            and key.split('/')[3] in {'ufs1', 'hammer2', 'exfat', 'ntfs'}
+            and key.split('/')[3] in {'ufs1', 'hammer2', 'exfat', 'ext4', 'ntfs'}
         })
         [netbsd_ntfs] = [row for row in routes if row['host'] == 'netbsd' and '/ntfs/' in row['key']]
         ntfs_recipe = catalog['recipes'][netbsd_ntfs['recipe_sha256']]
@@ -761,7 +761,7 @@ class QualificationCandidateTests(unittest.TestCase):
                 self.assertEqual(catalog['recipes'][row['recipe_sha256']]['parameters']['filesystem'], 'ufs1')
                 self.assertIn('plain-ufs1-backing', steps)
                 self.assertIn('plain-ufs1-retired', steps)
-            if row['host'] == 'dragonflybsd' and (filesystem := row['key'].split('/')[3]) in {'exfat', 'ntfs'}:
+            if row['host'] == 'dragonflybsd' and (filesystem := row['key'].split('/')[3]) in {'exfat', 'ext4', 'ntfs'}:
                 recipe = catalog['recipes'][row['recipe_sha256']]
                 self.assertEqual(recipe['parameters']['filesystem'], filesystem)
                 self.assertEqual(required_capabilities(recipe), {'fuse.device-access', 'setting.dragonfly.stock-fuse'})

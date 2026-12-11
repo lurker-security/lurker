@@ -16,6 +16,7 @@ from .dragonfly_ufs1_identity import dragonfly_ufs1_identity
 from .dragonfly_vnode_identity import decode_dragonfly_vnode, dragonfly_vnode_identity, read_dragonfly_vnode
 from .freebsd_state import parse_mounts
 from .linux_exfat_identity import decode_exfat_boot_sector
+from .linux_ext4_identity import decode_ext4_superblock
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
 from .linux_ntfs_identity import decode_ntfs_boot_sector
@@ -59,6 +60,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
     base = Path(DRAGONFLY_PLAIN_HAMMER2_BASE) / transaction
     hammer2 = filesystem == 'hammer2'
     fuse = filesystem in DRAGONFLY_PLAIN_FUSE
+    synthetic_owner = filesystem in ('exfat', 'ntfs')
     image_bytes = HAMMER2_IMAGE_BYTES if hammer2 else UFS1_IMAGE_BYTES
     mount_type = {'hammer2': 'hammer2', 'ufs1': 'ufs'}.get(filesystem, 'fuse')
     suffix = '@DATA' if hammer2 else ''
@@ -150,9 +152,11 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
             if binding() != original or mount() != current:
                 raise ValueError('DragonFly backing changed during its native observation')
             root = mount_root_metadata(backing.lstat())
-            if fuse and (root != live['root'] or (root['uid'], root['gid'], root['mode']) != (owner['uid'], gid, 0o40700)):
+            if fuse and root != live['root']:
+                raise ValueError('DragonFly backing root differs from the native FUSE descriptor')
+            if synthetic_owner and (root['uid'], root['gid'], root['mode']) != (owner['uid'], gid, 0o40700):
                 raise ValueError('DragonFly FUSE backing root is not private to the assigned login')
-            if not fuse and (root['uid'] != 0 or root['mode'] != 0o40755):
+            if not synthetic_owner and (root['uid'] != 0 or root['mode'] != 0o40755):
                 raise ValueError('DragonFly backing root owner or mode changed')
             return {'vnode': original, 'mount': current, 'root': root, 'superblock': superblock, **evidence}
 
@@ -168,7 +172,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
                     os.ftruncate(stream.fileno(), image_bytes)
                     os.fsync(stream.fileno())
                 if fuse:
-                    formatter, driver = DRAGONFLY_PLAIN_FUSE[filesystem]
+                    formatter, _ = DRAGONFLY_PLAIN_FUSE[filesystem]
                     root_path(formatter[0])
                     if query([*formatter, str(image)])['exit'] != 0:
                         raise ValueError('Format of the DragonFly FUSE backing image failed')
@@ -204,7 +208,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
             if binding() != original:
                 raise ValueError('DragonFly vnode changed before mounting the plain backing')
             if fuse:
-                mount_dragonfly_plain_fuse(log, driver, device, backing, label, options)
+                mount_dragonfly_plain_fuse(log, filesystem, device, backing, label, options)
             else:
                 native(['/sbin/mount', '-t', mount_type, device + suffix, str(backing)])
         else:
@@ -273,7 +277,7 @@ def dragonfly_plain_backing_operation(request, *, filesystem='hammer2'):
             if action == 'prepare':
                 for path in (directory, payload):
                     path.mkdir(mode=0o700)
-                    if path == payload or not fuse:
+                    if path == payload or not synthetic_owner:
                         os.chown(path, owner['uid'], gid)
                         path.chmod(0o700)
             data, plain = (mount_root_metadata(path.lstat()) for path in (directory, payload))
@@ -305,7 +309,7 @@ def administrator_dragonfly_plain_backing_source(filesystem='hammer2'):
                  parse_mounts, parse_disks, mount_unescape, storage_source_record, mount_root_metadata, open_mount_directory,
                  dragonfly_storage_read, read_dragonfly_vnode, decode_dragonfly_vnode, dragonfly_vnode_identity,
                  dragonfly_data_fsid, dragonfly_ufs1_identity, read_dragonfly_mount, decode_exfat_boot_sector,
-                 decode_ntfs_boot_sector, dragonfly_plain_fuse_identity, verify_dragonfly_plain_fuse_label,
+                 decode_ext4_superblock, decode_ntfs_boot_sector, dragonfly_plain_fuse_identity, verify_dragonfly_plain_fuse_label,
                  mount_dragonfly_plain_fuse, dragonfly_plain_backing_operation)
     source += '\n'.join(inspect.getsource(function) for function in functions)
     source += '''
