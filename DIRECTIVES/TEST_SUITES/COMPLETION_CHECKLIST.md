@@ -95,6 +95,8 @@ Stock Arch Linux passed L07 and S01 in `pilot-20261211T192057Z-942a7a21` with su
 
 Stock NetBSD passed S03, S04, and the window-only S05 in `pilot-20261211T191734Z-7c5701cd` with suite `ad0c7b11`. The pilot used the original TGZ for product `29af1edf`, ran zero build cases, and restored the initial package state. Offline replay verified its report. Full S05 remains open.
 
+Stock Debian built one DEB for product `782f51a6` in `pilot-20261211T184810Z-17fa163d` with suite `b2354044`. S03 and S04 passed in that pilot. Suite `32dfbbbb` then installed the saved DEB, passed S03 and R01, and restored package absence in `pilot-20261211T191958Z-f0e2ad7b`. It passed a single S03 retry in `pilot-20261211T192331Z-9018ec82`. It also verified a matching installation in place and passed S03 in `pilot-20261211T192746Z-c4951788`. All three later plans used the original DEB digest and included zero build cases. The full eleven-host reuse item stays open.
+
 The following pilots passed B01–B06, S01, and E01. Use each round's package and cleanup records for the full evidence.
 
 | Host | Pilot | Product | Suite |
