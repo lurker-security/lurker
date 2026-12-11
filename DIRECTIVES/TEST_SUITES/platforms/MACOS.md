@@ -82,7 +82,7 @@ Pilot `pilot-20261211T024149Z-221b6bf9` used the same product and suite `9eb4c4e
 
 ## V02 directory storage pilot
 
-The `--suite macos-storage` selection runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, exFAT, UFS2, and NTFS. The suite creates a separate plain backing image for each case. It uses the native APFS tools, macFUSE for ext4, exFAT, and UFS2, or TT NTFS FSKit for NTFS. Use local FUSE-T FSKit for the plaintext mount.
+The `--suite macos-storage` selection runs gocryptfs, CryFS, and Cryptomator on APFS, ext4, exFAT, UFS2, NTFS, and ZFS. The suite creates a separate plain backing image for each case. It uses the native APFS tools, macFUSE for ext4, exFAT, and UFS2, TT NTFS FSKit for NTFS, and native OpenZFS for ZFS. Use local FUSE-T FSKit for the plaintext mount.
 
 Run the write, namespace, append, final hash, and access checks in the installed vault. Close the plaintext vault between opens. Keep the plain backing mounted and verify its identity through every open and close. After the final close, detach the backing image or release its driver. Verify the original disk and mount inventories and restore the package state.
 
@@ -100,6 +100,8 @@ The older suite also reproduced both V01 prerequisite errors described above. Ei
 Standing control `macos-plain-ufs2-control.EXW7KjVT` created a private 64 MiB image with `ufs2tool`. The login wrote a file, closed the mount, and read the original bytes after reopen. The UFS2 filesystem ID stayed the same. The driver exited after each normal close and the host released its lock. The three installed UFS2 backing cases require native package results.
 
 Standing control `macos-ntfs-adapter-control.wXpsrd0e` used the NTFS fixture code with a private 64 MiB image. The login wrote, renamed, and read a file. The boot sector serial, FSKit mount ID, and native volume UUID matched before and after the write. The driver's ownership policy reported mode `0755` for the backing data directory. The enclosing case directory was private. The control unmounted and detached the image, restored the disk and mount inventories, and released its lock. The three installed NTFS backing cases require native package results.
+
+For ZFS, supply the [native OpenZFS utilities and driver](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md). The suite creates one pool on a private 256 MiB regular file. It checks the pool GUID, dataset GUID, sole backing file, and writable legacy mount. The case uses a caller-owned data directory. After it closes the vault, it unmounts the backing and exports the original pool. The fixture control and the three installed ZFS backing cases require native results.
 
 ## M05 console pilot
 
