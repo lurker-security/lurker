@@ -21,7 +21,7 @@ from .linux_plain_btrfs import DIRECTORY_FILESYSTEMS as DIRECTORY_BACKINGS
 from .freebsd_fuse_filesystem import FREEBSD_MD_FILESYSTEM_MOUNTS
 from .freebsd_plain_ufs2 import FREEBSD_FUSE_BACKINGS
 from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, freebsd_directory_lifecycle_recipe, freebsd_directory_profile_recipe,
-                                  freebsd_preferences_recipe)
+                                  freebsd_preferences_recipe, freebsd_worker_loss_recipe)
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from .dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe, dragonfly_worker_loss_recipe
@@ -90,7 +90,8 @@ from .netbsd_cgd_metadata_recipe import netbsd_cgd_metadata_recipe
 from .netbsd_partition_case import netbsd_partition_recipe
 from .netbsd_recovery_recipe import netbsd_recovery_recipe
 from .netbsd_mapping_recipe import netbsd_mapping_recipe
-from .netbsd_preferences import netbsd_cryfs_profile_recipe, netbsd_directory_lifecycle_recipe, netbsd_preferences_recipe
+from .netbsd_preferences import (netbsd_cryfs_profile_recipe, netbsd_directory_lifecycle_recipe, netbsd_preferences_recipe,
+                                 netbsd_worker_loss_recipe)
 from .netbsd_plain_ffs import NETBSD_PLAIN_BACKINGS
 from .netbsd_ntfs_recipe import netbsd_cryfs_namespace_recipe, netbsd_ntfs_recipe
 from .openbsd_cryfs_recipe import openbsd_cryfs_recipe
@@ -270,7 +271,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.append(bsd_veracrypt_keyfile_recipe(host))
             if host == 'netbsd':
                 preferences = netbsd_preferences_recipe()
-                additions.extend((preferences, directory_credential_recipe(preferences)))
+                additions.extend((preferences, netbsd_worker_loss_recipe(), directory_credential_recipe(preferences)))
             if host == 'openbsd':
                 preferences = openbsd_preferences_recipe()
                 additions.extend((preferences, directory_credential_recipe(preferences)))
@@ -282,6 +283,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
             additions.extend(freebsd_preferences_recipe(backend) for backend in FREEBSD_PREFERENCES_BACKENDS)
             if suite == 'regression':
+                additions.extend(freebsd_worker_loss_recipe(backend) for backend in DIRECTORY_ENGINES)
                 additions.append(directory_credential_recipe(freebsd_preferences_recipe('cryfs')))
                 additions.append(freebsd_keyfile_regression_recipe())
         if suite == "linux-btrfs":

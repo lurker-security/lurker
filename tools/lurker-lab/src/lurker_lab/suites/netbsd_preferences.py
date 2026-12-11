@@ -5,6 +5,7 @@ from pathlib import Path
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .bsd_worker_loss import BSDWorkerLoss, bsd_worker_loss_recipe
 from .catalog import assertion
 from .cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
 from .directory_busy import directory_busy_recipe
@@ -29,6 +30,10 @@ CRYFS_BINARY = Path('/usr/pkg/libexec/lurker/backends/cryfs')
 
 def netbsd_preferences_recipe():
     return directory_preferences_recipe('netbsd', 'cryfs', 'ufs2', OPERATION)
+
+
+def netbsd_worker_loss_recipe():
+    return bsd_worker_loss_recipe(netbsd_preferences_recipe())
 
 
 def netbsd_directory_lifecycle_recipe(filesystem='ufs2'):
@@ -105,10 +110,18 @@ class NetBSDPreferences(DirectoryPreferences):
         return before == after
 
 
+class NetBSDWorkerLoss(BSDWorkerLoss, NetBSDPreferences):
+    pass
+
+
 def netbsd_preferences_case(case, inputs, identity, state, owner, archive=None):
     expected = netbsd_preferences_recipe()
+    implementation = NetBSDPreferences
     if case.recipe['id'] == 'V02':
         expected = netbsd_directory_lifecycle_recipe(case.recipe['parameters'].get('filesystem', 'ufs2'))
+    elif case.recipe['id'] == 'R03':
+        expected = netbsd_worker_loss_recipe()
+        implementation = NetBSDWorkerLoss
     elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
@@ -125,4 +138,4 @@ def netbsd_preferences_case(case, inputs, identity, state, owner, archive=None):
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('NetBSD preferences require the original assigned login and recipe')
-    return run_bsd_directory_case(NetBSDPreferences(case, inputs, identity, state, owner), archive)
+    return run_bsd_directory_case(implementation(case, inputs, identity, state, owner), archive)

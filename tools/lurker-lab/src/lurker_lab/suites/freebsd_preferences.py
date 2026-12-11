@@ -5,6 +5,7 @@ from pathlib import Path
 import platform
 
 from .bsd_directory_lifecycle import bsd_directory_lifecycle_recipe, run_bsd_directory_case
+from .bsd_worker_loss import BSDWorkerLoss, bsd_worker_loss_recipe
 from .cryfs_profile import cryfs_profile_recipe, inspect_cryfs_create_profile
 from .directory_busy import directory_busy_recipe
 from .directory_credential_recipe import directory_credential_recipe
@@ -36,6 +37,12 @@ def freebsd_preferences_recipe(backend):
     if backend not in BACKENDS:
         raise ValueError('FreeBSD R02 requires an assigned directory engine')
     return directory_preferences_recipe('freebsd', backend, 'ufs2', OPERATION)
+
+
+def freebsd_worker_loss_recipe(backend):
+    if backend not in DIRECTORY_ENGINES:
+        raise ValueError('FreeBSD R03 requires a supervised directory engine')
+    return bsd_worker_loss_recipe(freebsd_preferences_recipe(backend))
 
 
 def freebsd_directory_lifecycle_recipe(backend, filesystem='ufs2'):
@@ -136,11 +143,19 @@ class FreeBSDPreferences(DirectoryPreferences):
         return current
 
 
+class FreeBSDWorkerLoss(BSDWorkerLoss, FreeBSDPreferences):
+    pass
+
+
 def freebsd_preferences_case(case, inputs, identity, state, owner, archive=None):
     expected = freebsd_preferences_recipe(case.recipe['parameters']['backend'])
+    implementation = FreeBSDPreferences
     if case.recipe['id'] == 'V02':
         expected = freebsd_directory_lifecycle_recipe(case.recipe['parameters']['backend'],
                                                       case.recipe['parameters'].get('filesystem', 'ufs2'))
+    elif case.recipe['id'] == 'R03':
+        expected = freebsd_worker_loss_recipe(case.recipe['parameters']['backend'])
+        implementation = FreeBSDWorkerLoss
     elif case.recipe['id'] == 'R07':
         expected = directory_credential_recipe(expected)
     elif case.recipe['id'] == 'V04':
@@ -157,4 +172,4 @@ def freebsd_preferences_case(case, inputs, identity, state, owner, archive=None)
             or not 0 < os.getuid() == os.geteuid() == identity.uid
             or case.recipe != expected or case.planned['key'] != expected['key']):
         raise ValueError('FreeBSD preferences require the original assigned login and recipe')
-    return run_bsd_directory_case(FreeBSDPreferences(case, inputs, identity, state, owner), archive)
+    return run_bsd_directory_case(implementation(case, inputs, identity, state, owner), archive)

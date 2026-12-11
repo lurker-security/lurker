@@ -19,7 +19,7 @@ def bsd_directory_lifecycle_recipe(preferences):
 
 
 def run_bsd_directory_case(lifecycle, archive):
-    if lifecycle.case.recipe['id'] in {'V02', 'Y04'}:
+    if lifecycle.case.recipe['id'] in {'R03', 'V02', 'Y04'}:
         prepare_storage_case_inputs(lifecycle.case, archive)
     return lifecycle.run()
 

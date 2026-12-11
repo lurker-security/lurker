@@ -233,6 +233,22 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('verify-payload-verify-second-txt'), checks.index('verify-close-exit'))
             self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
 
+    def test_freebsd_and_netbsd_r03_freeze_the_exact_cli_worker_loss_routes(self):
+        hosts = ('freebsd', 'netbsd')
+        catalog, rows = development_catalog(hosts, '1' * 64, self.registered, suite='regression')
+        r03 = [row for row in rows if row['id'] == 'R03']
+        self.assertEqual(len(r03), 4)
+        self.assertEqual({row['key'] for row in r03}, {key for host in hosts for key in bsd_macos_worker_loss_keys(host)})
+        for row in r03:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(required_tools(recipe), {'python', 'cc'})
+            self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
+            checks = row['assertions']
+            self.assertLess(checks.index('write-payload-sync-mount-root'), checks.index('fault-target-exited'))
+            self.assertLess(checks.index('fault-session-archived'), checks.index('append-terminal-protocol'))
+            self.assertLess(checks.index('verify-payload-verify-second-txt'), checks.index('verify-close-exit'))
+            self.assertEqual(checks[-2:], ['native-inventory-restored', 'cleanup-complete'])
+
     def test_dragonfly_luks1_profiles_freeze_the_native_cipher_and_authenticate_ufs1(self):
         host = 'dragonflybsd'
         catalog, rows = development_catalog([host], '1' * 64, self.registered, suite='dragonfly-luks1-metadata')
@@ -1161,7 +1177,7 @@ class QualificationCandidateTests(unittest.TestCase):
         self.assertIn("11 full S05 procedures, starting with archlinux/S05", gaps)
         self.assertIn("S06–S07 procedures, starting with dragonflybsd/S06", gaps)
         self.assertIn("R01–R08 procedures, starting with dragonflybsd/R06", gaps)
-        self.assertIn('5 BSD and macOS R03 worker-loss routes, starting with freebsd/R03/', gaps)
+        self.assertIn('1 BSD and macOS R03 worker-loss routes, starting with openbsd/R03/', gaps)
         self.assertEqual({row['host'] for row in rows if row['id'] == 'R06'}, LINUX)
         self.assertEqual({row['key'] for row in rows if row['id'] == 'L04'},
                          {f'{host}/L04/luks/ntfs/inner/file/mixed/cli/passphrase/aes/default' for host in LINUX})

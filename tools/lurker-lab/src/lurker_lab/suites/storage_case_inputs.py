@@ -61,6 +61,9 @@ def prepare_storage_case_inputs(case,archive):
     bsd_lifecycle = (host == 'dragonflybsd' and (identifier, operation) in {
                          ('Y04', 'dragonfly-preferences'), ('Y06', 'dragonfly-folder-lifecycle'), ('R03', 'dragonfly-folder-lifecycle'),
                      }
+                     or identifier == 'R03' and (host, operation) in {
+                         ('freebsd', 'freebsd-preferences'), ('netbsd', 'netbsd-preferences'),
+                     }
                      or identifier == 'V02' and operation in {
                          'freebsd-preferences', 'netbsd-preferences', 'openbsd-preferences', 'dragonfly-preferences',
                      })

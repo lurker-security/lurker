@@ -144,7 +144,7 @@ def prepare_round(site, repo, revision, hosts, select, *, version=None, identifi
                      "linux-preferences": "build, Linux R02 preferences on three installed directory engines, S01 and age passphrase cases",
                      "linux-directory": "build, Linux V02 lifecycle on Btrfs, ext4, XFS, exFAT, NTFS, HAMMER2, OpenZFS, APFS, UFS1 and UFS2, V04–V06 directory refusals, V09 metadata for all three directory engines, S01 and age passphrase cases",
                      "policy": "build, Linux L08 file and device refusals, S01 and age passphrase cases",
-                     "regression": "build, Linux and BSD R01, R02, R04, R05, R07 and R08 routes, Linux and DragonFly R03, Linux R06, S01 and age passphrase cases",
+                     "regression": "build, Linux and BSD R01, R02, R04, R05, R07 and R08 routes, Linux, FreeBSD, NetBSD and DragonFly R03, Linux R06, S01 and age passphrase cases",
                      "linux-keyslots": "build, Linux L01 LUKS1 and LUKS2 header and mounted payload checks, S01 and age passphrase cases",
                      "linux-luks-metadata": "build, Linux V09 LUKS1 and LUKS2 profiles, S01 and age passphrase cases",
                      "linux-veracrypt-metadata": "build, Linux V09 VeraCrypt kernel-backed and login-user profiles, S01 and age passphrase cases",
