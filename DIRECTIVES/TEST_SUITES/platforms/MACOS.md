@@ -134,7 +134,7 @@ Use `--suite macos-reopen` to run the six M05 cases. Run M01 for Apple and APFS,
 Use a new fixture for M05. Write and sync the first four files. Close and reopen the vault. Append to the page and add the fifth file.
 Close and reopen the vault to verify all five files. Close it and reopen it again for the M05 check.
 Compare the five hashes during the last open. For Apple and APFS, compare the volume UUID. For VeraCrypt UFS2 and the directory engines, verify the native mount identity during each open. Close the plaintext mount before you close a directory backing mount.
-Check the boot identity before the first open and after the final close. Record the last reopen separately for each backend.
+Check the kernel boot session UUID before the first open and after the final close. Compare it with the UUID recorded at host admission. Record the last reopen separately for each backend.
 
 ## Native platform console pilot
 
