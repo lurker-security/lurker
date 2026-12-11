@@ -4,8 +4,11 @@ import hashlib
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json
+from .bsd_retained_candidate import retained_bsd_package
 from .bundles import load_json, regular_bytes
 from .gentoo_retained_candidate import retained_gentoo_package
+from .linux_retained_candidate import retained_linux_package
+from .pkg_retained_candidate import retained_pkg_package
 from .schema import digest, evidence_path, fields, integer, schema, slug, text
 
 
@@ -83,7 +86,11 @@ def producing_packages(root, revision):
         if links:
             package = bundle.json(links[0])
         else:
-            package = retained_gentoo_package(bundle, install, inventory, plan_inputs["plan"]["product_tree"])
+            tree = plan_inputs["plan"]["product_tree"]
+            package = (retained_gentoo_package(bundle, install, inventory, tree)
+                       or retained_linux_package(bundle, install, inventory, tree)
+                       or retained_pkg_package(bundle, install, inventory, tree)
+                       or retained_bsd_package(bundle, passed["B04"].observation, install, inventory, tree))
         if package is None:
             continue
         package_record(package)
