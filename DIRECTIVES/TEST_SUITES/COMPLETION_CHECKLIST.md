@@ -94,7 +94,7 @@ Stock DragonFly BSD file pilot `pilot-20261211T190052Z-5a54f0d9` stopped both E1
 
 Stock Arch Linux passed L07 and S01 in `pilot-20261211T192057Z-942a7a21` with suite `c4a4f993`. The verified package for product `37e41152` came from kernel `7.3.7-arch1-1`. The pilot used kernel `7.3.8-arch1-1` and verified the saved package through the native install procedure. It ran zero build cases and restored the initial package state.
 
-Stock NetBSD passed S03, S04, and the window-only S05 in `pilot-20261211T191734Z-7c5701cd` with suite `ad0c7b11`. The pilot used the original TGZ for product `29af1edf`, ran zero build cases, and restored the initial package state. Offline replay verified its report. Full S05 remains open.
+Stock NetBSD passed S03, S04, and the window-only S05 in `pilot-20261211T191734Z-7c5701cd` with suite `ad0c7b11`. The pilot used the original TGZ for product `29af1edf`, ran zero build cases, and restored the initial package state. Offline replay verified its window-only report. The full X11 S05 result is listed below.
 
 Stock Debian verified the same DEB for product `782f51a6` in all four rounds below. Its SHA-256 was `4715ea18741f957955ea67879bbd689c317d8d021e066e95deccb73898692abf`. Each later round recorded the producing round and digest. All four host records show clean completion.
 
@@ -154,7 +154,7 @@ Other controls used the same stock guest and archived CLI. The metadata read ver
 | Cases | Work and acceptance |
 | --- | --- |
 | S01–S04, S08 | Run help, helper protocol, keyfile, and passphrase checks on the applicable installed packages. Verify the registered CLI and helper storage tests on each host. Check creation, mount identity, writes, close, reopen, and final release. |
-| S05 | Check the installed desktop window and its normal close. Run the native Mac window variant on an approved graphical session. **OCR is deferred.** Keep font readability marked **unverified**. A window-only pass leaves full S05 acceptance open. |
+| S05 | Check installed window identity, the software renderer, normal close, and the two X11 startup text lines. Keep the native Mac font result unverified. Mac window observation requires an approved graphical session. |
 | S06–S07 | Extend installed desktop coverage beyond the passing Arch and Ubuntu pilots. Use scripted input to create, unlock, lock, reopen, and cancel. Verify the helper identity, mounted bytes, and the result of unequal password confirmation. Apply the site's restrictions to negative cases. |
 | E01–E08 | Verify installed age, GnuPG, and OpenSSL encryption and decryption with the specified passphrases, recipients, shared keys, and combinations. Compare restored bytes with the fixed input. |
 | E09–E11 | Test existing output files, truncated ciphertext, and missing optional encryption tools. Verify preserved files and expected errors for each backend. Record a policy block for prohibited negative tests on the physical Mac. |
