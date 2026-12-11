@@ -316,7 +316,8 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.extend(netbsd_partition_recipe('V01', filesystem=filesystem)
                              for filesystem in ('ufs1', 'ufs2', 'fat32', 'ntfs', 'hammer2'))
         if suite == 'netbsd-wedge':
-            additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem) for filesystem in ('fat32', 'ntfs'))
+            additions.extend(bsd_file_lifecycle_recipe(host, filesystem=filesystem)
+                             for filesystem in ('fat32', 'ntfs', 'hammer2'))
         if suite in {"macos-images", "macos-reopen"}:
             additions.extend(macos_image_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
         if suite == 'macos-images':
