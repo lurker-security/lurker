@@ -24,7 +24,7 @@ from .freebsd_preferences import (BACKENDS as FREEBSD_PREFERENCES_BACKENDS, free
                                   freebsd_preferences_recipe)
 from .dragonfly_plain_hammer2 import DRAGONFLY_PLAIN_BACKINGS
 from .dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
-from .dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe
+from .dragonfly_folder_lifecycle import FOLDER_VARIANTS, dragonfly_folder_lifecycle_recipe, dragonfly_worker_loss_recipe
 from .dragonfly_preferences import (dragonfly_directory_lifecycle_recipe, dragonfly_directory_profile_recipe,
                                     dragonfly_go_backing_recipe, dragonfly_preferences_recipe)
 from .directory_busy import directory_busy_recipe
@@ -276,6 +276,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                 additions.extend((preferences, directory_credential_recipe(preferences)))
             if host == 'dragonflybsd':
                 additions.extend(dragonfly_preferences_recipe(backend) for backend in DIRECTORY_ENGINES)
+                additions.extend(dragonfly_worker_loss_recipe(backend) for backend in DIRECTORY_ENGINES)
                 additions.append(directory_credential_recipe(dragonfly_preferences_recipe('cryfs')))
                 additions.append(dragonfly_keyfile_regression_recipe())
         if host == 'freebsd' and suite in {'regression', 'freebsd-profile'}:
