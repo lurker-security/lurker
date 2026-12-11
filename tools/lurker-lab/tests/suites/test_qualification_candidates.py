@@ -382,6 +382,20 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('assigned-partition-admitted'), checks.index('create-exit'))
             self.assertLess(checks.index('write-hammer2-data-cluster-stable'), checks.index('namespace-create-file'))
             self.assertIn('original-headers-preserved', checks)
+        directories = [row for row in partitions if row['id'] == 'V02' and '/device-backed-dir/' in row['key']]
+        self.assertEqual({row['key'] for row in directories}, {
+            key for key in storage_scope_keys('dragonflybsd') if '/V02/' in key and '/device-backed-dir/' in key
+        })
+        _, file_directories = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-directory-storage')
+        self.assertEqual([row for row in partitions if row['id'] == 'V02' and '/file-backed-dir/' in row['key']],
+                         [row for row in file_directories if row['id'] == 'V02'])
+        for row in directories:
+            recipe = catalog['recipes'][row['recipe_sha256']]
+            self.assertEqual(recipe['fixture'], 'assigned-gpt-partition')
+            self.assertTrue(recipe['parameters']['assigned_partition'])
+            checks = row['assertions']
+            self.assertLess(checks.index('plain-hammer2-backing'), checks.index('create-exit'))
+            self.assertLess(checks.index('verify-detached'), checks.index('plain-hammer2-retired'))
 
     def test_dragonfly_y01_veracrypt_requires_its_original_native_profile_and_payload(self):
         catalog, rows = development_catalog(['dragonflybsd'], '1' * 64, self.registered, suite='bsd-file-storage')

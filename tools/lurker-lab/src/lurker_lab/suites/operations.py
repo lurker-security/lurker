@@ -195,7 +195,8 @@ def execute_case(case, context):
     if operation == DRAGONFLY_LUKS1_PROFILE:
         return dragonfly_luks1_profile_case(case, inputs, identity, state, context["lock"])
     if operation == DRAGONFLY_PREFERENCES:
-        return dragonfly_preferences_case(case, inputs, identity, state, context["lock"], context.get('archive'))
+        return dragonfly_preferences_case(case, inputs, identity, state, context['lock'], context.get('archive'),
+                                          assignments=context.get('assigned_devices', ()))
     if operation == "gentoo-ufs1-device":
         return gentoo_ufs1_device(case, inputs, identity, state, context["archive"], context["lock"])
     if operation == LINUX_LUKS_DEVICE:

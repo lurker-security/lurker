@@ -384,6 +384,9 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                               dragonfly_go_replacement_recipe(), dragonfly_fat32_recipe()))
         if suite == 'dragonfly-device':
             additions.extend(bsd_veracrypt_lifecycle_recipe(host, identifier, assigned=True) for identifier in ('V01', 'Y02'))
+            additions.extend(dragonfly_directory_lifecycle_recipe(backend, filesystem)
+                             for filesystem in ('hammer2', 'ufs1') for backend in DIRECTORY_ENGINES)
+            additions.extend(dragonfly_directory_lifecycle_recipe(backend, assigned=True) for backend in DIRECTORY_ENGINES)
         if suite in {"policy", "implemented"} and host in LINUX:
             additions.extend(linux_create_policy_recipe(host, filesystem) for filesystem in POLICY_FILESYSTEMS)
             additions.append(linux_device_policy_recipe(host))

@@ -24,11 +24,11 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, r
 DRAGONFLY_PLAIN_HAMMER2_BASE = '/var/db/lurker-lab/dfly-h2'
 HAMMER2_IMAGE_BYTES = 1024**3
 UFS1_IMAGE_BYTES = 512 * 1024**2
-UUID = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
+HAMMER2_UUID = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
 
 
 def dragonfly_data_fsid(format_output):
-    identifiers = re.findall(r'^PFS "DATA"\n[ \t]+clid ' + UUID + r'\n[ \t]+fsid (' + UUID + r')$', format_output, re.M)
+    identifiers = re.findall(r'^PFS "DATA"\n[ \t]+clid ' + HAMMER2_UUID + r'\n[ \t]+fsid (' + HAMMER2_UUID + r')$', format_output, re.M)
     if len(identifiers) != 1 or not int(identifiers[0].replace('-', ''), 16):
         raise ValueError('DragonFly formatter did not create one identifiable HAMMER2 DATA filesystem')
     return identifiers[0]
@@ -259,7 +259,7 @@ def administrator_dragonfly_plain_backing_source(filesystem='hammer2'):
         raise ValueError('DragonFly plain backing requires an assigned filesystem')
     source = 'import json,re,sys,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'FILESYSTEM={filesystem!r}\n'
-    for name in ('DRAGONFLY_PLAIN_HAMMER2_BASE', 'HAMMER2_IMAGE_BYTES', 'UFS1_IMAGE_BYTES', 'UUID'):
+    for name in ('DRAGONFLY_PLAIN_HAMMER2_BASE', 'HAMMER2_IMAGE_BYTES', 'UFS1_IMAGE_BYTES', 'HAMMER2_UUID'):
         source += f'{name}={globals()[name]!r}\n'
     functions = (unique_object, reject_constant, load_json, root_path, root_directory, boot_fields, boot_matches, guard_owner,
                  save_record, NativeProbeTimeout, native_query, dragonfly_fixture_queries, active_references,

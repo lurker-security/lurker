@@ -10,6 +10,8 @@ from lurker_lab.suites.dragonfly_partition import dragonfly_disk_geometry, drago
 from lurker_lab.suites.dragonfly_partition_case import DragonFlyVeraCryptPartition
 from lurker_lab.suites.dragonfly_partition_guard import (administrator_dragonfly_partition_source, dragonfly_open_device,
                                                         dragonfly_partition_use)
+from lurker_lab.suites.dragonfly_plain_partition import (administrator_dragonfly_plain_partition_source,
+                                                        dragonfly_plain_partition_operation)
 
 
 DISK = '/dev/ad2'
@@ -101,3 +103,20 @@ class DragonFlyPartitionTests(unittest.TestCase):
             terminal.assert_called_once_with('create', 'create', ['--cipher', 'aes', '--force', Path(DATA)], b'private')
             with self.assertRaises(ValueError):
                 lifecycle.create_source(b'private', 'ufs1')
+
+    def test_directory_partition_checks_idle_assignment_before_creating_its_fixture(self):
+        module = 'lurker_lab.suites.dragonfly_plain_partition'
+        request = {'schema': 1, 'transaction': '5' * 32, 'action': 'prepare', 'lock': {}, 'assignment': {}}
+        with (patch(module + '.guard_owner', return_value={'host_id': 'dragonflybsd'}),
+              patch(module + '.dragonfly_assigned_partition', return_value={'source': DATA}),
+              patch(module + '.dragonfly_partition_use', side_effect=ValueError('assigned disk is busy')),
+              patch(module + '.root_directory') as mutate):
+            outcome = dragonfly_plain_partition_operation(request)
+            self.assertEqual(outcome['status'], 'blocked')
+            self.assertEqual(outcome['capability'], 'verified-idle-dragonfly-gpt-partition')
+            mutate.assert_not_called()
+        source = administrator_dragonfly_plain_partition_source()
+        scope = {}
+        exec(compile(source.rsplit('\ntry:\n', 1)[0], 'DragonFly plain partition worker', 'exec'), scope)
+        self.assertEqual(scope['UUID'](IDENTITY).hex, IDENTITY.replace('-', ''))
+        self.assertTrue(callable(scope['dragonfly_plain_partition_operation']))

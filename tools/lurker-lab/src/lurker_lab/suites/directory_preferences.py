@@ -221,11 +221,14 @@ class DirectoryPreferences:
                 and session['mounted_directory'] == {name: mount['root'][name] for name in ('device', 'inode')}
                 and registered_native_mount_matches(session['mount_identity'], mount, system))
 
+    def backing_request(self, action):
+        return {'schema': 1, 'action': action, 'transaction': self.transaction, 'lock': self.owner}
+
     def backing_action(self, action, label, *, cleanup=False):
-        request = {'schema': 1, 'action': action, 'transaction': self.transaction, 'lock': self.owner}
         argv = [self.sudo, '-n', '--', self.admin, '-I', '-S', '-B', '-c', self.program]
         command = self.case.cleanup_operation if cleanup else self.case.operation
-        result = command(label, argv, self.case.work, self.environment, timeout_seconds=150, control_input=json_bytes(request))
+        result = command(label, argv, self.case.work, self.environment, timeout_seconds=150,
+                         control_input=json_bytes(self.backing_request(action)))
         report = load_json(bounded_regular_file(result['log'], 65536))
         self.case.add_evidence(label + '-observation', report)
         if (result['status'] != 'completed' or result['exit'] != 0 or self.case.retained
@@ -458,6 +461,9 @@ class DirectoryPreferences:
                 case.check(f'plain-{self.filesystem}-backing', False)
             if self.backing['status'] == 'blocked':
                 case.cleanup = 'not-needed'
+                if (case.recipe['fixture'] == 'assigned-gpt-partition'
+                        and self.backing.get('capability') == 'verified-idle-dragonfly-gpt-partition'):
+                    case.block('device', self.backing)
                 case.block('setup', {'capability': 'case-storage-capacity', **self.backing})
             case.check(f'plain-{self.filesystem}-backing', self.backing['status'] == 'ready')
             if case.recipe['id'] == 'R07':
