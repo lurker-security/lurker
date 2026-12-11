@@ -62,6 +62,14 @@ The suite checks the original disk before each payload phase. It checks the phys
 
 Stock control `openbsd-crypto-disks.jaJPudXP` used a staged CLI from product `829a66f6`. All four formats passed create, write, two reopens, append, and verify on the assigned disk. The SCSI serial and disklabel identifier matched across the reopens. Normal close released the mapping after every phase. The control restored the native mount, vnode, and softraid inventories and released the host lock. The installed cases require a successful native package installation.
 
+## V01 RAID1C on two assigned whole disks
+
+Use `--suite openbsd-device-storage` for RAID1C on FFSv1, FFSv2, NTFS, and exFAT. Supply [two OpenBSD SCSI assignments](../../ENVIRONMENT_SETUP/INVENTORY.md#assigned-resources). The create subcommand overwrites data on both disks. Before create, the suite verifies that both assigned disks are distinct and idle.
+
+The suite checks both native RAID1C member headers and the new persistent descriptor. It uses an explicit RAID1C mount for the write phase and Auto for the append and verify phases. Both original disks must be online in the same array. After the final close, the suite removes the descriptor it verified for this test and checks that the initial descriptor inventory is restored.
+
+Stock control `openbsd-raid1c-disks.Sd8Q6E4u` used a staged CLI from product `829a66f6`. All four filesystems passed create, write, append, verify, and both Auto reopens. Every close returned both disks to idle state. The control removed each test descriptor, restored the native inventory, and released the host lock. The installed cases require a successful native package installation.
+
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
