@@ -62,6 +62,7 @@ from .bsd_veracrypt_refusal import bsd_veracrypt_refusal_recipe
 from .bsd_destination_refusal import ROUTES as BSD_DESTINATION_ROUTES, bsd_destination_recipe
 from .macos_image_recipe import BACKENDS as MACOS_IMAGE_BACKENDS, macos_image_metadata_recipe, macos_image_recipe
 from .macos_image_storage import macos_image_storage_recipe
+from .macos_ext4_storage import BACKENDS as MACOS_EXT4_BACKENDS, macos_ext4_storage_recipe
 from .macos_directory_storage import FILESYSTEMS as MACOS_DIRECTORY_FILESYSTEMS, macos_directory_storage_recipe
 from .macos_veracrypt_storage import FILESYSTEMS as MACOS_VERACRYPT_FILESYSTEMS, macos_veracrypt_storage_recipe
 from .macos_veracrypt_profile import macos_veracrypt_profile_recipe
@@ -337,6 +338,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
             additions.append(macos_image_storage_recipe('apple', 'exfat'))
             additions.append(macos_image_storage_recipe('apple', 'fat32'))
             additions.extend(macos_veracrypt_storage_recipe(filesystem) for filesystem in MACOS_VERACRYPT_FILESYSTEMS)
+            additions.extend(macos_ext4_storage_recipe(backend) for backend in MACOS_EXT4_BACKENDS)
             additions.extend(macos_directory_storage_recipe(backend, filesystem)
                              for backend in DIRECTORY_ENGINES for filesystem in MACOS_DIRECTORY_FILESYSTEMS)
         if suite == "macos-reopen":

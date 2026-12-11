@@ -72,7 +72,7 @@ def prepare_storage_case_inputs(case,archive):
                                                         'fedora-ufs2-namespace','gentoo-ufs1-device','debian-ufs2-helper','linux-luks-device',
                                                         'linux-ufs2-namespace','linux-directory-lifecycle',
                                                         'macos-native-reopen','macos-image-storage','macos-veracrypt-storage',
-                                                        'macos-directory-storage','macos-directory-backing',
+                                                        'macos-ext4-storage','macos-directory-storage','macos-directory-backing',
                                                         'linux-userspace-veracrypt-file','freebsd-guardian-storage'})
             or json_bytes(case.recipe['parameters'].get('inputs'))!=json_bytes(pins)
             or case.recipe['assertions'][len(case.steps)]['id']!='pinned-inputs-match'):

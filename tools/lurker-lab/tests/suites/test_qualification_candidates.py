@@ -33,14 +33,16 @@ class QualificationCandidateTests(unittest.TestCase):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         images = [row for row in rows if row['id'] == 'V01' and row['key'].split('/')[2] in {'apple', 'apfs'}]
         required = {key for key in storage_scope_keys('macos') if '/inner/file/' in key
-                    and tuple(key.split('/')[2:4]) in {('apple', 'apfs'), ('apple', 'exfat'), ('apple', 'fat32'), ('apfs', 'apfs')}}
+                    and tuple(key.split('/')[2:4]) in {('apple', 'apfs'), ('apple', 'exfat'), ('apple', 'ext4'),
+                                                        ('apple', 'fat32'), ('apfs', 'apfs')}}
         self.assertEqual({row['key'] for row in images}, required)
         for row in images:
             recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(recipe['operation'], 'macos-image-storage')
-            self.assertEqual(required_capabilities(recipe), set())
+            ext4 = recipe['parameters']['filesystem'] == 'ext4'
+            self.assertEqual(recipe['operation'], 'macos-ext4-storage' if ext4 else 'macos-image-storage')
+            self.assertEqual(required_capabilities(recipe), {'macos.fuse-t-installation'} if ext4 else set())
             mount_modes = recipe['parameters']['filesystem'] in {'exfat', 'fat32'}
-            self.assertEqual(required_tools(recipe), {'python', 'cc'} if mount_modes else {'python'})
+            self.assertEqual(required_tools(recipe), {'python', 'cc'} if mount_modes or ext4 else {'python'})
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             checks = row['assertions']
             self.assertLess(checks.index('write-payload-phase-complete'), checks.index('namespace-move-file-between-parents'))
@@ -48,23 +50,33 @@ class QualificationCandidateTests(unittest.TestCase):
             self.assertLess(checks.index('macos-unrelated-payload-denied'), checks.index('verify-close-exit'))
             self.assertIn('macos-owner-payload-match' if mount_modes else 'macos-owner-payload-private', checks)
             self.assertIn('installed-source-unchanged', checks)
+            if ext4:
+                self.assertLess(checks.index('pinned-inputs-match'), checks.index('native-ext4-tools-ready'))
+                self.assertLess(checks.index('image-level-encryption'), checks.index('write-original-native-mount'))
 
     def test_mac_veracrypt_storage_binds_native_filesystems_and_package_checks(self):
         catalog, rows = development_catalog(['macos'], '1' * 64, self.registered, suite='macos-storage')
         cases = [row for row in rows if row['key'].startswith('macos/V01/veracrypt/')]
         required = {key for key in storage_scope_keys('macos') if key.startswith('macos/V01/veracrypt/')
-                    and '/inner/file/' in key and key.split('/')[3] in {'btrfs', 'xfs', 'ufs2', 'exfat', 'fat32'}}
+                    and '/inner/file/' in key and key.split('/')[3] in {'btrfs', 'xfs', 'ufs2', 'exfat', 'ext4', 'fat32'}}
         self.assertEqual({row['key'] for row in cases}, required)
         for row in cases:
             recipe = catalog['recipes'][row['recipe_sha256']]
-            self.assertEqual(required_capabilities(recipe), {'macos.macfuse-installation'})
+            filesystem = recipe['parameters']['filesystem']
+            capabilities = {'macos.macfuse-installation'}
+            if filesystem == 'ext4':
+                capabilities.add('macos.fuse-t-installation')
+            self.assertEqual(required_capabilities(recipe), capabilities)
             self.assertEqual(required_tools(recipe), {'python', 'cc'})
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
             checks = row['assertions']
-            filesystem = recipe['parameters']['filesystem']
             if filesystem in {'exfat', 'fat32'}:
                 self.assertLess(checks.index('pinned-inputs-match'), checks.index('engine-baseline-readable'))
                 self.assertLess(checks.index('macos-owner-payload-match'), checks.index('macos-unrelated-payload-denied'))
+                self.assertLess(checks.index('verify-detached'), checks.index('original-headers-preserved'))
+            elif filesystem == 'ext4':
+                self.assertLess(checks.index('pinned-inputs-match'), checks.index('native-ext4-tools-ready'))
+                self.assertIn('macos-owner-payload-private', checks)
                 self.assertLess(checks.index('verify-detached'), checks.index('original-headers-preserved'))
             else:
                 driver = 'native-ufs2-admitted' if filesystem == 'ufs2' else 'native-guardian-admitted'
