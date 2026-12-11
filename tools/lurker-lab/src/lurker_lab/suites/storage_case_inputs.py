@@ -63,6 +63,7 @@ def prepare_storage_case_inputs(case,archive):
                      }
                      or identifier == 'R03' and (host, operation) in {
                          ('freebsd', 'freebsd-preferences'), ('netbsd', 'netbsd-preferences'),
+                         ('openbsd', 'openbsd-preferences'),
                      }
                      or identifier == 'V02' and operation in {
                          'freebsd-preferences', 'netbsd-preferences', 'openbsd-preferences', 'dragonfly-preferences',

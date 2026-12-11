@@ -18,7 +18,7 @@ from lurker_lab.suites.dragonfly_preferences import dragonfly_preferences_recipe
 from lurker_lab.suites.freebsd_preferences import freebsd_preferences_recipe
 from lurker_lab.suites.netbsd_preferences import netbsd_preferences_recipe
 from lurker_lab.suites.netbsd_partition_case import netbsd_partition_recipe
-from lurker_lab.suites.openbsd_preferences import openbsd_preferences_recipe
+from lurker_lab.suites.openbsd_preferences import openbsd_preferences_recipe, openbsd_worker_loss_recipe
 from lurker_lab.suites.storage_case_inputs import bounded_storage_input,prepare_storage_case_inputs
 from lurker_lab.suites.storage_recipe import storage_smoke_recipe
 
@@ -86,8 +86,8 @@ class StorageCaseInputControls(unittest.TestCase):
                 self.assertEqual(case.steps[-1]['id'], 'pinned-inputs-match')
                 self.assertEqual(case.cleanup, 'not-needed')
 
-    def test_bsd_encrypted_wedge_and_veracrypt_cases_admit_inputs_in_their_frozen_order(self):
-        recipes = (netbsd_partition_recipe(), netbsd_partition_recipe('V01'),
+    def test_bsd_storage_and_worker_loss_cases_admit_inputs_in_their_frozen_order(self):
+        recipes = (netbsd_partition_recipe(), netbsd_partition_recipe('V01'), openbsd_worker_loss_recipe(),
                    bsd_veracrypt_lifecycle_recipe('dragonflybsd', 'Y02'),
                    *(bsd_veracrypt_lifecycle_recipe(host) for host in ('freebsd', 'openbsd', 'dragonflybsd')))
         for recipe in recipes:
