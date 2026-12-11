@@ -337,7 +337,7 @@ def development_catalog(hosts, lockfile_sha256, registered, *, suite="smoke"):
                              for credential in VERACRYPT_CREDENTIALS)
         if suite == 'macos-storage':
             additions.extend(macos_image_storage_recipe(backend) for backend in MACOS_IMAGE_BACKENDS)
-            additions.extend(macos_image_storage_recipe('apple', filesystem) for filesystem in ('exfat', 'fat32', 'ntfs'))
+            additions.extend(macos_image_storage_recipe('apple', filesystem) for filesystem in ('exfat', 'fat32', 'ntfs', 'zfs'))
             additions.extend(macos_veracrypt_storage_recipe(filesystem) for filesystem in MACOS_VERACRYPT_FILESYSTEMS)
             additions.extend(macos_ext4_storage_recipe(backend) for backend in MACOS_EXT4_BACKENDS)
             additions.extend(macos_directory_storage_recipe(backend, filesystem)

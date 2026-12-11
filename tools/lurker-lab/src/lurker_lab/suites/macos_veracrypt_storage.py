@@ -20,6 +20,7 @@ from .macos_storage_workload import PHASES, macos_storage_assertions, verify_mac
 from .macos_ufs_rename import MacUfsRenameLifecycle, macos_ufs_rename_recipe
 from .macos_veracrypt_evidence import veracrypt_case_session
 from .macos_veracrypt_profile import MacVeraCryptProfile, macos_veracrypt_profile_recipe
+from .macos_zfs_vault import MacZFSVault
 from .mount_probe import case_mount_probe
 from .payload_spec import storage_sources
 from .storage_case_inputs import prepare_storage_case_inputs
@@ -27,7 +28,7 @@ from .storage_source_digest import VERACRYPT_FILE_BYTES, VERACRYPT_HEADER_REGION
 
 
 OPERATION = 'macos-veracrypt-storage'
-NATIVE_MOUNTS = NATIVE_DOS_MOUNTS | {'apfs': 'apfs', 'ntfs': 'ntfs'}
+NATIVE_MOUNTS = NATIVE_DOS_MOUNTS | {'apfs': 'apfs', 'ntfs': 'ntfs', 'zfs': 'zfs'}
 FILESYSTEMS = (*GUARDIAN_ROUTES, 'ufs2', *NATIVE_MOUNTS)
 VERACRYPT_PROVIDER_BYTES = VERACRYPT_FILE_BYTES - 2 * VERACRYPT_HEADER_REGION
 
@@ -47,6 +48,8 @@ def macos_veracrypt_storage_recipe(filesystem):
     checks.insert(1 if native else 2, assertion('pinned-inputs-match'))
     if filesystem == 'ntfs':
         checks.insert(4, assertion('native-ntfs-tools-ready'))
+    elif filesystem == 'zfs':
+        checks.insert(4, assertion('native-openzfs-tools-ready'))
     checks.extend(macos_storage_assertions(filesystem=filesystem))
     if native:
         checks.append(assertion('original-headers-preserved'))
@@ -95,7 +98,9 @@ def exercise_veracrypt_storage(lifecycle, passphrase):
         backend = 'veracrypt' if phase == 'write' else 'auto'
         lifecycle.terminal(phase, 'mount', [str(lifecycle.source), lifecycle.mountpoint], passphrase, backend=backend)
         lifecycle.volume = lifecycle.observe(phase + '-mounted')
-        if native_type in ('apfs', 'ntfs'):
+        if native_type == 'zfs':
+            mount, filesystem = (lifecycle.volume[name] for name in ('descriptor', 'filesystem'))
+        elif native_type in ('apfs', 'ntfs'):
             mount = lifecycle.volume['descriptor']
             fields = ('uuid', 'encrypted', 'locked') if native_type == 'apfs' else ('uuid', 'permissions', 'boot')
             filesystem = {name: lifecycle.volume[name] for name in fields}
@@ -153,6 +158,8 @@ class MacNativeVeraCryptStorage(MacVeraCryptProfile):
             formatter, digest = macos_ntfs_formatter(self, 'ntfs-fskit')
             self.case.add_evidence('ntfs-formatter', {'path': str(formatter), 'sha256': digest})
             self.case.check('native-ntfs-tools-ready', True)
+        elif self.filesystem == 'zfs':
+            self.zfs.prepare()
         self.terminal('create', 'create', ['--cipher', 'aes', '--filesystem', self.filesystem, str(self.source),
                                          parameters['size_gb']], passphrase)
         self.source_identity = image_identity(self.source, self.identity.uid)
@@ -282,6 +289,21 @@ class MacNTFSVeraCryptStorage(MacAttachedVeraCryptStorage):
         return super().cleanup()
 
 
+class MacZFSVeraCryptStorage(MacAttachedVeraCryptStorage):
+    def __init__(self, case, inputs, state):
+        super().__init__(case, inputs, state)
+        self.zfs = MacZFSVault(self)
+
+    def observe(self, label, *, cleanup=False):
+        engine, name, _, _, current, _, auxiliary = self.attached_image(label, cleanup=cleanup)
+        if engine.get('mount') not in (None, '-', self.mountpoint):
+            raise ValueError('VeraCrypt OpenZFS belongs to a different mount')
+        return self.zfs.observe(label, current, name, VERACRYPT_PROVIDER_BYTES, auxiliary=auxiliary, cleanup=cleanup)
+
+    def detached(self, label, *, cleanup=False):
+        return super().detached(label, cleanup=cleanup) and self.zfs.detached(label + '-zfs', cleanup=cleanup)
+
+
 def macos_veracrypt_storage_case(case, inputs, identity, state, archive, owner):
     filesystem = case.recipe['parameters']['filesystem']
     admit_image_case(case, identity, macos_veracrypt_storage_recipe(filesystem))
@@ -292,7 +314,9 @@ def macos_veracrypt_storage_case(case, inputs, identity, state, archive, owner):
         admin = administrator_python()
     except (OSError, ValueError):
         case.block('setup', {'capability': 'native-mac-administrator-python'})
-    if filesystem == 'ntfs':
+    if filesystem == 'zfs':
+        lifecycle = MacZFSVeraCryptStorage(case, inputs, state)
+    elif filesystem == 'ntfs':
         lifecycle = MacNTFSVeraCryptStorage(case, inputs, state)
     elif filesystem == 'apfs':
         lifecycle = MacAPFSVeraCryptStorage(case, inputs, state)
