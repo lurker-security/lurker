@@ -77,6 +77,19 @@ class BsdReferenceProtocolTests(unittest.TestCase):
         self.assertEqual(result["processes"], [23])
         self.assertEqual(calls[1], ["/usr/bin/fstat", "-m", "-w"])
 
+    def test_dragonfly_ignores_an_idle_desktop_only_for_fixture_release(self):
+        def query(argv):
+            if argv[0] == "/bin/ps":
+                output = "21 lurker-desktop\n22 python\n23 engine\n"
+            else:
+                output = ("USER CMD PID FD PATH INUM MODE SZ|DV R/W\n"
+                          "user python 22 cwd /fixture/mount/subdirectory 10 drwx 0 r\n"
+                          "user engine 23 mmap /usr/local/libexec/lurker/runtime 12 -r-- 64 r\n")
+            return {"exit": 0, "stdout": output, "stderr": ""}
+        with patch("platform.system", return_value="DragonFly"):
+            self.assertEqual(active_references(["/fixture/mount"], query, product_wide=False)["processes"], [22])
+            self.assertEqual(active_references(["/fixture/mount"], query)["processes"], [21, 23])
+
 
 @unittest.skipUnless(platform.system() in {"FreeBSD", "DragonFly"}, "native BSD fstat observations are required")
 class NativeBsdReferenceTests(unittest.TestCase):

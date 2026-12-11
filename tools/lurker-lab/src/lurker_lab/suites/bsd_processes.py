@@ -1,7 +1,7 @@
 """Observe native BSD executable and mapped-file references before package changes."""
 
 
-def active_references(paths, query):
+def active_references(paths, query, *, product_wide=True):
     # Keep this function self-contained for the fixed administrator program.
     import os
     from pathlib import Path
@@ -20,7 +20,7 @@ def active_references(paths, query):
         pid = int(row[0])
         if pid > 0:
             observations += 1
-            if Path(row[1]).name in products or row[1].startswith("/usr/local/libexec/lurker/"):
+            if product_wide and (Path(row[1]).name in products or row[1].startswith("/usr/local/libexec/lurker/")):
                 processes.add(pid)
     if observations == 0:
         raise ValueError("native BSD process inventory is empty")
@@ -42,7 +42,9 @@ def active_references(paths, query):
                 continue
             if len(row) < 5 or not row[2].isdigit():
                 raise ValueError("native DragonFly mapped-file ownership cannot be identified")
-            if row[4] in expected or row[4].startswith(("/usr/local/libexec/lurker/", "/usr/local/share/lurker/")):
+            path = row[4]
+            if (path in expected or (not product_wide and any(path.startswith(value + "/") for value in expected))
+                    or (product_wide and path.startswith(("/usr/local/libexec/lurker/", "/usr/local/share/lurker/")))):
                 processes.add(int(row[2]))
         return {"schema": 1, "processes": sorted(processes), "observed_processes": observations, "file_probes": 1}
     # Native fstat filters by vnode identity and includes memory-mapped files.

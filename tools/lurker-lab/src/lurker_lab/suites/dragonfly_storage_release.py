@@ -83,7 +83,7 @@ def dragonfly_storage_released(claim, chain, query):
     nodes = verify_vnodes()
     for path in ('/bin/ps', '/usr/bin/fstat'):
         root_path(path)
-    references = active_references(paths, query)
+    references = active_references(paths, query, product_wide=False)
     if references['processes'] or dragonfly_owned_sessions(claim):
         raise ValueError('DragonFly processes or the native registry still reference the closed fixture')
     verify_mounts_and_maps()
