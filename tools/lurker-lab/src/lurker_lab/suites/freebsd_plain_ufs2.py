@@ -1,4 +1,4 @@
-"""Assign a verified plain FreeBSD UFS image to one directory test."""
+"""Assign a verified plain FreeBSD filesystem image to one directory test."""
 
 import inspect
 import os
@@ -19,8 +19,10 @@ from .freebsd_md_identity import freebsd_md_identity, freebsd_md_units
 from .freebsd_state import parse_mounts
 from .freebsd_storage_release import freebsd_storage_unreferenced, require_released_native_sessions
 from .freebsd_ufs2_identity import freebsd_ufs2_identity
+from .linux_exfat_identity import decode_exfat_boot_sector
 from .linux_guard import save_record
 from .linux_loop_identity import storage_source_record
+from .linux_ntfs_identity import decode_ntfs_boot_sector
 from .mount_paths import mount_root_metadata, open_mount_directory
 from .mounted_identity import mount_unescape
 from .native_probe import NativeProbeTimeout, native_query
@@ -29,15 +31,20 @@ from .pkg_guard import boot_fields, boot_matches, guard_owner, root_directory, r
 
 PLAIN_BASE = Path('/var/db/lurker-lab/plain-ufs2')
 IMAGE_BYTES = 512 * 1024**2
+FREEBSD_FUSE_BACKINGS = {
+    'exfat': (('/usr/local/sbin/mkfs.exfat',), '/usr/local/sbin/mount.exfat'),
+    'ntfs': (('/usr/local/sbin/mkntfs', '-Q'), '/usr/local/bin/ntfs-3g'),
+}
+FREEBSD_PLAIN_BACKINGS = ('ufs1', 'ufs2', *FREEBSD_FUSE_BACKINGS)
 
 
 def plain_md(claim, output):
     image = Path(claim['image'])
     if storage_source_record(image.lstat()) != claim['source']:
-        raise ValueError('Plain UFS2 backing file changed its original identity')
+        raise ValueError('Plain FreeBSD backing file changed its original identity')
     unit = claim['unit']
     if re.fullmatch(r'md(?:0|[1-9][0-9]{0,7})', unit) is None:
-        raise ValueError('Plain UFS2 backing requires its original memory disk')
+        raise ValueError('Plain FreeBSD backing requires its original memory disk')
     return freebsd_md_identity(output(['/sbin/geom', 'md', 'list', unit]), unit, claim['source'])
 
 
@@ -45,7 +52,7 @@ def plain_mount_row(point, output):
     rows = parse_mounts(output(['/sbin/mount', '-p']))
     selected = [row for row in rows if mount_unescape(row['target']) == point]
     if len(selected) > 1:
-        raise ValueError('Plain UFS2 backing has stacked native mounts')
+        raise ValueError('Plain FreeBSD backing has stacked native mounts')
     return selected[0] if selected else None
 
 
@@ -68,19 +75,52 @@ def plain_ufs2_observation(claim, row, output, *, filesystem='ufs2'):
     return {'device': device, 'row': row, 'root': root, 'superblock': superblock}
 
 
+def plain_fuse_observation(claim, row, output, filesystem):
+    device = plain_md(claim, output)
+    path = device['path']
+    if (row['source'] != path or row['type'] != 'fusefs'
+            or set(row['flags']) & {'rw', 'ro'} != {'rw'} or output(['/usr/sbin/fstyp', path]) != filesystem):
+        raise ValueError('Plain FreeBSD FUSE mount differs from the original writable memory disk')
+    target = claim['mountpoint']
+    mounted = open_mount_directory(target)
+    try:
+        root = mount_root_metadata(os.fstat(mounted))
+        if (root['uid'] != claim['lock']['uid'] or root['gid'] != claim['gid']
+                or root['mode'] != 0o40700):
+            raise ValueError('Plain FreeBSD FUSE mount lacks its assigned private login root')
+        info = os.lstat(path)
+        raw = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        try:
+            held = os.fstat(raw)
+            if (not stat.S_ISCHR(held.st_mode) or held.st_uid != 0 or held.st_mode & 0o022
+                    or (held.st_dev, held.st_ino, held.st_rdev) != (info.st_dev, info.st_ino, info.st_rdev)):
+                raise ValueError('Plain FreeBSD FUSE backing lost its original native device node')
+            decode = decode_exfat_boot_sector if filesystem == 'exfat' else decode_ntfs_boot_sector
+            superblock = decode(os.pread(raw, 512, 0), device['bytes'])
+        finally:
+            os.close(raw)
+        if (not int(superblock['filesystem_id'], 16) or root != mount_root_metadata(os.lstat(target))
+                or plain_md(claim, output) != device or plain_mount_row(target, output) != row):
+            raise ValueError('Plain FreeBSD FUSE mount changed during native observation')
+        return {'device': device, 'row': row, 'root': root, 'superblock': superblock}
+    finally:
+        os.close(mounted)
+
+
 def plain_ufs2_operation(request, *, filesystem='ufs2'):
     import fcntl
 
-    if (filesystem not in ('ufs1', 'ufs2') or platform.system() != 'FreeBSD' or not isinstance(request, dict)
+    if (filesystem not in FREEBSD_PLAIN_BACKINGS or platform.system() != 'FreeBSD' or not isinstance(request, dict)
             or set(request) != {'schema', 'lock', 'transaction', 'action'}
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['action'] not in ('prepare', 'observe', 'retire')):
-        raise ValueError('Plain UFS2 requires its fixed FreeBSD machine lock and transaction')
+        raise ValueError('Plain backing requires its fixed FreeBSD machine lock and transaction')
     owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
-    base = PLAIN_BASE if filesystem == 'ufs2' else PLAIN_BASE.with_name('plain-ufs1')
+    base = PLAIN_BASE.with_name('plain-' + filesystem)
     prefix = base / transaction
+    fuse = filesystem in FREEBSD_FUSE_BACKINGS
     if action == 'prepare':
         capacity = os.statvfs(base.parent)
         available = capacity.f_bavail * capacity.f_frsize
@@ -113,6 +153,11 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
                 raise ValueError(f'Native {argv[0]} did not complete without diagnostics')
             return value['stdout'].decode('utf-8', 'strict').strip()
 
+        def observe(claim, row):
+            if fuse:
+                return plain_fuse_observation(claim, row, output, filesystem)
+            return plain_ufs2_observation(claim, row, output, filesystem=filesystem)
+
         claim_path, opened_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
         target, image = prefix / 'backing', journal / 'backing.img'
         if action == 'prepare':
@@ -137,9 +182,19 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
             claim['unit'] = unit
             plain_md(claim, output)
             save_record(claim_path, claim)
-            output(['/sbin/newfs', '-O', filesystem[-1], '-b', '32768', '-f', '4096', '/dev/' + unit])
-            plain_md(claim, output)
-            output(['/sbin/mount', '-t', 'ufs', '/dev/' + unit, str(target)])
+            device = '/dev/' + unit
+            if fuse:
+                formatter, mounter = FREEBSD_FUSE_BACKINGS[filesystem]
+                if query([*formatter, device])['exit'] != 0:
+                    raise ValueError(f'Format of the plain FreeBSD {filesystem} backing failed')
+                plain_md(claim, output)
+                options = f"uid={owner['uid']},gid={gid},dmask=0077,fmask=0177"
+                if query([mounter, '-o', options, device, str(target)])['exit'] != 0:
+                    raise ValueError(f'Mount of the plain FreeBSD {filesystem} backing failed')
+            else:
+                output(['/sbin/newfs', '-O', filesystem[-1], '-b', '32768', '-f', '4096', device])
+                plain_md(claim, output)
+                output(['/sbin/mount', '-t', 'ufs', device, str(target)])
         else:
             claim = load_json(root_path(claim_path, single=True).read_bytes())
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
@@ -156,7 +211,7 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
         if action == 'retire':
             require_released_native_sessions(target)
             if row is not None:
-                observed = plain_ufs2_observation(claim, row, output, filesystem=filesystem)
+                observed = observe(claim, row)
                 if opened_path.exists() and load_json(root_path(opened_path, single=True).read_bytes())['backing'] != observed:
                     raise ValueError('Plain UFS2 backing changed before ordinary unmount')
                 output(['/sbin/umount', str(target)])
@@ -174,11 +229,12 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
         else:
             if row is None:
                 raise ValueError('Plain UFS2 has no mounted backing')
-            backing = plain_ufs2_observation(claim, row, output, filesystem=filesystem)
+            backing = observe(claim, row)
             directory = target / 'data'
             if action == 'prepare':
                 directory.mkdir(mode=0o700)
-                os.chown(directory, owner['uid'], claim['gid'])
+                if not fuse:
+                    os.chown(directory, owner['uid'], claim['gid'])
             data = mount_root_metadata(directory.lstat())
             if (data['uid'] != owner['uid'] or data['gid'] != claim['gid'] or data['mode'] != 0o40700
                     or data['device'] != backing['root']['device']):
@@ -196,16 +252,18 @@ def plain_ufs2_operation(request, *, filesystem='ufs2'):
 
 
 def administrator_plain_ufs2_source(filesystem='ufs2'):
-    if filesystem not in ('ufs1', 'ufs2'):
-        raise ValueError('Plain FreeBSD backing requires UFS1 or UFS2')
+    if filesystem not in FREEBSD_PLAIN_BACKINGS:
+        raise ValueError('Plain FreeBSD backing requires an admitted filesystem')
     source = 'import os,platform,pwd,re,stat,sys,json,uuid,time\nfrom pathlib import Path\n_probe_children=[]\n'
     source += f'PLAIN_BASE=Path({str(PLAIN_BASE)!r})\nIMAGE_BYTES={IMAGE_BYTES}\n'
+    source += f'FREEBSD_FUSE_BACKINGS={FREEBSD_FUSE_BACKINGS!r}\nFREEBSD_PLAIN_BACKINGS={FREEBSD_PLAIN_BACKINGS!r}\n'
     source += '\n'.join(inspect.getsource(function) for function in (
         unique_object, reject_constant, load_json, bounded_regular_file, root_path, root_directory, save_record, boot_fields, boot_matches, guard_owner,
         NativeProbeTimeout, native_query, freebsd_fstat_empty, freebsd_geli_image_bytes, freebsd_md_backing, freebsd_md_identity,
         freebsd_md_units, freebsd_storage_unreferenced, freebsd_ufs2_identity, open_mount_directory, storage_source_record,
         mount_root_metadata, mount_unescape, parse_mounts, plain_md, plain_mount_row, require_released_native_sessions,
-        plain_ufs2_observation, plain_ufs2_operation))
+        decode_exfat_boot_sector, decode_ntfs_boot_sector, plain_ufs2_observation, plain_fuse_observation,
+        plain_ufs2_operation))
     source += f'''
 try:
  os.umask(0o077)

@@ -11,7 +11,7 @@ from lurker_lab.suites import freebsd_plain_ufs2 as backing
 
 class FreeBSDPlainUfs2Tests(unittest.TestCase):
     def test_fixed_program_refuses_malformed_request_without_project_imports(self):
-        for filesystem in ('ufs1', 'ufs2'):
+        for filesystem in ('ufs1', 'ufs2', 'exfat', 'ntfs'):
             source = backing.administrator_plain_ufs2_source(filesystem)
             compile(source, '<native-plain-ufs>', 'exec')
             self.assertNotIn('lurker_lab.', source)
@@ -57,3 +57,29 @@ class FreeBSDPlainUfs2Tests(unittest.TestCase):
             metadata.return_value = root | {'device': 105}
             with self.assertRaisesRegex(ValueError, 'original native provider'):
                 backing.plain_ufs2_observation(claim, row, lambda argv: 'native-superblock')
+
+    def test_fuse_mount_joins_login_owner_md_device_and_volume_serial(self):
+        point = '/var/db/lurker-lab/plain-ntfs/fixture/backing'
+        claim = {'mountpoint': point, 'unit': 'md5', 'lock': {'uid': 501}, 'gid': 20}
+        row = {'source': '/dev/md5', 'type': 'fusefs', 'flags': ['rw']}
+        device = {'path': '/dev/md5', 'bytes': backing.IMAGE_BYTES}
+        node = SimpleNamespace(st_mode=stat.S_IFCHR | 0o600, st_uid=0, st_dev=1, st_ino=92, st_rdev=91)
+        directory = object()
+        root = {'device': 92, 'uid': 501, 'gid': 20, 'mode': 0o40700}
+        boot = b'\0' * 512
+        serial = {'filesystem_id': '1234567890abcdef'}
+        with (patch.object(backing, 'plain_md', return_value=device),
+              patch.object(backing, 'open_mount_directory', return_value=33),
+              patch.object(backing.os, 'fstat', side_effect=(directory, node)),
+              patch.object(backing.os, 'lstat', side_effect=(node, directory)),
+              patch.object(backing.os, 'open', return_value=34), patch.object(backing.os, 'close'),
+              patch.object(backing.os, 'pread', return_value=boot) as read,
+              patch.object(backing, 'mount_root_metadata', return_value=root),
+              patch.object(backing, 'plain_mount_row', return_value=row),
+              patch.object(backing, 'decode_ntfs_boot_sector', return_value=serial) as decode):
+            observed = backing.plain_fuse_observation(claim, row, lambda argv: 'ntfs', 'ntfs')
+            self.assertEqual(observed, {'device': device, 'row': row, 'root': root, 'superblock': serial})
+            read.assert_called_once_with(34, 512, 0)
+            decode.assert_called_once_with(boot, device['bytes'])
+            with self.assertRaisesRegex(ValueError, 'original writable memory disk'):
+                backing.plain_fuse_observation(claim, row | {'source': '/dev/md6'}, lambda argv: 'ntfs', 'ntfs')
