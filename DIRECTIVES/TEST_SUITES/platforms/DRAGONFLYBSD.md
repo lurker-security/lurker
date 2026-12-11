@@ -33,6 +33,8 @@ To run Y03 from the coordinator, supply the pinned source archive and Go module 
 For the Y01 LUKS1 binary-keyfile development control, use the selected Python executable to run `scripts/test-bsd-keyfiles.py` as root from an administrator-controlled test source. Supply `--backend luks1`, `--binary` with the installed CLI path, and `--commit` with its full product revision. Use `--root` to select a disposable fixture directory below `/tmp`. Run the case once for each specified `--cipher` value. Use `--payload` to select the directory with the [fixed payload files](../FIXTURES.md).
 The `--suite bsd-file-storage` selection includes both Y01 file cases. It checks the LUKS1 PBKDF2 and SHA-256 fields before open. It authenticates both VeraCrypt headers with the tcplay profile before open. Each case uses one explicit mount and two Auto mounts. It checks the original filesystem and all five final hashes after normal close and reopen.
 
+V01 also uses a separate LUKS1 file with HAMMER2. The script checks the original vnode and the native linear and encryption mappings. On each open it verifies the DATA filesystem and cluster IDs. It verifies the namespace changes, the five final file hashes, and access from both accounts. This case is also in `--suite dragonfly-device` and still needs a native result.
+
 ### Assigned data partition
 
 Supply one disposable ATA guest disk with 512-byte sectors. Give it one DragonFly HAMMER2 GPT data partition of at least 512 MiB. Use a GPT index from 1 to 127 as shown by DragonFly `gpt show`. The test overwrites the assigned partition.
